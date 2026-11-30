@@ -1,0 +1,151 @@
+{
+  "schema_version": 1,
+  "description": "Индекс распознаваемых карт подготовки колоды событий. Это не полный каталог лицевых карт частей главы: ID отдельных карт частей пока не удалось надёжно установить по имеющимся данным.",
+  "chapters": {
+    "1": {
+      "expected_parts": 6,
+      "basis": "OCR: найти все части главы 1; собрать от 6 до 1",
+      "setup_card_ids": [
+        "c_5A7170610E7D944206D289D8BB0EEE41A99744CB",
+        "c_EED5F29C8ACEA87121EF79A448F8839721CB5D46"
+      ]
+    },
+    "2": {
+      "expected_parts": 3,
+      "basis": "OCR: найти все части главы 2; собрать от 3 до 1",
+      "setup_card_ids": [
+        "c_F2E2F4BB8C420F358632214ED0F27326B7CE2778",
+        "c_AA2C6CFF2952DE03809F84F44A7A637D03A5B15C"
+      ]
+    },
+    "3A": {
+      "expected_parts": null,
+      "basis": "OCR читает заголовок как «ГЛАВЕ ЗА» и инструкцию найти части; нормализация ЗА → 3А требует проверки",
+      "needs_verification": true,
+      "setup_card_ids": [
+        "c_51F3DB062A85E90D9B4D7916D74BCFE1801584B5",
+        "c_8F4B439FA92C4B28989D9084903381B4CC49A512"
+      ]
+    },
+    "3B": {
+      "expected_parts": 2,
+      "basis": "OCR: найти все части главы ЗБ; собрать от 2 до 1",
+      "setup_card_ids": [
+        "c_F97A13541564C9AF3AC8D72C8C3B061025DE627C",
+        "c_45B5FDF43B5CBED7E44E616794CC6D62804533B0"
+      ]
+    },
+    "4A": {
+      "expected_parts": 3,
+      "basis": "OCR: найти все части главы 4А; собрать от 3 до 1",
+      "setup_card_ids": [
+        "c_87591CE8C397DF5C0E4D4CA9582B99C8B8ABA400",
+        "c_B8A6D11CC72CB27FBC9C52C723579E2F02D574A0"
+      ]
+    },
+    "4B": {
+      "expected_parts": 4,
+      "basis": "OCR: найти все части главы 4Б; собрать от 4 до 1",
+      "setup_card_ids": [
+        "c_C0398A01B86301549351904D38E28AFFFCA0FD8F",
+        "c_9F94CA62F97E1865AD25FD6C1F891988276EBA8B"
+      ]
+    },
+    "5": {
+      "expected_parts": null,
+      "basis": "OCR: подготовка к главе 5; строка с диапазоном частей повреждена",
+      "needs_verification": true,
+      "setup_card_ids": [
+        "c_D1CD492FC3844F48C5900A91B907581F472D9F00",
+        "c_94B4EE2E0036D600F8B8A7075F45F62441C26794"
+      ]
+    },
+    "6": {
+      "expected_parts": 2,
+      "basis": "OCR: найти все части главы 6; собрать от 2 до 1",
+      "setup_card_ids": [
+        "c_05833C90F48B512EAACA9F0C3A5D7E95492FC69C",
+        "c_4B40D5ADF4D78B454FE8A900E13A6880AAB565B5"
+      ]
+    },
+    "7": {
+      "expected_parts": 2,
+      "basis": "OCR: найти все части главы 7; собрать от 2 до 1",
+      "setup_card_ids": [
+        "c_B0F42440F83CAB9CFC5B2C32C5B66B0CDC189E33",
+        "c_EC6F991D320A8AEFD964372C15BC78F3EE9B8AF6"
+      ]
+    },
+    "8": {
+      "expected_parts": 2,
+      "basis": "OCR: найти все части главы 8; собрать от 2 до 1",
+      "setup_card_ids": [
+        "c_BD0F1811B94EBA552D6B0B7F76F5FA8B03DA86D1",
+        "c_D533D8E024C3626171BF62E9A6AB5738B1A94442"
+      ]
+    },
+    "9": {
+      "setup_card_ids": [
+        "c_C5C1B2DAACD06109D92FD55CB61A15EFF0DD8B7A",
+        "c_3EFC701768AE638FD9B5708A40E30E3B435DB13D"
+      ],
+      "expected_parts": null,
+      "basis": "OCR подтверждает подготовку к главе 9; одна карта условно кладёт часть 1 или 2, количество частей не установлено"
+    },
+    "10": {
+      "expected_parts": 3,
+      "basis": "OCR: найти все части главы 10; собрать от 3 до 1",
+      "setup_card_ids": [
+        "c_EB18E118AF249DDCFBF36AA81A8FF3E68C8FEB4B",
+        "c_D726AE70123C0F52231F81CBB402BDFC3708B569"
+      ]
+    },
+    "11": {
+      "expected_parts": null,
+      "basis": "OCR главы повреждён: распознано как «П»; вероятно глава 11, требует проверки",
+      "needs_verification": true,
+      "setup_card_ids": [
+        "c_1BC383B2F1EADF1ADC29764BFC0A945AA849BB6F"
+      ]
+    },
+    "12": {
+      "setup_card_ids": [
+        "c_2E56CD45B39F846546B7A50244017F98B18DB974",
+        "c_A70B89764BF561CC49F4FBAFE78B1216C33C93E2"
+      ],
+      "expected_parts": null,
+      "basis": "OCR велит положить карту «Глава 12. Часть 1» поверх колоды; полный набор частей не установлен"
+    },
+    "13": {
+      "expected_parts": 2,
+      "basis": "OCR: найти все части главы 13; собрать от 2 до 1",
+      "setup_card_ids": [
+        "c_616957A2A2C106B4A381EB2787D16D85E8F40BDE",
+        "c_816FDAA5175E9252333CA07D14D3A0363BC7D6AB"
+      ]
+    },
+    "14": {
+      "setup_card_ids": [
+        "c_B92188B0771F317F9FB6118921FE7AC4BC7F9F89",
+        "c_76503B805E1E1BBEAB5F32564BB1900FF689F3B7"
+      ],
+      "expected_parts": null,
+      "basis": "OCR подтверждает подготовку к главе 14; одна карта кладёт часть 1, вторая — настройка колод встреч; полный набор частей не установлен"
+    },
+    "15": {
+      "expected_parts": null,
+      "basis": "OCR велит положить карту «Глава 15. Часть 1» поверх колоды; полный набор частей не установлен",
+      "setup_card_ids": [
+        "c_8CFC0304F4A9BCC23127E9BC5FE84C4B4F09B141",
+        "c_E1CA33375761013623DB7A27ACC4E2CD568391D7"
+      ]
+    }
+  },
+  "unresolved": "Не следует отождествлять порядковый номер OCR в cards/index.json с номером части главы. Большинство лицевых карт частей пока не имеет надёжной связи chapter/part -> card ID: нужны ручная сверка их заголовков с изображениями или более качественное OCR.",
+  "unclassified_setup_cards": [
+    {
+      "card_id": "c_1BC383B2F1EADF1ADC29764BFC0A945AA849BB6F",
+      "reason": "OCR заголовка главы испорчен («ПО ЗЕ»); отдельно отнесён к главе 11 только предположительно."
+    }
+  ]
+}
