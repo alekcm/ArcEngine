@@ -1,6 +1,6 @@
 import { LOCATIONS } from '../data/cards-catalog.mjs';
 
-// Coordinates on the 3D table grid (x, y)
+// Grid coordinates for the tabletop layout
 export const LOCATION_COORDS = {
   101: { x: 0, y: 0 },
   102: { x: 0, y: 1 },
@@ -18,27 +18,34 @@ export const LOCATION_COORDS = {
   122: { x: 0, y: 1 },
   123: { x: 1, y: 0 },
   131: { x: -2, y: 2 },
-  134: { x: -2, y: -1 },
   137: { x: -2, y: 2 },
+  140: { x: 2, y: -1 },
   142: { x: 2, y: 0 },
   147: { x: -1, y: 2 },
+  150: { x: 1, y: 2 },
   152: { x: 0, y: 2 },
-  175: { x: -1, y: 3 },
+  154: { x: -2, y: 3 },
+  156: { x: -1, y: 3 },
+  170: { x: 0, y: 3 },
   180: { x: 2, y: 2 },
-  190: { x: 2, y: 3 },
-  195: { x: 2, y: 3 },
+  185: { x: 2, y: 3 },
+  195: { x: 1, y: 3 },
   199: { x: 3, y: 3 }
 };
 
 /**
- * Checks if two location numbers are directly adjacent (orthogonally).
+ * Checks if two location numbers are directly connected.
  */
 export function areLocationsAdjacent(fromId, toId) {
   const from = LOCATIONS[fromId];
-  if (!from) return false;
-  if (from.n === toId || from.s === toId || from.w === toId || from.e === toId) return true;
+  if (from) {
+    if (from.n === toId || from.s === toId || from.w === toId || from.e === toId) return true;
+  }
+  const to = LOCATIONS[toId];
+  if (to) {
+    if (to.n === fromId || to.s === fromId || to.w === fromId || to.e === fromId) return true;
+  }
 
-  // Coordinate check fallback
   const c1 = LOCATION_COORDS[fromId];
   const c2 = LOCATION_COORDS[toId];
   if (!c1 || !c2) return false;
@@ -48,8 +55,7 @@ export function areLocationsAdjacent(fromId, toId) {
 }
 
 /**
- * Initializes the locations map on game start.
- * Starts with location 101 and its 4 adjacent locations revealed.
+ * Initializes starting location cards on game start.
  */
 export function initLocations() {
   const revealed = {};
@@ -64,7 +70,7 @@ export function initLocations() {
       hasMenhir: !!(def && def.hasMenhir),
       hasDream: !!(def && def.hasDream),
       cardId: def ? def.cardId : null,
-      image: def ? def.image : `/images/loc_${id}.jpg`,
+      image: def ? def.image : null,
       coords: LOCATION_COORDS[id] || { x: 0, y: 0 },
       isRevealed: true,
       timeCounters: 0
@@ -84,7 +90,6 @@ export function revealAroundMenhir(locations, centerId) {
     const id = parseInt(idStr, 10);
     const dx = Math.abs(coord.x - centerCoord.x);
     const dy = Math.abs(coord.y - centerCoord.y);
-    // Chebyshev distance <= 1 (includes diagonals as per rulebook p. 8: "граничит по горизонтали, вертикали или диагонали")
     if (dx <= 1 && dy <= 1) {
       if (!locations[id]) {
         const def = LOCATIONS[id];
@@ -95,7 +100,7 @@ export function revealAroundMenhir(locations, centerId) {
           hasMenhir: !!(def && def.hasMenhir),
           hasDream: !!(def && def.hasDream),
           cardId: def ? def.cardId : null,
-          image: def ? def.image : `/images/loc_${id}.jpg`,
+          image: def ? def.image : null,
           coords: coord,
           isRevealed: true,
           timeCounters: 0

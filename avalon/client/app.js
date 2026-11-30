@@ -7,20 +7,24 @@ class AvalonClient {
     this.board3d = null;
     this.gameState = null;
     this.selectedHeroId = 'beor';
-    this.mySeatIndex = 0;
+    this.previewEngine = null;
+    this.previewScene = null;
+    this.previewMesh = null;
 
     this.initElements();
     this.initWebSocket();
     this.init3D();
     this.bindEvents();
-    this.renderLobbyHeroes();
+    this.renderLobby();
   }
 
   initElements() {
     this.lobbyModal = document.getElementById('lobbyModal');
     this.gameUI = document.getElementById('gameUI');
-    this.heroSelector = document.getElementById('heroSelector');
-    this.heroDetails = document.getElementById('heroDetails');
+    this.heroCardsList = document.getElementById('heroCardsList');
+    this.dossierInfo = document.getElementById('dossierInfo');
+    this.dossierBottom = document.getElementById('dossierBottom');
+    this.heroPreviewCanvas = document.getElementById('heroPreviewCanvas');
     this.playerCountSelect = document.getElementById('playerCountSelect');
     this.startGameBtn = document.getElementById('startGameBtn');
 
@@ -28,7 +32,8 @@ class AvalonClient {
     this.missionTitle = document.getElementById('missionTitle');
     this.menhirsRow = document.getElementById('menhirsRow');
     this.eventBanner = document.getElementById('eventBanner');
-    this.eventText = document.getElementById('eventText');
+    this.eventName = document.getElementById('eventName');
+    this.eventDesc = document.getElementById('eventDesc');
     this.partySidebar = document.getElementById('partySidebar');
     this.gameLog = document.getElementById('gameLog');
 
@@ -42,7 +47,6 @@ class AvalonClient {
     this.enemyName = document.getElementById('enemyName');
     this.enemyToughness = document.getElementById('enemyToughness');
     this.enemyMarkers = document.getElementById('enemyMarkers');
-    this.enemyTarget = document.getElementById('enemyTarget');
     this.enemyAttackTable = document.getElementById('enemyAttackTable');
     this.combatChain = document.getElementById('combatChain');
     this.combatHand = document.getElementById('combatHand');
@@ -67,7 +71,6 @@ class AvalonClient {
 
   init3D() {
     this.board3d = new Board3D('renderCanvas', (locId) => {
-      // Location clicked -> Travel to it
       if (this.gameState && this.gameState.phase === 'day') {
         this.sendAction({ type: 'TRAVEL', targetLocationId: locId });
       }
@@ -80,7 +83,6 @@ class AvalonClient {
 
     this.ws = new WebSocket(wsUrl);
     this.ws.onopen = () => {
-      console.log('Connected to Avalon server');
       this.ws.send(JSON.stringify({ type: 'join', name: 'Игрок 1' }));
     };
 
@@ -89,12 +91,11 @@ class AvalonClient {
         const msg = JSON.parse(evt.data);
         this.handleServerMessage(msg);
       } catch (err) {
-        console.error('Failed to parse WebSocket frame:', err);
+        console.error('WebSocket parse error:', err);
       }
     };
 
     this.ws.onclose = () => {
-      console.log('Disconnected. Reconnecting in 2s...');
       setTimeout(() => this.initWebSocket(), 2000);
     };
   }
@@ -172,85 +173,231 @@ class AvalonClient {
     });
   }
 
-  renderLobbyHeroes() {
-    this.heroSelector.innerHTML = '';
+  // --------------------------------------------------------------------------
+  // LOBBY & HERO SELECTION (COMPARISON INFOGRAPHICS)
+  // --------------------------------------------------------------------------
+  renderLobby() {
+    this.heroCardsList.innerHTML = '';
+
+    const heroIcons = {
+      beor: '⚒️',
+      ailei: '🌿',
+      maggot: '🔮',
+      arev: '🏹',
+      niamh: '🧭'
+    };
+
     for (const [id, hero] of Object.entries(CHARACTERS)) {
-      const btn = document.createElement('div');
-      btn.className = `hero-btn ${id === this.selectedHeroId ? 'selected' : ''}`;
-      btn.innerHTML = `
-        <div style="font-size:24px;">🛡️</div>
-        <b>${hero.name}</b>
-        <span style="font-size:11px;color:#888;">${hero.title}</span>
+      const card = document.createElement('div');
+      card.className = `hero-select-card ${id === this.selectedHeroId ? 'selected' : ''}`;
+      card.innerHTML = `
+        <div class="hero-card-header">
+          <div class="hero-avatar-circle">${heroIcons[id] || '🛡️'}</div>
+          <div class="hero-meta">
+            <div class="hero-meta-name">${hero.name}</div>
+            <div class="hero-meta-role">${hero.role}</div>
+          </div>
+        </div>
+        <div class="hero-vitals-mini">
+          <span>❤ <b>${hero.health}</b></span>
+          <span>⚡ <b>${hero.energy}</b></span>
+          <span>🍖 <b>${hero.resources.food}</b></span>
+          <span>💰 <b>${hero.resources.wealth}</b></span>
+        </div>
       `;
-      btn.addEventListener('click', () => {
+
+      card.addEventListener('click', () => {
         this.selectedHeroId = id;
-        document.querySelectorAll('.hero-btn').forEach(b => b.classList.remove('selected'));
-        btn.classList.add('selected');
-        this.renderHeroDetails(hero);
+        document.querySelectorAll('.hero-select-card').forEach(c => c.classList.remove('selected'));
+        card.classList.add('selected');
+        this.renderDossier(hero);
       });
-      this.heroSelector.appendChild(btn);
+
+      this.heroCardsList.appendChild(card);
     }
-    this.renderHeroDetails(CHARACTERS[this.selectedHeroId]);
+
+    this.renderDossier(CHARACTERS[this.selectedHeroId]);
   }
 
-  renderHeroDetails(hero) {
-    this.heroDetails.innerHTML = `
-      <h4 style="color:#d4af37;margin-bottom:6px;">${hero.name} — ${hero.title}</h4>
-      <p><b>Здоровье:</b> ${hero.health} &nbsp;|&nbsp; <b>Энергия:</b> ${hero.energy} &nbsp;|&nbsp; <b>Ужас:</b> 0</p>
-      <p style="margin-top:4px;"><b>Характеристики:</b> Агрессия ${hero.traits.aggression}, Мужество ${hero.traits.courage}, Практичность ${hero.traits.practicality}, Сочувствие ${hero.traits.empathy}, Осторожность ${hero.traits.caution}, Духовность ${hero.traits.spirituality}</p>
-      <p style="margin-top:6px;color:#7ed6df;"><b>Особое действие:</b> ${hero.action.name} — ${hero.action.desc}</p>
-      <p style="margin-top:4px;color:#ff7675;"><b>Изъян:</b> ${hero.flaw.name} — ${hero.flaw.desc}</p>
+  renderDossier(hero) {
+    const makePips = (val, max = 5, cls = '') => {
+      let html = '<div class="trait-pips-bar">';
+      for (let i = 1; i <= max; i++) {
+        html += `<div class="pip ${i <= val ? 'filled ' + cls : ''}"></div>`;
+      }
+      html += '</div>';
+      return html;
+    };
+
+    this.dossierInfo.innerHTML = `
+      <div class="dossier-title-row">
+        <div class="dossier-hero-name">${hero.name}</div>
+        <div class="dossier-hero-title">${hero.title} · <span style="color:#d4af37;">${hero.role}</span></div>
+      </div>
+
+      <div class="traits-matrix">
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>⚔️ Агрессия</span> <b>${hero.traits.aggression}</b></div>
+          ${makePips(hero.traits.aggression, 5, 'aggression')}
+        </div>
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>🕊️ Сочувствие</span> <b>${hero.traits.empathy}</b></div>
+          ${makePips(hero.traits.empathy, 5, 'empathy')}
+        </div>
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>🛡️ Мужество</span> <b>${hero.traits.courage}</b></div>
+          ${makePips(hero.traits.courage, 5, 'courage')}
+        </div>
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>👁️ Осторожность</span> <b>${hero.traits.caution}</b></div>
+          ${makePips(hero.traits.caution, 5, 'caution')}
+        </div>
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>⚙️ Практичность</span> <b>${hero.traits.practicality}</b></div>
+          ${makePips(hero.traits.practicality, 5, 'practicality')}
+        </div>
+        <div class="trait-meter">
+          <div class="trait-meter-label"><span>🔮 Духовность</span> <b>${hero.traits.spirituality}</b></div>
+          ${makePips(hero.traits.spirituality, 5, 'spirituality')}
+        </div>
+      </div>
+
+      <div class="dossier-resources-row">
+        <div class="res-chip">❤ Здоровье: <b>${hero.health}</b></div>
+        <div class="res-chip">⚡ Энергия: <b>${hero.energy}</b></div>
+        <div class="res-chip">🍖 Еда: <b>${hero.resources.food}</b></div>
+        <div class="res-chip">💰 Золото: <b>${hero.resources.wealth}</b></div>
+        <div class="res-chip">🔮 Магия: <b>${hero.resources.magic}</b></div>
+      </div>
     `;
+
+    this.dossierBottom.innerHTML = `
+      <div class="trait-box action">
+        <div class="trait-box-title">✨ Особое действие: ${hero.action.name}</div>
+        <div class="trait-box-desc">${hero.action.desc}</div>
+      </div>
+      <div class="trait-box flaw">
+        <div class="trait-box-title">🩸 Изъян: ${hero.flaw.name}</div>
+        <div class="trait-box-desc">${hero.flaw.desc}</div>
+      </div>
+    `;
+
+    this.updateHero3DPreview(hero);
   }
 
+  updateHero3DPreview(hero) {
+    if (!this.previewEngine) {
+      this.previewEngine = new BABYLON.Engine(this.heroPreviewCanvas, true);
+      this.previewScene = new BABYLON.Scene(this.previewEngine);
+      this.previewScene.clearColor = new BABYLON.Color4(0.06, 0.08, 0.11, 1.0);
+
+      const camera = new BABYLON.ArcRotateCamera('prevCam', -Math.PI / 2, Math.PI / 2.8, 6.5, new BABYLON.Vector3(0, 1.3, 0), this.previewScene);
+      camera.attachControl(this.heroPreviewCanvas, false);
+
+      const light = new BABYLON.HemisphericLight('prevLight', new BABYLON.Vector3(0, 1, 0), this.previewScene);
+      light.intensity = 0.9;
+      const dir = new BABYLON.DirectionalLight('prevDir', new BABYLON.Vector3(1, -2, 1), this.previewScene);
+      dir.intensity = 0.8;
+
+      this.previewEngine.runRenderLoop(() => {
+        if (this.previewMesh) {
+          this.previewMesh.rotation.y += 0.01;
+        }
+        this.previewScene.render();
+      });
+    }
+
+    if (this.previewMesh) {
+      this.previewMesh.dispose();
+      this.previewMesh = null;
+    }
+
+    // Procedural cylinder miniature base
+    const group = new BABYLON.TransformNode('prevGroup', this.previewScene);
+
+    const colors = {
+      brown: new BABYLON.Color3(0.65, 0.35, 0.15),
+      green: new BABYLON.Color3(0.2, 0.65, 0.3),
+      blue: new BABYLON.Color3(0.2, 0.45, 0.8),
+      gray: new BABYLON.Color3(0.55, 0.55, 0.55),
+      red: new BABYLON.Color3(0.75, 0.2, 0.2)
+    };
+
+    const cyl = BABYLON.MeshBuilder.CreateCylinder('miniBase', {
+      height: 2.6,
+      diameterTop: 0.9,
+      diameterBottom: 1.4
+    }, this.previewScene);
+    cyl.position.y = 1.3;
+    cyl.parent = group;
+
+    const mat = new BABYLON.StandardMaterial('miniMat', this.previewScene);
+    mat.diffuseColor = colors[hero.color] || new BABYLON.Color3(0.8, 0.8, 0.8);
+    cyl.material = mat;
+
+    const base = BABYLON.MeshBuilder.CreateCylinder('baseDisc', { height: 0.2, diameter: 2.2 }, this.previewScene);
+    base.position.y = 0.1;
+    base.parent = group;
+    const baseMat = new BABYLON.StandardMaterial('baseMat', this.previewScene);
+    baseMat.diffuseColor = new BABYLON.Color3(0.2, 0.2, 0.2);
+    base.material = baseMat;
+
+    this.previewMesh = group;
+  }
+
+  // --------------------------------------------------------------------------
+  // IN-GAME HUD & GAMEPLAY
+  // --------------------------------------------------------------------------
   renderGameState() {
     const s = this.gameState;
     if (!s) return;
 
-    // Header info
     this.dayCounter.textContent = s.day;
     this.missionTitle.textContent = s.currentMission?.title || 'Исследование';
 
-    // Event
     if (s.currentEvent) {
-      this.eventText.textContent = `${s.currentEvent.name}: ${s.currentEvent.desc}`;
+      this.eventName.textContent = s.currentEvent.name;
+      this.eventDesc.textContent = s.currentEvent.desc;
     }
 
-    // Menhirs
+    // Active Menhirs Dials
     this.menhirsRow.innerHTML = '';
     for (const m of s.menhirs) {
-      const badge = document.createElement('div');
-      badge.className = 'badge';
-      badge.innerHTML = `<span class="badge-label">МЕНГИР ${m.locationId}</span> <span class="badge-val">${m.dial} дн.</span>`;
-      this.menhirsRow.appendChild(badge);
+      const chip = document.createElement('div');
+      chip.className = 'celtic-chip menhir-chip';
+      chip.innerHTML = `<span>🗿</span> <span>Менгир #${m.locationId}:</span> <b>${m.dial} дн.</b>`;
+      this.menhirsRow.appendChild(chip);
     }
 
-    // Party Sidebar
+    // Party Sidebar Dashboard
     this.partySidebar.innerHTML = '';
     s.players.forEach((p, idx) => {
       const isTurn = idx === s.activePlayerIndex;
       const card = document.createElement('div');
-      card.className = `party-hero-card ${isTurn ? 'active-turn' : ''}`;
+      card.className = `hero-dashboard-mat ${isTurn ? 'active-turn' : ''}`;
       card.innerHTML = `
-        <div class="hero-header-row">
-          <span>${p.name} ${isTurn ? '★' : ''}</span>
-          <span style="font-size:12px;color:#888;">${s.locations[p.locationId]?.name || ''}</span>
+        <div class="dashboard-hero-title">
+          <span class="dashboard-hero-name">${p.name} ${isTurn ? '★' : ''}</span>
+          <span class="dashboard-loc-tag">${s.locations[p.locationId]?.name || `Локация ${p.locationId}`}</span>
         </div>
-        <div class="life-bars">
-          <div class="life-bar">
-            <span>❤ ${p.health}/${p.maxHealth}</span>
-            <div class="bar-fill"><div class="bar-val hp" style="width:${(p.health/p.maxHealth)*100}%"></div></div>
+        <div class="life-gauges">
+          <div class="gauge-row">
+            <span class="gauge-icon">❤</span>
+            <div class="gauge-track"><div class="gauge-bar hp" style="width:${(p.health/p.maxHealth)*100}%"></div></div>
+            <span class="gauge-num">${p.health}/${p.maxHealth}</span>
           </div>
-          <div class="life-bar">
-            <span>⚡ ${p.energy}/${p.maxEnergy}</span>
-            <div class="bar-fill"><div class="bar-val en" style="width:${(p.energy/p.maxEnergy)*100}%"></div></div>
+          <div class="gauge-row">
+            <span class="gauge-icon">⚡</span>
+            <div class="gauge-track"><div class="gauge-bar energy" style="width:${(p.energy/p.maxEnergy)*100}%"></div></div>
+            <span class="gauge-num">${p.energy}/${p.maxEnergy}</span>
           </div>
-          <div class="life-bar">
-            <span>💀 ${p.terror}/${p.maxTerror}</span>
-            <div class="bar-fill"><div class="bar-val tr" style="width:${(p.terror/p.maxTerror)*100}%"></div></div>
+          <div class="gauge-row">
+            <span class="gauge-icon">💀</span>
+            <div class="gauge-track"><div class="gauge-bar terror" style="width:${(p.terror/p.maxTerror)*100}%"></div></div>
+            <span class="gauge-num">${p.terror}/${p.maxTerror}</span>
           </div>
         </div>
-        <div class="resources-grid">
+        <div class="dashboard-res-grid">
           <div>🍖 ${p.resources.food || 0}</div>
           <div>💰 ${p.resources.wealth || 0}</div>
           <div>🔮 ${p.resources.magic || 0}</div>
@@ -261,11 +408,11 @@ class AvalonClient {
       this.partySidebar.appendChild(card);
     });
 
-    // Story Log
+    // Story Chronicle
     this.gameLog.innerHTML = '';
     for (const line of s.log) {
       const el = document.createElement('div');
-      el.className = 'log-entry';
+      el.className = 'chronicle-entry';
       el.textContent = line;
       this.gameLog.appendChild(el);
     }
@@ -276,7 +423,7 @@ class AvalonClient {
     this.updateCombatModal();
     this.updateDiplomacyModal();
 
-    // 3D Board sync
+    // 3D Tabletop
     if (this.board3d) {
       this.board3d.updateState(s);
     }
@@ -291,10 +438,9 @@ class AvalonClient {
       const loc = s.locations[j.locationId];
       this.journalLocName.textContent = loc?.name || `Локация ${j.locationId}`;
 
-      // In client view, strophe is retrieved from server or catalog
-      import('../shared/data/journal-data.mjs').then(module => {
-        const entry = module.JOURNAL_ENTRIES[j.locationId];
-        const strophe = entry?.strophes[j.currentStropheId] || { text: 'Текст исследования...', choices: [] };
+      import('../shared/data/journal-data.mjs').then(mod => {
+        const entry = mod.JOURNAL_ENTRIES[j.locationId];
+        const strophe = entry?.strophes[j.currentStropheId] || { text: 'Текст исследований...', choices: [] };
 
         this.journalText.textContent = strophe.text;
         this.journalChoices.innerHTML = '';
@@ -302,8 +448,8 @@ class AvalonClient {
         if (strophe.choices) {
           strophe.choices.forEach((c, idx) => {
             const btn = document.createElement('button');
-            btn.className = 'journal-choice-btn';
-            btn.textContent = `• ${c.text}`;
+            btn.className = 'folio-choice-card';
+            btn.innerHTML = `<span>• ${c.text}</span> <span style="font-size:12px;color:#7a2818;">➔</span>`;
             btn.addEventListener('click', () => {
               this.sendAction({ type: 'JOURNAL_CHOICE', choiceIndex: idx });
             });
@@ -324,9 +470,7 @@ class AvalonClient {
       this.enemyName.textContent = c.enemy.name;
       this.enemyToughness.textContent = c.enemy.toughness;
       this.enemyMarkers.textContent = c.markers;
-      this.enemyTarget.textContent = c.enemy.toughness;
 
-      // Table brackets
       this.enemyAttackTable.innerHTML = '';
       (c.enemy.attackTable || []).forEach(row => {
         const isActive = c.markers >= row.min && c.markers <= row.max;
@@ -334,29 +478,27 @@ class AvalonClient {
         div.style.padding = '4px 8px';
         div.style.background = isActive ? 'rgba(212, 175, 55, 0.3)' : 'transparent';
         div.style.borderRadius = '4px';
-        div.textContent = `[${row.min}-${row.max} маркеров]: Урон ${row.damage}, Ужас ${row.terror || 0}`;
+        div.textContent = `[${row.min}-${row.max}]: Урон ${row.damage}, Ужас ${row.terror || 0}`;
         this.enemyAttackTable.appendChild(div);
       });
 
-      // Chain
       this.combatChain.innerHTML = '';
       c.chain.forEach(card => {
         const el = document.createElement('div');
-        el.className = 'combat-card-item';
-        el.innerHTML = `<b>${card.name}</b><p>${card.text || ''}</p>`;
+        el.className = 'combat-card-box';
+        el.innerHTML = `<b>${card.name}</b><p style="font-size:11px;color:#aaa;">${card.text || ''}</p>`;
         this.combatChain.appendChild(el);
       });
 
-      // Hand
       this.combatHand.innerHTML = '';
       const me = s.players[s.activePlayerIndex];
       (me.combatHand || []).forEach((card, idx) => {
         const el = document.createElement('div');
-        el.className = 'combat-card-item';
+        el.className = 'combat-card-box';
         el.innerHTML = `
           <div><b>${card.name}</b></div>
           <div style="font-size:11px;color:#aaa;">${card.text || ''}</div>
-          <button class="btn-primary" style="margin-top:6px;padding:4px 8px;font-size:11px;">Сыграть</button>
+          <button class="celtic-btn small primary" style="margin-top:6px;">Сыграть</button>
         `;
         el.querySelector('button').addEventListener('click', () => {
           this.sendAction({ type: 'COMBAT_PLAY_CARD', cardIndex: idx });
@@ -375,16 +517,15 @@ class AvalonClient {
       const d = s.activeDiplomacy;
       this.dipOpponentName.textContent = d.opponent.name;
 
-      // Hand
       this.diplomacyHand.innerHTML = '';
       const me = s.players[s.activePlayerIndex];
       (me.diplomacyHand || []).forEach((card, idx) => {
         const el = document.createElement('div');
-        el.className = 'combat-card-item';
+        el.className = 'combat-card-box';
         el.innerHTML = `
           <div><b>${card.name}</b></div>
           <div style="font-size:11px;color:#aaa;">${card.text || ''}</div>
-          <button class="btn-primary" style="margin-top:6px;padding:4px 8px;font-size:11px;">Привести довод</button>
+          <button class="celtic-btn small primary" style="margin-top:6px;">Привести</button>
         `;
         el.querySelector('button').addEventListener('click', () => {
           this.sendAction({ type: 'DIPLOMACY_PLAY_CARD', cardIndex: idx });
@@ -397,7 +538,6 @@ class AvalonClient {
   }
 }
 
-// Instantiate on load
 window.addEventListener('DOMContentLoaded', () => {
   window.app = new AvalonClient();
 });

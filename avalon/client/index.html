@@ -5,142 +5,180 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Осквернённый Грааль: Падение Авалона</title>
   <link rel="stylesheet" href="/client/style.css">
-  <!-- Babylon.js and Loaders -->
   <script src="/libs/babylon.js"></script>
-  <script src="/libs/babylonjs.loaders.min.js"></script>
 </head>
 <body>
-  <!-- 3D Canvas Background -->
+  <!-- 3D Tabletop Background Canvas -->
   <canvas id="renderCanvas"></canvas>
 
-  <!-- LOBBY SCREEN -->
+  <!-- LOBBY / CHARACTER SELECTION SCREEN -->
   <div id="lobbyModal" class="modal-backdrop">
-    <div class="lobby-card">
+    <div class="lobby-window">
       <div class="lobby-header">
-        <h1 class="celtic-title">Осквернённый Грааль</h1>
-        <h2 class="celtic-subtitle">Падение Авалона</h2>
-        <div class="celtic-divider"></div>
+        <div class="celtic-seal"></div>
+        <div>
+          <h1 class="celtic-title">Осквернённый Грааль</h1>
+          <h2 class="celtic-subtitle">Падение Авалона · Выбор персонажа</h2>
+        </div>
+        <div class="celtic-seal right"></div>
       </div>
 
-      <div class="lobby-body">
-        <div class="lobby-section">
-          <h3>Выберите героя</h3>
-          <div class="hero-selector" id="heroSelector">
-            <!-- Rendered by app.js -->
+      <div class="lobby-grid">
+        <!-- Left: Hero Roster Cards -->
+        <div class="hero-roster-column">
+          <div class="column-title">Герои Куанахта</div>
+          <div class="hero-cards-list" id="heroCardsList">
+            <!-- Dynamically populated hero cards -->
           </div>
         </div>
 
-        <div class="hero-details" id="heroDetails">
-          <!-- Dynamic hero card preview -->
-        </div>
+        <!-- Right: Detailed Hero Dossier & 3D Miniature Preview -->
+        <div class="hero-dossier-column">
+          <div class="dossier-top">
+            <div class="dossier-info" id="dossierInfo">
+              <!-- Name, title, vitals, attributes matrix -->
+            </div>
+            <div class="dossier-preview-box">
+              <div class="preview-title">Миниатюра</div>
+              <canvas id="heroPreviewCanvas"></canvas>
+            </div>
+          </div>
 
-        <div class="lobby-controls">
-          <label>Количество игроков:
-            <select id="playerCountSelect">
-              <option value="1">1 (Соло)</option>
-              <option value="2">2 Игрока</option>
-              <option value="3">3 Игрока</option>
-              <option value="4">4 Игрока</option>
+          <!-- Special Action and Flaw Cards -->
+          <div class="dossier-bottom" id="dossierBottom">
+            <!-- Action and Flaw cards -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Lobby Footer: Settings and Start -->
+      <div class="lobby-footer">
+        <div class="footer-settings">
+          <label class="setting-label">
+            <span>Режим партии:</span>
+            <select id="playerCountSelect" class="celtic-select">
+              <option value="1">1 Герой (Соло-поход)</option>
+              <option value="2">2 Героя (Команда)</option>
+              <option value="3">3 Героя (Отряд)</option>
+              <option value="4">4 Героя (Полная экспедиция)</option>
             </select>
           </label>
-          <button id="startGameBtn" class="btn-primary celtic-btn">Начать странствие</button>
         </div>
+        <button id="startGameBtn" class="celtic-btn primary large">Начать странствие</button>
       </div>
     </div>
   </div>
 
-  <!-- MAIN HUD -->
+  <!-- MAIN IN-GAME HUD -->
   <div id="gameUI" class="hud-container hidden">
-    <!-- Top Header -->
+    <!-- Top Header Bar -->
     <header class="hud-topbar">
-      <div class="topbar-left">
-        <div class="badge day-badge">
-          <span class="badge-label">ДЕНЬ</span>
-          <span id="dayCounter" class="badge-val">1</span>
+      <div class="topbar-section left">
+        <div class="celtic-chip day-chip">
+          <span class="chip-icon">☀️</span>
+          <span class="chip-label">День</span>
+          <b id="dayCounter" class="chip-val">1</b>
         </div>
-        <div class="badge chapter-badge">
-          <span class="badge-label">МИССИЯ</span>
-          <span id="missionTitle" class="badge-val">Глава 1: Странствие начинается</span>
-        </div>
-      </div>
-
-      <div class="topbar-center">
-        <div class="menhir-status-row" id="menhirsRow">
-          <!-- Active Menhirs dial display -->
+        <div class="celtic-chip mission-chip">
+          <span class="chip-icon">📜</span>
+          <span id="missionTitle" class="chip-text">Глава 1: Странствие начинается</span>
         </div>
       </div>
 
-      <div class="topbar-right">
-        <button id="undoBtn" class="hud-btn" title="Отменить последнее действие">⮌ Отмена</button>
-        <button id="saveBtn" class="hud-btn" title="Сохранить игру">💾 Сохранить</button>
+      <div class="topbar-section center" id="menhirsRow">
+        <!-- Active Menhirs dials -->
+      </div>
+
+      <div class="topbar-section right">
+        <button id="undoBtn" class="celtic-btn small" title="Отменить последнее действие">⮌ Отмена</button>
+        <button id="saveBtn" class="celtic-btn small" title="Сохранить партию">💾 Сохранить</button>
       </div>
     </header>
 
     <!-- Daily Event Banner -->
-    <div class="event-banner" id="eventBanner">
-      <span class="event-icon">📜</span>
-      <span id="eventText" class="event-text">Событие дня...</span>
+    <div class="event-strip" id="eventBanner">
+      <span class="strip-icon">⚡</span>
+      <div class="strip-body">
+        <b id="eventName">Густой туман</b>: <span id="eventDesc">Перемещение требует на 1 энергию больше.</span>
+      </div>
     </div>
 
-    <!-- Main Workspace: Left Party HUD, Bottom Action Bar, Right Log -->
+    <!-- Left Sidebar: Character Dashboard -->
     <aside class="hud-sidebar-left" id="partySidebar">
-      <!-- Active player boards -->
+      <!-- Player cards with health/energy/terror dials and resources -->
     </aside>
 
+    <!-- Right Sidebar: Story Log -->
     <aside class="hud-sidebar-right">
-      <div class="log-container">
-        <div class="log-header">Летопись странствия</div>
-        <div class="log-body" id="gameLog">
-          <!-- Story messages -->
+      <div class="chronicle-panel">
+        <div class="chronicle-header">
+          <span>Летопись Авалона</span>
+        </div>
+        <div class="chronicle-log" id="gameLog">
+          <!-- Story entries -->
         </div>
       </div>
     </aside>
 
-    <!-- Bottom Actions Toolbar -->
+    <!-- Bottom Action Dock -->
     <footer class="hud-bottombar">
-      <div class="action-btn-group">
-        <button id="actionExploreBtn" class="action-btn">
-          <span class="icon">📖</span>
-          <span class="label">Исследовать (1⚡)</span>
+      <div class="action-dock">
+        <button id="actionExploreBtn" class="action-dock-btn">
+          <span class="btn-glyph">📖</span>
+          <div class="btn-labels">
+            <b>Исследовать</b>
+            <small>1 Энергия</small>
+          </div>
         </button>
-        <button id="actionLocationBtn" class="action-btn">
-          <span class="icon">⛺</span>
-          <span class="label">Действие локации (1⚡)</span>
+
+        <button id="actionLocationBtn" class="action-dock-btn">
+          <span class="btn-glyph">⛺</span>
+          <div class="btn-labels">
+            <b>Действие карты</b>
+            <small>1 Энергия</small>
+          </div>
         </button>
-        <button id="actionHeroBtn" class="action-btn">
-          <span class="icon">✨</span>
-          <span class="label">Способность героя (1⚡)</span>
+
+        <button id="actionHeroBtn" class="action-dock-btn">
+          <span class="btn-glyph">✨</span>
+          <div class="btn-labels">
+            <b id="heroActionName">Способность</b>
+            <small>1 Энергия</small>
+          </div>
         </button>
-        <button id="actionMenhirBtn" class="action-btn highlight">
-          <span class="icon">🗿</span>
-          <span class="label">Пробудить менгир (2⚡, 1🔮)</span>
+
+        <button id="actionMenhirBtn" class="action-dock-btn menhir-btn">
+          <span class="btn-glyph">🗿</span>
+          <div class="btn-labels">
+            <b>Пробудить менгир</b>
+            <small>2⚡ · 1🔮</small>
+          </div>
         </button>
-        <button id="actionPassBtn" class="action-btn pass">
-          <span class="icon">🌙</span>
-          <span class="label">Завершить день</span>
+
+        <button id="actionPassBtn" class="action-dock-btn pass-btn">
+          <span class="btn-glyph">🌙</span>
+          <div class="btn-labels">
+            <b>Завершить день</b>
+            <small>Отдых и еда</small>
+          </div>
         </button>
       </div>
     </footer>
   </div>
 
-  <!-- JOURNAL / EXPLORATION MODAL -->
+  <!-- RESEARCH JOURNAL MODAL -->
   <div id="journalModal" class="modal-backdrop hidden">
-    <div class="journal-book">
-      <div class="journal-corner tl"></div>
-      <div class="journal-corner tr"></div>
-      <div class="journal-corner bl"></div>
-      <div class="journal-corner br"></div>
-
-      <div class="journal-content">
-        <div class="journal-header">
-          <h2 id="journalLocName">Деревня Куанахт</h2>
-          <div class="journal-loc-num" id="journalLocNum">101</div>
-        </div>
-        <div class="journal-text-pane">
-          <p id="journalText">Загрузка текста исследований...</p>
-        </div>
-        <div class="journal-choices-pane" id="journalChoices">
-          <!-- Choices with requirement badges -->
+    <div class="journal-folio">
+      <div class="folio-header">
+        <div class="folio-loc-badge" id="journalLocNum">101</div>
+        <h2 id="journalLocName" class="folio-title">Деревня Куанахт</h2>
+        <button class="folio-close-btn" onclick="document.getElementById('journalModal').classList.add('hidden')">✕</button>
+      </div>
+      <div class="folio-divider"></div>
+      <div class="folio-body">
+        <div class="folio-narrative" id="journalText">Загрузка текста исследований...</div>
+        <div class="folio-choices-group" id="journalChoices">
+          <!-- Structured choices -->
         </div>
       </div>
     </div>
@@ -148,38 +186,38 @@
 
   <!-- COMBAT MODAL -->
   <div id="combatModal" class="modal-backdrop hidden">
-    <div class="combat-arena">
-      <div class="combat-enemy-panel">
-        <div class="card-frame" id="enemyCardFrame">
-          <h3 id="enemyName">Лесной зверь</h3>
-          <div class="enemy-stats">
-            <span class="stat-badge">Стойкость: <b id="enemyToughness">6</b></span>
-            <span class="stat-badge">Маркеры: <b id="enemyMarkers">0</b> / <span id="enemyTarget">6</span></span>
+    <div class="combat-battlefield">
+      <div class="enemy-card-column">
+        <div class="enemy-card-box">
+          <h3 id="enemyName" class="enemy-title">Существо</h3>
+          <div class="enemy-toughness-gauge">
+            <span class="gauge-label">Стойкость:</span>
+            <span class="gauge-val"><b id="enemyMarkers">0</b> / <b id="enemyToughness">6</b></span>
           </div>
           <div class="enemy-attack-table" id="enemyAttackTable">
-            <!-- Table brackets -->
+            <!-- Brackets -->
           </div>
         </div>
       </div>
 
-      <div class="combat-player-panel">
-        <div class="combat-top">
-          <h4>Цепочка ударов</h4>
-          <div class="combat-chain" id="combatChain">
-            <!-- Played cards in combo -->
+      <div class="player-combat-column">
+        <div class="chain-section">
+          <h4>Комбо-цепочка ударов</h4>
+          <div class="cards-chain-row" id="combatChain">
+            <!-- Played cards -->
           </div>
         </div>
 
-        <div class="combat-hand-container">
-          <h4>Ваша рука</h4>
-          <div class="combat-hand" id="combatHand">
+        <div class="hand-section">
+          <h4>Боевые приёмы в руке</h4>
+          <div class="cards-hand-row" id="combatHand">
             <!-- Hand cards -->
           </div>
         </div>
 
-        <div class="combat-controls">
-          <button id="combatEndTurnBtn" class="btn-primary">Завершить атаку (Ход врага)</button>
-          <button id="combatRetreatBtn" class="btn-secondary">Отступить из боя (1⚡, 1❤)</button>
+        <div class="combat-actions-bar">
+          <button id="combatEndTurnBtn" class="celtic-btn primary">Завершить атаку (Ход врага)</button>
+          <button id="combatRetreatBtn" class="celtic-btn danger">Отступить из боя (1⚡, 1❤)</button>
         </div>
       </div>
     </div>
@@ -187,44 +225,43 @@
 
   <!-- DIPLOMACY MODAL -->
   <div id="diplomacyModal" class="modal-backdrop hidden">
-    <div class="diplomacy-board">
-      <div class="diplomacy-opponent-box">
+    <div class="diplomacy-arena">
+      <div class="dip-opponent-card">
         <h3 id="dipOpponentName">Собеседник</h3>
-        <div class="sympathy-meter">
-          <div class="sympathy-scale">
-            <span class="step neg">-3</span>
-            <span class="step neg">-2</span>
-            <span class="step neg">-1</span>
-            <span class="step zero">0</span>
-            <span class="step pos">+1</span>
-            <span class="step pos">+2</span>
-            <span class="step pos goal">+3</span>
+        <div class="sympathy-track-container">
+          <div class="track-title">Шкала симпатии</div>
+          <div class="sympathy-track-steps">
+            <div class="symp-step red" data-val="-3">-3</div>
+            <div class="symp-step red" data-val="-2">-2</div>
+            <div class="symp-step orange" data-val="-1">-1</div>
+            <div class="symp-step neutral" data-val="0">0</div>
+            <div class="symp-step green" data-val="1">+1</div>
+            <div class="symp-step green" data-val="2">+2</div>
+            <div class="symp-step gold" data-val="3">+3</div>
           </div>
-          <div id="sympathyMarker" class="sympathy-pointer">●</div>
+          <div id="sympathyMarker" class="sympathy-needle">▲</div>
         </div>
       </div>
 
-      <div class="diplomacy-hand-container">
+      <div class="dip-cards-column">
         <h4>Дипломатические аргументы</h4>
-        <div class="diplomacy-hand" id="diplomacyHand">
-          <!-- Cards -->
+        <div class="cards-hand-row" id="diplomacyHand">
+          <!-- Hand cards -->
+        </div>
+        <div class="dip-actions-bar">
+          <button id="dipEndTurnBtn" class="celtic-btn primary">Завершить довод (Реакция)</button>
         </div>
       </div>
-
-      <div class="diplomacy-controls">
-        <button id="dipEndTurnBtn" class="btn-primary">Завершить довод (Реакция)</button>
-      </div>
     </div>
   </div>
 
-  <!-- Card Zoom View -->
+  <!-- Card Zoom Viewer -->
   <div id="cardZoomModal" class="modal-backdrop hidden" onclick="this.classList.add('hidden')">
-    <div class="zoom-card-container">
-      <img id="zoomCardImg" src="" alt="Карта">
+    <div class="zoom-box">
+      <img id="zoomCardImg" src="" alt="Оригинальный скан карты">
     </div>
   </div>
 
-  <!-- Client scripts -->
   <script type="module" src="/client/board3d.js"></script>
   <script type="module" src="/client/cards-render.js"></script>
   <script type="module" src="/client/app.js"></script>
