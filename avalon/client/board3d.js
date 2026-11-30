@@ -1,9 +1,8 @@
 /**
  * 3D Babylon.js Tabletop for Tainted Grail: Fall of Avalon.
- * High-fidelity dark Celtic atmospheric environment with authentic 3D OBJ miniatures.
+ * Includes interactive location hover/travel highlights and authentic Menhir dial counters.
  */
 
-// OBJ Parser converting Z-up models into Babylon Y-up coordinates standing upright
 function parseObjZUp(text, targetHeight = 3.0) {
   const verts = [];
   const uvs = [];
@@ -46,8 +45,6 @@ function parseObjZUp(text, targetHeight = 3.0) {
           const pt = verts[vi];
           if (!pt) continue;
 
-          // Convert Z-up OBJ to Y-up Babylon:
-          // pt[0] is X, pt[1] is Y (depth), pt[2] is Z (vertical height)
           positions.push(pt[0], pt[2], -pt[1]);
 
           if (ti >= 0 && uvs[ti]) {
@@ -73,7 +70,6 @@ function parseObjZUp(text, targetHeight = 3.0) {
     }
   }
 
-  // Z-height span
   const zSpan = max[2] - min[2] || 1;
   const scale = targetHeight / zSpan;
   const cx = (min[0] + max[0]) / 2;
@@ -82,7 +78,7 @@ function parseObjZUp(text, targetHeight = 3.0) {
 
   for (let i = 0; i < positions.length; i += 3) {
     positions[i] = (positions[i] - cx) * scale;
-    positions[i + 1] = (positions[i + 1] - baseZ) * scale; // Y=0 at base!
+    positions[i + 1] = (positions[i + 1] - baseZ) * scale;
     positions[i + 2] = (positions[i + 2] + cy) * scale;
   }
 
@@ -147,6 +143,7 @@ export class Board3D {
     this.locationMeshes = new Map();
     this.menhirMeshes = new Map();
     this.heroMeshes = new Map();
+    this.activePlayerLocId = 101;
 
     this.initCamera();
     this.initLights();
@@ -174,13 +171,11 @@ export class Board3D {
   }
 
   initLights() {
-    // Ambient moonlight
     this.ambientLight = new BABYLON.HemisphericLight('hemiLight', new BABYLON.Vector3(0, 1, 0), this.scene);
     this.ambientLight.intensity = 0.75;
     this.ambientLight.diffuse = new BABYLON.Color3(0.85, 0.9, 1.0);
     this.ambientLight.groundColor = new BABYLON.Color3(0.18, 0.2, 0.25);
 
-    // Directional moonlight casting soft rim shadows
     this.dirLight = new BABYLON.DirectionalLight('dirLight', new BABYLON.Vector3(-1, -2, -1), this.scene);
     this.dirLight.position = new BABYLON.Vector3(20, 50, 20);
     this.dirLight.intensity = 0.9;
@@ -188,7 +183,6 @@ export class Board3D {
   }
 
   initEnvironment() {
-    // Atmospheric dark Celtic stone table with carved runes
     const ground = BABYLON.MeshBuilder.CreateGround('ground', { width: 160, height: 160 }, this.scene);
     const groundMat = new BABYLON.StandardMaterial('groundMat', this.scene);
     groundMat.diffuseColor = new BABYLON.Color3(0.09, 0.11, 0.14);
@@ -196,7 +190,6 @@ export class Board3D {
     ground.material = groundMat;
     ground.position.y = -0.1;
 
-    // Center Celtic ritual ring
     const ring = BABYLON.MeshBuilder.CreateTorus('ritualRing', { diameter: 48, thickness: 0.15, tessellation: 64 }, this.scene);
     const ringMat = new BABYLON.StandardMaterial('ringMat', this.scene);
     ringMat.emissiveColor = new BABYLON.Color3(0.18, 0.14, 0.08);
@@ -207,6 +200,12 @@ export class Board3D {
 
   updateState(state) {
     if (!state) return;
+
+    const activeHero = state.players[state.activePlayerIndex];
+    if (activeHero) {
+      this.activePlayerLocId = activeHero.locationId;
+    }
+
     this.syncLocations(state.locations);
     this.syncMenhirs(state.menhirs);
     this.syncHeroes(state.players);
@@ -216,7 +215,6 @@ export class Board3D {
     const SPACING_X = 8.6;
     const SPACING_Z = 12.0;
 
-    // Card dimensions: ratio 0.7 (standard tarot card)
     const CARD_W = 7.0;
     const CARD_D = 10.0;
 
@@ -227,7 +225,7 @@ export class Board3D {
       if (!entry) {
         const root = new BABYLON.TransformNode(`locRoot_${id}`, this.scene);
 
-        // 1. Dark stone card back bevel
+        // 1. Dark stone card bevel
         const baseBox = BABYLON.MeshBuilder.CreateBox(`locBase_${id}`, {
           width: CARD_W + 0.3,
           height: 0.2,
@@ -240,12 +238,12 @@ export class Board3D {
         baseBox.position.y = 0.1;
         baseBox.parent = root;
 
-        // 2. Card face plane with high-res texture
+        // 2. Card face plane with 1:1 original scan
         const cardPlane = BABYLON.MeshBuilder.CreatePlane(`locFace_${id}`, {
           width: CARD_W,
           height: CARD_D
         }, this.scene);
-        cardPlane.rotation.x = Math.PI / 2; // Flat on table facing up
+        cardPlane.rotation.x = Math.PI / 2;
         cardPlane.position.y = 0.21;
         cardPlane.parent = root;
 
@@ -259,32 +257,39 @@ export class Board3D {
         faceMat.specularColor = new BABYLON.Color3(0.1, 0.1, 0.1);
         cardPlane.material = faceMat;
 
-        // Position by coordinates
+        // 3. Glowing movement indicator ring
+        const glowBorder = BABYLON.MeshBuilder.CreateTorus(`glowBorder_${id}`, {
+          diameter: 8.5,
+          thickness: 0.15,
+          tessellation: 32
+        }, this.scene);
+        glowBorder.rotation.x = Math.PI / 2;
+        glowBorder.position.y = 0.18;
+        glowBorder.parent = root;
+        glowBorder.setEnabled(false);
+
+        const glowMat = new BABYLON.StandardMaterial(`glowMat_${id}`, this.scene);
+        glowMat.emissiveColor = new BABYLON.Color3(0.85, 0.65, 0.2);
+        glowBorder.material = glowMat;
+
         const coord = loc.coords || { x: 0, y: 0 };
         root.position.x = coord.x * SPACING_X;
         root.position.z = coord.y * SPACING_Z;
         root.position.y = 0;
 
-        // Click handler
+        const onPick = () => {
+          if (this.onLocationClick) this.onLocationClick(id);
+        };
         baseBox.actionManager = new BABYLON.ActionManager(this.scene);
-        baseBox.actionManager.registerAction(
-          new BABYLON.ExecuteCodeAction(BABYLON.ActionManager.OnPickTrigger, () => {
-            if (this.onLocationClick) this.onLocationClick(id);
-          })
-        );
+        baseBox.actionManager.registerAction(new BABYLON.ExecuteCodeAction(BABYLON.ActionManager.OnPickTrigger, onPick));
         cardPlane.actionManager = new BABYLON.ActionManager(this.scene);
-        cardPlane.actionManager.registerAction(
-          new BABYLON.ExecuteCodeAction(BABYLON.ActionManager.OnPickTrigger, () => {
-            if (this.onLocationClick) this.onLocationClick(id);
-          })
-        );
+        cardPlane.actionManager.registerAction(new BABYLON.ExecuteCodeAction(BABYLON.ActionManager.OnPickTrigger, onPick));
 
-        entry = { root, baseBox, cardPlane };
+        entry = { root, baseBox, cardPlane, glowBorder };
         this.locationMeshes.set(id, entry);
       }
     }
 
-    // Clean up engulfed locations
     for (const [id, entry] of this.locationMeshes.entries()) {
       if (!locations[id]) {
         entry.root.dispose();
@@ -294,8 +299,6 @@ export class Board3D {
   }
 
   async syncMenhirs(menhirs) {
-    const SPACING_X = 8.6;
-    const SPACING_Z = 12.0;
     const activeIds = new Set();
 
     for (const m of menhirs) {
@@ -307,19 +310,16 @@ export class Board3D {
         const locEntry = this.locationMeshes.get(m.locationId);
         if (locEntry) {
           root.position.x = locEntry.root.position.x;
-          // Place menhir in upper section of location card
           root.position.z = locEntry.root.position.z + 1.8;
           root.position.y = 0.22;
         }
 
-        // Warm light source from active Menhir
         const menhirLight = new BABYLON.PointLight(`menhirLight_${m.locationId}`, new BABYLON.Vector3(0, 4, 0), this.scene);
         menhirLight.parent = root;
         menhirLight.diffuse = new BABYLON.Color3(1.0, 0.8, 0.4);
         menhirLight.intensity = 1.6;
         menhirLight.range = 18;
 
-        // Load 3D Menhir OBJ (Z-up converted to stand upright!)
         const objUrl = `/data/3d/models/menhir1.obj`;
         const texUrl = `/data/3d/textures/menhir1.png`;
 
@@ -327,7 +327,6 @@ export class Board3D {
           if (mesh) {
             mesh.parent = root;
           } else {
-            // Procedural fallback
             const cyl = BABYLON.MeshBuilder.CreateCylinder(`menhirFall_${m.locationId}`, {
               height: 4.8,
               diameterTop: 1.2,
@@ -341,20 +340,40 @@ export class Board3D {
           }
         });
 
-        // Glowing dial counter base ring
-        const dialRing = BABYLON.MeshBuilder.CreateTorus(`dial_${m.locationId}`, {
-          diameter: 2.6,
-          thickness: 0.35,
-          tessellation: 24
+        // 3D Dial Figurine with dynamic numeric texture (8 to 1 countdown!)
+        const dialCyl = BABYLON.MeshBuilder.CreateCylinder(`dialCyl_${m.locationId}`, {
+          height: 0.4,
+          diameter: 2.4,
+          tessellation: 8
         }, this.scene);
-        const dialMat = new BABYLON.StandardMaterial(`dialMat_${m.locationId}`, this.scene);
-        dialMat.emissiveColor = new BABYLON.Color3(0.95, 0.75, 0.25);
-        dialRing.material = dialMat;
-        dialRing.parent = root;
-        dialRing.position.y = 0.3;
+        dialCyl.position.y = 0.25;
+        dialCyl.parent = root;
 
-        entry = { root, dialRing, light: menhirLight };
+        const dynamicTex = new BABYLON.DynamicTexture(`dialTex_${m.locationId}`, { width: 256, height: 256 }, this.scene);
+        const dialMat = new BABYLON.StandardMaterial(`dialMat_${m.locationId}`, this.scene);
+        dialMat.diffuseTexture = dynamicTex;
+        dialMat.emissiveTexture = dynamicTex;
+        dialCyl.material = dialMat;
+
+        entry = { root, dialCyl, dynamicTex, light: menhirLight };
         this.menhirMeshes.set(m.locationId, entry);
+      }
+
+      // Update dial number display
+      if (entry && entry.dynamicTex) {
+        const ctx = entry.dynamicTex.getContext();
+        ctx.fillStyle = '#1c160c';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = '#d4af37';
+        ctx.lineWidth = 10;
+        ctx.strokeRect(10, 10, 236, 236);
+
+        ctx.font = 'bold 120px Georgia, serif';
+        ctx.fillStyle = '#f39c12';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(m.dial), 128, 128);
+        entry.dynamicTex.update();
       }
     }
 
@@ -381,7 +400,6 @@ export class Board3D {
       if (!entry) {
         const root = new BABYLON.TransformNode(`heroRoot_${p.id}`, this.scene);
 
-        // Load 3D hero OBJ (standing upright!)
         const objName = p.id === 'niamh' ? 'niamh.001.obj' : `${p.id}.obj`;
         const objUrl = `/data/3d/models/${objName}`;
         const texUrl = `/data/3d/textures/${p.id}.png`;
@@ -403,7 +421,6 @@ export class Board3D {
           }
         });
 
-        // Round miniature pedestal in hero faction color
         const baseRing = BABYLON.MeshBuilder.CreateCylinder(`heroBase_${p.id}`, {
           height: 0.25,
           diameter: 1.8
@@ -421,7 +438,6 @@ export class Board3D {
 
       const locEntry = this.locationMeshes.get(p.locationId);
       if (locEntry) {
-        // Place hero in bottom portion of location card
         entry.root.position.x = locEntry.root.position.x + (p.seatIndex * 1.6 - 0.8);
         entry.root.position.z = locEntry.root.position.z - 2.2;
         entry.root.position.y = 0.22;

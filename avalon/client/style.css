@@ -954,3 +954,191 @@ html, body {
   border-radius: 8px;
   box-shadow: 0 16px 60px rgba(0, 0, 0, 0.95);
 }
+
+/* ==========================================================================
+   CHARACTER SHEET & LEVEL UP MODAL
+   ========================================================================== */
+.sheet-modal-window {
+  width: 900px;
+  max-width: 95vw;
+  max-height: 90vh;
+  background: var(--bg-panel);
+  border: 2px solid var(--border-gold);
+  border-radius: 10px;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.95);
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  overflow-y: auto;
+}
+
+.sheet-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border-stone);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+}
+
+.sheet-title {
+  font-size: 22px;
+  color: var(--gold-accent);
+}
+
+.sheet-exp-badge {
+  font-size: 13px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.sheet-exp-badge b {
+  color: var(--gold-accent);
+  font-size: 16px;
+}
+
+.sheet-section-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--gold-accent);
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.sheet-upgrade-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.upgrade-branch-card {
+  background: #111722;
+  border: 1px solid var(--border-stone);
+  border-radius: 8px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.upgrade-trait-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upgrade-trait-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.upgrade-trait-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.upgrade-cost-tag {
+  font-size: 11px;
+  color: var(--gold-accent);
+}
+
+/* Gear Slots Grid */
+.sheet-gear-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
+.gear-slot {
+  background: #111722;
+  border: 1px solid var(--border-stone);
+  border-radius: 6px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 80px;
+}
+
+.slot-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.slot-content {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+
+.backpack-section {
+  margin-top: 16px;
+  background: #111722;
+  border: 1px solid var(--border-stone);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.backpack-title {
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 8px;
+}
+
+.backpack-items-list {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.backpack-item-chip {
+  background: #182230;
+  border: 1px solid var(--border-gold-dim);
+  border-radius: 6px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+/* Combat Card Key Visuals */
+.combat-card-box {
+  position: relative;
+  overflow: visible;
+}
+
+.key-tab-right {
+  position: absolute;
+  right: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 24px;
+  border-radius: 0 4px 4px 0;
+  background: var(--gold-accent);
+  box-shadow: 0 0 8px rgba(212, 175, 55, 0.6);
+  z-index: 2;
+}
+
+.key-notch-left {
+  position: absolute;
+  left: -8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 24px;
+  border-radius: 4px 0 0 4px;
+  background: #0d121a;
+  border: 1px solid var(--gold-accent);
+  z-index: 2;
+}

@@ -1,4 +1,5 @@
 import { Board3D } from './board3d.js';
+import { soundEngine } from './audio.js';
 import { CHARACTERS } from '../shared/data/cards-catalog.mjs';
 
 class AvalonClient {
@@ -37,6 +38,17 @@ class AvalonClient {
     this.partySidebar = document.getElementById('partySidebar');
     this.gameLog = document.getElementById('gameLog');
 
+    this.charSheetModal = document.getElementById('charSheetModal');
+    this.sheetHeroName = document.getElementById('sheetHeroName');
+    this.sheetExpVal = document.getElementById('sheetExpVal');
+    this.sheetUpgradeGrid = document.getElementById('sheetUpgradeGrid');
+    this.slotWeapon = document.getElementById('slotWeapon');
+    this.slotShield = document.getElementById('slotShield');
+    this.slotArmor = document.getElementById('slotArmor');
+    this.slotCompanion = document.getElementById('slotCompanion');
+    this.slotRelic = document.getElementById('slotRelic');
+    this.backpackItemsList = document.getElementById('backpackItemsList');
+
     this.journalModal = document.getElementById('journalModal');
     this.journalLocName = document.getElementById('journalLocName');
     this.journalLocNum = document.getElementById('journalLocNum');
@@ -59,12 +71,14 @@ class AvalonClient {
     this.diplomacyHand = document.getElementById('diplomacyHand');
     this.dipEndTurnBtn = document.getElementById('dipEndTurnBtn');
 
+    this.soundToggleBtn = document.getElementById('soundToggleBtn');
     this.undoBtn = document.getElementById('undoBtn');
     this.saveBtn = document.getElementById('saveBtn');
 
     this.actionExploreBtn = document.getElementById('actionExploreBtn');
     this.actionLocationBtn = document.getElementById('actionLocationBtn');
     this.actionHeroBtn = document.getElementById('actionHeroBtn');
+    this.actionSheetBtn = document.getElementById('actionSheetBtn');
     this.actionMenhirBtn = document.getElementById('actionMenhirBtn');
     this.actionPassBtn = document.getElementById('actionPassBtn');
   }
@@ -72,6 +86,7 @@ class AvalonClient {
   init3D() {
     this.board3d = new Board3D('renderCanvas', (locId) => {
       if (this.gameState && this.gameState.phase === 'day') {
+        soundEngine.playTravel();
         this.sendAction({ type: 'TRAVEL', targetLocationId: locId });
       }
     });
@@ -126,25 +141,40 @@ class AvalonClient {
 
   bindEvents() {
     this.startGameBtn.addEventListener('click', () => {
+      soundEngine.ensureContext();
       const count = parseInt(this.playerCountSelect.value, 10);
       this.ws.send(JSON.stringify({ type: 'set_player_count', count }));
       this.ws.send(JSON.stringify({ type: 'select_hero', heroId: this.selectedHeroId }));
       this.ws.send(JSON.stringify({ type: 'start_game' }));
     });
 
+    this.soundToggleBtn.addEventListener('click', () => {
+      soundEngine.ensureContext();
+      const isMuted = soundEngine.toggleMute();
+      this.soundToggleBtn.textContent = isMuted ? '🔇 Звук выкл' : '🔊 Звук';
+    });
+
     this.actionExploreBtn.addEventListener('click', () => {
+      soundEngine.playPageTurn();
       this.sendAction({ type: 'EXPLORE' });
     });
 
     this.actionLocationBtn.addEventListener('click', () => {
+      soundEngine.playTravel();
       this.sendAction({ type: 'LOCATION_ACTION' });
     });
 
     this.actionHeroBtn.addEventListener('click', () => {
+      soundEngine.playMenhirAwaken();
       this.sendAction({ type: 'HERO_ACTION' });
     });
 
+    this.actionSheetBtn.addEventListener('click', () => {
+      this.openCharSheet();
+    });
+
     this.actionMenhirBtn.addEventListener('click', () => {
+      soundEngine.playMenhirAwaken();
       this.sendAction({ type: 'ACTIVATE_MENHIR' });
     });
 
@@ -161,14 +191,17 @@ class AvalonClient {
     });
 
     this.combatEndTurnBtn.addEventListener('click', () => {
+      soundEngine.playCombatStrike();
       this.sendAction({ type: 'COMBAT_END_TURN' });
     });
 
     this.combatRetreatBtn.addEventListener('click', () => {
+      soundEngine.playTravel();
       this.sendAction({ type: 'COMBAT_RETREAT' });
     });
 
     this.dipEndTurnBtn.addEventListener('click', () => {
+      soundEngine.playDiplomacyChime();
       this.sendAction({ type: 'DIPLOMACY_END_TURN' });
     });
   }
@@ -312,7 +345,6 @@ class AvalonClient {
       this.previewMesh = null;
     }
 
-    // Procedural cylinder miniature base
     const group = new BABYLON.TransformNode('prevGroup', this.previewScene);
 
     const colors = {
@@ -346,6 +378,115 @@ class AvalonClient {
   }
 
   // --------------------------------------------------------------------------
+  // CHARACTER SHEET MODAL & LEVEL UP
+  // --------------------------------------------------------------------------
+  openCharSheet() {
+    const s = this.gameState;
+    if (!s) return;
+    const me = s.players[s.activePlayerIndex];
+    if (!me) return;
+
+    this.charSheetModal.classList.remove('hidden');
+    this.sheetHeroName.textContent = `${me.name} — ${me.title}`;
+    this.sheetExpVal.textContent = me.resources.exp || 0;
+
+    const PAIRS = [
+      { name: 'Ветка 1: Натиск и милосердие', t1: 'aggression', l1: '⚔️ Агрессия', t2: 'empathy', l2: '🕊️ Сочувствие' },
+      { name: 'Ветка 2: Стойкость и бдительность', t1: 'courage', l1: '🛡️ Мужество', t2: 'caution', l2: '👁️ Осторожность' },
+      { name: 'Ветка 3: Смекалка и вера', t1: 'practicality', l1: '⚙️ Практичность', t2: 'spirituality', l2: '🔮 Духовность' }
+    ];
+
+    this.sheetUpgradeGrid.innerHTML = '';
+    const exp = me.resources.exp || 0;
+
+    PAIRS.forEach(pair => {
+      const v1 = me.traits[pair.t1] || 0;
+      const v2 = me.traits[pair.t2] || 0;
+      const total = v1 + v2;
+      const nextCost = Math.min(10, (total + 1) * 2);
+
+      const card = document.createElement('div');
+      card.className = 'upgrade-branch-card';
+      card.innerHTML = `
+        <div style="font-weight:700;font-size:12px;color:#d4af37;border-bottom:1px solid #2e3846;padding-bottom:4px;">${pair.name}</div>
+        
+        <div class="upgrade-trait-row">
+          <div class="upgrade-trait-header"><span>${pair.l1}</span> <b>${v1} / 5</b></div>
+          <div class="upgrade-trait-footer">
+            <span class="upgrade-cost-tag">След.: ${nextCost} EXP</span>
+            <button class="celtic-btn small primary" ${exp >= nextCost && v1 < 5 ? '' : 'disabled'}>+1 Очко</button>
+          </div>
+        </div>
+
+        <div class="upgrade-trait-row" style="margin-top:6px;">
+          <div class="upgrade-trait-header"><span>${pair.l2}</span> <b>${v2} / 5</b></div>
+          <div class="upgrade-trait-footer">
+            <span class="upgrade-cost-tag">След.: ${nextCost} EXP</span>
+            <button class="celtic-btn small primary" ${exp >= nextCost && v2 < 5 ? '' : 'disabled'}>+1 Очко</button>
+          </div>
+        </div>
+      `;
+
+      const btns = card.querySelectorAll('button');
+      btns[0].addEventListener('click', () => {
+        this.sendAction({ type: 'LEVEL_UP', trait: pair.t1 });
+        setTimeout(() => this.openCharSheet(), 100);
+      });
+      btns[1].addEventListener('click', () => {
+        this.sendAction({ type: 'LEVEL_UP', trait: pair.t2 });
+        setTimeout(() => this.openCharSheet(), 100);
+      });
+
+      this.sheetUpgradeGrid.appendChild(card);
+    });
+
+    // Equipment Slots
+    const eq = me.equipped || {};
+    this.renderSlot(this.slotWeapon, eq.weapon, 'weapon');
+    this.renderSlot(this.slotShield, eq.shield, 'shield');
+    this.renderSlot(this.slotArmor, eq.armor, 'armor');
+    this.renderSlot(this.slotCompanion, eq.companion, 'companion');
+    this.renderSlot(this.slotRelic, eq.relic, 'relic');
+
+    // Backpack items
+    this.backpackItemsList.innerHTML = '';
+    if (!me.items || me.items.length === 0) {
+      this.backpackItemsList.innerHTML = '<span style="color:#888;font-size:12px;">Походный мешок пуст</span>';
+    } else {
+      me.items.forEach((item, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'backpack-item-chip';
+        chip.innerHTML = `
+          <span><b>${item.name}</b> (${item.text || ''})</span>
+          <button class="celtic-btn small primary">Надеть</button>
+        `;
+        chip.querySelector('button').addEventListener('click', () => {
+          this.sendAction({ type: 'EQUIP_ITEM', itemIndex: idx });
+          setTimeout(() => this.openCharSheet(), 100);
+        });
+        this.backpackItemsList.appendChild(chip);
+      });
+    }
+  }
+
+  renderSlot(element, item, slotKey) {
+    if (!item) {
+      element.innerHTML = '<span style="color:#666;">Пусто</span>';
+    } else {
+      element.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span><b>${item.name}</b></span>
+          <button class="celtic-btn small danger">Снять</button>
+        </div>
+      `;
+      element.querySelector('button').addEventListener('click', () => {
+        this.sendAction({ type: 'UNEQUIP_ITEM', slot: slotKey });
+        setTimeout(() => this.openCharSheet(), 100);
+      });
+    }
+  }
+
+  // --------------------------------------------------------------------------
   // IN-GAME HUD & GAMEPLAY
   // --------------------------------------------------------------------------
   renderGameState() {
@@ -375,6 +516,8 @@ class AvalonClient {
       const isTurn = idx === s.activePlayerIndex;
       const card = document.createElement('div');
       card.className = `hero-dashboard-mat ${isTurn ? 'active-turn' : ''}`;
+      card.style.cursor = 'pointer';
+      card.title = 'Нажмите, чтобы открыть планшет прокачки и снаряжения';
       card.innerHTML = `
         <div class="dashboard-hero-title">
           <span class="dashboard-hero-name">${p.name} ${isTurn ? '★' : ''}</span>
@@ -405,6 +548,11 @@ class AvalonClient {
           <div>📖 ${p.resources.exp || 0}</div>
         </div>
       `;
+
+      card.addEventListener('click', () => {
+        this.openCharSheet();
+      });
+
       this.partySidebar.appendChild(card);
     });
 
@@ -451,6 +599,7 @@ class AvalonClient {
             btn.className = 'folio-choice-card';
             btn.innerHTML = `<span>• ${c.text}</span> <span style="font-size:12px;color:#7a2818;">➔</span>`;
             btn.addEventListener('click', () => {
+              soundEngine.playPageTurn();
               this.sendAction({ type: 'JOURNAL_CHOICE', choiceIndex: idx });
             });
             this.journalChoices.appendChild(btn);
@@ -482,25 +631,35 @@ class AvalonClient {
         this.enemyAttackTable.appendChild(div);
       });
 
+      // Chain with interlocking keys
       this.combatChain.innerHTML = '';
-      c.chain.forEach(card => {
+      c.chain.forEach((card, idx) => {
         const el = document.createElement('div');
         el.className = 'combat-card-box';
-        el.innerHTML = `<b>${card.name}</b><p style="font-size:11px;color:#aaa;">${card.text || ''}</p>`;
+        el.innerHTML = `
+          ${idx > 0 ? '<div class="key-notch-left"></div>' : ''}
+          <b>${card.name}</b>
+          <p style="font-size:11px;color:#aaa;margin-top:4px;">${card.text || ''}</p>
+          <div class="key-tab-right"></div>
+        `;
         this.combatChain.appendChild(el);
       });
 
+      // Hand cards with key connectors
       this.combatHand.innerHTML = '';
       const me = s.players[s.activePlayerIndex];
       (me.combatHand || []).forEach((card, idx) => {
         const el = document.createElement('div');
         el.className = 'combat-card-box';
         el.innerHTML = `
+          <div class="key-notch-left"></div>
           <div><b>${card.name}</b></div>
-          <div style="font-size:11px;color:#aaa;">${card.text || ''}</div>
+          <div style="font-size:11px;color:#aaa;margin-top:4px;">${card.text || ''}</div>
           <button class="celtic-btn small primary" style="margin-top:6px;">Сыграть</button>
+          <div class="key-tab-right"></div>
         `;
         el.querySelector('button').addEventListener('click', () => {
+          soundEngine.playCombatStrike();
           this.sendAction({ type: 'COMBAT_PLAY_CARD', cardIndex: idx });
         });
         this.combatHand.appendChild(el);
@@ -523,11 +682,14 @@ class AvalonClient {
         const el = document.createElement('div');
         el.className = 'combat-card-box';
         el.innerHTML = `
+          <div class="key-notch-left"></div>
           <div><b>${card.name}</b></div>
-          <div style="font-size:11px;color:#aaa;">${card.text || ''}</div>
+          <div style="font-size:11px;color:#aaa;margin-top:4px;">${card.text || ''}</div>
           <button class="celtic-btn small primary" style="margin-top:6px;">Привести</button>
+          <div class="key-tab-right"></div>
         `;
         el.querySelector('button').addEventListener('click', () => {
+          soundEngine.playDiplomacyChime();
           this.sendAction({ type: 'DIPLOMACY_PLAY_CARD', cardIndex: idx });
         });
         this.diplomacyHand.appendChild(el);

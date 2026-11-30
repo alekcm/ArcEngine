@@ -90,6 +90,7 @@
       </div>
 
       <div class="topbar-section right">
+        <button id="soundToggleBtn" class="celtic-btn small" title="Звук">🔊 Звук</button>
         <button id="undoBtn" class="celtic-btn small" title="Отменить последнее действие">⮌ Отмена</button>
         <button id="saveBtn" class="celtic-btn small" title="Сохранить партию">💾 Сохранить</button>
       </div>
@@ -147,6 +148,14 @@
           </div>
         </button>
 
+        <button id="actionSheetBtn" class="action-dock-btn">
+          <span class="btn-glyph">📋</span>
+          <div class="btn-labels">
+            <b>Планшет героя</b>
+            <small>Прокачка / Вещи</small>
+          </div>
+        </button>
+
         <button id="actionMenhirBtn" class="action-dock-btn menhir-btn">
           <span class="btn-glyph">🗿</span>
           <div class="btn-labels">
@@ -164,6 +173,59 @@
         </button>
       </div>
     </footer>
+  </div>
+
+  <!-- CHARACTER SHEET & LEVEL UP MODAL -->
+  <div id="charSheetModal" class="modal-backdrop hidden">
+    <div class="sheet-modal-window">
+      <div class="sheet-modal-header">
+        <div>
+          <h2 id="sheetHeroName" class="sheet-title">Беор — Кузнец из Куанахта</h2>
+          <div class="sheet-exp-badge">Доступный опыт: <b id="sheetExpVal">0</b> 📖</div>
+        </div>
+        <button class="folio-close-btn" onclick="document.getElementById('charSheetModal').classList.add('hidden')">✕</button>
+      </div>
+
+      <div class="sheet-modal-body">
+        <!-- Traits Upgrade Columns -->
+        <div class="sheet-section-title">Развитие характеристик (Парные ветки)</div>
+        <div class="sheet-upgrade-grid" id="sheetUpgradeGrid">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Equipment & Inventory -->
+        <div class="sheet-section-title" style="margin-top:16px;">Экипировка и походный мешок</div>
+        <div class="sheet-gear-grid">
+          <div class="gear-slot">
+            <span class="slot-label">🗡️ Оружие</span>
+            <div class="slot-content" id="slotWeapon">Пусто</div>
+          </div>
+          <div class="gear-slot">
+            <span class="slot-label">🛡️ Щит</span>
+            <div class="slot-content" id="slotShield">Пусто</div>
+          </div>
+          <div class="gear-slot">
+            <span class="slot-label">🦺 Доспех</span>
+            <div class="slot-content" id="slotArmor">Пусто</div>
+          </div>
+          <div class="gear-slot">
+            <span class="slot-label">🐾 Спутник</span>
+            <div class="slot-content" id="slotCompanion">Пусто</div>
+          </div>
+          <div class="gear-slot">
+            <span class="slot-label">🏺 Реликвия</span>
+            <div class="slot-content" id="slotRelic">Пусто</div>
+          </div>
+        </div>
+
+        <div class="backpack-section">
+          <div class="backpack-title">Предметы в мешке</div>
+          <div class="backpack-items-list" id="backpackItemsList">
+            <!-- Items -->
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- RESEARCH JOURNAL MODAL -->
@@ -262,6 +324,7 @@
     </div>
   </div>
 
+  <script type="module" src="/client/audio.js"></script>
   <script type="module" src="/client/board3d.js"></script>
   <script type="module" src="/client/cards-render.js"></script>
   <script type="module" src="/client/app.js"></script>

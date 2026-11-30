@@ -9,6 +9,22 @@ import { CHAPTER_MISSIONS, drawDailyEvent } from './events.mjs';
 import { addItemToPlayer, equipItem as equipItemInternal, unequipItem as unequipItemInternal } from './items.mjs';
 
 /**
+ * Calculates EXP cost to increase a characteristic following the rulebook p. 11 formula:
+ * 2 EXP for 1st in pair, 4 for 2nd, 6 for 3rd, 8 for 4th, 10 for 5th+.
+ */
+export function getTraitUpgradeCost(player, traitName) {
+  const PAIRS = [
+    ['aggression', 'empathy'],
+    ['courage', 'caution'],
+    ['practicality', 'spirituality']
+  ];
+  const pair = PAIRS.find(p => p.includes(traitName));
+  if (!pair) return 2;
+  const currentTotal = (player.traits[pair[0]] || 0) + (player.traits[pair[1]] || 0);
+  return Math.min(10, (currentTotal + 1) * 2);
+}
+
+/**
  * Creates a brand new Fall of Avalon game state.
  */
 export function createGame(options = {}) {
@@ -68,7 +84,7 @@ export function applyAction(state, action) {
           hasMenhir: !!(def && def.hasMenhir),
           hasDream: !!(def && def.hasDream),
           cardId: def ? def.cardId : null,
-          image: def ? def.image : `/images/loc_${targetId}.jpg`,
+          image: def ? def.image : null,
           coords: LOCATION_COORDS[targetId] || { x: 0, y: 0 },
           isRevealed: true,
           timeCounters: 0
@@ -128,7 +144,6 @@ export function applyAction(state, action) {
         state.log.push(`Свет менгира разгоняет туман искаженья, открыты локации: ${newlyRevealed.join(', ')}.`);
       }
 
-      // Check Chapter 1 victory condition
       if (state.currentChapter === 1 && state.currentMission.targetMenhirs?.includes(locId)) {
         state.log.push(`*** ЗАДАНИЕ ВЫПОЛНЕНО: Глава 1 завершена! ***`);
         state.log.push(`Получена награда: +2 опыта, +1 магия каждому герою.`);
@@ -238,14 +253,16 @@ export function applyAction(state, action) {
 
     case 'LEVEL_UP': {
       const trait = action.trait;
-      if (!player.traits[trait] && player.traits[trait] !== 0) throw new Error('Неизвестный навык');
-      const cost = 2;
-      if ((player.resources.exp || 0) < cost) throw new Error(`Недостаточно опыта (требуется ${cost})`);
+      if (player.traits[trait] === undefined) throw new Error('Неизвестная характеристика');
+      const cost = getTraitUpgradeCost(player, trait);
+      if ((player.resources.exp || 0) < cost) {
+        throw new Error(`Недостаточно опыта: требуется ${cost} EXP (текущий: ${player.resources.exp || 0})`);
+      }
 
       player.resources.exp -= cost;
       player.traits[trait] += 1;
-      state.log.push(`${player.name} развивает навык ${trait} до уровня ${player.traits[trait]}!`);
-      return { ok: true };
+      state.log.push(`${player.name} развивает «${trait}» до уровня ${player.traits[trait]} (потрачено ${cost} опыта)!`);
+      return { ok: true, newLevel: player.traits[trait], cost };
     }
 
     case 'PASS': {

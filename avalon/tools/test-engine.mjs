@@ -118,3 +118,18 @@ assert.ok(deserialized.achievements instanceof Set, 'Achievements restored as Se
 console.log('✓ Serialization round-trip passed.');
 
 console.log('--- ALL TESTS PASSED SUCCESSFULLY! ---');
+
+// Test 9: Level Up Formula & Equipment
+console.log('Test 9: Level Up Formula & Equipment');
+game.players[0].resources.exp = 10;
+const initialAggression = game.players[0].traits.aggression;
+applyAction(game, { type: 'LEVEL_UP', trait: 'aggression' });
+assert.strictEqual(game.players[0].traits.aggression, initialAggression + 1);
+assert.strictEqual(game.players[0].resources.exp, 4); // 10 - 6 = 4
+
+// Equipment
+applyAction(game, { type: 'EQUIP_ITEM', itemIndex: 0 });
+assert.ok(game.players[0].equipped.weapon, 'Equipped weapon');
+applyAction(game, { type: 'UNEQUIP_ITEM', slot: 'weapon' });
+assert.strictEqual(game.players[0].equipped.weapon, null, 'Unequipped weapon');
+console.log('✓ Level Up & Equipment passed.');
