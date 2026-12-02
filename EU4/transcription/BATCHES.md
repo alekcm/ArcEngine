@@ -1111,3 +1111,15 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E6a (4): семантика land-only vs полосная маска; smudge под Mhumhain; DC-колонка не проверена численно; E0 «diff до 88» = маска.
 
 **Следующая партия:** E6b — S2-01 + S2-02 (4P/6P).
+
+### Партия 9.185 — Шаг E6b: S2-01 «The Grand Campaign» — digital-скриншот + тень Russia/North Asia
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e6b-scenario-s2-01-grand-campaign.md`. **Тип образа:** S2-01.PNG = скриншот digital-адаптации (1778×1067 RGBA, alpha=255): UI-полоса (Games/Objects/Music/Notebook/Options/Moddling/Flip/Menu, «15°», «Just do…»), 3 кружка игроков, «Check the Notebook…»; заголовок «EUROPA UNIVERSALIS / THE PRICE OF POWER / 1444 SETUP» (подтверждает копирайт E4). Раскраска = 1444 setup (совпадает с композитом).
+
+Тень = тёмный оливковый оверлей на суше: N&CA-инсет целиком + Россия (Vologda/Moskva/Yaroslavl/Nizhny Novgorod/Kazan/Saratov/Astrakhan-области + спорно Karelia/Pomorye); НЕ затемнены: Литва/Ruthenia/Ukraine, Крым/Guria, все Sea Zones, DC-колонка, Prestige, Colonist Pool; node-круги (Novgorod N/Astrakhan N) видны = in play ✓ текст.
+
+Флаги E6b (5): Karelia/Pomorye в тени; пиксельная граница digital-тени; UI-виджеты не переносить; **протокол E6c+**: все `Карты/*.PNG = digital-скриншоты** (разные разрешения) → обзор + зонирование тени + UI-хром, численные ratio-маски против композита неприменимы напрямую; S1-02.jpg = скан-композит (тип образа фиксировать в каждом файле E6).
+
+**Следующая партия:** E6c — S2-02 (4P/6P) «The Enemy at the Gates» + DK SE/mamluk.
