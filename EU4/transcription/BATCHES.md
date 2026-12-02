@@ -903,3 +903,13 @@
 Примечание: в правиле «red background → только точный ID» пример в источнике противоречит формулировке («2A would refer only to 2A(2)») — зафиксировано, как напечатано (PDF нет).
 
 **Следующий шаг:** D3 — S4-01 (110–196), S4-02 (197–275) + S1/S2-варианты (276–309) → `dd-s4-01.md`, `dd-s4-02.md`, `dd-variants.md`.
+
+### Партия 9.168 — Шаг D3: S4-01, S4-02 + варианты S1/S2 (строки 110–309)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Созданы файлы: `dd/dd-s4-01.md` (Defiant Grand Campaign: 6p, 1444–1821, 16 раундов, все Areas в игре; Missions 6 держав; Emperor ›Austria +5 IA; Curia 4 кардинала; полные setup-таблицы ›Novgorod 029-1/›Persia 030-1 (Shia!)/›Hungary 024-1/›Aragon 018-1/›Burgundy 021-1/›Lithuania 025-1 (Ruler on Event 107-1, карта передаётся ›Burgundy, Kazimierz IV); Event Decks 4 Age с \*-меткой 229-2 Fate of Veliky Novgorod; Extra NPR Manpower; Expansion ×2; PS Defying Destiny + Lord of the Pontic Steppes; Victory — конец финального Раунда); `dd/dd-s4-02.md` (Borealis Rex: 2p duel, OR16 Speed Scenario полностью (2 Раунда/Age, 2 Event Action, Mortality в Phase 5A, Passing §20.2); setup ›Scotland 033-1/›Norway 028-1; Curia не в игре; DNPR ›France/England/›Denmark; 3-Player Variant ›Netherlands 011-1; Variant with Bots ›Denmark+›England); `dd/dd-variants.md` (Variants for Scenarios I & II: S1-01/S2-01 Alternative Events полные таблицы + Age IV добавления; Flavor Packs 1/2 замены; S1-02/S1-06 on HRE & Italy Map; S2-02 with Asian Continent Map).
+
+Аномалии (добавлены в реестр индекса, п. 10–11): (10) S4-02 «Influence is not placed in struck through Areas» — зачёркивания в TXT **не восстановимы** (нет PDF); (11) S4-01 Event 107-1 вне колод сценария; S4-02 Variant with Bots повторяет 108-1/208-1/308-1/408-1 во второй половине (вероятная опечатка конверсии).
+
+**Следующий шаг:** D4 — S4-03 (310–393 + 3p/5p варианты), S4-04 (401–469) + описания полей The Asian Continent Map Board (394–399) и The HRE & Italy Map Board (470–488) → `dd-s4-03.md`, `dd-s4-04.md`.
