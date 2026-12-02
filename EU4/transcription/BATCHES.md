@@ -723,3 +723,11 @@
 - `scenarios-i-appendix-charts.md`: строки 11–13 обновлены статусами «сверено/перенесено»; раздел «Продолжение» переписан: шаг A закрыт.
 
 **Следующая партия:** B1 — Scenarios II физ. 9–10 (печатные 16–19): OttomanBot и PolandBot/KalmarBot; сверка с `Фракции/Ottoman/…`, `Фракции/Poland/…`, `Фракции/Kalmar/…` и записями `boards/bot-targeting-*`.
+
+### 9.152 — B1: Scenarios II физ. 9–10 (печатные 16–19) — перепечатки сверены
+
+Рендер Scenarios II физ. 9–10 при 300 DPI. Состав уточнён: физ. 9 = печ. 16 MUSCOVYBOT/RussiABOT + печ. 17 OTTOMANBOT (ранее в индексе ошибочно указаны только OttomanBot на стр. 9–17 и PolandBot/KalmarBot на 18–19 без Muscovy); физ. 10 = печ. 18 POLANDBOT + печ. 19 KALMARBOT.
+
+Сверка с существующими записями: MuscovyBot/RussiaBot (§MuscovyBot/RussiaBot: Setup Cards 005-1/005-2, строка удаления Age I: 8/9/10/12; II: 8/9/10/14; III: 8/10/14/18; IV: 8/10/11/14), OttomanBot (§OttomanBot: Setup Cards 006-1/006-2/015-2, 1618 setup note про >Ottomans I/II, строка удаления …Age III: 8/11/12/14; Age IV: 6/11/12/14 — проверено в полноразмерном кропе), PolandBot (§PolandBot: 007-1/007-2, 1618 setup note про Polish-Lithuanian Commonwealth, строка удаления Age I: 9/10/11/12; II: 10/11/12/20; III: 6/10/11/12; IV: 2/10/11/12), KalmarBot (§KalmarBot: 008-1/009-1, 008-2/009-2, setup note про >Denmark/>Sweden). Все элементы идентичны записям; уникальных элементов страницы не обнаружено. Индекс приложения обновлён (строки 9 и 10 заменены на четыре строки со статусами).
+
+**Следующая партия:** B2 — Scenarios II физ. 11–12 (печатные 20–23): VeniceBot и LithuaniaBot/NovgorodBot/BohemiaBot; сверка с `Фракции/Venice/…`, `Фракции/Bots/…` и записями §VeniceBot, §LithuaniaBot, §NovgorodBot, §BohemiaBot.
