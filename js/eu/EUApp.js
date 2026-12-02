@@ -19,6 +19,7 @@ const EU_TOAST_MS = 2600;               // ms: a refusal stays on screen
 const EUApp = {
     TABS: [
         ['table', 'Стол'],
+        ['mat', 'Планшет'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -142,6 +143,7 @@ const EUApp = {
         this.paintConn();
         this.body.innerHTML = '';
         if (this.tab === 'table') this.renderTable();
+        else if (this.tab === 'mat') this.renderMat();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -231,8 +233,92 @@ const EUApp = {
             wrap.appendChild(bar);
         }
 
+        if (v.phase === 'play') wrap.appendChild(this.phaseBar(v));
         wrap.appendChild(this.journal(v));
         this.body.appendChild(wrap);
+    },
+
+    /** The clock of the Round: where we are and what the host may do next. */
+    phaseBar(v) {
+        const box = document.createElement('div');
+        box.className = 'eu-phasebar';
+        const phases = EURulesData.ROUND.PHASES.map(p =>
+            `<span class="eu-phase${p === v.turn.phase ? ' on' : ''}">${esc(phaseName(p))}</span>`).join('');
+        box.innerHTML = `<div class="eu-phases">${phases}</div>
+            <span class="eu-hint">Эпоха ${v.turn.age}, раунд ${v.turn.round}</span>`;
+        if (v.you.role === 'host') {
+            const next = document.createElement('button');
+            next.type = 'button';
+            next.className = 'eu-btn primary';
+            next.textContent = 'Следующая фаза';
+            next.addEventListener('click', () => this.cmd('nextPhase'));
+            box.appendChild(next);
+        }
+        return box;
+    },
+
+    // --- tab: the mat of my Realm -----------------------------------------
+    renderMat() {
+        const v = this.view;
+        if (!v || !v.you || v.you.seat == null) {
+            this.body.innerHTML = '<p class="eu-lede">Сначала сядьте за стол: планшет державы появляется, когда у места есть держава.</p>';
+            return;
+        }
+        const mat = v.mats[v.you.seat];
+        if (!mat) {
+            this.body.innerHTML = '<p class="eu-lede">Держава ещё не выбрана — вернитесь на вкладку «Стол».</p>';
+            return;
+        }
+        const budget = EUBudget.budget(mat);
+        const power = EUBudget.monarchPower(mat);
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-mat';
+        wrap.innerHTML = `
+            <header class="eu-mat-head">
+                <h2>${esc(mat.name)}</h2>
+                <div class="eu-mat-money">${EUApp.ico('ducats', 20)}<b>${fmt(mat.ducats)}</b></div>
+                <div class="eu-mat-stab">${EUApp.ico('stability', 16)}<b>${signed(mat.stability)}</b></div>
+                ${mat.interest.length ? `<div class="eu-mat-loan">${EUApp.ico('interest', 16)}<b>${mat.interest.length}</b></div>` : ''}
+            </header>
+            <div class="eu-mat-grid">
+                <section class="eu-mat-budget">
+                    <h3>Доход раунда</h3>
+                    <table>${budget.rows.map(r => `<tr data-row="${r.id}"><td>${esc(r.label)}</td>
+                        <td class="${r.value < 0 ? 'neg' : 'pos'}">${signed(fmt(r.value))}</td></tr>`).join('')}
+                        <tr class="total"><td>Итого</td><td class="${budget.total < 0 ? 'neg' : 'pos'}">${signed(fmt(budget.total))}</td></tr>
+                    </table>
+                </section>
+                <section class="eu-mat-power">
+                    <h3>Монаршая власть</h3>
+                    <ul>
+                        ${['adm', 'dip', 'mil'].map(t => `<li>${EUApp.ico(t === 'adm' ? 'admin-power' : t === 'dip' ? 'dip-power' : 'mil-power', 18)}
+                            <span>${mat.monarch[t]}</span><em>+${power[t]}${power.bonus ? ' (+' + power.bonus + ')' : ''}</em></li>`).join('')}
+                    </ul>
+                    <h3>Города и вассалы</h3>
+                    <p class="eu-mat-small">${budget.tax.small} малых · ${budget.tax.large} крупных · вассалов ${budget.tax.vassals}</p>
+                    <h3>Войска</h3>
+                    <p class="eu-mat-small">${budget.upkeep.regular} регуляров · ${budget.upkeep.mercenary} наёмников · ${budget.upkeep.ships} кораблей</p>
+                </section>
+            </div>
+            <div class="eu-mat-actions"></div>`;
+        const actions = this.pick(wrap, '.eu-mat-actions');
+        if (v.phase === 'play' && v.turn.phase === 'income') {
+            actions.appendChild(this.matButton('Собрать доход', () => this.cmd('collect')));
+            actions.appendChild(this.matButton('Заём (+5)', () => this.cmd('takeLoan')));
+            actions.appendChild(this.matButton('Вернуть заём (−6)', () => this.cmd('repayLoan')));
+        } else {
+            actions.innerHTML = '<span class="eu-hint">Расходы и доход — в фазе «Доход и содержание».</span>';
+        }
+        this.body.appendChild(wrap);
+    },
+
+    matButton(label, onClick) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'eu-btn';
+        b.textContent = label;
+        b.addEventListener('click', onClick);
+        return b;
     },
 
     lobbyHint(v) {
@@ -510,6 +596,26 @@ function playableRealms() {
 /** One Realm record by id (or null). */
 function realmById(id) {
     return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
+}
+
+/** Russian name of a Round phase. */
+function phaseName(id) {
+    return ({
+        draw: 'Карты', action: 'Действия', peace: 'Мир и мятежи', income: 'Доход', cleanup: 'Уборка',
+    })[id] || id;
+}
+
+/** A number with at most one decimal, for coins and half-coins. */
+function fmt(n) {
+    const v = Math.round(Number(n) * 10) / 10;
+    return Number.isInteger(v) ? String(v) : v.toFixed(1);
+}
+
+/** "+3" / "−2" / "0" — the sign is part of the meaning. */
+function signed(n) {
+    const v = Number(n);
+    if (!v) return '0';
+    return (v > 0 ? '+' : '−') + fmt(Math.abs(v));
 }
 
 /** How the view names a phase. */

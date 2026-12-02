@@ -189,6 +189,15 @@ EURules.add('start', {
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
         state.phase = 'play';
         state.turn = { age: 1, round: 1, phase: 'draw', seat: seated[0].seat, step: 0 };
+        // Laying out the mats is part of starting, not a second rule.
+        for (const s of seated) {
+            const realm = EUPlayers.realm(s.realm);
+            if (realm) state.mats[s.seat] = EUPlayers.mat(realm);
+        }
+        // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup): the
+        // printed income and the treasury come first, draws and cards follow in V2.
+        state.turn.phase = 'peace';
+        state.pending = { kind: 'phase', seat: null, phase: 'peace' };
         return { ok: true, log: { kind: 'start', data: { seats: seated.length } } };
     },
 });
@@ -215,5 +224,194 @@ EURules.add('undo', {
     apply(state, cmd) {
         if (cmd.steps < 1) return { ok: false, reason: 'шагов должно быть не меньше одного' };
         return { ok: true, undo: cmd.steps };
+    },
+});
+
+// ---------------------------------------------------------------------------
+//  V1 — the Round's money: costs, treasury, monarch power, the next phase.
+//  Every number is read from EURulesData, every sum from EUBudget.
+// ---------------------------------------------------------------------------
+
+/**
+ * The mat of the sender, or a refusal.
+ * @returns {{mat?:any, error?:string}}
+ */
+function myMat(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat) return { error: 'у вашего места нет планшета' };
+    if (state.phase !== 'play') return { error: 'партия ещё не началась' };
+    return { mat };
+}
+
+/**
+ * A Realm may only act in the phases where the printed rules let it.
+ * @returns {string|null}
+ */
+function inPhase(state, allowed) {
+    if (!allowed.includes(state.turn.phase)) {
+        return `сейчас фаза «${state.turn.phase}», а действие — в «${allowed.join('/')}»`;
+    }
+    return null;
+}
+
+/** Cut costs: fire an advisor or disband a unit. Allowed in step A of Phase 4. */
+EURules.add('cutCosts', {
+    hint: 'снять расход: уволить советника или распустить войска',
+    fields: { kind: 'string', index: 'int', count: 'int' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const phaseError = inPhase(state, ['income']);
+        if (phaseError) return { ok: false, reason: phaseError };
+        const mat = gate.mat;
+
+        if (cmd.kind === 'advisor') {
+            if (!mat.advisors[cmd.index]) return { ok: false, reason: 'нет такого советника' };
+            const [gone] = mat.advisors.splice(cmd.index, 1);
+            return { ok: true, log: { kind: 'cut', data: { what: 'advisor', name: gone.name || 'советник' } } };
+        }
+        if (cmd.kind === 'unit') {
+            const unit = mat.units[cmd.index];
+            if (!unit) return { ok: false, reason: 'нет такого отряда' };
+            const count = Math.max(1, Math.min(cmd.count || 1, unit.count));
+            unit.count -= count;
+            if (unit.count <= 0) mat.units.splice(cmd.index, 1);
+            return { ok: true, log: { kind: 'cut', data: { what: unit.type, count } } };
+        }
+        return { ok: false, reason: 'распускать можно советника или отряд' };
+    },
+});
+
+/** Take a Loan: 5 Ducats now, an Interest token until repaid (rules §7.4). */
+EURules.add('takeLoan', {
+    hint: 'взять заём (5 дукатов, 1 жетон процентов)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        if (mat.interest.length >= EURulesData.ECONOMY.LOAN_LIMIT) {
+            return { ok: false, reason: 'в казне уже 5+ жетонов процентов: новые займы запрещены' };
+        }
+        mat.interest.push({ from: state.turn.round });
+        mat.ducats += EURulesData.ECONOMY.LOAN_DUCATS;
+        return { ok: true, log: { kind: 'loan', data: { ducats: EURulesData.ECONOMY.LOAN_DUCATS } } };
+    },
+});
+
+/** Repay a Loan: 6 Ducats, one Interest token back to the supply. */
+EURules.add('repayLoan', {
+    hint: 'вернуть заём (6 дукатов)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        if (!mat.interest.length) return { ok: false, reason: 'займов нет' };
+        const cost = EURulesData.ECONOMY.LOAN_REPAY;
+        if (mat.ducats < cost) return { ok: false, reason: `нужно ${cost} дукатов` };
+        mat.ducats -= cost;
+        mat.interest.pop();
+        return { ok: true, log: { kind: 'repay', data: { ducats: cost } } };
+    },
+});
+
+/**
+ * Collect the printed income of the Round for my Realm: Tax minus Upkeep,
+ * the Stability modifier, then Monarch Power. The sum is EUBudget's, never here.
+ */
+EURules.add('collect', {
+    hint: 'собрать доход и монаршую власть раунда',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const phaseError = inPhase(state, ['income']);
+        if (phaseError) return { ok: false, reason: phaseError };
+        // Each Realm collects once per Round: the round log is the register.
+        if (state.round.some(r => r.age === state.turn.age && r.round === state.turn.round && r.seat === ctx.seat)) {
+            return { ok: false, reason: 'доход этого раунда уже собран' };
+        }
+
+        const mat = gate.mat;
+        const budget = EUBudget.budget(mat);
+        const power = EUBudget.monarchPower(mat);
+
+        mat.ducats = round1(mat.ducats + budget.total);
+        for (const type of ['adm', 'dip', 'mil']) {
+            mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + power[type]);
+        }
+        // Corruption is a cost of the treasury, printed per bracket. The last
+        // bracket says "each 10 above" in words, so only numeric brackets pay now.
+        const bracket = EURulesData.ECONOMY.CORRUPTION.find(b => mat.ducats <= b.upTo);
+        const apCost = bracket && typeof bracket.ap === 'number' ? bracket.ap : 0;
+        if (apCost > 0) mat.monarch.adm = Math.max(0, mat.monarch.adm - apCost);
+
+        state.round.push({
+            age: state.turn.age,
+            round: state.turn.round,
+            seat: ctx.seat,
+            realm: mat.id,
+            income: budget.income,
+            costs: budget.costs,
+            total: budget.total,
+            ducats: round1(mat.ducats),
+            corruption: apCost,
+        });
+        // Every seat collects in the same pass; the step closes when the last one has.
+        const seats = state.seats.filter(s => s.realm).map(s => s.seat);
+        const done = state.round.filter(r => r.age === state.turn.age && r.round === state.turn.round).map(r => r.seat);
+        if (seats.every(s => done.includes(s))) state.turn.step = 'collected';
+
+        return {
+            ok: true,
+            log: { kind: 'income', data: { total: budget.total, ducats: round1(mat.ducats), corruption: apCost } },
+        };
+    },
+});
+
+/**
+ * Move to the next phase of the Round. The host drives the clock; the steps of
+ * each phase are its own commands, so this only opens and closes them.
+ */
+EURules.add('nextPhase', {
+    hint: 'следующая фаза раунда',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const order = EURulesData.ROUND.PHASES;
+        const at = order.indexOf(state.turn.phase);
+        if (at < 0) return { ok: false, reason: 'неизвестная фаза' };
+        if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
+            return { ok: false, reason: 'не все места собрали доход' };
+        }
+        const next = order[at + 1];
+        if (next) {
+            state.turn.phase = next;
+            state.turn.step = next === 'income' ? 'open' : '';
+            state.pending = { kind: 'phase', seat: null, phase: next };
+            return { ok: true, log: { kind: 'phase', data: { phase: next } } };
+        }
+        // Cleanup is the last phase: the Round ends and the next one begins.
+        state.turn.round++;
+        if (state.turn.round > EURulesData.ROUND.ROUNDS_PER_AGE) {
+            state.turn.round = 1;
+            state.turn.age++;
+        }
+        if (state.turn.age > EURulesData.ROUND.AGES) {
+            state.phase = 'over';
+            state.pending = { kind: 'over', seat: null };
+            return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1 } } };
+        }
+        for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
+            mat.hasPassed = false;
+            mat.eventsTaken = 0;
+        }
+        state.turn.phase = 'draw';
+        state.turn.step = '';
+        state.turn.seat = state.seats.filter(s => s.realm)[0].seat;
+        state.pending = { kind: 'phase', seat: null, phase: 'draw' };
+        return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round } } };
     },
 });

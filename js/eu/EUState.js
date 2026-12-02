@@ -24,6 +24,9 @@ const EUState = {
         log: 'public',
         opts: 'public',
         realms: 'public',
+        mats: 'public',
+        pending: 'public',
+        round: 'public',
         seed: 'secret',
         rng: 'secret',
         turn: 'public',
@@ -45,6 +48,12 @@ const EUState = {
             log: [],
             opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)) },
             realms: {},
+            // The mats of the seated Realms: towns, ducats, monarch power, units.
+            mats: {},
+            // Prompt of the moment: what the game is waiting for (`{ kind, seat, … }`).
+            pending: null,
+            // One entry per finished Round: the printed income of every Realm.
+            round: [],
             seed,
             rng: 0,
             turn: { age: 1, round: 1, phase: 'draw', seat: 0, step: 0 },

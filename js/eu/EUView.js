@@ -17,8 +17,10 @@ const EUView = {
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
-        host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo'],
-        player: ['setName', 'pickRealm', 'setReady', 'say'],
+        host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo',
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase'],
+        player: ['setName', 'pickRealm', 'setReady', 'say',
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase'],
         spectator: [],
     },
 
@@ -44,6 +46,11 @@ const EUView = {
                 you: s.seat === seat,
             })),
             realms: Object.keys(state.realms),
+            // Every mat is public on a real table: ducats, towns and units are
+            // printed tokens. Hidden information arrives with the card hand (V2).
+            mats: state.mats,
+            pending: state.pending,
+            round: state.round.slice(-3),
             turn: state.turn,
             // A hand is a private field: only its owner sees it.
             hand: (state.hands && Number.isInteger(seat) && state.hands[seat]) || null,
@@ -59,5 +66,5 @@ const EUView = {
     },
 
     /** Which state fields does the view read? Used by the guard check. */
-    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'turn', 'hands', 'log'],
+    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'log'],
 };

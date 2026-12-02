@@ -66,6 +66,20 @@ test('гейт intents ловит команду без схемы и коман
     assert.ok(!report['intents'].some(p => p.includes('good:')));
 });
 
+test('гейт numbers ловит цену правила в файле правил', () => {
+    const report = runGuards({
+        'js/eu/EURulesData.js': 'const EURulesData = { UNITS: { infantry: { recruit: 2 } } };',
+        'js/eu/EURules.js': 'function price() { return 6 + 2; }',
+    });
+    assert.ok(report.numbers.some(p => p.includes('EURules.js')), 'число вне EURulesData найдено');
+    // A copy in the budget is the same failure: numbers live in one file.
+    const copy = runGuards({
+        'js/eu/EURulesData.js': 'const EURulesData = { UNITS: { infantry: { recruit: 2 } } };',
+        'js/eu/EUBudget.js': 'function cost() { return 6 * 2; }',
+    });
+    assert.ok(copy.numbers.some(p => p.includes('EUBudget.js')), 'копия числа в бюджете найдена');
+});
+
 test('гейт intents ловит роль, которой разрешена несуществующая команда', () => {
     const report = runGuards({
         'js/eu/EURules.js': "EURules.add('good', { hint: 'x', fields: {}, apply(s) {} });",

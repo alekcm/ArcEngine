@@ -1,0 +1,147 @@
+// EUBudget.js — the arithmetic of one Realm's Round, in ONE place.
+//
+// Why a separate file: the income of a Realm is shown on four screens (player
+// mat, preview card, journal line, bot's own planning). If each screen adds up
+// its own way, they drift. Here is the only sum; every screen renders its result.
+//
+// Pure functions: no state is changed, nothing is written, Math only. Every
+// number comes from EURulesData, every rule from the transcription.
+/** @satisfies {Record<string, any>} */
+const EUBudget = {
+    /**
+     * Tax Income of a Realm: its Town Track plus Vassals.
+     * rules/07-governing.md §7.5: "Each Small Town provides 1, Large 2, Vassal ½".
+     * @param {any} realm the per-seat realm record of the state
+     */
+    taxIncome(realm) {
+        const small = (realm.towns || []).filter(t => t.size === 'small').length;
+        const large = (realm.towns || []).filter(t => t.size === 'large').length;
+        const vassals = (realm.vassals || []).length;
+        // Each Small Town is 1 Ducat, each Large Town 2 (07-governing §7.5); the
+        // tax table of the mat only grows when towns are placed back on the map.
+        const ducats = small * 1 + large * 2 + vassals * EURulesData.ECONOMY.VASSAL_TAX;
+        return { small, large, vassals, ducats: round1(ducats) };
+    },
+
+    /** Manpower of the mat: one per town or vassal token in play. */
+    manpower(realm) {
+        const small = (realm.towns || []).filter(t => t.size === 'small').length;
+        const large = (realm.towns || []).filter(t => t.size === 'large').length;
+        const vassals = (realm.vassals || []).length;
+        const units = small + large + vassals;
+        return { small, large, vassals, units };
+    },
+
+    /**
+     * Upkeep of the deployed units.
+     * rules/04 §4.4 B: 1 Ducat per Regular Unit, 2 per Mercenary, ½ per Ship at sea.
+     */
+    upkeep(realm) {
+        let regular = 0;
+        let mercenary = 0;
+        let ships = 0;
+        for (const unit of realm.units || []) {
+            const k = EURulesData.UNITS[unit.type];
+            if (!k) continue;
+            if (unit.type === 'lightShip' || unit.type === 'heavyShip' || unit.type === 'galley') ships += unit.count || 1;
+            else if (unit.mercenary) mercenary += unit.count || 1;
+            else regular += unit.count || 1;
+        }
+        const advisors = (realm.advisors || []).reduce((n, a) => n + (a.upkeep || 0), 0);
+        const total = regular * EURulesData.UNITS.infantry.upkeep
+            + mercenary * EURulesData.UNITS.infantry.mercenaryUpkeep
+            + ships * EURulesData.UNITS.lightShip.upkeep
+            + advisors;
+        return { regular, mercenary, ships, advisors, ducats: round1(total) };
+    },
+
+    /**
+     * The whole budget of one Round, item by item, so a panel can show the sum
+     * instead of a black box.
+     * rules/04 §4.4 B, in the printed order.
+     * @param {any} realm
+     */
+    budget(realm) {
+        const tax = this.taxIncome(realm);
+        const upkeep = this.upkeep(realm);
+        const stability = realm.stability || 0;
+        const rows = [];
+        rows.push({ id: 'tax', label: 'Налог с городов', value: tax.ducats });
+        rows.push({ id: 'vassalTax', label: 'Налог с вассалов', value: round1(tax.vassals * EURulesData.ECONOMY.VASSAL_TAX) });
+        if (stability > 0) rows.push({ id: 'stability', label: 'Стабильность', value: EURulesData.ECONOMY.STABILITY_INCOME });
+        if (stability < 0) rows.push({ id: 'stability', label: 'Стабильность', value: -EURulesData.ECONOMY.STABILITY_INCOME });
+        rows.push({ id: 'advisors', label: 'Содержание советников', value: -upkeep.advisors });
+        rows.push({ id: 'army', label: 'Содержание войск', value: -round1(upkeep.regular + upkeep.mercenary) });
+        rows.push({ id: 'ships', label: 'Флот в море', value: -upkeep.ships });
+        const interest = (realm.interest || []).length;
+        if (interest) rows.push({ id: 'interest', label: 'Проценты по займам', value: -interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN });
+
+        const total = round1(rows.reduce((n, r) => n + r.value, 0));
+        return {
+            rows,
+            tax,
+            upkeep,
+            interest,
+            income: round1(tax.ducats + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
+            costs: round1(upkeep.ducats + interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN),
+            total,
+        };
+    },
+
+    /**
+     * Monarch Power collected in step D.
+     * rules/07-governing.md §7.1 and §4.4 D: ruler skill + advisor skill, stability
+     * modifiers, Papal Controller; capped on the mat at 10.
+     * @param {any} realm
+     */
+    monarchPower(realm) {
+        const ruler = realm.ruler && !realm.interregnum ? realm.ruler.skill : null;
+        const base = ruler || { adm: EURulesData.MONARCH.INTERREGNUM_SKILL, dip: EURulesData.MONARCH.INTERREGNUM_SKILL, mil: EURulesData.MONARCH.INTERREGNUM_SKILL };
+        const advisor = { adm: 0, dip: 0, mil: 0 };
+        for (const a of realm.advisors || []) {
+            if (a.skill && advisor[a.type] !== undefined) advisor[a.type] += a.skill;
+        }
+        const stability = realm.stability || 0;
+        let bonus = 0;
+        // The thresholds are the ends of the Stability track, not new numbers.
+        if (stability >= EURulesData.STABILITY.MAX) bonus += EURulesData.MONARCH.STABILITY_BONUS;
+        if (stability <= EURulesData.STABILITY.MIN) bonus -= EURulesData.MONARCH.STABILITY_PENALTY;
+        return {
+            adm: base.adm + advisor.adm,
+            dip: base.dip + advisor.dip + (realm.papalController ? EURulesData.MONARCH.PAPAL_CONTROLLER_DIP : 0),
+            mil: base.mil + advisor.mil,
+            bonus,                       // free Monarch Power the player assigns
+            cap: EURulesData.MONARCH.CAP,
+        };
+    },
+
+    /** Ducats from passing, for the number of players and the order of passing. */
+    passDucats(players, order) {
+        const table = EURulesData.PASS[players] || EURulesData.PASS[4];
+        return table[order] === undefined ? 0 : table[order];
+    },
+
+    /** What it costs to raise Stability by one step from where it is now. */
+    stabilityCost(stability) {
+        return EURulesData.STABILITY.INCREASE_BASE + (stability || 0);
+    },
+
+    /** The price of recruiting one unit; null when the type does not exist. */
+    unitPrice(type, kind = 'regular') {
+        const u = EURulesData.UNITS[type];
+        if (!u) return null;
+        if (kind === 'mercenary') return u.mercenary === undefined ? null : u.mercenary;
+        return u.recruit;
+    },
+
+    /** Whether a Realm can pay for something without going below zero. */
+    canPay(realm, ducats) {
+        return (realm.ducats || 0) >= ducats;
+    },
+};
+
+/** One decimal at most: half-ducats are printed values, not floating noise. */
+function round1(n) {
+    const scale = 1 / EURulesData.ECONOMY.VASSAL_TAX;   // halves live on this scale
+    return Math.round((Number(n) + Number.EPSILON) * scale) / scale;
+}

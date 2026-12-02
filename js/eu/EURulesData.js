@@ -1,0 +1,99 @@
+// EURulesData.js — every number of the rules, in one place, with its page.
+//
+// Nothing in the game may hard-code a game number: EURules, EUBudget and EUApp
+// read them from here. A number lives once, so changing the pass table or a
+// unit price is one edit — and tools/eu-guard.mjs fails on a second copy.
+//
+// Each entry names the file it comes from. If a value is ever contested, the
+// transcription wins; this table only collects what the text already says.
+/** @satisfies {Record<string, any>} */
+const EURulesData = {
+    /** Numbers of the round structure — rules/04-sequence-page-08.md. */
+    ROUND: {
+        AGES: 4,                       // Ages in a game
+        ROUNDS_PER_AGE: 4,             // each Age is 4 Rounds
+        PHASES: ['draw', 'action', 'peace', 'income', 'cleanup'],
+        HAND_LIMIT: 5,                 // discard down to 5 in cleanup
+    },
+
+    /** Passing — rules/04-sequence-page-08.md (table under "Passing"). */
+    PASS: {
+        // [players][order of passing] -> ducats; index 0 is the 1st to pass.
+        3: [5, 2],
+        4: [5, 3, 2],
+        6: [5, 3, 2, 1],
+    },
+
+    /** Economy — rules/04-phases-03-05-and-scoring.md §4.4 and rules/07-governing.md. */
+    ECONOMY: {
+        STABILITY_INCOME: 2,           // +/- 2 ducats at +1 / -1 stability or better/worse
+        INTEREST_PER_TOKEN: 1,         // 1 ducat per Interest token
+        VASSAL_TAX: 0.5,               // each Vassal provides ½ Ducat (07-governing §7.5)
+        ADVISOR_UPKEEP_MAX: 4,
+        LOAN_DUCATS: 5,                // a Loan gives 5 Ducats…
+        LOAN_REPAY: 6,                 // …and costs 6 to repay
+        LOAN_LIMIT: 5,                 // 5+ Interest tokens: no more Loans, then Bankruptcy
+        BANKRUPTCY_STABILITY: -3,
+        BANKRUPTCY_PRESTIGE: -5,
+        BANKRUPTCY_DISCARD_INTEREST: 3,
+        // Corruption table: treasury upper bound -> monarch power to pay.
+        CORRUPTION: [
+            { upTo: 49, ap: 0 },
+            { upTo: 59, ap: 1 },
+            { upTo: 69, ap: 2 },
+            { upTo: 79, ap: 3 },
+            { upTo: Infinity, ap: 'each 10 ducats above 79 costs 1 more' },
+        ],
+    },
+
+    /** Units — rules/09a-war-capacities-units.md and rules/05-basic-actions.md (cost table). */
+    UNITS: {
+        infantry: { recruit: 2, mercenary: 4, upkeep: 1, mercenaryUpkeep: 2 },
+        cavalry: { recruit: 5, mercenary: 7, upkeep: 1, mercenaryUpkeep: 2 },
+        artillery: { recruit: 6, mercenary: 8, upkeep: 1, mercenaryUpkeep: 2 },
+        lightShip: { recruit: 4, upkeep: 0.5 },
+        heavyShip: { recruit: 10, upkeep: 0.5 },
+        galley: { recruit: 2, upkeep: 0.5 },
+    },
+
+    /** Monarch Power — rules/07-governing.md §7.1 and §4.4 step D. */
+    MONARCH: {
+        CAP: 10,                       // max 10 of each type on the mat
+        INTERREGNUM_SKILL: 1,          // a Realm without a Ruler has 1 in each type
+        STABILITY_BONUS: 2,            // +3 stability: 2 extra Monarch Power
+        STABILITY_PENALTY: 1,          // -3 stability: 1 fewer, chosen by the player
+        PAPAL_CONTROLLER_DIP: 1,
+    },
+
+    /** Stability — rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3. */
+    STABILITY: {
+        MIN: -3,
+        MAX: 3,
+        INCREASE_BASE: 5,              // 5 Administrative Power + current Stability
+        OVERFLOW_AP: 2,                // at +3, gaining Stability gives 2 AP instead
+    },
+
+    /** Manpower mat — boards/status-and-player-mats.md (Town Track tables). */
+    MAT: {
+        SMALL_TOWNS: 20,
+        LARGE_TOWNS: 8,
+        VASSAL_SLOTS: 10,
+        // Small Town track: position n (1-based) -> tax, manpower.
+        smallTax: n => n,
+        smallManpower: n => Math.ceil(n / 2),
+        largeTax: n => n * 2,
+        largeManpower: n => n,
+        vassalTax: n => n,
+    },
+
+    /** Sources of the numbers above, for the report and for a reader. */
+    SRC: {
+        ROUND: 'rules/04-sequence-page-08.md',
+        PASS: 'rules/04-sequence-page-08.md (Passing)',
+        ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
+        UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
+        MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
+        STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',
+        MAT: 'boards/status-and-player-mats.md (Player Mat)',
+    },
+};

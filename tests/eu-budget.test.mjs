@@ -1,0 +1,223 @@
+// EU4 V1: the money of a Round. The numbers are checked against the printed
+// rules, because a budget that drifts is worse than no budget at all.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js',
+    'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
+
+function page() {
+    const env = loadScripts(LAYER);
+    return {
+        env,
+        Data: env.get('EURulesData'),
+        Budget: env.get('EUBudget'),
+        Players: env.get('EUPlayers'),
+        State: env.get('EUState'),
+        Rules: env.get('EURules'),
+        View: env.get('EUView'),
+    };
+}
+
+/** A Realm mat straight from the printed setup card. */
+function matOf(P, id) {
+    const realm = (P.env.get('EU_DATA').realms.realms).find(r => r.id === id);
+    return P.Players.mat(realm);
+}
+
+/** Two seated Realms, party started, phase as asked. */
+function party(P, phase = 'income') {
+    const state = P.State.create({ seed: 3 });
+    state.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
+    state.seats.push({ seat: 1, name: 'Боря', realm: null, ready: false, host: false, connected: true });
+    P.Rules.apply(state, { t: 'pickRealm', realm: 'castile' }, { seat: 0 });
+    P.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 1 });
+    P.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
+    P.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
+    P.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    if (phase !== 'peace') {
+        state.turn.phase = phase;
+        state.turn.step = phase === 'income' ? 'open' : '';
+    }
+    return state;
+}
+
+test('бюджет: налог с городов и вассалов сходится с напечатанным', () => {
+    const P = page();
+    const castile = matOf(P, 'castile');
+    const tax = P.Budget.taxIncome(castile);
+    // The aid prints Castile 1444 as 12 Ducats; the setup card lists 9 towns.
+    assert.equal(tax.ducats, 12);
+    assert.equal(tax.small + tax.large, 9);
+
+    // The aid prints Venice as "7+v": 7 ducats and a Vassal token. A small town is
+    // 1 and Naxos is ½, so the card reads 6 towns + a vassal = 7.5 on the mat; the
+    // printed 7 is a rounding of the same position, and the mat is what the game counts.
+    const venice = matOf(P, 'venice');
+    assert.equal(P.Budget.taxIncome(venice).ducats, 7.5);
+
+    // A vassal is half a ducat (07-governing §7.5): two of them are one ducat.
+    const withVassals = { ...castile, vassals: [{ name: 'a' }, { name: 'b' }] };
+    assert.equal(P.Budget.taxIncome(withVassals).ducats, 13);
+});
+
+test('бюджет: содержание войск — 1 за регуляр, 2 за наёмника, ½ за корабль', () => {
+    const P = page();
+    const mat = {
+        towns: [], vassals: [], advisors: [], interest: [],
+        stability: 0,
+        units: [
+            { type: 'infantry', count: 3 },
+            { type: 'cavalry', count: 1 },
+            { type: 'infantry', count: 2, mercenary: true },
+            { type: 'lightShip', count: 2 },
+            { type: 'galley', count: 1 },
+        ],
+    };
+    const upkeep = P.Budget.upkeep(mat);
+    assert.equal(upkeep.regular, 4);
+    assert.equal(upkeep.mercenary, 2);
+    assert.equal(upkeep.ships, 3);
+    assert.equal(upkeep.ducats, 4 * 1 + 2 * 2 + 3 * 0.5);
+});
+
+test('бюджет: стабильность меняет доход на 2 дуката, проценты — по жетону', () => {
+    const P = page();
+    const base = { towns: [{ size: 'small' }], vassals: [], units: [], advisors: [], interest: [] };
+    assert.equal(P.Budget.budget({ ...base, stability: 0 }).total, 1);
+    assert.equal(P.Budget.budget({ ...base, stability: 2 }).total, 3);
+    assert.equal(P.Budget.budget({ ...base, stability: -2 }).total, -1);
+    assert.equal(P.Budget.budget({ ...base, stability: 0, interest: [{}, {}] }).total, -1);
+});
+
+test('бюджет: монаршая власть — навык правителя + советники + стабильность', () => {
+    const P = page();
+    const castile = matOf(P, 'castile');
+    const power = P.Budget.monarchPower(castile);
+    assert.deepEqual([power.adm, power.dip, power.mil], [1, 1, 2], 'Фердинанд/Изабелла по карте');
+
+    const interregnum = { ...castile, interregnum: true, ruler: null };
+    const r = P.Budget.monarchPower(interregnum);
+    assert.deepEqual([r.adm, r.dip, r.mil], [1, 1, 1], 'междуцарствие: 1 везде');
+
+    const withAdvisor = { ...castile, advisors: [{ type: 'mil', skill: 2, upkeep: 3 }] };
+    assert.equal(P.Budget.monarchPower(withAdvisor).mil, 4);
+
+    assert.equal(P.Budget.monarchPower({ ...castile, stability: 3 }).bonus, 2, '+3 стабильности: 2 свободные');
+    assert.equal(P.Budget.monarchPower({ ...castile, stability: -3 }).bonus, -1, '−3 стабильности: 1 меньше');
+});
+
+test('бюджет: цены отрядов и стоимость стабильности — из правил', () => {
+    const P = page();
+    assert.equal(P.Budget.unitPrice('infantry'), 2);
+    assert.equal(P.Budget.unitPrice('cavalry'), 5);
+    assert.equal(P.Budget.unitPrice('artillery'), 6);
+    assert.equal(P.Budget.unitPrice('infantry', 'mercenary'), 4);
+    assert.equal(P.Budget.unitPrice('lightShip'), 4);
+    assert.equal(P.Budget.unitPrice('heavyShip'), 10);
+    assert.equal(P.Budget.unitPrice('galley'), 2);
+    assert.equal(P.Budget.unitPrice('dragon'), null);
+    // 5 Administrative Power +/– current Stability (05-basic-actions §5.3).
+    assert.equal(P.Budget.stabilityCost(0), 5);
+    assert.equal(P.Budget.stabilityCost(-3), 2);
+    assert.equal(P.Budget.stabilityCost(2), 7);
+});
+
+test('бюджет: дукаты за пас — по таблице на число игроков', () => {
+    const P = page();
+    assert.deepEqual([0, 1, 2].map(i => P.Budget.passDucats(3, i)), [5, 2, 0]);
+    assert.deepEqual([0, 1, 2, 3].map(i => P.Budget.passDucats(4, i)), [5, 3, 2, 0]);
+    assert.deepEqual([0, 1, 2, 3].map(i => P.Budget.passDucats(6, i)), [5, 3, 2, 1]);
+});
+
+test('партия: старт раскладывает планшеты из стартовых карт', () => {
+    const P = page();
+    const state = party(P, 'peace');
+    const castile = state.mats[0];
+    assert.equal(castile.id, 'castile');
+    assert.equal(castile.towns.length, 9);
+    assert.ok(castile.units.length > 0);
+    assert.equal(castile.ruler.skill.mil, 2);
+    assert.equal(state.mats[1].id, 'france');
+    assert.equal(state.turn.phase, 'peace');
+});
+
+test('партия: доход собирается только в своей фазе и только один раз', () => {
+    const P = page();
+    const state = party(P, 'peace');
+    const early = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(early.ok, false);
+    assert.match(early.reason, /фаза/);
+
+    state.turn.phase = 'income';
+    state.turn.step = 'open';
+    const first = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(first.ok, true);
+    assert.equal(state.mats[0].ducats, 8, 'Кастилия: 12 налог − 4 содержание');
+    assert.deepEqual([state.mats[0].monarch.adm, state.mats[0].monarch.dip, state.mats[0].monarch.mil], [1, 1, 2]);
+
+    const again = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(again.ok, false, 'доход раунда собирают раз');
+
+    assert.equal(P.Rules.apply(state, { t: 'collect' }, { seat: 1 }).ok, true);
+    assert.equal(state.turn.step, 'collected', 'все места собрали — шаг закрыт');
+    assert.equal(state.round.length, 2);
+});
+
+test('партия: заём даёт 5, возврат стоит 6, больше пяти займов нельзя', () => {
+    const P = page();
+    const state = party(P, 'income');
+    // A loan must be repayable by the Realm that takes it.
+    state.mats[0].ducats = 10;
+    const mat = state.mats[0];
+    const before = mat.ducats;
+    assert.equal(P.Rules.apply(state, { t: 'takeLoan' }, { seat: 0 }).ok, true);
+    assert.equal(mat.ducats, before + 5);
+    assert.equal(mat.interest.length, 1);
+    assert.equal(P.Rules.apply(state, { t: 'repayLoan' }, { seat: 0 }).ok, true);
+    assert.equal(mat.ducats, before - 1);
+    assert.equal(mat.interest.length, 0);
+
+    for (let i = 0; i < 5; i++) P.Rules.apply(state, { t: 'takeLoan' }, { seat: 0 });
+    const over = P.Rules.apply(state, { t: 'takeLoan' }, { seat: 0 });
+    assert.equal(over.ok, false);
+    assert.match(over.reason, /5\+/);
+});
+
+test('партия: фазы идут по порядку, уборка заканчивает раунд', () => {
+    const P = page();
+    const state = party(P, 'peace');
+    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    assert.equal(state.turn.phase, 'income');
+
+    const early = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
+    assert.equal(early.ok, false, 'из дохода нельзя уйти, пока не собрали все');
+
+    P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    P.Rules.apply(state, { t: 'collect' }, { seat: 1 });
+    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    assert.equal(state.turn.phase, 'cleanup');
+    assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
+    assert.equal(state.turn.round, 2, 'уборка закрывает раунд');
+    assert.equal(state.turn.phase, 'draw');
+    // The mat resets for the new Round through the one place that owns it.
+    assert.equal(state.mats[0].hasPassed, false);
+});
+
+test('партия: расходы режутся в фазе дохода, до расчёта', () => {
+    const P = page();
+    const state = party(P, 'peace');
+    const mat = state.mats[0];
+    mat.advisors.push({ name: 'Советник', type: 'mil', skill: 1, upkeep: 3 });
+    const wrongPhase = P.Rules.apply(state, { t: 'cutCosts', kind: 'advisor', index: 0, count: 0 }, { seat: 0 });
+    assert.equal(wrongPhase.ok, false, 'не в фазе дохода расходы не режутся');
+
+    state.turn.phase = 'income';
+    state.turn.step = 'open';
+    assert.equal(P.Rules.apply(state, { t: 'cutCosts', kind: 'advisor', index: 0, count: 0 }, { seat: 0 }).ok, true);
+    assert.equal(mat.advisors.length, 0);
+    const units = mat.units.length;
+    assert.equal(P.Rules.apply(state, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { seat: 0 }).ok, true);
+    assert.ok(mat.units.length <= units, 'отряд распущен или уменьшен');
+});

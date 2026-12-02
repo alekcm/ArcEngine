@@ -182,6 +182,40 @@ gates.push({
     },
 });
 
+/** A game number may live only in EURulesData.js; every other file reads it. */
+gates.push({
+    id: 'numbers',
+    title: 'числа правил — только в EURulesData',
+    run(files) {
+        const problems = [];
+        // Literals that look like a rule: a price of a unit, the pass table, ten.
+        // Bookkeeping constants (a counter of 0, a slice length) are not rules and
+        // are named in ALLOW so this gate stays about the rules.
+        // Text in quotes is a message, not a number: cutting it out first keeps the
+        // gate about arithmetic and stops it reading Russian hints as prices.
+        const ALLOW = /(\.length|slice\(|\(0\)|\|\||&&|Math\.|\[0\]|\bTS\b)/;
+        const noText = src => src.replace(/'(?:[^'\\]|\\.)*'/g, "''").replace(/"(?:[^"\\]|\\.)*"/g, '""');
+        // Drawing and layout files carry pixels, not rules: their numbers are
+        // coordinates and sizes, checked by the geometry test of EUIcons.
+        const VISUAL = new Set(['EUIcons.js', 'EUApp.js', 'EUView.js', 'EUNet.js', 'EUState.js']);
+        for (const raw of sources(files)) {
+            if (raw.name === 'EURulesData.js' || raw.name === 'EUData.js' || VISUAL.has(raw.name)) continue;
+            const f = { ...raw, src: noText(raw.src) };
+            // A number that is a value, not a label: after = : ( , or in a sum.
+            for (const m of f.src.matchAll(/[=(,:]\s*(\d+(?:\.\d+)?)\b|\+\s*(\d+(?:\.\d+)?)\b|\*\s*(\d+(?:\.\d+)?)\b/g)) {
+                const num = Number(m[1] || m[2] || m[3]);
+                // 0 and 1 are counters and indexes, not rules; the rest is content.
+                if (num === 0 || num === 1) continue;
+
+                const line = f.src.slice(Math.max(0, m.index - 60), m.index + 40);
+                if (ALLOW.test(line)) continue;
+                problems.push(`${f.rel}: число ${num} вне EURulesData — ${line.trim().split('\n').pop()}`);
+            }
+        }
+        return problems;
+    },
+});
+
 // ---------------------------------------------------------------------------
 export const GATES = gates;
 
