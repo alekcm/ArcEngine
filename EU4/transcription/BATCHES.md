@@ -1223,3 +1223,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E7c (актуально, 3): Mush-подчёркивание (не столица); N&CA «1»-кружки = Trade Nodes?; правка E1-списков Trade Nodes (Kiev/Aleppo) + Yanya/Bangazi 3× + Ramazan/Candar/Trebizond → E7d.
 
 **Следующий диапазон:** E7d (T6/T7/T13–T17 + правки E1/E2-флагов + README/INVENTORY/sources.json), затем F1/F2.
+
+### Партия 9.195 — Шаг E7d-1: T6 (буквы I/E/H + crown-эмблемы, Trade Nodes DC типология, «To Kazakhistan»), T7 закрыт (HRE-пунктир на западной кромке EE)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7d-1-connections-hre-t6-t7.md` (кропы 2–3×: dcl, dcr, dcb, gutter1–3, gut1b/2b, nca_conn, hre). **T6:** буквы-маркеры **«I» (AMERICA), «E», «H» (AFRICA/EAST INDIES)** + **crown-эмблема в шестиграннике** под I/H = новый тип (семантика → 02 Oddities, флаг); **Trade Node-круги единого типа на всех бортах** (эмблема ящик/бочки/мешок: South America, Ivory Coast, Baltic Sea; цифра = value: La Plata 2, Cape of Good Hope 2, Natal 2, South Sumatra 1, Moluccas 1×2, Vogelkop 2, Papua 3, Ural/W.Sib/E.Sib/Okhotsk 1); N&CA «1» = Trade Nodes (E2-флаг 10 закрыт); соединения: «To Kazakhistan» (DC bottom-strip, написание -stan!), «To Armenia/Nogai/Chagatai», парные EE↔N&CA «►To Volga/►To Nogai»↔«To Riga/Saratov/Astrakhan», N&CA «F» (Okhotsk). **T7 закрыт:** HRE-пунктир ПРИСУТСТВУет на западной кромке EE (серая пунктирная линия у Estonia & Livonia/Prussia, x≈4409–4500); Reval/Livland/Goldingen = Livonian Order silver-щиты, Riga подчёркнута, Königsberg = Teutonic-щит, Åbo/Nyland = Sweden-щиты, LITHUANIA/Žemaitija подтверждены.
+
+Флаги E7d-1 (5): буквы A/B/C/D/F/G-привязки; crown-семантика; «Kazakhistan» vs «Kazakhstan»; WE↔DC «To …» кроп; Java-щит (aid grep → E7d-2).
+
+**Следующий диапазон:** E7d-2 (остаток T6/T8, T13 `Делюкс 1618.jpg`, T14–T16), затем README/INVENTORY/sources.json + правки E1/E2, затем F1/F2.
