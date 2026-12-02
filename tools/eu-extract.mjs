@@ -1,0 +1,522 @@
+// ============================================================================
+//  eu-extract.mjs — markdown of the transcription -> strict data (JSON)
+// ----------------------------------------------------------------------------
+//  node tools/eu-extract.mjs            parse and write EU4/transcription/data/*.json
+//  node tools/eu-extract.mjs --check    parse and compare (exit 1 on drift)
+//
+//  The transcription (EU4/transcription/**/*.md) is the single source of truth.
+//  This script only READS it: no image is opened, no fact is questioned — every
+//  record carries the file (and the table row) it came from, so a later reader
+//  can find the printed origin without leaving the repository.
+//
+//  What is parsed in this first version:
+//    boards/realm-player-aid-*.md   realms: capital Area, religion+tax 1444/1618,
+//                                   vassal-of arrow, "Not HRE" marker
+//    cards/setup-1444-*.md          the 17 starting setup cards: provinces,
+//                                   influence, relations, merchants, military,
+//                                   character (ruler), colonists, ill health
+//    boards/realm-player-aid-eastern-europe.md
+//                                   the symbol table -> the canonical icon list
+//    every .md                      every [symbol] -> alias counts for icons
+//
+//  The output is data/*.json: strict values, one entry per printed thing. The
+//  game reads js/eu/EUData.js which eu-import.mjs builds from these files.
+// ============================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import url from 'node:url';
+
+export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+export const TX = path.join(ROOT, 'EU4', 'transcription');
+export const DATA = path.join(TX, 'data');
+
+const UAID = new Map([
+    ['а', 'a'], ['б', 'b'], ['в', 'v'], ['г', 'g'], ['д', 'd'], ['е', 'e'], ['ё', 'e'], ['ж', 'zh'],
+    ['з', 'z'], ['и', 'i'], ['й', 'y'], ['к', 'k'], ['л', 'l'], ['м', 'm'], ['н', 'n'], ['о', 'o'],
+    ['п', 'p'], ['р', 'r'], ['с', 's'], ['т', 't'], ['у', 'u'], ['ф', 'f'], ['х', 'h'], ['ц', 'ts'],
+    ['ч', 'ch'], ['ш', 'sh'], ['щ', 'sch'], ['ъ', ''], ['ы', 'y'], ['ь', ''], ['э', 'e'], ['ю', 'yu'],
+    ['я', 'ya'],
+]);
+
+/** A stable id from a printed name: "Bavaria & Swa." -> "bavaria-swa". */
+function slug(name) {
+    return String(name).toLowerCase()
+        .replace(/[’'`]/g, '')
+        .replace(/[^a-zа-яё0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .split('-')
+        .map(part => [...part].map(ch => UAID.has(ch) ? UAID.get(ch) : ch).join(''))
+        .join('-')
+        .replace(/[^a-z0-9-]/g, '');
+}
+
+const files = rel => path.join(TX, rel);
+const read = rel => fs.readFileSync(files(rel), 'utf8');
+
+/** Markdown table rows of one file: [{ cells, line }] (separator rows skipped). */
+function tableRows(text) {
+    const out = [];
+    text.split('\n').forEach((line, i) => {
+        const t = line.trim();
+        if (!t.startsWith('|')) return;
+        if (/^\|[\s:|-]+\|?$/.test(t)) return;
+        const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        out.push({ cells, line: i + 1 });
+    });
+    return out;
+}
+
+// Printed abbreviations of the aid -> the id of the Realm's setup card.
+const REALM_ALIAS = {
+    'papal-st': 'papal-states', 'bran-prussia': 'brandenburg-prussia',
+    'polish-lith-c': 'polish-lithuania', 'teutonic-o': 'teutonic-order',
+    'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
+};
+
+// ---------------------------------------------------------------------------
+//  1. Realms from the Realm Player Aid
+// ---------------------------------------------------------------------------
+const RELIGION = { C: 'catholic', CR: 'counter-reformed', P: 'protestant', O: 'orthodox', M: 'muslim' };
+
+/** "C 9+v" -> { religion, tax, vassalMarker }; "—" -> null. */
+function parseEconomy(cell) {
+    const text = String(cell || '').trim();
+    if (!text || text === '—' || text === '-') return null;
+    const m = /^([A-Z]{1,2})\s+(\d+)(\+v)?/.exec(text);
+    if (!m) return null;
+    const arrow = text.indexOf('→');
+    const overlord = arrow >= 0 ? text.slice(arrow + 1).trim() : null;
+    return {
+        religion: RELIGION[m[1]] || m[1],
+        tax: Number(m[2]),
+        vassal: Boolean(m[3]),
+        overlord,
+        printed: m[0],
+    };
+}
+
+function parseAid(file, board) {
+    const text = read(file);
+    const realms = [];
+    let section = '';
+    text.split('\n').forEach((line, i) => {
+        const h = /^## (.+)$/.exec(line.trim());
+        if (h) { section = h[1].trim(); return; }
+        const t = line.trim();
+        if (!t.startsWith('|') || /Realm/.test(t) || /^\|[\s:|-]+\|?$/.test(t)) return;
+        const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+        if (cells.length < 4) return;
+        const e1444 = parseEconomy(cells[2]);
+        const e1618 = parseEconomy(cells[3]);
+        if (!e1444 && !e1618 && !/On (West|East) Eur/.test(cells[2] + cells[3])) return;
+        const rawId = slug(cells[0]);
+        realms.push({
+            id: REALM_ALIAS[rawId] || rawId,
+            name: cells[0],
+            board,
+            section,
+            capitalArea: cells[1].replace(/[()]/g, '').trim(),
+            capitalOffBoard: /^\(/.test(cells[1]) || /Друг/i.test(cells[1]),
+            y1444: e1444,
+            y1618: e1618,
+            marker: cells[4] || '',
+            source: `EU4/transcription/${file}:${i + 1}`,
+        });
+    });
+    return realms;
+}
+
+// ---------------------------------------------------------------------------
+//  2. Setup cards: the printed starting position of the playable Realms
+// ---------------------------------------------------------------------------
+const SETUP_CARDS = ['cards/setup-1444-001-005.md', 'cards/setup-1444-006-010.md',
+    'cards/setup-1444-011-015.md', 'cards/setup-1444-016-017.md'];
+
+/** "Wien (L), Österreich, ..." -> [{ name, large }] */
+function parseProvinceList(list) {
+    return String(list)
+        .split(/[,;]/)
+        .map(s => s.trim())
+        .filter(Boolean)
+        .map(s => {
+            const large = /\(L\)/.test(s);
+            const name = s.replace(/\s*\(L\)\s*/gi, ' ').replace(/\s+/g, ' ').replace(/\.$/, '').trim();
+            return { name, large };
+        })
+        .filter(p => p.name && p.name !== '-');
+}
+
+function parseSetupCard(body, headerLine, source) {
+    const line = re => {
+        const m = new RegExp('\\*\\*' + re + ':\\*\\*\\s*([^\\n]+)').exec(body);
+        return m ? m[1].trim() : '';
+    };
+    const provincesRaw = line('Provinces');
+    const distant = /Distant\s+\[Town\]:\s*([^;]+)/.exec(provincesRaw);
+    const ownPart = provincesRaw.split(/Distant/)[0];
+    const townMatch = /\[Town\]:\s*([^;]+)/.exec(ownPart);
+    const vassalMatch = /\[Vassal token\]:\s*([^;]+)/.exec(provincesRaw);
+    const choice = /Choose between/.test(provincesRaw);
+
+    const influence = [];
+    const infRaw = line('Influence');
+    for (const m of infRaw.matchAll(/([A-Z][A-Za-zÀ-ÿ .&'’\-]+?)\s*\((\d+)\)/g)) {
+        influence.push({ area: m[1].trim(), value: Number(m[2]) });
+    }
+    const imperial = [];
+    for (const m of line('Imperial Influence').matchAll(/([A-Z][A-Za-zÀ-ÿ .&'\-]+?)\s*\((\d+)\)/g)) {
+        imperial.push({ area: m[1].trim(), value: Number(m[2]) });
+    }
+    const merchants = [];
+    for (const m of line('Merchants').matchAll(/([A-Za-zÀ-ÿ.+’' \-]+?)\s*\[Trade Node\]/g)) {
+        merchants.push(m[1].trim());
+    }
+
+    const ruler = {};
+    const person = line('Персонаж');
+    if (person) {
+        const interregnum = /\(Interregnum\)/.test(person);
+        const council = /\((Privy Council|Estates-General)\)/.exec(person);
+        const years = /(\d{3,4}[–-]\d{2,4}(?:\s+and\s+\d{3,4}[–-]\d{2,4})?)/.exec(person);
+        const abilities = /Administrative (\d), Diplomatic (\d), Military (\d)/.exec(person);
+        ruler.interregnum = interregnum;
+        ruler.council = council ? council[1] : null;
+        ruler.name = interregnum || council ? null
+            : person.split(',')[0].replace(/^\(/, '').trim();
+        ruler.years = years ? years[1] : null;
+        ruler.mortality = (/смертность\s*—\s*([а-яё]+)/.exec(person) || [])[1] || null;
+        ruler.abilities = abilities
+            ? { adm: Number(abilities[1]), dip: Number(abilities[2]), mil: Number(abilities[3]) } : null;
+        ruler.illHealth = /\[Ill Health token\]/.test(person);
+        ruler.noDiceMentioned = /боевые кубики на ленте отсутствуют/.test(person);
+        const dice = /; ([^;]*(?:Dice|Die))[;.]/.exec(person);
+        ruler.battleDice = dice ? dice[1].trim() : null;
+    }
+
+    const military = [];
+    const milRaw = line('Military');
+    if (milRaw) {
+        for (const part of milRaw.split(/,(?![^()]*\))/)) {
+            const m = /^([A-Z][A-Za-z .&'’\-]+?)\s*\((.*)\)$/.exec(part.trim());
+            if (m) military.push({ where: m[1].trim(), what: m[2].trim() });
+            else if (part.trim()) military.push({ where: part.trim(), what: '' });
+        }
+    }
+
+    return {
+        card: headerLine.split(/\s+/)[0],
+        provinces: townMatch ? parseProvinceList(townMatch[1]) : [],
+        provinceChoice: choice,
+        vassals: vassalMatch ? parseProvinceList(vassalMatch[1]) : [],
+        distantProvinces: distant ? parseProvinceList(distant[1]) : [],
+        influence,
+        imperialInfluence: imperial,
+        relations: line('Relations'),
+        merchants,
+        military,
+        colonists: Number(line('Colonists')) || 0,
+        ruler,
+        source,
+    };
+}
+
+function parseSetupCards() {
+    const out = new Map();
+    for (const file of SETUP_CARDS) {
+        const text = read(file);
+        const parts = text.split(/\n## /).slice(1);
+        for (const part of parts) {
+            const [head, ...rest] = part.split('\n');
+            const body = rest.join('\n');
+            const m = /^(\d{3}-\d)\s+(.+?)\s+1444$/.exec(head.trim());
+            if (!m) continue;
+            const name = m[2].trim();
+            out.set(slug(name), {
+                id: slug(name), name, nameEn: name,
+                ...parseSetupCard(body, head, `EU4/transcription/${file} › ${m[1]} ${name} 1444`),
+            });
+        }
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+//  The icon id of every name the corpus may use inside [...]. One icon id per
+//  printed symbol: the same id paints the map, the card and the panel.
+// ---------------------------------------------------------------------------
+/** Symbol-table row (slug of the printed label) -> icon id. */
+const SYMBOL_ICON = {
+    'ducat': 'ducats', 'town': 'town', 'vassal-token': 'vassal-token', 'vassal': 'vassal-token',
+    'vassals': 'vassal-token', 'royal-marriage-token': 'royal-marriage',
+    'royal-marriage-tokens': 'royal-marriage', 'royal-marriage': 'royal-marriage',
+    'royal-marriages': 'royal-marriage', 'disputed-succession-token': 'disputed-succession',
+    'disputed-succession': 'disputed-succession', 'influence': 'influence',
+    'influence-cube': 'influence', 'influence-cubes': 'influence', 'claim-token': 'claim',
+    'claim-tokens': 'claim', 'claim': 'claim', 'claims': 'claim', 'core-token': 'core-token',
+    'core-tokens': 'core-token', 'core': 'core-token', 'cores': 'core-token',
+    'colonist': 'colonist', 'colonists': 'colonist', 'cardinal': 'cardinal',
+    'cardinals': 'cardinal', 'cube': 'cube', 'cubes': 'cube', 'prestige': 'prestige',
+    'stability': 'stability', 'manpower': 'manpower', 'trade-power': 'trade-power',
+    'trade-node': 'trade-node', 'trade-nodes': 'trade-node', 'imperial-authority': 'imperial-authority',
+    'imperial-favor': 'imperial-favor', 'imperial-favors': 'imperial-favor',
+    'imperial-favor-tokens': 'imperial-favor',
+    'not-hre': 'not-hre', 'not-hre-token': 'not-hre', 'not-hre-tokens': 'not-hre',
+    'ill-health-token': 'ill-health', 'ill-health': 'ill-health', 'interest-token': 'interest',
+    'interest-tokens': 'interest', 'interest': 'interest', 'dnpr-token': 'dnpr-token',
+    'dnpr-tokens': 'dnpr-token', 'revolutionary-token': 'revolutionary-token',
+    'revolutionary-tokens': 'revolutionary-token', 'unrest': 'unrest', 'bot-power': 'bot-power',
+    'rebel-unit': 'rebel-unit', 'rebel-units': 'rebel-unit', 'rebel-town': 'rebel-town',
+    'rebel-towns': 'rebel-town', 'alliance': 'alliance', 'alliances': 'alliance',
+    'alliance-token': 'alliance', 'allies': 'alliance', 'active-ally': 'active-ally',
+    'activated-alliance': 'active-ally', 'reaction': 'reaction', 'battle-action': 'battle-action',
+    'administrative-power': 'admin-power', 'diplomatic-power': 'dip-power',
+    'military-power': 'mil-power', 'monarch-power': 'monarch-power',
+    'battleground-area': 'battleground', 'battleground': 'battleground',
+    'battleground-areas': 'battleground', 'power-struggle': 'battleground',
+    'administrative-action-card': 'card-adm', 'diplomatic-action-card': 'card-dip',
+    'military-action-card': 'card-mil', 'display-card': 'display-card',
+    'covert-action': 'covert-action', 'religion': 'religion', 'religion-token': 'religion',
+    'diverse-faiths': 'religion', 'elector-token': 'elector', 'blockade-token': 'blockade',
+    'fortresses': 'fortress', 'merchants': 'merchant', 'province': 'province', 'area': 'area',
+    'action': 'action', 'action-card': 'action-card', 'native-uprising': 'native-uprising',
+    'on-the-13': 'on-the-13',
+};
+const SYMBOL_ICON_BY_LABEL = SYMBOL_ICON;
+
+/** Symbols the prose writes in a shape of its own (a sentence, a combined token). */
+const EXTRA_ICONS = {
+    'icon': 'note', 'item-icon': 'note', 'icon-name': 'note',
+    'towns': 'town', 'ducats': 'ducats', 'vassal-tokens': 'vassal-token',
+    'power-struggle-token': 'battleground', 'power-struggle-symbol': 'battleground',
+    'power-struggle-token-token': 'battleground',
+    'skull': 'character-mortality', 'icon': 'note', 'item-icon': 'note',
+    'covert-action-reaction': 'covert-action', 'covert-action-reaction-': 'covert-action',
+    'protestant-counter-reformed-token': 'religion',
+    '2-infantery-dice-1-cavalry-die': 'die-infantry',
+    '2-infantry-dice-1-cavalry-die': 'die-infantry',
+    'dnpr-expansion-icon': 'dnpr-token', '1618-start-variant': 'note', '1618-start': 'note',
+    'battleground-area-token-yellow-circle': 'battleground',
+    'battleground-area-token-yellow-circle-': 'battleground',
+    'battleground-area-token': 'battleground', 'token-yellow-circle': 'battleground',
+    'yellow-circle': 'battleground', 'shield-crown': 'realm-marker', 'port-dot': 'port-dot',
+    'trade-good-icon': 'trade-good', '3-of-completed-ages': 'age',
+};
+
+// Print-set names of the four kinds of battle dice and their results.
+const DICE_ALIASES = {
+    'infantry': 'die-infantry', 'cavalry': 'die-cavalry', 'artillery': 'die-artillery',
+    'single-infantery': 'die-infantry', 'single-infantry': 'die-infantry',
+    'double-infantery': 'die-infantry-double', 'double-infantry': 'die-infantry-double',
+    'artillery-result': 'die-artillery', 'artillery-results': 'die-artillery',
+    'artillery-hit': 'die-artillery', 'd-die': 'die-artillery',
+    '2-infantery-dice-1-cavalry-die': 'die-infantry',
+    '2-artillery-dice': 'die-artillery', '3-battle-dice-of-your-choice': 'die-infantry',
+};
+
+// ---------------------------------------------------------------------------
+//  3. The symbol table of the Realm Player Aid -> canonical icons
+// ---------------------------------------------------------------------------
+function parseSymbols() {
+    const text = read('boards/realm-player-aid-eastern-europe.md');
+    const start = text.indexOf('## Символы и сокращения на листе');
+    if (start < 0) return [];
+    const out = [];
+    for (const { cells, line } of tableRows(text.slice(start))) {
+        if (cells.length < 2) continue;
+        if (/^Символ/.test(cells[0])) continue;
+        out.push({ id: slug(cells[0]), label: cells[0], gloss: cells[1], source: `boards/realm-player-aid-eastern-europe.md:${line}` });
+    }
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+//  4. Every [symbol] in the corpus -> what the icons must cover
+// ---------------------------------------------------------------------------
+/** Tokens that are typography notes, not game symbols. */
+const NOTE_TOKENS = new Set(['sic', 'sic; как напечатано', 'sic — пропущено «at»', 'зачёркнуто',
+    'серый', 'все названия серые', 'корона', 'gold', 'красный', 'green 2', 'orange 3', 'blue 1',
+    'hazard', 'hazard icon', 'icon-name', 'жёлтая точка-порт', 'gold-картуш',
+    'щит-корона', 'жёлтая точка-порт на карте', 'жетон+жёлтый круг', 'товар-иконка',
+    'значок DNPR Expansion', 'жетон Battleground Area + жёлтый круг',
+    'Battleground Area token + yellow circle',
+    'пиктограмма «скрещённые молотки/топоры»', 'пиктограмма «три короны»', 'пиктограмма «куб со звездой»',
+    'зелёный квадрат с цифрой «2»', 'оранжевый круг', 'orange circle', 'жёлтый круг']);
+
+function scanTokens() {
+    const counts = new Map();
+    const walk = dir => {
+        for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+            if (e.name === 'data' || e.name.startsWith('.')) continue;
+            const full = path.join(dir, e.name);
+            if (e.isDirectory()) { walk(full); continue; }
+            if (!e.name.endsWith('.md')) continue;
+            const rel = path.relative(TX, full).split(path.sep).join('/');
+            const text = fs.readFileSync(full, 'utf8');
+            for (const m of text.matchAll(/\[([^\]\[\n]{1,40})\]/g)) {
+                const raw = m[1].trim();
+                if (/^[`']/.test(raw) || /^(стр\.|сдругой)/.test(raw)) continue;
+                const entry = counts.get(raw) || { raw, count: 0, files: new Set() };
+                entry.count++;
+                entry.files.add(rel);
+                counts.set(raw, entry);
+            }
+        }
+    };
+    walk(TX);
+    return counts;
+}
+
+// ---------------------------------------------------------------------------
+//  Assembly
+// ---------------------------------------------------------------------------
+export function build() {
+    const aid = [
+        ...parseAid('boards/realm-player-aid-western-europe.md', 'WE'),
+        ...parseAid('boards/realm-player-aid-eastern-europe.md', 'EE'),
+        ...parseAid('boards/realm-player-aid-distant-continents.md', 'DC'),
+    ];
+
+    // One record per realm: the aid gives tax/capital, the setup card the rest.
+    const byId = new Map();
+    for (const r of aid) {
+        const prev = byId.get(r.id);
+        if (!prev) { byId.set(r.id, { ...r, boards: [r.board] }); continue; }
+        // The same Realm may be listed on two boards (a capital on the other map).
+        prev.boards.push(r.board);
+        if (r.y1444 && !prev.y1444) prev.y1444 = r.y1444;
+        if (r.y1618 && !prev.y1618) prev.y1618 = r.y1618;
+    }
+
+    const setups = parseSetupCards();
+    for (const [id, card] of setups) {
+        const r = byId.get(id);
+        if (r) { r.setup = card; continue; }
+        // A playable Realm the aid lists under another spelling (Ottomans vs Ottoman).
+        byId.set(id, { id, name: card.name, board: 'WE', boards: ['WE'], section: 'Setup cards',
+            capitalArea: '', capitalOffBoard: false, y1444: null, y1618: null, marker: '',
+            source: card.source, setup: card });
+    }
+
+    const realms = [...byId.values()].map(r => ({
+        id: r.id,
+        name: r.name,
+        boards: r.boards,
+        section: r.section,
+        capitalArea: r.capitalArea,
+        religion1444: r.y1444 ? r.y1444.religion : null,
+        tax1444: r.y1444 ? r.y1444.tax : null,
+        hasVassalToken: r.y1444 ? !!r.y1444.vassal : null,
+        overlord1444: r.y1444 ? r.y1444.overlord : null,
+        marker1444: r.marker || '',
+        religion1618: r.y1618 ? r.y1618.religion : null,
+        tax1618: r.y1618 ? r.y1618.tax : null,
+        printed: { y1444: r.y1444 ? r.y1444.printed : null, y1618: r.y1618 ? r.y1618.printed : null },
+        setup: r.setup || null,
+        source: r.source,
+    })).sort((a, b) => a.id.localeCompare(b.id));
+
+    // `→ Burgundy` in the aid is a printed name: link it to an id when one exists.
+    for (const r of realms) {
+        const needle = String(r.overlord1444 || '').replace(/[*()]/g, '').trim().toLowerCase();
+        r.overlordId1444 = needle
+            ? (realms.find(x => x.name.replace(/[*()]/g, '').trim().toLowerCase() === needle) || {}).id || null
+            : null;
+    }
+
+    const symbols = parseSymbols().map(s => {
+        const base = SYMBOL_ICON[s.id] || s.id;
+        return { ...s, icon: base };
+    });
+
+    // Abbreviations of the rulebook (CB, DoW, MC…) name a rule, they are not drawn.
+    const TERMS = new Set(['cb', 'dow', 'cta', 'mc', 'nc', 'pr', 'npr', 'dnpr', 'hre']);
+    const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
+
+    const tokens = scanTokens();
+    const aliases = [];
+    for (const { raw, count, files: fs_ } of tokens.values()) {
+        const top = [...fs_].sort((a, b) => a.localeCompare(b)).slice(0, 3);
+        // Typography notes and translation remarks are not game symbols.
+        if (NOTE_TOKENS.has(raw) || /^(sic\b|печатно|названия|обозначение|как напечатано|Предложение есть|зачёркнуто в издании|скобках)/.test(raw)) {
+            aliases.push({ raw, count, kind: 'note', files: top }); continue;
+        }
+        if (/^\d+\s+Prestige$/.test(raw) || /^[Nn]\s+Prestige$/.test(raw)) {
+            aliases.push({ raw, count, kind: 'value', icon: 'prestige', files: top }); continue;
+        }
+        if (raw === 'icon' || raw === 'item-icon' || raw === 'icon-name' || /\[icon:/.test(raw)) {
+            aliases.push({ raw, count, kind: 'note', files: top }); continue;
+        }
+        // A quoted exemplar from the prose ("w-mediterranean") is not a printed symbol.
+        if (/^["'`]/.test(raw) || /^\d+$/.test(raw) || raw === '…' || raw.length < 2
+            || /\\x\{|\\u\{/.test(raw)) {
+            aliases.push({ raw, count, kind: 'note', files: top }); continue;
+        }
+        const id = slug(raw);
+        const singular = id.replace(/s$/, '');
+        const known = SYMBOL_ICON[id] || SYMBOL_ICON[singular] || DICE_ALIASES[id] || EXTRA_ICONS[id];
+        if (known === 'note') { aliases.push({ raw, count, kind: 'note', files: top }); continue; }
+        if (known) { aliases.push({ raw, count, kind: 'icon', icon: known, files: top }); continue; }
+        if (/^[A-Z]{1,3}$/.test(raw) || /^[a-z]+-[a-z]+$/.test(raw)) {
+            aliases.push({ raw, count, kind: 'abbrev', files: top }); continue;
+        }
+        aliases.push({ raw, count, kind: 'unknown', files: top });
+    }
+    aliases.sort((a, b) => b.count - a.count);
+
+    const report = {
+        realms: realms.length,
+        playable: realms.filter(r => r.setup).length,
+        symbols: symbols.length,
+        tokens: tokens.size,
+        tokensTotal: [...tokens.values()].reduce((n, t) => n + t.count, 0),
+        unknownTokens: aliases.filter(a => a.kind === 'unknown').map(a => a.raw),
+        abbrevTokens: aliases.filter(a => a.kind === 'abbrev').map(a => a.raw),
+        noteTokens: aliases.filter(a => a.kind === 'note').length,
+    };
+
+    return {
+        'realms.json': { version: 1, source: 'EU4/transcription (text only)', realms },
+        'icons.json': (() => {
+            // Icons that no bracket token names but the map/board needs drawn.
+            const MAP_ICONS = ['realm-marker', 'port-dot', 'trade-good'];
+            const canonical = [...new Set([
+                ...MAP_ICONS,
+                ...symbols2.filter(x => x.icon).map(x => x.icon),
+                ...aliases.filter(a => a.kind === 'icon' || a.kind === 'value').map(a => a.icon),
+            ])].filter(id => id && id !== 'note').sort();
+            return { version: 1, symbols: symbols2, 'map-icons': MAP_ICONS, canonical, aliases };
+        })(),
+        'report-extract.json': report,
+    };
+}
+
+/** Write every data file that changed; return the list of changed names. */
+export function write(data, { check = false } = {}) {
+    fs.mkdirSync(DATA, { recursive: true });
+    const changed = [];
+    for (const [name, value] of Object.entries(data)) {
+        const file = path.join(DATA, name);
+        const text = JSON.stringify(value, null, 2) + '\n';
+        const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+        if (before === text) continue;
+        changed.push(name);
+        if (!check) fs.writeFileSync(file, text);
+    }
+    return changed;
+}
+
+const isMain = Boolean(process.argv[1]) && import.meta.url === url.pathToFileURL(process.argv[1]).href;
+if (isMain) {
+    const check = process.argv.includes('--check');
+    const data = build();
+    const changed = write(data, { check });
+    const r = data['report-extract.json'];
+    console.log(`realms ${r.realms} (playable ${r.playable}), symbols ${r.symbols}, ` +
+        `tokens ${r.tokens} / ${r.tokensTotal} uses, unknown ${r.unknownTokens.length}`);
+    if (r.unknownTokens.length) console.log('  unknown: ' + r.unknownTokens.join(', '));
+    if (check && changed.length) {
+        console.log('drift: ' + changed.join(', '));
+        process.exit(1);
+    }
+    console.log(changed.length ? 'written: ' + changed.join(', ') : 'data is up to date');
+}

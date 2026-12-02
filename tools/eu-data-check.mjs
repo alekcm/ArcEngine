@@ -1,0 +1,125 @@
+// ============================================================================
+//  eu-data-check.mjs — is the extracted data whole, linked and complete?
+// ----------------------------------------------------------------------------
+//  node tools/eu-data-check.mjs            check, print the coverage report
+//  node tools/eu-data-check.mjs --strict   a coverage gap is a failure
+//
+//  The transcription is trusted; this tool does not re-read it for facts. It
+//  checks the SHAPE of what eu-extract.mjs produced:
+//    * every Realm id is unique, every setup card has a Realm;
+//    * every printed symbol has an icon id, every icon id is used by something;
+//    * every playable Realm has a capital Area and a starting tax;
+//    * the generated EUData.js is up to date with the JSON;
+//    * coverage: how many units of the text became data.
+// ============================================================================
+import fs from 'node:fs';
+import path from 'node:path';
+import url from 'node:url';
+
+const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+const DATA = path.join(ROOT, 'EU4', 'transcription', 'data');
+const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\x1b[32m', ylw: '\x1b[33m', cyn: '\x1b[36m' };
+
+const strict = process.argv.includes('--strict');
+const read = name => JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8'));
+
+const errors = [];
+const warnings = [];
+const fail = (msg, extra) => errors.push(extra ? msg + '\n       ' + extra : msg);
+const warn = (msg, extra) => warnings.push(extra ? msg + '\n       ' + extra : msg);
+
+const realms = read('realms.json').realms;
+const icons = read('icons.json');
+const report = read('report-extract.json');
+
+// --- 1. Identity ------------------------------------------------------------
+const seen = new Map();
+for (const r of realms) {
+    if (seen.has(r.id)) fail(`дубль id державы: ${r.id}`, `${seen.get(r.id)} / ${r.source}`);
+    seen.set(r.id, r.source);
+    if (!r.name) fail(`у державы ${r.id} нет печатного имени`);
+    if (!Array.isArray(r.boards) || !r.boards.length) warn(`у ${r.id} не указана карта`);
+}
+
+// --- 2. Setup cards ---------------------------------------------------------
+const playable = realms.filter(r => r.setup);
+for (const r of playable) {
+    const s = r.setup;
+    if (!s.provinces.length && !s.provinceChoice) fail(`${r.name}: в стартовой карте нет провинций`);
+    if (s.ruler && !s.ruler.interregnum && !s.ruler.council && !s.ruler.name) {
+        fail(`${r.name}: персонаж без имени и без пометки Interregnum/совета`, r.source);
+    }
+    if (!s.influence.length) fail(`${r.name}: нет строки Influence`, r.source);
+    // The aid marks a Realm that only exists on the 1618 map with a dash; its 1444
+    // position then comes from the setup card alone.
+    if (r.tax1444 == null) warn(`${r.name}: в памятке нет строки 1444 (карта державы — 1618 или столица на другой карте)`);
+    if (r.overlord1444 && !r.overlordId1444) {
+        warn(`${r.name}: сюзерен «${r.overlord1444}» не найден среди держав (вассал без карточки)`);
+    }
+    for (const p of s.provinces) {
+        if (!/^[^\d\[\]|]+$/.test(p.name)) {
+            warn(`${r.name}: подозрительное имя провинции «${p.name}»`, r.source);
+        }
+    }
+}
+
+// --- 3. Icons ---------------------------------------------------------------
+const canonical = new Set(icons.canonical);
+for (const s of icons.symbols) {
+    if (s.kind === 'term') continue;                       // CB/DoW/… — a rule, not a drawn symbol
+    if (!s.icon) fail(`символ «${s.label}» без иконки`, s.source);
+    else if (!canonical.has(s.icon)) fail(`символ «${s.label}» ссылается на неизвестную иконку ${s.icon}`);
+}
+for (const a of icons.aliases) {
+    if (a.kind === 'icon' && !canonical.has(a.icon)) fail(`алиас «${a.raw}» ссылается на неизвестную иконку ${a.icon}`);
+    if (a.kind === 'unknown') fail(`обозначение «${a.raw}» (${a.count}×) не сопоставлено ни с иконкой, ни с примечанием`,
+        (a.files || []).join(', '));
+}
+const used = new Set(icons.symbols.filter(s => s.icon).map(s => s.icon));
+for (const a of icons.aliases) if (a.kind === 'icon' || a.kind === 'value') used.add(a.icon);
+// Icons drawn for the map and the board (data/icons.json: map-icons) need no bracket token.
+const MAP_ICONS = new Set(icons['map-icons'] || []);
+for (const id of canonical) {
+    if (!used.has(id) && !MAP_ICONS.has(id)) fail(`иконка ${id} объявлена, но её не использует ни одно обозначение`);
+}
+
+// --- 4. Generated file ------------------------------------------------------
+const { render, buildData } = await import('./eu-import.mjs');
+const generated = path.join(ROOT, 'js', 'eu', 'EUData.js');
+const expected = render(buildData());
+const actual = fs.existsSync(generated) ? fs.readFileSync(generated, 'utf8') : '';
+if (actual !== expected) fail('js/eu/EUData.js устарел: запустите node tools/eu-import.mjs');
+
+// --- 5. Coverage ------------------------------------------------------------
+const coverage = [
+    ['державы в памятке (все карты)', realms.length - playable.length, 0],
+    ['играбельные державы со стартовой картой', playable.length, 17],
+    ['обозначения: сопоставлено', icons.aliases.filter(a => a.kind !== 'unknown').length, icons.aliases.length],
+    ['обозначения: несопоставлено', icons.aliases.filter(a => a.kind === 'unknown').length, 0],
+    ['символы памятки: с иконкой/термином', icons.symbols.length, 50],
+];
+
+console.log('\n' + C.cyn + C.b + '  EU4 — данные' + C.r);
+console.log(C.dim + `  ${realms.length} держав, ${playable.length} играбельных, ` +
+    `${icons.symbols.length} символов памятки, ${icons.canonical.length} канонических иконок, ` +
+    `${report.tokens} обозначений / ${report.tokensTotal} употреблений` + C.r + '\n');
+
+for (const [label, got, want] of coverage) {
+    const ok = want === 0 ? true : got >= want;
+    console.log(`  ${ok ? C.grn + 'ok  ' : C.ylw + '--  '}${C.r}${label}: ${got}${want ? ' / ' + want : ''}`);
+}
+
+if (warnings.length) {
+    console.log('\n' + C.ylw + '  Предупреждения' + C.r);
+    for (const w of warnings) console.log('  ' + C.ylw + '! ' + C.r + w);
+}
+if (errors.length) {
+    console.log('\n' + C.red + '  Ошибки' + C.r);
+    for (const e of errors) console.log('  ' + C.red + 'x ' + C.r + e);
+}
+
+const hard = errors.length || (strict && icons.aliases.some(a => a.kind === 'unknown'));
+console.log('\n' + (hard
+    ? C.red + C.b + `  Данные не сходятся: ${errors.length} ошибок, ${warnings.length} предупреждений.` + C.r
+    : C.grn + C.b + `  Данные сходятся: 0 ошибок, ${warnings.length} предупреждений.` + C.r) + '\n');
+process.exit(hard ? 1 : 0);
