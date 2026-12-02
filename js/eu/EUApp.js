@@ -1,21 +1,24 @@
-// EUApp.js — the EU4 overlay: its own panel layer on top of ArcEngine.
+// EUApp.js — the EU4 panel layer: what the screen does that a table cannot.
 //
-// The board game is played on a table; the screen only has to do what a table cannot:
-// hold the state, count the money, show the map and hand each player their own sheet.
-// This file is the shell of that layer — one panel, tabs, and the first two screens
-// that prove the data: the 17 Realm cards and the icon dictionary.
+// Order of the layer: EUData (generated) → EUIcons (drawings) → EUState/EURules/
+// EUView (rules and the view; the server loads the same files) → EUNet (one
+// socket) → this file (draws the view, sends commands).
 //
-// UI rule of the port: elements built here are NOT UI_LAYOUT records. The panel is a
-// dynamic table (rows per Realm, cells per province) exactly like the "waha" supergame
-// overlay, and UILayout.js describes fixed HUD anchors only.
-// Kit numbers of the panel stay literals, here or in Constants.js, never in CSS strings.
+// Two hard rules, both checked by tools/eu-guard.mjs:
+//   * a panel never changes a number. It calls EUNet.send(command) and redraws
+//     whatever view comes back — so a rule lives in EURules and nowhere else;
+//   * a panel never opens a socket. That is EUNet.
+//
+// Elements here are deliberately NOT UI_LAYOUT records (the port's documented
+// exception, as in the "waha" overlay): the lobby and the tables are dynamic.
 const EU_ICON_CELL = 40;                 // px: icon size in the dictionary grid
 const EU_PANEL_TITLE = 'Цена власти';    // printed title of the game
+const EU_TOAST_MS = 2600;               // ms: a refusal stays on screen
 
 /** @satisfies {Record<string, any>} */
 const EUApp = {
-    /** Tabs: id -> title. Order is the order of the buttons. */
     TABS: [
+        ['table', 'Стол'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -23,15 +26,30 @@ const EUApp = {
 
     root: null,
     body: null,
-    tab: 'realms',
+    tab: 'table',
     open: false,
+    view: null,
+    toast: null,
+    busy: false,
 
-    /** Called once from main.js or by the ?eu URL flag. */
     init() {
         if (this.root) return this;
-        if (typeof EUIcons !== 'undefined' && typeof EU_DATA !== 'undefined') {
-            EUIcons.setIds(EU_DATA.icons.canonical);
-        }
+        if (typeof EUIcons !== 'undefined' && typeof EU_DATA !== 'undefined') EUIcons.setIds(EU_DATA.icons.canonical);
+        this.build();
+
+        EUNet.on('view', v => this.onView(v));
+        EUNet.on('rejected', r => this.toast_(r.message || 'отклонено', 'bad'));
+        EUNet.on('closed', () => { if (this.open) this.render(); });
+        EUNet.on('open', () => { /* the view that follows is what matters */ });
+
+        const saved = (typeof Store !== 'undefined' && Store.get('euTab')) || 'table';
+        this.show(this.TABS.some(t => t[0] === saved) ? saved : 'table');
+        if (/[?&]eu(=|&|$)/.test(location.search)) this.openPanel();
+        return this;
+    },
+
+    // --- shell ------------------------------------------------------------
+    build() {
         this.root = document.createElement('div');
         this.root.id = 'eu-overlay';
         this.root.className = 'eu-overlay';
@@ -41,18 +59,22 @@ const EUApp = {
                 <header class="eu-head">
                     <h1>${EU_PANEL_TITLE} <span class="eu-sub">1444</span></h1>
                     <nav class="eu-tabs" role="tablist"></nav>
+                    <span class="eu-conn" data-conn>локально</span>
                     <button class="eu-close" type="button" aria-label="Закрыть">×</button>
                 </header>
                 <div class="eu-body"></div>
+                <div class="eu-toast" data-toast role="status"></div>
                 <footer class="eu-foot">
                     <span class="eu-foot-src">текст корпуса · EU4/transcription</span>
-                    <span class="eu-foot-net">локальная сеть: сервер держит состояние</span>
+                    <span class="eu-foot-net">сервер держит состояние и историю</span>
                 </footer>
             </div>`;
         document.body.appendChild(this.root);
-        this.body = this.root.querySelector('.eu-body');
+        this.body = this.pick(this.root, '.eu-body');
+        this.toastEl = this.pick(this.root, '[data-toast]');
+        this.connEl = this.pick(this.root, '[data-conn]');
 
-        const nav = this.root.querySelector('.eu-tabs');
+        const nav = this.pick(this.root, '.eu-tabs');
         for (const [id, title] of this.TABS) {
             const b = document.createElement('button');
             b.type = 'button';
@@ -62,10 +84,8 @@ const EUApp = {
             b.addEventListener('click', () => this.show(id));
             nav.appendChild(b);
         }
-        this.root.querySelector('.eu-close').addEventListener('click', () => this.hide());
-        this.root.addEventListener('keydown', e => { if (e.key === 'Escape') this.hide(); });
+        this.pick(this.root, '.eu-close').addEventListener('click', () => this.hide());
 
-        // A small launcher, so the overlay is reachable without a URL flag.
         const launcher = document.createElement('button');
         launcher.type = 'button';
         launcher.className = 'eu-launch';
@@ -76,32 +96,15 @@ const EUApp = {
 
         window.addEventListener('keydown', e => {
             if (e.key === 'F8') { e.preventDefault(); this.toggle(); }
+            if (e.key === 'Escape' && this.open) this.hide();
         });
-
-        const saved = (typeof Store !== 'undefined' && Store.get('euTab')) || 'realms';
-        this.show(this.TABS.some(t => t[0] === saved) ? saved : 'realms');
-        if (/[?&]eu(=|&|$)/.test(location.search)) this.show(this.tab, true);
-        return this;
-    },
-
-    show(tab, force = false) {
-        this.tab = tab;
-        for (const b of this.root.querySelectorAll('.eu-tab')) {
-            b.classList.toggle('on', b.dataset.tab === tab);
-            b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-        }
-        this.body.innerHTML = '';
-        if (tab === 'realms') this.renderRealms();
-        else if (tab === 'icons') this.renderIcons();
-        else this.renderRules();
-        if (typeof Store !== 'undefined') Store.set('euTab', tab);
-        if (force) this.openPanel();
     },
 
     openPanel() {
         this.open = true;
         this.root.classList.add('on');
         this.root.setAttribute('aria-hidden', 'false');
+        this.render();
     },
 
     hide() {
@@ -110,28 +113,280 @@ const EUApp = {
         this.root.setAttribute('aria-hidden', 'true');
     },
 
-    toggle() {
-        this.open ? this.hide() : this.openPanel();
+    toggle() { this.open ? this.hide() : this.openPanel(); },
+
+    show(tab) {
+        this.tab = tab;
+        for (const b of this.root.querySelectorAll('.eu-tab') || []) {
+            b.classList.toggle('on', b.dataset.tab === tab);
+            b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+        }
+        if (typeof Store !== 'undefined') Store.set('euTab', tab);
+        this.render();
     },
 
-    // --- screen 1: the 17 starting positions --------------------------------
+    /**
+     * The element marked with `sel` inside `root`. The markup is built with
+     * innerHTML, so the panel asks the browser for the real node — and in the
+     * node:vm tests the shim answers in the same way.
+     */
+    pick(root, sel) {
+        const el = root && root.querySelector ? root.querySelector(sel) : null;
+        if (!el) throw new Error('панель: нет элемента ' + sel);
+        return el;
+    },
+
+    /** One place that redraws the current tab. */
+    render() {
+        if (!this.root) return;
+        this.paintConn();
+        this.body.innerHTML = '';
+        if (this.tab === 'table') this.renderTable();
+        else if (this.tab === 'realms') this.renderRealms();
+        else if (this.tab === 'icons') this.renderIcons();
+        else this.renderRules();
+    },
+
+    paintConn() {
+        if (!this.connEl) return;
+        const on = EUNet.state === 'on';
+        this.connEl.textContent = !EUNet.code ? 'не за столом'
+            : (on ? 'код ' + EUNet.code : (EUNet.state === 'lost' ? 'связь потеряна' : 'соединение…'));
+        this.connEl.dataset.state = !EUNet.code ? 'off' : (on ? 'on' : 'wait');
+    },
+
+    // --- data from the server ---------------------------------------------
+    onView(view) {
+        if (!view || view.rooms) return;
+        this.view = view;
+        if (this.open && this.tab === 'table') this.render();
+        else this.paintConn();
+    },
+
+    toast_(text, kind = 'note') {
+        if (!this.toastEl) return;
+        this.toastEl.textContent = text;
+        this.toastEl.dataset.kind = kind;
+        this.toastEl.classList.add('on');
+        clearTimeout(this.toast);
+        this.toast = setTimeout(() => this.toastEl.classList.remove('on'), EU_TOAST_MS);
+    },
+
+    /** Send a command; the answer arrives as a new view (or a refusal toast). */
+    cmd(name, payload) {
+        EUNet.send(Object.assign({ t: name }, payload || {}));
+    },
+
+    // --- tab: the table ---------------------------------------------------
+    renderTable() {
+        const v = this.view;
+        if (!EUNet.code || !v) { this.renderDoor(); return; }
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-table';
+
+        const head = document.createElement('div');
+        head.className = 'eu-table-head';
+        head.innerHTML = `<div><span class="eu-table-code">${esc(EUNet.code)}</span>
+                <span class="eu-table-phase">${esc(phaseLabel(v.phase))}</span></div>
+            <div class="eu-table-tools"><button type="button" data-act="leave">Выйти из-за стола</button></div>`;
+        this.pick(head, '[data-act="leave"]').addEventListener('click', () => {
+            EUNet.leave();
+            this.view = null;
+            this.render();
+        });
+        wrap.appendChild(head);
+
+        const seats = document.createElement('div');
+        seats.className = 'eu-seats';
+        const free = v.opts.maxSeats - v.seats.length;
+        for (const s of v.seats) seats.appendChild(this.seatCard(s, v));
+        for (let i = 0; i < free; i++) {
+            const empty = document.createElement('div');
+            empty.className = 'eu-seat empty';
+            empty.innerHTML = `<span>свободное место</span><code>${esc(EUNet.code)}</code>`;
+            seats.appendChild(empty);
+        }
+        wrap.appendChild(seats);
+
+        if (v.phase === 'lobby') {
+            const bar = document.createElement('div');
+            bar.className = 'eu-lobby-bar';
+            bar.innerHTML = `<span class="eu-hint">${esc(this.lobbyHint(v))}</span>`;
+            const ready = document.createElement('button');
+            ready.type = 'button';
+            ready.className = 'eu-btn';
+            const mine = v.seats.find(s => s.you);
+            ready.textContent = mine && mine.ready ? 'Я не готов' : 'Готов';
+            ready.disabled = !mine || !mine.realm;
+            ready.addEventListener('click', () => this.cmd('setReady', { ready: !(mine && mine.ready) }));
+            bar.appendChild(ready);
+            if (v.you.role === 'host') {
+                const start = document.createElement('button');
+                start.type = 'button';
+                start.className = 'eu-btn primary';
+                start.textContent = 'Начать партию';
+                start.addEventListener('click', () => this.cmd('start'));
+                bar.appendChild(start);
+            }
+            wrap.appendChild(bar);
+        }
+
+        wrap.appendChild(this.journal(v));
+        this.body.appendChild(wrap);
+    },
+
+    lobbyHint(v) {
+        const seated = v.seats.filter(s => s.realm);
+        if (seated.length < 2) return 'Выберите державы: в партии нужно хотя бы два игрока.';
+        if (seated.some(s => !s.ready)) return 'Ждём готовности всех за столом.';
+        return v.you.role === 'host' ? 'Все готовы — можно начинать.' : 'Все готовы. Партию начинает хозяин стола.';
+    },
+
+    /** One seat: name, Realm, readiness, and the Realm picker when free. */
+    seatCard(s, v) {
+        const el = document.createElement('article');
+        el.className = 'eu-seat' + (s.you ? ' you' : '') + (s.connected ? '' : ' off');
+        const realm = s.realm ? realmById(s.realm) : null;
+        el.innerHTML = `
+            <header>
+                <span class="eu-seat-name">${esc(s.name || 'Игрок ' + (s.seat + 1))}</span>
+                ${s.host ? '<span class="eu-tag">хозяин</span>' : ''}
+                ${s.you ? '<span class="eu-tag you">вы</span>' : ''}
+                ${s.connected ? '' : '<span class="eu-tag off">нет связи</span>'}
+            </header>
+            <div class="eu-seat-realm">
+                <b>${realm ? esc(realm.name.replace('*', '')) : 'держава не выбрана'}</b>
+                ${realm ? `<span>${esc(realm.capitalArea || '')}</span>` : ''}
+            </div>
+            <footer>${s.realm ? (s.ready ? 'готов' : 'не готов') : '—'}</footer>`;
+
+        if (s.you && v.phase === 'lobby') {
+            const picker = document.createElement('select');
+            picker.className = 'eu-picker';
+            picker.setAttribute('aria-label', 'Держава');
+            const taken = new Set(v.seats.filter(x => x.realm && !x.you).map(x => x.realm));
+            const mine = document.createElement('option');
+            mine.value = '';
+            mine.textContent = '— выбрать державу —';
+            picker.appendChild(mine);
+            for (const r of playableRealms()) {
+                if (taken.has(r.id)) continue;
+                const o = document.createElement('option');
+                o.value = r.id;
+                o.textContent = r.name.replace('*', '') + ' · ' + (r.tax1444 == null ? '?' : r.tax1444) + ' дукатов';
+                if (r.id === s.realm) o.selected = true;
+                picker.appendChild(o);
+            }
+            picker.addEventListener('change', () => {
+                if (picker.value) this.cmd('pickRealm', { realm: picker.value });
+            });
+            el.appendChild(picker);
+        }
+        return el;
+    },
+
+    /** The journal: one rendered line per fact, all of them from the server. */
+    journal(v) {
+        const list = document.createElement('ol');
+        list.className = 'eu-journal';
+        for (const line of v.log.slice(-40)) {
+            const li = document.createElement('li');
+            li.dataset.kind = line.kind;
+            li.innerHTML = `<span class="eu-j-when">${esc(line.at)}</span>
+                <span class="eu-j-who">${esc(this.seatName(v, line.seat))}</span>
+                <span class="eu-j-what">${esc(this.lineText(v, line))}</span>`;
+            list.appendChild(li);
+        }
+        if (!v.log.length) list.innerHTML = '<li class="eu-j-empty">пока ничего не произошло</li>';
+
+        const box = document.createElement('div');
+        box.className = 'eu-log-box';
+        box.innerHTML = '<h3>Журнал</h3>';
+        box.appendChild(list);
+
+        const say = document.createElement('form');
+        say.className = 'eu-say';
+        say.innerHTML = '<input type="text" maxlength="300" placeholder="сказать за столом" aria-label="Сообщение">' +
+            '<button type="submit">Отправить</button>';
+        say.addEventListener('submit', e => {
+            e.preventDefault();
+            const input = /** @type {HTMLInputElement} */ (this.pick(say, 'input'));
+            const text = input.value.trim();
+            if (!text) return;
+            this.cmd('say', { text });
+            input.value = '';
+        });
+        box.appendChild(say);
+        return box;
+    },
+
+    seatName(v, seat) {
+        if (seat == null) return '—';
+        const s = v.seats.find(x => x.seat === seat);
+        return s ? (s.you ? 'вы' : s.name) : 'место ' + seat;
+    },
+
+    /** Journal text from kind+data: the rule writes facts, the panel writes words. */
+    lineText(v, line) {
+        const d = line.data || {};
+        switch (line.kind) {
+            case 'chat': return d.text || '';
+            case 'pick': return 'берёт державу ' + (realmById(d.realm) ? realmById(d.realm).name.replace('*', '') : d.realm);
+            case 'start': return 'начинает партию: ' + d.seats + ' держав';
+            case 'undo': return 'откат на ' + d.steps + ' шаг(а)';
+            default: return line.kind;
+        }
+    },
+
+    /** No seat yet: create a party or join one by code. */
+    renderDoor() {
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-door';
+        const name = (typeof Store !== 'undefined' && Store.get('euName')) || '';
+        wrap.innerHTML = `
+            <p class="eu-lede">Партия идёт на сервере: он держит состояние, историю и откат.
+                Один и тот же код комнаты открывает место за столом с другого устройства в сети.</p>
+            <div class="eu-door-row">
+                <label>Ваше имя <input type="text" data-name maxlength="40" placeholder="как звать" value="${esc(name)}"></label>
+            </div>
+            <div class="eu-door-row">
+                <label>Код комнаты <input type="text" data-code maxlength="4" placeholder="ABCD" autocomplete="off"></label>
+                <button type="button" class="eu-btn" data-join>Войти за стол</button>
+            </div>
+            <div class="eu-door-row">
+                <button type="button" class="eu-btn primary" data-create>Создать партию</button>
+                <span class="eu-hint" data-hint>${EUNet.state === 'lost' ? 'нет связи с сервером' : ''}</span>
+            </div>`;
+        const input = this.pick(wrap, '[data-name]');
+        const code = this.pick(wrap, '[data-code]');
+        const remember = () => { if (typeof Store !== 'undefined') Store.set('euName', input.value.trim()); };
+        this.pick(wrap, '[data-create]').addEventListener('click', () => {
+            remember();
+            EUNet.create(input.value.trim());
+            this.toast_('создаём партию…');
+        });
+        this.pick(wrap, '[data-join]').addEventListener('click', () => {
+            remember();
+            if (!code.value.trim()) { this.toast_('введите код комнаты', 'bad'); return; }
+            EUNet.join(code.value.trim(), input.value.trim());
+        });
+        code.addEventListener('keydown', e => {
+            if (e.key === 'Enter') this.pick(wrap, '[data-join]').click();
+        });
+        this.body.appendChild(wrap);
+    },
+
+    // --- tab: the 17 starting positions -----------------------------------
     renderRealms() {
-        const realms = (EU_DATA.realms.realms || []).filter(r => r.setup);
         const wrap = document.createElement('div');
         wrap.className = 'eu-realms';
-
-        const intro = document.createElement('p');
-        intro.className = 'eu-lede';
-        intro.textContent = 'Семнадцать держав, с которых начинается партия 1444 года: ' +
-            'столичная область, стартовый налог, религия, провинции, влияние, армия и правитель.';
-        wrap.appendChild(intro);
-
+        wrap.innerHTML = '<p class="eu-lede">Семнадцать держав, с которых начинается партия 1444 года: ' +
+            'столичная область, стартовый налог, религия, провинции, влияние, армия и правитель.</p>';
         const grid = document.createElement('div');
         grid.className = 'eu-grid';
-        for (const r of realms) grid.appendChild(this.realmCard(r));
+        for (const r of playableRealms()) grid.appendChild(this.realmCard(r));
         wrap.appendChild(grid);
         this.body.appendChild(wrap);
-        this.drawIcons(this.body);
     },
 
     /**
@@ -142,11 +397,9 @@ const EUApp = {
         const s = r.setup || {};
         const el = document.createElement('article');
         el.className = 'eu-card';
-        el.dataset.religion = r.religion1444 || '';
-
         const ruler = s.ruler || {};
-        const title = ruler.name || (ruler.council ? (ruler.council === 'Privy Council' ? 'Тайный совет' : 'Генеральные штаты') : 'Междуцарствие');
-
+        const title = ruler.name || (ruler.council
+            ? (ruler.council === 'Privy Council' ? 'Тайный совет' : 'Генеральные штаты') : 'Междуцарствие');
         const provinces = (s.provinces || []).map(p =>
             `<li><span class="eu-town${p.large ? ' lg' : ''}">${esc(p.name)}</span>${p.large ? '<i>крупный</i>' : ''}</li>`).join('');
         const vassals = (s.vassals || []).map(p => `<li>${esc(p.name)}</li>`).join('');
@@ -159,7 +412,7 @@ const EUApp = {
 
         el.innerHTML = `
             <div class="eu-card-head">
-                <h2>${esc(r.name)}</h2>
+                <h2>${esc(r.name.replace('*', ''))}</h2>
                 <div class="eu-money">${EUApp.ico('ducats', 18)}<b>${r.tax1444 == null ? '—' : r.tax1444}</b></div>
             </div>
             <div class="eu-card-sub">
@@ -181,13 +434,12 @@ const EUApp = {
             </div>
             <div class="eu-card-foot">
                 ${s.colonists ? EUApp.ico('colonist', 14) + `<span>колонистов: ${s.colonists}</span>` : ''}
-                ${r.hasVassalToken ? EUApp.ico('vassal-token', 14) + '<span>вассал</span>' : ''}
                 ${r.marker1444 ? `<span class="eu-marker">${esc(r.marker1444)}</span>` : ''}
             </div>`;
         return el;
     },
 
-    // --- screen 2: the dictionary, drawn --------------------------------
+    // --- tab: the dictionary, drawn ---------------------------------------
     renderIcons() {
         const ids = EU_DATA.icons.canonical || [];
         const byIcon = new Map();
@@ -217,7 +469,7 @@ const EUApp = {
         this.body.appendChild(wrap);
     },
 
-    // --- screen 3: what the numbers mean --------------------------------
+    // --- tab: what the numbers mean ---------------------------------------
     renderRules() {
         const rows = [
             ['Дукаты', 'ducats', 'Стартовый налог державы; доход в фазу Income & Upkeep.'],
@@ -232,7 +484,7 @@ const EUApp = {
         const wrap = document.createElement('div');
         wrap.className = 'eu-rules';
         wrap.innerHTML = '<p class="eu-lede">Короткая справка по знакам, которые встречаются на картах ' +
-            'и в правилах. Полные правила — вкладка «Правила» следующего этапа.</p>';
+            'и в правилах. Полные правила — следующими ломтями.</p>';
         const dl = document.createElement('dl');
         dl.className = 'eu-gloss';
         for (const [name, icon, text] of rows) {
@@ -244,27 +496,26 @@ const EUApp = {
         this.body.appendChild(wrap);
     },
 
-    // --- icon helpers ----------------------------------------------------
-    /** Inline SVG of one canonical icon (safe: built here, not from data). */
-    ico(id, size) {
-        return (typeof EUIcons !== 'undefined') ? EUIcons.svg(id, size) : '';
-    },
+    // --- helpers ----------------------------------------------------------
+    ico(id, size) { return (typeof EUIcons !== 'undefined') ? EUIcons.svg(id, size) : ''; },
 
-    /** One Monarch Power value: icon + digit. */
-    power(id, value) {
-        return `<span class="eu-pw">${EUApp.ico(id, 15)}<b>${value}</b></span>`;
-    },
-
-    /** Turn every <canvas data-eu-icon> into a painted icon (map markers later). */
-    drawIcons(root) {
-        if (typeof EUIcons === 'undefined') return;
-        for (const c of root.querySelectorAll('canvas[data-eu-icon]')) {
-            const size = Number(c.getAttribute('width')) || 24;
-            EUIcons.paint(/** @type {CanvasRenderingContext2D} */ (c.getContext('2d')),
-                c.dataset.euIcon, 0, 0, size);
-        }
-    },
+    power(id, value) { return `<span class="eu-pw">${EUApp.ico(id, 15)}<b>${value}</b></span>`; },
 };
+
+/** Every playable Realm of the 1444 side, in the order of the setup cards. */
+function playableRealms() {
+    return (EU_DATA.realms.realms || []).filter(r => r.setup);
+}
+
+/** One Realm record by id (or null). */
+function realmById(id) {
+    return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
+}
+
+/** How the view names a phase. */
+function phaseLabel(phase) {
+    return ({ lobby: 'лобби', play: 'партия идёт' })[phase] || phase;
+}
 
 /** Escape a string for innerHTML. */
 function esc(s) {

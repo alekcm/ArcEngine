@@ -1,0 +1,112 @@
+// EUState.js — the whole game state, and the only description of its shape.
+//
+// One plain object, JSON-able, owned by the server. No class instances, no
+// functions, no Date: a state can be cloned with JSON, hashed, saved to a file
+// and replayed. Randomness lives IN it (seed + counter), so the same state plus
+// the same commands always gives the same result.
+//
+// SHAPE below is the contract: every field is listed with its visibility class,
+// and tools/eu-guard.mjs fails when the state grows a field that is not listed.
+//   'public'  — may be sent to every seat
+//   'seat'    — only to the seat that owns it (see EU_VIEW)
+//   'secret'  — never leaves the server
+/** @satisfies {Record<string, any>} */
+const EUState = {
+    VERSION: 1,
+    MAX_SEATS: 6,
+
+    /** field -> visibility class. The guard check reads exactly this table. */
+    SHAPE: {
+        v: 'public',
+        seq: 'public',
+        phase: 'public',
+        seats: 'public',
+        log: 'public',
+        opts: 'public',
+        realms: 'public',
+        seed: 'secret',
+        rng: 'secret',
+        turn: 'public',
+        decks: 'secret',
+        hands: 'seat',
+    },
+
+    /**
+     * A fresh lobby.
+     * @param {{seed?:number, maxSeats?:number}} [opts]
+     */
+    create(opts = {}) {
+        const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
+        return {
+            v: EUState.VERSION,
+            seq: 0,
+            phase: 'lobby',
+            seats: [],
+            log: [],
+            opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)) },
+            realms: {},
+            seed,
+            rng: 0,
+            turn: { age: 1, round: 1, phase: 'draw', seat: 0, step: 0 },
+            decks: {},
+            hands: {},
+        };
+    },
+
+    /** Deep copy for history, saving and "what if". */
+    clone(state) {
+        return JSON.parse(JSON.stringify(state));
+    },
+
+    /**
+     * Deterministic random in [0, 1). The counter is part of the state, so a
+     * replay that reaches the same point gets the same numbers.
+     */
+    random(state) {
+        state.rng = (state.rng + 1) >>> 0;
+        let t = (state.seed + state.rng * 0x6d2b79f5) >>> 0;
+        t = Math.imul(t ^ (t >>> 15), t | 1) >>> 0;
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    },
+
+    /** Integer in [0, n) from the state RNG. */
+    pick(state, n) {
+        return Math.floor(EUState.random(state) * Math.max(1, n | 0));
+    },
+
+    /** Fisher–Yates on a copy, driven by the state RNG. */
+    shuffle(state, list) {
+        const out = list.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+            const j = EUState.pick(state, i + 1);
+            const t = out[i];
+            out[i] = out[j];
+            out[j] = t;
+        }
+        return out;
+    },
+
+    /** A short, stable fingerprint of the state (for logs and drift tests). */
+    hash(state) {
+        const text = JSON.stringify(state);
+        let h1 = 0x811c9dc5;
+        let h2 = 0x1000193;
+        for (let i = 0; i < text.length; i++) {
+            const c = text.charCodeAt(i);
+            h1 = Math.imul(h1 ^ c, 16777619) >>> 0;
+            h2 = (Math.imul(h2 + c, 2246822519) >>> 0) ^ (h1 >>> 13);
+        }
+        return (h1.toString(36) + h2.toString(36)).slice(0, 12);
+    },
+
+    /** Does the state have a field nobody declared? The guard check asks this. */
+    undeclared(state) {
+        return Object.keys(state).filter(k => !(k in EUState.SHAPE));
+    },
+
+    /** The seat of a player, or null. */
+    seatOf(state, seat) {
+        return state.seats.find(s => s.seat === seat) || null;
+    },
+};

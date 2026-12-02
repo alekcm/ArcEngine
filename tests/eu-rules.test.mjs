@@ -1,0 +1,146 @@
+// EU4 layer without the network: the state, the one command road and the view.
+// Everything here runs in node:vm through browser-scripts.mjs — the same files
+// the browser and the server load, so a rule cannot differ between them.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+const LAYER = ['js/eu/EUData.js', 'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
+
+function layer() {
+    const page = loadScripts(LAYER);
+    return {
+        State: page.get('EUState'),
+        Rules: page.get('EURules'),
+        View: page.get('EUView'),
+    };
+}
+
+/** A lobby with two seated, ready players. */
+function started(L) {
+    const state = L.State.create({ seed: 7 });
+    state.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
+    state.seats.push({ seat: 1, name: 'Боря', realm: null, ready: false, host: false, connected: true });
+    L.Rules.apply(state, { t: 'pickRealm', realm: 'castile' }, { seat: 0 });
+    L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 1 });
+    L.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
+    L.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
+    return state;
+}
+
+test('состояние: каждое поле объявлено, форма совпадает с описанием', () => {
+    const L = layer();
+    const state = L.State.create({ seed: 3 });
+    assert.deepEqual([...L.State.undeclared(state)], []);
+    assert.deepEqual(Object.keys(state).sort(), Object.keys(L.State.SHAPE).sort());
+    for (const [field, visibility] of Object.entries(L.State.SHAPE)) {
+        assert.ok(['public', 'seat', 'secret'].includes(visibility), `${field}: негодный класс видимости`);
+    }
+});
+
+test('случайность: живёт в состоянии и воспроизводится по сиду', () => {
+    const L = layer();
+    const a = L.State.create({ seed: 42 });
+    const b = L.State.create({ seed: 42 });
+    const seqA = Array.from({ length: 8 }, () => L.State.random(a));
+    const seqB = Array.from({ length: 8 }, () => L.State.random(b));
+    assert.deepEqual(seqA, seqB, 'тот же сид — та же последовательность');
+    assert.ok(seqA.every(v => v >= 0 && v < 1));
+    const c = L.State.create({ seed: 43 });
+    assert.notDeepEqual(Array.from({ length: 8 }, () => L.State.random(c)), seqA);
+    assert.equal(a.rng, 8, 'счётчик бросков — часть состояния');
+    // Fisher–Yates keeps the multiset and is deterministic.
+    const d1 = L.State.create({ seed: 9 });
+    const d2 = L.State.create({ seed: 9 });
+    const deck = ['a', 'b', 'c', 'd', 'e'];
+    assert.deepEqual(L.State.shuffle(d1, deck), L.State.shuffle(d2, deck));
+    assert.deepEqual(L.State.shuffle(d1, deck).slice().sort(), deck);
+    assert.deepEqual(deck, ['a', 'b', 'c', 'd', 'e'], 'исходный список не тронут');
+});
+
+test('команды: неизвестная, чужая роль и плохое поле отклоняются без изменений', () => {
+    const L = layer();
+    const state = started(L);
+    const frozen = JSON.stringify(state);
+
+    assert.equal(L.Rules.apply(state, { t: 'teleport' }, { seat: 0 }).ok, false);
+    assert.equal(L.Rules.apply(state, { t: 'setReady', ready: 'yes' }, { seat: 0 }).ok, false);
+    assert.equal(L.Rules.apply(state, { t: 'start' }, { seat: 1 }).ok, false, 'игрок не хозяин');
+    assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm: 'castile' }, { seat: 1 }).ok, false, 'держава занята');
+    assert.equal(L.Rules.apply(state, { t: 'say', text: '  ' }, { seat: 0 }).ok, false, 'пустой чат');
+    assert.equal(JSON.stringify(state), frozen, 'отказы не меняют состояние ни на байт');
+});
+
+test('команды: seq растёт только при изменении, журнал пишется один раз', () => {
+    const L = layer();
+    const state = started(L);
+    const seq = state.seq;
+    const lines = state.log.length;
+    const r1 = L.Rules.apply(state, { t: 'say', text: 'привет' }, { seat: 0 });
+    assert.equal(r1.ok, true);
+    assert.equal(state.seq, seq + 1);
+    assert.equal(state.log.length, lines + 1);
+    assert.equal(state.log.at(-1).data.text, 'привет');
+    assert.equal(state.log.at(-1).seat, 0);
+
+    // An accepted command that changes nothing does not move the counter.
+    const before = state.seq;
+    const r2 = L.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
+    assert.equal(r2.ok, true);
+    assert.equal(r2.changed, false);
+    assert.equal(state.seq, before);
+});
+
+test('старт партии: только все готовы и только хозяин', () => {
+    const L = layer();
+    const state = L.State.create({ seed: 1 });
+    state.seats.push({ seat: 0, name: 'A', realm: null, ready: false, host: true, connected: true });
+    L.Rules.apply(state, { t: 'pickRealm', realm: 'castile' }, { seat: 0 });
+    assert.equal(L.Rules.apply(state, { t: 'start' }, { seat: 0 }).ok, false, 'один игрок — не партия');
+    state.seats.push({ seat: 1, name: 'Б', realm: null, ready: false, host: false, connected: true });
+    L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 1 });
+    L.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
+    assert.equal(L.Rules.apply(state, { t: 'start' }, { seat: 0 }).ok, false, 'второй не готов');
+    L.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
+    assert.equal(L.Rules.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    assert.equal(state.phase, 'play');
+    assert.equal(state.turn.seat, 0);
+});
+
+test('вид: секреты спрятаны, чужое место не видно, своё — видно', () => {
+    const L = layer();
+    const state = started(L);
+    state.hands[0] = ['card-a'];
+    state.hands[1] = ['card-b'];
+
+    const host = L.View.build(state, 0);
+    const guest = L.View.build(state, 1);
+    const watcher = L.View.build(state, -1);
+
+    for (const v of [host, guest, watcher]) {
+        const text = JSON.stringify(v);
+        for (const secret of ['seed', 'rng', 'decks']) assert.ok(!text.includes('"' + secret + '"'), 'утёк ' + secret);
+    }
+    assert.deepEqual([...host.hand], ['card-a']);
+    assert.deepEqual([...guest.hand], ['card-b']);
+    assert.equal(watcher.hand, null);
+    assert.equal(host.you.role, 'host');
+    assert.equal(guest.you.role, 'player');
+    assert.equal(watcher.you.role, 'spectator');
+    assert.ok(host.actions.includes('start'));
+    assert.ok(!guest.actions.includes('start'));
+    assert.deepEqual([...watcher.actions], []);
+    assert.equal(host.seats[0].you, true);
+    assert.equal(host.seats[1].you, false);
+});
+
+test('откат: команда undo говорит серверу, на сколько шагов вернуться', () => {
+    const L = layer();
+    const state = started(L);
+    const before = L.State.hash(state);
+    const res = L.Rules.apply(state, { t: 'undo', steps: 2 }, { seat: 0 });
+    assert.equal(res.ok, true);
+    assert.equal(res.result.undo, 2);
+    assert.equal(L.State.hash(state), before, 'сама undo ничего не меняет — это делает сервер по снимку');
+    assert.equal(L.Rules.apply(state, { t: 'undo', steps: 0 }, { seat: 0 }).ok, false);
+});

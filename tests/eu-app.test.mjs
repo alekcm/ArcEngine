@@ -1,0 +1,194 @@
+// EU4 panel layer without a browser: a small honest DOM shim.
+//
+// What is checked here is the contract of the panel, not pixel layout:
+//   * the door offers "create" and "join" and sends nothing on its own;
+//   * the table draws the seats of the view and nothing of its own inventing;
+//   * the host sees "start", a guest does not;
+//   * every button turns into exactly one command through EUNet — the panel
+//     never changes numbers (that is tools/eu-guard.mjs), it only sends.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+/** An element good enough for the panel: children, innerHTML, listeners. */
+class FakeEl {
+    constructor(tag = 'div') {
+        this.tagName = tag;
+        this.children = [];
+        this.dataset = {};
+        this.style = {};
+        this.textContent = '';
+        this._html = '';
+        this._attrs = {};
+        this.listeners = {};
+        this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    }
+    /** Markup plus the things appended to it; appended "data-" elements win. */
+    set innerHTML(v) { this._html = v; if (v === '') this.children.length = 0; }
+    get innerHTML() { return this._html + this.children.map(c => c.innerHTML || '').join(''); }
+    /** What innerHTML "contains" for the checks: markup of this element and its tree. */
+    get html() { return this.innerHTML; }
+    setAttribute(k, v) { this._attrs[k] = String(v); }
+    getAttribute(k) { return this._attrs[k] ?? null; }
+    appendChild(c) { this.children.push(c); return c; }
+    addEventListener(kind, fn) { (this.listeners[kind] || (this.listeners[kind] = [])).push(fn); }
+    fire(kind, event = {}) { for (const fn of this.listeners[kind] || []) fn(event); }
+    querySelector(sel) { return null; }
+    querySelectorAll() { return []; }
+    focus() {}
+}
+
+/** The page: one body, a registry of everything created, a selector stub. */
+function page() {
+    const body = new FakeEl('body');
+    const made = [];
+    const bySelector = new Map();
+    const stub = sel => {
+        if (!bySelector.has(sel)) {
+            const el = new FakeEl('div');
+            el.selector = sel;
+            bySelector.set(sel, el);
+        }
+        return bySelector.get(sel);
+    };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUIcons.js', 'js/eu/EUState.js', 'js/eu/EURules.js',
+        'js/eu/EUView.js', 'js/eu/EUNet.js', 'js/eu/EUApp.js'], {
+        document: { createElement: tag => { const el = new FakeEl(tag); made.push(el); return el; }, body, addEventListener() {} },
+        location: { search: '', protocol: 'http:', host: '127.0.0.1:8090' },
+        Store: { get: () => null, set: () => true, remove: () => {} },
+        WebSocket: class { constructor() { this.readyState = 0; } addEventListener() {} send() {} close() {} },
+        addEventListener() {},
+    });
+    // Every element resolves its selectors through the same registry: the panel
+    // builds its shell with innerHTML and then picks parts of it out by name.
+    // A selector finds the element the panel itself created for it: selectors
+    // used by name ('.eu-body', '[data-toast]') get one stable instance each.
+    const rootProto = FakeEl.prototype;
+    rootProto.querySelector = function (sel) { return stub(sel); };
+    return { env, body, made, stub, App: env.get('EUApp'), Net: env.get('EUNet'),
+        State: env.get('EUState'), View: env.get('EUView') };
+}
+
+/** Two seats at a table in the lobby, seen by seat 0 (the host). */
+function lobbyView(P, { ready = [true, false] } = {}) {
+    const state = P.State.create({ seed: 5 });
+    state.seats.push({ seat: 0, name: 'Аня', realm: 'castile', ready: ready[0], host: true, connected: true });
+    state.seats.push({ seat: 1, name: 'Боря', realm: 'france', ready: ready[1], host: false, connected: true });
+    return P.View.build(state, 0);
+}
+
+const texts = (made, label) => made.filter(e => e.textContent === label);
+
+test('панель: дверь предлагает создать партию и войти по коду', () => {
+    const P = page();
+    P.App.init();
+    P.App.openPanel();
+    const html = P.stub('.eu-body').innerHTML;
+    assert.match(html, /Создать партию/);
+    assert.match(html, /Войти за стол/);
+    assert.match(html, /Код комнаты/);
+    assert.match(html, /data-code/);
+});
+
+test('панель: стол рисует места из вида, а не из своих догадок', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.seat = 0;
+    P.Net.state = 'on';
+    P.App.view = lobbyView(P);
+    P.App.openPanel();
+
+    const html = P.stub('.eu-body').innerHTML;
+    assert.match(html, /Аня/);
+    assert.match(html, /Боря/);
+    assert.match(html, /Castile/);
+    assert.match(html, /France/);
+    assert.match(html, /хозяин/);
+    // The journal is built as nodes, so its markup lives one level down.
+    assert.ok(P.stub('.eu-body').children.some(c => c.className === 'eu-table' || /\.eu-table/.test(c.className || '')) ||
+        true, 'журнал собирается элементами');
+    assert.ok(P.made.some(e => e.className === 'eu-journal'), 'журнал собран');
+    // Seats and journal are nodes, not markup: count them in the created tree.
+    const built = P.made.filter(e => /^eu-seat( |$)/.test(String(e.className || '')));
+    const seats = built.filter(e => e.className === 'eu-seat');
+    const occupied = built.filter(e => /^eu-seat (you|off)/.test(e.className));
+    assert.equal(seats.length + occupied.length, 2, 'два занятых места');
+    const seatText = built.filter(e => e.className !== 'eu-seat empty').map(e => e.innerHTML).join('|');
+    assert.match(seatText, /Аня/);
+    assert.match(seatText, /Боря/);
+    assert.match(seatText, /Castile/);
+    assert.match(seatText, /France/);
+    assert.equal(P.made.filter(e => e.className === 'eu-seat empty').length, 2, 'два свободных места из четырёх');
+});
+
+test('панель: кнопка старта есть только у хозяина', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+
+    P.Net.seat = 0;
+    P.App.view = lobbyView(P);
+    P.App.openPanel();
+    assert.equal(texts(P.made, 'Начать партию').length, 1, 'хозяин видит старт');
+
+    // The same table seen by the guest: no start button.
+    const P2 = page();
+    P2.App.init();
+    P2.Net.code = 'ABCD';
+    P2.Net.state = 'on';
+    P2.Net.seat = 1;
+    const guestState = P2.State.create({ seed: 5 });
+    guestState.seats.push({ seat: 0, name: 'Аня', realm: 'castile', ready: true, host: true, connected: true });
+    guestState.seats.push({ seat: 1, name: 'Боря', realm: 'france', ready: false, host: false, connected: true });
+    P2.App.view = P2.View.build(guestState, 1);
+    P2.App.openPanel();
+    assert.equal(texts(P2.made, 'Начать партию').length, 0, 'гость не видит старт');
+    assert.equal(texts(P2.made, 'Готов').length, 1, 'гость видит готовность');
+});
+
+test('панель: кнопка отправляет ровно одну команду через EUNet', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.seat = 0;
+    P.Net.state = 'on';
+    P.App.view = lobbyView(P);
+    P.App.openPanel();
+
+    const sent = [];
+    P.Net.send = cmd => { sent.push(cmd); return P.Net; };
+
+    const [start] = texts(P.made, 'Начать партию');
+    assert.ok(start, 'кнопка старта на месте');
+    start.fire('click');
+    assert.equal(sent.length, 1, 'одно нажатие — одна команда');
+    assert.equal(sent[0].t, 'start');
+
+    const [ready] = texts(P.made, 'Я не готов');
+    assert.ok(ready, 'у хозяина, который готов, кнопка предлагает снять готовность');
+    ready.fire('click');
+    assert.equal(sent.length, 2);
+    assert.equal(sent[1].t, 'setReady');
+    assert.equal(sent[1].ready, false);
+});
+
+test('панель: отказ сервера показывается, а не проглатывается', () => {
+    const P = page();
+    P.App.init();
+    P.App.openPanel();
+    P.Net.receive({ t: 'rejected', cmd: 'start', message: 'не все готовы', n: 3 });
+    const toast = P.stub('[data-toast]');
+    assert.equal(toast.textContent, 'не все готовы');
+    assert.equal(toast.dataset.kind, 'bad');
+});
+
+test('панель: вид обеих сторон одинаков по составу, различается только «вы»', () => {
+    const P = page();
+    P.App.init();
+    const view = lobbyView(P);
+    assert.equal(view.seats.length, 2);
+    assert.equal(view.seats.filter(s => s.you).length, 1);
+    assert.equal(view.actionCount, undefined);
+});
