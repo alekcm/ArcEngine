@@ -1311,3 +1311,11 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Создан `EU4/transcription/boards/e7f-2-guria-imerei-adana-morea.md` (кропы 2×: cauc, adana). **Imereti** подчёркнута в зелёной Area CIRCASSIA (ярлык севернее) = aid `Imereti | Circassia` ✓; **Guria** подчёркнута + якорь, той же Area, но **строки в aid нет** → документированное расхождение (открытый флаг). **Adana** подчёркнута в белой прибрежной полосе = прибрежная часть Area KARAMAN (province Karaman подчёркнута на той же полосе) → aid `Ramazan | Karaman` ✓. **Morea** = province ›Byzantium (byzantine-щит, без мини, без подчёркивания; строк Morea в Aid/Rules нет). **Коррекция E7c: Mush НЕ подчёркнута** (отозвано); столица province ›Aq Qoyunlu не подтверждена (minor); Bitlis + teal-мини Qara Qoyunlu ✓; Tbilisi/Tabriz ✓.
 
 **Следующий диапазон:** E7f-3 (1618-раскраска по регионам), затем партия-закрытие E7f и обновление REPORT-F2 §2.
+
+### Партия 9.205 — Шаг E7f-3 + закрытие шага E7f: раскраска 1618 по регионам; REPORT-F2/f1 обновлены; остаток «Guria»
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7f-3-1618-coloring-regions.md` (overview-кропы 0.5× четырёх квадрантов 1618-стороны). **Ключевое:** заголовок «EUROPA UNIVERSALIS — THE PRICE OF POWER — 1618 SETUP» + «© 2011 Baxter, Inc.» на борту; державы/цвета 1618: England red + crowned London, Scotland/Ireland green, Lithuania/White+Red Ruthenia/Kiev purple, Muscovy tan + crowned Moscow + Capital-маркер Киев (оливковый кружок с крестом), BURGOGNE purple с красной границей, Castile yellow + crowned Madrid, Portugal green, Aragon orange, Byzantium+Rum green + crowned Constantinople, Crimea green-вассал, Naples purple, Greece green (Morea ∈ GREECE), Egypt tan + crowned Qahirah; мини-карты AMERICA/AFRICA/INDIA&ARABIA/FAR EAST подтверждены на 1618-борту (Territory-круги 1–3, узлы, «мн»-Ming); трек Prestige 30/60…1/31; Colonist Pool box. **Флаг (9) закрыт в объёме регионов/держав.** REPORT-F2 §2 п.4/п.8 обновлены; `boards/f1-final-verification-report.md` §2: статус E7f-2 + итог E7f. **Остаток шага E7f:** «Guria» (подчёркнута на борту без строки в aid) — задокументированное расхождение источников.
+
+**Следующий диапазон:** по плану E-этап завершён; дальнейшие шаги — по запросу пользователя (например, поперечные сверки или заполнение открытых пробелов REPORT-F2 §2 п.1–3/5–7 при появлении источников).
