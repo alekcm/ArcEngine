@@ -1203,3 +1203,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E7b (5): Creta lion=Venice?; Basarabia mini red; Mongolia mini gold; остаток T1-пакета + T2/T8 (таргет-кропы → E7b-2/E7c); Knights/Rhodes ✓.
 
 **Следующий диапазон:** E7b-2 (Caffa 3×, написания Arkhangelsk/Yanya/Bangazi, остаток подчёркиваний пакетом кропов), затем E7c, E7d.
+
+### Партия 9.193 — Шаг E7b-2: T4 закрыт (Caffa «(›Genoa)» = колония), T8 частично (Arkhangelsk/Bangazi), пакет подчёркиваний
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7b2-verification-caffa-spellings.md`. **T4:** кроп 3× (5650–6050,2420–2760): «Caffa» + «(›Genoa)» = печатная колониальная пометка (иной тип, чем vassal-мини-щит); Crimea ✓ подчёркнута. **T8:** «Arkhangelsk» корректно (E2-флаг «Arkhangersk» = ошибка чтения, снят); «Bangazi» подтверждено (+ якорь бело-серый = вероятный Inactive Port). **Пакет подчёркиваний:** подчёркнуты Kraków, Suceava (+vassal-mini Poland), Beloozero (+vassal-mini Muscovy), Tyumen, Nogai (N&CA), Crimea, Edirne, Constantinople, Rhodes, Athina, Naxos; НЕ подчёркнуты Sandomierz, Lwów, Podole, Szepes, Szabolcs, Torda, Hunyad, Buzau, Basarabia (+vassal-mini), Kargopol, Olonets, Ladoga, Neva, Arkhangelsk, Bangazi; щиты Pomorye/Karelia = двуглавый орел ›Novgorod; Veng. щит единый Szepes/Szabolcs/Torda/Hunyad.
+
+Флаги E7b-2 (5): Yanya-написание; Lwów/Podole рамка gold/silver (3×); Transylvania-щиты 1444 = ›Hungary?; Bangazi Inactive Port (3×); остаток T1-пакета (~30 имён) → E7c.
+
+**Следующий диапазон:** E7c (остаток T1-пакета, T2, T6/T7/T9, T10-остаток, T12b), затем E7d.
