@@ -49,6 +49,8 @@ const EUState = {
         // scored places. Both are printed on the open table.
         ideas: 'public',
         milestones: 'public',
+        // V8: what each finished Round did for the table, one line per Round.
+        rounds: 'public',
     },
 
     /**
@@ -95,6 +97,10 @@ const EUState = {
             ideas: { display: { adm: [], dip: [], mil: [] }, researched: {} },
             // Milestones of the Age: `[{ id, title, scored: [seat…] }]`.
             milestones: [],
+            // Report of the Cleanup Phase per finished Round — the only place the
+            // Round says what it did: `[{ round, age, refreshed: { seat: n },
+            // hands: { seat: n }, alliancesDropped: [...], healed: [...], endedAge }]`.
+            rounds: [],
         };
     },
 

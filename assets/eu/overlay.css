@@ -1016,5 +1016,15 @@
 .eu-mission header, .eu-milestone header { display: flex; align-items: baseline; gap: 8px; }
 .eu-mission header b, .eu-milestone header b { font: 700 13px/1.2 var(--eu-serif); }
 .eu-mission header span, .eu-milestone header span { margin-left: auto; font: 700 12px/1 var(--eu-serif); color: var(--eu-blood); }
-.eu-mission p { margin: 5px 0; font-size: 11.5px; color: var(--eu-ink-soft); }
-.eu-mission footer, .eu-milestone footer { display: flex; justify-content: flex-end; }
+.eu-mission p, .eu-milestone p { margin: 5px 0; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-mission footer, .eu-milestone footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.eu-milestone footer .eu-hint { margin: 0 auto 0 0; display: inline-flex; align-items: center; gap: 4px; }
+.eu-milestone-req { min-height: 30px; }
+
+/* V8: what the finished Rounds did at their Cleanup (§4.5). */
+.eu-rounds { grid-column: 1 / -1; }
+.eu-rounds h3 { margin: 0 0 6px; font: 700 12px/1 var(--eu-sans); letter-spacing: .06em;
+    text-transform: uppercase; color: var(--eu-ink-faint); }
+.eu-rounds ul { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-rounds li { margin: 2px 0; }
+.eu-rounds li b { font: 700 11.5px/1 var(--eu-serif); }

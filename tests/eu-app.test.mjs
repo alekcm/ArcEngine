@@ -459,3 +459,33 @@ test('панель: вкладка «Идеи» рисует витрину, м�
     assert.match(html, /data-mission="/);
     assert.match(html, /data-milestone="M1"/);
 });
+
+test('панель: вкладка «Идеи» показывает уборку раундов из вида', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 82 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    // Two finished Rounds, as the engine writes them at the Cleanup.
+    state.rounds = [{ round: 1, age: 1, refreshed: {}, hands: {}, endedAge: false },
+        { round: 2, age: 1, refreshed: { 0: 3 }, hands: {}, endedAge: false }];
+
+    P.App.view = P.View.build(state, 0);
+    P.made.length = 0;
+    P.App.show('ideas');
+    const html = P.stub('.eu-body').innerHTML + P.made.map(e => e.innerHTML || '').join('|');
+    assert.match(html, /Уборка раундов/);
+    assert.match(html, /Раунд 2/);
+    assert.match(html, /\+3/);
+    // A Round that refreshed nobody and ended no Age says nothing.
+    assert.doesNotMatch(html, /Раунд 1/);
+});

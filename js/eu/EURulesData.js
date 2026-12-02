@@ -250,6 +250,32 @@ const EURulesData = {
         MILESTONE_PRESTIGE: [5, 3, 1],
         // 17.3: there are always 4 available Milestones, one per deck.
         MILESTONE_DECKS: 4,
+        // The four decks a Milestone is drawn from, one card each (17.3).
+        MILESTONE_CATEGORIES: ['economics', 'expansion', 'politics', 'warfare'],
+        // The lower-right corner of a Milestone face prints one of these two
+        // kinds of extra reward; every player completing it takes the same one.
+        REWARD_POWER: '^(Administrative|Diplomatic|Military) Power$',
+        REWARD_DUCATS: '^Ducats?$',
+        POWER_WORD: { Administrative: 'adm', Diplomatic: 'dip', Military: 'mil' },
+    },
+
+    /**
+     * The Cleanup Phase — rules/04-phases-03-05-and-scoring.md §4.5 and §4.6.
+     * Everything a Round hands out for free at its end lives here.
+     */
+    CLEANUP: {
+        // §4.5 A1: Allied Units leave the Armies and go back to Available Manpower.
+        // (Allied Units arrive with an Active Ally, which is not modelled yet — V6
+        // keeps Alliances as tokens only — so this number has nothing to move yet;
+        // it is kept so the step has its printed place and not a silent absence.)
+        ALLIED_UNITS: 0,
+        // §4.5 B1: an Alliance with a DNPR of this Base Tax or more is removed.
+        DNPR_TAX_DROP: 10,
+        // §4.5 A3: refresh ½ of the Exhausted Manpower, at least 3, at most 6.
+        // The numbers themselves are ARMY.REFRESH_HALF / REFRESH_MIN / REFRESH_MAX.
+        // §4.5 C: the hand is cut back to ROUND.HAND_LIMIT.
+        // §4.6 1-3: the next Age brings new Milestones and new Ideas.
+        MILESTONES_PER_AGE: 4,
     },
 
     SRC: {
@@ -266,6 +292,7 @@ const EURulesData = {
         ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
         WAR: 'rules/09b-movement-battle-sequence.md §9.5-9.6, rules/09c-battles-sieges.md §9.7',
         IDEAS: 'rules/08-ideas.md (Research, Prestige, display, Government Forms)',
+        CLEANUP: 'rules/04-phases-03-05-and-scoring.md §4.5-4.6 (Cleanup, End of Age)',
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
     },

@@ -94,6 +94,11 @@ const EUPlayers = {
         return mat0;
     },
 
+    /** A Realm record by id, or null: needed by the Cleanup, which names a DNPR. */
+    realmById(id) {
+        return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
+    },
+
     /** Towns: the capital is large, anything printed "(L)" is large, the rest small. */
     towns(realm) {
         const s = realm.setup || {};

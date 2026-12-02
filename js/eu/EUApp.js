@@ -696,11 +696,15 @@ const EUApp = {
                     <footer><button type="button" class="eu-mini" data-mission="${esc(m.id)}">Выполнено</button></footer>
                 </article>`).join('') : '<p class="eu-hint">Миссий в руке нет.</p>'}
             </section>
+            ${this.roundsBox(v)}
             <section class="eu-milestones">
                 <h3>Вехи</h3>
                 ${(v.milestones || []).length ? v.milestones.map(m => `<article class="eu-milestone">
                     <header><b>${esc(m.title)}</b><span>${m.scored.length} из ${missions.milestonePrestige.length}</span></header>
-                    <footer><button type="button" class="eu-mini" data-milestone="${esc(m.id)}">Закрыть</button></footer>
+                    <p class="eu-milestone-req">${esc(CardText(m.requirement || ''))}</p>
+                    <footer><span class="eu-hint">${esc(this.milestoneReward(m))}</span>
+                        ${m.scored.includes(v.you.seat) ? '<span class="eu-idea-mine">закрыта вами</span>'
+                            : `<button type="button" class="eu-mini" data-milestone="${esc(m.id)}">Закрыть</button>`}</footer>
                 </article>`).join('') : '<p class="eu-hint">Вех в этой эпохе нет.</p>'}
             </section>`;
         for (const btn of this.all(wrap, '[data-research]')) {
@@ -713,6 +717,36 @@ const EUApp = {
             btn.addEventListener('click', () => this.cmd('scoreMilestone', { id: btn.dataset.milestone }));
         }
         this.body.appendChild(wrap);
+    },
+
+    /**
+     * What the finished Rounds did at their Cleanup, newest first. The numbers
+     * come from v.rounds, which the engine writes once per Round; the panel only
+     * puts names to them. A Round with no refresh and no end of Age is skipped:
+     * there is nothing to tell.
+     */
+    roundsBox(v) {
+        const rounds = (v.rounds || []).slice(-6).reverse();
+        if (!rounds.length) return '';
+        const lines = rounds.map(r => {
+            const back = Object.entries(r.refreshed || {})
+                .map(([seat, n]) => `${esc(this.seatName(v, Number(seat)))} +${n}`).join(', ');
+            const parts = [];
+            if (back) parts.push(`в резерв: ${back}`);
+            const dropped = (r.alliancesDropped || [])
+                .map(a => `${esc(this.realmName(a.ally))} (налог ${a.tax})`);
+            if (dropped.length) parts.push(`союзы сняты: ${dropped.join(', ')}`);
+            const healed = (r.healed || []).map(h => `${esc(this.realmName(h.realm))} — ${h.tokens}`);
+            if (healed.length) parts.push(`здоровье вернулось: ${healed.join(', ')}`);
+            if (r.endedAge) parts.push('эпоха закончилась');
+            if (!parts.length) return '';
+            return `<li><b>Раунд ${r.round}</b> <span class="eu-hint">эпоха ${r.age}</span> — ${parts.join('; ')}</li>`;
+        }).filter(Boolean);
+        if (!lines.length) return '';
+        return `<section class="eu-rounds">
+            <h3>Уборка раундов</h3>
+            <ul>${lines.join('')}</ul>
+        </section>`;
     },
 
     // --- tab: the hand of Action Cards ------------------------------------
@@ -976,6 +1010,24 @@ const EUApp = {
         if (seat == null) return '—';
         const s = v.seats.find(x => x.seat === seat);
         return s ? (s.you ? 'вы' : s.name) : 'место ' + seat;
+    },
+
+    /** The lower-right corner of a Milestone face, in the words of the mat. */
+    milestoneReward(m) {
+        const r = m.reward || {};
+        if (r.kind === 'ducats') return `${EUApp.ico('ducats', 12)} ${r.amount}`;
+        if (r.kind === 'power') {
+            const icon = r.power === 'adm' ? 'admin-power' : r.power === 'dip' ? 'dip-power' : 'mil-power';
+            return EUApp.ico(icon, 12) + ' ' + r.amount;
+        }
+        return '';
+    },
+
+    /** The printed name of a Realm, for a log line about a token on the map. */
+    realmName(id) {
+        const realm = (typeof EU_DATA !== 'undefined' && EU_DATA.realms.realms || [])
+            .find(r => r.id === id);
+        return realm ? realm.name.replace('*', '') : id;
     },
 
     /** Journal text from kind+data: the rule writes facts, the panel writes words. */

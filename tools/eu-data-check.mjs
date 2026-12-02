@@ -97,6 +97,29 @@ for (const m of ideas.missions) {
 if (report.ideas !== ideas.ideas.length) fail(`в ideas.json ${ideas.ideas.length} идей, отчёт говорит ${report.ideas}`);
 if (report.missions !== ideas.missions.length) fail(`в ideas.json ${ideas.missions.length} миссий, отчёт говорит ${report.missions}`);
 
+// The Milestone sheets of the four Ages: 16 faces each, four categories, and the
+// requirement is prose, never empty. What a Milestone pays is in EURulesData.
+const msIds = new Set();
+for (const ms of ideas.milestones || []) {
+    if (msIds.has(ms.id)) fail(`дубль id вехи: ${ms.id}`);
+    msIds.add(ms.id);
+    if (!(ms.age >= 1 && ms.age <= 4)) fail(`${ms.id}: эпоха ${ms.age}`);
+    if (!['politics', 'expansion', 'warfare', 'economics'].includes(ms.category)) fail(`${ms.id}: категория ${ms.category}`);
+    if (!ms.requirement) fail(`${ms.id}: нет условия`);
+    if (!ms.reward) fail(`${ms.id}: нет награды`);
+    if (!['power', 'ducats'].includes(ms.rewardKind)) fail(`${ms.id}: награда «${ms.reward}» не разобрана`);
+    if (!(ms.rewardAmount > 0)) fail(`${ms.id}: награда без числа`);
+    if (ms.rewardKind === 'power' && !['adm', 'dip', 'mil'].includes(ms.rewardPower)) {
+        fail(`${ms.id}: власть «${ms.rewardPower}» не распознана`);
+    }
+}
+for (const age of [1, 2, 3, 4]) {
+    const n = (ideas.milestones || []).filter(m => m.age === age).length;
+    if (n !== 16) fail(`в эпохе ${age} ${n} вех, а на листе 16`);
+}
+if ((ideas.milestones || []).length !== 64) fail(`в ideas.json ${(ideas.milestones || []).length} вех, а не 64`);
+if (report.milestones !== (ideas.milestones || []).length) fail(`отчёт говорит ${report.milestones} вех`);
+
 // --- 2. Setup cards ---------------------------------------------------------
 const playable = realms.filter(r => r.setup);
 for (const r of playable) {

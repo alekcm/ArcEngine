@@ -438,6 +438,44 @@ function parseMissionSheet(name) {
     return missions;
 }
 
+/**
+ * Milestones — cards/milestones-age-N.md. Not a table but a sheet of faces:
+ * "## MS1-r01c01 — Acquire Subjects", a line with the Category and the extra
+ * Reward, then the requirement in plain prose. The 5/3/1 Prestige ladder is the
+ * same on every face and lives in EURulesData.MISSIONS, not here.
+ */
+function parseMilestoneSheet(name) {
+    const rel = 'cards/' + name;
+    const age = Number(/(\d)/.exec(/milestones-age-(\d)/.exec(name)[1])[1]);
+    const text = read(rel);
+    const milestones = [];
+    for (const block of text.split(/\n## /).slice(1)) {
+        const lines = block.split('\n');
+        const head = /^(MS\d-r\d+c\d+)\s+—\s+(.+)$/.exec(lines[0]);
+        if (!head) continue;
+        const body = lines.slice(1).join('\n');
+        const cat = /Категория\s*\/\s*фон:\**\s*([A-Za-z]+)/.exec(body);
+        const reward = /Награда:\**\s*([^.\n]+)/.exec(body);
+        const requirement = lines.slice(1).find(l => l.trim() && !/^(\*\*)?(Категория|Награда)/.test(l.trim()));
+        milestones.push({
+            id: head[1],
+            age,
+            position: head[1].split('-')[1] || '',
+            category: cat ? cat[1].toLowerCase() : '',
+            title: head[2].trim(),
+            // The lower-right corner: "+2 Military Power" or "+5 Ducats". Parsed
+            // here so no rule file has to read a sentence for a number.
+            reward: reward ? reward[1].trim() : '',
+            rewardKind: reward ? (/Ducats?$/i.test(reward[1].trim()) ? 'ducats' : (/Power$/i.test(reward[1].trim()) ? 'power' : '')) : '',
+            rewardAmount: reward ? Number((/\+?(\d+)/.exec(reward[1]) || [0, 0])[1]) : 0,
+            rewardPower: reward ? ((/(Administrative|Diplomatic|Military)/.exec(reward[1]) || [0, ''])[1].slice(0, 3).toLowerCase()) : '',
+            requirement: requirement ? requirement.trim() : '',
+            source: rel + ' ' + head[1],
+        });
+    }
+    return milestones;
+}
+
 function parseIdeasAndMissions() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir));
@@ -445,7 +483,10 @@ function parseIdeasAndMissions() {
     for (const name of names.filter(n => /^ideas-.*\.md$/.test(n)).sort()) ideas.push(...parseIdeaSheet(name));
     const missions = [];
     for (const name of names.filter(n => /^missions-.*\.md$/.test(n)).sort()) missions.push(...parseMissionSheet(name));
-    return { ideas, missions };
+    // Milestones are faces of a sheet per Age, one sheet each.
+    const milestones = [];
+    for (const name of names.filter(n => /^milestones-age-\d\.md$/.test(n)).sort()) milestones.push(...parseMilestoneSheet(name));
+    return { ideas, missions, milestones };
 }
 
 // ---------------------------------------------------------------------------
@@ -676,6 +717,7 @@ export function build() {
         actionGroups: actionCards.groups.length,
         ideas: extra.ideas.length,
         missions: extra.missions.length,
+        milestones: extra.milestones.length,
         decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
     };
 
@@ -692,8 +734,8 @@ export function build() {
             return { version: 1, symbols: symbols2, 'map-icons': MAP_ICONS, canonical, aliases };
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
-        'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md',
-            ideas: extra.ideas, missions: extra.missions },
+        'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
+            ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,
     };
 }

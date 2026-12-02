@@ -42,6 +42,8 @@ const EURules = {
     researchPrestige: null,
     /** The Mission hand of a Realm, filled to the printed size (§17.2). */
     missionHand: null,
+    /** The four Milestones of the Age, dealt from the data (§17.3). */
+    dealMilestones: null,
 
     /**
      * Register one command.
@@ -229,6 +231,8 @@ EURules.add('start', {
         }
         // §08-ideas: the display of three Ideas per type is laid out at setup.
         ideaDisplay(state);
+        // §17.3: four Milestones, one per deck, stand on the table from Round one.
+        EURules.dealMilestones(state, state.turn.age || 1);
         // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup); V2 adds the
         // Action Phase in front of it. Order of play starts with seat order, the
         // First Player token follows the printed rule at the end of the Round.
@@ -459,6 +463,10 @@ EURules.add('nextPhase', {
             state.pending = { kind: 'phase', seat: null, phase: next };
             return { ok: true, log: { kind: 'phase', data: { phase: next } } };
         }
+        // Leaving the Cleanup Phase IS the Cleanup Phase: §4.5 A3 refreshes the
+        // Reserve and §4.5 C cuts the hand, and the report of the finished Round
+        // is written once, here, so no screen has to remember it.
+        const report = runCleanup(state);
         // Cleanup is the last phase: the Round ends and the next one begins.
         state.turn.round++;
         if (state.turn.round > EURulesData.ROUND.ROUNDS_PER_AGE) {
@@ -468,8 +476,11 @@ EURules.add('nextPhase', {
         if (state.turn.age > EURulesData.ROUND.AGES) {
             state.phase = 'over';
             state.pending = { kind: 'over', seat: null };
-            return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1 } } };
+            return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1, cleanup: report } } };
         }
+        // §4.6 "End of Age Routine": new Milestones and new Ideas for the new Age.
+        const ageEnd = state.turn.round === 1 && report && report.endedAge;
+        if (ageEnd) runEndOfAge(state, state.turn.age);
         // A new Round starts with the Draw Phase and a clean status mat.
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
             mat.hasPassed = false;
@@ -888,6 +899,55 @@ function ideaFaces() {
     return (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
 }
 
+/** The faces of the Milestone sheets, one sheet per Age (data/ideas.json). */
+function milestoneFaces() {
+    return (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.milestones) || [];
+}
+
+/**
+ * Lay out the Milestones of an Age — rules/17 §17.3: "there are always 4
+ * available Milestones", one drawn from each of the four decks. The draw is
+ * random but comes from the state's own RNG, so a replay deals the same faces.
+ * A face already on the table of this Age is not dealt twice.
+ */
+function dealMilestones(state, age) {
+    const faces = milestoneFaces().filter(f => f.age === age);
+    const taken = new Set((state.milestones || []).map(m => m.id));
+    const out = [];
+    for (const category of EURulesData.MISSIONS.MILESTONE_CATEGORIES) {
+        const pool = faces.filter(f => f.category === category && !taken.has(f.id));
+        if (!pool.length) continue;
+        const face = pool[EUState.pick(state, pool.length)];
+        taken.add(face.id);
+        out.push({
+            id: face.id,
+            age: face.age,
+            category: face.category,
+            title: face.title,
+            requirement: face.requirement,
+            reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null },
+            scored: [],
+        });
+    }
+    state.milestones = out;
+    return out;
+}
+
+/** The extra reward of a Milestone face, given to every player who scores it. */
+function payMilestoneReward(mat, milestone) {
+    const reward = milestone && milestone.reward;
+    if (!reward) return null;
+    if (reward.kind === 'ducats') {
+        mat.ducats = (mat.ducats || 0) + reward.amount;
+        return { ducats: reward.amount };
+    }
+    if (reward.kind === 'power' && reward.power && mat.monarch) {
+        mat.monarch[reward.power] = (mat.monarch[reward.power] || 0) + reward.amount;
+        return { power: reward.power, amount: reward.amount };
+    }
+    return null;
+}
+
 /** The three starting columns of the display, one per Monarch Power type. */
 function defaultDisplay() {
     const out = { adm: [], dip: [], mil: [] };
@@ -1053,8 +1113,11 @@ EURules.add('scoreMilestone', {
         const prestige = place < table.length ? table[place] : 0;
         mark.scored = mark.scored.concat([ctx.seat]);
         gate.mat.prestige = (gate.mat.prestige || 0) + prestige;
+        // "All players completing a Milestone receive this same reward" (17.3):
+        // the corner of the card pays Monarch Power or Ducats to every scorer.
+        const reward = payMilestoneReward(gate.mat, mark);
         return { ok: true, log: { kind: 'milestone', data: {
-            seat: ctx.seat, title: mark.title, place: place + 1, prestige } } };
+            seat: ctx.seat, title: mark.title, place: place + 1, prestige, reward } } };
     },
 });
 
@@ -1062,6 +1125,7 @@ EURules.researchPrestige = researchPrestige;
 EURules.ideaDisplay = ideaDisplay;
 EURules.displayOf = displayOf;
 EURules.missionHand = missionHand;
+EURules.dealMilestones = dealMilestones;
 
 // ---------------------------------------------------------------------------
 //  V6 — Diplomacy: rules/11 §11.1-11.3 (Influence, Marriages, Alliances),
@@ -1675,6 +1739,123 @@ EURules.add('retreat', {
             seat: ctx.seat, where: battle.where, to: to || null } } };
     },
 });
+
+/**
+ * The Cleanup Phase of a finished Round — rules/04 §4.5.
+ *   A3: move ½ of the Exhausted Manpower to Available, at least 3 and at most 6
+ *       (numbers of the rule: ARMY.REFRESH_HALF / REFRESH_MIN / REFRESH_MAX);
+ *   A5: the report also carries the hand cut, which the host may have done by
+ *       hand already (§4.5 C) — the count is what matters, not who pressed it;
+ *   B7: the Round Status markers go back to "Event not taken", which is what the
+ *       new Round sets up anyway.
+ * The report is returned and also appended to state.rounds, one line per Round.
+ * @returns {any}
+ */
+function runCleanup(state) {
+    const refreshed = {};
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat) continue;
+        const reserve = EUBudget.reserve(mat);
+        const exhausted = reserve.exhausted || 0;
+        if (!exhausted) continue;
+        // ½ of the Exhausted Manpower, but never below the printed floor and
+        // never above its ceiling, and never more than is actually there.
+        const half = Math.ceil(exhausted * EURulesData.ARMY.REFRESH_HALF);
+        const count = Math.min(exhausted, Math.max(EURulesData.ARMY.REFRESH_MIN,
+            Math.min(EURulesData.ARMY.REFRESH_MAX, half)));
+        mat.manpowerExhausted = exhausted - count;
+        mat.manpowerAvailable = reserve.available + count;
+        refreshed[key] = count;
+    }
+    // §4.5 B1: an Ally that is a DNPR with a Base Tax of DNPR_TAX_DROP or more
+    // has grown out of the Alliance, and its token comes off. A DNPR is any Realm
+    // that no seat plays, so the test is "not at this table" plus the printed tax.
+    const droppedAlliances = [];
+    const seatedRealms = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat) continue;
+        const keep = [];
+        for (const ally of (mat.alliances || [])) {
+            const realm = EUPlayers.realmById(ally);
+            const dnpr = !seatedRealms.has(ally);
+            const tax = realm ? Number(realm.tax1444) : null;
+            if (dnpr && Number.isFinite(tax) && tax >= EURulesData.CLEANUP.DNPR_TAX_DROP) {
+                droppedAlliances.push({ realm: mat.id, ally, tax });
+                // The other side loses the token too: it is one Alliance, not two.
+                const other = matOf(state, ally);
+                if (other) other.alliances = (other.alliances || []).filter(a => a !== mat.id);
+                continue;
+            }
+            keep.push(ally);
+        }
+        mat.alliances = keep;
+    }
+    // §4.5 B2: Ill Health tokens come off the map boards; on this table they sit
+    // on the General of a Realm (V5 wounds him during a Battle).
+    const healed = [];
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat || !mat.general) continue;
+        if (mat.general.illHealth) {
+            healed.push({ realm: mat.id, tokens: mat.general.illHealth });
+            mat.general.illHealth = 0;
+        }
+    }
+    const endedAge = state.turn.round >= EURulesData.ROUND.ROUNDS_PER_AGE;
+    const report = {
+        round: state.turn.round,
+        age: state.turn.age,
+        refreshed,
+        hands: Object.fromEntries(Object.entries(state.hands || {}).map(([seat, hand]) => [seat, hand.length])),
+        // What the board gave up in step B: Alliances that outgrew their Base Tax
+        // and the Generals relieved of Ill Health.
+        alliancesDropped: droppedAlliances,
+        healed,
+        endedAge,
+    };
+    state.rounds = (state.rounds || []).concat([report]);
+    return report;
+}
+
+/**
+ * The End of Age Routine — rules/04 §4.6, the part this slice can do faithfully:
+ *  1-2. new Milestones for the new Age replace every old one;
+ *  3.   Ideas of the new Age reach the display, and an unresearched, non-Basic
+ *       face of the display is replaced by a face of the same type.
+ * The Event decks of the new Age are not modelled yet (§16), so step 1 of the
+ * printed order is out of reach here and is not pretended.
+ * @returns {any}
+ */
+function runEndOfAge(state, age) {
+    // §4.6 step 2: the Milestones of the old Age leave the game and four new
+    // ones come from the decks of the new Age, one per deck.
+    dealMilestones(state, age);
+    const book = ideaDisplay(state);
+    const faces = ideaFaces();
+    const replaced = [];
+    for (const deck of ['adm', 'dip', 'mil']) {
+        const column = book.display[deck] || [];
+        const fresh = column.slice();
+        for (let i = 0; i < fresh.length; i++) {
+            const id = fresh[i];
+            const face = faces.find(f => f.id === id);
+            if (!face || face.basic) continue;
+            // A face that belongs to an earlier Age leaves the display for one of
+            // the new Age that nobody has taken yet. A face with no printed Age
+            // marker is available from the start of the game, so it leaves too.
+            const taken = book.researched[id] || [];
+            if (taken.length) continue;
+            if (face.age && face.age >= age) continue;
+            const next = faces.find(f => f.deck === deck && f.age === age
+                && !column.includes(f.id) && !(book.researched[f.id] || []).length);
+            if (next) {
+                fresh[i] = next.id;
+                replaced.push({ from: face.title, to: next.title });
+            }
+        }
+        book.display[deck] = fresh;
+    }
+    return { age, replaced };
+}
 
 /**
  * Open the Action Phase: clean status, the Turn to the First Player.

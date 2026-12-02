@@ -134,6 +134,9 @@ const EUView = {
             // it, this Realm's own Ideas, its Mission hand and the Milestones.
             ideas: this.ideaSheet(state, seat),
             milestones: state.milestones || [],
+            // What the finished Rounds did at their Cleanup: the refresh of the
+            // Reserve and the hand sizes, as §4.5 A3 and C print them.
+            rounds: state.rounds || [],
             missions: {
                 hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
                     const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
@@ -194,5 +197,5 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones'],
+        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds'],
 };
