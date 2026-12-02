@@ -111,8 +111,10 @@ test('старт партии: только все готовы и только 
 test('вид: секреты спрятаны, чужое место не видно, своё — видно', () => {
     const L = layer();
     const state = started(L);
-    state.hands[0] = ['card-a'];
-    state.hands[1] = ['card-b'];
+    // A hand entry is `{ instance, id, paid }`: the view hands its owner the
+    // printed face and the id, and nobody else's cards at all.
+    state.hands[0] = [{ instance: 'card-a#1', id: 'ADM-01-1', paid: true }];
+    state.hands[1] = [{ instance: 'card-b#2', id: 'MIL-01-1', paid: false }];
 
     const host = L.View.build(state, 0);
     const guest = L.View.build(state, 1);
@@ -122,8 +124,10 @@ test('вид: секреты спрятаны, чужое место не вид
         const text = JSON.stringify(v);
         for (const secret of ['seed', 'rng', 'decks']) assert.ok(!text.includes('"' + secret + '"'), 'утёк ' + secret);
     }
-    assert.deepEqual([...host.hand], ['card-a']);
-    assert.deepEqual([...guest.hand], ['card-b']);
+    assert.deepEqual(host.hand.map(c => c.id), ['ADM-01-1']);
+    assert.deepEqual(guest.hand.map(c => c.id), ['MIL-01-1']);
+    assert.equal(host.hand[0].title, 'Central Authority', 'владелец видит печатное лицо');
+    assert.equal(host.hands[1], 1, 'чужая рука — только число карт');
     assert.equal(watcher.hand, null);
     assert.equal(host.you.role, 'host');
     assert.equal(guest.you.role, 'player');

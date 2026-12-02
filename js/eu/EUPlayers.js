@@ -43,6 +43,10 @@ const EUPlayers = {
             emperor: Boolean(realm.id === 'austria' && s.imperialInfluence && s.imperialInfluence.length),
             hasPassed: false,
             eventsTaken: 0,
+            // The Round whose cards this Realm has already drawn; '' — none yet.
+            drawnFor: '',
+            // Display Cards in front of the Realm: `[{ id, uses, used }]`.
+            display: [],
         };
     },
 
@@ -96,6 +100,19 @@ const EUPlayers = {
         if (/galley/.test(text)) return 'galley';
         if (/l\.\s*ship|light\s*ship|ship/.test(text)) return 'lightShip';
         return null;
+    },
+
+    /**
+     * One Action Card as its owner sees it: the printed face, the price of
+     * playing it, and — when this copy belongs to a Realm — its instance id.
+     * The card text stays verbatim: the game resolves rules, not prose.
+     * @param {string} cardId printed id, e.g. "ADM-01-1"
+     * @param {string} [instance] the copy in a hand, e.g. "ADM-01-1#2"
+     */
+    card(cardId, instance) {
+        const found = (EU_DATA.cards && EU_DATA.cards.cards || []).find(c => c.id === cardId);
+        if (!found) return null;
+        return Object.assign({}, found, instance ? { instance } : {});
     },
 
     /** The Realm record of one playable Realm id. */

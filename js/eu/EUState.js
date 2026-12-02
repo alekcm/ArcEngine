@@ -32,6 +32,9 @@ const EUState = {
         turn: 'public',
         decks: 'secret',
         hands: 'seat',
+        // Counter behind hand instance ids; it is part of the replay, so it is
+        // as secret as the decks (a hand id would otherwise leak the draw order).
+        cardSeq: 'secret',
     },
 
     /**
@@ -57,8 +60,12 @@ const EUState = {
             seed,
             rng: 0,
             turn: { age: 1, round: 1, phase: 'draw', seat: 0, step: 0 },
+            // Decks by id (ADM/DIP/MIL): `{ draw: [cardId…], discard: [cardId…] }`.
+            // The pile order is part of the state, so a replay draws the same cards.
             decks: {},
+            // Hand of a seat: `[{ instance, id, paid }]`, instance unique in the game.
             hands: {},
+            cardSeq: 0,
         };
     },
 

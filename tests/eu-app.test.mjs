@@ -264,3 +264,49 @@ test('панель: в последней волне нет кнопки пас�
     assert.ok(strip, 'полоса хода есть');
     assert.match(strip.innerHTML, /Платные места кончились/);
 });
+
+test('панель: вкладка «Рука» рисует карты из вида и предлагает только то, что можно', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 31 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    P.env.get('EURules').apply(state, { t: 'drawCards' }, { seat: 0 });
+
+    P.App.view = P.View.build(state, 0);
+    P.App.show('hand');
+    const faces = P.made.filter(e => /^eu-card( |$)/.test(String(e.className || '')));
+    assert.equal(faces.length, 3, 'три карты в руке');
+    // The Draw Phase offers keeping (paid) or throwing away; nothing else.
+    assert.equal(texts(P.made, 'Сбросить').length, 3);
+    assert.ok(P.made.some(e => /^Оставить · −/.test(String(e.textContent))), 'кнопка «оставить» с ценой');
+
+    // Play is offered only in the Action Phase, on the Turn, for a paid card.
+    const phaseAction = P.State.clone(state);
+    P.env.get('EURules').apply(phaseAction, { t: 'drawCards' }, { seat: 1 });
+    for (const c of (phaseAction.hands[1] || []).slice()) {
+        P.env.get('EURules').apply(phaseAction, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 1 });
+    }
+    // Keep exactly one card and throw the other two away: only the paid one is playable.
+    phaseAction.mats[0].ducats = 10;
+    const mine = phaseAction.hands[0].slice();
+    P.env.get('EURules').apply(phaseAction, { t: 'keepCard', instance: mine[0].instance, keep: true }, { seat: 0 });
+    for (const c of mine.slice(1)) {
+        P.env.get('EURules').apply(phaseAction, { t: 'keepCard', instance: c.instance, keep: false }, { seat: 0 });
+    }
+    P.env.get('EURules').apply(phaseAction, { t: 'nextPhase' }, { seat: 0 });
+    assert.equal(phaseAction.turn.phase, 'action', 'фаза действий открылась');
+    P.made.length = 0;                       // count only what this render built
+    P.App.view = P.View.build(phaseAction, 0);
+    P.App.show('hand');
+    assert.equal(texts(P.made, 'Сыграть').length, 1, 'сыграть — ровно одну оплаченную карту');
+});

@@ -9,6 +9,7 @@
 //    * every Realm id is unique, every setup card has a Realm;
 //    * every printed symbol has an icon id, every icon id is used by something;
 //    * every playable Realm has a capital Area and a starting tax;
+//    * every Action Card has a cost, a character and a group, and no id repeats;
 //    * the generated EUData.js is up to date with the JSON;
 //    * coverage: how many units of the text became data.
 // ============================================================================
@@ -31,6 +32,7 @@ const warn = (msg, extra) => warnings.push(extra ? msg + '\n       ' + extra : m
 const realms = read('realms.json').realms;
 const icons = read('icons.json');
 const report = read('report-extract.json');
+const cards = read('cards.json');
 
 // --- 1. Identity ------------------------------------------------------------
 const seen = new Map();
@@ -39,6 +41,34 @@ for (const r of realms) {
     seen.set(r.id, r.source);
     if (!r.name) fail(`у державы ${r.id} нет печатного имени`);
     if (!Array.isArray(r.boards) || !r.boards.length) warn(`у ${r.id} не указана карта`);
+}
+
+// --- 1b. Action cards -------------------------------------------------------
+const DECK_POWER = { ADM: 'adm', DIP: 'dip', MIL: 'mil' };
+const cardIds = new Map();
+for (const c of cards.cards) {
+    if (cardIds.has(c.id)) fail(`дубль id карты: ${c.id}`, `${cardIds.get(c.id)} / ${c.source}`);
+    cardIds.set(c.id, c.source);
+    if (!DECK_POWER[c.deck]) fail(`${c.id}: неизвестная колода ${c.deck}`);
+    // Every printed card has a Monarch Power price of its own deck's type.
+    if (!c.cost || !c.cost[DECK_POWER[c.deck]]) fail(`${c.id}: нет цены в монаршей власти`);
+    for (const k of ['adm', 'dip', 'mil']) {
+        if (k !== DECK_POWER[c.deck] && c.cost && c.cost[k]) {
+            fail(`${c.id}: цена в чужой власти (${k}), а карта из ${c.deck}`);
+        }
+    }
+    if (!c.character || !c.character.kind) fail(`${c.id}: нет персонажа на нижней половине`);
+    if (!Array.isArray(c.text) || !c.text.length) fail(`${c.id}: нет текста действия`);
+    if (!cards.groups.some(g => g.key === c.group)) fail(`${c.id}: группа ${c.group} не объявлена`);
+}
+for (const g of cards.groups) {
+    if (!g.cards.length) fail(`группа ${g.key} (${g.title}) без карт`);
+    if (!g.text.length) fail(`группа ${g.key} без текста действия`);
+    if (/Display/.test(g.type) && !g.uses) fail(`Display Card ${g.key} без числа Uses`);
+    for (const id of g.cards) if (!cardIds.has(id)) fail(`${g.key}: карта ${id} не попала в список`);
+}
+if (cards.cards.length !== report.actionCards) {
+    fail(`в cards.json ${cards.cards.length} карт, а отчёт извлечения говорит ${report.actionCards}`);
 }
 
 // --- 2. Setup cards ---------------------------------------------------------
@@ -97,10 +127,12 @@ const coverage = [
     ['обозначения: сопоставлено', icons.aliases.filter(a => a.kind !== 'unknown').length, icons.aliases.length],
     ['обозначения: несопоставлено', icons.aliases.filter(a => a.kind === 'unknown').length, 0],
     ['символы памятки: с иконкой/термином', icons.symbols.length, 50],
+    ['карты действий', cards.cards.length, 108],
+    ['группы карт (общий текст действий)', cards.groups.length, 27],
 ];
 
 console.log('\n' + C.cyn + C.b + '  EU4 — данные' + C.r);
-console.log(C.dim + `  ${realms.length} держав, ${playable.length} играбельных, ` +
+console.log(C.dim + `  ${realms.length} держав, ${playable.length} играбельных, ${cards.cards.length} карт действий, ` +
     `${icons.symbols.length} символов памятки, ${icons.canonical.length} канонических иконок, ` +
     `${report.tokens} обозначений / ${report.tokensTotal} употреблений` + C.r + '\n');
 

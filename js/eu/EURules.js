@@ -203,6 +203,9 @@ EURules.add('start', {
         // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup); V2 adds the
         // Action Phase in front of it. Order of play starts with seat order, the
         // First Player token follows the printed rule at the end of the Round.
+        // The three decks are shuffled once, at setup: their sizes are public
+        // from the first screen, their order never leaves the server.
+        for (const kind of EURulesData.CARDS.DECKS) state.decks[kind] = newDeck(state, kind);
         // The Round opens where the printed sequence opens: the Draw Phase.
         // V2 has no decks yet, so the host passes straight on to the Action Phase.
         state.turn = {
@@ -402,6 +405,19 @@ EURules.add('nextPhase', {
         if (state.turn.phase === 'action' && !allPassed(state)) {
             return { ok: false, reason: 'фаза действий кончается, когда спасовали все' };
         }
+        const seated = state.seats.filter(s => s.realm).map(s => s.seat);
+        if (state.turn.phase === 'draw') {
+            const unpaid = seated.filter(seat => unpaidCards(state, seat) > 0);
+            if (unpaid.length) {
+                return { ok: false, reason: 'есть непокрытые карты: за них надо заплатить или сбросить' };
+            }
+        }
+        if (state.turn.phase === 'cleanup') {
+            const over = overLimit(state);
+            if (over.length) {
+                return { ok: false, reason: `в руке больше ${EURulesData.ROUND.HAND_LIMIT} карт: сбросьте лишние` };
+            }
+        }
         const next = order[at + 1];
         if (next) {
             // Entering the Action Phase hands the first Turn to the First Player.
@@ -464,6 +480,158 @@ EURules.actionInfo = function actionInfo(state) {
         paidPlaces: paidPlaces(state),
     };
 };
+
+
+// ---------------------------------------------------------------------------
+//  V3 — Action Cards: the three decks, the hand, and playing a card.
+//  The printed face of a card is data (EU_DATA.cards); its price is
+//  EUBudget.cardCost; this section only moves cards and asks for the price.
+// ---------------------------------------------------------------------------
+
+/** One card record by printed id. */
+function cardById(id) {
+    return EUPlayers.card(id);
+}
+
+/**
+ * Did this Realm finish the Draw Phase? Unpaid cards are not kept by anybody:
+ * the printed rule says an unpaid card "must be discarded" (rules §6, 4.1 C).
+ */
+function unpaidCards(state, seat) {
+    return (state.hands[seat] || []).filter(c => !c.paid).length;
+}
+
+/** Hand sizes over the printed limit, for the Cleanup check (§4.5 C). */
+function overLimit(state) {
+    return Object.entries(state.hands || {})
+        .filter(([, hand]) => hand.length > EURulesData.ROUND.HAND_LIMIT)
+        .map(([seat]) => Number(seat));
+}
+
+/** A fresh shuffled deck of every copy printed for one letter deck. */
+function newDeck(state, deck) {
+    const ids = (EU_DATA.cards.cards || []).filter(c => c.deck === deck).map(c => c.id);
+    return { draw: EUState.shuffle(state, ids), discard: [] };
+}
+
+/** Name of the deck a card belongs to, from its own record. */
+function deckOf(card) {
+    return card ? card.deck : null;
+}
+
+/**
+ * Draw one card into `hand`. When the deck runs out, the discard pile is
+ * reshuffled but the top RESHUFFLE_KEEP discards stay behind (rules §6).
+ * @returns {string|null} the card id, or null when nothing is left to draw
+ */
+function drawOne(state, deck, hand) {
+    const pile = state.decks[deck];
+    if (!pile) return null;
+    if (!pile.draw.length) {
+        const top = pile.discard.slice(-Math.min(pile.discard.length, EURulesData.CARDS.RESHUFFLE_KEEP));
+        const rest = pile.discard.slice(0, pile.discard.length - top.length);
+        pile.draw = EUState.shuffle(state, rest);
+        pile.discard = top;                       // the printed top-5 stay behind
+        if (!pile.draw.length) return null;
+    }
+    const id = pile.draw.pop();
+    state.cardSeq = (state.cardSeq || 0) + 1;
+    hand.push({ instance: id + '#' + state.cardSeq, id, paid: false });
+    return id;
+}
+
+/** The hand of a seat, created on first use. */
+function handOf(state, seat) {
+    if (!state.hands[seat]) state.hands[seat] = [];
+    return state.hands[seat];
+}
+
+/**
+ * Can this Realm pay for this card? The one answer both the rule and the panel
+ * use, so the panel never invents a second price.
+ * @returns {{ok:boolean, reason?:string}}
+ */
+function payAbility(mat, face) {
+    const price = EUBudget.cardCost(face);
+    const pool = EUBudget.monarchPool(mat);
+    for (const kind of ['adm', 'dip', 'mil']) {
+        if (price.power[kind] > pool[kind]) {
+            return { ok: false, reason: `не хватает ${kind === 'adm' ? 'административной'
+                : kind === 'dip' ? 'дипломатической' : 'военной'} власти` };
+        }
+    }
+    if (mat.ducats < price.ducats) return { ok: false, reason: 'не хватает дукатов' };
+    return { ok: true };
+}
+
+/** Spend a card's price from the mat: stored power first, then the Ducats. */
+function cardInHand(state, seat, instance) {
+    const hand = state.hands[seat] || [];
+    return hand.find(c => c.instance === instance) || null;
+}
+
+/**
+ * Draw the cards of Phase 1 B for one Realm. The deck is chosen per card
+ * (`kinds` is a list of deck ids), because the printed rule draws "in any
+ * combination, from any of the 3 decks". Keeping them is a separate command.
+ */
+EURules.add('drawCards', {
+    hint: 'взять свои карты действий в фазе «Карты» (по 3 на державу)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'draw') return { ok: false, reason: 'карты берут только в фазе «Карты»' };
+        const seat = ctx.seat;
+        const gate = myMat(state, seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        // Phase 1 B happens once a Round: the mat remembers which Round it drew for.
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (gate.mat.drawnFor === mark) return { ok: false, reason: 'карты этого раунда уже взяты' };
+        gate.mat.drawnFor = mark;
+        const hand = handOf(state, seat);
+        const drawn = [];
+        for (const kind of EURulesData.CARDS.DECKS) {
+            if (!state.decks[kind]) state.decks[kind] = newDeck(state, kind);
+        }
+        for (let i = 0; i < EURulesData.CARDS.DRAW; i++) {
+            const kind = EURulesData.CARDS.DECKS[(ctx.seat + i) % EURulesData.CARDS.DECKS.length];
+            const id = drawOne(state, kind, hand);
+            if (id) drawn.push(id);
+        }
+        if (!drawn.length) return { ok: false, reason: 'в колодах не осталось карт' };
+        return { ok: true, log: { kind: 'draw', data: { seat, count: drawn.length, cards: drawn } } };
+    },
+});
+
+/**
+ * Phase 1 C: pay KEEP_COST for a drawn card to keep it, or throw it away.
+ * The hand stops being secret at this point only as much as the rule says:
+ * the printed card is public once it is played or discarded, not before.
+ */
+EURules.add('keepCard', {
+    hint: 'оставить взятую карту, заплатив 2 дуката (или сбросить её)',
+    fields: { instance: 'string', keep: 'bool' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'draw') return { ok: false, reason: 'оставить карту можно только в фазе «Карты»' };
+        const card = cardInHand(state, ctx.seat, cmd.instance);
+        if (!card) return { ok: false, reason: 'такой карты нет в руке' };
+        if (card.paid) return { ok: false, reason: 'за эту карту уже заплачено' };
+        const mat = gate.mat;
+        if (!cmd.keep) {
+            const hand = state.hands[ctx.seat];
+            hand.splice(hand.indexOf(card), 1);
+            if (state.decks[deckOf(cardById(card.id))]) state.decks[deckOf(cardById(card.id))].discard.push(card.id);
+            return { ok: true, log: { kind: 'discard', data: { seat: ctx.seat, card: card.id } } };
+        }
+        const price = EUBudget.keepCost(1);
+        if (mat.ducats < price) return { ok: false, reason: `нужно ${price} дуката: в казне ${mat.ducats}` };
+        mat.ducats = round1(mat.ducats - price);
+        card.paid = true;
+        return { ok: true, log: { kind: 'keep', data: { seat: ctx.seat, card: card.id, paid: price } } };
+    },
+});
 
 // ---------------------------------------------------------------------------
 //  V2 — one Turn, Pass, and the First Player token.
@@ -633,6 +801,75 @@ EURules.add('takeEvent', {
         return {
             ok: true,
             log: { kind: 'event', data: { event: cmd.event, next: moved.data.seat === undefined ? null : moved.data.seat } },
+        };
+    },
+});
+
+/**
+ * Phase 5 C: discard down to the hand limit. The only way a card leaves a hand
+ * in Cleanup; the printed hand size is ROUND.HAND_LIMIT.
+ */
+EURules.add('discardCard', {
+    hint: 'сбросить карту из руки (до лимита руки в уборке)',
+    fields: { instance: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'cleanup') return { ok: false, reason: 'сброс до лимита — в фазе «Уборка»' };
+        const card = cardInHand(state, ctx.seat, cmd.instance);
+        if (!card) return { ok: false, reason: 'такой карты нет в руке' };
+        const face = cardById(card.id);
+        const deck = deckOf(face);
+        if (deck && state.decks[deck]) state.decks[deck].discard.push(card.id);
+        const hand = state.hands[ctx.seat];
+        hand.splice(hand.indexOf(card), 1);
+        return { ok: true, log: { kind: 'discard', data: { seat: ctx.seat, card: card.id, cleanup: true } } };
+    },
+});
+
+/**
+ * Play an Action Card as a Turn. The card is paid for (Monarch Power of its own
+ * type + Ducats, never below 0), moved from the hand to the discard pile, and
+ * the Turn goes to the next Realm. Cards whose effect changes the board are
+ * V4+ work: until then the card is played, paid for and discarded, and the log
+ * says so instead of pretending the effect happened.
+ */
+EURules.add('playCard', {
+    hint: 'сыграть карту действия (стоит хода)',
+    fields: { instance: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        // The hand comes first: a card that is not yours says nothing about the clock.
+        const card = cardInHand(state, ctx.seat, cmd.instance);
+        if (!card) return { ok: false, reason: 'такой карты нет в руке' };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
+        const face = cardById(card.id);
+        const mat = gate.mat;
+        const able = payAbility(mat, face);
+        if (!able.ok) return { ok: false, reason: able.reason };
+        const price = EUBudget.spendCard(mat, face);
+
+        const hand = state.hands[ctx.seat];
+        hand.splice(hand.indexOf(card), 1);
+        const deck = deckOf(face);
+        // A Display Card does not go to the discard pile: it stays on the table
+        // with its printed Uses. Its Actions are V4+ work; the card is kept.
+        if (/Display/.test(face.type)) {
+            if (!Array.isArray(mat.display)) mat.display = [];
+            mat.display.push({ id: face.id, uses: face.uses, used: 0 });
+        } else if (deck && state.decks[deck]) {
+            state.decks[deck].discard.push(card.id);
+        }
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return {
+            ok: true,
+            log: { kind: 'playCard', data: { seat: ctx.seat, card: card.id, title: face.title,
+                price: { power: price.power, ducats: price.ducats },
+                next: moved.data.seat === undefined ? null : moved.data.seat } },
         };
     },
 });

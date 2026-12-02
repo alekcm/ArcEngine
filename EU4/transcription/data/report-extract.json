@@ -12,5 +12,12 @@
     "MP",
     "DIP"
   ],
-  "noteTokens": 67
+  "noteTokens": 67,
+  "actionCards": 108,
+  "actionGroups": 27,
+  "decks": [
+    "ADM",
+    "DIP",
+    "MIL"
+  ]
 }

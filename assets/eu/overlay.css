@@ -658,3 +658,97 @@
     .eu-turn-first { margin-left: 0; }
     .eu-turn-actions .eu-btn { flex: 1 1 auto; }
 }
+
+/* --- V3: the hand of Action Cards ----------------------------------------- */
+/* A card is a printed rectangle: paper, thin ink border, a deck stripe on top. */
+.eu-hand { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
+.eu-hand-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.eu-hand-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-hand-count { font: 600 12px/1 var(--eu-sans); color: var(--eu-ink-soft); font-variant-numeric: tabular-nums; }
+.eu-hand-decks { display: flex; gap: 10px; margin-left: auto; }
+.eu-deck {
+    padding: 4px 8px;
+    font: 600 10.5px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    color: var(--eu-ink-faint);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-deck b { color: var(--eu-ink); font-variant-numeric: tabular-nums; }
+.eu-hand-over {
+    margin: 0;
+    padding: 6px 10px;
+    font: 600 12px/1.3 var(--eu-sans);
+    color: var(--eu-blood);
+    background: rgba(140, 30, 30, .07);
+    border-left: 3px solid var(--eu-blood);
+}
+.eu-display { display: flex; gap: 8px; flex-wrap: wrap; }
+.eu-display-card {
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 5px 10px;
+    font: 600 12px/1 var(--eu-sans);
+    background: linear-gradient(180deg, #fff9e8, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-left: 3px solid var(--eu-gold);
+    border-radius: 2px;
+}
+.eu-display-card span { color: var(--eu-ink-faint); font-variant-numeric: tabular-nums; }
+.eu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+
+.eu-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-ink-soft);
+    border-top: 4px solid var(--eu-ink-soft);
+    border-radius: 2px;
+    box-shadow: 0 1px 0 rgba(42, 33, 24, .18);
+}
+.eu-card.deck-adm { border-top-color: #3f5c8a; }
+.eu-card.deck-dip { border-top-color: #4d6b3f; }
+.eu-card.deck-mil { border-top-color: var(--eu-blood); }
+.eu-card.paid { box-shadow: 0 1px 0 rgba(42, 33, 24, .18), inset 0 0 0 1px rgba(201, 162, 39, .5); }
+.eu-card header { display: flex; align-items: baseline; gap: 8px; }
+.eu-card-deck { font: 700 9.5px/1 var(--eu-sans); letter-spacing: .14em; color: var(--eu-ink-faint); }
+.eu-card-title { font: 700 15px/1.2 var(--eu-serif); }
+.eu-card-price { margin-left: auto; display: inline-flex; gap: 4px; align-items: baseline; }
+.eu-card-power {
+    min-width: 18px;
+    padding: 2px 4px;
+    text-align: center;
+    font: 700 12px/1 var(--eu-sans);
+    color: #fffdf4;
+    background: var(--eu-ink);
+    border-radius: 50%;
+}
+.eu-card-power[data-power="dip"] { background: #4d6b3f; }
+.eu-card-power[data-power="mil"] { background: var(--eu-blood); }
+.eu-card-ducats { font: 700 12px/1 var(--eu-sans); color: var(--eu-gold-deep); }
+.eu-card-type {
+    align-self: flex-start;
+    padding: 2px 6px;
+    font: 600 9.5px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-ink-soft);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-card-text { font-size: 12px; line-height: 1.4; color: var(--eu-ink); }
+.eu-card-text p { margin: 0 0 6px; }
+.eu-card-text p:last-child { margin-bottom: 0; }
+.eu-card-char { display: flex; gap: 6px; align-items: baseline; padding-top: 6px; border-top: 1px dotted rgba(42, 33, 24, .2); }
+.eu-card-char b { font: 600 12px/1 var(--eu-serif); }
+.eu-card-char span { margin-left: auto; font: 500 10.5px/1 var(--eu-sans); color: var(--eu-ink-faint); }
+.eu-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.eu-card-actions .eu-btn { flex: 1 1 auto; }
+
+@media (max-width: 760px) {
+    .eu-cards { grid-template-columns: 1fr; }
+    .eu-hand-decks { margin-left: 0; }
+}

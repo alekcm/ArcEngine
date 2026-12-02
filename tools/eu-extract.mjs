@@ -369,6 +369,122 @@ function scanTokens() {
 // ---------------------------------------------------------------------------
 //  Assembly
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+//  Action cards: cards/actions-*.md
+//  A file is a list of card groups: "## Title — DECK-NN-1–4", a cost line, the
+//  action text (a list or paragraphs), and a table of copies with the character
+//  printed on the bottom half of each card.
+// ---------------------------------------------------------------------------
+const POWER_WORD = { Administrative: 'adm', Diplomatic: 'dip', Military: 'mil' };
+
+/** "2 Administrative Power и 2 Ducats" -> { adm:2, cost:2, repeat:false }. */
+function parseCardCost(line) {
+    const out = { adm: 0, dip: 0, mil: 0, cost: 0 };
+    // A star after a power cost is the printed "may be paid in any combination".
+    const power = /(\d+)(\*?)\s+(Administrative|Diplomatic|Military)\s+Power/.exec(line);
+    if (power) out[POWER_WORD[power[3]]] = Number(power[1]);
+    const ducats = /(\d+)\s+Ducats?/.exec(line);
+    if (ducats) out.cost = Number(ducats[1]);
+    return out;
+}
+
+/** The character line of one card: "Leader; ... навыки 3/1/2; 2 Cavalry Dice". */
+function parseCharacter(cell) {
+    const out = { kind: '', advisor: '', mortality: '', skills: null, dice: '', appoint: 0, name: '' };
+    if (/^Leader/i.test(cell)) out.kind = 'leader';
+    else if (/Advisor/i.test(cell)) out.kind = 'advisor';
+    const advisor = /(Administrative|Diplomatic|Military) Advisor \+(\d)/.exec(cell);
+    if (advisor) out.advisor = POWER_WORD[advisor[1]] + advisor[2];
+    const mortality = /смертность:\s*([^;|]+)/.exec(cell);
+    if (mortality) out.mortality = mortality[1].trim();
+    const skills = /навыки\s+(\d)\/(\d)\/(\d)/.exec(cell);
+    if (skills) out.skills = { adm: Number(skills[1]), dip: Number(skills[2]), mil: Number(skills[3]) };
+    const dice = /(\d+)\s+(Infantry|Cavalry|Artillery)\s+Di(?:e|ce)/i.exec(cell);
+    if (dice) out.dice = dice[1] + ' ' + dice[2].toLowerCase();
+    const appoint = /(?:General|стоимость назначения):\s*(\d+)\s+Military Power/.exec(cell);
+    if (appoint) out.appoint = Number(appoint[1]);
+    return out;
+}
+
+/** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
+function parsePosition(cell) {
+    const m = /^\s*(r\d+c\d+)\s*,\s*([A-Z]{3}-[0-9]{2}-[0-9]+)\s*$/.exec(cell);
+    return m ? { position: m[1], id: m[2] } : null;
+}
+
+function parseActionCards() {
+    const dir = 'cards';
+    const list = fs.readdirSync(files(dir)).filter(f => /^actions-.*\.md$/.test(f)).sort();
+    const groups = [];
+    const cards = [];
+    for (const name of list) {
+        const rel = dir + '/' + name;
+        const lines = read(rel).split('\n');
+        let deck = '';
+        let group = null;
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            const head = /^##\s+(.+?)\s+—\s+([A-Z]{3})-([0-9]{2})-(.+)$/.exec(line);
+            if (head) {
+                deck = head[2];
+                group = {
+                    title: head[1].trim(),
+                    deck,
+                    key: head[2] + '-' + head[3],
+                    source: rel,
+                    cost: { adm: 0, dip: 0, mil: 0, cost: 0 },
+                    type: '',
+                    uses: 0,
+                    repeat: false,
+                    text: [],
+                    cards: [],
+                };
+                groups.push(group);
+                continue;
+            }
+            if (!group) continue;
+            if (/^\*\*Стоимость/.test(line)) {
+                const parsed = parseCardCost(line);
+                group.cost = parsed;
+                group.repeat = /\d\*/.test(line);
+                const type = /\*\*Тип:\*\*\s*([^.]+)\./.exec(line);
+                if (type) group.type = type[1].trim();
+                const uses = /\*\*Uses:\*\*\s*(\d+)/.exec(line);
+                if (uses) group.uses = Number(uses[1]);
+                continue;
+            }
+            const row = /^\|\s*(r\d+c\d+)\s*,\s*([A-Z]{3}-[0-9]{2}-[0-9]+)\s*\|\s*([^|]*)\|\s*([^|]*)\|/.exec(line);
+            if (row) {
+                const character = parseCharacter(row[4]);
+                character.name = row[3].trim();
+                const card = {
+                    id: row[2],
+                    position: row[1],
+                    group: group.key,
+                    title: group.title,
+                    deck,
+                    cost: group.cost,
+                    type: group.type,
+                    uses: group.uses,
+                    repeat: group.repeat,
+                    text: group.text.slice(),
+                    character,
+                    source: rel + ' (' + row[1] + ')',
+                };
+                group.cards.push(card.id);
+                cards.push(card);
+                continue;
+            }
+            // Body of the action: lines that are not blanks, tables or headings.
+            const body = line.trim();
+            if (!body || body.startsWith('|') || body.startsWith('#') || body.startsWith('**Источник')
+                || body.startsWith('**Метод') || body.startsWith('---')) continue;
+            group.text.push(body);
+        }
+    }
+    return { cards, groups };
+}
+
 export function build() {
     const aid = [
         ...parseAid('boards/realm-player-aid-western-europe.md', 'WE'),
@@ -432,6 +548,7 @@ export function build() {
     const TERMS = new Set(['cb', 'dow', 'cta', 'mc', 'nc', 'pr', 'npr', 'dnpr', 'hre']);
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
+    const actionCards = parseActionCards();
     const tokens = scanTokens();
     const aliases = [];
     for (const { raw, count, files: fs_ } of tokens.values()) {
@@ -472,6 +589,9 @@ export function build() {
         unknownTokens: aliases.filter(a => a.kind === 'unknown').map(a => a.raw),
         abbrevTokens: aliases.filter(a => a.kind === 'abbrev').map(a => a.raw),
         noteTokens: aliases.filter(a => a.kind === 'note').length,
+        actionCards: actionCards.cards.length,
+        actionGroups: actionCards.groups.length,
+        decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
     };
 
     return {
@@ -486,6 +606,7 @@ export function build() {
             ])].filter(id => id && id !== 'note').sort();
             return { version: 1, symbols: symbols2, 'map-icons': MAP_ICONS, canonical, aliases };
         })(),
+        'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
         'report-extract.json': report,
     };
 }

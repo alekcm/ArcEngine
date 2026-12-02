@@ -124,6 +124,68 @@ const EUBudget = {
         return typeof table[order] === 'number' ? table[order] : 0;
     },
 
+    /**
+     * What playing this card costs the Realm: its own deck's Monarch Power plus
+     * any Ducats, with the printed floor of 0 (a card never pays you power).
+     * @param {any} card one record of EU_DATA.cards.cards
+     */
+    cardCost(card) {
+        const power = { adm: 0, dip: 0, mil: 0 };
+        if (card && card.cost) {
+            for (const kind of ['adm', 'dip', 'mil']) {
+                power[kind] = Math.max(EURulesData.CARDS.MIN_COST, Number(card.cost[kind]) || 0);
+            }
+        }
+        return { power, ducats: Math.max(0, Number(card && card.cost && card.cost.cost) || 0) };
+    },
+
+    /**
+     * Monarch Power a Realm can still spend: the tokens on the mat plus the
+     * printed income of the Round (what the mat shows as "+N").
+     */
+    monarchPool(mat) {
+        const power = this.monarchPower(mat);
+        return {
+            adm: (mat.monarch.adm || 0) + power.adm,
+            dip: (mat.monarch.dip || 0) + power.dip,
+            mil: (mat.monarch.mil || 0) + power.mil,
+        };
+    },
+
+    /** Does the Realm hold the power and Ducats to play this card? */
+    canAffordCard(mat, card) {
+        const price = this.cardCost(card);
+        const pool = this.monarchPool(mat);
+        for (const kind of ['adm', 'dip', 'mil']) {
+            if (price.power[kind] > pool[kind]) return false;
+        }
+        return price.ducats <= (mat.ducats || 0);
+    },
+
+    /**
+     * Pay for a card and return what was paid. Stored power is spent first;
+     * the rest comes out of the printed income of the Round. Ducats follow.
+     */
+    spendCard(mat, card) {
+        const price = this.cardCost(card);
+        for (const kind of ['adm', 'dip', 'mil']) {
+            let left = price.power[kind];
+            const fromToken = Math.min(mat.monarch[kind] || 0, left);
+            mat.monarch[kind] = (mat.monarch[kind] || 0) - fromToken;
+            left -= fromToken;
+            // Income not yet collected cannot go negative: a card costs at most
+            // what the pool holds, and the pool was checked before paying.
+            if (left > 0) mat.monarch[kind] = Math.min(0, mat.monarch[kind] || 0);
+        }
+        mat.ducats = round1((mat.ducats || 0) - price.ducats);
+        return price;
+    },
+
+    /** The Ducats spent keeping drawn cards (Phase 1 C). */
+    keepCost(count) {
+        return Math.max(0, count | 0) * EURulesData.CARDS.KEEP_COST;
+    },
+
     /** What it costs to raise Stability by one step from where it is now. */
     stabilityCost(stability) {
         return EURulesData.STABILITY.INCREASE_BASE + (stability || 0);

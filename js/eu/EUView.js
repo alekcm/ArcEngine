@@ -13,16 +13,18 @@ const EUView = {
      * State fields nobody outside the server needs.
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
-    HIDDEN: ['v', 'seed', 'rng', 'decks'],
+    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
         host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn'],
+            'pass', 'takeEvent', 'endTurn',
+            'drawCards', 'keepCard', 'playCard', 'discardCard'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn'],
+            'pass', 'takeEvent', 'endTurn',
+            'drawCards', 'keepCard', 'playCard', 'discardCard'],
         spectator: [],
     },
 
@@ -34,6 +36,8 @@ const EUView = {
     build(state, seat) {
         const me = EUState.seatOf(state, seat);
         const role = EURules.roleOf(state, seat);
+        // Seat -1 is the observer: it has no hand, only the counts of the table.
+        const own = seat >= 0;
         return {
             seq: state.seq,
             phase: state.phase,
@@ -56,8 +60,27 @@ const EUView = {
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
             turn: state.turn,
             action: EURules.actionInfo(state),
-            // A hand is a private field: only its owner sees it.
-            hand: (state.hands && Number.isInteger(seat) && state.hands[seat]) || null,
+            // A hand is a private field: only its owner sees it — and what the
+            // owner needs is the printed face plus whether it is paid, not the
+            // instance id alone.
+            hand: !own ? null
+                : (state.hands[seat] || []).map(c => {
+                    const face = EUPlayers.card(c.id);
+                    const price = EUBudget.cardCost(face);
+                    return { instance: c.instance, id: c.id, paid: !!c.paid,
+                        title: face ? face.title : c.id, deck: face ? face.deck : null,
+                        type: face ? face.type : '', text: face ? face.text : [],
+                        character: face ? face.character : null, price };
+                }),
+            // Public counts only: how many cards each Realm holds, never which.
+            hands: Object.fromEntries(Object.entries(state.hands || {}).map(([s, h]) => [s, h.length])),
+            // The printed piles sit on the table, so their SIZES are public. The
+            // cards and their order are not: this is a count, never the deck.
+            piles: Object.fromEntries(Object.entries(state.decks || {}).map(([k, d]) =>
+                [k, { draw: d.draw.length, discard: d.discard.length }])),
+            // What the Draw Phase is waiting for, and what keeping a card costs.
+            draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
+                size: EURulesData.CARDS.DRAW },
             log: state.log.slice(-120),
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],
@@ -70,5 +93,5 @@ const EUView = {
     },
 
     /** Which state fields does the view read? Used by the guard check. */
-    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'log'],
+    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log'],
 };

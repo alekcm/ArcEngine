@@ -29,6 +29,25 @@ const EURulesData = {
     },
 
     /**
+     * Action Cards — rules/06-action-cards.md.
+     * The cards themselves are data (cards.json); only the rules about them live here.
+     */
+    CARDS: {
+        // Phase 1 B: every player draws this many, in any mix of the three decks.
+        DRAW: 3,
+        // Phase 1 C: a drawn card kept costs 2 Ducats; an unpaid card is discarded.
+        KEEP_COST: 2,
+        // Phase 1 D: Missions in hand, at most.
+        MISSIONS: 2,
+        // The hand limit itself is ROUND.HAND_LIMIT (Phase 5 C is the only check).
+        // A card's Monarch Power price can never go below 0 (no power is gained).
+        MIN_COST: 0,
+        // When a deck runs out, the top 5 discards stay a discard pile.
+        RESHUFFLE_KEEP: 5,
+        DECKS: ['ADM', 'DIP', 'MIL'],
+    },
+
+    /**
      * The Action Phase — rules/04-sequence-page-08.md §4.2.
      * A Turn is one Action; Passing ends the turns of that Realm for the Round.
      */
@@ -107,6 +126,7 @@ const EURulesData = {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing)',
         TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
+        CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
         UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',

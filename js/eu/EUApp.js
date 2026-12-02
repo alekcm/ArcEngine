@@ -20,6 +20,7 @@ const EUApp = {
     TABS: [
         ['table', 'Стол'],
         ['mat', 'Планшет'],
+        ['hand', 'Рука'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -144,6 +145,7 @@ const EUApp = {
         this.body.innerHTML = '';
         if (this.tab === 'table') this.renderTable();
         else if (this.tab === 'mat') this.renderMat();
+        else if (this.tab === 'hand') this.renderHand();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -323,6 +325,104 @@ const EUApp = {
         return box;
     },
 
+    // --- tab: the hand of Action Cards ------------------------------------
+    /**
+     * The hand: the non-secret half of a card (title, deck, price, the printed
+     * text) plus the one action the current phase allows. The panel never
+     * decides a price or a rule: it reads v.hand and v.draw.
+     */
+    renderHand() {
+        const v = this.view;
+        if (!v || v.you.seat == null) {
+            this.body.innerHTML = '<p class="eu-lede">Сядьте за стол: рука появляется у места с державой.</p>';
+            return;
+        }
+        if (!v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Держава ещё не выбрана — вернитесь на вкладку «Стол».</p>';
+            return;
+        }
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-hand';
+        const hand = v.hand || [];
+        const phase = v.turn.phase;
+        const paid = hand.filter(c => c.paid).length;
+        const over = hand.length - EURulesData.ROUND.HAND_LIMIT;
+
+        wrap.innerHTML = `
+            <header class="eu-hand-head">
+                <h2>Рука</h2>
+                <span class="eu-hand-count">${hand.length} / ${EURulesData.ROUND.HAND_LIMIT}</span>
+                <span class="eu-hand-decks">${EURulesData.CARDS.DECKS.map(d =>
+                    `<span class="eu-deck" data-deck="${d}">${d} <b>${v.piles && v.piles[d] ? v.piles[d].draw : 0}</b></span>`).join('')}</span>
+            </header>
+            ${over > 0 ? `<p class="eu-hand-over">Сбросьте ${over} карт(ы): в уборке рука не больше ${EURulesData.ROUND.HAND_LIMIT}.</p>` : ''}
+            ${(v.mats[v.you.seat].display || []).length ? `<div class="eu-display">
+                ${v.mats[v.you.seat].display.map(d => {
+                    const face = (EU_DATA.cards.cards || []).find(c => c.id === d.id) || { title: d.id };
+                    return `<span class="eu-display-card"><b>${esc(face.title)}</b><span>${d.used}/${d.uses}</span></span>`;
+                }).join('')}
+            </div>` : ''}
+            <div class="eu-cards"></div>`;
+        const list = this.pick(wrap, '.eu-cards');
+        if (!hand.length) {
+            list.innerHTML = `<p class="eu-lede">${phase === 'draw'
+                ? 'Возьмите карты раунда: по ' + EURulesData.CARDS.DRAW + ' на державу.'
+                : 'Карт нет. Новые придут в фазе «Карты».'}</p>`;
+        }
+        for (const card of hand) list.appendChild(this.cardFace(v, card, { phase, over }));
+        if (hand.length && phase === 'draw' && paid < hand.length) {
+            const hint = document.createElement('p');
+            hint.className = 'eu-hint';
+            hint.textContent = `Непокрытых карт: ${hand.length - paid}. Оставьте за ${v.draw.cost} дуката или сбросьте — без этого фаза не закроется.`;
+            wrap.appendChild(hint);
+        }
+        if (phase === 'draw' && !hand.length) {
+            const btn = this.matButton('Взять карты', () => this.cmd('drawCards'));
+            btn.className = 'eu-btn primary';
+            wrap.appendChild(btn);
+        }
+        this.body.appendChild(wrap);
+    },
+
+    /** One card: printed face on top, the action its owner may take below. */
+    cardFace(v, card, { phase, over }) {
+        const el = document.createElement('article');
+        el.className = 'eu-card' + (card.paid ? ' paid' : '') + (card.deck ? ' deck-' + card.deck.toLowerCase() : '');
+        el.dataset.id = card.id;
+        const power = ['adm', 'dip', 'mil'].filter(k => card.price.power[k] > 0)
+            .map(k => `<span class="eu-card-power" data-power="${k}">${card.price.power[k]}</span>`).join('');
+        el.innerHTML = `
+            <header>
+                <span class="eu-card-deck">${esc(card.deck || '')}</span>
+                <span class="eu-card-title">${esc(card.title)}</span>
+                <span class="eu-card-price">${power}${card.price.ducats ? `<span class="eu-card-ducats">${fmt(card.price.ducats)}</span>` : ''}</span>
+            </header>
+            ${card.type ? `<span class="eu-card-type">${esc(card.type)}</span>` : ''}
+            <div class="eu-card-text">${card.text.map(t => `<p>${esc(CardText(t))}</p>`).join('')}</div>
+            ${card.character && card.character.name ? `<footer class="eu-card-char">
+                <b>${esc(card.character.name)}</b>
+                <span>${card.character.kind === 'leader' ? 'полководец' : 'советник'}</span>
+            </footer>` : ''}
+            <div class="eu-card-actions"></div>`;
+        const actions = this.pick(el, '.eu-card-actions');
+        if (phase === 'draw' && !card.paid) {
+            const keep = this.matButton('Оставить · −' + fmt(v.draw.cost), () => this.cmd('keepCard', { instance: card.instance, keep: true }));
+            keep.className = 'eu-btn primary';
+            keep.disabled = v.mats[v.you.seat].ducats < v.draw.cost;
+            actions.appendChild(keep);
+            actions.appendChild(this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false })));
+        } else if (phase === 'action' && v.turn.seat === v.you.seat && card.paid) {
+            const play = this.matButton('Сыграть', () => this.cmd('playCard', { instance: card.instance }));
+            play.className = 'eu-btn primary';
+            actions.appendChild(play);
+        } else if (phase === 'cleanup' && over > 0) {
+            actions.appendChild(this.matButton('Сбросить', () => this.cmd('discardCard', { instance: card.instance })));
+        } else if (!card.paid) {
+            actions.innerHTML = '<span class="eu-hint">не оплачена — сбросьте в фазе «Карты»</span>';
+        }
+        return el;
+    },
+
     // --- tab: the mat of my Realm -----------------------------------------
     renderMat() {
         const v = this.view;
@@ -500,6 +600,10 @@ const EUApp = {
             case 'event': return 'берёт событие раунда';
             case 'turn': return d.next == null ? 'заканчивает ход' : 'заканчивает ход, дальше ' + this.seatName(v, d.next);
             case 'round': return d.phase === 'peace' ? 'действия закончены' : 'начинает партию';
+            case 'draw': return 'берёт карты: ' + d.count;
+            case 'keep': return 'оставляет карту ' + d.card + ' (−' + fmt(d.paid) + ')';
+            case 'discard': return d.cleanup ? 'сбрасывает карту ' + d.card : 'отказывается от карты ' + d.card;
+            case 'playCard': return 'играет «' + d.title + '»';
             default: return line.kind;
         }
     },
@@ -683,6 +787,18 @@ function phaseName(id) {
     return ({
         draw: 'Карты', action: 'Действия', peace: 'Мир и мятежи', income: 'Доход', cleanup: 'Уборка',
     })[id] || id;
+}
+
+/**
+ * The printed card text in the panel's language of symbols: the transcription
+ * writes game symbols as [Stability] and costs as **3*** — the asterisk of a
+ * display-card action is a Power cost, and it stays visible as printed.
+ */
+function CardText(line) {
+    return String(line)
+        .replace(/\*\*(.+?)\*\*/g, '$1')
+        .replace(/\*/g, '')
+        .trim();
 }
 
 /** Is this amount nothing? A pass past the ladder pays no Ducats at all. */
