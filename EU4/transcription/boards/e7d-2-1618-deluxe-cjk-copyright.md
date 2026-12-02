@@ -25,7 +25,7 @@
 
 ## 3. T14 частична: CJK-щиты DC (Far East)
 
-- **Xi'an / Chengdu / Canton = щиты с CJK-иероглифами** (1444): в обзоре гаттера-кропа видны щиты с иероглифами «明?-типа» ( Ming-эмблемы?) — **дословная передача иероглифов невозможна в markdown-транскрипции без OCR-верификации** → флаг: T16-итог (CJK-щиты = державы Ming/Xi Xia/Chu? — по aid DC: grep «China|Xi'an|Ming» → E7d-3).
+- **Xi'an / Chengdu / Canton = щиты с CJK-иероглифами** (1444): в обзоре гаттера-кропа виден знак «明» (тот же, что зафиксирован в S2-04: «Beijing, Xi'an, Chengdu, Hangzhou и Canton … один и тот же тёмный знак 明») — **CJK-знак передан дословно как цитата** (это не ошибка транскрипции, а объект описания); T16-итог: щиты Ming подтверждены aid-строкой `Ming | Beijing | 10D`.
 - **Burma/Siam** = щиты с эмблемами (белый слон Siam? — виден на кропе), **Malacca** = crescent+star (Malacca), **Aceh** = green-white (Aceh), **Java** = red-sun (›Majapahit ✓ aid `Majapahit | Java | 1D`; **Demak* 1618-only**).
 - **South Sumatra = Trade Node «1»** ✓ (E7d-1).
 
