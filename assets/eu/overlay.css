@@ -898,3 +898,64 @@
 .eu-die.cavalry { border-color: #8a6d3b; color: #6b5227; }
 .eu-die.infantry, .eu-die.infantry-double { border-color: var(--eu-blood); color: var(--eu-blood); }
 .eu-battle-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* --- V6: Diplomacy — wars, ties, diplomatic actions ----------------------- */
+.eu-diplo { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
+.eu-diplo-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-diplo-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-diplo-head .eu-hint { margin: 0; max-width: 620px; }
+.eu-wars { display: flex; flex-direction: column; gap: 10px; }
+.eu-wars h3, .eu-ties h3, .eu-diplo-form h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-war-card {
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-blood);
+    border-radius: 2px;
+}
+.eu-war-card header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.eu-war-card header b { font: 700 14px/1.2 var(--eu-serif); }
+.eu-war-card header span { margin-left: auto; font: 600 11px/1 var(--eu-sans); color: var(--eu-blood); }
+.eu-war-card .eu-hint { margin: 4px 0 0; }
+.eu-war-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+.eu-ties { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.eu-tie {
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, .35);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-tie h3 { margin-bottom: 6px; }
+.eu-tie p { margin: 0; font-size: 12.5px; color: var(--eu-ink-soft); }
+
+.eu-diplo-form {
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, .4);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-diplo-form h3 { margin-bottom: 10px; }
+.eu-diplo-rows { display: flex; flex-direction: column; gap: 6px; }
+.eu-diplo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eu-dr-name { min-width: 80px; font: 600 12.5px/1 var(--eu-sans); }
+.eu-diplo-row input[type="text"], .eu-diplo-row input[type="number"], .eu-diplo-row select {
+    font: 500 12.5px/1.2 var(--eu-sans);
+    color: var(--eu-ink);
+    background: #fffdf6;
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    padding: 5px 7px;
+}
+.eu-diplo-row input[type="number"] { width: 62px; text-align: right; }
+.eu-dr-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--eu-ink-soft); }
+
+@media (max-width: 760px) {
+    .eu-dr-name { min-width: 100%; }
+}

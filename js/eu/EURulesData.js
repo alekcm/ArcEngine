@@ -191,6 +191,40 @@ const EURulesData = {
         WOUNDS_PER_DOUBLE: 2,
     },
 
+    /**
+     * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
+     * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
+     */
+    DIPLO: {
+        // 11.1: no Area holds more than 5 Influence, and a single Turn adds at
+        // most 2 there; the first Influence of a Turn costs Diplomacy, the rest
+        // may be paid in Ducats (05-basic-actions "Influence").
+        INFLUENCE_MAX: 5,
+        INFLUENCE_PER_TURN: 2,
+        INFLUENCE_DUCATS: 3,
+        INFLUENCE_POWER: 1,
+        // 11.2 / 11.3: three of each; the Cabinet Idea (V7) would add one.
+        MARRIAGES: 3,
+        ALLIANCES: 3,
+        // 05-basic-actions "Player-to-Player Diplomacy": 1 Diplomatic Power each.
+        MARRIAGE_POWER: 1,
+        ALLIANCE_POWER: 1,
+        // 09a §9.1 "Declare War": 1 Military Power, −2 Stability without a CB,
+        // −1 more when the target is a Realm you are Married to.
+        WAR_POWER: 1,
+        WAR_STABILITY: 2,
+        WAR_MARRIAGE_STABILITY: 1,
+        // 10.1 "Total Victory": all of the Enemy's de jure Provinces occupied and
+        // no deployed Land Units; "Partial Victory": 2:1 deployed Land Units.
+        TOTAL_VICTORY_OCCUPY: 1,
+        PARTIAL_VICTORY_RATIO: 2,
+        // 10.2 "Surrendering": the loser drops 2 Prestige, the winner gains 2.
+        SURRENDER_PRESTIGE: 2,
+        // 10.4 Truces last until Phase 3 of the next Round: the Cleanup Phase of
+        // this Round is followed by the Peace & Rebels Phase of the next one.
+        TRUCE_PHASES: 1,
+    },
+
     SRC: {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing)',
@@ -204,5 +238,6 @@ const EURulesData = {
         SETUP: 'rules/03-game-setup.md (3 Monarch Power, 15 Ducats)',
         ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
         WAR: 'rules/09b-movement-battle-sequence.md §9.5-9.6, rules/09c-battles-sieges.md §9.7',
+        DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
     },
 };

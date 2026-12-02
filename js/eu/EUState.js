@@ -41,6 +41,10 @@ const EUState = {
         battles: 'public',
         battleSeq: 'secret',
         adjacency: 'public',
+        // V6: wars and truces, all of them printed tokens on the board.
+        wars: 'public',
+        warSeq: 'secret',
+        truces: 'public',
     },
 
     /**
@@ -77,6 +81,11 @@ const EUState = {
             battleSeq: 0,
             // Area -> neighbouring Areas, from the scenario's map (`state.adjacency`).
             adjacency: {},
+            // Wars: `{ id, attacker, defender, since: {round}, note }`.
+            wars: [],
+            warSeq: 0,
+            // Truces: `{ a, b, untilRound }` — Declare War is refused between a and b.
+            truces: [],
         };
     },
 

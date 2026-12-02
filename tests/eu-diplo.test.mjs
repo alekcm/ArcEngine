@@ -1,0 +1,243 @@
+// EU4 V6: Diplomacy — rules/11 §11.1-11.3 (Influence, Marriages, Alliances),
+// rules/09a §9.1 (Declare War) and rules/10 (Peace and Truces).
+// Every limit of the rule is a count of printed tokens, never a flag.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js',
+    'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
+
+function page() {
+    const env = loadScripts(LAYER);
+    return { env, Data: env.get('EURulesData'), Budget: env.get('EUBudget'),
+        Players: env.get('EUPlayers'), State: env.get('EUState'),
+        Rules: env.get('EURules'), View: env.get('EUView'), Data0: env.get('EU_DATA') };
+}
+
+/** A started party of two Realms in the Action Phase, Turn on seat 0. */
+function party(P, opts = {}) {
+    const state = P.State.create({ seed: opts.seed || 41 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.Rules.apply(state, { t: 'pickRealm', realm }, { seat });
+        P.Rules.apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.round = 1;
+    state.turn.seat = 0;
+    for (const seat of [0, 1]) {
+        state.mats[seat].ducats = 30;
+        state.mats[seat].monarch = { adm: 5, dip: 5, mil: 5 };
+        state.mats[seat].stability = 0;
+        state.mats[seat].prestige = 0;
+    }
+    state.adjacency = { Castile: ['Aragon'], Aragon: ['Castile'] };
+    return state;
+}
+
+const turnBack = state => { state.turn.seat = 0; };
+
+test('дипломатия: влияние — первое за дипломатию, до 2 в области за ход', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const dip = mat.monarch.dip;
+    const res = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2 }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.monarch.dip, dip - 2, 'оба очка влияния оплачены дипломатией');
+    assert.equal(mat.ducats, 30, 'дукаты не тронуты');
+    // Same Turn, same Area: the printed limit of 2 per Turn.
+    turnBack(state);
+    const more = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
+    assert.equal(more.ok, true, more.reason);
+    assert.equal(mat.influence.filter(i => i.area === 'Aragon').reduce((n, i) => n + i.value, 0),
+        P.Data.DIPLO.INFLUENCE_PER_TURN + 1);
+    // The fifth token fills the Area (§11.1) and then it is full.
+    turnBack(state);
+    const fill = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2 }, { seat: 0 });
+    assert.equal(fill.ok, true, fill.reason);
+    turnBack(state);
+    const over = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
+    assert.equal(over.ok, false);
+    assert.match(over.reason, /5|влияния/);
+    // Reach: an Area with no Town or Influence next to it is out of reach.
+    const far = P.Rules.apply(state, { t: 'influence', area: 'SEINE', count: 1 }, { seat: 0 });
+    assert.equal(far.ok, false);
+    assert.match(far.reason, /досягаемост/);
+});
+
+test('дипломатия: влияние можно оплатить дукатами по 3 за жетон', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
+    turnBack(state);
+    const res = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2, ducats: true }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.ducats, 30 - 2 * P.Data.DIPLO.INFLUENCE_DUCATS);
+});
+
+test('дипломатия: брак — жетон у обоих, не больше трёх', () => {
+    const P = page();
+    const state = party(P);
+    const res = P.Rules.apply(state, { t: 'royalMarriage', realm: 'france' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(state.mats[0].marriages.join(','), 'france');
+    assert.equal(state.mats[1].marriages.join(','), 'castile', 'жетон стоит у обеих держав');
+    assert.equal(state.mats[0].monarch.dip, 4);
+    // The marriage spends the Turn, so the refusal of a second one has to wait
+    // for the next Turn — and it is the token, not the clock, that refuses it.
+    turnBack(state);
+    const again = P.Rules.apply(state, { t: 'royalMarriage', realm: 'france' }, { seat: 0 });
+    assert.equal(again.ok, false);
+    assert.match(again.reason, /уже/);
+    // The printed cabinet limit of three.
+    turnBack(state);
+    state.mats[0].marriages = ['a', 'b', 'c'];
+    const over = P.Rules.apply(state, { t: 'royalMarriage', realm: 'france' }, { seat: 0 });
+    assert.equal(over.ok, false);
+    assert.match(over.reason, /не больше 3/);
+});
+
+test('дипломатия: союз — 1 дипломатия, в войне союза не заключают', () => {
+    const P = page();
+    const state = party(P);
+    const res = P.Rules.apply(state, { t: 'alliance', realm: 'france' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(state.mats[1].alliances.join(','), 'castile');
+    // At War the rules forbid a new Alliance (§11.3).
+    turnBack(state);
+    state.wars = [{ id: 'war-1', attacker: 'castile', defender: 'france' }];
+    state.mats[0].alliances = [];
+    state.mats[1].alliances = [];
+    const atWar = P.Rules.apply(state, { t: 'alliance', realm: 'france' }, { seat: 0 });
+    assert.equal(atWar.ok, false);
+    assert.match(atWar.reason, /война/);
+});
+
+test('дипломатия: война — 1 военная власть, без повода минус 2 стабильности', () => {
+    const P = page();
+    const state = party(P);
+    const noCasus = P.Rules.apply(state, { t: 'declareWar', realm: 'france' }, { seat: 0 });
+    assert.equal(noCasus.ok, true, noCasus.reason);
+    assert.equal(state.mats[0].stability, -P.Data.DIPLO.WAR_STABILITY);
+    assert.equal(state.mats[0].monarch.mil, 4);
+    assert.equal(state.wars.length, 1);
+    assert.equal(state.wars[0].attacker, 'castile');
+    assert.equal(state.wars[0].defender, 'france');
+    // A second War with the same Realm is refused.
+    turnBack(state);
+    const twice = P.Rules.apply(state, { t: 'declareWar', realm: 'france' }, { seat: 0 });
+    assert.equal(twice.ok, false);
+    assert.match(twice.reason, /уже идёт/);
+});
+
+test('дипломатия: на союзника и на державу под перемирием войну не объявляют', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[0].alliances = ['france'];
+    state.mats[1].alliances = ['castile'];
+    const ally = P.Rules.apply(state, { t: 'declareWar', realm: 'france' }, { seat: 0 });
+    assert.equal(ally.ok, false);
+    assert.match(ally.reason, /союзник/);
+    // With a Truce the rules close the War entirely (§10.4).
+    state.mats[0].alliances = [];
+    state.mats[1].alliances = [];
+    state.truces = [{ a: 'castile', b: 'france', untilRound: 2 }];
+    const truce = P.Rules.apply(state, { t: 'declareWar', realm: 'france' }, { seat: 0 });
+    assert.equal(truce.ok, false);
+    assert.match(truce.reason, /перемирие/);
+    // The Truce only holds while its Round has come.
+    state.truces[0].untilRound = 1;
+    state.turn.round = 3;
+    const later = P.Rules.apply(state, { t: 'declareWar', realm: 'france' }, { seat: 0 });
+    assert.equal(later.ok, true, later.reason);
+});
+
+test('дипломатия: брак даёт ещё минус стабильность за войну', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[0].marriages = ['france'];
+    const res = P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    // A Casus Belli saves the 2, but the Marriage still costs 1 (§9.1).
+    assert.equal(state.mats[0].stability, -P.Data.DIPLO.WAR_MARRIAGE_STABILITY);
+});
+
+test('дипломатия: победитель ставит условия, проигравший платит престижем', () => {
+    const P = page();
+    const state = party(P);
+    P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    // France loses every Land Unit: Total Victory goes to Castile (§10.1).
+    state.mats[1].armies = [];
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    const winner = P.Rules.warVictory(state, state.wars[0]);
+    assert.equal(winner.winner, 'castile');
+    assert.equal(winner.kind, 'total');
+    const res = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.result.log.data.terms, 'total');
+    assert.equal(state.wars.length, 0, 'война закончилась');
+    assert.equal(state.truces.length, 1, 'поставлено перемирие');
+    assert.equal(state.mats[0].prestige, P.Data.DIPLO.SURRENDER_PRESTIGE);
+    assert.equal(state.mats[1].prestige, -P.Data.DIPLO.SURRENDER_PRESTIGE);
+});
+
+test('дипломатия: белый мир доступен всегда, но условия — только победителю', () => {
+    const P = page();
+    const state = party(P);
+    P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    // Two equal armies: no victor yet.
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'inconclusive');
+    const terms = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    assert.equal(terms.ok, false);
+    assert.match(terms.reason, /победител/);
+    const white = P.Rules.apply(state, { t: 'peace', realm: 'france', white: true }, { seat: 0 });
+    assert.equal(white.ok, true, white.reason);
+    assert.equal(white.result.log.data.terms, 'white');
+    assert.equal(state.mats[0].prestige, 0, 'белый мир престижа не даёт');
+});
+
+test('дипломатия: сдача отдаёт победу и престиж даже без перевеса', () => {
+    const P = page();
+    const state = party(P);
+    P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 1, mercenary: false }] }];
+    // France has five times the troops, yet France is the one who gives up: a
+    // player may Surrender even when the Enemy has not met any victory terms.
+    state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 5, mercenary: false }] }];
+    assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'partial');
+    const give = P.Rules.apply(state, { t: 'surrender', realm: 'castile' }, { seat: 1 });
+    assert.equal(give.ok, true, give.reason);
+    assert.equal(P.Rules.warVictory(state, state.wars[0]).winner, 'castile');
+    assert.equal(state.mats[1].prestige, -P.Data.DIPLO.SURRENDER_PRESTIGE);
+    // The Victor may now set terms.
+    const res = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.result.log.data.terms, 'surrender');
+});
+
+test('дипломатия: войны и перемирия видны обеим сторонам, счётчик — тайна', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    const view = P.View.build(state, 1);
+    assert.equal(view.wars.length, 1);
+    assert.equal(view.diplo.wars[0].defender, 'france');
+    assert.equal(view.diplo.wars[0].victory.kind, 'inconclusive');
+    assert.equal(view.diplo.marriages.length, 0);
+    assert.equal(view.diplo.maxMarriages, P.Data.DIPLO.MARRIAGES);
+    assert.equal(view.diplo.influenceMax, P.Data.DIPLO.INFLUENCE_MAX);
+    assert.equal(view.warSeq, undefined, 'счётчик войн не покидает сервер');
+    for (const name of ['influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace']) {
+        assert.ok(view.actions.includes(name), name);
+    }
+});

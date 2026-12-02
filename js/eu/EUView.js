@@ -13,7 +13,7 @@ const EUView = {
      * State fields nobody outside the server needs.
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
-    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq'],
+    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
@@ -21,12 +21,14 @@ const EUView = {
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat'],
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat'],
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace'],
         spectator: [],
     },
 
@@ -103,6 +105,29 @@ const EUView = {
                 winPower: EURulesData.WAR.WIN_POWER,
                 mp: EURulesData.ARMY.RECRUIT_MP,
             },
+            // The diplomatic face of the table (§11): Wars and Truces are printed
+            // tokens, so every seat sees them; the numbers come from EURulesData.
+            wars: state.wars || [],
+            truces: state.truces || [],
+            diplo: {
+                wars: (state.wars || []).map(w => {
+                    const atk = Object.values(state.mats).find(m => m && m.id === w.attacker);
+                    const def = Object.values(state.mats).find(m => m && m.id === w.defender);
+                    return { ...w, victory: EURules.warVictory(state, w),
+                        atkUnits: atk ? atk.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0,
+                        defUnits: def ? def.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0 };
+                }),
+                marriages: (state.mats[seat] && state.mats[seat].marriages) || [],
+                alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
+                maxMarriages: EURulesData.DIPLO.MARRIAGES,
+                maxAlliances: EURulesData.DIPLO.ALLIANCES,
+                influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
+                influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
+                influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,
+                warPower: EURulesData.DIPLO.WAR_POWER,
+                warStability: EURulesData.DIPLO.WAR_STABILITY,
+                surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
+            },
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
@@ -119,5 +144,5 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency'],
+        'battles', 'adjacency', 'wars', 'truces'],
 };

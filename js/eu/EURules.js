@@ -28,6 +28,13 @@ const EURules = {
     actionInfo: null,
 
     /**
+     * Which victory condition a War meets right now (§10.1). The War sheet is
+     * drawn from this one function, so the panel never judges a War itself.
+     * @type {(state:any, war:any)=>any}
+     */
+    warVictory: null,
+
+    /**
      * Register one command.
      * @param {string} name
      * @param {{fields:Record<string,string>, roles?:string[], apply:(state:any, cmd:any, ctx:any)=>any,
@@ -848,6 +855,291 @@ function paidPlaces(state) {
     const ladder = EURulesData.PASS[players];
     return ladder ? ladder.length : 0;
 }
+
+// ---------------------------------------------------------------------------
+//  V6 — Diplomacy: rules/11 §11.1-11.3 (Influence, Marriages, Alliances),
+//  09a §9.1 (Declare War) and 10 (Peace, Truces). Tokens are mats lists, so
+//  every limit of the rule is a count, not a flag.
+// ---------------------------------------------------------------------------
+
+/** The mat of another Realm by its id, or null. */
+function matOf(state, realm) {
+    return Object.values(state.mats).find(m => m && m.id === realm) || null;
+}
+
+/** The seat that plays a Realm, or null. */
+function seatOfRealm(state, realm) {
+    const found = Object.values(state.mats).find(m => m && m.id === realm);
+    if (!found) return null;
+    const entry = Object.entries(state.mats).find(([, m]) => m === found);
+    return entry ? Number(entry[0]) : null;
+}
+
+/** A running War between two Realms, or null. */
+function warBetween(state, a, b) {
+    return (state.wars || []).find(w =>
+        (w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a)) || null;
+}
+
+/** A Truce between two Realms that still holds, or null. */
+function truceBetween(state, round, a, b) {
+    return (state.truces || []).find(t =>
+        ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.untilRound >= round) || null;
+}
+
+/** The capital Area of a Realm — the printed place of its tokens. */
+function capitalOf(mat) {
+    return mat && mat.capital ? mat.capital : (mat && mat.towns && mat.towns[0] ? mat.towns[0].name : null);
+}
+
+/** Total Influence of a Realm, and what it holds in one Area. */
+function influenceIn(mat, area) {
+    return (mat.influence || []).filter(i => i.area === area).reduce((n, i) => n + i.value, 0);
+}
+
+/** Does this Realm have a token (marriage / alliance) with another Realm? */
+function hasToken(mat, list, realm) {
+    return (mat[list] || []).includes(realm);
+}
+
+/**
+ * Influence — rules/05-basic-actions.md "Influence": 1 Diplomacy for the first
+ * Influence of the Turn, then 1 Diplomacy or 3 Ducats each. An Area holds 5 at
+ * most and takes 2 a Turn, and the Area must touch the Realm's Towns, Vassals,
+ * Alliances, Marriages or its existing Influence (§11.1).
+ */
+EURules.add('influence', {
+    hint: 'влияние: 1 дипломатия за первое, дальше 1 дипломатия или 3 дуката (стоит хода)',
+    fields: { area: 'string', count: 'int?', ducats: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = cmd.area;
+        if (!area) return { ok: false, reason: 'не указана область' };
+        const count = Math.max(1, Math.min(cmd.count | 0 || EURulesData.DIPLO.INFLUENCE_PER_TURN, EURulesData.DIPLO.INFLUENCE_PER_TURN));
+        if (influenceIn(mat, area) + count > EURulesData.DIPLO.INFLUENCE_MAX) {
+            return { ok: false, reason: `в области уже ${influenceIn(mat, area)} из ${EURulesData.DIPLO.INFLUENCE_MAX} влияния` };
+        }
+        // Reach: the Area must be adjacent to one that already holds a token.
+        // Areas are spelled differently on the map and on the mat, so the search
+        // is done in one case; the Area itself counts as reached.
+        const holds = new Set((mat.influence || []).map(i => String(i.area).toLowerCase())
+            .concat((mat.towns || []).map(t => String(t.name).toLowerCase())));
+        const near = ((state.adjacency && state.adjacency[area]) || []).map(a => String(a).toLowerCase());
+        const here = String(area).toLowerCase();
+        if (![...holds].some(h => near.includes(h) || h === here)) {
+            return { ok: false, reason: 'область вне досягаемости: рядом нет ваших городов или влияния' };
+        }
+        // The first Influence of the Turn is always paid in Diplomacy.
+        const firstFree = !(mat.influencePaidTurn === state.turn.round + ':' + state.turn.age);
+        const power = firstFree ? 1 : 0;
+        const inDucats = cmd.ducats ? count - power : 0;
+        const inPower = count - inDucats;
+        const ducats = inDucats * EURulesData.DIPLO.INFLUENCE_DUCATS;
+        if (mat.monarch.dip < inPower) return { ok: false, reason: `нужно ${inPower} дипломатии` };
+        if (mat.ducats < ducats) return { ok: false, reason: `нужно ${ducats} дукатов` };
+        mat.monarch.dip -= inPower;
+        mat.ducats = round1(mat.ducats - ducats);
+        mat.influence = (mat.influence || []).concat([{ area, value: count }]);
+        mat.influencePaidTurn = state.turn.round + ':' + state.turn.age;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'influence', data: {
+            seat: ctx.seat, area, count, power: inPower, ducats, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Royal Marriage (§11.2) — one of at most 3, 1 Diplomatic Power, both sides get
+ * the token. It counts as Influence and gives a −1 Stability DoW penalty later.
+ */
+EURules.add('royalMarriage', {
+    hint: 'династический брак с другой державой: 1 дипломатия, не больше 3 браков',
+    fields: { realm: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const other = matOf(state, cmd.realm);
+        if (!other) return { ok: false, reason: 'такой державы за столом нет' };
+        if (other === mat) return { ok: false, reason: 'с собой брак не заключают' };
+        if (hasToken(mat, 'marriages', cmd.realm)) return { ok: false, reason: 'брак уже заключён' };
+        if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) {
+            return { ok: false, reason: `браков не больше ${EURulesData.DIPLO.MARRIAGES}` };
+        }
+        if (mat.monarch.dip < EURulesData.DIPLO.MARRIAGE_POWER) return { ok: false, reason: 'нужна 1 дипломатия' };
+        mat.monarch.dip -= EURulesData.DIPLO.MARRIAGE_POWER;
+        mat.marriages = (mat.marriages || []).concat([cmd.realm]);
+        other.marriages = (other.marriages || []).concat([mat.id]);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'marriage', data: {
+            seat: ctx.seat, realm: cmd.realm, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Forge Alliance / Player-to-Player Diplomacy (§11.3, 05-basic-actions §5.4):
+ * at most 3 Alliances, 1 Diplomatic Power, both Realms at Peace with each other.
+ */
+EURules.add('alliance', {
+    hint: 'союз с другой державой: 1 дипломатия, не больше 3 союзов, только в мире',
+    fields: { realm: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const other = matOf(state, cmd.realm);
+        if (!other) return { ok: false, reason: 'такой державы за столом нет' };
+        if (other === mat) return { ok: false, reason: 'с собой союз не заключают' };
+        if (hasToken(mat, 'alliances', cmd.realm)) return { ok: false, reason: 'союз уже заключён' };
+        if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'с этой державой идёт война' };
+        if ((mat.alliances || []).length >= EURulesData.DIPLO.ALLIANCES) {
+            return { ok: false, reason: `союзов не больше ${EURulesData.DIPLO.ALLIANCES}` };
+        }
+        if (mat.monarch.dip < EURulesData.DIPLO.ALLIANCE_POWER) return { ok: false, reason: 'нужна 1 дипломатия' };
+        mat.monarch.dip -= EURulesData.DIPLO.ALLIANCE_POWER;
+        mat.alliances = (mat.alliances || []).concat([cmd.realm]);
+        other.alliances = (other.alliances || []).concat([mat.id]);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'alliance', data: {
+            seat: ctx.seat, realm: cmd.realm, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Declare War — 05-basic-actions §5.5 "Declare War", 09a §9.1: 1 Military Power,
+ * War tokens on both capitals, −2 Stability without a Casus Belli and −1 more
+ * against a Realm you are Married to. An Ally or a Realm under Truce cannot be
+ * attacked at all; a War token already on the table is not doubled.
+ */
+EURules.add('declareWar', {
+    hint: 'объявить войну: 1 военная власть, без повода — минус стабильность (стоит хода)',
+    fields: { realm: 'string', casus: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const other = matOf(state, cmd.realm);
+        if (!other) return { ok: false, reason: 'такой державы за столом нет' };
+        if (other === mat) return { ok: false, reason: 'себе войну не объявляют' };
+        if (hasToken(mat, 'alliances', cmd.realm)) return { ok: false, reason: 'на союзника войну не объявляют' };
+        const truce = truceBetween(state, state.turn.round, mat.id, cmd.realm);
+        if (truce) return { ok: false, reason: `перемирие до раунда ${truce.untilRound}` };
+        if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
+        if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
+
+        mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
+        let stability = 0;
+        if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
+        if (hasToken(mat, 'marriages', cmd.realm)) stability += EURulesData.DIPLO.WAR_MARRIAGE_STABILITY;
+        mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
+        state.wars = (state.wars || []).concat([{
+            id: 'war-' + ((state.warSeq || 0) + 1),
+            attacker: mat.id, defender: cmd.realm,
+            since: { age: state.turn.age, round: state.turn.round },
+            casus: !!cmd.casus,
+        }]);
+        state.warSeq = (state.warSeq || 0) + 1;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'war', data: {
+            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Victory of a War (§10.1): Total Victory holds when every Province of the Enemy
+ * is occupied and it has no Land Units; Partial Victory when the Victor's Land
+ * Units are 2:1. An enemy may always Surrender (§10.2).
+ */
+EURules.add('surrender', {
+    hint: 'сдаться в войне: враг получает право на условия мира',
+    fields: { realm: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const war = warBetween(state, mat.id, cmd.realm);
+        if (!war) return { ok: false, reason: 'войны с этой державой нет' };
+        if (war.surrendered === mat.id) return { ok: false, reason: 'вы уже сдались' };
+        war.surrendered = mat.id;
+        const winner = matOf(state, cmd.realm);
+        mat.prestige = (mat.prestige || 0) - EURulesData.DIPLO.SURRENDER_PRESTIGE;
+        if (winner) winner.prestige = (winner.prestige || 0) + EURulesData.DIPLO.SURRENDER_PRESTIGE;
+        return { ok: true, log: { kind: 'surrender', data: {
+            seat: ctx.seat, realm: cmd.realm, prestige: EURulesData.DIPLO.SURRENDER_PRESTIGE } } };
+    },
+});
+
+/** Land Units a Realm has on the table — the measure of §10.1. */
+function deployedLand(mat) {
+    if (!mat) return 0;
+    return (mat.armies || []).reduce((n, a) => n + a.units
+        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+        .reduce((k, u) => k + u.count, 0), 0);
+}
+
+/** What the War tab may claim: which victory condition the War now meets. */
+function warVictory(state, war) {
+    const atk = state.mats[seatOfRealm(state, war.attacker)];
+    const def = state.mats[seatOfRealm(state, war.defender)];
+    if (war.surrendered === war.defender) return { winner: war.attacker, kind: 'surrender' };
+    if (war.surrendered === war.attacker) return { winner: war.defender, kind: 'surrender' };
+    const atkUnits = deployedLand(atk);
+    const defUnits = deployedLand(def);
+    if (defUnits === 0 && atkUnits > 0) return { winner: war.attacker, kind: 'total' };
+    if (atkUnits === 0 && defUnits > 0) return { winner: war.defender, kind: 'total' };
+    if (defUnits > 0 && atkUnits >= defUnits * EURulesData.DIPLO.PARTIAL_VICTORY_RATIO) {
+        return { winner: war.attacker, kind: 'partial' };
+    }
+    if (atkUnits > 0 && defUnits >= atkUnits * EURulesData.DIPLO.PARTIAL_VICTORY_RATIO) {
+        return { winner: war.defender, kind: 'partial' };
+    }
+    return { winner: null, kind: 'inconclusive' };
+}
+
+EURules.warVictory = warVictory;
+
+/**
+ * Peace (§10.1-10.4) — the Victor with a Total or Partial Victory may end the
+ * War; both sides start a Truce that holds until Phase 3 of the next Round.
+ * A White Peace is always available, as in §10.1 "Automatic White Peace".
+ */
+EURules.add('peace', {
+    hint: 'мир: белый мир или условия победителя; после мира — перемирие',
+    fields: { realm: 'string', white: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const war = warBetween(state, mat.id, cmd.realm);
+        if (!war) return { ok: false, reason: 'войны с этой державой нет' };
+        const victory = warVictory(state, war);
+        const white = !!cmd.white;
+        if (!white && victory.winner !== mat.id) {
+            return { ok: false, reason: 'условия мира ставит только победитель — или заключите белый мир' };
+        }
+        const other = matOf(state, cmd.realm);
+        const terms = white ? 'white' : victory.kind;
+        state.wars = (state.wars || []).filter(w => w !== war);
+        const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
+        state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.realm, untilRound }]);
+        if (!white) {
+            const prestige = EURulesData.DIPLO.SURRENDER_PRESTIGE;
+            mat.prestige = (mat.prestige || 0) + prestige;
+            if (other) other.prestige = (other.prestige || 0) - prestige;
+        }
+        return { ok: true, log: { kind: 'peace', data: {
+            seat: ctx.seat, realm: cmd.realm, terms, untilRound } } };
+    },
+});
 
 // ---------------------------------------------------------------------------
 //  V5 — Movement and Battle: rules/09b §9.5 (movement) and 09c §9.6-9.7.

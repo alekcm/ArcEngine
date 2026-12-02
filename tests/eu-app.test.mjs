@@ -389,3 +389,39 @@ test('панель: вкладка «Война» рисует области, �
     assert.equal((mark.match(/data-to=/g) || []).length, 1, 'один сосед — одна кнопка похода');
     assert.match(html, /Сражений нет/);
 });
+
+test('панель: вкладка «Дипломатия» рисует войны, союзы и действия', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 71 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].monarch = { adm: 5, dip: 5, mil: 5 };
+    state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 1, mercenary: false }] }];
+    P.env.get('EURules').apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    state.mats[0].marriages = ['france'];
+
+    P.App.view = P.View.build(state, 0);
+    P.made.length = 0;
+    P.App.show('diplo');
+    const html = P.stub('.eu-body').innerHTML + P.made.map(e => e.innerHTML || '').join('|');
+    assert.match(html, /Войны/);
+    assert.match(html, /против/);
+    assert.match(html, /Браки · 1\/3/);
+    assert.match(html, /Союзы · 0\/3/);
+    // One form per Diplomatic Action, sending exactly one command each.
+    const acts = ['influence', 'royalMarriage', 'alliance', 'declareWar'];
+    for (const name of acts) assert.match(html, new RegExp('data-do="' + name + '"'));
+});

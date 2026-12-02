@@ -23,6 +23,7 @@ const EUApp = {
         ['hand', 'Рука'],
         ['army', 'Войско'],
         ['war', 'Война'],
+        ['diplo', 'Дипломатия'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -150,6 +151,7 @@ const EUApp = {
         else if (this.tab === 'hand') this.renderHand();
         else if (this.tab === 'army') this.renderArmy();
         else if (this.tab === 'war') this.renderWar();
+        else if (this.tab === 'diplo') this.renderDiplo();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -536,6 +538,115 @@ const EUApp = {
         this.body.appendChild(wrap);
     },
 
+    // --- tab: diplomacy ----------------------------------------------------
+    /**
+     * Diplomacy: the Wars on the table with the victory condition they meet,
+     * the Realm's Marriages and Alliances, and one form per Diplomatic Action.
+     * Every limit printed here comes from view.diplo, never from the panel.
+     */
+    renderDiplo() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Дипломатия видна за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const seat = v.you.seat;
+        const mat = v.mats[seat];
+        const d = v.diplo;
+        const me = mat.id;
+        const others = Object.values(v.mats).filter(m => m && m.id !== me);
+        const nameOf = realm => {
+            const found = Object.values(v.mats).find(m => m && m.id === realm);
+            const seatOf = found ? Number(Object.keys(v.mats).find(k => v.mats[k] === found)) : null;
+            return found ? this.seatName(v, seatOf) + ' (' + found.name + ')' : realm;
+        };
+        const victoryLabel = { total: 'полная победа', partial: 'частичная победа', surrender: 'сдача', inconclusive: 'без перевеса' };
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-diplo';
+        const influence = (mat.influence || []);
+        wrap.innerHTML = `
+            <header class="eu-diplo-head">
+                <h2>Дипломатия</h2>
+                <span class="eu-hint">Влияние: до ${d.influencePerTurn} в область за ход, до ${d.influenceMax} всего;
+                    2-й жетон и далее — 1 дипломатия или ${d.influenceDucats} дуката.</span>
+            </header>
+            <section class="eu-wars">
+                <h3>Войны</h3>
+                ${d.wars.length ? d.wars.map(w => `<article class="eu-war-card">
+                    <header><b>${nameOf(w.attacker)} против ${nameOf(w.defender)}</b>
+                        <span>${victoryLabel[w.victory.kind] || w.victory.kind}${w.victory.winner ? ' · ' + nameOf(w.victory.winner) : ''}</span></header>
+                    <p class="eu-hint">Войска: ${w.atkUnits} против ${w.defUnits}${w.casus ? ' · есть повод' : ' · без повода'}</p>
+                    ${[w.attacker, w.defender].includes(me) ? `<div class="eu-war-acts">
+                        <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}">Белый мир</button>
+                        ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
+                        ${w.surrendered !== me ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
+                    </div>` : ''}
+                </article>`).join('') : '<p class="eu-lede">Войн нет: стол в мире.</p>'}
+            </section>
+            <section class="eu-ties">
+                <div class="eu-tie"><h3>Браки · ${d.marriages.length}/${d.maxMarriages}</h3>
+                    <p>${d.marriages.length ? d.marriages.map(nameOf).join(', ') : '—'}</p></div>
+                <div class="eu-tie"><h3>Союзы · ${d.alliances.length}/${d.maxAlliances}</h3>
+                    <p>${d.alliances.length ? d.alliances.map(nameOf).join(', ') : '—'}</p></div>
+                <div class="eu-tie"><h3>Влияние</h3>
+                    <p>${influence.length ? influence.map(i => esc(i.area) + ' ' + i.value).join(', ') : '—'}</p></div>
+            </section>
+            <section class="eu-diplo-form">
+                <h3>Действия</h3>
+                <div class="eu-diplo-rows"></div>
+            </section>`;
+        const rows = this.pick(wrap, '.eu-diplo-rows');
+        const realmOptions = others.map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+        const row = (id, label, inner) => {
+            const el = document.createElement('div');
+            el.className = 'eu-diplo-row';
+            el.dataset.act = id;
+            el.innerHTML = `<span class="eu-dr-name">${label}</span>${inner}`;
+            rows.appendChild(el);
+            return el;
+        };
+        const pick = row('influence', 'Влияние',
+            `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния">
+             <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
+             <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
+             <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
+        const marry = row('royalMarriage', 'Брак',
+            `<select class="eu-dr-realm">${realmOptions}</select><button type="button" class="eu-mini" data-do="royalMarriage">Заключить</button>`);
+        const ally = row('alliance', 'Союз',
+            `<select class="eu-dr-realm">${realmOptions}</select><button type="button" class="eu-mini" data-do="alliance">Заключить</button>`);
+        const war = row('declareWar', 'Война',
+            `<select class="eu-dr-realm">${realmOptions}</select>
+             <label class="eu-dr-check"><input type="checkbox" class="eu-dr-casus"> есть повод</label>
+             <button type="button" class="eu-mini" data-do="declareWar">Объявить</button>`);
+        const send = (name, el, payload) => {
+            const btn = this.pick(el, `[data-do="${name}"]`);
+            btn.addEventListener('click', () => {
+                const sent = typeof payload === 'function' ? payload() : payload;
+                if (sent) this.cmd(name, sent);
+            });
+        };
+        send('influence', pick, () => {
+            const area = String(this.pick(pick, '.eu-dr-area').value || '').trim();
+            if (!area) return null;
+            return { area, count: Number(this.pick(pick, '.eu-dr-count').value) || 1,
+                ducats: !!this.pick(pick, '.eu-dr-ducats').checked };
+        });
+        send('royalMarriage', marry, () => ({ realm: this.pick(marry, '.eu-dr-realm').value }));
+        send('alliance', ally, () => ({ realm: this.pick(ally, '.eu-dr-realm').value }));
+        send('declareWar', war, () => ({ realm: this.pick(war, '.eu-dr-realm').value,
+            casus: !!this.pick(war, '.eu-dr-casus').checked }));
+        for (const btn of this.all(wrap, '[data-peace]')) {
+            btn.addEventListener('click', () => this.cmd('peace', { realm: btn.dataset.peace, white: true }));
+        }
+        for (const btn of this.all(wrap, '[data-terms]')) {
+            btn.addEventListener('click', () => this.cmd('peace', { realm: btn.dataset.terms }));
+        }
+        for (const btn of this.all(wrap, '[data-surrender]')) {
+            btn.addEventListener('click', () => this.cmd('surrender', { realm: btn.dataset.surrender }));
+        }
+        this.body.appendChild(wrap);
+    },
+
     // --- tab: the hand of Action Cards ------------------------------------
     /**
      * The hand: the non-secret half of a card (title, deck, price, the printed
@@ -821,6 +932,12 @@ const EUApp = {
             case 'move': return 'идёт из ' + d.from + ' в ' + d.to + (d.battle ? ' — бой!' : '');
             case 'fight': return 'бросает кубики в ' + d.where + ': ' + d.atk + ' против ' + d.def;
             case 'retreat': return 'отступает из ' + d.where + (d.to ? ' в ' + d.to : '');
+            case 'influence': return 'вкладывает влияние в ' + d.area + (d.ducats ? ' за дукаты' : '');
+            case 'marriage': return 'заключает брак с ' + d.realm;
+            case 'alliance': return 'заключает союз с ' + d.realm;
+            case 'war': return 'объявляет войну ' + d.realm + (d.stability ? ' (−' + d.stability + ' стаб.)' : '');
+            case 'surrender': return 'сдаётся ' + d.realm;
+            case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '');
             case 'battleEnd': return d.winner == null ? 'бой в ' + d.where + ' закончился вничью'
                 : 'победа в ' + d.where + ': ' + d.winner;
             default: return line.kind;

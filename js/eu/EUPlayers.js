@@ -54,6 +54,10 @@ const EUPlayers = {
             // are known, so the starting Armies are already taken out of it.
             manpowerAvailable: 0,
             manpowerExhausted: 0,
+            // Diplomacy of the Realm (rules 11.2-11.3): marriages and alliances
+            // are tokens on the other Realm's Capital, so they live on the mat.
+            marriages: [],
+            alliances: [],
             // Army mats in play: `[{ id, where, units: [{ type, count }] }]`. The
             // printed setup card already places Armies in Areas (`units[].where`),
             // so the mats of the table start from those and not from an empty list.
