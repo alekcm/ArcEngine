@@ -1325,3 +1325,9 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Статус: **ВЫПОЛНЕНО** (2026-12-02).
 
 Пункты 2/3/5 `REPORT-F2.md` §2 переведены в закрытые: приложение Bot Realm Targeting Charts (Scenarios I физ. 10–13; Scenarios II физ. 9–13) полностью сверено как идентичные перепечатки записей `boards/bot-targeting-*.md` и `realm-player-aid-eastern-europe.md` (партии 9.150–9.154, `scenarios/scenarios-i-appendix-charts.md`); уникальные элементы перенесены. Итоговая строка §1: оговорки сокращены до 4 (TXT-точность, DD вне обзоров, Kalmar-дубль, Guria). **Открытыми пробелами остаются только два кластера без источников в репозитории: (а) 10 Diplomatic Idea-карт Deluxe; (б) полные колоды DD за пределами трёх обзор-PDF.**
+
+### Партия 9.207 — Уточнение: Diplomatic Action-колода перенесена; пробел относится только к Idea-картам дипломатического типа
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+По запросу пользователя проверено отличие двух «дипломатических» колод: файл `…_Diplomatic_Deck-front-2023b.png` = Diplomatic **Action** deck (36 позиций: Counterespionage ×5, Naval Traditions ×4, New Alliance ×5, Royal Marriage ×5, Spy Network ×5, Study Technology ×5, Subjugate ×6 с персонажами) — перенесён полностью (`cards/actions-diplomatic-rows01-02.md`, `rows03-04.md`); Military **Action** deck (`Military_Deck-front-2023.png`) также перенесён. Пробел «10 Diplomatic Idea» относится исключительно к **Idea**-картам дипломатического типа Monarch Power (Research, правило 8): их лист отсутствует во всех 30 карточных источниках репозитория; по заявлению пользователя иных карт не существует — пробел признан постоянным и задокументирован (`REPORT-F2.md` §2 п.1, `INVENTORY.md` §1 с уточнением партии 9.207).
