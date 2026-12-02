@@ -1233,3 +1233,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E7d-1 (5): буквы A/B/C/D/F/G-привязки; crown-семантика; «Kazakhistan» vs «Kazakhstan»; WE↔DC «To …» кроп; Java-щит (aid grep → E7d-2).
 
 **Следующий диапазон:** E7d-2 (остаток T6/T8, T13 `Делюкс 1618.jpg`, T14–T16), затем README/INVENTORY/sources.json + правки E1/E2, затем F1/F2.
+
+### Партия 9.196 — Шаг E7d-2: T13 (Делюкс 1618 обзор), T6-остаток (буквы H/I/C/D/E + crown, WE↔DC), T14 (CJK-щиты = Ming), T15 (копирайт verbatim), README/INVENTORY обновлены
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7d-2-1618-deluxe-cjk-copyright.md`. **T13:** `Делюкс 1618.jpg` = полная скан-сторона 1618 (6803×4104 = идентично композиту 1444 → affine-модель E6a применима): «1618 SETUP», **Colonist Pool**-бокс, Prestige 30/60 (те же лавровые клетки, верние тёмно-вишнёвые), белые пунктирные линии на Main Map, 1618-раскраска (France синий, Spain жёлто-зелёный, Austria серо-белый, P-L лиловый, Russia белый, Ottomans зелёный), 4 DC-инсета + N&CA-врезка. **T6-остаток:** буквы гаттера DC **«H» (PACIFIC), «I» (AMERICA), «C» (AFRICA-верх), «D» (AFRICA-низ/Arabia), «E» (FAR EAST-верх)** + **crown-эмблемы под H/I**; WE↔DC «To Southern Morocco/To North Sahara» (Timbuktu); **Timbuktu/Songhai подчёркнуты**, Mali = жёлто-зелёный квадрат = Gold Province (PS); DC-кружки с «+»-подтип; **A/B/F/G не найдены в этом кропе** (остаточный флаг). **T14:** CJK-щиты Xi'an/Chengdu/Canton = **›Ming** (aid `Ming | Beijing | 10D`); Chengdu/Canton = vassal-провинции; Ava=Burma, Malacca, Ayutthaya=Siam, Pasai=Aceh, Jenne*=Songhai (aid DC). **T15 закрыт:** «Europa Universalis: The Price of Power™ © 2021 Paradox Interactive AB (publ)» verbatim (™ подтверждён). **README/INVENTORY обновлены** (поле перенесено полностью; соответствие `Карта мира`/`База 1444`/`Делюкс 1618` установлено).
+
+Флаги E7d-2 (6): A/B/F/G-буквы; «+»-подтип DC-кружков; 1618-раскраска по зонам; Sea Zones-кромки 1618; affine-проверка 1618↔1444; Yanya/Bangazi 3× (остаток T8).
+
+**Следующий диапазон:** F1 (итоговая сверка: свод флагов E0–E7, закрытие остатков) + F2 (отчёт), затем партия-закрытие шага E.

@@ -14,6 +14,7 @@
 - `rules/` — транскрипция основной книги, включая справочные страницы.
 - `cards/` — отдельные транскрипции карт.
 - `boards/status-and-player-mats.md` — подписи и шкалы планшета статуса и изображений планшетов игрока и бота.
+- `boards/e0-board-identification.md` … `boards/e7d-2-1618-deluxe-cjk-copyright.md` — транскрипции игрового поля (сторона 1444: WE/EE/ME/AFRICA/DC/N&CA; сторона 1618: обзор Deluxe-скана) и верификации E7 (подчёркивания/картуши, атрибуции Areas, player aid, столицы, вассалы/колонии, Trade Nodes, соединения, HRE-пунктир, копирайт). Свод поля и backlog — `boards/e7-summary-and-verification-backlog.md`.
 - `BATCHES.md` — очередь и журнал партий; диапазон и результат записывать в журнал.
 - `PLAN-2026-12-01.md` — прежний обзор охвата и поэтапный план; очередь заменена `PLAN-2026-12-02.md`, промежуточные записи сохранены как история.
 - `PLAN-2026-12-02.md` — **актуальный план**: аудит перенесённого/оставшегося и шаги A–F до 100% покрытия (Scenarios I–IV, карты, итоговая сверка).
@@ -69,7 +70,7 @@ Military Deck 2023: `cards/actions-military-rows01-02.md` и `cards/actions-mili
 
 События Age IV: `cards/events-age-4-row01.md`, `cards/events-age-4-row02.md`, `cards/events-age-4-row03.md`, `cards/events-age-4-row04.md`, `cards/events-age-4-row05.md` — все 50 позиций листа.
 
-Планшеты: `boards/status-and-player-mats.md` — Status Mat и видимые части Player Mat и Bot Mat; карта и прочие планшеты требуют отдельного переноса.
+Планшеты: `boards/status-and-player-mats.md` — Status Mat и видимые части Player Mat и Bot Mat. Игровое поле перенесено полностью (шаг E, партии 9.173–9.196): сторона 1444 — `boards/e0-board-identification.md`, `e1a…e1f` (Western Europe), `e2-ee-1444.md` (Eastern Europe + N&CA-врезка), `e3-distant-continents.md` (DC-колонка), `e4-me-1444.md` (Middle East/Africa); сторона 1618 — обзор Deluxe-скана `boards/e7d-2-1618-deluxe-cjk-copyright.md` (полный перенос 1618-зонов не выполнялся); верификации — `e5…e7d-2` (дубль-композит, маски сценарных изображений, подчёркивания/картуши, player aid, столицы, вассалы/колонии, Trade Nodes, соединения, HRE-пунктир, копирайт).
 
 Solo & Bot Rules: `rules/solo-bot-01-03-setup-sequence-choices.md`, `rules/solo-bot-04-06-limitations-warfare-targeting.md`, `rules/solo-bot-07-09-turn-defend-siege-colonize-event.md`, `rules/solo-bot-10-13-military-diplomacy-naval-explore.md` и `rules/solo-bot-14-16-actions-peace-battles.md` — все 16 страниц книги. Колода: `cards/bot-deck.md` — все 24 карты. Таблицы целей: `boards/bot-targeting-novgorod-lithuania-bohemia.md` — Novgorod, Lithuania, Bohemia; `boards/bot-targeting-hungary-burgundy-brandenburg.md` — Hungary, Burgundy, Brandenburg/Prussia; `boards/bot-targeting-denmark-sweden-kalmar.md` — Denmark, Sweden, Kalmar; `boards/bot-targeting-aragon-portugal-castile.md` — Aragon, Portugal, Castile/Spain; `boards/bot-targeting-mamluk-venice-ottoman.md` — Mamluk, Venice, Ottoman; `boards/bot-targeting-netherlands-poland-muscovy.md` — Netherlands, Poland, Muscovy/Russia; `boards/bot-targeting-austria-england-france.md` — Austria, England, France. Все 21 комплекта имеющихся отдельных таблиц перенесены.
 
