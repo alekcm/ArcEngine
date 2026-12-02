@@ -752,3 +752,16 @@
 Итог: все 8 схем (строки удаления, Setup Cards, setup notes) полностью идентичны существующим записям; уникальных элементов нет, отличий нет. Индекс приложения: строки физ. 11–12 (ошибочный состав «VeniceBot» / «Lithuania, Novgorod, Bohemia») заменены на четыре проверенные строки со статусами «сверено (9.153)»; заключительный абзац обновлён (шаг B: B1+B2 закрыты, остался B3).
 
 **Следующая партия:** B3 — Scenarios II физ. 13 (печатная 24): перепечатка Realm Player Aid, сверка с `boards/realm-player-aid-*.md`.
+
+### Партия 9.154 — Шаг B3: Scenarios II физ. 13 (печатная 24) — Realm Player Aid + Suggested Mission Decks
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02). Шаг B закрыт полностью.
+
+Физ. 13 — одиночная страница (не разворот), «Realms on the Eastern Europe Map», отрендерена при 300 DPI. Метод: извлечение текстовых слоёв обоих PDF (у Scenarios II стр. 13 и у Player Aid стр. 2 текст есть) + построчный diff блоков держав + сопоставление подчёркиваний из векторной графики (get_drawings → 60 горизонтальных линий → слова).
+
+Результаты:
+1. **Перепечатка идентична.** Все 54 державы (38 Eastern Europe + 16 Middle East) совпадают построчно с Player Aid стр. 2 (`/tmp` diff: единственные отличия — лигатурные артефакты «1444X: 2D»/«1444Z: 1D» → «1444 X/Z: …» у Serbia/Albania и «Ot omans» → «Ottomans»). Запись `boards/realm-player-aid-eastern-europe.md` покрывает все 54 державы + легенду токенов/аббревиатур (51 строка), которая на странице книги опущена. Повторный перенос не требовался; запись не менялась.
+2. **Уникальный контент перенесён:** раздел «Suggested Mission Decks» — 12-миссионные колоды для 21 державы (Featured: Portugal, Netherlands, Papal States, Brandenburg, Venice, Mamluks; Unfeatured: Aragon, Burgundy, Great Horde, Hungary, Lithuania, Morocco, Novgorod, Norway, Qara Qoyunlu, Teutonic Order, Tunis) + 3 колоды-группы (Italian Realm; Inland German Realm «* pick 2F for ›Bohemia»; Coastal German Realm «* For Realms wanting to leave the HRE») + примечание «›Byzantium and ›Ulm are mainly intended for solo play with scenario-specific Missions». Стартовые миссии подчёркнуты (3 на колоду: у Featured 1 Native + 2 Generic, у остальных 3 Generic) — подчёркивания извлечены программно из векторных линий и переданы как `<u>…</u>`. Новый файл: `scenarios/scenarios-ii-mission-decks.md`; в нём зафиксировано отличие от 10-миссионных колод Scenarios I (стр. 4), которые сохранены отдельно без слияния.
+3. Индекс приложения: строка физ. 13 обновлена до «сверено (9.154)»; заключительный абзац — шаг B выполнен полностью.
+
+**Следующая партия:** C — Книга сценариев 3 (Optional Rules стр. 8–15; S3-01…S3-08 против `Допчик/Книга сценариев 3.txt` — черновик без PDF-оригинала, фиксировать оба варианта).
