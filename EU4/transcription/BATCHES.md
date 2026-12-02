@@ -1159,3 +1159,19 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E6e (5): раскраска 1618 S2-04 vs Делюкс 1618; Areas-перечень тени S2-05; граница Anatolia-тени S2-04; Protestant League purple-щиты; UI-хром.
 
 **Следующая партия:** E6f — S3-02 «The Italian Job» (787×775 встроенная карта; подзадача классификации Areas).
+
+### Партия 9.189 — Шаг E6f: S3-02 «The Italian Job» — ОКОНЧАТЕЛЬНАЯ классификация Areas встроенной карты (подзадача «S3-02 scenario mask»)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e6f-scenario-s3-02-italian-job.md`. Метод: попиксельная тень (sat<0.18&blue) не откалибрована (frac 0.080) → отброшен; классификация визуально по 2×-рендеру S3-02.PNG (787×775) с географией E1a–E1f.
+
+**В ИГРЕ:** Британия целиком (Scotland olive/Ireland green/England red); Пиренеи целиком (Portugal/Castile/Aragon/Murcia/Andalusia, Granada?); Aquitaine/Languedoc/Provence/Burgundy + pink-magenta-регион северной Италии (Lombardy-позиция?); Central Italy (оранж. пунктир)/Venetia (белый пунктир)/Naples/Sicily/Sardenya; побережье Африки (Morocco×2/Tunisia/Algeria?); Trade Nodes Genoa/Adriatic/English Channel/North Sea/Bordeaux/Sevilla/Lübeck/Maghreb + DC-инсеты.
+
+**В ТЕНИ:** Скандинавия/Дания?/Балтика?/Poland/Prussia/Russia/Austria/Альпы/Swiss/север HRE (Lower Saxony/Westphalia/Saxony — закрыто как shadow)/Bavaria & Swabia/парижский бассейн/Brittany & Normandy/Lorraine?/Alsace?/Baleares?.
+
+**Итоги спорных:** Lombarda = В ИГРЕ (пигмент + NOT-HRE/Influence); Croatia & Bosnia/Dalmatia = shadow по образу но Venice Influence включает → конфликт образ↔механика (флаг); Дания = shadow по образу (черновик склонялся к in-play → флаг); север HRE = shadow (черновик «не уверенно» закрыт).
+
+Флаги E6f (6): калибровка тени; affine (4.3 vs 4.8); ярлык pink-magenta-региона (Lombardy vs Toscana, 3×/PDF xref 188); конфликты Dalmatia/Дания; Baleares 3×; переэкстракция файла (787×775 vs xref 1076×1057).
+
+**Следующая партия:** E6g — S3-03/S3-06/S3-08; затем E7.
