@@ -21,7 +21,7 @@
 ## 3. Обновление остаточных флагов (свод E0–E7e)
 
 **Закрыто в E7e-1…E7e-3:** семантика букв/crown (правила 02-map-board); Territory vs Trade Node (коррекция E7d-1); якоря (blue = island, light-gray = Inactive DC-only, белый = обычный); HRE-пунктир + yellow/red стороны + Elector-eagles (правила); Yanya/Selanik/Athína/Albania/Kastamonu/Trebizond/Karaman/Adana/Cyprus написания+подчёркивания; Sarai ∈ ASTRAKHAN; Bangazi = обычный порт; affine 1618↔1444; Sea Zones 1618-споты; Alexandria/Seville/Genoa Trade Nodes подтверждены.
-**Остаточные minor (не блокируют):** (1) полная таблица пар буква↔Sea Zone + позиция буквы G (модель «два конца на каждой букве» подтверждена: ◄C + C-кромка Africa = концы одного соединения); (2) число в круге Territory; (3) green/orange-бейджи уголков DC-инсетов; (4) yellow/red-стороны HRE-пунктира на кропах (правила есть, бортовая проверка не выполнялась); (5) Guria без строки в aid; (6) Imereti-координаты vs Area Circassia; (7) Area Adana ярлык; (8) Morea realm/vassal; (9) полный перенос 1618 по зонам (решение: переиспользовать геометрию 1444).
+**Остаточные minor — статус E7f-1 (партия 9.203):** (1)–(4) закрыты: таблица букв A–I и позиция G — в `scenarios/scenarios-i-maps-distant-continents.md` §«Буквенные метки» (residual-флаги E7d-1/E7e-1 отозваны); число в круге Territory = номер грани Discover/Explore (rules 05:70–79); бейджи уголков = номера рамок мини-карт 1–4 (blue AMERICA / green AFRICA / orange INDIA & ARABIA / red FAR EAST); стороны HRE = red west вне / yellow east внутри (кроп 4× Brugge/Gent) + Dutch Core mini-щиты + Elector-eagles Köln/Kleve. Открыты: (5) Guria; (6) Imereti; (7) Adana; (8) Morea; (9) полный перенос 1618 по зонам (решение: переиспользовать геометрию 1444).
 
 ## 4. Следующий диапазон
 

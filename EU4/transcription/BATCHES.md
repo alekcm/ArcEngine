@@ -1295,3 +1295,11 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Создан `EU4/transcription/REPORT-F2.md`: сводная таблица 82 записей реестра (9 PDF / 3 TXT / 43 PNG / 27 JPG) → статус → где перенесено; полностью 7 групп/46 записей; оговорки — Scenarios II стр. 9–13, Scenarios I стр. 10–12, book 3/4 TXT (построчная точность), DD за пределами обзоров, 1618 по-зонально (решение E7e-3), Kalmar-дубль; явный пробел источников — **Diplomatic Idea 10 карт** (проверены все источники, F1); minor-флаги E7e (9) со ссылками. README + INVENTORY + `sources.json.coverage_note` дополлены ссылками на отчёт.
 
 **Шаг F закрыт (F1 9.201 + F2 9.202).** Остаточные работы — только по запросу пользователя: «E7f-minor» (9 пунктов), по-зональный перенос 1618, Scenarios I/II хвосты (Targeting Charts, приложение стр. 10–12).
+
+### Партия 9.203 — Шаг E7f-1: minor-флаги (1)–(4) закрыты (буквы A–I по DC-транскрипту; число Territory = грань Discover; бейджи = номера рамок 1–4; стороны HRE red/west-yellow/east + Dutch Core + Elector-eagles)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7f-1-minor-flags-closed.md`; обновлены `boards/f1-final-verification-report.md` §2 и `boards/e7e-3-affine-1618-sea-zones.md` §3 (статусы (1)–(4) закрыты, residual-флаги букв E7d-1/E7e-1 отозваны). **Ключевое:** полная таблица букв A–I уже существовала в `scenarios-i-maps-distant-continents.md` (§«Буквенные метки»: A=WE Scotland↔AMERICA NW Atlantic; B=EASTERN ATLANTIC↔AMERICA ×2; C=CENTRAL ATLANTIC↔AMERICA Guyana↔AFRICA SE Atlantic; D=EAST AFRICAN COAST↔INDIA Indian Ocean; E=INDIA↔FAR EAST Aceh; F=SEA OF JAPAN↔N&CA Okhotsk; G/H/I=AMERICA↔FAR EAST + crown Monarch Power); «дубли» B/C/H = отдельные метки по разные стороны линии; число в круге Territory = **номер грани броска Discover/Explore** (rules 05:70–79); бейджи уголков = **номера рамок мини-карт 1–4** (blue AMERICA / green AFRICA / orange INDIA & ARABIA / red FAR EAST); кроп 4× Brugge/Gent: HRE-граница = красно-жёлтые штрихи, red=west/вне, yellow=east/внутри; **Dutch Core mini-щиты (сольенто) за основными щитами** подтверждены; **Elector-eagles Köln/Kleve** ✓.
+
+**Следующий диапазон:** E7f-2 (Guria/Imereti/Adana/Morea), E7f-3 (1618-раскраска по зонам).

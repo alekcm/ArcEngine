@@ -28,7 +28,7 @@
 6. ~~1618 Sea Zones~~ → споты подтверждены (GULF OF LION†, Genoa/Alexandria/Seville-ноды, TRØNDELAGA/VESTLANDA); полный перенос по зонам 1618 — отдельная партия (решение зафиксировано).
 7. ~~Affine 1618↔1444~~ → **закрыта**: 4 парных композита попиксельно идентичны по геометрии; различия = только токены состояния (Crimea-вассал Ottoman-мини 1618, Caffa без «(›Genoa)», Tyumen/West Siberia = Muscovy-щиты) (E7e-3).
 8. AEGEAN ARCHIPELAGO = Sea Zone ✓ (E4) — справочно.
-**Новые minor-флаги E7e-2/3:** Guria без строки в aid; Imereti-координаты vs Area Circassia; Area Adana ярлык; Morea realm/vassal; число в круге Territory; green/orange-бейджи DC-инсетов; yellow/red-стороны HRE на борту.
+**Новые minor-флаги E7e-2/3 — статус E7f-1 (партия 9.203):** Guria без строки в aid; Imereti-координаты vs Area Circassia; Area Adana ярлык; Morea realm/vassal — открыты (E7f-2). ~~число в круге Territory~~ → закрыто: номер грани Discover/Explore (rules 05:70–79). ~~green/orange-бейджи DC-инсетов~~ → закрыто: номера рамок мини-карт 1–4 (DC-транскрипт). ~~yellow/red-стороны HRE~~ → закрыто: red=вне (west), yellow=внутри (east), кроп 4× Brugge/Gent + Dutch Core mini-щиты + Elector-eagles Köln/Kleve. ~~таблица букв A–I + буква G~~ → закрыта существующим DC-транскриптом (§«Буквенные метки»); residual-флаги E7d-1/E7e-1 отозваны (E7f-1).
 
 ## 3. F2-отчёт: состояние переноса поля
 
