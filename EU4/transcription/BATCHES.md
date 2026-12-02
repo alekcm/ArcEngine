@@ -863,3 +863,13 @@
 Карта сценария: xref 283 (1075×671) — Western+Eastern 1444; промежуточная классификация (в игре: Британия, Скандинавия, Прибалтика/Польша, Московия, Крым, Anatolia, Франция, Пиренеи, ГСР/Италия; в тени: Сибирь, Сев. Африка, Аравия, тундра); финальная маска — шаг E («S3-06 scenario mask»).
 
 **Следующая партия:** C6a — S3-07 «Turmoil in Western Europe» (физ. 15–16 / печ. 14–15; TXT 667–735).
+
+### Партия 9.164 — Шаг C6a: S3-07 «Turmoil in Western Europe» (физ. 15–16 / печ. 14–15)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Полный перенос в `scenarios/scenarios-iii-s3-07.md`: Key Information (1444–1618, Age I–II; 6 игроков; ›Portugal, ›France, ›Castile, ›England, ›Burgundy, ›Aragon; 8 Раундов); Introduction (2 абзаца, «для опытных игроков»); Historical Background (4 абзаца, отсылка к S1-01); Setup (Western Europe + Distant Continents 1444, без карты-изображения; Trade deck: † и * откладываются; Missions: 2 из зелёных + кастомные колоды Portugal (Native 1F,2B,2D,3B / Gen 1B,1C,2F,2G,3A,3G,4B), Burgundy (Gen 1A,1C,1F,2A,2C,2H,3A,3H,4A,4N,5A), Aragon (Gen 1A,1D,1F,2A,2D,2F,2H,3D,3J,3M,4O); ›Austria Emperor +3 [IA]; Curia 6 слотов Castile#1…Burgundy#6; DNPR ›Austria blue — æ на всех провинциях); Scenario Rules — No «+1 Event» (6 Events, все играются); Extra Action Cards (Aragon/Burgundy draw 4, по 2 [D] за карту); Peace Resolution and Capitals (капитал-куб, §13 p. 35, ограничение на удержание чужого капитала); правила 14/15 — ссылки на C2; Iberian Wedding/Portuguese Crown (102-1/202-2 option A accept/decline, decline → B); Victory (most [Prestige] конец Age II); Player Realm Setups — 6 держав полные (Portugal 5 t; France 12 t; Castile 9 t; England 14 t; Burgundy 6 t + 6 v; Aragon 8 t + 3 v; Ruler IDs ADM-01-1/MIL-06-1); Event Decks (Age I/II × 2 halves, порядок 152B,153B,158B,156B как напечатано). Кредит: «Written by Aaron Isley» (верх физ. 15; в TXT отсутствует).
+
+Верификация (кропы 600 DPI + рендер таблицы 200 DPI): «marked with with a † or *» — печатно [sic]; «starts as a DNPRs» — печатно [sic]; **зачёркивания в Influence-колонке**: ›Castile «PORTUGAL (1)», ›England «SEINE (1)» и «PORTUGAL (2)» — перечёркнуты ЦЕЛЫЕ записи (кропы ячеек); TXT сохраняет значения без пометки. **Потери TXT**: «Galicia» (Castile) и «Shrewsbury» (England) отсутствуют в TXT, но печатаются начисто в PDF — включены по PDF. «Gen:» = «Generic:» (TXT).
+
+**Следующая партия:** C6b — S3-08 «The 30 Years' War» (физ. 17–18 / печ. 16–17; TXT 736–815) — последний сценарий книги.
