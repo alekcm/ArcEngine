@@ -893,3 +893,13 @@
 Создан каталог `EU4/transcription/dd/` + `dd-index.md`: полная карта разделов (строки 1–1130), сводная таблица 10 сценариев S4-01…S4-10, проверка целостности (25 табличных групп; Event Decks у всех сценариев; Victory у всех), реестр из 9 аномалий. Ключевые находки: (1) файл **обрывается на заголовке** «Optional Rules from the Scenarios III Booklet» (строка 1130, без содержимого); (2) в файле есть **S4-10 «Der Hochmeister»** (solo, Teutonic Order, 977–1063), которого не было в плане D6 — добавлен в объём; (3) Targeting Charts ботов pp. 24–27 — неустранимый пробел (нет PDF); (4) «Age IV*» и bold/fade — пометки в источнике, переносить как есть. Источник: единственный TXT без PDF-оригинала → критерий верификации кропами неприменим, фиксируются только внутренние несогласованности.
 
 **Следующий шаг:** D2 — новые правила DD (строки 4–109: Mercenary Leaders, Religious Families, Government Forms, Switching Realms, New Tokens, Missions, Suggested Mission Decks, Components) → `dd/dd-new-rules.md`.
+
+### Партия 9.167 — Шаг D2: новые правила DD (строки 1–109) → `dd/dd-new-rules.md`
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Перенесены: New Rules (вводная пометка); Mercenary Leaders (Note 1/2; Appointing A/B; discard); Anatomy of an Event Card (плоский список выносок — привязка к схеме утрачена, пометка); Religion (Religious Families: Christian (Z) / Muslim (Y) / Revolutionary — own family; «Muslim» на поле и main rules p. 38 = только Sunni, иначе все Muslim; Sunni Ability → main rules p. 38; Shia Ability — 1×/Round, Phase 4 start, 1[D] → Small Town → Large Town на India & Arabia); Government Forms (Republic/Theocracy/Steppe Horde; без стоимости MP/Prestige; не Ideas; не через Research; Tag chit; только один); Switching Realms; New Tokens (Sunni/Shia; Capital Province token — под Town, всегда Core; Elector Area token «%»; DNPR третья форма — 3 на цвет); Missions (нумерация 2B(2); 12 Generic с флагом Италии/ГСР; белый/зелёный фон ID = все вхождения, красный = только точный; одно вхождение на колоду; Realm-specific приоритет); Suggested Mission Decks — таблица 19 держав (дословно); Components (борды, колоды, токены — дословно).
+
+Примечание: в правиле «red background → только точный ID» пример в источнике противоречит формулировке («2A would refer only to 2A(2)») — зафиксировано, как напечатано (PDF нет).
+
+**Следующий шаг:** D3 — S4-01 (110–196), S4-02 (197–275) + S1/S2-варианты (276–309) → `dd-s4-01.md`, `dd-s4-02.md`, `dd-variants.md`.
