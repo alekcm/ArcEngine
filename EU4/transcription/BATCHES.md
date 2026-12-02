@@ -1271,3 +1271,11 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Остаточные minor-флаги E7e-2 (4): Guria подчёркнута без строки в aid; Imereti-координаты vs Area Circassia; Area Adana ярлык; Morea realm/vassal.
 
 **Следующий диапазон:** E7e-3 (affine-пары 1618↔1444 + Sea Zones 1618), затем обновление f1-отчёта §2 и закрытие E7e.
+
+### Партия 9.200 — Шаг E7e-3: affine-сверка 1618↔1444 ЗАКРЫТА (4 парных композита идентичны), Sea Zones-споты 1618, обновление f1-отчёта §2
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7e-3-affine-1618-sea-zones.md`; обновлён `boards/f1-final-verification-report.md` §2 (флаги 1–7 закрыты E7e-1…E7e-3; новые minor: Guria/Imereti/Adana/Morea/Territory-число/бейджи/HRE-стороны). **Affine:** Ladoga/Karelia, Crimea/Caffa («Yedi Shkul»), N&CA (Territories-линии), WE/Central Atlantic (Seville-нод) — геометрия попиксельно идентична; различия = токены состояния (1618: Crimea = Ottoman-вассал красный мини-щит; Caffa = Ottoman-щит без «(›Genoa)»; Tyumen + West Siberia = Muscovy gold-щиты). **Sea Zones 1618-споты:** TRØNDELAGA/VESTLANDA + Trondheim (Denmark-Norway gold-рамка), GULF OF LION† + Genoa-нод + Barcelona + blue anchor Baleares. **Вывод:** 1618-перенос может переиспользовать геометрию 1444 (решение зафиксировано).
+
+**Следующий диапазон:** план-шаг **F1** (INVENTORY открытые вопросы: 10 Idea Deluxe-перечня; 1618-стартовые условия incl. dd-setup 032-033-035; версии поля/планшетов; статус `Книга правил.txt`), затем **F2** (итоговый отчёт покрытия 82 файла + README/INVENTORY/sources-заметки).

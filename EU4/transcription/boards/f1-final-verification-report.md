@@ -19,15 +19,16 @@
 
 **Закрыты в E7a–E7d-2 (партии 9.191–9.196):** T1 (пакет подчёркиваний — все ключевые столицы/картуши верифицированы кропами; остаток: Riga-рамка 3×, Yanya-написание, Bangazi 3×), T2 (атрибуции: Neva/Ladoga/Olonets = KARELIA ✓ E7b2; Lwów/Podole = gold-рамка Poland ✓ E7c; Vladimir/Murom = CENTRAL RUSSIA ✓ E7c westEE; Sarai — остаточный), T3 (player aid: EE/ME/DC/N&CA-таблицы полны; E2-флаг 3 снят), T4 (Caffa «(›Genoa)» = колония), T5 (Macedonia & Thrace = Area столиц Edirne/Constantinople), T6 (буквы A/B/C/H/I + crown; Trade Nodes типология; «To …» соединения), T7 (HRE-пунктир EE), T8 (Arkhangelsk ✓, Bangazi ✓, «Kazakhistan» DC-находка; остаток Yanya), T9 (N&CA подчёркивания + green-флага нет), T10 (vassal-mini: Muscovy/Poland/Ottomans/Qara Qoyunlu/Oirat; текстовые сюзерены aid), T12b (DC-порты/gold/circle=Trade Node ✓), T13 (1618 Deluxe = полная скан-сторона; Colonist Pool; Prestige 30/60), T14 (щит Ming с CJK-знаком — цитата в S2-04/e7d-2; Manchu/Furdan CJK-щиты; семантика масок — E6-свод), T15 (копирайт verbatim ™).
 
-**Остаточные флаги (не блокируют перенос; → F2-отчёт / будущие партии):**
-1. Буквы D/F/G/E (внутренний набор) — полная привязка к зонам (частично: D=AFRICA-низ, E=FAR EAST-верх);
-2. Семантика crown-эмблемы и дубль буквы C (02 Oddities — внешний источник, вне `EU4/`);
-3. Yanya-написание, Bangazi/Ramazan/Candar/Trebizond 3×-кропы;
-4. Sarai-атрибуция (ASTRAKHAN vs SARATOV);
-5. Синий vs белый якорь (типы портов);
-6. 1618-раскраска по зонам + Sea Zones-кромки (полный перенос 1618-зон не выполнялся — только обзор);
-7. Affine-проверка 1618↔1444 попиксельно;
-8. AEGEAN ARCHIPELAGO = Sea Zone ✓ (E4 закрыл) — справочно.
+**Остаточные флаги — статус после E7e (партии 9.198–9.200):**
+1. ~~Буквы D/F/G/E~~ → семантика закрыта правилами `rules/02-map-board.md` (Map Oddities: G/H/I = America↔Far East + Monarch Power; crown-эмблема = MP-маркер); остаётся minor: полная таблица пар буква↔Sea Zone + позиция G (E7e-1).
+2. ~~Семантика crown~~ → закрыто правилами (crown = MP-плата G/H/I); «дубль C» снят: ◄C на WE-кромке + C-кромка Africa-инсета = **два конца одного соединения** (E7e-1).
+3. ~~Yanya/Bangazi/Ramazan/Candar/Trebizond~~ → закрыто E7e-2 (Yanya/Selanik/Athína/Albania/Kastamonu/Trebizond/Karaman/Adana/Cyprus; Bangazi = обычный порт, коррекция).
+4. ~~Sarai~~ → **ASTRAKHAN** (E7e-2).
+5. ~~Якоря~~ → закрыто: синий = Island Province port, светло-серый = Inactive (только DC), белый = обычный (правила 02:41/13:102 + бортовые кропы E7e-2).
+6. ~~1618 Sea Zones~~ → споты подтверждены (GULF OF LION†, Genoa/Alexandria/Seville-ноды, TRØNDELAGA/VESTLANDA); полный перенос по зонам 1618 — отдельная партия (решение зафиксировано).
+7. ~~Affine 1618↔1444~~ → **закрыта**: 4 парных композита попиксельно идентичны по геометрии; различия = только токены состояния (Crimea-вассал Ottoman-мини 1618, Caffa без «(›Genoa)», Tyumen/West Siberia = Muscovy-щиты) (E7e-3).
+8. AEGEAN ARCHIPELAGO = Sea Zone ✓ (E4) — справочно.
+**Новые minor-флаги E7e-2/3:** Guria без строки в aid; Imereti-координаты vs Area Circassia; Area Adana ярлык; Morea realm/vassal; число в круге Territory; green/orange-бейджи DC-инсетов; yellow/red-стороны HRE на борту.
 
 ## 3. F2-отчёт: состояние переноса поля
 
