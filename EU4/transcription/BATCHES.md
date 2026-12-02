@@ -1123,3 +1123,15 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E6b (5): Karelia/Pomorye в тени; пиксельная граница digital-тени; UI-виджеты не переносить; **протокол E6c+**: все `Карты/*.PNG = digital-скриншоты** (разные разрешения) → обзор + зонирование тени + UI-хром, численные ratio-маски против композита неприменимы напрямую; S1-02.jpg = скан-композит (тип образа фиксировать в каждом файле E6).
 
 **Следующая партия:** E6c — S2-02 (4P/6P) «The Enemy at the Gates» + DK SE/mamluk.
+
+### Партия 9.186 — Шаг E6c: S2-02 «The Enemy at the Gates» (4P/6P) — маска запада + North Sea (4P)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e6c-scenario-s2-02-enemy-at-the-gates.md`. Digital-скриншоты 4P (1577×947) / 6P (1673×1011). Текст: база 4P (Ottomans/Austria/Poland/Muscovy); «Some Areas off-limits, as shown» (без перечня); Extra NPR +1 m на Piemonte/Genève/Sardenya/Tunis; 3P-вариант (−Poland); 5P (+DK|SE|Mamluks; «North Sea Sea Zone and North Sea N in play» ⇒ в базе North Sea off); 6P (+DK+Mamluks; «all Sea Zones… in play»).
+
+Маска (визуально, оба образа): суша = **Британия + Франция + Иберия + Магриб**; Германия/Италия/Восток/N&CA/DC светлые; море: **4P — North Sea затемнена**, 6P — все зоны светлые ✓ тексты; граница тени: между Denmark и Britain по North Sea, далее вертикально по вост. Франции; 1:1-кроп (760–1010×30–940) целиком unshaded ⇒ граница западнее x≈800 PNG.
+
+Флаги E6c (6): DK SE/mamluk тени не проверены; попиксельная граница/Areas-перечень off-limits; Магриб = «North Africa»?; North Sea N в базе; UI-хром 6P; отображение координат якорей (±100 board px).
+
+**Следующая партия:** E6d — S2-03 (5P/6P).
