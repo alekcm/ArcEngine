@@ -4529,6 +4529,77 @@
       ],
       "occupied_count": 12,
       "method": "Автоматически по яркости центральной области ячейки; требуется визуальная проверка каждой ячейки и ID. Позиции изображений, не подтверждённые физические экземпляры."
+    },
+    {
+      "path": "EU4/F0766239AB7D4FAEA7365C50DD315F1F8CEAEDEF_Ideas-Diplo-2023.png",
+      "grid": {
+        "columns": 10,
+        "rows": 7,
+        "origin": "top-left",
+        "index_base": 1
+      },
+      "occupied_cells": [
+        {
+          "row": 1,
+          "column": 1,
+          "provisional_id": "r01c01",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 2,
+          "provisional_id": "r01c02",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 3,
+          "provisional_id": "r01c03",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 4,
+          "provisional_id": "r01c04",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 5,
+          "provisional_id": "r01c05",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 6,
+          "provisional_id": "r01c06",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 7,
+          "provisional_id": "r01c07",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 8,
+          "provisional_id": "r01c08",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 9,
+          "provisional_id": "r01c09",
+          "printed_id": null
+        },
+        {
+          "row": 1,
+          "column": 10,
+          "provisional_id": "r01c10",
+          "printed_id": null
+        }
+      ]
     }
   ]
 }

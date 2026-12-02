@@ -1331,3 +1331,11 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Статус: **ВЫПОЛНЕНО** (2026-12-02).
 
 По запросу пользователя проверено отличие двух «дипломатических» колод: файл `…_Diplomatic_Deck-front-2023b.png` = Diplomatic **Action** deck (36 позиций: Counterespionage ×5, Naval Traditions ×4, New Alliance ×5, Royal Marriage ×5, Spy Network ×5, Study Technology ×5, Subjugate ×6 с персонажами) — перенесён полностью (`cards/actions-diplomatic-rows01-02.md`, `rows03-04.md`); Military **Action** deck (`Military_Deck-front-2023.png`) также перенесён. Пробел «10 Diplomatic Idea» относится исключительно к **Idea**-картам дипломатического типа Monarch Power (Research, правило 8): их лист отсутствует во всех 30 карточных источниках репозитория; по заявлению пользователя иных карт не существует — пробел признан постоянным и задокументирован (`REPORT-F2.md` §2 п.1, `INVENTORY.md` §1 с уточнением партии 9.207).
+
+### Партия 9.208 — Лист Diplomatic Ideas предоставлен пользователем и перенесён; пробел 10/30 закрыт; реестр 83 файла
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Источник добавлен в репозиторий: `EU4/F0766239AB7D4FAEA7365C50DD315F1F8CEAEDEF_Ideas-Diplo-2023.png` (4096×4096, SHA-256 в `sources.json`; изображение повёрнуто на 90° — транскрипция после восстановления ориентации). Создан `EU4/transcription/cards/ideas-diplomatic-2023.md`: 10 лиц (Benign Diplomas; Cabinet; Constitutional Monarchy — Government Form, III; Efficient Spies; Free Trade; Mercantilism; Pride and Glory; Quest for the New World — Basic; Shrewd Trade Practices; Trade Companies — III), все за 5 Diplomatic Power, лента 2/1/1; пиктограммы вне легенды rules 02 (скрещённые молотки, три короны у Cabinet; куб со звездой у Mercantilism) перенесены с флагами ⚑ и буквальными описаниями. Реестры: `sources.json` (83-я запись), `card-sheets.json` (30-й лист, r01c01–r01c10), coverage_note обновлён. Документы: REPORT-F2 (заголовок/метод/строка PNG-группы/итог/§2 п.1 закрыт), INVENTORY (§задачи 1 закрыта, счётчики), README (счётчики). Арифметика Deluxe закрыта: 10+10+10 = 30 Idea-карт; Formuлировки «постоянный пробел» (9.207) отозваны.
+
+**Следующий диапазон:** открытых пробеловsources-покрытия не осталось; дальнейшая работа — по запросу пользователя.

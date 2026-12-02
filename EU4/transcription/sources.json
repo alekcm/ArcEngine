@@ -846,6 +846,16 @@
         "width": 1536,
         "height": 2048
       }
+    },
+    {
+      "path": "EU4/F0766239AB7D4FAEA7365C50DD315F1F8CEAEDEF_Ideas-Diplo-2023.png",
+      "bytes": 2465570,
+      "sha256": "1c6c6fc0f3e1ee7a17013084ae92de67b1ce340cc5e1b82592c070b55ee2a4dc",
+      "type": "png",
+      "image": {
+        "width": 4096,
+        "height": 4096
+      }
     }
   ],
   "exact_duplicate_groups": [
@@ -855,5 +865,5 @@
       "EU4/Фракции/Sweden/0A4546CE668D2C52697629B11CF213650011629B_Missions-Kalmar_Union-front-2023.png"
     ]
   ],
-  "coverage_note": "Статус покрытия по этим источникам — REPORT-F2.md (партия 9.202): полностью 7 групп/46 записей; оговорки — Scenarios II хвост, book 3/4 TXT, DD за пределами обзоров, 1618 по-зонально (решение: переиспользовать геометрию 1444), Targeting Charts сценарных книг; пробел источников — Diplomatic Idea 10 карт."
+  "coverage_note": "Статус покрытия по этим источникам — REPORT-F2.md (партия 9.202): полностью 7 групп/46 записей; оговорки — Scenarios II хвост, book 3/4 TXT, DD за пределами обзоров, 1618 по-зонально (решение: переиспользовать геометрию 1444), Targeting Charts сценарных книг; пробел Diplomatic Idea (10 карт) закрыт партией 9.208: предоставлен лист `EU4/F076…_Ideas-Diplo-2023.png`, перенесён в `cards/ideas-diplomatic-2023.md`; реестр 83 файла."
 }
