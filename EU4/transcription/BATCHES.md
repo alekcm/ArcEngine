@@ -975,3 +975,15 @@
 Открытые флаги E1a: маркер столицы ›Scotland (не наблюдаем — кроп 3× в E1b); принадлежность провинций державам по гербам (легенда гербов → E1b/E7); столбцовые номера сетки и полная система координат (E7); точные pixel-bbox Areas (E7).
 
 **Следующий диапазон:** E1b — Western Europe 1444 северо-восток: Скандинавия, Прибалтика, Нидерланды, север France (Normandie/Caux/Picardie/Artois/Seine), Norwegian Sea/Skagerrak/Baltic Sea, Nodes Lübeck и др.
+
+### Партия 9.175 — Шаг E1b: Western Europe 1444, северо-восток участка
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e1b-we-1444-northeast.md`. Кропы 1:1: A (x 2600–4409, y 0–1400), B (x 2300–3500, y 1400–2500) + верификация C (1950–2450, 700–1200) 2×. Перенесено: морские зоны Norwegian Sea, North Sea, Skagerrak, Baltic Sea\* (звёздочка — флаг); Trade Nodes Lübeck, Champ.; Areas и провинции дословно: Norway = Trøndelag (Trondheim), Vestlandet (Bergenhus), Østlandet (Akershus, Borgarsysla); Sweden = Norrland (Hälsingland), Svealand (Bergslagen, Stockholm — столица-картуш), Götaland & Skåne (Östergötland; Lund и Gotland — герб красно-белый крест = ›Denmark); Denmark = Jutland (Vestjylland, Østjylland, Holstein — NPR), Sjælland & Fyn (København — столица, Slesvig); Netherlands (Amsterdam, Zeeland, Gelre, Friesland); Flanders & Wallonia (Brugge, Gent, Antwerpen, Liège, Namur, Luxembourg); Westphalia (Münster, Kleve, Bremen + орёл HRE); Rhineland (Köln, Trier, Mainz, Frankfurt, Pfalz + орёл); Switzerland (Bern, St. Gallen, Genève); Seine (Paris — столица, Champagne); Brittany & Normandy (Normandie, Caux, Maine, Anjou, Saintonge, Poitou); Loire (Orléans, Berry, Bourbon); Burgundy (Bourgogne, Franche-Comté). Обозначения: религ-watermark Catholic; имперские орлы; швы (белая линия / красно-жёлтый пунктир / треугольный шов Norway–Sweden и Switzerland); порты-якоря; гербы держав (предварительно).
+
+**Флаг E1a снят частично:** в Area Scotland картуша столицы НЕТ (кроп C 2×: 4 провинции с одним малым гербом ›Scotland; Lothian подчёркнут).
+
+Открытые флаги E1b: (1) значение подчёркивания имён провинций (Lothian, Brugge, Luxembourg, Bremen, Champagne, Bourgogne, København, Stockholm, London, Paris, Holstein) — гипотезы: столица-провинция / Town-token на старте / free cities; кросс-сверка `Стартовые условия 1444.png` + Setup Cards → E7/F; (2) «BALTIC SEA\*» и швы (пунктир/треугольники) → E7 легенда; (3) Area-принадлежность Gotland, Maine/Anjou/Saintonge/Poitou, Sundgau; (4) фрагменты кромок («Sa…», «Ul…», «Bra…», нижние щиты) → E1c/E1d; (5) столбцовые номера сетки, pixel-bbox, легенда гербов → E7.
+
+**Следующий диапазон:** E1c — WE 1444 юг и центр: Иберия, юг France (Languedoc/Provence), Италия (север), остаток LOIRE/BURGUNDY, фрагменты RHINELAND/SWABIA.
