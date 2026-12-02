@@ -71,6 +71,32 @@ if (cards.cards.length !== report.actionCards) {
     fail(`в cards.json ${cards.cards.length} карт, а отчёт извлечения говорит ${report.actionCards}`);
 }
 
+// --- 1c. Ideas and Missions ------------------------------------------------
+const ideas = read('ideas.json');
+const ideaIds = new Set();
+for (const idea of ideas.ideas) {
+    if (ideaIds.has(idea.id)) fail(`дубль id идеи: ${idea.id}`);
+    ideaIds.add(idea.id);
+    if (!['adm', 'dip', 'mil'].includes(idea.deck)) fail(`${idea.id}: колода ${idea.deck}`);
+    if (!(idea.cost > 0)) fail(`${idea.id}: нет цены`);
+    if (!idea.text.length) fail(`${idea.id}: нет текста`);
+    if (!idea.source) warn(`${idea.id}: нет ссылки на лист`);
+}
+for (const deck of ['adm', 'dip', 'mil']) {
+    const n = ideas.ideas.filter(i => i.deck === deck).length;
+    if (!n) fail(`идеи колоды ${deck} отсутствуют`);
+    if (!ideas.ideas.some(i => i.deck === deck && i.basic)) warn(`в колоде ${deck} нет Basic Idea`);
+}
+const missionIds = new Set();
+for (const m of ideas.missions) {
+    if (missionIds.has(m.id)) fail(`дубль id миссии: ${m.id}`);
+    missionIds.add(m.id);
+    if (!m.requirement) fail(`${m.id}: нет условия`);
+    if (!(m.prestige >= 0)) fail(`${m.id}: нет престижа`);
+}
+if (report.ideas !== ideas.ideas.length) fail(`в ideas.json ${ideas.ideas.length} идей, отчёт говорит ${report.ideas}`);
+if (report.missions !== ideas.missions.length) fail(`в ideas.json ${ideas.missions.length} миссий, отчёт говорит ${report.missions}`);
+
 // --- 2. Setup cards ---------------------------------------------------------
 const playable = realms.filter(r => r.setup);
 for (const r of playable) {

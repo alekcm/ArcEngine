@@ -10987,4 +10987,2758 @@ const EU_DATA = {
         }
       ]
     },
+    ideas: {
+      "version": 1,
+      "source": "cards/ideas-*.md, cards/missions-*.md",
+      "ideas": [
+        {
+          "id": "ADM-IDEA-01",
+          "deck": "adm",
+          "num": 1,
+          "title": "Absolute Monarchy",
+          "cost": 5,
+          "age": 3,
+          "basic": false,
+          "government": true,
+          "text": [
+            "Метка: III; Government Form (max. 1).",
+            "Gain 1 [Stability] each time you Enforce a Peace on an Opponent in a Peace Resolution.",
+            "During Phase 4, if you have positive [Stability], gain 2 [Monarch Power] of any type and [1 Prestige].",
+            "**Instant effect:** Lose 1 [Stability], gain 2 [Monarch Power], and pick any Display Card from the discards."
+          ],
+          "source": "cards/ideas-administrative-2023.md #1"
+        },
+        {
+          "id": "ADM-IDEA-02",
+          "deck": "adm",
+          "num": 2,
+          "title": "Bureaucracy",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "**During Phase 4, Step B:** Gain 2 [Ducats] extra, plus 1 [Ducat] more for every full 10 [Ducats] of Base Tax Income that you have."
+          ],
+          "source": "cards/ideas-administrative-2023.md #2"
+        },
+        {
+          "id": "ADM-IDEA-03",
+          "deck": "adm",
+          "num": 3,
+          "title": "Church Attendance Duty",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "*Increase Stability* costs 1 [Administrative Power] less (applies to both the Basic Action and all card Actions).",
+            "**Instant effect:** You may remove 1 [Unrest]."
+          ],
+          "source": "cards/ideas-administrative-2023.md #3"
+        },
+        {
+          "id": "ADM-IDEA-04",
+          "deck": "adm",
+          "num": 4,
+          "title": "Colonization Policy",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "The *Colonize* Action costs 1 [Administrative Power] or 1 [Colonist] less.",
+            "**Instant effect:** Gain 2 [Colonists]."
+          ],
+          "source": "cards/ideas-administrative-2023.md #4"
+        },
+        {
+          "id": "ADM-IDEA-05",
+          "deck": "adm",
+          "num": 5,
+          "title": "Deus Vult",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Permanent Holy War CB against adjacent Distant Realms and Realms with a State Religion other than yours (except other Christian Realms if your PR is Christian).",
+            "If at War with such a Realm, Mercenary Units cost 1 [Ducat] less."
+          ],
+          "source": "cards/ideas-administrative-2023.md #5"
+        },
+        {
+          "id": "ADM-IDEA-06",
+          "deck": "adm",
+          "num": 6,
+          "title": "Industrial Revolution",
+          "cost": 5,
+          "age": 4,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Метка: IV.",
+            "**At the end of Phase 2** (when all players have passed): Take a free *Trade* Action, even using an activated Merchant, drawing from the top of the discard pile, **or** develop a Small [Town] into a Large [Town] for free."
+          ],
+          "source": "cards/ideas-administrative-2023.md #6"
+        },
+        {
+          "id": "ADM-IDEA-07",
+          "deck": "adm",
+          "num": 7,
+          "title": "Inquisition",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "The *Convert Area* Action and the *Man of the Church* card both cost 1 [Administrative Power] and 1 [Ducat] less.",
+            "**Instant effect:** If your State Religion is Catholic, gain 1 [Cardinal]."
+          ],
+          "source": "cards/ideas-administrative-2023.md #7"
+        },
+        {
+          "id": "ADM-IDEA-08",
+          "deck": "adm",
+          "num": 8,
+          "title": "National Bank",
+          "cost": 5,
+          "age": 3,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Метка: III.",
+            "From now on, gain 8 [Ducats] for each Loan taken, and pay 9 [Ducats] to repay a Loan.",
+            "Gain 1 [Interest token] fewer from Events than normal and no [Interest tokens] from Gold cards.",
+            "**Instant effect:** Remove ½ of the [Interest tokens] from your Treasury."
+          ],
+          "source": "cards/ideas-administrative-2023.md #8"
+        },
+        {
+          "id": "ADM-IDEA-09",
+          "deck": "adm",
+          "num": 9,
+          "title": "Scientific Revolution",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "The *Research* Action costs 1 [Monarch Power] less.",
+            "As a Minor Action, you may replace one of the unpicked Ideas on display with another Idea of your choice, of the same type, at a cost of 1 [Administrative Power].",
+            "**Requires:** Have 2+ Ideas Researched."
+          ],
+          "source": "cards/ideas-administrative-2023.md #9"
+        },
+        {
+          "id": "ADM-IDEA-10",
+          "deck": "adm",
+          "num": 10,
+          "title": "Tolerance",
+          "cost": 5,
+          "age": null,
+          "basic": true,
+          "government": false,
+          "text": [
+            "Basic Idea (зелёная).",
+            "**During Phase 3, Steps G and I:** When adding [Unrest] for Religious Dissent, add 2 [Unrest] fewer than normal.",
+            "Twice, immediately after rolling for an Area, you may re-roll one Rebel Die."
+          ],
+          "source": "cards/ideas-administrative-2023.md #10"
+        },
+        {
+          "id": "DIP-IDEA-01",
+          "deck": "dip",
+          "num": 1,
+          "title": "Benign Diplomas",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Whenever you place 3 or more [Influence] at once during an *Influence* Action, place 1 [Influence] extra for free.",
+            "You may place up to 3 [Influence] in each Area per *Influence* Action, and also in Areas adjacent to any of your Ships."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #1"
+        },
+        {
+          "id": "DIP-IDEA-02",
+          "deck": "dip",
+          "num": 2,
+          "title": "Cabinet",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Add one more ⚑[пиктограмма «скрещённые молотки/топоры»] and one more ⚑[пиктограмма «три короны»] to your Supply.",
+            "**Instant effect:** You may gain a Royal Marriage with an NPR that has the same State Religion as you.",
+            "⚑ Обе пиктограммы отсутствуют в легенде значков `rules/02-overview.md`; описаны буквально. Контекст: слоты Supply/Player Tray (Available Manpower и сопоставимый слот); название не подтверждено источником."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #2"
+        },
+        {
+          "id": "DIP-IDEA-03",
+          "deck": "dip",
+          "num": 3,
+          "title": "Constitutional Monarchy",
+          "cost": 5,
+          "age": 3,
+          "basic": false,
+          "government": true,
+          "text": [
+            "Метка: III; Government Form (max. 1).",
+            "At the start of Phase 3: Gain 1 [Diplomatic Power] if you are at Peace. Gain 1 [Stability] as well, if all Opponents adjacent to your Realm are at Peace too.",
+            "**Instant effect:** You may pay 3 [Diplomatic Power] to gain 1 [Stability]."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #3"
+        },
+        {
+          "id": "DIP-IDEA-04",
+          "deck": "dip",
+          "num": 4,
+          "title": "Efficient Spies",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "All Actions on the *Spy Network* card cost 1 [Diplomatic Power] less.",
+            "**Instant effect:** Take a *Spy Network* card from the discards into your hand."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #4"
+        },
+        {
+          "id": "DIP-IDEA-05",
+          "deck": "dip",
+          "num": 5,
+          "title": "Free Trade",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Gain a third Merchant and place it in any Main Map Trade Node.",
+            "You lose this Idea if you *Research* the “Mercantilism” Idea.",
+            "**Instant effect:** Perform a free *Trade* Action."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #5"
+        },
+        {
+          "id": "DIP-IDEA-06",
+          "deck": "dip",
+          "num": 6,
+          "title": "Mercantilism",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "If you have 3+ ⚑[пиктограмма «куб со звездой»] from Key Provinces when collecting Trade Income, gain 3 [Ducats] extra, while Opponents gain 3 [Ducats] less.",
+            "You may not have more than 2 Merchants, and you lose this Idea if you *Research* the “Free Trade” Idea.",
+            "⚑ Пиктограмма отсутствует в легенде `rules/02-overview.md`; описана буквально. Контекст («from Key Provinces», «more than 2 Merchants») — жетоны Merchant в Trade Node; название не подтверждено источником."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #6"
+        },
+        {
+          "id": "DIP-IDEA-07",
+          "deck": "dip",
+          "num": 7,
+          "title": "Pride and Glory",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "You may place one [Claim token] per [Diplomatic Power] spent during a *Fabricate Claim* Action.",
+            "You may place your [Claim token] adjacent to any Sea Zone on the Main Map where you are the PR with the most Ships."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #7"
+        },
+        {
+          "id": "DIP-IDEA-08",
+          "deck": "dip",
+          "num": 8,
+          "title": "Quest for the New World",
+          "cost": 5,
+          "age": null,
+          "basic": true,
+          "government": false,
+          "text": [
+            "Basic Idea (зелёная).",
+            "You may use your Ships when performing the *Explore* Action.",
+            "**Instant effect:** Gain 1 [Monarch Power] (cube) of your choice.",
+            "Пиктограмма: куб с короной; легенда `rules/02-overview.md`: Monarch Power (cube); «of your choice» = любой тип Monarch Power."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #8"
+        },
+        {
+          "id": "DIP-IDEA-09",
+          "deck": "dip",
+          "num": 9,
+          "title": "Shrewd Trade Practices",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Draw 4 Trade Cards (instead of 3) whenever you take a *Trade* Action."
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #9"
+        },
+        {
+          "id": "DIP-IDEA-10",
+          "deck": "dip",
+          "num": 10,
+          "title": "Trade Companies",
+          "cost": 5,
+          "age": 3,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Метка: III.",
+            "When you collect Trade Income from a Trade Node on any Distant Continent, no Ship is required to trace a connection to your Capital Area through any non-Hostile Distant Sea Zone that is faced by 1+ of your Ports.",
+            "---"
+          ],
+          "source": "cards/ideas-diplomatic-2023.md #10"
+        },
+        {
+          "id": "MIL-IDEA-01",
+          "deck": "mil",
+          "num": 1,
+          "title": "Cannons",
+          "cost": 5,
+          "age": null,
+          "basic": true,
+          "government": false,
+          "text": [
+            "Basic Idea (зелёная).",
+            "Allows you to recruit Artillery Units in your Armies.",
+            "**Instant effect:** Gain 1 Artillery Unit in an existing Army."
+          ],
+          "source": "cards/ideas-military-2023.md #1"
+        },
+        {
+          "id": "MIL-IDEA-02",
+          "deck": "mil",
+          "num": 2,
+          "title": "Defensive Mentality",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "For each Province you Own that is being Sieged, roll an Artillery Die. On a [Artillery] result, the besieger suffers a Casualty, and you may then pay 1 [Military Power] to make the Siege fail.",
+            "**Instant effect:** Draw 2 Military Cards."
+          ],
+          "source": "cards/ideas-military-2023.md #2"
+        },
+        {
+          "id": "MIL-IDEA-03",
+          "deck": "mil",
+          "num": 3,
+          "title": "Glorious Arms",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Gain [2 Prestige] each time you win a Land Battle where a PR Enemy participated with 3+ Units.",
+            "**Instant effect:** Draw 2 Military Cards."
+          ],
+          "source": "cards/ideas-military-2023.md #3"
+        },
+        {
+          "id": "MIL-IDEA-04",
+          "deck": "mil",
+          "num": 4,
+          "title": "Line Infantry",
+          "cost": 5,
+          "age": 3,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Метка: III.",
+            "Each [double Infantry] result on your Battle Dice now counts as 2 [Infantry] results.",
+            "Each Infantry Unit may still only inflict 1 Casualty.",
+            "Cancels the effect of “Tercios/Janissaries” (for both sides) in your Battles."
+          ],
+          "source": "cards/ideas-military-2023.md #4"
+        },
+        {
+          "id": "MIL-IDEA-05",
+          "deck": "mil",
+          "num": 5,
+          "title": "Mass Conscription",
+          "cost": 5,
+          "age": 4,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Метка: IV.",
+            "Refresh 6 Exhausted [Manpower] per [Military Power] spent during a *Replenish Manpower* Action. You cannot Research “Serfdom”.",
+            "**Instant effect:** Refresh all [Manpower], gain 2 [Unrest], and lose “Serfdom” if you have it. Lose 1 [Stability] unless you have “Revolutionary Regime”."
+          ],
+          "source": "cards/ideas-military-2023.md #5"
+        },
+        {
+          "id": "MIL-IDEA-06",
+          "deck": "mil",
+          "num": 6,
+          "title": "Military Drill",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "When you fight a Land Battle, at the end of Step 1 of the Battle Sequence, remove one of your Enemy’s Battle Dice from the Battle.",
+            "**Instant effect:** Gain 1 [Interest token]."
+          ],
+          "source": "cards/ideas-military-2023.md #6"
+        },
+        {
+          "id": "MIL-IDEA-07",
+          "deck": "mil",
+          "num": 7,
+          "title": "Noble Knights",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "At the end of Step 1 of the Battle Sequence, roll 1 Cavalry Die per Cavalry Unit you have, and inflict 1 Casualty per [Cavalry] result rolled.",
+            "**Never roll more dice than any of:**",
+            "- The # of Enemy Infantry Units, or",
+            "- 6 minus the Enemy’s # of Military Ideas.",
+            "Your Regular Cavalry Units cost 4 [Ducats]."
+          ],
+          "source": "cards/ideas-military-2023.md #7"
+        },
+        {
+          "id": "MIL-IDEA-08",
+          "deck": "mil",
+          "num": 8,
+          "title": "Revolutionary Regime",
+          "cost": 5,
+          "age": 4,
+          "basic": false,
+          "government": true,
+          "text": [
+            "Метка: IV; Government Form (max. 1); стоимость 5 Military Power*.",
+            "Gain 1 [Stability] whenever an Opponent *Researches* this Idea.",
+            "At the start of Phase 3, lose 1 [Stability] if **not** at War. During Phase 4, gain 2 [Military Power] extra.",
+            "**Instant effect:** Gain 2 [Military Power]. Set [Stability] to -3 and State Religion to Revolutionary Ideology.",
+            "\\* *Research* cost is modified by your current [Stability]."
+          ],
+          "source": "cards/ideas-military-2023.md #8"
+        },
+        {
+          "id": "MIL-IDEA-09",
+          "deck": "mil",
+          "num": 9,
+          "title": "Serfdom",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Gain [Unrest] instead of paying [Military Power] when taking a *Replenish Manpower* Action. Refresh 4 Exhausted [Manpower] per [Unrest] gained.",
+            "During Phase 3, Step G, gain 1 extra [Unrest] per [Rebel Town] in your Realm.",
+            "**Instant effect:** Gain +1 [Manpower] per Area where you Own all Provinces (max. 4)."
+          ],
+          "source": "cards/ideas-military-2023.md #9"
+        },
+        {
+          "id": "MIL-IDEA-10",
+          "deck": "mil",
+          "num": 10,
+          "title": "Tercios/Janissaries",
+          "cost": 5,
+          "age": null,
+          "basic": false,
+          "government": false,
+          "text": [
+            "Each [double Infantry] result on your Battle Dice now counts as 2 [Infantry] results.",
+            "Each Infantry Unit may still only inflict 1 Casualty."
+          ],
+          "source": "cards/ideas-military-2023.md #10"
+        }
+      ],
+      "missions": [
+        {
+          "id": "AUSTRIA-r01c01",
+          "position": "r01c01",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Secure Electors",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2B, 2D.",
+          "requirement": "Have the most [Influence] in 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, with 3+ [Influence] in each of these 3 Areas.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2B, 2D.",
+            "Have the most [Influence] in 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, with 3+ [Influence] in each of these 3 Areas.",
+            "**Effect:** Gain a [Claim] in an Elector Area where you have [Influence]."
+          ],
+          "source": "cards/missions-austria-2023.md r01c01"
+        },
+        {
+          "id": "AUSTRIA-r01c02",
+          "position": "r01c02",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Decline of Hungary",
+          "prestige": 1,
+          "chain": "**1B** → 2B.",
+          "requirement": "Have a Base Tax Income of 11+ [Ducats].",
+          "text": [
+            "Престиж: 1. Цепочка: **1B** → 2B.",
+            "Have a Base Tax Income of 11+ [Ducats].",
+            "**Effect:** Gain either 2 [Influence] or a [Claim], in either ROYAL HUNGARY or HUNGARIAN PLAIN."
+          ],
+          "source": "cards/missions-austria-2023.md r01c02"
+        },
+        {
+          "id": "AUSTRIA-r01c03",
+          "position": "r01c03",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Defend the Empire",
+          "prestige": 4,
+          "chain": "**1C** → 2A, 2C, 2D.",
+          "requirement": "Own or Vassalize 2+ of Brescia, Franche-Comté, Namur, Luxembourg, or Holstein. No HRE Provinces Owned by Non-HRE Opponents.",
+          "text": [
+            "Престиж: 4. Цепочка: **1C** → 2A, 2C, 2D.",
+            "Own or Vassalize 2+ of Brescia, Franche-Comté, Namur, Luxembourg, or Holstein. No HRE Provinces Owned by Non-HRE Opponents.",
+            "**Effect:** Increase [Imperial Authority] or your [Stability] by 1. Gain 3 [Influence] in any HRE Areas."
+          ],
+          "source": "cards/missions-austria-2023.md r01c03"
+        },
+        {
+          "id": "AUSTRIA-r01c04",
+          "position": "r01c04",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Restore Religious Unity",
+          "prestige": 5,
+          "chain": "1A, 1C → **2A** → 3A.",
+          "requirement": "State Religion is Counter-Reformed. There are 4+ Catholic Elector Areas. Maximum 3 [Towns] in Elector Areas are Owned by non-Catholic Opponents.",
+          "text": [
+            "Престиж: 5. Цепочка: 1A, 1C → **2A** → 3A.",
+            "State Religion is Counter-Reformed. There are 4+ Catholic Elector Areas. Maximum 3 [Towns] in Elector Areas are Owned by non-Catholic Opponents.",
+            "**Effect:** Increase [Imperial Authority] by 1 or change an HRE Area’s Religion to Counter-Ref."
+          ],
+          "source": "cards/missions-austria-2023.md r01c04"
+        },
+        {
+          "id": "AUSTRIA-r01c05",
+          "position": "r01c05",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "King Albert’s Legacy",
+          "prestige": 4,
+          "chain": "1A, 1B → **2B** → 3B, 3C.",
+          "requirement": "Own or Vassalize 5+ among Silesia, Zagreb, Rijeka, or any Provinces in BOHEMIA or ROYAL HUNGARY.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A, 1B → **2B** → 3B, 3C.",
+            "Own or Vassalize 5+ among Silesia, Zagreb, Rijeka, or any Provinces in BOHEMIA or ROYAL HUNGARY.",
+            "**Effect:** Gain a [Claim] or 2 [Influence] adjacent to one of those Provinces."
+          ],
+          "source": "cards/missions-austria-2023.md r01c05"
+        },
+        {
+          "id": "AUSTRIA-r01c06",
+          "position": "r01c06",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "The Iron Crown of Italy",
+          "prestige": 4,
+          "chain": "1C → **2C** → 3C.",
+          "requirement": "Own or Vassalize 5+ Provinces in LOMBARDY, CENTRAL ITALY, or NAPLES.",
+          "text": [
+            "Престиж: 4. Цепочка: 1C → **2C** → 3C.",
+            "Own or Vassalize 5+ Provinces in LOMBARDY, CENTRAL ITALY, or NAPLES.",
+            "**Effect:** Increase [Imperial Authority] by 1 or gain a [Claim] in DALMATIA, VENETIA, NAPLES, or SICILY. Gain 2 [Influence] in any HRE Areas."
+          ],
+          "source": "cards/missions-austria-2023.md r01c06"
+        },
+        {
+          "id": "AUSTRIA-r01c07",
+          "position": "r01c07",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Burgundian Inheritance",
+          "prestige": 4,
+          "chain": "1A, 1C → **2D**.",
+          "requirement": "Own or Vassalize 5+ Provinces in FLANDERS & WALLONIA or NETHERLANDS.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A, 1C → **2D**.",
+            "Own or Vassalize 5+ Provinces in FLANDERS & WALLONIA or NETHERLANDS.",
+            "**Effect:** Gain 2 [Administrative Power]."
+          ],
+          "source": "cards/missions-austria-2023.md r01c07"
+        },
+        {
+          "id": "AUSTRIA-r01c08",
+          "position": "r01c08",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "The Holy League",
+          "prestige": 5,
+          "chain": "2A, 3B → **3A**.",
+          "requirement": "Have an [Alliance] with the Papal States and another Catholic Realm outside of the HRE. Be at War with a Muslim Realm and Occupy 2+ of their Provinces.",
+          "text": [
+            "Престиж: 5. Цепочка: 2A, 3B → **3A**.",
+            "Have an [Alliance] with the Papal States and another Catholic Realm outside of the HRE. Be at War with a Muslim Realm and Occupy 2+ of their Provinces.",
+            "**Effect:** Gain a [Cardinal], 1 [Military Power], and [Ducats] equal to number of Land Units deployed."
+          ],
+          "source": "cards/missions-austria-2023.md r01c08"
+        },
+        {
+          "id": "AUSTRIA-r01c09",
+          "position": "r01c09",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Fate of Hungary",
+          "prestige": 4,
+          "chain": "2B → **3B** → 4B (серый), 4E (серый), 3A.",
+          "requirement": "Own or Vassalize all Provinces in 2+ of ROYAL HUNGARY, HUNGARIAN PLAIN, or TRANSYLVANIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 2B → **3B** → 4B (серый), 4E (серый), 3A.",
+            "Own or Vassalize all Provinces in 2+ of ROYAL HUNGARY, HUNGARIAN PLAIN, or TRANSYLVANIA.",
+            "**Effect:** Gain 2 [Military Power] or a [Claim] in CROATIA & BOSNIA or SERBIA & ALBANIA."
+          ],
+          "source": "cards/missions-austria-2023.md r01c09"
+        },
+        {
+          "id": "AUSTRIA-r01c10",
+          "position": "r01c10",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Adriatic Ports",
+          "prestige": 3,
+          "chain": "2B, 2C → **3C** → 4B (серый).",
+          "requirement": "Own 4+ Ports facing the ADRIATIC SEA.",
+          "text": [
+            "Престиж: 3. Цепочка: 2B, 2C → **3C** → 4B (серый).",
+            "Own 4+ Ports facing the ADRIATIC SEA.",
+            "**Effect:** You may either gain 3 Galleys in the ADRIATIC SEA or pay 1 [Administrative Power] to Expand the Adriatic Sea [Trade Node]."
+          ],
+          "source": "cards/missions-austria-2023.md r01c10"
+        },
+        {
+          "id": "AUSTRIA-r02c01",
+          "position": "r02c01",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Dominate the Balkans",
+          "prestige": 4,
+          "chain": "3B, 3C → **4B**.",
+          "requirement": "Own or Vassalize 6+ Provinces in DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, or WALLACHIA & BULGARIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 3B, 3C → **4B**.",
+            "Own or Vassalize 6+ Provinces in DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, or WALLACHIA & BULGARIA.",
+            "**Effect:** Remove a total of 2 [Unrest] from any of these Provinces."
+          ],
+          "source": "cards/missions-austria-2023.md r02c01"
+        },
+        {
+          "id": "AUSTRIA-r02c02",
+          "position": "r02c02",
+          "realm": "austria",
+          "deck": "austria",
+          "title": "Austrian Galicia",
+          "prestige": 6,
+          "chain": "3B → **4E**.",
+          "requirement": "Own or Vassalize 4+ Provinces in WIELKOPOLSKA, MAZOVIA & MALOPOLSKA, or RED RUTHENIA.",
+          "text": [
+            "Престиж: 6. Цепочка: 3B → **4E**.",
+            "Own or Vassalize 4+ Provinces in WIELKOPOLSKA, MAZOVIA & MALOPOLSKA, or RED RUTHENIA.",
+            "**Effect:** Gain a [Claim] or 2 [Influence], in either BRANDENBURG or WESTERN UKRAINE."
+          ],
+          "source": "cards/missions-austria-2023.md r02c02"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c01",
+          "position": "r01c01",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Claims in Aragon",
+          "prestige": 4,
+          "chain": "**1A** → 2A, 2D.",
+          "requirement": "Own or Vassalize 4+ Provinces in ARAGON.",
+          "text": [
+            "Престиж: 4. Цепочка: **1A** → 2A, 2D.",
+            "Own or Vassalize 4+ Provinces in ARAGON.",
+            "**Effect:** Gain a [Claim] in either NAPLES, SICILY, or CORSICA & SARDINIA, or place 2 [Influence] adjacent to your Realm."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c01"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c02",
+          "position": "r01c02",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "La Reconquista",
+          "prestige": 2,
+          "chain": "**1B** → 2B.",
+          "requirement": "Own all Provinces in ANDALUCIA.",
+          "text": [
+            "Престиж: 2. Цепочка: **1B** → 2B.",
+            "Own all Provinces in ANDALUCIA.",
+            "**Effect:** Gain a [Claim] in ARAGON or NORTHERN MOROCCO, or place a Catholic token in ANDALUCIA. You may pay 2 [Military Power] to *Research* “Tercios/Janissaries”."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c02"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c03",
+          "position": "r01c03",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Discover Caribbean",
+          "prestige": 1,
+          "chain": "**1C** → 2C.",
+          "requirement": "Have a [Claim] on a Territory facing the CARIBBEAN SEA.",
+          "text": [
+            "Престиж: 1. Цепочка: **1C** → 2C.",
+            "Have a [Claim] on a Territory facing the CARIBBEAN SEA.",
+            "**Effect:** Either gain 3 [Colonists] or a [Claim] in the Antilles."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c03"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c04",
+          "position": "r01c04",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Form Spain",
+          "prestige": 3,
+          "chain": "1A → **2A** → 3A.",
+          "requirement": "Own all Provinces in ARAGON, ANDALUCIA, LEON, and CASTILE. Have no [Rebel Units] or [Rebel Towns] in any of these Areas.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A → **2A** → 3A.",
+            "Own all Provinces in ARAGON, ANDALUCIA, LEON, and CASTILE. Have no [Rebel Units] or [Rebel Towns] in any of these Areas.",
+            "**Effect:** Gain [Core tokens] in ANDALUCIA and ARAGON. Remove 2 [Unrest]."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c04"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c05",
+          "position": "r01c05",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Continue Reconquista",
+          "prestige": 4,
+          "chain": "1B, 3A → **2B** → 3A.",
+          "requirement": "Own or Vassalize 3+ Provinces in NORTHERN MOROCCO, ALGIERS, or TUNISIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 1B, 3A → **2B** → 3A.",
+            "Own or Vassalize 3+ Provinces in NORTHERN MOROCCO, ALGIERS, or TUNISIA.",
+            "**Effect:** Gain a [Cardinal]."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c05"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c06",
+          "position": "r01c06",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "The Spanish Main",
+          "prestige": 2,
+          "chain": "1C → **2C** → 3C.",
+          "requirement": "Own 3+ of Mississippi, Florida, Antilles, New Granada, Guyana, or La Plata.",
+          "text": [
+            "Престиж: 2. Цепочка: 1C → **2C** → 3C.",
+            "Own 3+ of Mississippi, Florida, Antilles, New Granada, Guyana, or La Plata.",
+            "**Effect:** Gain 2 [Colonists] or pay 1 [Administrative Power] to Expand the Sevilla [Trade Node]."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c06"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c07",
+          "position": "r01c07",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Italian Ambition",
+          "prestige": 4,
+          "chain": "1A → **2D** → 3D, 3E (серый).",
+          "requirement": "Own or Vassalize 5+ Provinces in NAPLES, SICILY, and CORSICA & SARDINIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A → **2D** → 3D, 3E (серый).",
+            "Own or Vassalize 5+ Provinces in NAPLES, SICILY, and CORSICA & SARDINIA.",
+            "**Effect:** Gain 2 [Claims] in CENTRAL ITALY, LOMBARDY, LANGUEDOC, BURGUNDY, or FLANDERS & WALLONIA."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c07"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c08",
+          "position": "r01c08",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Iberian Union",
+          "prestige": 4,
+          "chain": "2A, 2B → **3A** → 2B, 3E (серый), 4C (серый).",
+          "requirement": "Own or Vassalize all Provinces in PORTUGAL, MACARONESIA, ARAGON, ANDALUCIA, LEON, and CASTILE.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 2B → **3A** → 2B, 3E (серый), 4C (серый).",
+            "Own or Vassalize all Provinces in PORTUGAL, MACARONESIA, ARAGON, ANDALUCIA, LEON, and CASTILE.",
+            "**Effect:** Gain 3 [Administrative Power] or 3 Light Ships in the CENTRAL ATLANTIC."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c08"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c09",
+          "position": "r01c09",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "El Dorado",
+          "prestige": 5,
+          "chain": "2C → **3C** → 4C (серый).",
+          "requirement": "Own or Vassalize 3+ of Mexico, Central America, Cuzco, or Charcas.",
+          "text": [
+            "Престиж: 5. Цепочка: 2C → **3C** → 4C (серый).",
+            "Own or Vassalize 3+ of Mexico, Central America, Cuzco, or Charcas.",
+            "**Effect:** Gain 2 [Military Power] or 2 [Colonists]. You may sacrifice [2 Prestige], and either pay 2 [Administrative Power] or gain 2 [Interest tokens], to gain 30 [Ducats]."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c09"
+        },
+        {
+          "id": "CASTILE-SPAIN-r01c10",
+          "position": "r01c10",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Italian Conquest",
+          "prestige": 5,
+          "chain": "2D → **3D**.",
+          "requirement": "Own or Vassalize 5+ Provinces in LOMBARDY, VENETIA, or CENTRAL ITALY. No Opponents have [Towns] or [Vassals] in CENTRAL ITALY.",
+          "text": [
+            "Престиж: 5. Цепочка: 2D → **3D**.",
+            "Own or Vassalize 5+ Provinces in LOMBARDY, VENETIA, or CENTRAL ITALY. No Opponents have [Towns] or [Vassals] in CENTRAL ITALY.",
+            "**Effect:** Gain an [Alliance] with any NPR in one of the above Areas."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r01c10"
+        },
+        {
+          "id": "CASTILE-SPAIN-r02c01",
+          "position": "r02c01",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "Defend the Catholic Faith",
+          "prestige": 6,
+          "chain": "2D, 3A → **3E**.",
+          "requirement": "State Religion is Counter-Reformed. Own 4+ Provinces in NETHERLANDS, FLANDERS & WALLONIA, or BURGUNDY. All of your Areas and 3+ HRE Elector Areas are Catholic.",
+          "text": [
+            "Престиж: 6. Цепочка: 2D, 3A → **3E**.",
+            "State Religion is Counter-Reformed. Own 4+ Provinces in NETHERLANDS, FLANDERS & WALLONIA, or BURGUNDY. All of your Areas and 3+ HRE Elector Areas are Catholic.",
+            "**Effect:** Increase [Stability] by 1. Gain a [Cardinal]."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r02c01"
+        },
+        {
+          "id": "CASTILE-SPAIN-r02c02",
+          "position": "r02c02",
+          "realm": "castile",
+          "deck": "castile-spain",
+          "title": "The Spanish Moluccas",
+          "prestige": 4,
+          "chain": "3A, 3C → **4C**.",
+          "requirement": "Own 2+ Provinces adjacent to the EAST INDIES Sea Zone.",
+          "text": [
+            "Престиж: 4. Цепочка: 3A, 3C → **4C**.",
+            "Own 2+ Provinces adjacent to the EAST INDIES Sea Zone.",
+            "**Effect:** Gain 2 Light Ships in the EAST INDIES Sea Zone."
+          ],
+          "source": "cards/missions-castile-spain-2023.md r02c02"
+        },
+        {
+          "id": "ENGLAND-r01c01",
+          "position": "r01c01",
+          "realm": "england",
+          "deck": "england",
+          "title": "Levy the Troops",
+          "prestige": 1,
+          "chain": "**1A** → 2A.",
+          "requirement": "Have all your [Manpower] Deployed.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A.",
+            "Have all your [Manpower] Deployed.",
+            "**Effect:** Gain a [Claim] or an [Alliance] in IRELAND, and a [Claim] or 2 [Influence] in SCOTLAND."
+          ],
+          "source": "cards/missions-england-2023.md r01c01"
+        },
+        {
+          "id": "ENGLAND-r01c02",
+          "position": "r01c02",
+          "realm": "england",
+          "deck": "england",
+          "title": "The Admiralty",
+          "prestige": 1,
+          "chain": "**1B** → 2B, 2D.",
+          "requirement": "Have 2+ Heavy Ships and 4+ Light Ships.",
+          "text": [
+            "Престиж: 1. Цепочка: **1B** → 2B, 2D.",
+            "Have 2+ Heavy Ships and 4+ Light Ships.",
+            "**Effect:** Gain 2 [Diplomatic Power], and *Appoint* either an Advisor or an Admiral for free from your hand."
+          ],
+          "source": "cards/missions-england-2023.md r01c02"
+        },
+        {
+          "id": "ENGLAND-r01c03",
+          "position": "r01c03",
+          "realm": "england",
+          "deck": "england",
+          "title": "Expand Angevin Empire",
+          "prestige": 5,
+          "chain": "**1C** → 2A, 2C.",
+          "requirement": "Own or Vassalize Provinces worth 7+ [Ducats] of Tax Value in any of SEINE, AQUITAINE, BRITTANY & NORMANDY, LOIRE, or BURGUNDY.",
+          "text": [
+            "Престиж: 5. Цепочка: **1C** → 2A, 2C.",
+            "Own or Vassalize Provinces worth 7+ [Ducats] of Tax Value in any of SEINE, AQUITAINE, BRITTANY & NORMANDY, LOIRE, or BURGUNDY.",
+            "**Effect:** Gain a total of 3 [Influence] in any Areas adjacent to SEINE."
+          ],
+          "source": "cards/missions-england-2023.md r01c03"
+        },
+        {
+          "id": "ENGLAND-r01c04",
+          "position": "r01c04",
+          "realm": "england",
+          "deck": "england",
+          "title": "Dominate British Isles",
+          "prestige": 3,
+          "chain": "1A, 1C → **2A** → 3A, 3E, 2B, 2D.",
+          "requirement": "Own or Vassalize all Provinces in either SCOTLAND or IRELAND. Have no [Rebel Units] or [Rebel Towns] in own Realm.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1C → **2A** → 3A, 3E, 2B, 2D.",
+            "Own or Vassalize all Provinces in either SCOTLAND or IRELAND. Have no [Rebel Units] or [Rebel Towns] in own Realm.",
+            "**Effect:** Gain 1 [Diplomatic Power] and build up to 4 Light Ships at 2 [Ducats] each."
+          ],
+          "source": "cards/missions-england-2023.md r01c04"
+        },
+        {
+          "id": "ENGLAND-r01c05",
+          "position": "r01c05",
+          "realm": "england",
+          "deck": "england",
+          "title": "Maritime Empire",
+          "prestige": 3,
+          "chain": "1B, 2A → **2B** → 3B, 3F, 3G (серый).",
+          "requirement": "Have more Heavy Ships than each Opponent (min. 3). Have Light Ships adjacent to 5+ Maritime Trade Nodes.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 2A → **2B** → 3B, 3F, 3G (серый).",
+            "Have more Heavy Ships than each Opponent (min. 3). Have Light Ships adjacent to 5+ Maritime Trade Nodes.",
+            "**Effect:** Gain a [Claim] in ANDALUCIA or a Territory with an Opponent’s [Town] adjacent to one of your Ships."
+          ],
+          "source": "cards/missions-england-2023.md r01c05"
+        },
+        {
+          "id": "ENGLAND-r01c06",
+          "position": "r01c06",
+          "realm": "england",
+          "deck": "england",
+          "title": "Settle in America",
+          "prestige": 3,
+          "chain": "1B, 2A → **2D** → 3F, 3G (серый).",
+          "requirement": "Own 2+ of New England, Virginia, Hudson Bay, Canada, or Antilles.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 2A → **2D** → 3F, 3G (серый).",
+            "Own 2+ of New England, Virginia, Hudson Bay, Canada, or Antilles.",
+            "**Effect:** Gain 1 [Colonist]. You may pay 1 [Administrative Power] to Expand the English Channel [Trade Node]."
+          ],
+          "source": "cards/missions-england-2023.md r01c06"
+        },
+        {
+          "id": "ENGLAND-r01c07",
+          "position": "r01c07",
+          "realm": "england",
+          "deck": "england",
+          "title": "Form Great Britain",
+          "prestige": 4,
+          "chain": "2A → **3A** → 2C (серый).",
+          "requirement": "Own all Provinces in IRELAND, SCOTLAND, NORTHUMBRIA, WALES & WESSEX, and EAST ANGLIA. Have 2+ Large [Towns] in these Areas.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A → **3A** → 2C (серый).",
+            "Own all Provinces in IRELAND, SCOTLAND, NORTHUMBRIA, WALES & WESSEX, and EAST ANGLIA. Have 2+ Large [Towns] in these Areas.",
+            "**Effect:** Gain [Core tokens] in IRELAND and SCOTLAND. Remove 2 [Unrest]."
+          ],
+          "source": "cards/missions-england-2023.md r01c07"
+        },
+        {
+          "id": "ENGLAND-r01c08",
+          "position": "r01c08",
+          "realm": "england",
+          "deck": "england",
+          "title": "Mediterranean Authority",
+          "prestige": 5,
+          "chain": "2B → **3B**.",
+          "requirement": "Own or Vassalize 2+ of Gibraltar, Baleares, Malta, Creta, or Cyprus.",
+          "text": [
+            "Престиж: 5. Цепочка: 2B → **3B**.",
+            "Own or Vassalize 2+ of Gibraltar, Baleares, Malta, Creta, or Cyprus.",
+            "**Effect:** Gain a [Claim] in an Area adjacent to either the CENTRAL or the EASTERN MEDITERRANEAN Sea Zone."
+          ],
+          "source": "cards/missions-england-2023.md r01c08"
+        },
+        {
+          "id": "ENGLAND-r01c09",
+          "position": "r01c09",
+          "realm": "england",
+          "deck": "england",
+          "title": "Church of England",
+          "prestige": 3,
+          "chain": "2A → **3E**.",
+          "requirement": "State Religion is Protestant or Counter-Reformed. Maximum one of your Areas does not have the State Religion.",
+          "text": [
+            "Престиж: 3. Цепочка: 2A → **3E**.",
+            "State Religion is Protestant or Counter-Reformed. Maximum one of your Areas does not have the State Religion.",
+            "**Effect:** Gain 3 [Influence] in total in any Areas with your State Religion."
+          ],
+          "source": "cards/missions-england-2023.md r01c09"
+        },
+        {
+          "id": "ENGLAND-r01c10",
+          "position": "r01c10",
+          "realm": "england",
+          "deck": "england",
+          "title": "Colonial Ambitions",
+          "prestige": 5,
+          "chain": "2B, 2D → **3F**.",
+          "requirement": "Own 4+ Provinces adjacent to the SOUTHEASTERN ATLANTIC, EAST AFRICAN COAST, EAST INDIES, or GREAT AUSTRALIAN BIGHT Sea Zones.",
+          "text": [
+            "Престиж: 5. Цепочка: 2B, 2D → **3F**.",
+            "Own 4+ Provinces adjacent to the SOUTHEASTERN ATLANTIC, EAST AFRICAN COAST, EAST INDIES, or GREAT AUSTRALIAN BIGHT Sea Zones.",
+            "**Effect:** Gain 3 [Colonists] and 1 Light Ship adjacent to one of these [Towns]."
+          ],
+          "source": "cards/missions-england-2023.md r01c10"
+        },
+        {
+          "id": "ENGLAND-r02c01",
+          "position": "r02c01",
+          "realm": "england",
+          "deck": "england",
+          "title": "Continental Possessions",
+          "prestige": 5,
+          "chain": "1C, 3A → **2C**.",
+          "requirement": "Own or Vassalize 4+ Provinces in NETHERLANDS, FLANDERS & WALLONIA, or LOWER SAXONY.",
+          "text": [
+            "Престиж: 5. Цепочка: 1C, 3A → **2C**.",
+            "Own or Vassalize 4+ Provinces in NETHERLANDS, FLANDERS & WALLONIA, or LOWER SAXONY.",
+            "**Effect:** Gain 3 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-england-2023.md r02c01"
+        },
+        {
+          "id": "ENGLAND-r02c02",
+          "position": "r02c02",
+          "realm": "england",
+          "deck": "england",
+          "title": "East India Company",
+          "prestige": 6,
+          "chain": "2B, 2D → **3G**.",
+          "requirement": "Own or Vassalize 3+ of Bengal, Deccan, Coromandel, Gujarat, or Malacca.",
+          "text": [
+            "Престиж: 6. Цепочка: 2B, 2D → **3G**.",
+            "Own or Vassalize 3+ of Bengal, Deccan, Coromandel, Gujarat, or Malacca.",
+            "**Effect:** Gain 2 Infantry Units in any of your Distant [Towns] or pay 3 [Diplomatic Power] to *Research* “Trade Companies”."
+          ],
+          "source": "cards/missions-england-2023.md r02c02"
+        },
+        {
+          "id": "FRANCE-r01c01",
+          "position": "r01c01",
+          "realm": "france",
+          "deck": "france",
+          "title": "End English Occupation",
+          "prestige": 5,
+          "chain": "**1A** → 2A.",
+          "requirement": "England has no [Towns] in AQUITAINE and BRITTANY & NORMANDY.",
+          "text": [
+            "Престиж: 5. Цепочка: **1A** → 2A.",
+            "England has no [Towns] in AQUITAINE and BRITTANY & NORMANDY.",
+            "**Effect:** Gain a [Claim] in SEINE, and either remove 2 [Unrest] or gain 2 [Influence] in AQUITAINE, BRITTANY & NORMANDY, or LANGUEDOC."
+          ],
+          "source": "cards/missions-france-2023.md r01c01"
+        },
+        {
+          "id": "FRANCE-r01c02",
+          "position": "r01c02",
+          "realm": "france",
+          "deck": "france",
+          "title": "Subjugate French Dukes",
+          "prestige": 3,
+          "chain": "**1B** → 2B.",
+          "requirement": "Own or Vassalize Provence, Anjou, Nantes, and Rennes.",
+          "text": [
+            "Престиж: 3. Цепочка: **1B** → 2B.",
+            "Own or Vassalize Provence, Anjou, Nantes, and Rennes.",
+            "**Effect:** Gain a [Claim] in BURGUNDY or LOMBARDY. In each of BRITTANY & NORMANDY and AQUITAINE, if you own all Provinces, gain a [Core token] there. If you gain no [Core token], gain 2 [Military Power]."
+          ],
+          "source": "cards/missions-france-2023.md r01c02"
+        },
+        {
+          "id": "FRANCE-r01c03",
+          "position": "r01c03",
+          "realm": "france",
+          "deck": "france",
+          "title": "Reincorporate Burgundy",
+          "prestige": 3,
+          "chain": "**1C** → 2C.",
+          "requirement": "Own or Vassalize Bourgogne.",
+          "text": [
+            "Престиж: 3. Цепочка: **1C** → 2C.",
+            "Own or Vassalize Bourgogne.",
+            "**Effect:** Either remove 2 [Unrest], or gain a [Claim] in RHINELAND, FLANDERS & WALLONIA, or LOMBARDY."
+          ],
+          "source": "cards/missions-france-2023.md r01c03"
+        },
+        {
+          "id": "FRANCE-r01c04",
+          "position": "r01c04",
+          "realm": "france",
+          "deck": "france",
+          "title": "French Naval Power",
+          "prestige": 1,
+          "chain": "1A, 3B → **2A** → 3A, 3D, 3E.",
+          "requirement": "Have 2+ Heavy Ships and 4+ Light Ships.",
+          "text": [
+            "Престиж: 1. Цепочка: 1A, 3B → **2A** → 3A, 3D, 3E.",
+            "Have 2+ Heavy Ships and 4+ Light Ships.",
+            "**Effect:** Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-france-2023.md r01c04"
+        },
+        {
+          "id": "FRANCE-r01c05",
+          "position": "r01c05",
+          "realm": "france",
+          "deck": "france",
+          "title": "Italian Ambitions",
+          "prestige": 5,
+          "chain": "1B, 2C → **2B** → 3B.",
+          "requirement": "Own or Vassalize 5+ Provinces in LOMBARDY or CENTRAL ITALY.",
+          "text": [
+            "Престиж: 5. Цепочка: 1B, 2C → **2B** → 3B.",
+            "Own or Vassalize 5+ Provinces in LOMBARDY or CENTRAL ITALY.",
+            "**Effect:** Gain a [Core token] in an Area where you own all Provinces, and either 2 Galleys or 1 Light Ship in the GULF OF LION."
+          ],
+          "source": "cards/missions-france-2023.md r01c05"
+        },
+        {
+          "id": "FRANCE-r01c06",
+          "position": "r01c06",
+          "realm": "france",
+          "deck": "france",
+          "title": "Imperial Border Conflict",
+          "prestige": 4,
+          "chain": "1C → **2C** → 3A, 2B.",
+          "requirement": "Own or Vassalize Savoie and at least one of Luxembourg, Namur, Lorraine, Sundgau, or Brugge.",
+          "text": [
+            "Престиж: 4. Цепочка: 1C → **2C** → 3A, 2B.",
+            "Own or Vassalize Savoie and at least one of Luxembourg, Namur, Lorraine, Sundgau, or Brugge.",
+            "**Effect:** Either gain 4 [Influence] or 2 [Claims] in HRE Areas adjacent to your Realm."
+          ],
+          "source": "cards/missions-france-2023.md r01c06"
+        },
+        {
+          "id": "FRANCE-r01c07",
+          "position": "r01c07",
+          "realm": "france",
+          "deck": "france",
+          "title": "Secure the Low Countries",
+          "prestige": 6,
+          "chain": "2A, 2C → **3A** → 4B (серый), 4E (серый).",
+          "requirement": "Own or Vassalize 5+ Provinces in NETHERLANDS or FLANDERS & WALLONIA.",
+          "text": [
+            "Престиж: 6. Цепочка: 2A, 2C → **3A** → 4B (серый), 4E (серый).",
+            "Own or Vassalize 5+ Provinces in NETHERLANDS or FLANDERS & WALLONIA.",
+            "**Effect:** Gain 2 [Diplomatic Power] and 2 Light Ships in the ENGLISH CHANNEL."
+          ],
+          "source": "cards/missions-france-2023.md r01c07"
+        },
+        {
+          "id": "FRANCE-r01c08",
+          "position": "r01c08",
+          "realm": "france",
+          "deck": "france",
+          "title": "Claim the Two Sicilies",
+          "prestige": 4,
+          "chain": "2B → **3B** → 4B (серый), 2A.",
+          "requirement": "Own or Vassalize 3+ Provinces in NAPLES or SICILY.",
+          "text": [
+            "Престиж: 4. Цепочка: 2B → **3B** → 4B (серый), 2A.",
+            "Own or Vassalize 3+ Provinces in NAPLES or SICILY.",
+            "**Effect:** Gain a [Claim] or 2 [Influence], in either CENTRAL ITALY or ARAGON."
+          ],
+          "source": "cards/missions-france-2023.md r01c08"
+        },
+        {
+          "id": "FRANCE-r01c09",
+          "position": "r01c09",
+          "realm": "france",
+          "deck": "france",
+          "title": "Bases in North America",
+          "prestige": 2,
+          "chain": "2A → **3D**.",
+          "requirement": "Own 2+ of these Distant Provinces: Mississippi, Canada, Hudson Bay, Antilles, or Guyana.",
+          "text": [
+            "Престиж: 2. Цепочка: 2A → **3D**.",
+            "Own 2+ of these Distant Provinces: Mississippi, Canada, Hudson Bay, Antilles, or Guyana.",
+            "**Effect:** You may pay 1 [Administrative Power] to Expand the Bordeaux [Trade Node]."
+          ],
+          "source": "cards/missions-france-2023.md r01c09"
+        },
+        {
+          "id": "FRANCE-r01c10",
+          "position": "r01c10",
+          "realm": "france",
+          "deck": "france",
+          "title": "The Guinean Coast",
+          "prestige": 3,
+          "chain": "2A, 4B (серый) → **3E** → 4E (серый).",
+          "requirement": "Own 2+ of these Distant Provinces: Mali, Gold Coast, or Benin.",
+          "text": [
+            "Престиж: 3. Цепочка: 2A, 4B (серый) → **3E** → 4E (серый).",
+            "Own 2+ of these Distant Provinces: Mali, Gold Coast, or Benin.",
+            "**Effect:** Gain 10 [Ducats]."
+          ],
+          "source": "cards/missions-france-2023.md r01c10"
+        },
+        {
+          "id": "FRANCE-r02c01",
+          "position": "r02c01",
+          "realm": "france",
+          "deck": "france",
+          "title": "Mediterranean Control",
+          "prestige": 5,
+          "chain": "3A, 3B → **4B** → 3E.",
+          "requirement": "Own or Vassalize 4+ of Baleares, Corsica, Sardegna, Malta, Tunis, Oran, or Mitidja.",
+          "text": [
+            "Престиж: 5. Цепочка: 3A, 3B → **4B** → 3E.",
+            "Own or Vassalize 4+ of Baleares, Corsica, Sardegna, Malta, Tunis, Oran, or Mitidja.",
+            "**Effect:** Gain a [Claim] in any Area adjacent to the CENTRAL MEDITERRANEAN or EASTERN MEDITERRANEAN."
+          ],
+          "source": "cards/missions-france-2023.md r02c01"
+        },
+        {
+          "id": "FRANCE-r02c02",
+          "position": "r02c02",
+          "realm": "france",
+          "deck": "france",
+          "title": "Co. des Indes Orientales",
+          "prestige": 4,
+          "chain": "3A, 3E → **4E**.",
+          "requirement": "Own 2+ of these Distant Provinces: Bengal, Deccan, Coromandel, Malacca, Burma, or Siam.",
+          "text": [
+            "Престиж: 4. Цепочка: 3A, 3E → **4E**.",
+            "Own 2+ of these Distant Provinces: Bengal, Deccan, Coromandel, Malacca, Burma, or Siam.",
+            "**Effect:** Gain 2 Infantry Units in any of your Distant [Towns] or pay 3 [Diplomatic Power] to *Research* “Trade Companies”."
+          ],
+          "source": "cards/missions-france-2023.md r02c02"
+        },
+        {
+          "id": "GENERIC-r01c03",
+          "position": "r01c03",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Build a Fleet",
+          "prestige": 1,
+          "chain": "**1B** → 2B, 2D.",
+          "requirement": "Have 1+ Heavy Ships and 4+ Light Ships.",
+          "text": [
+            "Престиж: 1. Цепочка: **1B** → 2B, 2D.",
+            "Have 1+ Heavy Ships and 4+ Light Ships.",
+            "**Effect:** Gain 1 [Diplomatic Power] <u>or</u> **_Appoint_** an Admiral for free from the top 5 cards of any discard pile."
+          ],
+          "source": "cards/missions-generic.md r01c03"
+        },
+        {
+          "id": "GENERIC-r01c06",
+          "position": "r01c06",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Merchant Fleet",
+          "prestige": 2,
+          "chain": "**1D** → 2B, 2D.",
+          "requirement": "Occupy 5+ Trade Protection slots, adjacent to a total of at least 3 Trade Nodes.",
+          "text": [
+            "Престиж: 2. Цепочка: **1D** → 2B, 2D.",
+            "Occupy 5+ Trade Protection slots, adjacent to a total of at least 3 Trade Nodes.",
+            "**Effect:** Gain a third Merchant or 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-generic.md r01c06"
+        },
+        {
+          "id": "GENERIC-r01c07",
+          "position": "r01c07",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Control Electors",
+          "prestige": 2,
+          "chain": "**1E** → 2E, 2I.",
+          "requirement": "In 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, either have the most [Influence] (min. 2, no tie) or Own all Provinces in the Area.",
+          "text": [
+            "Престиж: 2. Цепочка: **1E** → 2E, 2I.",
+            "In 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, either have the most [Influence] (min. 2, no tie) or Own all Provinces in the Area.",
+            "**Effect:** Increase [Imperial Authority] by 1 <u>or</u> gain +1 [Manpower]."
+          ],
+          "source": "cards/missions-generic.md r01c07"
+        },
+        {
+          "id": "GENERIC-r02c06",
+          "position": "r02c06",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Dominate Trade",
+          "prestige": 3,
+          "chain": "1B, 1D → **2D** → 3D, 3L, 3M.",
+          "requirement": "Own 4+ Ports adjacent to a Maritime Trade Node where you occupy all Trade Protection slots. At least one of these Ports is not your Core Province.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3L, 3M.",
+            "Own 4+ Ports adjacent to a Maritime Trade Node where you occupy all Trade Protection slots. At least one of these Ports is not your Core Province.",
+            "**Effect:** Gain 2 Light Ships adjacent to this Node."
+          ],
+          "source": "cards/missions-generic.md r02c06"
+        },
+        {
+          "id": "GENERIC-r02c07",
+          "position": "r02c07",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Become Emperor",
+          "prestige": 3,
+          "chain": "1E, 2H → **2E** → 3J.",
+          "requirement": "Be the current Emperor of the Holy Roman Empire.",
+          "text": [
+            "Престиж: 3. Цепочка: 1E, 2H → **2E** → 3J.",
+            "Be the current Emperor of the Holy Roman Empire.",
+            "**Effect:** Increase [Imperial Authority] by 1 <u>or</u> gain 1 [Stability]."
+          ],
+          "source": "cards/missions-generic.md r02c07"
+        },
+        {
+          "id": "GENERIC-r02c10",
+          "position": "r02c10",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Religious Unity",
+          "prestige": 2,
+          "chain": "1C → **2G** → 3G.",
+          "requirement": "All your Areas follow your State Religion. At least one of these Areas has been converted from another starting Religion.",
+          "text": [
+            "Престиж: 2. Цепочка: 1C → **2G** → 3G.",
+            "All your Areas follow your State Religion. At least one of these Areas has been converted from another starting Religion.",
+            "**Effect:** Gain 1 [Stability] <u>or</u> remove 2 [Unrest]."
+          ],
+          "source": "cards/missions-generic.md r02c10"
+        },
+        {
+          "id": "GENERIC-r03c03",
+          "position": "r03c03",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Imperial Religious Unity",
+          "prestige": 4,
+          "chain": "1C, 1E → **2I** → 3C.",
+          "requirement": "State Religion is Counter-Reformed or Protestant. There are 4+ Elector Areas that have the same Religion as you. Max. 3 [Towns] in Elector Areas are Owned by Opponents of a different State Religion.",
+          "text": [
+            "Престиж: 4. Цепочка: 1C, 1E → **2I** → 3C.",
+            "State Religion is Counter-Reformed or Protestant. There are 4+ Elector Areas that have the same Religion as you. Max. 3 [Towns] in Elector Areas are Owned by Opponents of a different State Religion.",
+            "**Effect:** Increase [Imperial Authority] by 2 and gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-generic.md r03c03"
+        },
+        {
+          "id": "GENERIC-r03c06",
+          "position": "r03c06",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Colonial Power",
+          "prestige": 3,
+          "chain": "2B, 3K → **3B** → 4B.",
+          "requirement": "Own 4+ Ports facing at least 2 of these Sea Zones: S.W. ATLANTIC, S.E. ATLANTIC, EAST AFRICAN COAST, INDIAN OCEAN, EAST INDIES, or GREAT AUSTRALIAN BIGHT.",
+          "text": [
+            "Престиж: 3. Цепочка: 2B, 3K → **3B** → 4B.",
+            "Own 4+ Ports facing at least 2 of these Sea Zones: S.W. ATLANTIC, S.E. ATLANTIC, EAST AFRICAN COAST, INDIAN OCEAN, EAST INDIES, or GREAT AUSTRALIAN BIGHT.",
+            "**Effect:** Gain 3 [Colonists]."
+          ],
+          "source": "cards/missions-generic.md r03c06"
+        },
+        {
+          "id": "GENERIC-r03c07",
+          "position": "r03c07",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Beacon of Light",
+          "prestige": 3,
+          "chain": "2C, 2I → **3C** → 3H.",
+          "requirement": "Have at least +2 [Stability], while also having Researched 4+ Ideas.",
+          "text": [
+            "Престиж: 3. Цепочка: 2C, 2I → **3C** → 3H.",
+            "Have at least +2 [Stability], while also having Researched 4+ Ideas.",
+            "**Effect:** Gain 2 [Administrative Power] and **_Appoint_** an Advisor for free from the top 5 cards of any discard pile."
+          ],
+          "source": "cards/missions-generic.md r03c07"
+        },
+        {
+          "id": "GENERIC-r03c08",
+          "position": "r03c08",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Amphibious Assault",
+          "prestige": 4,
+          "chain": "2D, 2F → **3D** → 4A.",
+          "requirement": "Own or Vassalize 3+ Provinces in an Area where you have no Core Provinces, which is adjacent by sea, but not by land, to any of your other Areas.",
+          "text": [
+            "Престиж: 4. Цепочка: 2D, 2F → **3D** → 4A.",
+            "Own or Vassalize 3+ Provinces in an Area where you have no Core Provinces, which is adjacent by sea, but not by land, to any of your other Areas.",
+            "**Effect:** Gain a [Claim] in an Area adjacent by sea to any of those Provinces."
+          ],
+          "source": "cards/missions-generic.md r03c08"
+        },
+        {
+          "id": "GENERIC-r03c09",
+          "position": "r03c09",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Spread the True Faith",
+          "prestige": 3,
+          "chain": "2F, 2G → **3G** → 3M.",
+          "requirement": "Have Catholic State Religion, and Own all Provinces in 2+ Areas that were initially Muslim, but are now Catholic. Or vice versa.",
+          "text": [
+            "Престиж: 3. Цепочка: 2F, 2G → **3G** → 3M.",
+            "Have Catholic State Religion, and Own all Provinces in 2+ Areas that were initially Muslim, but are now Catholic. Or vice versa.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] adjacent by land to one of the Areas above."
+          ],
+          "source": "cards/missions-generic.md r03c09"
+        },
+        {
+          "id": "GENERIC-r03c10",
+          "position": "r03c10",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Secure Inheritance",
+          "prestige": 3,
+          "chain": "2H, 3C → **3H** → 4N, 4O.",
+          "requirement": "Own or Vassalize all Provinces of an NPR with 3+ Base Tax Income that you had a [Royal Marriage] and/or [Alliance] with at the start of the Round.",
+          "text": [
+            "Престиж: 3. Цепочка: 2H, 3C → **3H** → 4N, 4O.",
+            "Own or Vassalize all Provinces of an NPR with 3+ Base Tax Income that you had a [Royal Marriage] and/or [Alliance] with at the start of the Round.",
+            "**Effect:** Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-generic.md r03c10"
+        },
+        {
+          "id": "GENERIC-r04c01",
+          "position": "r04c01",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Regional Dominance",
+          "prestige": 4,
+          "chain": "2E, 3A → **3J** → 4N.",
+          "requirement": "Have a Base Tax Income of 15+ [Ducats]. Own 4+ Provinces that are Core Provinces of an adjacent Realm which had a higher Base Tax Income than you at the start of the game.",
+          "text": [
+            "Престиж: 4. Цепочка: 2E, 3A → **3J** → 4N.",
+            "Have a Base Tax Income of 15+ [Ducats]. Own 4+ Provinces that are Core Provinces of an adjacent Realm which had a higher Base Tax Income than you at the start of the game.",
+            "**Effect:** Gain 2 [Diplomatic Power] or 2 [Military Power]."
+          ],
+          "source": "cards/missions-generic.md r04c01"
+        },
+        {
+          "id": "GENERIC-r04c02",
+          "position": "r04c02",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Unite Italy",
+          "prestige": 8,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Own 15+ Provinces in LOMBARDY, VENETIA, CENTRAL ITALY, NAPLES, SICILY, or CORSICA & SARDINIA.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+            "Own 15+ Provinces in LOMBARDY, VENETIA, CENTRAL ITALY, NAPLES, SICILY, or CORSICA & SARDINIA.",
+            "**Effect:** Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces."
+          ],
+          "source": "cards/missions-generic.md r04c02"
+        },
+        {
+          "id": "GENERIC-r04c03",
+          "position": "r04c03",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Mare Nostrum",
+          "prestige": 4,
+          "chain": "2D, 3G → **3M** → 4P.",
+          "requirement": "Own or Vassalize 3+ of Gibraltar, Malta, Corsica, Tunis, Creta, Constantinople, Iskandariyya, or Cyprus.",
+          "text": [
+            "Престиж: 4. Цепочка: 2D, 3G → **3M** → 4P.",
+            "Own or Vassalize 3+ of Gibraltar, Malta, Corsica, Tunis, Creta, Constantinople, Iskandariyya, or Cyprus.",
+            "**Effect:** Gain 2 [Diplomatic Power], <u>or</u> **_Appoint_** an Admiral for free from the top 5 cards of any discard pile.",
+            "Названия Creta, Constantinople, Iskandariyya и Cyprus напечатаны серым."
+          ],
+          "source": "cards/missions-generic.md r04c03"
+        },
+        {
+          "id": "GENERIC-r04c04",
+          "position": "r04c04",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Leave the HRE",
+          "prestige": 2,
+          "chain": "2A, 2C → **3K** → 3B.",
+          "requirement": "Capital is within the initial HRE borders. Own all Provinces in Capital Area. Have a Government Idea, a Base Tax Income of 6+ [Ducats], or Own 2+ [Towns] outside of the HRE.",
+          "text": [
+            "Престиж: 2. Цепочка: 2A, 2C → **3K** → 3B.",
+            "Capital is within the initial HRE borders. Own all Provinces in Capital Area. Have a Government Idea, a Base Tax Income of 6+ [Ducats], or Own 2+ [Towns] outside of the HRE.",
+            "**Effect:** Gain 2 [Diplomatic Power] or 3 [Colonists]. Your Realm leaves the HRE. Place [Not HRE tokens] in all HRE Areas where you Own all Provinces."
+          ],
+          "source": "cards/missions-generic.md r04c04"
+        },
+        {
+          "id": "GENERIC-r04c05",
+          "position": "r04c05",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Conquer Rival Lands",
+          "prestige": 6,
+          "chain": "3A, 3D → **4A** → 5A.",
+          "requirement": "Own 3+ Provinces that are Core Provinces of one of your Opponents.",
+          "text": [
+            "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+            "Own 3+ Provinces that are Core Provinces of one of your Opponents.",
+            "**Effect:** Gain a [Claim] in the Area closest to your Realm (choose if multiple) with Opponent Provinces."
+          ],
+          "source": "cards/missions-generic.md r04c05"
+        },
+        {
+          "id": "GENERIC-r04c06",
+          "position": "r04c06",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Colonial Empire",
+          "prestige": 4,
+          "chain": "3B, 5A → **4B**.",
+          "requirement": "Either Own 5+ Provinces adjacent to each other on a single Distant Continent, <u>or</u> Provinces on 4+ different Distant Continents.",
+          "text": [
+            "Престиж: 4. Цепочка: 3B, 5A → **4B**.",
+            "Either Own 5+ Provinces adjacent to each other on a single Distant Continent, <u>or</u> Provinces on 4+ different Distant Continents.",
+            "**Effect:** Gain an Alliance with any Distant Realm adjacent to your Realm."
+          ],
+          "source": "cards/missions-generic.md r04c06"
+        },
+        {
+          "id": "GENERIC-r04c07",
+          "position": "r04c07",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Dominate the Baltic",
+          "prestige": 4,
+          "chain": "2D, 2F → **3L**.",
+          "requirement": "Own or Vassalize 6+ Ports facing SKAGERRAK, BALTIC SEA, or GULF OF BOTHNIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 2D, 2F → **3L**.",
+            "Own or Vassalize 6+ Ports facing SKAGERRAK, BALTIC SEA, or GULF OF BOTHNIA.",
+            "**Effect:** Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-generic.md r04c07"
+        },
+        {
+          "id": "GENERIC-r04c08",
+          "position": "r04c08",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "German Confederation",
+          "prestige": 7,
+          "chain": "3H, 3J → **4N** → 5A.",
+          "requirement": "Own or Vassalize 12+ Provinces in original HRE Areas. Have 2+ [Alliances] with HRE member Realms.",
+          "text": [
+            "Престиж: 7. Цепочка: 3H, 3J → **4N** → 5A.",
+            "Own or Vassalize 12+ Provinces in original HRE Areas. Have 2+ [Alliances] with HRE member Realms.",
+            "**Effect:** Gain 2 [Influence] in any HRE Area. Set [Imperial Authority] to 0."
+          ],
+          "source": "cards/missions-generic.md r04c08"
+        },
+        {
+          "id": "GENERIC-r04c09",
+          "position": "r04c09",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Dominate the Balkans",
+          "prestige": 5,
+          "chain": "3A, 3M → **4P**.",
+          "requirement": "Own or Vassalize all Provinces in 2+ of DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, or WALLACHIA & BULGARIA.",
+          "text": [
+            "Престиж: 5. Цепочка: 3A, 3M → **4P**.",
+            "Own or Vassalize all Provinces in 2+ of DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, or WALLACHIA & BULGARIA.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] adjacent by land to one of the Areas above.",
+            "Названия SERBIA & ALBANIA и WALLACHIA & BULGARIA напечатаны серым."
+          ],
+          "source": "cards/missions-generic.md r04c09"
+        },
+        {
+          "id": "GENERIC-r04c10",
+          "position": "r04c10",
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Grand Empire",
+          "prestige": 8,
+          "chain": "4A, 4N → **5A** → 4B.",
+          "requirement": "Have a Base Tax Income of 40+ [Ducats], all in Areas connected to each other by land.",
+          "text": [
+            "Престиж: 8. Цепочка: 4A, 4N → **5A** → 4B.",
+            "Have a Base Tax Income of 40+ [Ducats], all in Areas connected to each other by land.",
+            "**Effect:** Gain 3 [Administrative Power]."
+          ],
+          "source": "cards/missions-generic.md r04c10"
+        },
+        {
+          "id": "KALMAR-UNION-r01c01",
+          "position": "r01c01",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "The Norwegian Crown",
+          "prestige": 2,
+          "chain": "**1A** → 2A, 2C.",
+          "requirement": "Own or Vassalize all Provinces in TRØNDELAG, VESTLANDET, and ØSTLANDET.",
+          "text": [
+            "Престиж: 2. Цепочка: **1A** → 2A, 2C.",
+            "Own or Vassalize all Provinces in TRØNDELAG, VESTLANDET, and ØSTLANDET.",
+            "**Effect:** Gain 2 Light Ships in the NORTH SEA and a [Claim] adjacent to ØSTLANDET."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c01"
+        },
+        {
+          "id": "KALMAR-UNION-r01c02",
+          "position": "r01c02",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "King of the Wends",
+          "prestige": 4,
+          "chain": "**1B** → 2B.",
+          "requirement": "Own or Vassalize 2+ Provinces in POMERANIA.",
+          "text": [
+            "Престиж: 4. Цепочка: **1B** → 2B.",
+            "Own or Vassalize 2+ Provinces in POMERANIA.",
+            "**Effect:** Gain a [Claim] or 2 [Influence] in POMERANIA, or an Area adjacent to it by land."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c02"
+        },
+        {
+          "id": "KALMAR-UNION-r01c03",
+          "position": "r01c03",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Consolidate Power",
+          "prestige": 2,
+          "chain": "**1C** → 2A, 2C.",
+          "requirement": "Have a Ruler, at least +1 [Stability], and no [Unrest] in own Core Provinces. Have an [Alliance] with a Realm which was not your Ally at the start of the game.",
+          "text": [
+            "Престиж: 2. Цепочка: **1C** → 2A, 2C.",
+            "Have a Ruler, at least +1 [Stability], and no [Unrest] in own Core Provinces. Have an [Alliance] with a Realm which was not your Ally at the start of the game.",
+            "**Effect:** Gain 2 [Administrative Power] or 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c03"
+        },
+        {
+          "id": "KALMAR-UNION-r01c04",
+          "position": "r01c04",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Our Land by Right",
+          "prestige": 3,
+          "chain": "1A, 1C → **2A** → 3A, 3B.",
+          "requirement": "Own all Provinces in every Area where you have Core Provinces.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1C → **2A** → 3A, 3B.",
+            "Own all Provinces in every Area where you have Core Provinces.",
+            "**Effect:** Gain a [Claim] or 2 [Influence] in an Area adjacent to GÖTALAND & SKÅNE."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c04"
+        },
+        {
+          "id": "KALMAR-UNION-r01c05",
+          "position": "r01c05",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Decline of the Hansa",
+          "prestige": 4,
+          "chain": "1B, 2C → **2B** → 3B, 3D.",
+          "requirement": "Own or Vassalize 2+ of Lübeck, Riga, Hamburg, or Bremen.",
+          "text": [
+            "Престиж: 4. Цепочка: 1B, 2C → **2B** → 3B, 3D.",
+            "Own or Vassalize 2+ of Lübeck, Riga, Hamburg, or Bremen.",
+            "**Effect:** Gain 2 [Diplomatic Power] or a third Merchant."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c05"
+        },
+        {
+          "id": "KALMAR-UNION-r01c06",
+          "position": "r01c06",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Dominate Northern Trade",
+          "prestige": 1,
+          "chain": "1A, 1C → **2C** → 3C, 3D, 2B.",
+          "requirement": "Occupy 5+ Trade Protection Slots, adjacent to at least 4 Trade Nodes in total.",
+          "text": [
+            "Престиж: 1. Цепочка: 1A, 1C → **2C** → 3C, 3D, 2B.",
+            "Occupy 5+ Trade Protection Slots, adjacent to at least 4 Trade Nodes in total.",
+            "**Effect:** Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c06"
+        },
+        {
+          "id": "KALMAR-UNION-r01c07",
+          "position": "r01c07",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Unify Scandinavia",
+          "prestige": 5,
+          "chain": "2A → **3A** → 4A, 3C.",
+          "requirement": "Own or Vassalize all Danish, Swedish, and Norwegian Core Provinces.",
+          "text": [
+            "Престиж: 5. Цепочка: 2A → **3A** → 4A, 3C.",
+            "Own or Vassalize all Danish, Swedish, and Norwegian Core Provinces.",
+            "**Effect:** Gain 1 [Stability] and [Core tokens] in 2 Areas adjacent to your Capital Area where you Own all Provinces."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c07"
+        },
+        {
+          "id": "KALMAR-UNION-r01c08",
+          "position": "r01c08",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Meddle in Imperial Affairs",
+          "prestige": 6,
+          "chain": "2A, 2B → **3B** → 4B.",
+          "requirement": "Have Protestant State Religion and [Alliances] with 2+ Protestant Realms within the HRE. Occupy or Own 4+ non-Coastal original HRE Provinces.",
+          "text": [
+            "Престиж: 6. Цепочка: 2A, 2B → **3B** → 4B.",
+            "Have Protestant State Religion and [Alliances] with 2+ Protestant Realms within the HRE. Occupy or Own 4+ non-Coastal original HRE Provinces.",
+            "**Effect:** Gain 2 [Military Power] or 2 [Influence] in any Protestant HRE Area."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c08"
+        },
+        {
+          "id": "KALMAR-UNION-r01c09",
+          "position": "r01c09",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Reclaim Baltic Shores",
+          "prestige": 4,
+          "chain": "2C, 3A → **3C** → 4A, 4B.",
+          "requirement": "Own or Vassalize 3+ Provinces in KARELIA, ESTONIA & LIVONIA, or PRUSSIA, of which 2+ must be Ports.",
+          "text": [
+            "Престиж: 4. Цепочка: 2C, 3A → **3C** → 4A, 4B.",
+            "Own or Vassalize 3+ Provinces in KARELIA, ESTONIA & LIVONIA, or PRUSSIA, of which 2+ must be Ports.",
+            "**Effect:** Gain 1 [Military Power] and a [Claim] in one of the Areas above."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c09"
+        },
+        {
+          "id": "KALMAR-UNION-r01c10",
+          "position": "r01c10",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Establish Colonies",
+          "prestige": 4,
+          "chain": "2B, 2C → **3D**.",
+          "requirement": "Own 2+ of New England, Antilles, Gold Coast, or Coromandel.",
+          "text": [
+            "Престиж: 4. Цепочка: 2B, 2C → **3D**.",
+            "Own 2+ of New England, Antilles, Gold Coast, or Coromandel.",
+            "**Effect:** Gain 10 [Ducats] and 2 [Colonists]."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r01c10"
+        },
+        {
+          "id": "KALMAR-UNION-r02c01",
+          "position": "r02c01",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "Claim Karelia",
+          "prestige": 5,
+          "chain": "3A, 3C → **4A**.",
+          "requirement": "Own or Vassalize 3+ Provinces in POMORYE, KARELIA, or NOVGOROD.",
+          "text": [
+            "Престиж: 5. Цепочка: 3A, 3C → **4A**.",
+            "Own or Vassalize 3+ Provinces in POMORYE, KARELIA, or NOVGOROD.",
+            "**Effect:** Gain 2 [Military Power] and a [Claim] in ESTONIA & LIVONIA."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r02c01"
+        },
+        {
+          "id": "KALMAR-UNION-r02c02",
+          "position": "r02c02",
+          "realm": "kalmar",
+          "deck": "kalmar-union",
+          "title": "The Polish Deluge",
+          "prestige": 7,
+          "chain": "3B, 3C → **4B**.",
+          "requirement": "Own or Vassalize 5+ Provinces in PRUSSIA, WIELKOPOLSKA, MAZOVIA & MALOPOLSKA, or LITHUANIA.",
+          "text": [
+            "Престиж: 7. Цепочка: 3B, 3C → **4B**.",
+            "Own or Vassalize 5+ Provinces in PRUSSIA, WIELKOPOLSKA, MAZOVIA & MALOPOLSKA, or LITHUANIA.",
+            "**Effect:** Gain 3 [Military Power]."
+          ],
+          "source": "cards/missions-kalmar-union-2023.md r02c02"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c01",
+          "position": "r01c01",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Integrate Principalities",
+          "prestige": 2,
+          "chain": "**1A** → 2A, 2D.",
+          "requirement": "Own 3+ of Perm, Beloozero, Pskov, Yaroslavl, Tver, Odoyev, or Ryazan.",
+          "text": [
+            "Престиж: 2. Цепочка: **1A** → 2A, 2D.",
+            "Own 3+ of Perm, Beloozero, Pskov, Yaroslavl, Tver, Odoyev, or Ryazan.",
+            "**Effect:** Gain [Claim] in Ural, and either a [Claim] or 2 [Influence] in NOVGOROD or an Area containing any of the Provinces above."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c01"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c02",
+          "position": "r01c02",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "To Arms!",
+          "prestige": 1,
+          "chain": "**1B** → 2A, 2B.",
+          "requirement": "Have all your [Manpower] Deployed.",
+          "text": [
+            "Престиж: 1. Цепочка: **1B** → 2A, 2B.",
+            "Have all your [Manpower] Deployed.",
+            "**Effect:** Gain a [Claim] in NOVGOROD, WHITE RUTHENIA, KAZAN, or SARATOV."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c02"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c03",
+          "position": "r01c03",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Tame the Steppes",
+          "prestige": 3,
+          "chain": "**1C** → 2C, 2D.",
+          "requirement": "Own or Vassalize any 2+ of Kazan, Volga, or any Provinces in SARATOV.",
+          "text": [
+            "Престиж: 3. Цепочка: **1C** → 2C, 2D.",
+            "Own or Vassalize any 2+ of Kazan, Volga, or any Provinces in SARATOV.",
+            "**Effect:** Gain [Claims] in 2 of ASTRAKHAN, SARATOV, KAZAN, or Volga. You may pay 3 [Military Power] to *Research* “Noble Knights”."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c03"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c04",
+          "position": "r01c04",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Conquer Novgorod",
+          "prestige": 4,
+          "chain": "1A, 1B → **2A** → 3A, 3E.",
+          "requirement": "Own or Vassalize 4+ Provinces in NOVGOROD, KARELIA, or POMORYE.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A, 1B → **2A** → 3A, 3E.",
+            "Own or Vassalize 4+ Provinces in NOVGOROD, KARELIA, or POMORYE.",
+            "**Effect:** Gain a [Claim] in an Area adjacent to your Realm, and 2 [Influence] in MOSCOW & RYAZAN, CENTRAL RUSSIA, or PERM."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c04"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c05",
+          "position": "r01c05",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Liberate Ruthenia",
+          "prestige": 5,
+          "chain": "1B → **2B** → 3B, 3E.",
+          "requirement": "Own or Vassalize any 4+ Provinces in WHITE RUTHENIA, WESTERN UKRAINE, or EASTERN UKRAINE.",
+          "text": [
+            "Престиж: 5. Цепочка: 1B → **2B** → 3B, 3E.",
+            "Own or Vassalize any 4+ Provinces in WHITE RUTHENIA, WESTERN UKRAINE, or EASTERN UKRAINE.",
+            "**Effect:** Gain 2 [Claims] or 4 [Influence] in Areas adjacent to your Realm."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c05"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c06",
+          "position": "r01c06",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Control the Volga",
+          "prestige": 5,
+          "chain": "1C → **2C** → 3B, 3C.",
+          "requirement": "Own or Vassalize Provinces with a total Tax Value of 6+ [Ducats] among Kazan, Volga, or any Provinces in SARATOV or ASTRAKHAN.",
+          "text": [
+            "Престиж: 5. Цепочка: 1C → **2C** → 3B, 3C.",
+            "Own or Vassalize Provinces with a total Tax Value of 6+ [Ducats] among Kazan, Volga, or any Provinces in SARATOV or ASTRAKHAN.",
+            "**Effect:** Gain a [Claim] in CRIMEA, Nogai, or Tyumen."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c06"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c07",
+          "position": "r01c07",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "The Siberian Frontier",
+          "prestige": 2,
+          "chain": "1A, 1C → **2D** → 3C, 3D.",
+          "requirement": "Own Ural and West Siberia.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1C → **2D** → 3C, 3D.",
+            "Own Ural and West Siberia.",
+            "**Effect:** Gain a [Claim] in East Siberia."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c07"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c08",
+          "position": "r01c08",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Form Russia",
+          "prestige": 4,
+          "chain": "2A → **3A**.",
+          "requirement": "Own all Provinces in MOSCOW & RYAZAN, C. RUSSIA, VOLOGDA, PERM, NOVGOROD, KARELIA, and POMORYE. Have at least +1 [Stability].",
+          "text": [
+            "Престиж: 4. Цепочка: 2A → **3A**.",
+            "Own all Provinces in MOSCOW & RYAZAN, C. RUSSIA, VOLOGDA, PERM, NOVGOROD, KARELIA, and POMORYE. Have at least +1 [Stability].",
+            "**Effect:** Gain [Core tokens] in 3 of these Areas, and a [Claim] in SARATOV or WHITE RUTHENIA."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c08"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c09",
+          "position": "r01c09",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Black Sea Ports",
+          "prestige": 5,
+          "chain": "2B, 2C → **3B**.",
+          "requirement": "Own or Vassalize 5+ Ports facing the BLACK SEA.",
+          "text": [
+            "Престиж: 5. Цепочка: 2B, 2C → **3B**.",
+            "Own or Vassalize 5+ Ports facing the BLACK SEA.",
+            "**Effect:** Gain 2 Light Ships in the BLACK SEA."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c09"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r01c10",
+          "position": "r01c10",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Consolidate the Steppes",
+          "prestige": 4,
+          "chain": "2C, 2D → **3C**.",
+          "requirement": "Own 2+ of Tyumen, Nogai, and Kazakhstan.",
+          "text": [
+            "Престиж: 4. Цепочка: 2C, 2D → **3C**.",
+            "Own 2+ of Tyumen, Nogai, and Kazakhstan.",
+            "**Effect:** Gain 3 [Military Power] and a [Claim] adjacent to one of those [Towns]."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r01c10"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r02c01",
+          "position": "r02c01",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Reach the Pacific Ocean",
+          "prestige": 3,
+          "chain": "2D → **3D**.",
+          "requirement": "Own East Siberia and Okhotsk.",
+          "text": [
+            "Престиж: 3. Цепочка: 2D → **3D**.",
+            "Own East Siberia and Okhotsk.",
+            "**Effect:** Gain 1 Light Ship in the SEA OF OKHOTSK, and either 2 [Diplomatic Power] or a [Claim] in Furdan."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r02c01"
+        },
+        {
+          "id": "MUSCOVY-RUSSIA-r02c02",
+          "position": "r02c02",
+          "realm": "muscovy",
+          "deck": "muscovy-russia",
+          "title": "Window on the West",
+          "prestige": 5,
+          "chain": "2A, 2B → **3E**.",
+          "requirement": "Own or Vassalize 5+ Ports facing the BALTIC SEA or GULF OF BOTHNIA.",
+          "text": [
+            "Престиж: 5. Цепочка: 2A, 2B → **3E**.",
+            "Own or Vassalize 5+ Ports facing the BALTIC SEA or GULF OF BOTHNIA.",
+            "**Effect:** Develop a Small [Town] adjacent to the BALTIC SEA or GULF OF BOTHNIA into a Large [Town]. Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-muscovy-russia-2023.md r02c02"
+        },
+        {
+          "id": "OTTOMANS-r01c01",
+          "position": "r01c01",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "City of the World’s Desire",
+          "prestige": 3,
+          "chain": "**1A** → 2A.",
+          "requirement": "Own or Vassalize Constantinople, and at least one of Athína, Morea, or Naxos.",
+          "text": [
+            "Престиж: 3. Цепочка: **1A** → 2A.",
+            "Own or Vassalize Constantinople, and at least one of Athína, Morea, or Naxos.",
+            "**Effect:** Gain a [Core token] in MACEDONIA & THRACE and a [Claim] in SERBIA & ALBANIA. You may pay 2 [Administrative Power] to immediately *Research* the “Tolerance” Idea."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c01"
+        },
+        {
+          "id": "OTTOMANS-r01c02",
+          "position": "r01c02",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Expand Devshirme System",
+          "prestige": 1,
+          "chain": "**1B** → 2B.",
+          "requirement": "Have all your [Manpower] Deployed.",
+          "text": [
+            "Престиж: 1. Цепочка: **1B** → 2B.",
+            "Have all your [Manpower] Deployed.",
+            "**Effect:** Gain [Claims] in NORTHERN ANATOLIA and KARAMAN. You may pay 2 [Military Power] to immediately *Research* the “Tercios/Janissaries” Idea."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c02"
+        },
+        {
+          "id": "OTTOMANS-r01c03",
+          "position": "r01c03",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Last Crusader Bastion",
+          "prestige": 2,
+          "chain": "**1C** → 2C.",
+          "requirement": "Annex or Vassalize Rhodes during Peace Resolution.",
+          "text": [
+            "Престиж: 2. Цепочка: **1C** → 2C.",
+            "Annex or Vassalize Rhodes during Peace Resolution.",
+            "**Effect:** Gain 1 Galley, and a [Claim] in AEGEAN ARCHIPELAGO or CYPRUS."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c03"
+        },
+        {
+          "id": "OTTOMANS-r01c04",
+          "position": "r01c04",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Balkan Foothold",
+          "prestige": 4,
+          "chain": "1A → **2A** → 3A.",
+          "requirement": "Own or Vassalize 5+ Provinces in SERBIA & ALBANIA, CROATIA & BOSNIA, or WALLACHIA & BULGARIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A → **2A** → 3A.",
+            "Own or Vassalize 5+ Provinces in SERBIA & ALBANIA, CROATIA & BOSNIA, or WALLACHIA & BULGARIA.",
+            "**Effect:** Gain [Claims] in 3 of DALMATIA, HUNGARIAN PLAIN, TRANSYLVANIA, or any of the Areas above."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c04"
+        },
+        {
+          "id": "OTTOMANS-r01c05",
+          "position": "r01c05",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Safeguard Anatolia",
+          "prestige": 4,
+          "chain": "1B → **2B** → 3B, 3D, 3E.",
+          "requirement": "Own or Vassalize 5+ Provinces in KARAMAN, or in Areas adjacent to KARAMAN by land, that are not among your Core Provinces.",
+          "text": [
+            "Престиж: 4. Цепочка: 1B → **2B** → 3B, 3D, 3E.",
+            "Own or Vassalize 5+ Provinces in KARAMAN, or in Areas adjacent to KARAMAN by land, that are not among your Core Provinces.",
+            "**Effect:** Gain [Claims] in 3 of RUM, KURDISTAN, CRIMEA, SYRIA, or PALESTINE."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c05"
+        },
+        {
+          "id": "OTTOMANS-r01c06",
+          "position": "r01c06",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Mediterranean Supremacy",
+          "prestige": 2,
+          "chain": "1C → **2C** → 3B, 3C, 3D.",
+          "requirement": "Own or Vassalize 2+ of Creta, Cyprus, Malta, Sardegna, or Baleares.",
+          "text": [
+            "Престиж: 2. Цепочка: 1C → **2C** → 3B, 3C, 3D.",
+            "Own or Vassalize 2+ of Creta, Cyprus, Malta, Sardegna, or Baleares.",
+            "**Effect:** Gain 1 Light Ship, and a [Claim] in NAPLES or SICILY."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c06"
+        },
+        {
+          "id": "OTTOMANS-r01c07",
+          "position": "r01c07",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Control the Danube",
+          "prestige": 6,
+          "chain": "2A → **3A**.",
+          "requirement": "Own or Vassalize Beograd, Pest, and 2+ other original Hungarian Core Provinces.",
+          "text": [
+            "Престиж: 6. Цепочка: 2A → **3A**.",
+            "Own or Vassalize Beograd, Pest, and 2+ other original Hungarian Core Provinces.",
+            "**Effect:** Gain 2 [Military Power], and a [Claim] in ROYAL HUNGARY."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c07"
+        },
+        {
+          "id": "OTTOMANS-r01c08",
+          "position": "r01c08",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Conquer Levant",
+          "prestige": 5,
+          "chain": "2B, 2C → **3B** → 4B.",
+          "requirement": "Occupy, Own, or Vassalize 4+ Provinces in SYRIA or PALESTINE.",
+          "text": [
+            "Престиж: 5. Цепочка: 2B, 2C → **3B** → 4B.",
+            "Occupy, Own, or Vassalize 4+ Provinces in SYRIA or PALESTINE.",
+            "**Effect:** Gain 2 [Military Power], and a [Claim] in EGYPT and CYRENAICA."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c08"
+        },
+        {
+          "id": "OTTOMANS-r01c09",
+          "position": "r01c09",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Control Barbary Coast",
+          "prestige": 4,
+          "chain": "2C, 4B → **3C** → 4B.",
+          "requirement": "Own or Vassalize 6+ Provinces in TRIPOLITANIA, TUNISIA, or ALGIERS.",
+          "text": [
+            "Престиж: 4. Цепочка: 2C, 4B → **3C** → 4B.",
+            "Own or Vassalize 6+ Provinces in TRIPOLITANIA, TUNISIA, or ALGIERS.",
+            "**Effect:** Gain 2 Galleys, and a [Claim] in any of the above Areas."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c09"
+        },
+        {
+          "id": "OTTOMANS-r01c10",
+          "position": "r01c10",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Control Black Sea",
+          "prestige": 3,
+          "chain": "2B, 2C → **3D**.",
+          "requirement": "Own or Vassalize 9+ Ports facing the BLACK SEA.",
+          "text": [
+            "Престиж: 3. Цепочка: 2B, 2C → **3D**.",
+            "Own or Vassalize 9+ Ports facing the BLACK SEA.",
+            "**Effect:** Gain 2 Light Ships."
+          ],
+          "source": "cards/missions-ottomans-2023.md r01c10"
+        },
+        {
+          "id": "OTTOMANS-r02c01",
+          "position": "r02c01",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Conquer Mesopotamia",
+          "prestige": 6,
+          "chain": "2B → **3E**.",
+          "requirement": "Own or Vassalize Mosul, Kirkuk, Tikrit, Baghdad, and Basra.",
+          "text": [
+            "Престиж: 6. Цепочка: 2B → **3E**.",
+            "Own or Vassalize Mosul, Kirkuk, Tikrit, Baghdad, and Basra.",
+            "**Effect:** Gain 3 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-ottomans-2023.md r02c01"
+        },
+        {
+          "id": "OTTOMANS-r02c02",
+          "position": "r02c02",
+          "realm": "ottomans",
+          "deck": "ottomans",
+          "title": "Conquer Egypt",
+          "prestige": 6,
+          "chain": "3B, 3C → **4B** → 3C.",
+          "requirement": "Own or Vassalize all Provinces in EGYPT and CYRENAICA.",
+          "text": [
+            "Престиж: 6. Цепочка: 3B, 3C → **4B** → 3C.",
+            "Own or Vassalize all Provinces in EGYPT and CYRENAICA.",
+            "**Effect:** Gain [Claims] in 3 of Hejaz, Yemen, AEGEAN ARCHIPELAGO, TRIPOLITANIA, TUNISIA, or ALGIERS."
+          ],
+          "source": "cards/missions-ottomans-2023.md r02c02"
+        },
+        {
+          "id": "POLAND-r01c01",
+          "position": "r01c01",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Recover from Varna",
+          "prestige": 2,
+          "chain": "**1A** → 2A, 2D.",
+          "requirement": "Have 2+ [Alliances], a [Royal Marriage], and a Ruler (not Interregnum), in play.",
+          "text": [
+            "Престиж: 2. Цепочка: **1A** → 2A, 2D.",
+            "Have 2+ [Alliances], a [Royal Marriage], and a Ruler (not Interregnum), in play.",
+            "**Effect:** Gain 1 [Stability]. You may pay 3 [Administrative Power] to immediately *Research* “Tolerance”."
+          ],
+          "source": "cards/missions-poland-2023.md r01c01"
+        },
+        {
+          "id": "POLAND-r01c02",
+          "position": "r01c02",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Defeat the Knights",
+          "prestige": 3,
+          "chain": "**1B** → 2B.",
+          "requirement": "Own or Vassalize 3+ Provinces in PRUSSIA.",
+          "text": [
+            "Престиж: 3. Цепочка: **1B** → 2B.",
+            "Own or Vassalize 3+ Provinces in PRUSSIA.",
+            "**Effect:** Gain 2 Galleys in the BALTIC SEA and a [Claim] in an Area adjacent to it, or pay 3 [Military Power] to immediately *Research* “Noble Knights”."
+          ],
+          "source": "cards/missions-poland-2023.md r01c02"
+        },
+        {
+          "id": "POLAND-r01c03",
+          "position": "r01c03",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Reincorporate Mazovia",
+          "prestige": 1,
+          "chain": "**1C** → 2A.",
+          "requirement": "Own Warszawa, and have 3+ Large [Towns].",
+          "text": [
+            "Престиж: 1. Цепочка: **1C** → 2A.",
+            "Own Warszawa, and have 3+ Large [Towns].",
+            "**Effect:** Draw an Administrative or Diplomatic Action Card, or gain [Claims] in LITHUANIA and RED RUTHENIA."
+          ],
+          "source": "cards/missions-poland-2023.md r01c03"
+        },
+        {
+          "id": "POLAND-r01c04",
+          "position": "r01c04",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "The Commonwealth",
+          "prestige": 4,
+          "chain": "1A, 1C → **2A** → 3A, 3B, 3E.",
+          "requirement": "Own or Vassalize all Provinces in LITHUANIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 1A, 1C → **2A** → 3A, 3B, 3E.",
+            "Own or Vassalize all Provinces in LITHUANIA.",
+            "**Effect:** Gain a [Claim] or 2 [Influence] in 2 of: RED RUTHENIA, WHITE RUTHENIA, WESTERN UKRAINE, EASTERN UKRAINE, or MOLDAVIA."
+          ],
+          "source": "cards/missions-poland-2023.md r01c04"
+        },
+        {
+          "id": "POLAND-r01c05",
+          "position": "r01c05",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "The Polish Navy",
+          "prestige": 2,
+          "chain": "1B, 3E → **2B** → 3B.",
+          "requirement": "Own 2+ Ports and 4+ Light Ships.",
+          "text": [
+            "Престиж: 2. Цепочка: 1B, 3E → **2B** → 3B.",
+            "Own 2+ Ports and 4+ Light Ships.",
+            "**Effect:** Gain a [Claim] in an Area adjacent to a Sea Zone that has any of your Ports facing it."
+          ],
+          "source": "cards/missions-poland-2023.md r01c05"
+        },
+        {
+          "id": "POLAND-r01c06",
+          "position": "r01c06",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Jagiellonian Dynasty",
+          "prestige": 5,
+          "chain": "1A → **2D** → 3D.",
+          "requirement": "Own or Vassalize 4+ Provinces in BOHEMIA, ROYAL HUNGARY, HUN. PLAIN, or TRANSYLVANIA.",
+          "text": [
+            "Престиж: 5. Цепочка: 1A → **2D** → 3D.",
+            "Own or Vassalize 4+ Provinces in BOHEMIA, ROYAL HUNGARY, HUN. PLAIN, or TRANSYLVANIA.",
+            "**Effect:** Gain a [Claim] or 2 [Influence] in any Area with Bohemian or Hungarian Core Provinces."
+          ],
+          "source": "cards/missions-poland-2023.md r01c06"
+        },
+        {
+          "id": "POLAND-r01c07",
+          "position": "r01c07",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Break the Rus",
+          "prestige": 6,
+          "chain": "2A, 3B → **3A** → 3D.",
+          "requirement": "Own or Vassalize 8+ Provinces adjacent to MOSCOW & RYAZAN.",
+          "text": [
+            "Престиж: 6. Цепочка: 2A, 3B → **3A** → 3D.",
+            "Own or Vassalize 8+ Provinces adjacent to MOSCOW & RYAZAN.",
+            "**Effect:** Gain a third Merchant or 3 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-poland-2023.md r01c07"
+        },
+        {
+          "id": "POLAND-r01c08",
+          "position": "r01c08",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Dominate the Baltic",
+          "prestige": 4,
+          "chain": "2A, 2B → **3B** → 4B, 4F, 3A.",
+          "requirement": "Own or Vassalize 4+ Provinces in ESTONIA & LIVONIA or POMERANIA.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 2B → **3B** → 4B, 4F, 3A.",
+            "Own or Vassalize 4+ Provinces in ESTONIA & LIVONIA or POMERANIA.",
+            "**Effect:** You may pay 1 [Administrative Power] to Expand the Baltic Sea [Trade Node] or the Lübeck [Trade Node]."
+          ],
+          "source": "cards/missions-poland-2023.md r01c08"
+        },
+        {
+          "id": "POLAND-r01c09",
+          "position": "r01c09",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Revenge for Varna",
+          "prestige": 6,
+          "chain": "2D, 3A → **3D** → 3E.",
+          "requirement": "Own or Vassalize all Provinces in WALLACHIA & BULGARIA.",
+          "text": [
+            "Престиж: 6. Цепочка: 2D, 3A → **3D** → 3E.",
+            "Own or Vassalize all Provinces in WALLACHIA & BULGARIA.",
+            "**Effect:** Gain 3 [Military Power]."
+          ],
+          "source": "cards/missions-poland-2023.md r01c09"
+        },
+        {
+          "id": "POLAND-r01c10",
+          "position": "r01c10",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "Black Sea Ports",
+          "prestige": 4,
+          "chain": "2A, 3D → **3E** → 2B.",
+          "requirement": "Own or Vassalize 4+ Ports facing the BLACK SEA.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 3D → **3E** → 2B.",
+            "Own or Vassalize 4+ Ports facing the BLACK SEA.",
+            "**Effect:** Gain 1 Light Ship or 2 Galleys in the BLACK SEA, and a [Claim] in an Area adjacent to it."
+          ],
+          "source": "cards/missions-poland-2023.md r01c10"
+        },
+        {
+          "id": "POLAND-r02c01",
+          "position": "r02c01",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "House of Vasa",
+          "prestige": 4,
+          "chain": "3B → **4B**.",
+          "requirement": "Own or Vassalize 4+ Provinces in SVEALAND, GÖTALAND & SKÅNE, or FINLAND.",
+          "text": [
+            "Престиж: 4. Цепочка: 3B → **4B**.",
+            "Own or Vassalize 4+ Provinces in SVEALAND, GÖTALAND & SKÅNE, or FINLAND.",
+            "**Effect:** Gain 2 Light Ships in the BALTIC SEA."
+          ],
+          "source": "cards/missions-poland-2023.md r02c01"
+        },
+        {
+          "id": "POLAND-r02c02",
+          "position": "r02c02",
+          "realm": "poland",
+          "deck": "poland",
+          "title": "House of Wettin",
+          "prestige": 4,
+          "chain": "3B → **4F**.",
+          "requirement": "Own or Vassalize 3+ Provinces adjacent to SAXONY.",
+          "text": [
+            "Престиж: 4. Цепочка: 3B → **4F**.",
+            "Own or Vassalize 3+ Provinces adjacent to SAXONY.",
+            "**Effect:** Gain a total of 3 [Influence] in any Areas within the HRE."
+          ],
+          "source": "cards/missions-poland-2023.md r02c02"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c01",
+          "position": "r01c01",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Hohenzollern Dynasty",
+          "prestige": 2,
+          "chain": "**1C** → 2C, 2G, 2H, 2I.",
+          "requirement": "Герб: Brandenburg. Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+          "text": [
+            "Герб: Brandenburg. Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+            "Have a [Royal Marriage] and [Alliance] with a Realm in the HRE.",
+            "**Effect:** Gain 2 [Influence] in an HRE Area adjacent to your Realm."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c01"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c02",
+          "position": "r01c02",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "King in Prussia",
+          "prestige": 3,
+          "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+          "requirement": "Герб: Brandenburg. Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+          "text": [
+            "Герб: Brandenburg. Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+            "Own or Vassalize 2+ Provinces in PRUSSIA or WIELKOPOLSKA, and have a [Manpower] of 6+.",
+            "**Effect:** Gain +1 [Manpower] and a [Claim] in an Area adjacent to your Realm."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c02"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c03",
+          "position": "r01c03",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Baltic Ports",
+          "prestige": 2,
+          "chain": "1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+          "requirement": "Герб: Brandenburg. Престиж: 2. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+          "text": [
+            "Герб: Brandenburg. Престиж: 2. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+            "Own or Vassalize 2+ Provinces in POMERANIA.",
+            "**Effect:** Develop one Small [Town] into a Large [Town]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c03"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c04",
+          "position": "r01c04",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Join Protestant Union",
+          "prestige": 3,
+          "chain": "1C, 1E → **2I** → 3C.",
+          "requirement": "Герб: Brandenburg. Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+          "text": [
+            "Герб: Brandenburg. Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+            "State Religion is Protestant. Have [Alliances] with 2+ Protestant Realms, of which 1+ must be in the HRE. There are 2+ Protestant Elector Areas.",
+            "**Effect:** Gain 2 [Military Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c04"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c05",
+          "position": "r01c05",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Control the Spice Trade",
+          "prestige": 2,
+          "chain": "**1D** → 2A, 2B, 2D.",
+          "requirement": "Герб: Mamluks. Престиж: 2. Цепочка: **1D** → 2A, 2B, 2D.",
+          "text": [
+            "Герб: Mamluks. Престиж: 2. Цепочка: **1D** → 2A, 2B, 2D.",
+            "Occupy 2+ Trade Protection slots adjacent to the Indian Ocean [Trade Node] and 2+ Trade Protection slots adjacent to the Alexandria [Trade Node].",
+            "**Effect:** Gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c05"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c06",
+          "position": "r01c06",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Pacify the Bedouins",
+          "prestige": 4,
+          "chain": "1A, 1D → **2A** → 3A, 2F.",
+          "requirement": "Герб: Mamluks. Престиж: 4. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+          "text": [
+            "Герб: Mamluks. Престиж: 4. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+            "Own or Vassalize 3+ of Hejaz, Najd, Yemen, and Hormuz.",
+            "**Effect:** Gain 1 [Military Power] <u>or</u> 1 Light Ship in the INDIAN OCEAN. You may pay 3 [Military Power] to **_Research_** the *“Noble Knights”* Idea."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c06"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c07",
+          "position": "r01c07",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Charm the Beyliks",
+          "prestige": 2,
+          "chain": "1A, 1C → **2H** → 3H.",
+          "requirement": "Герб: Mamluks. Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H.",
+          "text": [
+            "Герб: Mamluks. Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H.",
+            "Either have 1+ [Vassal] in KARAMAN or KURDISTAN, <u>or</u> have [Alliances] or [Royal Marriages] with 2+ different NPRs there.",
+            "**Effect:** Gain 2 [Influence] in an Area adjacent to your Realm."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c07"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c08",
+          "position": "r01c08",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Restore the Caliphate",
+          "prestige": 7,
+          "chain": "3A, 3H → **4O** → 5A.",
+          "requirement": "Герб: Mamluks. Престиж: 7. Цепочка: 3A, 3H → **4O** → 5A.",
+          "text": [
+            "Герб: Mamluks. Престиж: 7. Цепочка: 3A, 3H → **4O** → 5A.",
+            "Own or Vassalize 9+ Provinces in NORTHERN MOROCCO, ALGIERS, TUNISIA, TRIPOLITANIA, KURDISTAN, or IRAQ.",
+            "**Effect:** Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c08"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c09",
+          "position": "r01c09",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Monopolize Channel Trade",
+          "prestige": 2,
+          "chain": "**1D** → 2B, 2D.",
+          "requirement": "Герб: Netherlands. Престиж: 2. Цепочка: **1D** → 2B, 2D.",
+          "text": [
+            "Герб: Netherlands. Престиж: 2. Цепочка: **1D** → 2B, 2D.",
+            "Occupy 5+ Trade Protection slots adjacent to the English Channel [Trade Node].",
+            "**Effect:** Gain a third Merchant or 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c09"
+        },
+        {
+          "id": "SECONDARY-REALMS-r01c10",
+          "position": "r01c10",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Unite the Low Countries",
+          "prestige": 4,
+          "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+          "requirement": "Герб: Netherlands. Престиж: 4. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+          "text": [
+            "Герб: Netherlands. Престиж: 4. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+            "Own or Vassalize all Provinces in NETHERLANDS, plus Antwerpen, Gent, and Brugge.",
+            "**Effect:** Develop one Small [Town] into a Large [Town], and gain +1 [Manpower] and a [Claim] in FLANDERS & WALLONIA."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r01c10"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c01",
+          "position": "r02c01",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Fight the Catholic League",
+          "prestige": 2,
+          "chain": "1C → **2H** → 3H.",
+          "requirement": "Герб: Netherlands. Престиж: 2. Цепочка: 1C → **2H** → 3H.",
+          "text": [
+            "Герб: Netherlands. Престиж: 2. Цепочка: 1C → **2H** → 3H.",
+            "State Religion is Protestant. Have 2+ [Alliances] with Realms in Protestant Elector Areas. Be at War with an HRE Realm with a different State Religion than your own.",
+            "**Effect:** Gain 2 [Military Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c01"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c02",
+          "position": "r02c02",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Establish the VOC",
+          "prestige": 4,
+          "chain": "2B, 3K → **3B** → 4B.",
+          "requirement": "Герб: Netherlands. Престиж: 4. Цепочка: 2B, 3K → **3B** → 4B.",
+          "text": [
+            "Герб: Netherlands. Престиж: 4. Цепочка: 2B, 3K → **3B** → 4B.",
+            "Own 4+ of Cape of Good Hope, Goa, Coromandel, Malacca, Brunei, South Sumatra, Java, Timor, or Moluccas.",
+            "**Effect:** Pay 3 [Diplomatic Power] to **_Research_** the *“Trade Companies”* Idea <u>or</u> gain 2 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c02"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c03",
+          "position": "r02c03",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Patrimony of St. Peter",
+          "prestige": 2,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "Герб: Papal States. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+          "text": [
+            "Герб: Papal States. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+            "Own or Vassalize 2+ Provinces in CENTRAL ITALY that are not among your Core Provinces.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] in or adjacent by land to CENTRAL ITALY."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c03"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c04",
+          "position": "r02c04",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Counter the Reformation",
+          "prestige": 3,
+          "chain": "2A, 2C → **3K** → 3H.",
+          "requirement": "Герб: Papal States. Престиж: 3. Цепочка: 2A, 2C → **3K** → 3H.",
+          "text": [
+            "Герб: Papal States. Престиж: 3. Цепочка: 2A, 2C → **3K** → 3H.",
+            "Counter-Reformed Areas outnumber Protestant Areas on the board. There are 2+ Counter-Reformed HRE Elector Areas, and you have an [Alliance] with an NPR in one of them.",
+            "**Effect:** Gain 3 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c04"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c05",
+          "position": "r02c05",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Holy League",
+          "prestige": 3,
+          "chain": "2H, 3K → **3H** → 4O, 4P.",
+          "requirement": "Герб: Papal States. Престиж: 3. Цепочка: 2H, 3K → **3H** → 4O, 4P.",
+          "text": [
+            "Герб: Papal States. Престиж: 3. Цепочка: 2H, 3K → **3H** → 4O, 4P.",
+            "Be at War with a Realm which is a valid target under an ongoing Crusade. Have an [Alliance] with 2+ Catholic Realms also at War with target. Target has 2+ Provinces occupied by Catholic Realms.",
+            "**Effect:** Gain 2 [Military Power] or 10 [Ducats]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c05"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c06",
+          "position": "r02c06",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Reclaim the Holy Land",
+          "prestige": 4,
+          "chain": "3A, 3H → **4P**.",
+          "requirement": "Герб: Papal States. Престиж: 4. Цепочка: 3A, 3H → **4P**.",
+          "text": [
+            "Герб: Papal States. Престиж: 4. Цепочка: 3A, 3H → **4P**.",
+            "All Provinces in PALESTINE are Owned by you or a Catholic Realm Allied to you. PALESTINE is Catholic.",
+            "**Effect:** Gain 3 [Diplomatic Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c06"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c07",
+          "position": "r02c07",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Continue Reconquista",
+          "prestige": 3,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "Герб: Portugal. Престиж: 3. Цепочка: **1F** → 2A, 2F.",
+          "text": [
+            "Герб: Portugal. Престиж: 3. Цепочка: **1F** → 2A, 2F.",
+            "Own or Vassalize 2+ Ports in NORTHERN MOROCCO or ALGIERS, that are not among your Core Provinces.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] in TUNISIA or SOUTHERN MOROCCO."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c07"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c08",
+          "position": "r02c08",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Sea Route to India",
+          "prestige": 3,
+          "chain": "1B, 1D → **2B** → 3B, 2C.",
+          "requirement": "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
+          "text": [
+            "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
+            "Own 1+ Ports facing the SOUTHEASTERN ATLANTIC, and 1+ Ports facing the EAST AFRICAN COAST or INDIAN OCEAN, and have 2+ Ships adjacent to the Indian Ocean [Trade Node].",
+            "**Effect:** Gain 2 [Diplomatic Power] and 10 [Ducats]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c08"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c09",
+          "position": "r02c09",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Found Brazilian Colony",
+          "prestige": 3,
+          "chain": "1B, 1D → **2D** → 3B, 3D, 3M.",
+          "requirement": "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3D, 3M.",
+          "text": [
+            "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3D, 3M.",
+            "Own 2+ of Pernambuco, Bahia, Rio de Janeiro, Minas Gerais, or Amazonas.",
+            "**Effect:** Gain 2 [Colonists] and +1 [Manpower]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c09"
+        },
+        {
+          "id": "SECONDARY-REALMS-r02c10",
+          "position": "r02c10",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Dominate Spice Trade",
+          "prestige": 5,
+          "chain": "2B, 2D → **3B** → 4B.",
+          "requirement": "Герб: Portugal. Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+          "text": [
+            "Герб: Portugal. Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+            "Own 4+ Ports facing the Indian Ocean [Trade Node] or the East Indies [Trade Node].",
+            "**Effect:** Gain 2 Light Ships in the EAST INDIES."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r02c10"
+        },
+        {
+          "id": "SECONDARY-REALMS-r03c01",
+          "position": "r03c01",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Expand the Terrafirma",
+          "prestige": 2,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "Герб: Venice. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+          "text": [
+            "Герб: Venice. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+            "Own or Vassalize 2+ Provinces in LOMBARDY or CENTRAL ITALY, that are not among your Core Provinces.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] in LOMBARDY or CENTRAL ITALY."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r03c01"
+        },
+        {
+          "id": "SECONDARY-REALMS-r03c02",
+          "position": "r03c02",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Expand the Arsenal",
+          "prestige": 3,
+          "chain": "1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
+          "requirement": "Герб: Venice. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
+          "text": [
+            "Герб: Venice. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
+            "Have 12+ Ships deployed, of which 6+ are Light Ships. No Opponent has more Ships in total in Sea Zones marked with a †.",
+            "**Effect:** You may pay 1 [Administrative Power] to expand the Adriatic Sea [Trade Node] or the Alexandria [Trade Node]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r03c02"
+        },
+        {
+          "id": "SECONDARY-REALMS-r03c03",
+          "position": "r03c03",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Stato da Mar",
+          "prestige": 7,
+          "chain": "2B, 2F → **3L**.",
+          "requirement": "Герб: Venice. Престиж: 7. Цепочка: 2B, 2F → **3L**.",
+          "text": [
+            "Герб: Venice. Престиж: 7. Цепочка: 2B, 2F → **3L**.",
+            "Own or Vassalize 10+ Ports in DALMATIA, GREECE, CYPRUS, AEGEAN ARCHIPELAGO, MACEDONIA & THRACE, EGYPT, SICILY, or CORSICA & SARDINIA.",
+            "**Effect:** Gain 3 [Diplomatic Power] or 3 [Military Power]."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r03c03"
+        },
+        {
+          "id": "SECONDARY-REALMS-r03c04",
+          "position": "r03c04",
+          "realm": "secondary",
+          "deck": "secondary-realms",
+          "title": "Monopolize the Adriatic",
+          "prestige": 4,
+          "chain": "2B, 2D → **3M** → 4P.",
+          "requirement": "Герб: Venice. Престиж: 4. Цепочка: 2B, 2D → **3M** → 4P.",
+          "text": [
+            "Герб: Venice. Престиж: 4. Цепочка: 2B, 2D → **3M** → 4P.",
+            "Own or Vassalize 8+ Ports facing the ADRIATIC SEA. The Adriatic Sea [Trade Node] is Expanded.",
+            "**Effect:** Gain either 2 Light Ships or 4 Galleys in the ADRIATIC SEA."
+          ],
+          "source": "cards/missions-secondary-realms-2023.md r03c04"
+        }
+      ]
+    },
 };

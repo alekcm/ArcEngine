@@ -58,6 +58,13 @@ const EUPlayers = {
             // are tokens on the other Realm's Capital, so they live on the mat.
             marriages: [],
             alliances: [],
+            // V7: Idea faces this Realm has Researched, its Targets and the
+            // Missions in its hand `[{ id, scored }]`.
+            ideas: [],
+            targets: [],
+            missions: [],
+            // Missions already completed: they never return to the hand (§17.2).
+            missionsDone: [],
             // Army mats in play: `[{ id, where, units: [{ type, count }] }]`. The
             // printed setup card already places Armies in Areas (`units[].where`),
             // so the mats of the table start from those and not from an empty list.

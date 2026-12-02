@@ -225,6 +225,33 @@ const EURulesData = {
         TRUCE_PHASES: 1,
     },
 
+    /**
+     * Ideas, Missions and Milestones — rules/08-ideas.md, rules/17-victory-and-prestige.md
+     * §17.2-17.3. The faces themselves are data (data/ideas.json).
+     */
+    IDEAS: {
+        // 08-ideas: the display starts as a 3 x 3 grid: 3 Ideas of each type, one
+        // of them Basic. The number of faces on a 2023 sheet is ten.
+        DISPLAY_PER_TYPE: 3,
+        // 08-ideas "Upon Researching an Idea": 2 Prestige for the researcher, and
+        // 1 more to everyone who had it when it is the second or third research.
+        PRESTIGE: 2,
+        PRESTIGE_EARLIER: 1,
+        // "Once 3 players have gotten the Idea, only the player Researching that
+        // Idea scores Prestige for the Research Action."
+        SHARED_UP_TO: 3,
+        // 08-ideas "Government Forms": only one such Idea at a time.
+        GOVERNMENT_FORMS: 1,
+    },
+
+    MISSIONS: {
+        // The hand of Missions itself is CARDS.MISSIONS (Phase 1 D).
+        // 17.3 "Completing a Milestone": 1st, 2nd and 3rd players score these.
+        MILESTONE_PRESTIGE: [5, 3, 1],
+        // 17.3: there are always 4 available Milestones, one per deck.
+        MILESTONE_DECKS: 4,
+    },
+
     SRC: {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing)',
@@ -238,6 +265,8 @@ const EURulesData = {
         SETUP: 'rules/03-game-setup.md (3 Monarch Power, 15 Ducats)',
         ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
         WAR: 'rules/09b-movement-battle-sequence.md §9.5-9.6, rules/09c-battles-sieges.md §9.7',
+        IDEAS: 'rules/08-ideas.md (Research, Prestige, display, Government Forms)',
+        MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
     },
 };

@@ -34,6 +34,15 @@ const EURules = {
      */
     warVictory: null,
 
+    /** The Idea display of the table, filled on first use (§08-ideas). */
+    ideaDisplay: null,
+    /** The same display read without writing it — what the panel draws. */
+    displayOf: null,
+    /** Prestige of one Research: the researcher and the earlier owners (§08). */
+    researchPrestige: null,
+    /** The Mission hand of a Realm, filled to the printed size (§17.2). */
+    missionHand: null,
+
     /**
      * Register one command.
      * @param {string} name
@@ -213,7 +222,13 @@ EURules.add('start', {
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
             if (realm) state.mats[s.seat] = EUPlayers.mat(realm);
+            // §17.2: the Realm opens with its starting Missions in hand, so a
+            // player never has to ask the table to deal them.
+            const mat = state.mats[s.seat];
+            if (mat) missionHand(state, mat);
         }
+        // §08-ideas: the display of three Ideas per type is laid out at setup.
+        ideaDisplay(state);
         // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup); V2 adds the
         // Action Phase in front of it. Order of play starts with seat order, the
         // First Player token follows the printed rule at the end of the Round.
@@ -855,6 +870,198 @@ function paidPlaces(state) {
     const ladder = EURulesData.PASS[players];
     return ladder ? ladder.length : 0;
 }
+
+// ---------------------------------------------------------------------------
+//  V7 — Ideas and Missions: rules/08-ideas.md (Research, Prestige, display,
+//  Government Forms) and rules/17 §17.2-17.3 (Missions and Milestones).
+//  The faces are data (EU_DATA.ideas); the numbers are EURulesData.IDEAS.
+// ---------------------------------------------------------------------------
+
+/** Every Idea face by id, from the generated data. */
+function ideaFace(id) {
+    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+    return all.find(i => i.id === id) || null;
+}
+
+/** Every Idea face of the data (a thin helper: the faces are data, not rules). */
+function ideaFaces() {
+    return (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+}
+
+/** The three starting columns of the display, one per Monarch Power type. */
+function defaultDisplay() {
+    const out = { adm: [], dip: [], mil: [] };
+    for (const deck of ['adm', 'dip', 'mil']) {
+        out[deck] = ideaFaces().filter(i => i.deck === deck)
+            .slice(0, EURulesData.IDEAS.DISPLAY_PER_TYPE).map(i => i.id);
+    }
+    return out;
+}
+
+/**
+ * What the display holds, without touching the state: the panel reads this, so
+ * drawing a tab never changes the game (§08-ideas "Available Ideas").
+ */
+function displayOf(state) {
+    const book = state.ideas || {};
+    const display = (book.display && (book.display.adm.length || book.display.dip.length || book.display.mil.length))
+        ? book.display : defaultDisplay();
+    return { display, researched: book.researched || {} };
+}
+
+/** The Idea display of the table, filled on first use (the rules may write it). */
+function ideaDisplay(state) {
+    if (!state.ideas) state.ideas = { display: { adm: [], dip: [], mil: [] }, researched: {} };
+    if (!state.ideas.display.adm.length && !state.ideas.display.dip.length && !state.ideas.display.mil.length) {
+        state.ideas.display = defaultDisplay();
+    }
+    return state.ideas;
+}
+
+/** Prestige for a Research: 2 for the researcher, 1 to earlier owners while
+ *  the Idea has fewer than 3 owners (rules/08-ideas.md). */
+function researchPrestige(state, ideaId, seat) {
+    const owners = (state.ideas.researched[ideaId] || []);
+    const earlier = owners.filter(s => s !== seat);
+    const shared = owners.length < EURulesData.IDEAS.SHARED_UP_TO ? earlier : [];
+    return { mine: EURulesData.IDEAS.PRESTIGE, earlier: shared };
+}
+
+/**
+ * Research — rules/05-basic-actions.md §5.3 "Research Idea (X Monarch Power)":
+ * pay the printed cost in the Idea's own Monarch Power, place a Tag chit, score
+ * Prestige. The Idea must be on display; a Government Form replaces the old one.
+ */
+EURules.add('research', {
+    hint: 'исследовать идею: цена в её власти, жетон на карту, престиж',
+    fields: { idea: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const face = ideaFace(cmd.idea);
+        if (!face) return { ok: false, reason: 'такой идеи нет' };
+        const book = ideaDisplay(state);
+        const onDisplay = (book.display[face.deck] || []).includes(face.id);
+        if (!onDisplay && !(book.researched[face.id] || []).length) {
+            return { ok: false, reason: 'этой идеи нет на витрине' };
+        }
+        if ((book.researched[face.id] || []).includes(ctx.seat)) {
+            return { ok: false, reason: 'вы уже исследовали эту идею' };
+        }
+        if (face.age && face.age > state.turn.age) {
+            return { ok: false, reason: `идея появляется в эпохе ${face.age}` };
+        }
+        const power = face.deck;                       // the Idea's own Monarch Power
+        if ((mat.monarch[power] || 0) < face.cost) {
+            return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
+        }
+        // "You may only ever have 1 Government Form Researched at any given time."
+        let dropped = null;
+        if (face.government) {
+            const old = (mat.ideas || []).find(id => {
+                const f = ideaFace(id);
+                return f && f.government;
+            });
+            if (old && old !== face.id) {
+                dropped = old;
+                mat.ideas = mat.ideas.filter(id => id !== old);
+                book.researched[old] = (book.researched[old] || []).filter(s => s !== ctx.seat);
+            }
+        }
+        mat.monarch[power] -= face.cost;
+        mat.ideas = (mat.ideas || []).concat([face.id]);
+        book.researched[face.id] = (book.researched[face.id] || []).concat([ctx.seat]);
+        const prestige = researchPrestige(state, face.id, ctx.seat);
+        mat.prestige = (mat.prestige || 0) + prestige.mine;
+        for (const other of prestige.earlier) {
+            const otherMat = state.mats[other];
+            if (otherMat) otherMat.prestige = (otherMat.prestige || 0) + EURulesData.IDEAS.PRESTIGE_EARLIER;
+        }
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'research', data: {
+            seat: ctx.seat, idea: face.title, deck: face.deck, cost: face.cost,
+            prestige: prestige.mine, dropped: dropped ? (ideaFace(dropped) || {}).title || dropped : null,
+            next: turned.data.seat } } };
+    },
+});
+
+/** The Mission hand of a Realm, filled to the printed size when it is empty. */
+function missionHand(state, mat) {
+    if (!Array.isArray(mat.missions)) mat.missions = [];
+    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    // A Realm plays the deck of its own sheet; without one it plays the generic
+    // Missions, which the rules provide exactly for that (17.2).
+    const own = all.filter(m => m.realm === mat.id);
+    const pool = own.length ? own : all.filter(m => m.realm === 'generic');
+    // A completed Mission is done for good: it never comes back to the hand.
+    const done = mat.missionsDone || [];
+    while (pool.length && mat.missions.length < EURulesData.CARDS.MISSIONS) {
+        const next = pool.find(m => !done.includes(m.id) && !mat.missions.some(x => x.id === m.id));
+        if (!next) break;
+        mat.missions.push({ id: next.id, scored: false });
+    }
+    return mat.missions;
+}
+
+/**
+ * Score a Mission — rules/17 §17.2 "Completing a Mission": the requirements must
+ * hold now, the printed Prestige is scored at once, and the hand keeps its size.
+ */
+EURules.add('scoreMission', {
+    hint: 'выполнить миссию: престиж с карты и новая миссия в руку',
+    fields: { id: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const hand = missionHand(state, mat);
+        const held = hand.find(m => m.id === cmd.id);
+        if (!held) return { ok: false, reason: 'такой миссии в руке нет' };
+        if (held.scored) return { ok: false, reason: 'миссия уже выполнена' };
+        const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+        const face = all.find(m => m.id === cmd.id);
+        if (!face) return { ok: false, reason: 'такой миссии нет в данных' };
+        held.scored = true;
+        mat.missionsDone = (mat.missionsDone || []).concat([held.id]);
+        mat.prestige = (mat.prestige || 0) + face.prestige;
+        // A completed Mission leaves the hand and the next one takes its place.
+        mat.missions = hand.filter(m => !m.scored);
+        missionHand(state, mat);
+        return { ok: true, log: { kind: 'mission', data: {
+            seat: ctx.seat, title: face.title, prestige: face.prestige } } };
+    },
+});
+
+/**
+ * Score a Milestone — rules/17 §17.3: the first three players score 5/3/1, and
+ * a Milestone is public, so anyone at the table may claim it.
+ */
+EURules.add('scoreMilestone', {
+    hint: 'закрыть веху: чем раньше, тем больше престижа',
+    fields: { id: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mark = (state.milestones || []).find(m => m.id === cmd.id);
+        if (!mark) return { ok: false, reason: 'такой вехи нет' };
+        if (mark.scored.includes(ctx.seat)) return { ok: false, reason: 'вы уже закрыли эту веху' };
+        const place = mark.scored.length;
+        const table = EURulesData.MISSIONS.MILESTONE_PRESTIGE;
+        const prestige = place < table.length ? table[place] : 0;
+        mark.scored = mark.scored.concat([ctx.seat]);
+        gate.mat.prestige = (gate.mat.prestige || 0) + prestige;
+        return { ok: true, log: { kind: 'milestone', data: {
+            seat: ctx.seat, title: mark.title, place: place + 1, prestige } } };
+    },
+});
+
+EURules.researchPrestige = researchPrestige;
+EURules.ideaDisplay = ideaDisplay;
+EURules.displayOf = displayOf;
+EURules.missionHand = missionHand;
 
 // ---------------------------------------------------------------------------
 //  V6 — Diplomacy: rules/11 §11.1-11.3 (Influence, Marriages, Alliances),

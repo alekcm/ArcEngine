@@ -959,3 +959,62 @@
 @media (max-width: 760px) {
     .eu-dr-name { min-width: 100%; }
 }
+
+/* --- V7: Ideas, Missions, Milestones ------------------------------------- */
+.eu-ideas { display: flex; flex-direction: column; gap: 16px; max-width: 1120px; }
+.eu-ideas-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-ideas-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-ideas-head .eu-hint { margin: 0; max-width: 640px; }
+.eu-idea-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.eu-idea-col { display: flex; flex-direction: column; gap: 8px; }
+.eu-idea-col h3, .eu-missions h3, .eu-milestones h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-idea {
+    padding: 9px 11px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.eu-idea.basic { border-left: 3px solid #2f6b45; }
+.eu-idea.gov { border-left: 3px solid #8a6d3b; }
+.eu-idea.done { background: rgba(47, 107, 69, .08); }
+.eu-idea header { display: flex; align-items: baseline; gap: 8px; }
+.eu-idea header b { font: 700 13.5px/1.2 var(--eu-serif); }
+.eu-idea header span {
+    margin-left: auto;
+    min-width: 22px;
+    text-align: center;
+    font: 700 12px/1 var(--eu-serif);
+    color: var(--eu-blood);
+    border: 1px solid var(--eu-line);
+    border-radius: 50%;
+    padding: 3px 0;
+}
+.eu-idea-tag { font: 600 9.5px/1 var(--eu-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--eu-ink-faint); }
+.eu-idea ul { margin: 0; padding-left: 14px; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-idea footer { display: flex; align-items: center; gap: 8px; }
+.eu-idea footer .eu-hint { margin: 0; }
+.eu-idea-mine { margin-left: auto; font: 600 10.5px/1 var(--eu-sans); color: #2f6b45; }
+
+.eu-missions, .eu-milestones { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.eu-missions h3, .eu-milestones h3 { grid-column: 1 / -1; }
+.eu-mission, .eu-milestone {
+    padding: 9px 11px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-blood);
+    border-radius: 2px;
+}
+.eu-mission header, .eu-milestone header { display: flex; align-items: baseline; gap: 8px; }
+.eu-mission header b, .eu-milestone header b { font: 700 13px/1.2 var(--eu-serif); }
+.eu-mission header span, .eu-milestone header span { margin-left: auto; font: 700 12px/1 var(--eu-serif); color: var(--eu-blood); }
+.eu-mission p { margin: 5px 0; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-mission footer, .eu-milestone footer { display: flex; justify-content: flex-end; }

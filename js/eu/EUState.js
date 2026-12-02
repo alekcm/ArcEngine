@@ -45,6 +45,10 @@ const EUState = {
         wars: 'public',
         warSeq: 'secret',
         truces: 'public',
+        // V7: the Idea display with its Tag chits, and the Milestones with their
+        // scored places. Both are printed on the open table.
+        ideas: 'public',
+        milestones: 'public',
     },
 
     /**
@@ -86,6 +90,11 @@ const EUState = {
             warSeq: 0,
             // Truces: `{ a, b, untilRound }` — Declare War is refused between a and b.
             truces: [],
+            // Idea display: `{ adm: [id…], dip: [], mil: [] }`, and the Tag chits
+            // already placed: `{ ideaId: [seat…] }` (§08-ideas).
+            ideas: { display: { adm: [], dip: [], mil: [] }, researched: {} },
+            // Milestones of the Age: `[{ id, title, scored: [seat…] }]`.
+            milestones: [],
         };
     },
 

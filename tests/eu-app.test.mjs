@@ -425,3 +425,37 @@ test('панель: вкладка «Дипломатия» рисует вой�
     const acts = ['influence', 'royalMarriage', 'alliance', 'declareWar'];
     for (const name of acts) assert.match(html, new RegExp('data-do="' + name + '"'));
 });
+
+test('панель: вкладка «Идеи» рисует витрину, миссии и вехи', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 81 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    P.env.get('EURules').missionHand(state, state.mats[0]);
+    state.milestones = [{ id: 'M1', title: 'Первая веха', scored: [] }];
+
+    P.App.view = P.View.build(state, 0);
+    P.made.length = 0;
+    P.App.show('ideas');
+    const html = P.stub('.eu-body').innerHTML + P.made.map(e => e.innerHTML || '').join('|');
+    assert.match(html, /Административные/);
+    assert.match(html, /Дипломатические/);
+    assert.match(html, /Военные/);
+    assert.match(html, /Миссии · 2\/2/);
+    assert.match(html, /Первая веха/);
+    assert.match(html, /data-research="/);
+    assert.match(html, /data-mission="/);
+    assert.match(html, /data-milestone="M1"/);
+});

@@ -24,6 +24,7 @@ const EUApp = {
         ['army', 'Войско'],
         ['war', 'Война'],
         ['diplo', 'Дипломатия'],
+        ['ideas', 'Идеи'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -152,6 +153,7 @@ const EUApp = {
         else if (this.tab === 'army') this.renderArmy();
         else if (this.tab === 'war') this.renderWar();
         else if (this.tab === 'diplo') this.renderDiplo();
+        else if (this.tab === 'ideas') this.renderIdeas();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -647,6 +649,72 @@ const EUApp = {
         this.body.appendChild(wrap);
     },
 
+    // --- tab: ideas, missions and milestones --------------------------------
+    /**
+     * Three columns of Ideas with their printed price and text, the Realm's own
+     * Tag chits, its Mission hand and the Milestones of the Age. The prestige of
+     * a Research or a Mission is never computed here: the view carries the number.
+     */
+    renderIdeas() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Идеи видны за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const ideas = v.ideas;
+        const missions = v.missions;
+        const deckName = { adm: 'Административные', dip: 'Дипломатические', mil: 'Военные' };
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-ideas';
+        const card = idea => `<article class="eu-idea${idea.basic ? ' basic' : ''}${idea.done ? ' done' : ''}${idea.government ? ' gov' : ''}">
+            <header><b>${esc(idea.title)}</b><span>${idea.cost}</span></header>
+            ${idea.government ? '<span class="eu-idea-tag">форма правления</span>' : ''}
+            ${idea.age ? `<span class="eu-idea-tag">эпоха ${idea.age}</span>` : ''}
+            <ul>${(idea.text || []).slice(0, 4).map(line => `<li>${esc(CardText(line))}</li>`).join('')}</ul>
+            <footer><span class="eu-hint">жетоны: ${idea.owners}</span>
+                ${idea.done ? '<span class="eu-idea-mine">ваша</span>'
+                    : `<button type="button" class="eu-mini" data-research="${esc(idea.id)}">Исследовать · ${idea.cost}</button>`}
+            </footer>
+        </article>`;
+        wrap.innerHTML = `
+            <header class="eu-ideas-head">
+                <h2>Идеи и миссии</h2>
+                <span class="eu-hint">Исследование: цена карты в её власти и ${ideas.prestige} престижа.
+                    Форма правления — не больше ${ideas.governmentForms}.</span>
+            </header>
+            <section class="eu-idea-cols">
+                ${['adm', 'dip', 'mil'].map(deck => `<div class="eu-idea-col">
+                    <h3>${deckName[deck]}</h3>
+                    ${(ideas.columns[deck] || []).map(card).join('') || '<p class="eu-hint">витрина пуста</p>'}
+                </div>`).join('')}
+            </section>
+            <section class="eu-missions">
+                <h3>Миссии · ${missions.hand.length}/${missions.size}</h3>
+                ${missions.hand.length ? missions.hand.map(m => `<article class="eu-mission">
+                    <header><b>${esc(m.title)}</b><span>+${m.prestige}</span></header>
+                    <p>${esc(CardText(m.requirement))}</p>
+                    <footer><button type="button" class="eu-mini" data-mission="${esc(m.id)}">Выполнено</button></footer>
+                </article>`).join('') : '<p class="eu-hint">Миссий в руке нет.</p>'}
+            </section>
+            <section class="eu-milestones">
+                <h3>Вехи</h3>
+                ${(v.milestones || []).length ? v.milestones.map(m => `<article class="eu-milestone">
+                    <header><b>${esc(m.title)}</b><span>${m.scored.length} из ${missions.milestonePrestige.length}</span></header>
+                    <footer><button type="button" class="eu-mini" data-milestone="${esc(m.id)}">Закрыть</button></footer>
+                </article>`).join('') : '<p class="eu-hint">Вех в этой эпохе нет.</p>'}
+            </section>`;
+        for (const btn of this.all(wrap, '[data-research]')) {
+            btn.addEventListener('click', () => this.cmd('research', { idea: btn.dataset.research }));
+        }
+        for (const btn of this.all(wrap, '[data-mission]')) {
+            btn.addEventListener('click', () => this.cmd('scoreMission', { id: btn.dataset.mission }));
+        }
+        for (const btn of this.all(wrap, '[data-milestone]')) {
+            btn.addEventListener('click', () => this.cmd('scoreMilestone', { id: btn.dataset.milestone }));
+        }
+        this.body.appendChild(wrap);
+    },
+
     // --- tab: the hand of Action Cards ------------------------------------
     /**
      * The hand: the non-secret half of a card (title, deck, price, the printed
@@ -937,6 +1005,9 @@ const EUApp = {
             case 'alliance': return 'заключает союз с ' + d.realm;
             case 'war': return 'объявляет войну ' + d.realm + (d.stability ? ' (−' + d.stability + ' стаб.)' : '');
             case 'surrender': return 'сдаётся ' + d.realm;
+            case 'research': return 'исследует «' + d.idea + '» (+' + d.prestige + ' престижа)';
+            case 'mission': return 'выполняет миссию «' + d.title + '» (+' + d.prestige + ')';
+            case 'milestone': return 'закрывает веху «' + d.title + '» (+' + d.prestige + ')';
             case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '');
             case 'battleEnd': return d.winner == null ? 'бой в ' + d.where + ' закончился вничью'
                 : 'победа в ' + d.where + ': ' + d.winner;

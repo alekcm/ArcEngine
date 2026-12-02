@@ -367,6 +367,88 @@ function scanTokens() {
 }
 
 // ---------------------------------------------------------------------------
+//  Idea cards and Mission cards: cards/ideas-*.md, cards/missions-*.md
+//  An Idea sheet is one deck of ten: "## 1. Cannons", a Basic-idea flag, an Age
+//  marker, a Government Form label and the printed text lines.
+//  A Mission sheet is twelve faces: "## r01c01 — Claims in Aragon", the printed
+//  Prestige, the chain of prerequisites and the requirement line.
+// ---------------------------------------------------------------------------
+const DECK_WORD = { administrative: 'adm', diplomatic: 'dip', military: 'mil' };
+
+function parseIdeaSheet(name) {
+    const rel = 'cards/' + name;
+    const deck = DECK_WORD[/ideas-(\w+)-2023/.exec(name)[1]] || 'adm';
+    const text = read(rel);
+    const ideas = [];
+    for (const block of text.split(/\n## /).slice(1)) {
+        const lines = block.split('\n');
+        const head = /^(\d+)\.\s+(.+)$/.exec(lines[0]);
+        if (!head) continue;                       // "## Свод листа" is not a face
+        const num = Number(head[1]);
+        const body = lines.slice(1).join('\n').trim();
+        const age = /Метка:\s*(IV|III|II|I)\b/.exec(body);
+        ideas.push({
+            id: deck.toUpperCase() + '-IDEA-' + String(num).padStart(2, '0'),
+            deck,
+            num,
+            title: head[2].trim(),
+            // Every face of the 2023 sheets prints the same price; the note at the
+            // top of each sheet is where the number is written.
+            cost: Number((/(\d+)\s+(?:Administrative|Diplomatic|Military) Power/.exec(text) || [0, 0])[1]),
+            age: age ? { I: 1, II: 2, III: 3, IV: 4 }[age[1]] : null,
+            basic: /Basic Idea/.test(body),
+            government: /Government Form/.test(body),
+            text: body.split('\n').map(l => l.trim()).filter(Boolean),
+            source: rel + ' #' + num,
+        });
+    }
+    return ideas;
+}
+
+function parseMissionSheet(name) {
+    const rel = 'cards/' + name;
+    const realm = /^missions-(.+?)-2023\.md$/.exec(name);
+    const text = read(rel);
+    const missions = [];
+    for (const block of text.split(/\n## /).slice(1)) {
+        const lines = block.split('\n');
+        const head = /^(r\d+c\d+)\s+—\s+(.+)$/.exec(lines[0]);
+        if (!head) continue;
+        const body = lines.slice(1).join('\n');
+        const prestige = /Престиж:\s*(\d+)/.exec(body);
+        const chain = /Цепочка:\s*([^\n]+)/.exec(body);
+        const requirement = body.split('\n').find(l => l.trim() && !/^(\*\*)?(Престиж|Цепочка|Effect|\*\*Effect)/.test(l.trim()));
+        // A sheet is named after the Realms it serves: "castile-spain" is the deck
+        // of Castile (Spain is the same Realm later in the game), so the first
+        // name is the affiliation and the whole sheet name is kept as the deck.
+        const realms = realm ? realm[1].split('-') : ['generic'];
+        missions.push({
+            id: (realm ? realm[1].toUpperCase() : 'GENERIC') + '-' + head[1],
+            position: head[1],
+            realm: realms[0],
+            deck: realm ? realm[1] : 'generic',
+            title: head[2].trim(),
+            prestige: prestige ? Number(prestige[1]) : 0,
+            chain: chain ? chain[1].trim() : '',
+            requirement: requirement ? requirement.trim() : '',
+            text: body.split('\n').map(l => l.trim()).filter(Boolean),
+            source: rel + ' ' + head[1],
+        });
+    }
+    return missions;
+}
+
+function parseIdeasAndMissions() {
+    const dir = 'cards';
+    const names = fs.readdirSync(files(dir));
+    const ideas = [];
+    for (const name of names.filter(n => /^ideas-.*\.md$/.test(n)).sort()) ideas.push(...parseIdeaSheet(name));
+    const missions = [];
+    for (const name of names.filter(n => /^missions-.*\.md$/.test(n)).sort()) missions.push(...parseMissionSheet(name));
+    return { ideas, missions };
+}
+
+// ---------------------------------------------------------------------------
 //  Assembly
 // ---------------------------------------------------------------------------
 // ---------------------------------------------------------------------------
@@ -549,6 +631,7 @@ export function build() {
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
     const actionCards = parseActionCards();
+    const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
     const aliases = [];
     for (const { raw, count, files: fs_ } of tokens.values()) {
@@ -591,6 +674,8 @@ export function build() {
         noteTokens: aliases.filter(a => a.kind === 'note').length,
         actionCards: actionCards.cards.length,
         actionGroups: actionCards.groups.length,
+        ideas: extra.ideas.length,
+        missions: extra.missions.length,
         decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
     };
 
@@ -607,6 +692,8 @@ export function build() {
             return { version: 1, symbols: symbols2, 'map-icons': MAP_ICONS, canonical, aliases };
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
+        'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md',
+            ideas: extra.ideas, missions: extra.missions },
         'report-extract.json': report,
     };
 }

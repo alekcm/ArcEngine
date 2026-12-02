@@ -22,13 +22,15 @@ const EUView = {
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
-            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace'],
+            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'research', 'scoreMission', 'scoreMilestone'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
-            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace'],
+            'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'research', 'scoreMission', 'scoreMilestone'],
         spectator: [],
     },
 
@@ -128,12 +130,60 @@ const EUView = {
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
             },
+            // Ideas and Missions (§08, §17): the display with the Tag chits on
+            // it, this Realm's own Ideas, its Mission hand and the Milestones.
+            ideas: this.ideaSheet(state, seat),
+            milestones: state.milestones || [],
+            missions: {
+                hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
+                    const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
+                        .find(m => m.id === h.id) || null;
+                    return { id: h.id, scored: h.scored, title: face ? face.title : h.id,
+                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '' };
+                }),
+                size: EURulesData.CARDS.MISSIONS,
+                milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,
+            },
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
             log: state.log.slice(-120),
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],
+        };
+    },
+
+    /**
+     * The Idea display as the panel draws it: every face of the three columns,
+     * its printed text and the seats whose Tag chits stand on it. Nothing here
+     * is judged — a face is shown with the number the data carries.
+     */
+    ideaSheet(state, seat) {
+        // Read, never write: a screen must not fill the display of the table.
+        const book = EURules.displayOf(state);
+        const faces = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+        const mine = (state.mats[seat] && state.mats[seat].ideas) || [];
+        const columns = {};
+        for (const deck of ['adm', 'dip', 'mil']) {
+            columns[deck] = (book.display[deck] || []).map(id => {
+                const face = faces.find(f => f.id === id);
+                if (!face) return null;
+                return { id: face.id, title: face.title, deck: face.deck, cost: face.cost,
+                    age: face.age, basic: face.basic, government: face.government, text: face.text,
+                    done: mine.includes(face.id), owners: (book.researched[face.id] || []).length };
+            }).filter(Boolean);
+        }
+        return {
+            columns,
+            mine: mine.map(id => {
+                const face = faces.find(f => f.id === id);
+                return face ? { id, title: face.title, deck: face.deck } : null;
+            }).filter(Boolean),
+            researched: Object.fromEntries(Object.entries(book.researched || {})
+                .map(([id, seats]) => [id, (seats || []).length])),
+            perType: EURulesData.IDEAS.DISPLAY_PER_TYPE,
+            prestige: EURulesData.IDEAS.PRESTIGE,
+            governmentForms: EURulesData.IDEAS.GOVERNMENT_FORMS,
         };
     },
 
@@ -144,5 +194,5 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces'],
+        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones'],
 };

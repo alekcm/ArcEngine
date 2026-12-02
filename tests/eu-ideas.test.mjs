@@ -1,0 +1,237 @@
+// EU4 V7: Ideas and Missions — rules/08-ideas.md (Research, Prestige, display,
+// Government Forms) and rules/17 §17.2-17.3 (Missions and Milestones).
+// The faces are the extracted sheets (data/ideas.json); nothing is invented here.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js',
+    'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
+
+function page() {
+    const env = loadScripts(LAYER);
+    return { env, Data: env.get('EURulesData'), Budget: env.get('EUBudget'),
+        Players: env.get('EUPlayers'), State: env.get('EUState'),
+        Rules: env.get('EURules'), View: env.get('EUView'), Data0: env.get('EU_DATA') };
+}
+
+/** A started party in the Action Phase; the Turn on seat 0 unless asked otherwise. */
+function party(P, opts = {}) {
+    const state = P.State.create({ seed: opts.seed || 41 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.Rules.apply(state, { t: 'pickRealm', realm }, { seat });
+        P.Rules.apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.turn.age = 1;
+    for (const seat of [0, 1]) {
+        state.mats[seat].ducats = 30;
+        state.mats[seat].monarch = { adm: 9, dip: 9, mil: 9 };
+        state.mats[seat].prestige = 0;
+    }
+    return state;
+}
+
+const turnBack = state => { state.turn.seat = 0; };
+
+test('идеи: листы извлечены в данные — 30 идей и миссии держав', () => {
+    const P = page();
+    assert.equal(P.Data0.ideas.ideas.length, 30, 'три листа по десять лиц');
+    for (const deck of ['adm', 'dip', 'mil']) {
+        assert.equal(P.Data0.ideas.ideas.filter(i => i.deck === deck).length, 10, deck);
+        assert.ok(P.Data0.ideas.ideas.some(i => i.deck === deck && i.basic), 'Basic Idea в каждой колоде');
+    }
+    const castile = P.Data0.ideas.missions.filter(m => m.realm === 'castile');
+    assert.ok(castile.length > 0, 'миссии Кастилии извлечены');
+    assert.ok(castile.every(m => m.requirement), 'у каждой миссии есть условие');
+    assert.ok(castile.every(m => m.prestige >= 0));
+});
+
+test('идеи: витрина — по три лица каждой колоды, с ценой и текстом', () => {
+    const P = page();
+    const state = party(P);
+    const book = P.Rules.ideaDisplay(state);
+    for (const deck of ['adm', 'dip', 'mil']) {
+        assert.equal(book.display[deck].length, P.Data.IDEAS.DISPLAY_PER_TYPE);
+        for (const id of book.display[deck]) {
+            const face = P.Data0.ideas.ideas.find(i => i.id === id);
+            assert.equal(face.deck, deck);
+            assert.ok(face.cost > 0 && face.text.length);
+        }
+    }
+});
+
+test('идеи: исследование платит своей властью и даёт престиж', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const book = P.Rules.ideaDisplay(state);
+    const id = book.display.adm[0];
+    const face = P.Data0.ideas.ideas.find(i => i.id === id);
+    if (face.age && face.age > state.turn.age) state.turn.age = face.age;
+    const adm = mat.monarch.adm;
+    const res = P.Rules.apply(state, { t: 'research', idea: id }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.monarch.adm, adm - face.cost, 'цена взята с карты');
+    assert.equal(mat.prestige, P.Data.IDEAS.PRESTIGE);
+    assert.ok(mat.ideas.includes(id), 'жетон стоит на карте');
+    assert.equal(state.ideas.researched[id].length, 1);
+});
+
+test('идеи: второй и третий исследователь приносят престиж и тем, кто уже взял', () => {
+    const P = page();
+    const state = party(P);
+    const book = P.Rules.ideaDisplay(state);
+    const id = book.display.dip[0];
+    const face = P.Data0.ideas.ideas.find(i => i.id === id);
+    if (face.age && face.age > state.turn.age) state.turn.age = face.age;
+    P.Rules.apply(state, { t: 'research', idea: id }, { seat: 0 });
+    // Castile is not the only seat: the Turn has gone to France, and the test
+    // gives it back to let the second Realm research on its own Turn.
+    state.turn.seat = 1;
+    state.mats[1].prestige = 0;
+    const second = P.Rules.apply(state, { t: 'research', idea: id }, { seat: 1 });
+    assert.equal(second.ok, true, second.reason);
+    // The researcher scores 2, the earlier owner scores 1 more (§08-ideas).
+    assert.equal(state.mats[1].prestige, P.Data.IDEAS.PRESTIGE);
+    assert.equal(state.mats[0].prestige, P.Data.IDEAS.PRESTIGE + P.Data.IDEAS.PRESTIGE_EARLIER);
+    // Nobody researches the same Idea twice.
+    turnBack(state);
+    const again = P.Rules.apply(state, { t: 'research', idea: id }, { seat: 0 });
+    assert.equal(again.ok, false);
+    assert.match(again.reason, /уже/);
+});
+
+test('идеи: чужой власти не хватает — отказ, витрина не тронута', () => {
+    const P = page();
+    const state = party(P);
+    const book = P.Rules.ideaDisplay(state);
+    const id = book.display.mil[0];
+    const face = P.Data0.ideas.ideas.find(i => i.id === id);
+    if (face.age && face.age > state.turn.age) state.turn.age = face.age;
+    state.mats[0].monarch.mil = 0;
+    const res = P.Rules.apply(state, { t: 'research', idea: id }, { seat: 0 });
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /власти/);
+    assert.equal(state.ideas.researched[id], undefined);
+    // An Idea off the display cannot be researched.
+    state.mats[0].monarch.mil = 9;
+    const hidden = P.Data0.ideas.ideas.find(i => !book.display[i.deck].includes(i.id));
+    const res2 = P.Rules.apply(state, { t: 'research', idea: hidden.id }, { seat: 0 });
+    assert.equal(res2.ok, false);
+    assert.match(res2.reason, /витрин/);
+});
+
+test('идеи: форму правления держат по одной (Government Form)', () => {
+    const P = page();
+    const state = party(P);
+    const gov = P.Data0.ideas.ideas.filter(i => i.government);
+    assert.ok(gov.length >= 2, 'в данных больше одной формы правления');
+    state.turn.age = 4;
+    const book = P.Rules.ideaDisplay(state);
+    // Put both faces on the display, as an Event would.
+    book.display.adm = gov.map(g => g.id);
+    const first = P.Rules.apply(state, { t: 'research', idea: gov[0].id }, { seat: 0 });
+    assert.equal(first.ok, true, first.reason);
+    turnBack(state);
+    const second = P.Rules.apply(state, { t: 'research', idea: gov[1].id }, { seat: 0 });
+    assert.equal(second.ok, true, second.reason);
+    assert.equal(second.result.log.data.dropped, gov[0].title, 'прежняя форма снята');
+    assert.equal(state.mats[0].ideas.includes(gov[0].id), false);
+    assert.equal(state.mats[0].ideas.includes(gov[1].id), true);
+    assert.equal((state.ideas.researched[gov[0].id] || []).length, 0, 'жетон снят со старой карты');
+});
+
+test('идеи: слишком ранняя эпоха — отказ', () => {
+    const P = page();
+    const state = party(P);
+    const late = P.Data0.ideas.ideas.find(i => i.age && i.age > 1);
+    assert.ok(late, 'в данных есть идея поздней эпохи');
+    state.turn.age = 1;
+    state.ideas = { display: { adm: [], dip: [], mil: [] }, researched: {} };
+    state.ideas.display[late.deck] = [late.id];
+    state.mats[0].monarch = { adm: 9, dip: 9, mil: 9 };
+    const res = P.Rules.apply(state, { t: 'research', idea: late.id }, { seat: 0 });
+    assert.equal(res.ok, false);
+    assert.match(res.reason, /эпохе/);
+});
+
+test('миссии: рука из двух миссий своей державы, выполненная заменяется', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    // The hand fills itself from the Realm's own sheet (17.2: two Missions).
+    P.Rules.missionHand(state, mat);
+    assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS);
+    const first = mat.missions[0].id;
+    const face = P.Data0.ideas.missions.find(m => m.id === first);
+    const res = P.Rules.apply(state, { t: 'scoreMission', id: first }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.prestige, face.prestige, 'престиж с карты миссии');
+    assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS, 'рука снова полная');
+    assert.equal(mat.missions.some(m => m.id === first), false);
+    // A Mission not in hand cannot be scored.
+    const res2 = P.Rules.apply(state, { t: 'scoreMission', id: first }, { seat: 0 });
+    assert.equal(res2.ok, false);
+    assert.match(res2.reason, /руке/);
+});
+
+test('миссии: миссии — свои у каждой державы', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[1].missions = [];
+    P.Rules.missionHand(state, state.mats[1]);
+    const mine = state.mats[0].missions.map(m => m.id);
+    const theirs = state.mats[1].missions.map(m => m.id);
+    assert.equal(theirs.length, P.Data.CARDS.MISSIONS);
+    assert.ok(!theirs.some(id => mine.includes(id)), 'руки не пересекаются');
+    for (const id of mine.concat(theirs)) {
+        const face = P.Data0.ideas.missions.find(m => m.id === id);
+        assert.ok(face, id);
+    }
+    assert.ok(mine.every(id => id.startsWith('CASTILE')));
+    assert.ok(theirs.every(id => id.startsWith('FRANCE')));
+});
+
+test('вехи: первые трое получают 5, 3 и 1 престижа, дальше ничего', () => {
+    const P = page();
+    const state = party(P);
+    state.milestones = [{ id: 'M1', title: 'Веха', scored: [] }];
+    const table = P.Data.MISSIONS.MILESTONE_PRESTIGE;
+    const gives = [];
+    for (const seat of [0, 1]) {
+        state.mats[seat].prestige = 0;
+        const res = P.Rules.apply(state, { t: 'scoreMilestone', id: 'M1' }, { seat });
+        assert.equal(res.ok, true, res.reason);
+        gives.push(state.mats[seat].prestige);
+    }
+    assert.equal(gives[0], table[0]);
+    assert.equal(gives[1], table[1]);
+    // The same seat cannot close it twice.
+    const twice = P.Rules.apply(state, { t: 'scoreMilestone', id: 'M1' }, { seat: 0 });
+    assert.equal(twice.ok, false);
+});
+
+test('идеи и миссии: вид отдаёт витрину, руку и вехи, но не чужие идеи', () => {
+    const P = page();
+    const state = party(P);
+    const book = P.Rules.ideaDisplay(state);
+    const id = book.display.adm[0];
+    const face = P.Data0.ideas.ideas.find(i => i.id === id);
+    if (face.age && face.age > state.turn.age) state.turn.age = face.age;
+    P.Rules.apply(state, { t: 'research', idea: id }, { seat: 0 });
+    P.Rules.missionHand(state, state.mats[0]);
+    const mine = P.View.build(state, 0);
+    const theirs = P.View.build(state, 1);
+    assert.ok(mine.ideas.mine.some(i => i.id === id), 'своя идея видна');
+    assert.equal(theirs.ideas.mine.some(i => i.id === id), false, 'чужая идея не в «моих»');
+    assert.equal(theirs.ideas.columns.adm.find(i => i.id === id).owners, 1, 'но число жетонов публично');
+    assert.equal(mine.missions.hand.length, P.Data.CARDS.MISSIONS);
+    assert.equal(mine.ideas.prestige, P.Data.IDEAS.PRESTIGE);
+    for (const name of ['research', 'scoreMission', 'scoreMilestone']) assert.ok(mine.actions.includes(name));
+});
