@@ -1135,3 +1135,17 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E6c (6): DK SE/mamluk тени не проверены; попиксельная граница/Areas-перечень off-limits; Магриб = «North Africa»?; North Sea N в базе; UI-хром 6P; отображение координат якорей (±100 board px).
 
 **Следующая партия:** E6d — S2-03 (5P/6P).
+
+### Партия 9.187 — Шаг E6d: S2-03 «Mediterranean Dominance» (5P 1444 / 6P 1618) — маска Northern Europe
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e6d-scenario-s2-03-mediterranean-dominance.md`. Digital-скриншоты 5P (1440×863, «1444 SETUP») и 6P (1591×940, **«1618 SETUP»** — 4×-зум; соответствию тексту: 6-игровой вариант = «Use 1618 setup side», 3 Teams Spain I/II+France/Venice+Ottomans I/II, Setup Cards 002-2/018-2/004-2/014-2/006-2/015-2, Age III 8 раундов, Royal Hungary/Hungarian Plain/Transylvania in play, all Trade Cards in play, Venice Fleet Adriatic 3 Galleys).
+
+Маска 5P: северная полоса — Scandinavia/Finland?/Baltic?/Poland-Lithuania-Ruthenia/Muscovy-Russia/**Hungarian Plain+Transylvania+Royal Hungary**/северная Германия?/N&CA-инсет; **Британия+Ирландия В ИГРЕ** (1:1-кроп: Scotland olive, England red saturated) — в отличие от S2-02; France/Iberia/Italy/Ottomans/Mamluks/Egypt светлые (PR); море не затемнено. Маска 6P: та же полоса, но Hungary/Transylvania светлые ✓ текст; раскраска 1618-side.
+
+Флаги E6d (5): точный Areas-перечень северной тени; атрибуция Hungary-полосы 5P/6P; раскраска 6P vs Делюкс 1618; Teams/Setup Cards опосредованно; Mamluks-PR согласованность ✓.
+
+Попутно: исправлены смешения скриптов («игroковой»→«игровой») и пропуск пробела «).Croпы» в e6a.
+
+**Следующая партия:** E6e — S2-04 + S2-05.
