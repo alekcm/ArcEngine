@@ -1149,3 +1149,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Попутно: исправлены смешения скриптов («игroковой»→«игровой») и пропуск пробела «).Croпы» в e6a.
 
 **Следующая партия:** E6e — S2-04 + S2-05.
+
+### Партия 9.188 — Шаг E6e: S2-04 «Napoleon Rising» + S2-05 «Here I Stand Once More»
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e6e-scenario-s2-04-s2-05.md`. **S2-04**: Age IV 1783–1821; 6 PR (Prussia/Russia/France/Spain/Great Britain/Austria); **1618 setup side** ✓ титул; тень = **Anatolia-полоса + восточная кромка (North Asia) + N&CA-инсет**; Muscovy pink В ИГРЕ (›Russia PR ✓). **S2-05**: 1515–1715; 6 PR (England/France/Habsburgs/Papal States/Ottomans/Protestant League); **1444 side** ✓; тень = Scandinavia/Finland/Baltic/Muscovy/Lithuania?/вост. кромка/N&CA; Hungary/Anatolia/Британия светлые; все PR в свете ✓.
+
+Флаги E6e (5): раскраска 1618 S2-04 vs Делюкс 1618; Areas-перечень тени S2-05; граница Anatolia-тени S2-04; Protestant League purple-щиты; UI-хром.
+
+**Следующая партия:** E6f — S3-02 «The Italian Job» (787×775 встроенная карта; подзадача классификации Areas).
