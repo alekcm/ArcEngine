@@ -85,6 +85,13 @@ const View = layer.get('EUView');
 /** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string }} Room */
 /** @type {Map<string, Room>} */
 const rooms = new Map();
+/** Optional Area graph, loaded from `data/adjacency.json` next to this tool. */
+let ADJACENCY = null;
+try {
+    const here = new URL('./', import.meta.url);
+    const { readFileSync } = await import('node:fs');
+    ADJACENCY = JSON.parse(readFileSync(new URL('../data/adjacency.json', here), 'utf8'));
+} catch { /* no map file: Areas stay unconnected until one is written */ }
 /** clientId -> { room, seat } */
 const clients = new Map();
 let nextClient = 1;
@@ -103,6 +110,10 @@ function roomCode() {
 function newRoom(hostName) {
     const code = roomCode();
     const state = State.create({ seed: (Date.now() ^ (nextRoom * 2654435761)) >>> 0 });
+    // The map's Area connections. The corpus prints them on the board, but this
+    // repository has no machine copy of the map yet, so an operator may hand one
+    // over. The rules only read `state.adjacency`; nothing else lives here.
+    if (typeof ADJACENCY === 'object' && ADJACENCY) state.adjacency = JSON.parse(JSON.stringify(ADJACENCY));
     /** @type {Room} */
     const room = { id: 'r' + nextRoom++, code, name: 'Партия ' + code, state, history: [], players: [] };
     rooms.set(code, room);

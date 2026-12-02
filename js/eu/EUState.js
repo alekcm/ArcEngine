@@ -35,6 +35,12 @@ const EUState = {
         // Counter behind hand instance ids; it is part of the replay, so it is
         // as secret as the decks (a hand id would otherwise leak the draw order).
         cardSeq: 'secret',
+        // V5: battles on the table (dice are rolled openly), their counter, and
+        // the map's Area adjacency. The corpus prints no adjacency table yet, so
+        // the scenario supplies it; the rules only read it.
+        battles: 'public',
+        battleSeq: 'secret',
+        adjacency: 'public',
     },
 
     /**
@@ -66,6 +72,11 @@ const EUState = {
             // Hand of a seat: `[{ instance, id, paid }]`, instance unique in the game.
             hands: {},
             cardSeq: 0,
+            // Open battles: `{ id, where, attacker, defender, open, round, dice }`.
+            battles: [],
+            battleSeq: 0,
+            // Area -> neighbouring Areas, from the scenario's map (`state.adjacency`).
+            adjacency: {},
         };
     },
 

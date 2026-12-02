@@ -54,7 +54,9 @@ const EUPlayers = {
             // are known, so the starting Armies are already taken out of it.
             manpowerAvailable: 0,
             manpowerExhausted: 0,
-            // Army mats in play: `[{ id, where, units: [{ type, count }] }]`.
+            // Army mats in play: `[{ id, where, units: [{ type, count }] }]`. The
+            // printed setup card already places Armies in Areas (`units[].where`),
+            // so the mats of the table start from those and not from an empty list.
             armies: [],
         };
         // The starting Armies were placed from Available Manpower (rules §3),
@@ -65,6 +67,19 @@ const EUPlayers = {
             if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count;
         }
         mat0.manpowerAvailable = Math.max(0, capacity - deployed);
+        // The starting Armies stand in the Areas the setup card prints (§3).
+        for (const unit of mat0.units) {
+            const where = unit.where;
+            if (!where) continue;
+            let army = mat0.armies.find(a => a.where === where);
+            if (!army) {
+                army = { id: 'army-' + (mat0.armies.length + 1), where, units: [] };
+                mat0.armies.push(army);
+            }
+            const slot = army.units.find(u => u.type === unit.type && !!u.mercenary === !!unit.mercenary);
+            if (slot) slot.count += unit.count;
+            else army.units.push({ type: unit.type, count: unit.count, mercenary: !!unit.mercenary });
+        }
         return mat0;
     },
 

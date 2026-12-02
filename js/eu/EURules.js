@@ -32,7 +32,8 @@ const EURules = {
      * @param {string} name
      * @param {{fields:Record<string,string>, roles?:string[], apply:(state:any, cmd:any, ctx:any)=>any,
      *          hint:string, mutates?:boolean}} def
-     *   fields — payload name -> JSON type ('string'|'int'|'bool'|'array'|'object'|'any')
+     *   fields — payload name -> JSON type ('string'|'int'|'bool'|'array'|'object'|'any');
+     *           a trailing '?' makes the field optional (checked only when sent)
      *   roles  — seats allowed to send it; default: any seated player
      */
     add(name, def) {
@@ -54,9 +55,15 @@ const EURules = {
     validate(name, cmd) {
         const def = this.INTENTS[name];
         if (!def) return 'неизвестная команда: ' + name;
-        for (const [field, type] of Object.entries(def.fields)) {
+        for (const [field, raw] of Object.entries(def.fields)) {
+            // 'type?' — the field may be left out (a whole army, a default count).
+            const optional = raw.endsWith('?');
+            const type = optional ? raw.slice(0, -1) : raw;
             const v = cmd[field];
-            if (v === undefined) return `нет поля ${field}`;
+            if (v === undefined) {
+                if (optional) continue;
+                return `нет поля ${field}`;
+            }
             if (type === 'int' && !Number.isInteger(v)) return `${field} — целое число`;
             if (type === 'string' && typeof v !== 'string') return `${field} — строка`;
             if (type === 'bool' && typeof v !== 'boolean') return `${field} — да/нет`;
@@ -841,6 +848,334 @@ function paidPlaces(state) {
     const ladder = EURulesData.PASS[players];
     return ladder ? ladder.length : 0;
 }
+
+// ---------------------------------------------------------------------------
+//  V5 — Movement and Battle: rules/09b §9.5 (movement) and 09c §9.6-9.7.
+//  A Battle is an object in the state, not a loop: every step of the printed
+//  sequence is a command, so the table sees the dice and answers them.
+// ---------------------------------------------------------------------------
+
+/** The open battle in an Area (or the first open one when no Area is named). */
+function battleAt(state, where) {
+    const list = state.battles || [];
+    return where ? list.find(b => b.where === where && b.open) || null : list.find(b => b.open) || null;
+}
+
+/**
+ * The areas two armies may stand in. The corpus has no adjacency table of its
+ * own yet, so the state carries one (`adjacency`, Area -> Areas) and this rule
+ * only reads it; an Area is always adjacent to itself.
+ */
+function areAdjacent(state, a, b) {
+    if (a === b) return true;
+    const map = state.adjacency || {};
+    return (map[a] || []).includes(b) || (map[b] || []).includes(a);
+}
+
+/** Total units of a list. */
+function countUnits(list) {
+    return list.reduce((n, u) => n + u.count, 0);
+}
+
+/** Take `count` units of `type` out of an army; drop the army when it empties. */
+function takeUnits(mat, where, type, count, mercenary) {
+    const army = armyAt(mat, where);
+    if (!army) return 0;
+    const slot = army.units.find(u => u.type === type && !!u.mercenary === !!mercenary);
+    if (!slot) return 0;
+    const gone = Math.min(count, slot.count);
+    slot.count -= gone;
+    if (slot.count <= 0) army.units.splice(army.units.indexOf(slot), 1);
+    const flat = (mat.units || []).find(u => u.type === type && !!u.mercenary === !!mercenary);
+    if (flat) {
+        flat.count -= gone;
+        if (flat.count <= 0) mat.units.splice(mat.units.indexOf(flat), 1);
+    }
+    if (!army.units.length) mat.armies.splice(mat.armies.indexOf(army), 1);
+    return gone;
+}
+
+/** Move a whole army (every type) from one Area to another. */
+function moveArmy(mat, from, to) {
+    const army = armyAt(mat, from);
+    if (!army) return 0;
+    const parts = army.units.map(u => ({ ...u }));
+    mat.armies.splice(mat.armies.indexOf(army), 1);
+    for (const p of parts) addUnits(mat, to, p.type, p.count, p.mercenary);
+    return countUnits(parts);
+}
+
+/**
+ * Casualties go to Regular Units first and to Mercenaries after, one at a time
+ * (§9.7 step 4: alternate between categories, the player picks the type). The
+ * removed Regulars land on the Exhausted Manpower area; Mercenaries leave.
+ * @returns {{removed:number, exhausted:number}}
+ */
+function applyCasualties(state, mat, where, count) {
+    let left = count;
+    let exhausted = 0;
+    for (const merc of [false, true]) {
+        const army = armyAt(mat, where);
+        if (!army || left <= 0) break;
+        const pool = army.units.filter(u => !!u.mercenary === merc && EURulesData.ARMY.LAND.includes(u.type));
+        for (const slot of pool) {
+            if (left <= 0) break;
+            const gone = takeUnits(mat, where, slot.type, Math.min(left, slot.count), merc);
+            left -= gone;
+            if (!merc) exhausted += gone;
+        }
+    }
+    if (exhausted && mat.manpowerExhausted !== undefined) {
+        const reserve = EUBudget.reserve(mat);
+        mat.manpowerExhausted = reserve.exhausted + exhausted;
+    }
+    return { removed: count - left, exhausted };
+}
+
+/** One face of a battle die: which units it hits. */
+function rollDie(state) {
+    const W = EURulesData.WAR;
+    const faces = [];
+    for (let i = 0; i < W.DIE_INFANTRY; i++) faces.push('infantry');
+    for (let i = 0; i < W.DIE_INFANTRY_DOUBLE; i++) faces.push('infantry-double');
+    for (let i = 0; i < W.DIE_CAVALRY; i++) faces.push('cavalry');
+    for (let i = 0; i < W.DIE_ARTILLERY; i++) faces.push('artillery');
+    for (let i = 0; i < W.DIE_BLANK; i++) faces.push('blank');
+    return faces[EUState.pick(state, faces.length)];
+}
+
+/**
+ * Roll the dice of one side: the base infantry dice plus any extra dice of a
+ * Battle Action or a General. A hit only counts when there is a Unit of that
+ * kind on the side — Infantry symbols do nothing to an army of Cavalry alone.
+ */
+function rollSide(state, units, extra) {
+    const W = EURulesData.WAR;
+    const land = units.filter(u => EURulesData.ARMY.LAND.includes(u.type));
+    const has = type => land.some(u => u.type === type && u.count > 0);
+    const rolls = [];
+    for (let i = 0; i < W.BASE_DICE + (extra || 0); i++) rolls.push(rollDie(state));
+    const hits = { infantry: 0, cavalry: 0, artillery: 0 };
+    for (const r of rolls) {
+        if (r === 'infantry' || r === 'infantry-double') hits.infantry++;
+        else if (r === 'cavalry') hits.cavalry++;
+        else if (r === 'artillery') hits.artillery++;
+    }
+    if (!has('infantry')) hits.infantry = 0;
+    if (!has('cavalry')) hits.cavalry = 0;
+    if (!has('artillery')) hits.artillery = 0;
+    return {
+        rolls,
+        hits,
+        total: hits.infantry + hits.cavalry + hits.artillery,
+        doubles: rolls.filter(r => r === 'infantry-double').length,
+    };
+}
+
+/** Heavy Ships add an automatic hit every time their side rolls (§9a). */
+function navalHits(units) {
+    return units.reduce((n, u) => n + (u.type === 'heavyShip' ? u.count * EURulesData.WAR.HEAVY_SHIP_HITS : 0), 0);
+}
+
+/** Units a Realm has in an Area. */
+function unitsIn(state, seat, where) {
+    const mat = state.mats[seat];
+    const army = mat ? armyAt(mat, where) : null;
+    return army ? countUnits(army.units) : 0;
+}
+
+/**
+ * Close a Battle (§9.7 step 7): the side with Units left in the Area wins; the
+ * Active Player earns 1 Military Power once per Turn for an Action-Phase win.
+ * The Turn that began the Battle is spent, so it moves on.
+ */
+function finishBattle(state, battle, atk, def) {
+    battle.open = false;
+    const atkLeft = unitsIn(state, battle.attacker, battle.where);
+    const defLeft = unitsIn(state, battle.defender, battle.where);
+    let winner = null;
+    if (atkLeft && !defLeft) winner = battle.attacker;
+    else if (defLeft && !atkLeft) winner = battle.defender;
+    battle.winner = winner;
+    battle.left = { [battle.attacker]: atkLeft, [battle.defender]: defLeft };
+    let power = 0;
+    if (winner !== null && state.turn.phase === 'action' && state.turn.seat === winner) {
+        const mat = state.mats[winner];
+        mat.monarch.mil += EURulesData.WAR.WIN_POWER;
+        mat.tookWinPower = true;
+        power = EURulesData.WAR.WIN_POWER;
+    }
+    let next = null;
+    if (state.turn.phase === 'action' && state.turn.seat === battle.attacker) {
+        next = advanceTurn(state, battle.attacker).data.seat;
+    }
+    state.pending = next === null ? { kind: 'turn', seat: state.turn.seat } : { kind: 'turn', seat: next };
+    return { ok: true, log: { kind: 'battleEnd', data: {
+        where: battle.where, winner, atkLeft, defLeft, power, next,
+        atk: atk ? atk.atkHits : null, def: def ? def.defHits : null } } };
+}
+
+/**
+ * Move Units — a Land Activation (§9.5): 1 Military Power, one Army to a
+ * neighbouring Area. Entering an Area with Enemy Units opens a Battle at once.
+ *   {from, to}               — the whole army
+ *   {from, to, type, count}  — only some of its units
+ */
+EURules.add('move', {
+    hint: 'переместить войско в соседнюю область: 1 военная власть (стоит хода)',
+    fields: { from: 'string', to: 'string', type: 'string?', count: 'int?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const from = cmd.from;
+        const to = cmd.to;
+        if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
+        if (from === to) return { ok: false, reason: 'войско уже там' };
+        const army = armyAt(mat, from);
+        if (!army) return { ok: false, reason: 'в этой области нет вашего войска' };
+        if (battleAt(state, from)) return { ok: false, reason: 'сначала закончите бой в этой области' };
+        if (!areAdjacent(state, from, to)) return { ok: false, reason: 'области не соседние' };
+        if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
+        const cost = EURulesData.ARMY.RECRUIT_MP;
+        if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
+
+        let moved;
+        if (cmd.type) {
+            const slot = army.units.find(u => u.type === cmd.type);
+            if (!slot) return { ok: false, reason: 'такого отряда там нет' };
+            const count = Math.max(1, Math.min(cmd.count | 0 || 1, slot.count));
+            takeUnits(mat, from, slot.type, count, slot.mercenary);
+            addUnits(mat, to, slot.type, count, slot.mercenary);
+            moved = count;
+        } else {
+            moved = moveArmy(mat, from, to);
+        }
+        mat.monarch.mil -= cost;
+        mat.hasTakenTurn = true;
+
+        const battle = startBattle(state, to, ctx.seat, from);
+        if (battle) {
+            return { ok: true, battle, log: { kind: 'move', data: {
+                seat: ctx.seat, from, to, units: moved, mp: cost, battle: true, strength: battle.strength } } };
+        }
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'move', data: {
+            seat: ctx.seat, from, to, units: moved, mp: cost, battle: false, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Start a Battle in an Area where two sides have Units (§9.6 step 1). The
+ * attacker is the Active Player; the defender is whoever was already there,
+ * and when several Realms hold the Area, the one with the most Units defends.
+ */
+function startBattle(state, where, attackerSeat, from) {
+    const rivals = Object.keys(state.mats).map(Number)
+        .filter(s => s !== attackerSeat && unitsIn(state, s, where) > 0)
+        .sort((a, b) => unitsIn(state, b, where) - unitsIn(state, a, where));
+    if (!rivals.length) return null;
+    const defenderSeat = rivals[0];
+    const battle = {
+        id: 'battle-' + ((state.battleSeq || 0) + 1),
+        where, open: true, round: 1,
+        attacker: attackerSeat, defender: defenderSeat, from: from || null,
+        strength: { [attackerSeat]: unitsIn(state, attackerSeat, where), [defenderSeat]: unitsIn(state, defenderSeat, where) },
+        dice: null, wounds: {}, retreated: [],
+    };
+    state.battleSeq = (state.battleSeq || 0) + 1;
+    state.battles = (state.battles || []).concat([battle]);
+    state.pending = { kind: 'battle', seat: attackerSeat, where };
+    return battle;
+}
+
+/**
+ * Fight — one Round of Battle (§9.6 steps 2-4): both sides roll at once, then
+ * casualties come off. The attacker rolls; the dice of both sides are public.
+ *   {where, dice} — `dice` adds Battle Dice of a Battle Action or a General.
+ */
+EURules.add('fight', {
+    hint: 'бросить кубики боя: попадания за обе стороны',
+    fields: { where: 'string?', dice: 'int?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const battle = battleAt(state, cmd.where || null);
+        if (!battle) return { ok: false, reason: 'боя здесь нет' };
+        if (battle.attacker !== ctx.seat) return { ok: false, reason: 'кубики бросает нападающий' };
+        const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
+        const defArmy = armyAt(state.mats[battle.defender], battle.where);
+        if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
+
+        const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
+        const atk = rollSide(state, atkArmy.units, Math.max(0, cmd.dice | 0));
+        const def = rollSide(state, defArmy.units, 0);
+        const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
+        const defHits = def.total + (sea ? navalHits(defArmy.units) : 0);
+        const atkLoss = applyCasualties(state, state.mats[battle.attacker], battle.where, defHits);
+        const defLoss = applyCasualties(state, state.mats[battle.defender], battle.where, atkHits);
+
+        battle.dice = { attacker: atk, defender: def, atkHits, defHits, sea };
+        battle.round += 1;
+
+        // A wounded General (§9.7 step 5): a token per 2 double results, and only
+        // when that side also lost a Unit.
+        for (const [seat, mine, loss] of [[battle.attacker, atk, atkLoss.removed], [battle.defender, def, defLoss.removed]]) {
+            const leader = state.mats[seat] && state.mats[seat].general;
+            const tokens = Math.floor(mine.doubles / EURulesData.WAR.WOUNDS_PER_DOUBLE);
+            if (tokens && leader && loss > 0) {
+                leader.illHealth = (leader.illHealth || 0) + tokens;
+                battle.wounds[seat] = leader.illHealth;
+            }
+        }
+
+        // Step 6: a side with nothing left cannot continue, so the Battle closes.
+        if (unitsIn(state, battle.attacker, battle.where) === 0
+            || unitsIn(state, battle.defender, battle.where) === 0) {
+            const end = finishBattle(state, battle, battle.dice, battle.dice);
+            return { ok: true, dice: battle.dice, log: end.log };
+        }
+        state.pending = { kind: 'battle', seat: battle.attacker, where: battle.where };
+        return { ok: true, dice: battle.dice, log: { kind: 'fight', data: {
+            where: battle.where, round: battle.round - 1, attacker: battle.attacker,
+            atk: atkHits, def: defHits, atkLoss: atkLoss.removed, defLoss: defLoss.removed, next: null } } };
+    },
+});
+
+/**
+ * Retreat — §9.6 step 6, §9.7: a side quits the Battle and loses 1 more Unit as
+ * a Casualty; its Units go to the Area they came from (or the one it names).
+ */
+EURules.add('retreat', {
+    hint: 'отступить из боя: потерять ещё один отряд и уйти в соседнюю область',
+    fields: { where: 'string', to: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const battle = battleAt(state, cmd.where || null);
+        if (!battle) return { ok: false, reason: 'боя здесь нет' };
+        if (battle.attacker !== ctx.seat && battle.defender !== ctx.seat) {
+            return { ok: false, reason: 'вы не в этом бою' };
+        }
+        const mat = gate.mat;
+        if (!armyAt(mat, battle.where)) return { ok: false, reason: 'ваших войск в этой области нет' };
+        // One Unit is lost whatever happens (§9.6); a Regular one goes to Exhausted.
+        applyCasualties(state, mat, battle.where, EURulesData.WAR.RETREAT_LOSS);
+        const to = cmd.to || battle.from;
+        if (to && armyAt(mat, battle.where)) moveArmy(mat, battle.where, to);
+        battle.retreated = (battle.retreated || []).concat([ctx.seat]);
+
+        // With one side gone the Battle is over and the side that stays wins.
+        if (unitsIn(state, battle.attacker, battle.where) === 0
+            || unitsIn(state, battle.defender, battle.where) === 0) {
+            const end = finishBattle(state, battle, battle.dice, battle.dice);
+            return { ok: true, log: end.log };
+        }
+        return { ok: true, log: { kind: 'retreat', data: {
+            seat: ctx.seat, where: battle.where, to: to || null } } };
+    },
+});
 
 /**
  * Open the Action Phase: clean status, the Turn to the First Player.

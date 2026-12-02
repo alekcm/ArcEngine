@@ -102,6 +102,7 @@ test('армия: наёмники идут из запаса, не из рез�
     const state = party(P);
     const mat = state.mats[0];
     const avail = mat.manpowerAvailable;
+    const armiesBefore = mat.armies.length;
     const res = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'Castile', type: 'infantry', count: 2, mercenary: true }] }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(mat.manpowerAvailable, avail, 'наёмники не берутся из резерва');
@@ -139,6 +140,7 @@ test('армия: расформирование возвращает регул
     const state = party(P);
     const mat = state.mats[0];
     const avail = mat.manpowerAvailable;
+    const armiesBefore = mat.armies.length;
     P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'Castile', type: 'infantry', count: 2, mercenary: false }] }, { seat: 0 });
     assert.equal(mat.manpowerAvailable, avail - 2);
     const res = P.Rules.apply(state, { t: 'disband', where: 'Castile', type: 'infantry', count: 2, mercenary: false }, { seat: 0 });
@@ -153,6 +155,7 @@ test('армия: одно действие набирает целую арми
     const state = party(P);
     const mat = state.mats[0];
     const avail = mat.manpowerAvailable;
+    const armiesBefore = mat.armies.length;
     const res = P.Rules.apply(state, { t: 'recruit', lines: [
         { where: 'Castile', type: 'infantry', count: 2, mercenary: false },
         { where: 'Castile', type: 'cavalry', count: 1, mercenary: false },
@@ -163,7 +166,9 @@ test('армия: одно действие набирает целую арми
     assert.equal(mat.monarch.mil, 4);
     assert.equal(mat.ducats, 60 - (P.Data.UNITS.infantry.recruit * 3 + P.Data.UNITS.cavalry.recruit));
     assert.equal(mat.manpowerAvailable, avail - 4);
-    assert.equal(mat.armies.length, 2, 'две армии — в двух областях');
+    assert.equal(mat.armies.length, armiesBefore + 2, 'две новые армии — в двух областях');
+    const where = mat.armies.map(a => a.where);
+    assert.ok(where.includes('Castile') && where.includes('Aragon'), 'войска встали в названные области');
     assert.equal(state.turn.seat, 1, 'это всё ещё один ход');
 
     // A line that cannot be paid cancels the WHOLE order: no half-paid army.
@@ -183,6 +188,7 @@ test('армия: корабль — один в каждом порту, и н�
     const state = party(P);
     const mat = state.mats[0];
     const avail = mat.manpowerAvailable;
+    const armiesBefore = mat.armies.length;
     const ok = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'W. Mediterranean', type: 'galley', count: 1, mercenary: false }] }, { seat: 0 });
     assert.equal(ok.ok, true, ok.reason);
     assert.equal(mat.ducats, 60 - P.Data.UNITS.galley.recruit);

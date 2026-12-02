@@ -13,7 +13,7 @@ const EUView = {
      * State fields nobody outside the server needs.
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
-    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq'],
+    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
@@ -21,12 +21,12 @@ const EUView = {
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower'],
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower'],
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat'],
         spectator: [],
     },
 
@@ -90,6 +90,19 @@ const EUView = {
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
                 mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
             },
+            // The map of the table: the Areas each Realm holds and the battles
+            // being fought. Dice and casualties are public, as on a real table.
+            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8),
+            adjacency: state.adjacency || {},
+            // Movement and Battle numbers, so the panel prints instead of guessing.
+            war: {
+                move: EURulesData.WAR.LAND_MOVE,
+                mountain: EURulesData.WAR.MOUNTAIN_UNITS,
+                baseDice: EURulesData.WAR.BASE_DICE,
+                retreatLoss: EURulesData.WAR.RETREAT_LOSS,
+                winPower: EURulesData.WAR.WIN_POWER,
+                mp: EURulesData.ARMY.RECRUIT_MP,
+            },
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
@@ -105,5 +118,6 @@ const EUView = {
     },
 
     /** Which state fields does the view read? Used by the guard check. */
-    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log'],
+    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
+        'battles', 'adjacency'],
 };

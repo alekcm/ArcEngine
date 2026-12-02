@@ -22,6 +22,7 @@ const EUApp = {
         ['mat', 'Планшет'],
         ['hand', 'Рука'],
         ['army', 'Войско'],
+        ['war', 'Война'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -148,6 +149,7 @@ const EUApp = {
         else if (this.tab === 'mat') this.renderMat();
         else if (this.tab === 'hand') this.renderHand();
         else if (this.tab === 'army') this.renderArmy();
+        else if (this.tab === 'war') this.renderWar();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -446,6 +448,94 @@ const EUApp = {
         return root && root.querySelectorAll ? Array.from(root.querySelectorAll(sel)) : [];
     },
 
+    // --- tab: the war map and the battle -----------------------------------
+    /**
+     * The War tab: every Area that holds Units, a march to a neighbouring Area,
+     * and the open Battles with their dice. Nothing here computes a hit or a
+     * loss: the view carries the dice, and the panel only shows them.
+     */
+    renderWar() {
+        const v = this.view;
+        if (!v || v.you.seat == null) {
+            this.body.innerHTML = '<p class="eu-lede">Война видна за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const seat = v.you.seat;
+        const mine = (v.mats[seat] && v.mats[seat].armies) || [];
+        const battles = v.battles || [];
+        const unitName = t => UNIT_NAME[t] || t;
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-war';
+
+        // Every Area with somebody's Units: who stands where, in one list.
+        const areas = new Map();
+        for (const [key, mat] of Object.entries(v.mats || {})) {
+            for (const army of mat.armies || []) {
+                const line = areas.get(army.where) || { where: army.where, sides: [] };
+                line.sides.push({ seat: Number(key), units: army.units });
+                areas.set(army.where, line);
+            }
+        }
+        const myPlaces = mine.map(a => a.where);
+        const war = v.war;
+        const neighbours = where => (v.adjacency[where] || []);
+
+        wrap.innerHTML = `
+            <header class="eu-war-head">
+                <h2>Война</h2>
+                <span class="eu-hint">Поход — ${war.move} области за ${war.mp} военной власти; попадание — символ своего отряда на кубике.</span>
+            </header>
+            <section class="eu-war-map">
+                ${areas.size ? [...areas.values()].map(a => `<article class="eu-area${myPlaces.includes(a.where) ? ' mine' : ''}">
+                    <header><b>${esc(a.where)}</b>
+                        <span>${a.sides.map(x => this.seatName(v, x.seat) + ' · ' + x.units.reduce((n, u) => n + u.count, 0)).join(' / ')}</span>
+                    </header>
+                    <ul>${a.sides.map(x => `<li>${this.seatName(v, x.seat)}:
+                        ${x.units.map(u => `${u.count} × ${unitName(u.type)}${u.mercenary ? ' (наём.)' : ''}`).join(', ')}</li>`).join('')}</ul>
+                    ${myPlaces.includes(a.where) ? `<div class="eu-area-acts">
+                        ${neighbours(a.where).map(to => `<button type="button" class="eu-btn march" data-from="${esc(a.where)}" data-to="${esc(to)}">→ ${esc(to)}</button>`).join('')
+                            || '<span class="eu-hint">Соседей на карте нет: задайте связи областей (adjacency).</span>'}
+                    </div>` : ''}
+                </article>`).join('') : '<p class="eu-lede">Войск на столе нет: наберите их во вкладке «Войско».</p>'}
+            </section>
+            <section class="eu-battles">
+                <h3>Сражения</h3>
+                ${battles.length ? battles.map(b => {
+                    const open = b.open;
+                    const d = b.dice;
+                    const roll = d ? `<div class="eu-dice">
+                        <div class="eu-dice-side"><b>${this.seatName(v, b.attacker)}</b>
+                            ${d.attacker.rolls.map(r => `<i class="eu-die ${r}">${DIENAME[r] || ''}</i>`).join('')}
+                            <span>${d.atkHits} поп.</span></div>
+                        <div class="eu-dice-side"><b>${this.seatName(v, b.defender)}</b>
+                            ${d.defender.rolls.map(r => `<i class="eu-die ${r}">${DIENAME[r] || ''}</i>`).join('')}
+                            <span>${d.defHits} поп.</span></div>
+                    </div>` : '';
+                    const acts = open ? `<div class="eu-battle-acts">
+                        ${b.attacker === seat ? `<button type="button" class="eu-btn primary" data-fight="${esc(b.where)}">Бросить кубики</button>` : ''}
+                        ${b.attacker === seat || b.defender === seat
+                            ? `<button type="button" class="eu-btn" data-retreat="${esc(b.where)}">Отступить · −${war.retreatLoss}</button>` : ''}
+                    </div>` : `<p class="eu-hint">Итог: ${b.winner == null ? 'ничья — на поле не осталось войск' : 'победа ' + this.seatName(v, b.winner)}
+                        · осталось ${b.left ? Object.entries(b.left).map(([s, n]) => this.seatName(v, Number(s)) + ' ' + n).join(', ') : ''}</p>`;
+                    return `<article class="eu-battle${open ? ' open' : ' done'}">
+                        <header><b>${esc(b.where)}</b>
+                            <span>${this.seatName(v, b.attacker)} против ${this.seatName(v, b.defender)}${open ? ' · раунд ' + b.round : ''}</span></header>
+                        ${roll}${acts}</article>`;
+                }).join('') : '<p class="eu-lede">Сражений нет.</p>'}
+            </section>`;
+        // A march is one command: 1 Military Power and the Turn.
+        for (const btn of this.all(wrap, '[data-to]')) {
+            btn.addEventListener('click', () => this.cmd('move', { from: btn.dataset.from, to: btn.dataset.to }));
+        }
+        for (const btn of this.all(wrap, '[data-fight]')) {
+            btn.addEventListener('click', () => this.cmd('fight', { where: btn.dataset.fight }));
+        }
+        for (const btn of this.all(wrap, '[data-retreat]')) {
+            btn.addEventListener('click', () => this.cmd('retreat', { where: btn.dataset.retreat }));
+        }
+        this.body.appendChild(wrap);
+    },
+
     // --- tab: the hand of Action Cards ------------------------------------
     /**
      * The hand: the non-secret half of a card (title, deck, price, the printed
@@ -728,6 +818,11 @@ const EUApp = {
             case 'recruit': return d.units + ' отр. в ' + d.where + ' (−' + fmt(d.ducats) + ')';
             case 'disband': return 'распускает ' + (UNIT_NAME[d.type] || d.type);
             case 'refresh': return 'возвращает в строй ' + d.count + ' отр.';
+            case 'move': return 'идёт из ' + d.from + ' в ' + d.to + (d.battle ? ' — бой!' : '');
+            case 'fight': return 'бросает кубики в ' + d.where + ': ' + d.atk + ' против ' + d.def;
+            case 'retreat': return 'отступает из ' + d.where + (d.to ? ' в ' + d.to : '');
+            case 'battleEnd': return d.winner == null ? 'бой в ' + d.where + ' закончился вничью'
+                : 'победа в ' + d.where + ': ' + d.winner;
             default: return line.kind;
         }
     },
@@ -924,6 +1019,11 @@ function CardText(line) {
         .replace(/\*/g, '')
         .trim();
 }
+
+/** Faces of a battle die, as the rule names them, in short. */
+const DIENAME = {
+    infantry: 'пех', 'infantry-double': 'пех×2', cavalry: 'кав', artillery: 'арт', blank: '—',
+};
 
 /** Russian name of a unit type; the ids themselves are the rule data. */
 const UNIT_NAME = {

@@ -1,0 +1,11 @@
+{
+    "_note": "Area connections of the test map. The corpus prints them on the board (boards/e1*-e4); this is a hand-made subset for the Western Europe scenario, not a transcription. Replace it with the extracted map when E-series finishes.",
+    "CASTILE": ["NAVARRE", "ARAGON", "W. MEDITERRANEAN", "C. ATLANTIC", "AQUITAINE"],
+    "NAVARRE": ["CASTILE", "ARAGON", "AQUITAINE"],
+    "ARAGON": ["CASTILE", "NAVARRE", "W. MEDITERRANEAN"],
+    "AQUITAINE": ["CASTILE", "NAVARRE", "SEINE", "GULF OF LION"],
+    "SEINE": ["AQUITAINE", "GULF OF LION"],
+    "W. MEDITERRANEAN": ["CASTILE", "ARAGON"],
+    "C. ATLANTIC": ["CASTILE", "GULF OF LION"],
+    "GULF OF LION": ["AQUITAINE", "SEINE", "C. ATLANTIC"]
+}

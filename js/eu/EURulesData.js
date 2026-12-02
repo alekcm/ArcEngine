@@ -155,6 +155,42 @@ const EURulesData = {
     },
 
     /** Sources of the numbers above, for the report and for a reader. */
+    /**
+     * Movement and Battle — rules/09b-movement-battle-sequence.md §9.5,
+     * rules/09c-battles-sieges.md §9.6-9.7, rules/09a-war-capacities-units.md.
+     * The corpus never numbers the faces of the Battle Dice, so the die shape is
+     * an engine decision (not a rule): 6 faces, 2 of them infantry hits, 1 cavalry
+     * hit, 1 artillery hit, 1 blank — the remaining face is the outlined icon that
+     * only Infantry counts. Every rule number below IS printed.
+     */
+    WAR: {
+        // Land Activation: one Army moves up to this many Areas, and stops on the
+        // first Hostile, Neutral or Distant Area it enters (§9.5).
+        LAND_MOVE: 2,
+        // A single Activation moves Units across a Mountain border: 3, and 3 more
+        // for every additional Military Power (§9.5 "Mountain Borders").
+        MOUNTAIN_UNITS: 3,
+        // "Each side rolls 3 Infantry Dice (white)" (§9.7 step 3).
+        BASE_DICE: 3,
+        // Dice faces: how many faces of each kind a Battle Die carries.
+        DIE_FACES: 6,
+        DIE_INFANTRY: 2,               // [single Infantry]: one filled icon — a hit
+        DIE_INFANTRY_DOUBLE: 1,        // [double Infantry]: hit + an outlined icon
+        DIE_CAVALRY: 1,
+        DIE_ARTILLERY: 1,
+        DIE_BLANK: 1,
+        // A Retreating side loses 1 more Unit as a Casualty (§9.6, §9.7 step 6).
+        RETREAT_LOSS: 1,
+        // "any once per Turn gain 1 Military Power for a Battle won" (§9.6 step 7).
+        WIN_POWER: 1,
+        // A General dies on his second Ill Health token (§9.7 step 5).
+        ILL_HEALTH_PER_TOKEN: 2,
+        // A Heavy Ship adds 1 automatic hit every time its side rolls (§9a).
+        HEAVY_SHIP_HITS: 1,
+        // Every 2 double-Infantry results wound an Enemy General (§9a).
+        WOUNDS_PER_DOUBLE: 2,
+    },
+
     SRC: {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing)',
@@ -167,5 +203,6 @@ const EURulesData = {
         MAT: 'boards/status-and-player-mats.md (Player Mat)',
         SETUP: 'rules/03-game-setup.md (3 Monarch Power, 15 Ducats)',
         ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
+        WAR: 'rules/09b-movement-battle-sequence.md §9.5-9.6, rules/09c-battles-sieges.md §9.7',
     },
 };

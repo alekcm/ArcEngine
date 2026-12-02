@@ -347,3 +347,45 @@ test('панель: вкладка «Войско» показывает рез�
     assert.equal(buy.disabled, true, 'без строк набирать нечего');
     assert.ok(body);
 });
+
+test('панель: вкладка «Война» рисует области, поход и кубики боя', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 61 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.adjacency = { NAVARRE: ['AQUITAINE'] };
+    state.mats[0].armies = [{ id: 'a', where: 'NAVARRE', units: [{ type: 'infantry', count: 3, mercenary: false }] }];
+    state.mats[0].units = [{ type: 'infantry', count: 3, where: 'NAVARRE', mercenary: false }];
+    state.mats[1].armies = [{ id: 'b', where: 'AQUITAINE', units: [{ type: 'cavalry', count: 2, mercenary: false }] }];
+    state.mats[1].units = [{ type: 'cavalry', count: 2, where: 'AQUITAINE', mercenary: false }];
+    P.App.view = P.View.build(state, 0);
+    P.made.length = 0;
+    P.App.show('war');
+
+    const body = P.stub('.eu-body');
+    const html = body.innerHTML;
+    assert.match(html, /NAVARRE/, 'область нападающего на карте');
+    assert.match(html, /AQUITAINE/, 'область защитника на карте');
+    assert.match(html, /3 × пехота/);
+    assert.match(html, /2 × кавалерия/);
+    // A march to the neighbouring Area is offered for my own Area only: the
+    // buttons are markup, so they arrive inside the tab's own element.
+    const war = P.made.find(e => e.className === 'eu-war');
+    assert.ok(war, 'вкладка «Война» построена');
+    const mark = war.innerHTML;
+    assert.match(mark, /data-from="NAVARRE" data-to="AQUITAINE"/);
+    assert.equal((mark.match(/data-to=/g) || []).length, 1, 'один сосед — одна кнопка похода');
+    assert.match(html, /Сражений нет/);
+});

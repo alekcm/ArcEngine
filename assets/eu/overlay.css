@@ -837,3 +837,64 @@
     .eu-reserve { margin-left: 0; }
     .eu-recruit-row { grid-template-columns: 1fr 1fr; }
 }
+
+/* --- V5: the War tab — areas, marches, battles ---------------------------- */
+.eu-war { display: flex; flex-direction: column; gap: 16px; max-width: 1080px; }
+.eu-war-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-war-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-war-head .eu-hint { margin: 0; }
+.eu-war-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.eu-area {
+    padding: 10px 12px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-area.mine { border-color: var(--eu-blood); box-shadow: inset 3px 0 0 var(--eu-blood); }
+.eu-area header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.eu-area header b { font: 700 14px/1.2 var(--eu-serif); letter-spacing: .02em; }
+.eu-area header span { font: 600 10.5px/1 var(--eu-sans); color: var(--eu-ink-faint); }
+.eu-area ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.eu-area-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.eu-btn.march { padding: 3px 8px; font-size: 11px; }
+
+.eu-battles { display: flex; flex-direction: column; gap: 10px; }
+.eu-battles h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-battle {
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-ink-faint);
+    border-radius: 2px;
+}
+.eu-battle.open { border-left-color: var(--eu-blood); background: rgba(255, 250, 240, .8); }
+.eu-battle header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.eu-battle header b { font: 700 14px/1.2 var(--eu-serif); }
+.eu-battle header span { margin-left: auto; font-size: 11px; color: var(--eu-ink-soft); }
+.eu-dice { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.eu-dice-side { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.eu-dice-side b { min-width: 90px; font: 600 11.5px/1 var(--eu-sans); }
+.eu-dice-side span { font: 700 12px/1 var(--eu-serif); color: var(--eu-blood); }
+.eu-die {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 3px 5px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .02em;
+    color: var(--eu-ink-soft);
+    background: #fffdf6;
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-die.blank { color: var(--eu-ink-faint); }
+.eu-die.cavalry { border-color: #8a6d3b; color: #6b5227; }
+.eu-die.infantry, .eu-die.infantry-double { border-color: var(--eu-blood); color: var(--eu-blood); }
+.eu-battle-acts { display: flex; gap: 8px; flex-wrap: wrap; }
