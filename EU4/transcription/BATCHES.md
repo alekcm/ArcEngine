@@ -791,3 +791,19 @@
 Открытый вопрос записан в файле: идентификация двух гербовых щитов-символов DNPR Expansion (правило 9: синий с лилией, розовый с вертикальными полосами) отложена до шага F (карты); текст правила перенесён полностью.
 
 **Следующая партия:** C3a — S3-01 «Old and New Pretenders» (физ. 3–4 / печ. 2–3; TXT 60–155).
+
+### Партия 9.157 — Исправление C2: артефакт извлечения «ineligble»
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+При верификации S3-01 phát 발견: текстовый слой Scenarios book 3.pdf ИИИИИИИИИИИИ — нет, по-русски: при верификации S3-01 обнаружено, что текстовый слой книги иногда ТЕРЯЕТ символы при извлечении (артефакты кастомного шрифта): «THis» вместо печатного «This» (проверено кропом 900 DPI — печатно «This»), «ineligble» вместо печатного «ineligible» (проверено кропом — печатно «ineligible»). Опечатки «cicumstances» (правило 10), «diplay» (правило 12), «ubreakable» (правило 15) верифицированы по рендеру как НАСТОЯЩИЕ печатные опечатки — [sic] в `scenarios-iii-optional-rules.md` сохранены. «ineligble» (правило 14) исправлен на «ineligible»; добавлена методическая пометка в файл C2. Также верифицировано: «in on page 45» (S3-01) — настоящая печатная опечатка (PDF и TXT совпадают); пропущенная запятая «New England (1) Virginia (2)» — печатная (TXT восстанавливает запятую). Вывод для всех последующих партий: каждый кандидат в опечатку проверять по рендеру; search_for-координаты этого PDF ненадёжны (смещаются), использовать get_text('dict')-спаны.
+
+### Партия 9.158 — Шаг C3a: S3-01 «Old and New Pretenders» (физ. 3–4 / печ. 2–3)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Полный перенос в `scenarios/scenarios-iii-s3-01.md`: Key Information; Introduction (5 абзацев); Historical Background (4 абзаца, курсив); Setup Instructions (Boards and Areas in play — 1444 сторона трёх полей; Trade deck — карты с † в сторону; Missions — 4 державы, стартовые подчёркнуты: Netherlands 1D+1C,1F / Sweden 1A,1B,1C / Venice 1F+1A,1D / Portugal 1F+1B,1C — паттерн 3 стартовых, как в колодах Scenarios II стр. 24; Emperor and HRE — ›Austria Emperor +3 [IA], опечатка «in on page 45» [sic]; Papal Curia — Cardinal #1–4; 5-player variants — ›Brandenburg (C #5) и ›Papal States (Roma C) с полными списками Event по эпохам); Rules for Special Rulers (Privy Councils/Estates-Generals, запрет Royal Marriages/DoW при Interregnum); Player Realm Setups — таблица 4 державы (Province t/v с выбором Netherlands, Influence, State Religion/A&M/G, Merchants с [Trade Node], Military с L. Ship = Light Ship); Event Decks — полная таблица 1st/2nd half × Age I–IV («44-1»/«44-2» без «A» — как напечатано); Scenario-Specific DNPR Rules (›England pink / ›France light blue / ›Spain orange; бросок кубика на 6 Territories каждый; правила occupied/adjacent; отсылка к Optional Rule 9); Victory Conditions (most [Prestige] end of Age IV).
+
+Сверка с TXT 60–155: состав совпадает полностью; TXT раскрывает иконки словами, добавляет › в Key Information, исправляет 2 печатные опечатки («This», запятая New England) — зафиксированы оба варианта.
+
+**Следующая партия:** C3b — S3-02 «The Italian Job» (физ. 5–6 / печ. 4–5; TXT 156–245).

@@ -4,7 +4,9 @@
 
 **Источники:** `EU4/Scenarios book 3.pdf` — физ. 2 (печат. 1): заголовок «Scenarios III», Introduction, Contributors, New Optional Rules 8–12; правило 13 — физ. 13 (печат. 12, панель в S3-06); правило 14 — физ. 15 (печат. 14, панель в S3-07); правило 15 — физ. 16 (печат. 15, панель перед S3-08). Иконки переданы `[названиями]` по конвенции записей правил; глифы текстового слоя книги совпадают с легендой Player Aid (0 = Prestige, t = Town, A = Alliance, æ = DNPR, B = Bot Power, m = Manpower, F = Core, C = Cardinal, M = Royal Marriage, L = Disputed Succession, b = Diplomatic Power, D = Ducats, § = Battleground Area, v = Vassal).
 
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 1–58):** текст совпадает; TXT раскрывает иконки словами и исправляет четыре опечатки набора PDF (зафиксированы ниже как «TXT-вариант»); Introduction и Contributors в TXT отсутствуют.
+**Сверка с `EU4/Книга сценариев 3.txt` (строки 1–58):** текст совпадает; TXT раскрывает иконки словами и исправляет три опечатки набора PDF (зафиксированы ниже как «TXT-вариант»); Introduction и Contributors в TXT отсутствуют.
+
+**Методическая пометка (добавлено 2026-12-02, партия 9.157):** текстовый слой книги иногда ТЕРЯЕТ символы при извлечении (артефакты кодировки кастомного шрифта: «THis» вместо печатного «This», «ineligble» вместо печатного «ineligible»). Все кандидаты в опечатки проверены по рендеру: «cicumstances», «diplay», «ubreakable» — печатные опечатки ([sic] выше верны); «ineligble» — артефакт извлечения, в партии 9.157 исправлен на печатное «ineligible» (TXT здесь совпадал с печатным текстом).
 
 Титул страницы: «Scenarios III». Под титулом: «All scenarios by Aegir Games, unless stated otherwise.» Сноска после правила 12: «Optional Rules 13–15: see pp. 12, 14, and 15.»
 
@@ -85,7 +87,7 @@ Once per Turn, the Active Player may take a *Forge Alliance Action* as a Minor A
 
 The Full Annexation Peace Term is allowed against human players. If this Peace Term is enforced (this still requires a Total Victory!), the Loser is permanently eliminated from the game and all of their tokens are removed from the board.
 
-If one or more PRs have been eliminated, you still put 6 Events on display in Phase 1 each Round. There will be a number of unpicked Events each Round equal to the number of eliminated PRs. Events associated with eliminated PRs will all be ineligible for selection – they will thus automatically be among the unselected Events for that Round (discard them right away or mark them as ineligble [sic; TXT-вариант: «ineligible»] for selection, whichever way you prefer).
+If one or more PRs have been eliminated, you still put 6 Events on display in Phase 1 each Round. There will be a number of unpicked Events each Round equal to the number of eliminated PRs. Events associated with eliminated PRs will all be ineligible for selection – they will thus automatically be among the unselected Events for that Round (discard them right away or mark them as ineligible for selection, whichever way you prefer).
 
 For every revealed Realm-specific Event associated with an eliminated Realm, turn over one more face-down Event, if any remain.
 
