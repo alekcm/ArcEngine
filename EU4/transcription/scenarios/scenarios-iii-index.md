@@ -78,7 +78,7 @@
 - **C2 — выполнено (9.156; исправление 9.157):** физ. 2 (печат. 1): Introduction, Contributors, Optional Rules 8–12 + правила 13–15 (физ. 13/15/16) — `scenarios-iii-optional-rules.md`; сверка с TXT строки 1–58. В 9.157 исправлен артефакт извлечения «ineligble» → печатное «ineligible»; все кандидаты в опечатки верифицированы по рендеру.
 - **C3a — выполнено (9.158):** S3-01 «Old and New Pretenders» (физ. 3–4; TXT 60–155) — `scenarios-iii-s3-01.md`.
 - **C3b — выполнено (9.159):** S3-02 «The Italian Job» (физ. 5–6; TXT 156–245) — `scenarios-iii-s3-02.md`. Опечатки PDF верифицированы кропом: «a least one» [sic], «the the Bots» [sic]; расхождение Bot Allies «Diplomatic Power» (PDF) vs «Monarch Power» (TXT) — принято по PDF. Классификация затенённых Areas на карте сценария — промежуточная (визуальная), окончательная экстраполяция — шаг E («S3-02 scenario mask»).
-- **C4a/C4b:** S3-03 (физ. 7–8; TXT 246–333), S3-04 (физ. 9–10; TXT 334–417).
+- **C4a — выполнено (9.160):** S3-03 «Same Sejm, But Different» (физ. 7–8; TXT 246–333) — `scenarios-iii-s3-03.md`. Опечатка PDF верифицирована кропом: «C.wealth» [sic] (Ideas, Military row); «Moscov & Ryazan» [sic] (table, Russia Military — при том, что плашка Provinces даёт «MOSCOW & RYAZAN»); раскроевка «Monarch Power» из TXT (щит-корона-глиф). Классификация Areas — промежуточная, финал в шаге E («S3-03 scenario mask»). **C4b:** S3-04 (физ. 9–10; TXT 334–417).
 - **C5a/C5b:** S3-05 (физ. 11–12; TXT 418–557), S3-06 (физ. 13–14; TXT 558–666).
 - **C6a/C6b:** S3-07 (физ. 15–16; TXT 667–735), S3-08 (физ. 17–18; TXT 736–815).
 - В каждой партии: перенос из текстового слоя PDF с визуальной сверкой рендера (иконки → `[названия]`, таблицы Event Decks целиком); расхождения с TXT — двумя вариантами с указанием источника.
