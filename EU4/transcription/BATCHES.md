@@ -965,3 +965,13 @@
 Открытые вопросы E0: швы WE/EE и DC-колонки (E1–E4); идентичность DC-мини-карт 1444/1618 (E3); назначение затемнения «Базы» (E6); оверлеи/маска S1-02 (E6); маски S3-02/03/06/08 (E6).
 
 **Следующий шаг:** E1 — Western Europe 1444 по участкам (одна партия = один участок).
+
+### Партия 9.174 — Шаг E1a: Western Europe 1444, участок «Британия»
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e1a-we-1444-britain.md`. Метод: кропы 1:1 (NW-окно x 1225–2825, y 0–2052) + 2× верификация Шотландии; целое изображение в контекст не держалось. Перенесено: титульный картуш «1444 SETUP»; сеточная буква ряда «A» (левая кромка, ≈(1235,960)); Colonist Pool (левый кромка); морские зоны NORTHEASTERN ATLANTIC / NORTH SEA / DOGGERBANK / ENGLISH CHANNEL / EASTERN ATLANTIC (+ краевой NORWEGIAN SEA); trade Nodes North Sea и English Channel (круги с монетами); Areas и провинции дословно: SCOTLAND (Perth, Aberdeen, Lothian, Ayrshire — 4 провинции, верифицировано 2× кропом), IRELAND (Ulaith, Pale, Laighin, Mhumhain), NORTHUMBRIA (Northumberland, York, Lancashire), WALES & WESSEX (Shrewsbury, Wales, Wessex), EAST ANGLIA (Oxford, Essex, London — столица, крупный позолоченный гербовый картуш); порты (якоря); обозначения: религ-watermark «Catholic», гербы владельцев провинций, порты-якоря, столица-картуш.
+
+Открытые флаги E1a: маркер столицы ›Scotland (не наблюдаем — кроп 3× в E1b); принадлежность провинций державам по гербам (легенда гербов → E1b/E7); столбцовые номера сетки и полная система координат (E7); точные pixel-bbox Areas (E7).
+
+**Следующий диапазон:** E1b — Western Europe 1444 северо-восток: Скандинавия, Прибалтика, Нидерланды, север France (Normandie/Caux/Picardie/Artois/Seine), Norwegian Sea/Skagerrak/Baltic Sea, Nodes Lübeck и др.
