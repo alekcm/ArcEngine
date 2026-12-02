@@ -1213,3 +1213,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Флаги E7b-2 (5): Yanya-написание; Lwów/Podole рамка gold/silver (3×); Transylvania-щиты 1444 = ›Hungary?; Bangazi Inactive Port (3×); остаток T1-пакета (~30 имён) → E7c.
 
 **Следующий диапазон:** E7c (остаток T1-пакета, T2, T6/T7/T9, T10-остаток, T12b), затем E7d.
+
+### Партия 9.194 — Шаг E7c: T1-пакет EE/Balkan/Kavkaz/N&CA, T9 (N&CA), T12b (Kiev/Aleppo Trade Nodes), T10 (vassal-mini Qara Qoyunlu/Poland/Ottomans)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7c-verification-packages.md` (кропы 2×: baltic, westEE, westEE2, albania2, caucasus2, shirvan, levant). **Подчёркнуты:** Moskva/Tver/Yaroslavl(+vassal)/Beloozero(+vassal), Riga/Königsberg (картуши), Reval/Livland, Suceava(+vassal Poland), Tirgoviste(+Ottoman mini), Mush/Bitlis(+Qara Qoyunlu mini)/Tabriz, Tbilisi/Shirvan/Imereti, Cyprus/Karaman, Tyumen/Oirat/Mongolia/Chagatai/Nogai (N&CA). **Не подчёркнуты:** Rzhev/Suzdal/Galich/Vladimir/Murom/Vologda (Muscovy), Lwów/Podole (gold-рамка Poland — флаг E7b-2-2 снят), Kijevas/Cernigovas/Poltava (Lithuania), Creta, Buzau/Silistre, Edisanas, Tarabulus/Dimashq/Jaffa/Gazzah/Al-Quds (Mamluk), Urfa, Mosul/Tikrit/Kirkuk/Baghdad, Volga/Kazakhstan. **Kiev = Trade Node circle (монеты), Aleppo = circle (ящик/бочки)** → E1-списки Trade Nodes неполны (правка → E7d). **Teal «8» = Qara Qoyunlu** (aid `Qara Qoyunlu | Transcaucasia | M 7+v`); Aq Qoyunlu = Kurdistan (Mush/Urfa); **Bitlis vassal of Qara Qoyunlu** (aid `Bitlis | Kurdistan | M 1 → Qara Qoyunlu`); Georgia = Transcaucasia (Tbilisi); Volga = ›Uzbek (aid `Uzbek | Tyumen | 4D`); Kazakhstan-щит = провинция Kazakh* (1618); **Mongolia vassal = Oirat** (aid `Mongolia | 2D; сюзерен Oirat`); off-board «To …» подтверждены (To Najd/Hejaz/Isfahan×2/Basra/Khiva/Samarkand/Xi'an/Beijing/Astrakhan/Saratov/Kazan/Perm).
+
+Флаги E7c (актуально, 3): Mush-подчёркивание (не столица); N&CA «1»-кружки = Trade Nodes?; правка E1-списков Trade Nodes (Kiev/Aleppo) + Yanya/Bangazi 3× + Ramazan/Candar/Trebizond → E7d.
+
+**Следующий диапазон:** E7d (T6/T7/T13–T17 + правки E1/E2-флагов + README/INVENTORY/sources.json), затем F1/F2.
