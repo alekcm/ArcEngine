@@ -1,5 +1,5 @@
 {
-  "description": "Инвентаризация исходных файлов EU4 без файлов transcription; SHA-256 по байтам файла. Не является перечнем отдельных карт.",
+  "description": "Инвентаризация исходных файлов EU4 без файлов transcription; SHA-256 по байтам файла. Обновлена 2026-12-01 новыми источниками. Не является перечнем отдельных карт.",
   "created": "2026-11-30",
   "files": [
     {
@@ -213,6 +213,20 @@
       }
     },
     {
+      "path": "EU4/Scenarios book 3.pdf",
+      "bytes": 3692548,
+      "sha256": "16bf99eaaf50a0c26caaf8e7fda14fd9c0db1bce8277291c49b10f6d9e78313d",
+      "type": "pdf",
+      "pdf": {
+        "pages": 18,
+        "extracted_characters": 77532,
+        "pages_under_50_characters": [
+          1
+        ],
+        "note": "Извлечение текста не подтверждает полноту, порядок, наличие символов или отсутствие картинок."
+      }
+    },
+    {
       "path": "EU4/База 1444.jpg",
       "bytes": 2754240,
       "sha256": "a985e3e87ee0c950ee437cb8c0e84f4c5134759899c69705deb0845dede677cc",
@@ -277,6 +291,156 @@
       "path": "EU4/Карта мира.jpg",
       "bytes": 3359748,
       "sha256": "2e5f0af781096a2b9555fb876b9180a76d41c508427105d76e1f6aebd85ce101",
+      "type": "jpg",
+      "image": {
+        "width": 6803,
+        "height": 4104
+      }
+    },
+    {
+      "path": "EU4/Карты/S1-02.jpg",
+      "bytes": 2570451,
+      "sha256": "397fd6e25c351ebe527ee41b01085a4d9fcb93ba5870eef4be69538e5784d6ef",
+      "type": "jpg",
+      "image": {
+        "width": 6803,
+        "height": 4104
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-01.PNG",
+      "bytes": 5212339,
+      "sha256": "ff8d8b7913f58feed8f5a0d343399a2ec71ff6b29eea20a55b46b7e7d9c40e5e",
+      "type": "png",
+      "image": {
+        "width": 1778,
+        "height": 1067
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-02 4P.PNG",
+      "bytes": 3996908,
+      "sha256": "df6f114e114a6193422b7b364946fc2314a12741f4d0ff8deb9920c595cb9fda",
+      "type": "png",
+      "image": {
+        "width": 1577,
+        "height": 947
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-02 6P.PNG",
+      "bytes": 4591538,
+      "sha256": "1bb238f5612969c969de8c79e610e389aa9f88999904a249ee1a7419b6601a86",
+      "type": "png",
+      "image": {
+        "width": 1673,
+        "height": 1011
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-02 DK SE.PNG",
+      "bytes": 3781610,
+      "sha256": "d99eeb516beadac1bbfdfab25c5ffacfc355eb3de16d1bd804e557b81d3a269d",
+      "type": "png",
+      "image": {
+        "width": 1530,
+        "height": 907
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-02 mamluk.PNG",
+      "bytes": 3899108,
+      "sha256": "2dbb7d652f6a189b4ee17c4614882867e4037f77e1fd26e9e585c487ed846b15",
+      "type": "png",
+      "image": {
+        "width": 1556,
+        "height": 948
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-03 5P.PNG",
+      "bytes": 3200683,
+      "sha256": "471289e6e420d884348cf5626a3242bfa0ae12c26a89b668e1f66dfe04fb972f",
+      "type": "png",
+      "image": {
+        "width": 1440,
+        "height": 863
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-03 6P.PNG",
+      "bytes": 3860138,
+      "sha256": "1514e7acb2dc2498c123833da17d22d2ebab6146023a8b981f2999b24cca7449",
+      "type": "png",
+      "image": {
+        "width": 1591,
+        "height": 940
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-04.PNG",
+      "bytes": 4212190,
+      "sha256": "28bdf09c0deaeeb37828fc900787cb9f1e0a52e4c67baa61cff1800ab8aafae4",
+      "type": "png",
+      "image": {
+        "width": 1601,
+        "height": 967
+      }
+    },
+    {
+      "path": "EU4/Карты/S2-05.PNG",
+      "bytes": 4566541,
+      "sha256": "875fb50c078e41618813d1edb7a8c2981518a1c610dbc353499cde95cba9ded2",
+      "type": "png",
+      "image": {
+        "width": 1690,
+        "height": 1024
+      }
+    },
+    {
+      "path": "EU4/Карты/S3-02.PNG",
+      "bytes": 1389409,
+      "sha256": "52e41c501aa0cca8865902ab59894131c105329f9d7682aa6855db5482b9ade5",
+      "type": "png",
+      "image": {
+        "width": 787,
+        "height": 775
+      }
+    },
+    {
+      "path": "EU4/Карты/S3-03.PNG",
+      "bytes": 1525247,
+      "sha256": "f40007bad5d86bb1e68fde112750dd6c1540ad291074248b8589745e5eb0d492",
+      "type": "png",
+      "image": {
+        "width": 987,
+        "height": 620
+      }
+    },
+    {
+      "path": "EU4/Карты/S3-06.PNG",
+      "bytes": 2601969,
+      "sha256": "11a37f1d04518e275f0451ac90220bcd5ecfb5cd30db3fbf28b8fedb2c32e151",
+      "type": "png",
+      "image": {
+        "width": 1308,
+        "height": 822
+      }
+    },
+    {
+      "path": "EU4/Карты/S3-08.PNG",
+      "bytes": 1695815,
+      "sha256": "ca46df2cfd7dc1920085ae0864cfaa6637fefa04c9a23cd8e12df5ad20d5359d",
+      "type": "png",
+      "image": {
+        "width": 880,
+        "height": 815
+      }
+    },
+    {
+      "path": "EU4/Карты/Делюкс 1618.jpg",
+      "bytes": 3400269,
+      "sha256": "e6a28d3303fb4873ed504f220bfe1f1b6fd32436eb170eab12888f4e6a6d73db",
       "type": "jpg",
       "image": {
         "width": 6803,
