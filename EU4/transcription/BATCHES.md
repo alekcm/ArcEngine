@@ -1193,3 +1193,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Создан `EU4/transcription/boards/e7-summary-and-verification-backlog.md`: (1) конспект структуры поля со ссылками на все партии E0–E6g (участки, Side-версии, типы сценарных образов); свод морских зон (*/†-маркеры), Trade Nodes (Main Map + DC), буквенных соединений (A–I, G/H/I hazard, гаттер ◄A/B/C), сухопутных «To …» по всем стыковкам; (2) консолидированный чек-лист флагов **T1–T17** (подчёркивания-пакет, атрибуции Areas, player aid gaps, Caffa, Constantinople/Ottomans, соединения/буквы, HRE в EE, написания, N&CA, vassals, DC-порты/gold/геральдика, 1618/PS/affine, семантика масок, копирайт PoP © 2021, CJK-итог, inline-прочее) с планом E7b/E7c/E7d.
 
 **Следующий диапазон:** E7b (T1/T2/T3/T4/T5/T8 таргет-кропы), E7c (T6/T7/T9/T10/T12b), E7d (T13–T17 + README/INVENTORY + F1/F2).
+
+### Партия 9.192 — Шаг E7b: T3 закрыт (player aid строки ЕСТЬ), T5 закрыт (Macedonia & Thrace = Area столиц), T10 partial
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7b-verification-aid-gaps-capitals.md`. **T3:** EE/ME-листы Realm Player Aid (физ. 2–3) содержат все «пропущ» державы (Naxos→Venice, Yaroslavl/Beloozero/Pskov/Perm→Muscovy, Crimea, Livonian Ord., Riga, Athens→Byzantium, Kazan, Lithuania, Byzantium, Ottomans, Mazovia→Poland, Poland, Moldavia→Poland, Muscovy, Odoyev, Ryazan, Tver, Novgorod, **Great Horde (Saratov)**, Teutonic O., Albania, Serbia, Wallachia, Hungary, + ME: Shirvan/Circassia/Imereti/Cyprus/Mamluks/Nogai*/Gazikumukh*; `*`=1618-only) → E2-флаг 3 снят. **T5:** кроп 2× (4850–5560,2900–3650): Edirne картуш+подчёркнута (›Ottomans) и Constantinople подчёркнута + Byzantium-щит — в одной Area **MACEDONIA & THRACE** → aid «Mace. & Thr.» согласован; Hüdavendigär gold-рамка без подчёркивания. **T1/T10 partial:** Rhodes ПОДЧЁРНУТА (коррекция E4a; = ›Knights); Naxos подчёркнута + vassal-мини-щит → Venice ✓; Athina подчёркнута (›Athens→Byzantium); текстовые сюзерены Pskov/Beloozero/Yaroslavl→Muscovy, Suceava/Basarabia/Edisanas=Moldavia(→Poland), Mazovia→Poland.
+
+Флаги E7b (5): Creta lion=Venice?; Basarabia mini red; Mongolia mini gold; остаток T1-пакета + T2/T8 (таргет-кропы → E7b-2/E7c); Knights/Rhodes ✓.
+
+**Следующий диапазон:** E7b-2 (Caffa 3×, написания Arkhangelsk/Yanya/Bangazi, остаток подчёркиваний пакетом кропов), затем E7c, E7d.
