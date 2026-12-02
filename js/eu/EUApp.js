@@ -299,7 +299,7 @@ const EUApp = {
         actions.appendChild(ev);
         // In the last wave the ladder is spent: a pass pays nothing, and a Turn
         // Passes the Realm by itself. Say so instead of printing "+0".
-        const passLabel = a.final || e0(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward);
+        const passLabel = a.final || isZero(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward);
         const pass = this.matButton(passLabel, () => this.cmd('pass'));
         pass.className = 'eu-btn primary';
         pass.disabled = needEvent;
@@ -673,7 +673,7 @@ function phaseName(id) {
 }
 
 /** Is this amount nothing? A pass past the ladder pays no Ducats at all. */
-function e0(n) {
+function isZero(n) {
     return Math.round(Number(n) * 10) === 0;
 }
 
