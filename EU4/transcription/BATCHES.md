@@ -807,3 +807,15 @@
 Сверка с TXT 60–155: состав совпадает полностью; TXT раскрывает иконки словами, добавляет › в Key Information, исправляет 2 печатные опечатки («This», запятая New England) — зафиксированы оба варианта.
 
 **Следующая партия:** C3b — S3-02 «The Italian Job» (физ. 5–6 / печ. 4–5; TXT 156–245).
+
+### Партия 9.159 — Шаг C3b: S3-02 «The Italian Job» (физ. 5–6 / печ. 4–5)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Полный перенос в `scenarios/scenarios-iii-s3-02.md`: Key Information (1494–1559, Age I–II; 2 человека + 2 Бота; державы по часовой ›France (blue), ›Papal States (white), ›Venice (red), ›Spain (yellow); 3 Раунда; Deluxe/Fate of Empires); Introduction; Historical Background (Charles VIII, 1494); Setup (Western board 1444, Areas off limits по затенению на встроенной карте; Trade deck — 18 карт T02-1…T26-2 с Genoa/Adriatic Sea/Wien; Missions Papal 1F,1B,1C,2A,2C,2D,3A†,3C,3D / Venice 1F,2B,3M,1A,1D*,2A,2D,2F,3A† с двумя сносками; 7 удалённых Milestones; ›Austria Emperor +2 [IA] + Not HRE в Central Italy и Lombardy; Curia France#1/Spain#2/Venice#3 (Austria#4); +10[m]/+1[B] ботам; Ideas 3×3); Scenario-Specific Rules — 10 правил (Ripe for Conquest, Wealth of Italy ×2 доход, Just One Merchant, No starting Vassals, Fickle Curia, Reformation 1 токен 23A-1, Final Battle, Multiple Priorities, Invalid Bot Targets, Bot Allies 3/6/2 [DP]); Player Realm Setups (4 державы, FranceBot Lyon L/Provence L, Venice 5 городов + Fleet 3 Galleys, SpainBot 4 города + 3 Infantry); Event Decks Age I (5 карт) / Age II (10 карт); Victory — most [Prestige] конец Раунда 3; Power Struggles (Italian Wars, Upcoming с Раунда 2); Dynamic NPRs (›Austria pink); AustriaBot Variant (Extra Bot Decks; 14A-2→101-2, 255B→201-2); No Bots Variant (t→æ; 202-1→254B, 204-1→257B); Scenario Variant Rules (20.2, OR 9+10, Invade 8 Units).
+
+Опечатки PDF верифицированы кропом 600 DPI: «list a least one» [sic] (Trade deck) и «replace the the Bots» [sic] (No Bots Variant) — оба подтверждены как печатные (TXT молча исправляет оба). Одно содержательное расхождение: Bot Allies — PDF «3/6/2 [Diplomatic Power]» (иконка b) vs TXT «Monarch Power» — принято по PDF (TXT-заголовок колонки Influence раскрывает b как Diplomatic Power).
+
+Карта сценария: встроенное изображение извлечено (xref 188, 1076×1057), зафиксирован состав (миниатюры Distant Continents, панель Colonist Pool, Trade Nodes). Классификация Areas «в игре / в тени» — промежуточная, визуальная (пигмент vs серо-голубой фон; численные пробы насыщенности ненадёжны на мелких Areas); в PLAN записана E6-подзадача «S3-02 scenario mask» для финальной попиксельной маски. Текст правила от этого не зависит.
+
+**Следующая партия:** C4a — S3-03 «Same Sejm, But Different» (физ. 7–8 / печ. 6–7; TXT 246–333).
