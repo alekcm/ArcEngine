@@ -987,3 +987,13 @@
 Открытые флаги E1b: (1) значение подчёркивания имён провинций (Lothian, Brugge, Luxembourg, Bremen, Champagne, Bourgogne, København, Stockholm, London, Paris, Holstein) — гипотезы: столица-провинция / Town-token на старте / free cities; кросс-сверка `Стартовые условия 1444.png` + Setup Cards → E7/F; (2) «BALTIC SEA\*» и швы (пунктир/треугольники) → E7 легенда; (3) Area-принадлежность Gotland, Maine/Anjou/Saintonge/Poitou, Sundgau; (4) фрагменты кромок («Sa…», «Ul…», «Bra…», нижние щиты) → E1c/E1d; (5) столбцовые номера сетки, pixel-bbox, легенда гербов → E7.
 
 **Следующий диапазон:** E1c — WE 1444 юг и центр: Иберия, юг France (Languedoc/Provence), Италия (север), остаток LOIRE/BURGUNDY, фрагменты RHINELAND/SWABIA.
+
+### Партия 9.176 — Шаг E1c: Western Europe 1444, юг и центр участка (Иберия + юг France)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e1c-we-1444-south.md`. Кропы 1:1: D (x 1300–2500, y 2300–3600), E (x 2300–3400, y 2300–3200). Перенесено: морские зоны Bay of Biscay, Central Atlantic, Gulf of Lion† (кинджаль — флаг), Western Mediterranean (фрагмент), Corsica & Sardinia (фрагмент, Area vs зона — флаг); Trade Nodes Bordeaux, Sevilla, Genoa; Areas и провинции дословно: LEON (Galicia, Salamanca — картуш столицы, Badajoz), PORTUGAL (Porto, Beira, Lisboa — подчёркнута), CASTILE (Burgos, Madrid — картуш + подчёркнута), ANDALUCIA (Córdoba, Sevilla — картуш, Murcia, Granada, Gibraltar; **watermark «Diverse Faiths»** — новый宗教-маркер... точнее: новый религиозный маркер), NAVARRA (Navarra), ARAGON (Zaragoza, Barcelona, Valencia); юг France: LOIRE (Saintonge, Poitou, Berry, Bourbon, Limousin), AQUITAINE (Bordeaux — подчёркнута, четверочетный щит England-France, Armagnac), BURGUNDY (Bourgogne — подчёркнута, Lyon, Franche-Comté), LANGUEDOC (Toulouse, Avignon — папский щит, Montpellier, Provence — подчёркнута), фрагменты LOMBAR[DI] (Piemonte, Milano, Genoa) и SWITZERLAND (Bern, St. Gallen, Genève). Обозначения: watermarks Catholic/Diverse Faiths; столица-картуши; подчёркивания (дополнено Provence, Bordeaux); швы (треугольный/пунктир/белый); порты-якоря.
+
+Открытые флаги E1c: (1) столица ›Castile — Madrid или Sevilla (оба с картушем) → кроп 3× в E1d; (2) «†» на GULF OF LION и «CORSAICA SARDINIA» → E7; (3) легенда швов и подчёркиваний → E7/F; (4) полный обход watermarks «Diverse Faiths» → E1d/E7; (5) фрагменты кромок → E1d.
+
+**Следующий диапазон:** E1d — WE 1444 центр и Италия: центр HRE (Swabia/Bavaria/Franconia/остаток Rhineland/Westphalia), Италия полностью (Milano, Venezia, Papal States, Lombardi), остаток LOIRE/BURGUNDY, кроп 3× Madrid/Sevilla, обход «Diverse Faiths».
