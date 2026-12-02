@@ -8,9 +8,12 @@
 // mat always agree.
 /** @satisfies {Record<string, any>} */
 const EUPlayers = {
-    /** Starting ducats and monarch power come from the aid + scenario, not the card. */
-    START_DUCATS: 0,
-    START_STABILITY: 0,
+    /**
+     * The scenario's opening position (rules/03-game-setup.md): the setup card
+     * of a Realm gives towns and units, the scenario gives these three numbers.
+     */
+    START_DUCATS: EURulesData.SETUP.DUCATS,
+    START_STABILITY: EURulesData.SETUP.STABILITY,
 
     /**
      * Turn one Realm record into a mat.
@@ -20,7 +23,7 @@ const EUPlayers = {
     mat(realm, religion) {
         const s = realm.setup || {};
         const ruler = s.ruler || {};
-        return {
+        const mat0 = {
             id: realm.id,
             name: realm.name.replace('*', ''),
             religion: religion || realm.religion1444 || null,
@@ -34,7 +37,7 @@ const EUPlayers = {
             advisors: [],
             interest: [],
             prestige: 0,
-            monarch: { adm: 0, dip: 0, mil: 0 },
+            monarch: { adm: EURulesData.SETUP.MONARCH, dip: EURulesData.SETUP.MONARCH, mil: EURulesData.SETUP.MONARCH },
             ruler: ruler.abilities
                 ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null }
                 : null,
@@ -47,7 +50,22 @@ const EUPlayers = {
             drawnFor: '',
             // Display Cards in front of the Realm: `[{ id, uses, used }]`.
             display: [],
+            // Manpower Reserve (rules §3, §4.5 A2): filled in below, once units
+            // are known, so the starting Armies are already taken out of it.
+            manpowerAvailable: 0,
+            manpowerExhausted: 0,
+            // Army mats in play: `[{ id, where, units: [{ type, count }] }]`.
+            armies: [],
         };
+        // The starting Armies were placed from Available Manpower (rules §3),
+        // so the Reserve starts at the capacity minus what is already deployed.
+        const capacity = EUBudget.manpower(mat0).units;
+        let deployed = 0;
+        for (const unit of mat0.units) {
+            if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count;
+        }
+        mat0.manpowerAvailable = Math.max(0, capacity - deployed);
+        return mat0;
     },
 
     /** Towns: the capital is large, anything printed "(L)" is large, the rest small. */

@@ -21,6 +21,7 @@ const EUApp = {
         ['table', 'Стол'],
         ['mat', 'Планшет'],
         ['hand', 'Рука'],
+        ['army', 'Войско'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
@@ -146,6 +147,7 @@ const EUApp = {
         if (this.tab === 'table') this.renderTable();
         else if (this.tab === 'mat') this.renderMat();
         else if (this.tab === 'hand') this.renderHand();
+        else if (this.tab === 'army') this.renderArmy();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
@@ -323,6 +325,125 @@ const EUApp = {
         actions.appendChild(pass);
         if (!needEvent) actions.appendChild(this.matButton('Закончить ход', () => this.cmd('endTurn')));
         return box;
+    },
+
+    // --- tab: the Army -----------------------------------------------------
+    /**
+     * The Army: the Manpower Reserve, the armies on the table, and one form to
+     * recruit. Prices come from v.army.prices; the panel adds nothing up except
+     * what the player types, and that sum is only a preview of the command.
+     */
+    renderArmy() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Войско видно у места с державой: сядьте за стол и выберите державу.</p>';
+            return;
+        }
+        const mat = v.mats[v.you.seat];
+        const army = v.army;
+        const mine = army.mine || [];
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-army';
+        const unitName = t => UNIT_NAME[t] || t;
+        wrap.innerHTML = `
+            <header class="eu-army-head">
+                <h2>Войско</h2>
+                <div class="eu-reserve">
+                    <span class="eu-res-label">Резерв</span>
+                    <span class="eu-res-avail"><b>${army.reserve.available}</b> готовы</span>
+                    <span class="eu-res-exh"><b>${army.reserve.exhausted}</b> устали</span>
+                    <span class="eu-res-dep"><b>${army.reserve.deployed}</b> в строю</span>
+                    <span class="eu-res-cap">ёмкость ${army.reserve.capacity}</span>
+                </div>
+            </header>
+            ${army.reserve.exhausted ? `<div class="eu-refresh-row">
+                <span class="eu-hint">Усталых ${army.reserve.exhausted}: вернуть в строй — 1 военная власть за ${EURulesData.ARMY.REFRESH_PER_POWER}, ход не тратится.</span>
+                <button type="button" class="eu-btn" data-refresh-all>Вернуть ${Math.min(army.reserve.exhausted, EURulesData.ARMY.REFRESH_PER_POWER)}</button>
+            </div>` : ''}
+            <section class="eu-armies">
+                ${mine.length ? mine.map(a => `<article class="eu-army-card">
+                    <header><b>${esc(a.where)}</b><span>${a.units.reduce((n, u) => n + u.count, 0)} отр.</span></header>
+                    <ul>${a.units.map(u => `<li data-type="${u.type}">${EUApp.ico(u.mercenary ? 'mercenary' : 'infantry', 14)}
+                        <span>${u.count} × ${unitName(u.type)}${u.mercenary ? ' (наёмники)' : ''}</span>
+                        <button type="button" class="eu-mini" data-disband="${a.where}|${u.type}|${u.mercenary ? 1 : 0}">распустить</button></li>`).join('')}</ul>
+                </article>`).join('') : '<p class="eu-lede">Армий пока нет: наберите войска ниже.</p>'}
+            </section>
+            <section class="eu-recruit">
+                <h3>Набор · ${army.recruitMP} военной власти за всё действие</h3>
+                <div class="eu-recruit-rows"></div>
+                <div class="eu-recruit-foot">
+                    <span class="eu-hint">Итого: <b data-total>0</b> дукатов</span>
+                    <button type="button" class="eu-btn primary" data-buy disabled>Набрать</button>
+                </div>
+            </section>`;
+        const rows = this.pick(wrap, '.eu-recruit-rows');
+        // One row per unit type: where, how many, regular or mercenary.
+        for (const type of Object.keys(army.prices)) {
+            const price = army.prices[type];
+            const row = document.createElement('div');
+            row.className = 'eu-recruit-row';
+            row.dataset.type = type;
+            row.innerHTML = `<span class="eu-rr-name">${unitName(type)}</span>
+                <input type="text" class="eu-rr-where" placeholder="область" aria-label="Область">
+                <select class="eu-rr-kind" aria-label="Регуляр или наёмник">
+                    <option value="regular">регуляр · ${fmt(price.regular)}</option>
+                    ${price.mercenary === null ? '' : `<option value="mercenary">наёмник · ${fmt(price.mercenary)}</option>`}
+                </select>
+                <input type="number" class="eu-rr-count" min="0" max="99" value="0" aria-label="Сколько">`;
+            rows.appendChild(row);
+        }
+        const buy = this.pick(wrap, '[data-buy]');
+        const total = this.pick(wrap, '[data-total]');
+        const read = () => {
+            const lines = [];
+            let sum = 0;
+            for (const row of rows.children || []) {
+                const count = Number(this.pick(row, '.eu-rr-count').value) || 0;
+                const where = String(this.pick(row, '.eu-rr-where').value || '').trim();
+                const kind = this.pick(row, '.eu-rr-kind').value;
+                if (!count || !where) continue;
+                const price = army.prices[row.dataset.type];
+                sum += (kind === 'mercenary' ? price.mercenary : price.regular) * count;
+                lines.push({ where, type: row.dataset.type, count, mercenary: kind === 'mercenary' });
+            }
+            return { lines, sum: Math.round(sum * 10) / 10 };
+        };
+        const refresh = () => {
+            const { lines, sum } = read();
+            total.textContent = fmt(sum);
+            buy.disabled = !lines.length || sum > mat.ducats || mat.monarch.mil < army.recruitMP;
+        };
+        for (const row of rows.children || []) {
+            for (const el of ['.eu-rr-count', '.eu-rr-where']) {
+                const input = this.pick(row, el);
+                input.addEventListener('input', refresh);
+                input.addEventListener('change', refresh);
+            }
+            this.pick(row, '.eu-rr-kind').addEventListener('change', refresh);
+        }
+        buy.addEventListener('click', () => {
+            const { lines } = read();
+            if (lines.length) this.cmd('recruit', { lines });
+        });
+        refresh();
+        const refreshAll = wrap.querySelector && wrap.querySelector('[data-refresh-all]');
+        if (refreshAll) {
+            refreshAll.addEventListener('click', () =>
+                this.cmd('refreshManpower', { count: Math.min(army.reserve.exhausted, EURulesData.ARMY.REFRESH_PER_POWER) }));
+        }
+        // Disbanding a unit the Realm owns: one button per unit on the mat.
+        for (const btn of this.all(wrap, '[data-disband]')) {
+            btn.addEventListener('click', () => {
+                const [where, type, merc] = String(btn.dataset.disband).split('|');
+                this.cmd('disband', { where, type, count: 1, mercenary: merc === '1' });
+            });
+        }
+        this.body.appendChild(wrap);
+    },
+
+    /** Every element of a selector inside a node (the shim answers in tests too). */
+    all(root, sel) {
+        return root && root.querySelectorAll ? Array.from(root.querySelectorAll(sel)) : [];
     },
 
     // --- tab: the hand of Action Cards ------------------------------------
@@ -604,6 +725,9 @@ const EUApp = {
             case 'keep': return 'оставляет карту ' + d.card + ' (−' + fmt(d.paid) + ')';
             case 'discard': return d.cleanup ? 'сбрасывает карту ' + d.card : 'отказывается от карты ' + d.card;
             case 'playCard': return 'играет «' + d.title + '»';
+            case 'recruit': return d.units + ' отр. в ' + d.where + ' (−' + fmt(d.ducats) + ')';
+            case 'disband': return 'распускает ' + (UNIT_NAME[d.type] || d.type);
+            case 'refresh': return 'возвращает в строй ' + d.count + ' отр.';
             default: return line.kind;
         }
     },
@@ -800,6 +924,12 @@ function CardText(line) {
         .replace(/\*/g, '')
         .trim();
 }
+
+/** Russian name of a unit type; the ids themselves are the rule data. */
+const UNIT_NAME = {
+    infantry: 'пехота', cavalry: 'кавалерия', artillery: 'артиллерия',
+    lightShip: 'лёгкий корабль', heavyShip: 'тяжёлый корабль', galley: 'галера',
+};
 
 /** Is this amount nothing? A pass past the ladder pays no Ducats at all. */
 function isZero(n) {

@@ -155,8 +155,12 @@ test('партия: доход собирается только в своей �
     state.turn.step = 'open';
     const first = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
     assert.equal(first.ok, true);
-    assert.equal(state.mats[0].ducats, 8, 'Кастилия: 12 налог − 4 содержание');
-    assert.deepEqual([state.mats[0].monarch.adm, state.mats[0].monarch.dip, state.mats[0].monarch.mil], [1, 1, 2]);
+    // The Treasury opens with the scenario's 15 Ducats (rules §3), so the
+    // printed income of 8 lands on 23; the pools add their income to the 3.
+    assert.equal(state.mats[0].ducats, P.Data.SETUP.DUCATS + 8, 'Кастилия: 12 налог − 4 содержание');
+    assert.equal(state.mats[0].monarch.adm, P.Data.SETUP.MONARCH + 1);
+    assert.equal(state.mats[0].monarch.dip, P.Data.SETUP.MONARCH + 1);
+    assert.equal(state.mats[0].monarch.mil, P.Data.SETUP.MONARCH + 2);
 
     const again = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
     assert.equal(again.ok, false, 'доход раунда собирают раз');

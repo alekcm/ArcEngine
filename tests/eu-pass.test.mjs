@@ -122,13 +122,13 @@ test('пас: спасовавшие места пропускаются, фаз
     assert.equal(a.ok, true);
     assert.equal(a.result.log.data.next, 1, 'ход уходит следующему');
     assert.equal(state.mats[0].hasPassed, true);
-    assert.equal(state.mats[0].ducats, 5);
+    assert.equal(state.mats[0].ducats, P.Data.SETUP.DUCATS + 5, 'стартовая казна + 5 за пас');
 
     const blocked = P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
     assert.equal(blocked.ok, false, 'пока не спасовали все, фаза не закрывается');
 
     P.Rules.apply(state, { t: 'pass' }, { seat: 1 });
-    assert.equal(state.mats[1].ducats, 2);
+    assert.equal(state.mats[1].ducats, P.Data.SETUP.DUCATS + 2);
     // Seat 1 has passed, so the next turn is 2, never back to 0.
     assert.equal(state.turn.seat, 2);
 
@@ -136,7 +136,7 @@ test('пас: спасовавшие места пропускаются, фаз
     // gets a Turn (not a paid pass), and the phase closes after it.
     const last = P.Rules.apply(state, { t: 'endTurn' }, { seat: 2 });
     assert.equal(last.ok, true);
-    assert.equal(state.mats[2].ducats, 0);
+    assert.equal(state.mats[2].ducats, P.Data.SETUP.DUCATS, 'за последний ход дукаты не платят');
     assert.equal(state.turn.phase, 'peace', 'все прошли — фаза действий закрыта');
     assert.equal(state.pending.kind, 'phase');
     assert.equal(P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 }).ok, true);
@@ -255,7 +255,7 @@ test('пас: когда платные места кончились, оста�
     assert.equal(last.ok, true);
     assert.equal(last.result.log.data.passed, true, 'последний ход считается пасом');
     assert.equal(state.mats[2].hasPassed, true);
-    assert.equal(state.mats[2].ducats, 0, 'за последний ход дукаты не платят');
+    assert.equal(state.mats[2].ducats, P.Data.SETUP.DUCATS, 'за последний ход дукаты не платят');
     assert.equal(state.turn.phase, 'peace', 'все прошли — фаза закрыта');
 });
 

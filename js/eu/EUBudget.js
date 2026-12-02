@@ -23,13 +23,43 @@ const EUBudget = {
         return { small, large, vassals, ducats: round1(ducats) };
     },
 
-    /** Manpower of the mat: one per town or vassal token in play. */
+    /**
+     * Manpower Capacity of the mat: the town track, position by position
+     * (boards/status-and-player-mats.md). A Small Town gives 1 Manpower per two
+     * positions of Base Tax, a Large Town 1 per position, a Vassal 1.
+     * The Capital counts as its Large Town track position — the setup card
+     * prints it with the same 2 Ducats / 1 Manpower as any Large Town.
+     * @param {any} realm the per-seat realm record of the state
+     */
     manpower(realm) {
-        const small = (realm.towns || []).filter(t => t.size === 'small').length;
-        const large = (realm.towns || []).filter(t => t.size === 'large').length;
-        const vassals = (realm.vassals || []).length;
-        const units = small + large + vassals;
+        const tax = this.taxIncome(realm);
+        const small = EURulesData.MAT.smallManpower(tax.small);
+        const large = EURulesData.MAT.largeManpower(tax.large);
+        const vassals = tax.vassals;
+        // A mat never shows an empty Manpower Reserve: the printed floor is 3.
+        const units = Math.max(EURulesData.ARMY.REFRESH_MIN, small + large + vassals);
         return { small, large, vassals, units };
+    },
+
+    /**
+     * The Manpower Reserve: what is available to recruit, what is exhausted,
+     * and what is already deployed (deployed Regular Units still count towards
+     * the total — rules §4.5 A2).
+     */
+    reserve(realm) {
+        const capacity = this.manpower(realm).units;
+        let deployed = 0;
+        for (const unit of realm.units || []) {
+            if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count || 1;
+        }
+        const exhausted = Math.max(0, Number.isFinite(realm.manpowerExhausted) ? realm.manpowerExhausted : 0);
+        // Before the first change the Reserve is simply the printed setup: the
+        // starting Armies were taken out of Available Manpower (rules §3).
+        const known = Number.isFinite(realm.manpowerAvailable);
+        const available = known ? Math.max(0, realm.manpowerAvailable) : Math.max(0, capacity - deployed - exhausted);
+        // The printed rule: the total (deployed included) is updated to the
+        // capacity in Cleanup, so a deficit only ever fills up in Cleanup.
+        return { capacity, available, exhausted, deployed, deficit: Math.max(0, capacity - (available + exhausted + deployed)) };
     },
 
     /**

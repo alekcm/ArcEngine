@@ -20,11 +20,13 @@ const EUView = {
         host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
-            'drawCards', 'keepCard', 'playCard', 'discardCard'],
+            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'recruit', 'disband', 'refreshManpower'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
-            'drawCards', 'keepCard', 'playCard', 'discardCard'],
+            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'recruit', 'disband', 'refreshManpower'],
         spectator: [],
     },
 
@@ -78,6 +80,16 @@ const EUView = {
             // cards and their order are not: this is a count, never the deck.
             piles: Object.fromEntries(Object.entries(state.decks || {}).map(([k, d]) =>
                 [k, { draw: d.draw.length, discard: d.discard.length }])),
+            // The Army panel: what the Reserve holds and what a unit costs. The
+            // prices come from EUBudget, so the panel prints them, never counts.
+            army: {
+                reserve: EUBudget.reserve(state.mats[seat] || {}),
+                mine: (state.mats[seat] && state.mats[seat].armies) || [],
+                prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
+                    .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary') }])),
+                recruitMP: EURulesData.ARMY.RECRUIT_MP,
+                mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
+            },
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },

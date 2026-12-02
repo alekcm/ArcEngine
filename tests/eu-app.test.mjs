@@ -310,3 +310,40 @@ test('панель: вкладка «Рука» рисует карты из в�
     P.App.show('hand');
     assert.equal(texts(P.made, 'Сыграть').length, 1, 'сыграть — ровно одну оплаченную карту');
 });
+
+test('панель: вкладка «Войско» показывает резерв и печатные цены', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 51 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+
+    P.App.view = P.View.build(state, 0);
+    P.App.show('army');
+    const body = P.stub('.eu-body');
+    const html = P.made.map(e => e.innerHTML || '').join('|');
+    assert.match(html, /Резерв/, 'резерв на экране');
+    assert.match(html, /ёмкость/, 'ёмкость резерва');
+    // Prices are printed from the view, one row per unit type.
+    const rows = P.made.filter(e => e.className === 'eu-recruit-row');
+    assert.equal(rows.length, 6, 'шесть типов отрядов');
+    const infantry = rows.find(r => r.dataset.type === 'infantry').innerHTML;
+    assert.match(infantry, /регуляр · 2/, 'печатная цена пехоты — 2');
+    assert.match(infantry, /наёмник · 4/, 'печатная цена наёмной пехоты — 4');
+    // The buy button is built by markup, so it arrives through the selector stub.
+    const buy = P.stub('[data-buy]');
+    assert.ok(buy, 'кнопка набора есть');
+    assert.equal(buy.disabled, true, 'без строк набирать нечего');
+    assert.ok(body);
+});

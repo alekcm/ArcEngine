@@ -108,6 +108,39 @@ const EURulesData = {
         OVERFLOW_AP: 2,                // at +3, gaining Stability gives 2 AP instead
     },
 
+    /**
+     * Starting position — rules/03-game-setup.md: "each player puts 3 Monarch
+     * Power in each of their pools and 15 Ducats in their Treasury". The setup
+     * card of a Realm gives towns and units, not these numbers.
+     */
+    SETUP: {
+        DUCATS: 15,
+        MONARCH: 3,
+        STABILITY: 0,
+    },
+
+    /**
+     * Recruiting — rules/05-basic-actions.md (Recruit Units, Cost to Recruit/build)
+     * and rules/04-phases-03-05-and-scoring.md §4.5 A3 (the cleanup refresh).
+     */
+    ARMY: {
+        // Recruiting is an Action: 1 Military Power for the whole recruitment.
+        RECRUIT_MP: 1,
+        // Mercenary Units are capped per Turn and do not use Manpower Capacity.
+        MERCENARY_PER_TURN: 3,
+        // One Ship may be built in each Port you own, per Turn.
+        SHIPS_PER_PORT: 1,
+        // Replenish Manpower: 1 Military Power refreshes 3 Exhausted Units.
+        REFRESH_PER_POWER: 3,
+        // Cleanup: move ½ of Exhausted Manpower back, but at least 3 and at most 6.
+        REFRESH_HALF: 0.5,
+        REFRESH_MIN: 3,
+        REFRESH_MAX: 6,
+        // The Unit types that live on land and on water.
+        LAND: ['infantry', 'cavalry', 'artillery'],
+        SEA: ['lightShip', 'heavyShip', 'galley'],
+    },
+
     /** Manpower mat — boards/status-and-player-mats.md (Town Track tables). */
     MAT: {
         SMALL_TOWNS: 20,
@@ -132,5 +165,7 @@ const EURulesData = {
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
         STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',
         MAT: 'boards/status-and-player-mats.md (Player Mat)',
+        SETUP: 'rules/03-game-setup.md (3 Monarch Power, 15 Ducats)',
+        ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
     },
 };

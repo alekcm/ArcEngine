@@ -482,6 +482,166 @@ EURules.actionInfo = function actionInfo(state) {
 };
 
 
+
+// ---------------------------------------------------------------------------
+//  V4 — the Army: recruiting and disbanding. Moving and fighting are V5.
+//  Prices are EUBudget.unitPrice, the Reserve is EUBudget.reserve, and the
+//  numbers of the rule are EURulesData.ARMY. This section only moves units.
+// ---------------------------------------------------------------------------
+
+/** The Army mat of this Realm in an Area, created when the Area has none. */
+function armyAt(mat, where) {
+    const found = (mat.armies || []).find(a => a.where === where);
+    if (found) return found;
+    return null;
+}
+
+/** Put `count` units of `type` into the army of `where`, creating it if needed. */
+function addUnits(mat, where, type, count, mercenary) {
+    let army = armyAt(mat, where);
+    if (!army) {
+        army = { id: 'army-' + ((mat.armies || []).length + 1), where, units: [] };
+        mat.armies.push(army);
+    }
+    const slot = army.units.find(u => u.type === type && !!u.mercenary === !!mercenary);
+    if (slot) slot.count += count;
+    else army.units.push({ type, count, mercenary: !!mercenary });
+    // The mat keeps the same list the budget reads, so a second screen cannot
+    // disagree with the treasury about how many units are on the table.
+    const flat = mat.units.find(u => u.type === type && !!u.mercenary === !!mercenary);
+    if (flat) flat.count += count;
+    else mat.units.push({ type, count, mercenary: !!mercenary, where });
+}
+
+/**
+ * Recruit Units — rules/05-basic-actions.md: ONE Action, 1 Military Power, then
+ * as many units as you like and can pay for, placed in any of your Areas. The
+ * command takes a list of lines, so a single Turn recruits a whole army.
+ *   lines: [{ where, type, count, mercenary }]
+ */
+EURules.add('recruit', {
+    hint: 'набрать войска: 1 военная власть и цена отрядов (стоит хода)',
+    fields: { lines: 'array' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const lines = Array.isArray(cmd.lines) ? cmd.lines : [];
+        if (!lines.length) return { ok: false, reason: 'нечего набирать' };
+        if (mat.monarch.mil < EURulesData.ARMY.RECRUIT_MP) {
+            return { ok: false, reason: `нужна ${EURulesData.ARMY.RECRUIT_MP} военная власть` };
+        }
+
+        // Check every line before paying a single Ducat: a refusal must leave
+        // the treasury exactly as it was.
+        const reserve = EUBudget.reserve(mat);
+        let men = 0;                  // Regular Units taken out of Available Manpower
+        let mercenaries = 0;
+        let total = 0;
+        const ports = new Set();
+        const planned = [];
+        for (const line of lines) {
+            const type = line && line.type;
+            const land = EURulesData.ARMY.LAND.includes(type);
+            const sea = EURulesData.ARMY.SEA.includes(type);
+            if (!land && !sea) return { ok: false, reason: 'такого отряда нет' };
+            if (line.mercenary && !land) return { ok: false, reason: 'наёмников из кораблей не бывает' };
+            if (typeof line.where !== 'string' || !line.where) return { ok: false, reason: 'не указана область' };
+            const count = Math.max(1, line.count | 0);
+            if (sea) {
+                if (count > EURulesData.ARMY.SHIPS_PER_PORT) {
+                    return { ok: false, reason: `в каждом порту строят не больше ${EURulesData.ARMY.SHIPS_PER_PORT} корабля` };
+                }
+                if (ports.has(line.where)) return { ok: false, reason: 'в этом порту корабль уже заложен в этом ходу' };
+                ports.add(line.where);
+            }
+            if (line.mercenary) mercenaries += count;
+            else if (land) men += count;
+            const price = EUBudget.unitPrice(type, line.mercenary ? 'mercenary' : 'regular');
+            if (price === null) return { ok: false, reason: 'у этого отряда нет цены' };
+            total = round1(total + price * count);
+            planned.push({ where: line.where, type, count, mercenary: !!line.mercenary });
+        }
+        if (mercenaries > EURulesData.ARMY.MERCENARY_PER_TURN) {
+            return { ok: false, reason: `наёмников набирают не больше ${EURulesData.ARMY.MERCENARY_PER_TURN} за ход` };
+        }
+        if (men > reserve.available) return { ok: false, reason: `в резерве только ${reserve.available} отрядов` };
+        if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
+
+        mat.monarch.mil -= EURulesData.ARMY.RECRUIT_MP;
+        mat.ducats = round1(mat.ducats - total);
+        if (men) mat.manpowerAvailable = reserve.available - men;
+        for (const line of planned) addUnits(mat, line.where, line.type, line.count, line.mercenary);
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return {
+            ok: true,
+            log: { kind: 'recruit', data: { seat: ctx.seat, units: planned.reduce((n, l) => n + l.count, 0),
+                ducats: total, where: planned[0].where, type: planned[0].type, lines: planned,
+                next: moved.data.seat === undefined ? null : moved.data.seat } },
+        };
+    },
+});
+
+/**
+ * Disband — rules/04 §4.4 A: Regular Units go back to Available Manpower,
+ * Mercenaries to the General Supply, Ships back to the Supply. Free, no Turn.
+ */
+EURules.add('disband', {
+    hint: 'распустить отряд: регулярные возвращаются в резерв',
+    fields: { where: 'string', type: 'string', count: 'int', mercenary: 'bool' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const army = armyAt(mat, cmd.where);
+        if (!army) return { ok: false, reason: 'в этой области нет войска' };
+        const slot = army.units.find(u => u.type === cmd.type && !!u.mercenary === !!cmd.mercenary);
+        if (!slot) return { ok: false, reason: 'такого отряда там нет' };
+        const count = Math.max(1, Math.min(cmd.count | 0 || 1, slot.count));
+        slot.count -= count;
+        if (slot.count <= 0) army.units.splice(army.units.indexOf(slot), 1);
+        const flat = mat.units.find(u => u.type === cmd.type && !!u.mercenary === !!cmd.mercenary);
+        if (flat) {
+            flat.count -= count;
+            if (flat.count <= 0) mat.units.splice(mat.units.indexOf(flat), 1);
+        }
+        if (army.units.length === 0) mat.armies.splice(mat.armies.indexOf(army), 1);
+        // A Regular Unit is not destroyed: it goes back to Available Manpower.
+        if (EURulesData.ARMY.LAND.includes(cmd.type) && !cmd.mercenary) {
+            const reserve = EUBudget.reserve(mat);
+            mat.manpowerAvailable = reserve.available + count;
+        }
+        return { ok: true, log: { kind: 'disband', data: { where: cmd.where, type: cmd.type, count } } };
+    },
+});
+
+/**
+ * Refresh Manpower — rules/05-basic-actions.md: 1 Military Power per 3 Units
+ * moved from Exhausted to Available; a Minor Action, so it does not take the Turn.
+ */
+EURules.add('refreshManpower', {
+    hint: 'восстановить уставшие отряды: 1 военная власть за 3 (без траты хода)',
+    fields: { count: 'int' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const reserve = EUBudget.reserve(mat);
+        const count = Math.max(1, Math.min(cmd.count | 0, reserve.exhausted));
+        if (!count) return { ok: false, reason: 'уставших отрядов нет' };
+        const steps = Math.ceil(count / EURulesData.ARMY.REFRESH_PER_POWER);
+        const cost = steps * EURulesData.ARMY.RECRUIT_MP;
+        if (mat.monarch.mil < cost) return { ok: false, reason: `нужно ${cost} военной власти` };
+        mat.monarch.mil -= cost;
+        mat.manpowerExhausted = reserve.exhausted - count;
+        mat.manpowerAvailable = reserve.available + count;
+        return { ok: true, log: { kind: 'refresh', data: { count, power: cost } } };
+    },
+});
+
 // ---------------------------------------------------------------------------
 //  V3 — Action Cards: the three decks, the hand, and playing a card.
 //  The printed face of a card is data (EU_DATA.cards); its price is

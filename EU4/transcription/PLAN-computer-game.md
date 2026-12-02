@@ -539,7 +539,7 @@ M8 (боты). Первая точка, где игру можно потрог�
 | V1 бюджет · **готово** | `collect`, `takeLoan`, `repayLoan`, `cutCosts`, `nextPhase` | планшет державы | 5.3 доход, 6.x экономика |
 | V2 ход и пас · **готово** | `takeEvent`, `pass`, `endTurn` | полоса хода | 4.2 ход, пас, жетон первого игрока |
 | V3 карты · **готово** | `drawCards`, `keepCard`, `playCard`, `discardCard` | рука и Display-карты | 4.1 розыгрыш, 6 действие-карты |
-| V4 армия | `recruit`, `move`, `disband`, `merge` | панель войск на карте | 9.2–9.4 без боя |
+| V4 армия · **готово** | `recruit`, `disband`, `refreshManpower` | вкладка «Войско»: резерв, набор, армии | 9.2–9.4 без боя, 05-basic-actions |
 | V5 бой | `startBattle`, `rollDie`, `assignLoss`, `retreat` | экран боя | 9.5–9.8 |
 | V6 дипломатия | `declareWar`, `peace`, `royalMarriage`, `alliance` | экран переговоров | 9.1, 10.x, 11 |
 | V7 идеи и миссии | `buyIdea`, `claimMission`, `scoreMilestone` | планшет идей | 14.x, 15.x |
