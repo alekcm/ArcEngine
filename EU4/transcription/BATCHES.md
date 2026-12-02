@@ -1071,3 +1071,19 @@ CJK-чистка: `grep -P '[\x{4E00}-\x{9FFF}...]'` по всем boards-фай
 Флаги E3 (10): N&CA без green-номера vs Territories; привязка букв A/B/C к WE; gold-атрибуции; active vs inactive ports; отсутствие Territories в INDIA; подчёркивания Gold Coast/South Sumatra; геральдика Realms; circle-ноды = Trade Nodes?; vassal-сюзерены; дубли букв/зоны без букв.
 
 **Следующий диапазон:** E4 — Middle East/Africa (Main Map, y ≈ 2600–4104 EE-полосы); затем E5, E6, E7.
+
+### Партия 9.182 — Шаг E4: Middle East 1444 (Main Map: Anatolia/Кавказ/Сирия/Ирак/Левант/Египет/Киренаика/Эгей)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e4-middle-east-africa-1444.md`. Кропы: e4_ov_n/s (0.5× обзор), 1:1: e4a Aegean, e4b Syria/Iraq, e4c Egypt, e4d Anatolia/Caucasus.
+
+Перенесено: Sea Zones **Black Sea\***, **Aegean Sea†**, **Aegean Archipelago** (= Sea Zone — закрыт флаг E2-12), **Eastern Mediterranean†**; Trade Nodes (circle с товаром): **Black Sea**, **Alexandria**, **Aleppo** (tan circle на суше); Provinces: османское ядро (Edirne ✓ картуш [gold], Constantinople ✓, Hüdavendigär/Ankara/Amasya/Sivas [gold], Kütahya/Aydin/Teke/Menteşe), beyliks (Kastamonu ✓, Trebizond ✓, **Konya+Karaman ✓ — белый щит с шестиконечной звездой**, Adana ✓), Кавказ (Terek/Shirvan/Erzurum [Diverse Faiths]/Mush ✓/Urfa/Bitlis ✓), Transcaucasia (Tblisi/Yerevan [Diverse Faiths]/Tabriz ✓), IRAQ (Mosul/Kirkuk/Tikrit/Baghdad — бирюзовые двойные петли), SYRIA (Halab/Tarabulus/Dimashq), PALESTINE (Al-Quds (Jerusalem)/Gazzah/Jaffa), EGYPT (Qahira ✓/Fayyum/Dumyat/Iskandariyya), CYRENAICA (Bangazi), CYPRUS (Cyprus ✓ + Orthodox), Эгей (Athina ✓/Naxos ✓/Morea ✓/Rhodes — мальтийский крест/Creta — лев Venice? + Orthodox ×3); соединения «►To Isfahan»/«►To Basra»/«To Najd»/«To Hejaz»/«To Upper Egypt» ↔ DC-карты; горные швы (Анатолия/Кавказ); синие якоря = активные ports.
+
+**Копирайт-находка:** правый нижний угол композита = **«Europa Universalis: The Price of Power © 2021 Paradox Interactive AB (publ)»** — источник относится к изданию PoP (2021) → флаг для E0/README.
+
+Флаги E4 (10): копирайт/издание; шестиконечная звезда Konya/Karaman; идентификации реалмов (бирюзовая петля / синяя «U»); пакет подчёркиваний; gold-рамки beyliks; атрибуции Areas (Mush/Urfa/Shirvan); физическая компоновка маркеров «To …»; цвет circle Trade Node (бирюза vs синий); написания Yanya/Bangazi; Halab крупный щит без подчёркивания.
+
+CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} — проверочный инструмент заменён): все boards-файлы = 0 CJK-строк.
+
+**Следующий диапазон:** E5 — `База 1444.jpg` (сверка/дубль); затем E6, E7.
