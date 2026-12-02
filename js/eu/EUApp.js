@@ -299,12 +299,25 @@ const EUApp = {
         actions.appendChild(ev);
         // In the last wave the ladder is spent: a pass pays nothing, and a Turn
         // Passes the Realm by itself. Say so instead of printing "+0".
-        const passLabel = a.final || isZero(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward);
-        const pass = this.matButton(passLabel, () => this.cmd('pass'));
+        // In the last wave a Turn is the Pass: offering a Pass button there would
+        // send a command the engine refuses, so the primary button is the Turn.
+        if (a.final) {
+            if (needEvent) {
+                // The Event is the whole last Turn: taking it ends the Round.
+                actions.innerHTML = '<span class="eu-hint">Последний ход — событие: без него ход не считается пасом.</span>';
+                return box;
+            }
+            const end = this.matButton('Последний ход', () => this.cmd('endTurn'));
+            end.className = 'eu-btn primary';
+            end.title = 'Лестница паса исчерпана: этот ход — последний';
+            actions.appendChild(end);
+            return box;
+        }
+        const pass = this.matButton(isZero(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward),
+            () => this.cmd('pass'));
         pass.className = 'eu-btn primary';
         pass.disabled = needEvent;
-        pass.title = needEvent ? 'Сначала возьмите событие раунда'
-            : (a.final ? 'Последний ход: дукаты за пас уже не платят' : 'Взять дукаты за порядок паса');
+        pass.title = needEvent ? 'Сначала возьмите событие раунда' : 'Взять дукаты за порядок паса';
         actions.appendChild(pass);
         if (!needEvent) actions.appendChild(this.matButton('Закончить ход', () => this.cmd('endTurn')));
         return box;

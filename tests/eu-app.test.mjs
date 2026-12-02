@@ -234,3 +234,33 @@ test('панель: полоса хода показывает очередь и
     assert.match(turn2.innerHTML, /eu-turn-who">Игрок 0/, 'полоса называет того, чей ход');
     assert.match(turn2.innerHTML, /Первый игрок: Игрок 0/);
 });
+
+test('панель: в последней волне нет кнопки паса — только последний ход', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 12 });
+    for (let i = 0; i < 3; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    P.env.get('EURules').apply(state, { t: 'nextPhase' }, { seat: 0 });
+    for (const seat of [0, 1, 2]) P.env.get('EURules').apply(state, { t: 'takeEvent', event: 'e' }, { seat });
+    // Two passes spend the ladder for three players; seat 2 gets the last Turn.
+    P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 0 });
+    P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 1 });
+
+    P.App.view = P.View.build(state, 2);
+    P.App.openPanel();
+    assert.equal(P.made.filter(e => String(e.textContent).startsWith('Пас')).length, 0, 'паса больше нет');
+    assert.equal(texts(P.made, 'Последний ход').length, 1, 'вместо него — последний ход');
+    const strip = P.made.filter(e => e.className === 'eu-turn').pop();
+    assert.ok(strip, 'полоса хода есть');
+    assert.match(strip.innerHTML, /Платные места кончились/);
+});
