@@ -1303,3 +1303,11 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Создан `EU4/transcription/boards/e7f-1-minor-flags-closed.md`; обновлены `boards/f1-final-verification-report.md` §2 и `boards/e7e-3-affine-1618-sea-zones.md` §3 (статусы (1)–(4) закрыты, residual-флаги букв E7d-1/E7e-1 отозваны). **Ключевое:** полная таблица букв A–I уже существовала в `scenarios-i-maps-distant-continents.md` (§«Буквенные метки»: A=WE Scotland↔AMERICA NW Atlantic; B=EASTERN ATLANTIC↔AMERICA ×2; C=CENTRAL ATLANTIC↔AMERICA Guyana↔AFRICA SE Atlantic; D=EAST AFRICAN COAST↔INDIA Indian Ocean; E=INDIA↔FAR EAST Aceh; F=SEA OF JAPAN↔N&CA Okhotsk; G/H/I=AMERICA↔FAR EAST + crown Monarch Power); «дубли» B/C/H = отдельные метки по разные стороны линии; число в круге Territory = **номер грани броска Discover/Explore** (rules 05:70–79); бейджи уголков = **номера рамок мини-карт 1–4** (blue AMERICA / green AFRICA / orange INDIA & ARABIA / red FAR EAST); кроп 4× Brugge/Gent: HRE-граница = красно-жёлтые штрихи, red=west/вне, yellow=east/внутри; **Dutch Core mini-щиты (сольенто) за основными щитами** подтверждены; **Elector-eagles Köln/Kleve** ✓.
 
 **Следующий диапазон:** E7f-2 (Guria/Imereti/Adana/Morea), E7f-3 (1618-раскраска по зонам).
+
+### Партия 9.204 — Шаг E7f-2: Imereti/Adana/Morea закрыты; Guria зафиксирован как расхождение борд↔aid; коррекция Mush (не подчёркнута)
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7f-2-guria-imerei-adana-morea.md` (кропы 2×: cauc, adana). **Imereti** подчёркнута в зелёной Area CIRCASSIA (ярлык севернее) = aid `Imereti | Circassia` ✓; **Guria** подчёркнута + якорь, той же Area, но **строки в aid нет** → документированное расхождение (открытый флаг). **Adana** подчёркнута в белой прибрежной полосе = прибрежная часть Area KARAMAN (province Karaman подчёркнута на той же полосе) → aid `Ramazan | Karaman` ✓. **Morea** = province ›Byzantium (byzantine-щит, без мини, без подчёркивания; строк Morea в Aid/Rules нет). **Коррекция E7c: Mush НЕ подчёркнута** (отозвано); столица province ›Aq Qoyunlu не подтверждена (minor); Bitlis + teal-мини Qara Qoyunlu ✓; Tbilisi/Tabriz ✓.
+
+**Следующий диапазон:** E7f-3 (1618-раскраска по регионам), затем партия-закрытие E7f и обновление REPORT-F2 §2.
