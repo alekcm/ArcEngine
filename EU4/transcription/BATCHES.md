@@ -1261,3 +1261,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Остаточные minor-флаги E7e-1 (4): позиция буквы G + таблица пар буква↔Sea Zone; число в круге Territory; green/orange-бейджи уголков DC-инсетов; yellow/red-стороны HRE-пунктира.
 
 **Следующий диапазон:** E7e-2 (Yanya/Bangazi 4×/Ramazan/Candar/Trebizond + Sarai), E7e-3 (affine-пары 1618↔1444 + Sea Zones 1618), затем обновление f1-отчёта §2.
+
+### Партия 9.199 — Шаг E7e-2: T8-остаток (Yanya/Selanik/Athína/Albania/Kastamonu/Trebizond/Karaman/Adana/Cyprus), Sarai ∈ ASTRAKHAN, коррекция Bangazi (обычный порт), blue anchors = острова
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7e-2-verification-t8-sarai-ports.md` (кропы 2–4×: yanya, bangazi4, candar, trebizond, ramazan→EGYPT, sarai, ramazan2). **T8:** Yanya ✓, Selanik ✓, Athína ✓ (ударение + vassal-mini →Byzantium), Albania ✓ подчёркнута (E2-флаг закрыт), Kastamonu ✓ (=›Candar), Trebizond ✓ (=›Trebizond), Karaman ✓ столица (Konya не подчёркнута — согласуется), Adana ✓ (=›Ramazan), Cyprus ✓ + quartered + островная пунктирная граница; Iskandariyya/Dumyat/Gazzah/Jaffa/Al-Quds = Mamluk tan; **Alexandria = Trade Node circle** (новый узел). **Sarai ∈ ASTRAKHAN** (ярлык прямо восточнее; E2-флаг 2 закрыт); лук-сокол-щит = Horde-геральдика (Don/Sarai/Majar/Terek); Azov = Crimea-щит (синее Π). **Коррекция:** Bangazi 4× = обычный Port (белый якорь), Inactive Ports только на DC (правила 02:41/13:102); blue anchors = Island Provinces (Naxos/Creta/Rhodes ✓ правило 13/метка 13).
+
+Остаточные minor-флаги E7e-2 (4): Guria подчёркнута без строки в aid; Imereti-координаты vs Area Circassia; Area Adana ярлык; Morea realm/vassal.
+
+**Следующий диапазон:** E7e-3 (affine-пары 1618↔1444 + Sea Zones 1618), затем обновление f1-отчёта §2 и закрытие E7e.
