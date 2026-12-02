@@ -699,3 +699,14 @@
 Расхождений записи с изображениями не найдено. Устаревшие пометки о незавершённости заменены проверенным статусом в: `scenarios/scenarios-i-maps-distant-continents.md` (шапка, «Обозначения», конец файла), `scenarios/scenarios-i-map-illustrations.md` (шапка, морская строка о границах и линий, разделы Distant Continents и Продолжение), `README.md` (шапка и абзац сценариев), `PLAN-2026-12-02.md` (пункт аудита 1 и шаг A1). Отмечено: продолжения морских линий за рамками книжного рисунка и полное соседство морских зон не относятся к иллюстрациям книги и перенесены будут на шаге E (полное поле).
 
 **Следующая партия:** A2 — Scenarios I физическая страница 10 (печатные 18–19): схемы «Realm in …» и разворот Targeting Charts (AustriaBot, CastileBot/SpainBot); визуальная сверка с 21 таблицей `Фракции/**/Targeting_*.jpg` и `boards/bot-targeting-*`.
+
+### 9.150 — A2: приложение Scenarios I, физ. стр. 10 (печатные 18–19) — перепечатки сверены
+
+Создан `scenarios/scenarios-i-appendix-charts.md` — индекс страниц приложения «Bot Realm Targeting Charts» обеих книг с методами и статусами сверки. Физическая страница 10 Scenarios I ( печатные 18–19) отрендерена из PDF при 300 DPI (PyMuPDF) и сверена с листами `Фракции/Austrian/…Targeting_Austria.jpg` и `Фракции/Spain/…Targeting_Castile.jpg` (сами листы — сканы тех же печатных страниц: совпадают заголовки, баннеры, гербы, колонтитулы):
+
+- **AUSTRIABOT (стр. 18):** Military и Diplomatic схемы идентичны `boards/bot-targeting-austria-england-france.md` §AustriaBot — ветви START, цветовые метки групп (включая жёлтую дугу 1–2–3 Lombardy→Venice и оранжевые 1-2-3/4-5-6 от Opponent …), примечание о звёздочках, Setup Cards 001-1/001-2, строка удаления Age I: 3/10/11/12; II: 5/10/11/12; III: 5/10/11/12; IV*: 10/11/12/17. Отличий нет.
+- **CASTILEBOT/SPAINBOT (стр. 19):** идентична `boards/bot-targeting-aragon-portugal-castile.md` §CastileBot/SpainBot — Military START 1–2/3–4–5/6, Diplomatic START 1/2–3–4–5/6, средний уровень, Setup Cards 002-1/002-2, строка удаления Age I: 4/10/12/20; II: 5/13/16/22; III: 4/8/13/19; IV*: 3/8/11/17. Отличий нет.
+
+Вывод: приложение не содержит уникального содержания; полнота обеспеченияExisting записями подтверждена для двух страниц. Остальные страницы приложения — очередь A3 (Scenarios I физ. 11–13) и B (Scenarios II физ. 9–13); метод тот же.
+
+**Следующая партия:** A3 — Scenarios I физ. 11 (печатные 20–21, EnglandBot/FranceBot) и физ. 12 (печатные 22–23, PortugalBot/NetherlandsBot), физ. 13 (выходные данные одной записью).
