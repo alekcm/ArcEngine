@@ -731,3 +731,24 @@
 Сверка с существующими записями: MuscovyBot/RussiaBot (§MuscovyBot/RussiaBot: Setup Cards 005-1/005-2, строка удаления Age I: 8/9/10/12; II: 8/9/10/14; III: 8/10/14/18; IV: 8/10/11/14), OttomanBot (§OttomanBot: Setup Cards 006-1/006-2/015-2, 1618 setup note про >Ottomans I/II, строка удаления …Age III: 8/11/12/14; Age IV: 6/11/12/14 — проверено в полноразмерном кропе), PolandBot (§PolandBot: 007-1/007-2, 1618 setup note про Polish-Lithuanian Commonwealth, строка удаления Age I: 9/10/11/12; II: 10/11/12/20; III: 6/10/11/12; IV: 2/10/11/12), KalmarBot (§KalmarBot: 008-1/009-1, 008-2/009-2, setup note про >Denmark/>Sweden). Все элементы идентичны записям; уникальных элементов страницы не обнаружено. Индекс приложения обновлён (строки 9 и 10 заменены на четыре строки со статусами).
 
 **Следующая партия:** B2 — Scenarios II физ. 11–12 (печатные 20–23): VeniceBot и LithuaniaBot/NovgorodBot/BohemiaBot; сверка с `Фракции/Venice/…`, `Фракции/Bots/…` и записями §VeniceBot, §LithuaniaBot, §NovgorodBot, §BohemiaBot.
+
+### Партия 9.153 — Шаг B2: Scenarios II физ. 11–12 (печатные 20–23), 8 bot-схем
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Рендер Scenarios II физ. 11–12 при 300 DPI (`/tmp/crops/sII_p11_full.png`, `sII_p12_full.png` + overview). Состав (исправлен относительно индекса): физ. 11 = печ. 20 SWEDENBOT + BURGUNDYBOT (левая половина) и печ. 21 VENICEBOT + MAMLUKBOT (правая); физ. 12 = печ. 22 BOHEMIABOT + HUNGARYBOT и печ. 23 LITHUANIBOT + NOVGORODBOT.
+
+Метод: full-res кропы строк удаления/setup notes ( Venice/Mamluk/Bohemia/Hungary/Lithuania/Novgorod/Burgundy/Sweden) + search_for-якоря PyMuPDF для точных координат. Сверка с записями:
+
+- **SwedenBot** (§bot-targeting-denmark-sweden-kalmar): Setup Cards 009-1, 009-2; удаление Age I: 2/9/11/12; II: 11/12/14/15; III: 7/8/14/16; IV: 2/8/12/23; setup note «Use SwedenBot if setting up >Sweden as a Bot alongside PR >Denmark or in a scenario focusing on Eastern Europe (otherwise use KalmarBot)» — идентично.
+- **BurgundyBot** (§bot-targeting-hungary-burgundy-brandenburg): удаление Age I: 4/10/11/12; II: 4/10/11/12; III: 4/10/12/21; IV: 4/10/11/19; setup note (Event 14A-3 вместо 14A-2; Merchant в Champagne; 2 Units; Ship в ENGLISH CHANNEL; 4 Influence) — идентично (в записи строки Merchant/Ship уже присутствовали).
+- **VeniceBot** (§bot-targeting-mamluk-venice-ottoman): Setup Cards 014-1, 014-2; удаление Age I: 4/7/11/12; II: 4/7/11/12; III: 3/4/12/23; IV: 3/4/12/19 — идентично. Сомнение обзора («4/11/12/23?») снято полноразмерным кропом: в книге чётко 3/4/12/23 и 3/4/12/19.
+- **MamlukBot** (§bot-targeting-mamluk-venice-ottoman): «Setup Card: 015-1» (ед. число — как в записи); удаление Age I: 6/10/11/12; II: 6/10/12/22; III: 8/12/14/23; IV: 8/12/14/17 — идентично.
+- **BohemiaBot** (§bot-targeting-novgorod-lithuania-bohemia): удаление Age I: 2/9/11/12; II–IV: 4/9/11/12; setup note (Wien Merchant; Royal Marriage на >Hungary; 2 Units; 4 Influence; рекомендация +1 [Manpower] token) — идентично (строка Manpower в записи уже была).
+- **HungaryBot** (§bot-targeting-hungary-burgundy-brandenburg): удаление Age I–II: 7/10/11/12; III–IV: 4/10/11/12; setup note (не использовать Events 11A-2/264B; вместо 11A-2 использовать 11A-3; Wien Merchant; Royal Marriage на >Bohemia и >Austria; 2 Units; 4 Influence) — идентично.
+- **LithuaniaBot** (§bot-targeting-novgorod-lithuania-bohemia): удаление Age I: 9/10/11/12; II: 10/11/12/14; III: 10/11/12/20; IV: 10/11/12/22; setup note (Kiev Merchant; Royal Marriage на >Poland; 2 Units; 4 Influence) — идентично.
+- **NovgorodBot** (§bot-targeting-novgorod-lithuania-bohemia): удаление Age I: 2/10/11/12; II: 2/11/12/15; III: 2/12/14/15; IV: 2/11/14/15; setup note (Novgorod Merchant; 2 Units; 4 Influence; без Royal Marriage — как в книге) — идентично.
+
+Итог: все 8 схем (строки удаления, Setup Cards, setup notes) полностью идентичны существующим записям; уникальных элементов нет, отличий нет. Индекс приложения: строки физ. 11–12 (ошибочный состав «VeniceBot» / «Lithuania, Novgorod, Bohemia») заменены на четыре проверенные строки со статусами «сверено (9.153)»; заключительный абзац обновлён (шаг B: B1+B2 закрыты, остался B3).
+
+**Следующая партия:** B3 — Scenarios II физ. 13 (печатная 24): перепечатка Realm Player Aid, сверка с `boards/realm-player-aid-*.md`.
