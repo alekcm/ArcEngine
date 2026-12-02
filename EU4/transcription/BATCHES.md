@@ -1251,3 +1251,13 @@ CJK-проверка: **python-скрипт** (grep -P падал на \x{30FF} 
 Создан `EU4/transcription/boards/f1-final-verification-report.md` (кропы 3×: f1_gutterA/B/C, 2×: f1_nca_green). **F1:** «◄A» (y≈1010, AMERICA-уровень), «◄B» (y≈2140, AFRICA-уровень), «◄C» (y≈3460, FAR EAST-уровень) — морские соединения DC↔WE; внутри FAR EAST-инсета буквы **H/I + crown-эмблемы**; **Madeira ✓ подчёркнута + Portugal-щит + синий якорь**; **green-бейджи только на уголках DC-инсетов** (зелёный «2» AFRICA, оранжевый «3» INDIA & ARABIA); **в N&CA green-номеров нет** (только серые «1»-кружки); **Manchu/Furdan = CJK-вертикальные щиты**; Mongolia + gold mini = вассал ›Oirat; letter «F» (Okhotsk-сторона) подтверждён. **Свод флагов E0–E7:** закрыты T1–T15 (кроме 8 остаточных: D/F/G/E-привязка, crown-семантика/дубль C, Yanya/Bangazi 3×, Sarai-атрибуция, синий/белый якорь, 1618-зоны попиксельно, affine-проверка, AEGEAN ✓-справочно). **F2:** сторона 1444 перенесена полностью; сторона 1618 — обзор (попиксельный перенесен не выполнялся — решение зафиксировано).
 
 **Следующий диапазон:** шаг E закрыт (E0–E7d-2 + F1/F2); остаточные флаги — необязательная партия «E7e-остатки» по запросу пользователя.
+
+### Партия 9.198 — Шаг E7e-1: семантика букв/crown и Territory/Trade Node/якоря по правилам (02-map-board Map Oddities + метки), свип кромок DC
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Создан `EU4/transcription/boards/e7e-1-letters-territories-ports.md`. **Закрыто правилами:** буквы = морские соединения по совпадающим буквам (метка 21); **G/H/I = America↔Far East + доп. Monarch Power** (Map Oddities) → **crown-эмблема = маркер MP-платы** (H+crown: America west y≈955 / FarEast east y≈3477; I+crown: y≈1144 / y≈3706 — кропы 4× + numpy-скан); ◄A/◄B/◄C = концы DC↔Main Map (◄A ≈ (1270–1305, 957–993); ◄C у CENTRAL ATLANTIC). **Коррекция E7d-1 §2:** круги с цифрой на DC = **Territories** (правила + метка 19), Trade Nodes = круги с эмблемой (метки 14/16); E3-список Territories согласуется. **Якоря:** синий = Island Province port (метка 13; Madeira ✓), светло-серый = **Inactive Port** (13:102; Bangazi согласуется), белый = обычный (метка 12). **HRE:** dotted border, yellow side = внутри / red = снаружи; Elector = Imperial eagles (метки 24/25) — T7 добит правилами.
+
+Остаточные minor-флаги E7e-1 (4): позиция буквы G + таблица пар буква↔Sea Zone; число в круге Territory; green/orange-бейджи уголков DC-инсетов; yellow/red-стороны HRE-пунктира.
+
+**Следующий диапазон:** E7e-2 (Yanya/Bangazi 4×/Ramazan/Candar/Trebizond + Sarai), E7e-3 (affine-пары 1618↔1444 + Sea Zones 1618), затем обновление f1-отчёта §2.
