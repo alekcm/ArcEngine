@@ -777,3 +777,17 @@
 Ключевые находки: (1) Optional Rules 13–15 в PDF встроены в страницы сценариев (физ. 13 в S3-06, физ. 15 в S3-07, физ. 16 перед S3-08), в TXT — в начале файла; (2) Introduction и Contributors (физ. 2) в TXT отсутствуют — переносить из PDF в C2; (3) все PDF-подзаголовки найдены в TXT — состав разделов совпадает; (4) порядок разделов внутри сценариев в TXT и PDF может отличаться (боковые панели PDF) — зафиксировано в примечаниях; (5) водяной знак DTRPG «Mikhail Diko (Order #42651543)» — провенанс копии.
 
 **Следующая партия:** C2 — физ. 2 (Introduction, Contributors, Optional Rules 8–12) + правила 13–15 (физ. 13/15/16) в `scenarios-iii-optional-rules.md`; сверка с TXT 1–58.
+
+### Партия 9.156 — Шаг C2: Scenarios III — Introduction, Contributors, Optional Rules 8–15
+
+Статус: **ВЫПОЛНЕНО** (2026-12-02).
+
+Перенесён физ. 2 (печат. 1) полностью: титул «Scenarios III» + «All scenarios by Aegir Games, unless stated otherwise.», Introduction (5 абзацев), Contributors (4 пункта), New Optional Rules 8–12; плюс правила 13 (физ. 13, панель S3-06), 14 (физ. 15, панель S3-07), 15 (физ. 16, панель перед S3-08) — один файл `scenarios/scenarios-iii-optional-rules.md`.
+
+Метод: текстовый слой PDF (чистый) + визуальная сверка рендеров (кропы 400–900 DPI: иконки правила 9, значок Cardinal Dies правила 11, блок правила 13 с голубем [Diplomatic Power], блок правила 15 с короной [Royal Marriage]). Глифы кастомного шрифт-набора книги совпадают с легендой Player Aid (0=Prestige, t=Town, A=Alliance, æ=DNPR, B=Bot Power, m=Manpower, F=Core, C=Cardinal, M=Royal Marriage, L=Disputed Succession, b=Diplomatic Power, §=Battleground, v=Vassal) — подтверждено контекстом на трёх страницах.
+
+Сверка с TXT (строки 1–58): состав и формулировки совпадают; TXT раскрывает иконки словами и исправляет 4 опечатки набора PDF — зафиксированы как «TXT-вариант» с [sic]: «cicumstances» (правило 10), «diplay» (правило 12), «ineligble» (правило 14), «ubreakable» (правило 15). Introduction и Contributors в TXT отсутствуют (перенесены из PDF).
+
+Открытый вопрос записан в файле: идентификация двух гербовых щитов-символов DNPR Expansion (правило 9: синий с лилией, розовый с вертикальными полосами) отложена до шага F (карты); текст правила перенесён полностью.
+
+**Следующая партия:** C3a — S3-01 «Old and New Pretenders» (физ. 3–4 / печ. 2–3; TXT 60–155).
