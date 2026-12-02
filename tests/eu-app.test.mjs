@@ -51,7 +51,8 @@ function page() {
         }
         return bySelector.get(sel);
     };
-    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUIcons.js', 'js/eu/EUState.js', 'js/eu/EURules.js',
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUIcons.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js',
+        'js/eu/EUBudget.js', 'js/eu/EUState.js', 'js/eu/EURules.js',
         'js/eu/EUView.js', 'js/eu/EUNet.js', 'js/eu/EUApp.js'], {
         document: { createElement: tag => { const el = new FakeEl(tag); made.push(el); return el; }, body, addEventListener() {} },
         location: { search: '', protocol: 'http:', host: '127.0.0.1:8090' },
@@ -191,4 +192,45 @@ test('панель: вид обеих сторон одинаков по сос�
     assert.equal(view.seats.length, 2);
     assert.equal(view.seats.filter(s => s.you).length, 1);
     assert.equal(view.actionCount, undefined);
+});
+
+test('панель: полоса хода показывает очередь и предлагает пас только в свой ход', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+
+    // A real party in the Action Phase: the panel draws it, it does not invent it.
+    const state = P.State.create({ seed: 11 });
+    for (let i = 0; i < 3; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+        P.env.get('EURules').apply(state, { t: 'pickRealm', realm }, { seat });
+        P.env.get('EURules').apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
+    P.env.get('EURules').apply(state, { t: 'nextPhase' }, { seat: 0 });
+
+    P.App.view = P.View.build(state, 0);
+    P.App.openPanel();
+    const turn = P.made.find(e => e.className === 'eu-turn');
+    assert.ok(turn, 'полоса хода на столе');
+    assert.match(turn.innerHTML, /Ход/);
+    // The panel names the acting seat as the server shows it: "вы" for your own.
+    assert.match(turn.innerHTML, /eu-turn-who you">ви|eu-turn-who you">вы/);
+    assert.match(turn.innerHTML, /Первый игрок: вы/);
+    const pass = P.made.find(e => e.textContent === 'Пас · +5');
+    assert.ok(pass, 'пас обещает 5 дукатов, как в таблице');
+    // The event comes first in the phase, so the pass button refuses to fire yet.
+    assert.equal(pass.disabled, true);
+
+    // Seen by a seat whose turn it is not: the strip waits instead of offering.
+    P.App.view = P.View.build(state, 1);
+    P.App.openPanel();
+    assert.match(P.stub('.eu-turn-actions').innerHTML, /Ждём хода/);
+    const turn2 = P.made.filter(e => e.className === 'eu-turn').pop();
+    assert.match(turn2.innerHTML, /eu-turn-who">Игрок 0/, 'полоса называет того, чей ход');
+    assert.match(turn2.innerHTML, /Первый игрок: Игрок 0/);
 });

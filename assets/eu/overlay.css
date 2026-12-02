@@ -588,3 +588,73 @@
     .eu-mat-grid { grid-template-columns: 1fr; }
     .eu-phasebar .eu-hint { margin-left: 0; }
 }
+
+/* --- V2: the Turn of the Action Phase -------------------------------------- */
+/* A single strip: who acts, who holds the First Player token, who has passed. */
+.eu-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, rgba(255, 249, 232, .92), rgba(255, 255, 255, .42));
+    border: 1px solid var(--eu-gold-deep);
+    border-left: 4px solid var(--eu-gold);
+    border-radius: 3px;
+}
+.eu-turn-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.eu-turn-label {
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-turn-who { font: 700 19px/1.1 var(--eu-serif); }
+.eu-turn-who.you { color: var(--eu-gold-deep); }
+.eu-turn-who.you::after {
+    content: ' — ваш ход';
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-gold-deep);
+    vertical-align: middle;
+}
+.eu-turn-first {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 500 12px/1 var(--eu-sans);
+    color: var(--eu-ink-soft);
+}
+.eu-turn-order { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eu-turn-passed {
+    padding: 3px 8px;
+    font: 600 11.5px/1 var(--eu-sans);
+    color: var(--eu-ink-faint);
+    background: rgba(42, 33, 24, .06);
+    border: 1px solid rgba(42, 33, 24, .12);
+    border-radius: 2px;
+    text-decoration: line-through;
+}
+.eu-turn-final {
+    padding: 5px 10px;
+    font: 600 11px/1.3 var(--eu-sans);
+    letter-spacing: .04em;
+    color: #6a3b12;
+    background: rgba(201, 162, 39, .16);
+    border: 1px solid rgba(201, 162, 39, .5);
+    border-radius: 2px;
+}
+.eu-turn-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.eu-turn-actions .eu-btn[disabled] { opacity: .45; }
+/*
+ * A button is a printed token, not a web button: square, paper-coloured, with a
+ * hard shadow that presses in on hover. The same look as the V1 mat buttons.
+ */
+.eu-turn-actions .eu-btn.primary { box-shadow: 0 2px 0 var(--eu-gold-deep); }
+.eu-turn-actions .eu-btn.primary:active { transform: translateY(1px); box-shadow: none; }
+
+@media (max-width: 760px) {
+    .eu-turn-first { margin-left: 0; }
+    .eu-turn-actions .eu-btn { flex: 1 1 auto; }
+}

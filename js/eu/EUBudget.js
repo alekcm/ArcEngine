@@ -117,8 +117,11 @@ const EUBudget = {
 
     /** Ducats from passing, for the number of players and the order of passing. */
     passDucats(players, order) {
-        const table = EURulesData.PASS[players] || EURulesData.PASS[4];
-        return table[order] === undefined ? 0 : table[order];
+        // Only 3, 4 and 6 players are printed: a table for another count is no
+        // table at all, and inventing a 5-player ladder would be a new rule.
+        const table = EURulesData.PASS[players];
+        if (!table || !(order >= 0)) return 0;
+        return typeof table[order] === 'number' ? table[order] : 0;
     },
 
     /** What it costs to raise Stability by one step from where it is now. */

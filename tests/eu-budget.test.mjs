@@ -36,10 +36,10 @@ function party(P, phase = 'income') {
     P.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
     P.Rules.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
     P.Rules.apply(state, { t: 'start' }, { seat: 0 });
-    if (phase !== 'peace') {
-        state.turn.phase = phase;
-        state.turn.step = phase === 'income' ? 'open' : '';
-    }
+    // The party now starts in the Draw Phase; the fixture pins the clock where
+    // the case needs it, including `peace`.
+    state.turn.phase = phase;
+    state.turn.step = phase === 'income' ? 'open' : '';
     return state;
 }
 
@@ -140,6 +140,7 @@ test('партия: старт раскладывает планшеты из с
     assert.ok(castile.units.length > 0);
     assert.equal(castile.ruler.skill.mil, 2);
     assert.equal(state.mats[1].id, 'france');
+    // The party opens in the Draw Phase; this fixture puts the clock on Peace.
     assert.equal(state.turn.phase, 'peace');
 });
 

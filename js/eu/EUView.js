@@ -18,9 +18,11 @@ const EUView = {
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
         host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo',
-            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase'],
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
+            'pass', 'takeEvent', 'endTurn'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
-            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase'],
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
+            'pass', 'takeEvent', 'endTurn'],
         spectator: [],
     },
 
@@ -51,7 +53,9 @@ const EUView = {
             mats: state.mats,
             pending: state.pending,
             round: state.round.slice(-3),
+            // The Action Phase panel asks EUView, never EURules, for the turn clock.
             turn: state.turn,
+            action: EURules.actionInfo(state),
             // A hand is a private field: only its owner sees it.
             hand: (state.hands && Number.isInteger(seat) && state.hands[seat]) || null,
             log: state.log.slice(-120),

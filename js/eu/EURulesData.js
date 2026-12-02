@@ -19,9 +19,25 @@ const EURulesData = {
     /** Passing — rules/04-sequence-page-08.md (table under "Passing"). */
     PASS: {
         // [players][order of passing] -> ducats; index 0 is the 1st to pass.
+        // The printed table groups 4 and 5 players into one column, so 5 uses the
+        // same ladder as 4 — that is what the page says, not a rounding.
         3: [5, 2],
         4: [5, 3, 2],
+        5: [5, 3, 2],
         6: [5, 3, 2, 1],
+        // Places past the ladder pay nothing: the table prints "–" there.
+    },
+
+    /**
+     * The Action Phase — rules/04-sequence-page-08.md §4.2.
+     * A Turn is one Action; Passing ends the turns of that Realm for the Round.
+     */
+    TURN: {
+        // After the last paid pass, every remaining Realm gets one final Turn
+        // with an Action of its choice, and is considered Passed afterwards.
+        FINAL_TURNS: 1,
+        // Every Realm must take its Event Action exactly once in the phase.
+        EVENT_PER_ROUND: 1,
     },
 
     /** Economy — rules/04-phases-03-05-and-scoring.md §4.4 and rules/07-governing.md. */
@@ -90,6 +106,7 @@ const EURulesData = {
     SRC: {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing)',
+        TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
         UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',

@@ -233,7 +233,10 @@ const EUApp = {
             wrap.appendChild(bar);
         }
 
-        if (v.phase === 'play') wrap.appendChild(this.phaseBar(v));
+        if (v.phase === 'play') {
+            wrap.appendChild(this.phaseBar(v));
+            if (v.action) wrap.appendChild(this.turnPanel(v));
+        }
         wrap.appendChild(this.journal(v));
         this.body.appendChild(wrap);
     },
@@ -244,8 +247,12 @@ const EUApp = {
         box.className = 'eu-phasebar';
         const phases = EURulesData.ROUND.PHASES.map(p =>
             `<span class="eu-phase${p === v.turn.phase ? ' on' : ''}">${esc(phaseName(p))}</span>`).join('');
+        // The Draw Phase has no cards yet: say so instead of leaving a dead phase.
+        const hint = v.turn.phase === 'draw'
+            ? 'Карты ещё не в игре — фазу можно пропустить, кнопка справа'
+            : `Эпоха ${v.turn.age}, раунд ${v.turn.round}`;
         box.innerHTML = `<div class="eu-phases">${phases}</div>
-            <span class="eu-hint">Эпоха ${v.turn.age}, раунд ${v.turn.round}</span>`;
+            <span class="eu-hint">${esc(hint)}</span>`;
         if (v.you.role === 'host') {
             const next = document.createElement('button');
             next.type = 'button';
@@ -254,6 +261,52 @@ const EUApp = {
             next.addEventListener('click', () => this.cmd('nextPhase'));
             box.appendChild(next);
         }
+        return box;
+    },
+
+    /**
+     * The Action Phase: whose Turn it is, who has passed, and what the next pass
+     * pays. Everything is read from v.action — the panel never sorts seats itself.
+     */
+    turnPanel(v) {
+        const a = v.action;
+        const box = document.createElement('div');
+        box.className = 'eu-turn';
+        const mine = v.you.seat === a.seat;
+        const who = a.seat == null ? 'фаза закрыта' : this.seatName(v, a.seat);
+        const order = a.order.map(s => `<span class="eu-turn-passed">${esc(this.seatName(v, s))}</span>`).join('');
+        box.innerHTML = `
+            <div class="eu-turn-head">
+                <span class="eu-turn-label">${v.turn.phase === 'action' ? 'Ход' : 'Сейчас'}</span>
+                <b class="eu-turn-who${mine ? ' you' : ''}">${esc(who)}</b>
+                <span class="eu-turn-first">${EUApp.ico('ducats', 14)} Первый игрок: ${esc(this.seatName(v, a.first))}</span>
+            </div>
+            ${order ? `<div class="eu-turn-order"><span class="eu-hint">Спасовали:</span>${order}</div>` : ''}
+            ${a.final ? '<span class="eu-turn-final">Платные места кончились — у каждого оставшегося последний ход</span>' : ''}
+            <div class="eu-turn-actions"></div>`;
+        const actions = this.pick(box, '.eu-turn-actions');
+        if (v.turn.phase !== 'action') {
+            actions.innerHTML = '<span class="eu-hint">Ходы идут в фазе «Действия».</span>';
+            return box;
+        }
+        if (!mine) {
+            actions.innerHTML = `<span class="eu-hint">Ждём хода ${esc(who)}.</span>`;
+            return box;
+        }
+        const needEvent = (a.events[v.you.seat] || 0) < EURulesData.TURN.EVENT_PER_ROUND;
+        const ev = this.matButton('Взять событие', () => this.cmd('takeEvent', { event: 'unknown' }));
+        ev.disabled = !needEvent;
+        actions.appendChild(ev);
+        // In the last wave the ladder is spent: a pass pays nothing, and a Turn
+        // Passes the Realm by itself. Say so instead of printing "+0".
+        const passLabel = a.final || e0(a.nextReward) ? 'Пас' : 'Пас · +' + fmt(a.nextReward);
+        const pass = this.matButton(passLabel, () => this.cmd('pass'));
+        pass.className = 'eu-btn primary';
+        pass.disabled = needEvent;
+        pass.title = needEvent ? 'Сначала возьмите событие раунда'
+            : (a.final ? 'Последний ход: дукаты за пас уже не платят' : 'Взять дукаты за порядок паса');
+        actions.appendChild(pass);
+        if (!needEvent) actions.appendChild(this.matButton('Закончить ход', () => this.cmd('endTurn')));
         return box;
     },
 
@@ -306,6 +359,16 @@ const EUApp = {
             actions.appendChild(this.matButton('Собрать доход', () => this.cmd('collect')));
             actions.appendChild(this.matButton('Заём (+5)', () => this.cmd('takeLoan')));
             actions.appendChild(this.matButton('Вернуть заём (−6)', () => this.cmd('repayLoan')));
+        } else if (v.phase === 'play' && v.turn.phase === 'action' && v.action && v.action.seat === v.you.seat) {
+            const needEvent = (v.action.events[v.you.seat] || 0) < EURulesData.TURN.EVENT_PER_ROUND;
+            const ev = this.matButton('Взять событие', () => this.cmd('takeEvent', { event: 'unknown' }));
+            ev.disabled = !needEvent;
+            actions.appendChild(ev);
+            const pass = this.matButton(v.action.final || !v.action.nextReward
+                ? 'Пас' : 'Пас · +' + fmt(v.action.nextReward), () => this.cmd('pass'));
+            pass.className = 'eu-btn primary';
+            pass.disabled = needEvent;
+            actions.appendChild(pass);
         } else {
             actions.innerHTML = '<span class="eu-hint">Расходы и доход — в фазе «Доход и содержание».</span>';
         }
@@ -420,6 +483,10 @@ const EUApp = {
             case 'pick': return 'берёт державу ' + (realmById(d.realm) ? realmById(d.realm).name.replace('*', '') : d.realm);
             case 'start': return 'начинает партию: ' + d.seats + ' держав';
             case 'undo': return 'откат на ' + d.steps + ' шаг(а)';
+            case 'pass': return 'пас: ' + d.place + '-й, получает ' + fmt(d.reward) + ' дукат(ов)';
+            case 'event': return 'берёт событие раунда';
+            case 'turn': return d.next == null ? 'заканчивает ход' : 'заканчивает ход, дальше ' + this.seatName(v, d.next);
+            case 'round': return d.phase === 'peace' ? 'действия закончены' : 'начинает партию';
             default: return line.kind;
         }
     },
@@ -603,6 +670,11 @@ function phaseName(id) {
     return ({
         draw: 'Карты', action: 'Действия', peace: 'Мир и мятежи', income: 'Доход', cleanup: 'Уборка',
     })[id] || id;
+}
+
+/** Is this amount nothing? A pass past the ladder pays no Ducats at all. */
+function e0(n) {
+    return Math.round(Number(n) * 10) === 0;
 }
 
 /** A number with at most one decimal, for coins and half-coins. */

@@ -21,6 +21,13 @@ const EURules = {
     MUTATING: [],
 
     /**
+     * What the Action Phase looks like from outside; filled in below, once the
+     * turn helpers exist. Declared here so the type of the singleton is complete.
+     * @type {(state:any)=>any}
+     */
+    actionInfo: null,
+
+    /**
      * Register one command.
      * @param {string} name
      * @param {{fields:Record<string,string>, roles?:string[], apply:(state:any, cmd:any, ctx:any)=>any,
@@ -188,16 +195,22 @@ EURules.add('start', {
         if (seated.length < 2) return { ok: false, reason: 'нужно хотя бы два игрока с державами' };
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
         state.phase = 'play';
-        state.turn = { age: 1, round: 1, phase: 'draw', seat: seated[0].seat, step: 0 };
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
             if (realm) state.mats[s.seat] = EUPlayers.mat(realm);
         }
-        // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup): the
-        // printed income and the treasury come first, draws and cards follow in V2.
-        state.turn.phase = 'peace';
-        state.pending = { kind: 'phase', seat: null, phase: 'peace' };
+        // V1 plays the Round from Phase 3 (Peace) to Phase 5 (Cleanup); V2 adds the
+        // Action Phase in front of it. Order of play starts with seat order, the
+        // First Player token follows the printed rule at the end of the Round.
+        // The Round opens where the printed sequence opens: the Draw Phase.
+        // V2 has no decks yet, so the host passes straight on to the Action Phase.
+        state.turn = {
+            age: 1, round: 1, phase: 'draw', seat: seated[0].seat, step: '',
+            first: seated[0].seat,        // who holds the First Player token
+            order: [],                    // seats in pass order, filled while passing
+        };
+        state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         return { ok: true, log: { kind: 'start', data: { seats: seated.length } } };
     },
 });
@@ -386,10 +399,18 @@ EURules.add('nextPhase', {
         if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
             return { ok: false, reason: 'не все места собрали доход' };
         }
+        if (state.turn.phase === 'action' && !allPassed(state)) {
+            return { ok: false, reason: 'фаза действий кончается, когда спасовали все' };
+        }
         const next = order[at + 1];
         if (next) {
+            // Entering the Action Phase hands the first Turn to the First Player.
             state.turn.phase = next;
             state.turn.step = next === 'income' ? 'open' : '';
+            if (next === 'action') {
+                beginActionPhase(state);
+                return { ok: true, log: { kind: 'phase', data: { phase: next, seat: state.turn.seat } } };
+            }
             state.pending = { kind: 'phase', seat: null, phase: next };
             return { ok: true, log: { kind: 'phase', data: { phase: next } } };
         }
@@ -404,14 +425,237 @@ EURules.add('nextPhase', {
             state.pending = { kind: 'over', seat: null };
             return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1 } } };
         }
+        // A new Round starts with the Draw Phase and a clean status mat.
         for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
             mat.hasPassed = false;
             mat.eventsTaken = 0;
+            mat.hasTakenTurn = false;
         }
+        // The First Player token is decided by the order of passing (§4.2, §4.5 B6).
+        state.turn.first = nextFirstPlayer(state);
+        state.turn.order = [];
+        state.turn.final = false;
         state.turn.phase = 'draw';
         state.turn.step = '';
-        state.turn.seat = state.seats.filter(s => s.realm)[0].seat;
+        state.turn.seat = state.turn.first;
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round } } };
+    },
+});
+
+/**
+ * What the Action Phase looks like from outside: whose Turn it is and what the
+ * next pass would pay. One function, so a panel never recomputes the order.
+ */
+EURules.actionInfo = function actionInfo(state) {
+    if (!state.mats || state.phase !== 'play') return null;
+    const seated = state.seats.filter(s => s.realm).map(s => s.seat);
+    const order = state.turn.order || [];
+    return {
+        seat: state.turn.seat,
+        first: state.turn.first,
+        order: order.slice(),
+        passed: seated.filter(s => state.mats[s] && state.mats[s].hasPassed),
+        events: Object.fromEntries(seated.map(s => [s, state.mats[s] ? state.mats[s].eventsTaken : 0])),
+        nextReward: EUBudget.passDucats(seated.length, order.length),
+        nextFirst: nextFirstPlayer(state),
+        // The last wave of Turns: the ladder is spent, so a Turn is the last one.
+        final: !!state.turn.final,
+        paidPlaces: paidPlaces(state),
+    };
+};
+
+// ---------------------------------------------------------------------------
+//  V2 — one Turn, Pass, and the First Player token.
+//  rules/04-sequence-page-08.md §4.2. The turn order is computed in ONE place
+//  (nextTurn) so cards, war and events ask it instead of inventing their own.
+// ---------------------------------------------------------------------------
+
+/** Seats in play, in turn order, starting from the First Player. */
+function playOrder(state) {
+    const seated = state.seats.filter(s => s.realm).map(s => s.seat).sort((a, b) => a - b);
+    const first = state.turn.first;
+    const at = seated.indexOf(first);
+    return at < 0 ? seated : seated.slice(at).concat(seated.slice(0, at));
+}
+
+/** The next seat that may still act; a passed Realm is skipped. */
+function nextAfter(state, seat) {
+    const order = playOrder(state);
+    const at = order.indexOf(seat);
+    for (let i = 1; i <= order.length; i++) {
+        const candidate = order[(at + i) % order.length];
+        const mat = state.mats[candidate];
+        if (mat && !mat.hasPassed) return candidate;
+    }
+    return null;
+}
+
+/** Has everyone passed? The phase ends then (rules §4.2). */
+function allPassed(state) {
+    const seated = state.seats.filter(s => s.realm).map(s => s.seat);
+    return seated.every(s => state.mats[s] && state.mats[s].hasPassed);
+}
+
+/** Ducats a pass pays, by the printed table and the order of passing. */
+function passReward(state, orderIndex) {
+    const players = state.seats.filter(s => s.realm).length;
+    return EUBudget.passDucats(players, orderIndex);
+}
+
+/**
+ * How many places the printed ladder pays for this many players. Once they are
+ * taken, "there are no more players eligible to receive Ducats for Passing",
+ * and the last wave of turns begins (rules §4.2).
+ */
+function paidPlaces(state) {
+    const players = state.seats.filter(s => s.realm).length;
+    const ladder = EURulesData.PASS[players];
+    return ladder ? ladder.length : 0;
+}
+
+/**
+ * Open the Action Phase: clean status, the Turn to the First Player.
+ * The only place that resets `hasPassed`/`hasTakenTurn` on entering the phase.
+ */
+function beginActionPhase(state) {
+    state.turn.order = [];
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
+        mat.hasPassed = false;
+        mat.hasTakenTurn = false;
+    }
+    state.turn.final = false;
+    state.turn.seat = state.turn.first;
+    state.pending = { kind: 'turn', seat: state.turn.seat };
+}
+
+/**
+ * Hand the Turn to the next Realm, or close the Action Phase when everyone has
+ * passed. Also moves the First Player token at the end of the Round (§4.5 B6).
+ */
+/**
+ * @returns {{kind:string, data:any}} the journal line describing where the Turn went
+ */
+function advanceTurn(state, fromSeat) {
+    if (allPassed(state)) {
+        state.turn.phase = 'peace';
+        state.turn.step = '';
+        state.turn.seat = null;
+        state.pending = { kind: 'phase', seat: null, phase: 'peace' };
+        return { kind: 'phase', data: { phase: 'peace' } };
+    }
+    const next = nextAfter(state, fromSeat);
+    state.turn.seat = next;
+    state.pending = { kind: 'turn', seat: next };
+    return { kind: 'turn', data: { seat: next } };
+}
+
+/**
+ * The First Player token for the next Round, by the printed rule:
+ * the first to pass takes it; if the holder passed first, the second to pass does.
+ * @returns {number|null}
+ */
+function nextFirstPlayer(state) {
+    const order = state.turn.order || [];
+    if (!order.length) return state.turn.first;
+    if (order[0] !== state.turn.first) return order[0];
+    return order.length > 1 ? order[1] : order[0];
+}
+
+/** Is this seat the one to act now? */
+function isActive(state, seat) {
+    return state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat;
+}
+
+/**
+ * Pass: takes the Turn, pays the printed Ducats by the order of passing, and
+ * hands the Turn on. The First Player token moves at the end of the Round, not
+ * now — that is step B6 of the Cleanup Phase.
+ */
+EURules.add('pass', {
+    hint: 'спасовать: получить дукаты за порядок паса и закончить ходы в раунде',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        if (mat.eventsTaken < EURulesData.TURN.EVENT_PER_ROUND) {
+            return { ok: false, reason: 'сначала возьмите событие: без него пасовать нельзя' };
+        }
+        if (state.turn.final) {
+            return { ok: false, reason: 'платные места кончились: последний ход закрывается действием' };
+        }
+        const order = state.turn.order || [];
+        const reward = passReward(state, order.length);
+        state.turn.order = order.concat([ctx.seat]);
+        mat.hasPassed = true;
+        mat.ducats = round1(mat.ducats + reward);
+        // The token itself moves at the end of the Round; the order of passing is
+        // the only thing recorded now, and nextFirstPlayer reads it then.
+        // The ladder is exhausted: everyone still standing gets one last Action.
+        if (state.turn.order.length >= paidPlaces(state)) state.turn.final = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return {
+            ok: true,
+            log: {
+                kind: 'pass',
+                data: {
+                    reward,
+                    place: order.length + 1,
+                    next: moved.data.seat === undefined ? null : moved.data.seat,
+                    phase: moved.kind === 'phase' ? moved.data.phase : null,
+                },
+            },
+        };
+    },
+});
+
+/**
+ * Take the Event Action: once per Round, and a Realm cannot Pass before it.
+ * The Event itself is a card; V2 only records that the obligation is met.
+ */
+EURules.add('takeEvent', {
+    hint: 'взять событие раунда (обязательно до паса)',
+    fields: { event: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        if (mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) {
+            return { ok: false, reason: 'событие этого раунда уже взято' };
+        }
+        mat.eventsTaken++;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return {
+            ok: true,
+            log: { kind: 'event', data: { event: cmd.event, next: moved.data.seat === undefined ? null : moved.data.seat } },
+        };
+    },
+});
+
+/** A Turn spent on any Action: the clock moves on. Cards and war call this. */
+EURules.add('endTurn', {
+    hint: 'закончить ход действием',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        gate.mat.hasTakenTurn = true;
+        // In the final wave a Turn is the last only once the Event is taken: a
+        // Realm without one gets another Turn for the Event alone (rules §4.2).
+        if (state.turn.final && gate.mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) {
+            gate.mat.hasPassed = true;
+        }
+        const moved = advanceTurn(state, ctx.seat);
+        return {
+            ok: true,
+            log: { kind: 'turn', data: { seat: ctx.seat, passed: !!state.turn.final,
+                next: moved.data.seat === undefined ? null : moved.data.seat } },
+        };
     },
 });
