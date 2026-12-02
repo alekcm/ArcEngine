@@ -710,3 +710,16 @@
 Вывод: приложение не содержит уникального содержания; полнота покрытия существующими записями подтверждена для двух страниц. Остальные страницы приложения — очередь A3 (Scenarios I физ. 11–13) и B (Scenarios II физ. 9–13); метод тот же.
 
 **Следующая партия:** A3 — Scenarios I физ. 11 (печатные 20–21, EnglandBot/FranceBot) и физ. 12 (печатные 22–23, PortugalBot/NetherlandsBot), физ. 13 (выходные данные одной записью).
+
+### 9.151 — A3: приложение Scenarios I физ. 11–13 сверено; уникальные элементы перенесены
+
+Рендер Scenarios I физ. 11–13 при 300 DPI (PyMuPDF); страницы 11–12 — развороты (печатные 20–23), страница 13 — одинарная (последний лист). Состав: стр. 20 EnglandBot; стр. 21 FranceBot; стр. 22 PortugalBot + AragonBot; стр. 23 Brandenburg/PrussiaBot + NetherlandsBot; стр. 13 DenmarkBot + «Introductions to the Featured Realms» + колонтитул.
+
+Результаты сверки с существующими записями `boards/bot-targeting-*`:
+- EnglandBot, PortugalBot, AragonBot, Brandenburg/PrussiaBot, NetherlandsBot, DenmarkBot — схемы и строки удаления идентичны записям (строки удаления проверены в полноразмерных кропах: Brandenburg «Age I: 4/7/11/12; II: 5/11/12/14; III: 11/12/14/15; IV*: 11/12/14/15»; Netherlands «Age I: 2/3/4/19; II: 4/7/14/15; III: 4/7/14/15; IV*: 14/15/20/23»; ранние чтения по overview были неточны, запись верна).
+- **Исправление записи:** Military START FranceBot — метка книги «1-2-3» → Realm in Aquitaine; в `bot-targeting-austria-england-france.md` было «1–3». Исправлено с пометкой.
+- **Добавлены в записи уникальные элементы страницы:** setup note Brandenburg/PrussiaBot и NetherlandsBot («1 extra [Manpower] … +1 [Manpower] token in their Manpower Reserve»); скобочная фраза DenmarkBot Setup note («…use KalmarBot targeting charts instead»); строка удаления DenmarkBot с точкой с запятой на конце как напечатано.
+- **Новый файл** `scenarios/scenarios-i-featured-realms-introductions.md`: DenmarkBot (уникальные элементы), раздел «Introductions to the Featured Realms» целиком (8 введений: Austria 001-1, Castile 002-1, England 003-1, France 004-1, Portugal 010-1, Netherlands 011-1, Papal States 012-1, Brandenburg/Prussia 013-1) и колонтитул (copyright 2022, second printing 2023). Раздел в пределах книги завершается на этой странице.
+- `scenarios-i-appendix-charts.md`: строки 11–13 обновлены статусами «сверено/перенесено»; раздел «Продолжение» переписан: шаг A закрыт.
+
+**Следующая партия:** B1 — Scenarios II физ. 9–10 (печатные 16–19): OttomanBot и PolandBot/KalmarBot; сверка с `Фракции/Ottoman/…`, `Фракции/Poland/…`, `Фракции/Kalmar/…` и записями `boards/bot-targeting-*`.

@@ -121,6 +121,8 @@ Place a Merchant in Champagne [Trade Node], 2 Units in the Army, and a Ship in t
 
 **Setup Cards:** 013-1, 013-2.
 
+**Setup note (добавлено 2026-12-02, партия 9.151 по странице 23 книги Scenarios I):** We recommend giving Brandenburg/PrussiaBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
+
 ### Military Targeting Chart
 
 - START: 1–2 → >Magdeburg; 3 → >Brunswick; 4–6 → Realm in Pomerania.

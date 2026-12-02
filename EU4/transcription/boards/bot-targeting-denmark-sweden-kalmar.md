@@ -52,7 +52,7 @@
 
 **Remove the following cards from their Bot Deck:** Age I: 3/11/12/15; Age II: 3/11/12/14; Age III: 3/8/14/23; Age IV*: 3/4/8/14.
 
-**Setup note:** If playing with the Standard Ed., set up DenmarkBot as follows: Place a Merchant in Lübeck [Trade Node], 2 Units in the Army, and Ships in the North Sea, Skagerrak, and Baltic Sea. Place 4 [Influence], using the Diplomatic chart above.
+**Setup note:** If playing with the Standard Ed., set up DenmarkBot as follows: Place a Merchant in Lübeck [Trade Node], 2 Units in the Army, and Ships in the North Sea, Skagerrak, and Baltic Sea. Place 4 [Influence], using the Diplomatic chart above. (If playing with the Deluxe Ed. or *Fate of Empires* Expansion, using the Eastern Europe map board, use KalmarBot targeting charts instead.) *(Последнее предложение в скобках добавлено 2026-12-02, партия 9.151 по странице 13 книги Scenarios I; в прежней записи оно отсутствовало.)*
 
 (If playing with the Deluxe Ed. or *Fate of Empires* Expansion, using the Eastern Europe map board, use KalmarBot targeting charts instead.)
 

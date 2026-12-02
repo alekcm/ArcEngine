@@ -8,6 +8,8 @@
 
 **Setup Cards:** 011-1, 011-2.
 
+**Setup note (добавлено 2026-12-02, партия 9.151 по странице 23 книги Scenarios I):** We recommend giving NetherlandsBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
+
 ### Military Targeting Chart
 
 - START: 1 → >Bremen; 2 → >Hamburg; 3–5 → Realm in Netherlands; 6 → >Liege.
