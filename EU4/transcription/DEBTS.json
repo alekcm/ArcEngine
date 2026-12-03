@@ -106,11 +106,11 @@
     {
       "id": "DEBT-BOT-4",
       "title": "Издание (Deluxe/1618) не спрашивается",
-      "need": "Age IV помечен `*` (Deluxe), часть держав — «only 1618» (Austria*, Brandenburg-Prussia*, Polish-Lithuania*, Russia, Kurland, Zaporozhie, Transylvania, Nogai, Gazikumukh): сегодня они попадают в общий список независимо от издания.",
-      "evidence": "realms.json: tax1444=null / age='1618' у этих держав; игра издание не спрашивает, а areaOwner уже отбрасывает tax=null.",
-      "blocks": "Честный выбор сценария: в партии 1444 держава 1618 недоступна для выбора, в 1618 — Age IV карты.",
-      "source": "boards/e7d-2-1618-deluxe-cjk-copyright.md; boards/e7f-3…; realms.json",
-      "fix": "Флаг set в realms.json (1444 | 1618 | both) из aid + вопрос «издание» при создании партии; фильтр выбора держав и колоды по set.",
+      "need": "15 держав (проверено V39 по realms.json, а не по печатной `*`-пометке — та отмечает «присутствует на карте 1618», но, например, у Austria обе tax1444=9 и tax1618=14 заполнены, то есть `*` не значит «только 1618»): tax1444=null, tax1618 заполнен, собственной стартовой карты (`setup`) среди 17 1444-карт нет — Algiers, Brandenburg-Prussia, Gazikumukh, Kurland, Nogai, Parma, Polish-Lithuania, Russia, Spain, Stettin, Transylvania, Tripoli, Tuscany, Wolgast, Zaporozhie. Сегодня `pickRealm` берёт любую державу с `r.setup` ИЛИ любую, что код признаёт «известной», независимо от издания партии (издание никогда не спрашивается).",
+      "evidence": "realms.json не содержит поля `age`/`set` вовсе (это было домыслом более ранней записи — исправлено). Проверка `r.tax1444===null && r.tax1618!==null && !r.setup` даёт ровно 15 имён выше. Ловушка: Netherlands тоже tax1444=null (аналогично этим 15), но у неё ЕСТЬ стартовая 1444-карта (`cards/setup-1444-011-015.md › 011-1 Netherlands 1444`) — она входит в 17 стартовых 1444-реалмов (DEBT-PROV-2а — выбор провинций, другая причина) и не входит в этот список; будущий фикс обязан проверять именно `!r.setup`, не только `tax1444===null`, иначе Netherlands исчезнет из партии 1444.",
+      "blocks": "Честный выбор сценария: в партии 1444 15 держав из списка выше недоступны для выбора (сегодня доступны по ошибке, если у них появится `setup`-запись; сейчас у них `setup=null`, так что `pickRealm`'s `r.setup` уже отсекает их случайно — долг именно в том, что это отсечение не намеренное и не покрыто тестом/флагом издания, а не в фактической дыре выбора).",
+      "source": "boards/realm-player-aid-western-europe.md:5 и :118 («`*` — only present on the 1618 map»), boards/realm-player-aid-eastern-europe.md:5 и :71 (то же примечание); data/realms.json (tax1444/tax1618/setup — уже извлечены, поля `set` нет)",
+      "fix": "Поле `set` в realms.json: 'both' по умолчанию, '1618' когда `tax1444===null && !setup` (ровно эти 15, не по `*`-пометке); явный вопрос «издание» (1444 | 1618) при создании партии; `pickRealm` фильтрует по `set` явно (сейчас это побочный эффект `r.setup`-проверки, не читаемое намерение); колода идей/событий Age IV фильтруется тем же полем.",
       "guard": {
         "file": "EU4/transcription/data/realms.json",
         "missing": []
