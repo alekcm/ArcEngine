@@ -176,6 +176,41 @@ Expansion — зелёный, фиолетовый; Character Mortality — кв
   направо, Roma и контролёр с пометкой «без спора»; если сценарий назван, есть кнопка
   «Разложить курию сценария» (иначе честно сказано, что стартовая курия не напечатана).
 
+## V30 — бот ищет цель по своей таблице целей, а не по порядку городов (сделано)
+
+**Почему этот ломоть.** В V28 бот «выбирал» цель заглушкой `nearestTarget`: брал первый
+соседний город из своего планшета. На живой партии это значило одно и то же — например,
+бот-Англия всегда шёл на ARAGON, а бот-Кастилия никогда не бросал по своей таблице.
+Буклет (стр. 6, «Bot Realms») говорит иначе: *«When indicated by a Bot's action flowchart,
+roll a standard die to determine the Realm targeted by the Action»*.
+
+- **Данные:** `boards/bot-targeting-*.md` → `data/targeting.json`: 21 держава, 42 схемы
+  (военная и дипломатическая), 1280 узлов, 2245 стрелок, 69 целей Deluxe (`*`) и печатное
+  изъятие карт по эпохам. Парсер разбирает три печатные формы: строку с бросками
+  (`1–2–3 → X; 4–5 → Y`), одиночную стрелку без числа и цепочку
+  (`Owner of Great Lakes → Owner of Mississippi → Owner of Deccan` — каждое звено свой узел).
+- **`js/eu/EUBotTarget.js`:** чтение схемы ровно как напечатано — `roll` (бросок на START,
+  один), `parse` (три типа цели `>Realm`, `Owner of Province`, `Realm in Area`, плюс
+  печатная группа «All NPRs in Ireland» и условие «>France, if adjacent by land»),
+  `resolve` (правила недопустимых целей и подстановок), `invalidMilitary`/`invalidDiplomatic`
+  (печатные списки, ничего не добавлено).
+- **Правило починки — дословно:** «If a target Realm is not valid, roll between children
+  nodes unless a preferred substitute is listed. If no (valid) descendant nodes, backtrack to
+  sibling nodes, increasing the die value to the next branch with a valid target (wrap around
+  if necessary)». Кубик при починке **не перебрасывается** — он идёт к следующей грани.
+- **Один бросок на действие:** бросок узла 5 хранится на планшете (`mat.botRoll`), поэтому
+  второй вопрос той же схемы не бросает заново; `botEndChart` его снимает.
+- **Щит по печатному месту:** «Normally the Claim is placed in the NPR's Capital Area, but
+  for all 'Owner of' and 'Realm in' results, the Claim is placed in the named Area or where
+  the named Province is».
+- **Проверки недопустимых целей — по провинциям, а не по области:** «all of target's
+  Provinces are already Owned by the Bot» считается по городам/провинциям; иначе Ирландия
+  всегда считалась «нашей», потому что бот-Англия держит один город в области IRELAND.
+- `nearestTarget` удалён. Тест «страницы схем» + 3 новых теста таблиц (21 держава,
+  целостность стрелок, печатный START Кастилии, три типа цели, починка по списку).
+
+**Гейты:** `check.mjs` 410/410, `--types` ok, `eu-guard` чисто, `eu-extract --check` чисто.
+
 ## V29 — страницы схем сверяются с оглавлением буклета (сделано)
 
 **Решение по архитектуре ботов записано:** `REVIEW-bot-architecture.md` — разбор трёх

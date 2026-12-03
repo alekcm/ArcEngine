@@ -780,6 +780,155 @@ function parseBots() {
     return { deck, levels, facts };
 }
 
+/**
+ * The 42 Targeting Charts of the Bot Realms (`boards/bot-targeting-*.md`).
+ *
+ * Each chart is printed as a graph: `START` is the opening die roll, every other
+ * line is a node whose outgoing arrows carry die numbers (`1–2 → Owner of Navarra`)
+ * or none at all (a single unlabelled arrow). Three printed shapes are handled:
+ *
+ *   START: 1–2 → Owner of Navarra; 3–5 → Realm in Andalucia; 6 → Realm in Portugal
+ *   Owner of Brugge → Realm in Netherlands            (one unlabelled arrow)
+ *   Owner of Great Lakes → Owner of Mississippi → Owner of Deccan   (a chain)
+ *
+ * A chain is not one arrow: it is an arrow out of each link, so the middle link
+ * becomes a node with its own arrow (`Owner of Mississippi` is reachable and has
+ * a target). Nothing is interpreted here: a range is a list of die faces, a name
+ * is the printed name, and a node the page does not list has no arrows. The rules
+ * that read a chart (invalid target, substitute, backtrack) live in EURules.
+ */
+function parseTargeting() {
+    const dir = 'boards';
+    const names = fs.readdirSync(files(dir)).filter(n => /^bot-targeting-.*\.md$/.test(n)).sort();
+
+    /** "1–2–3", "4-5", "6" -> [1,2,3], [4,5], [6]; anything else -> null. */
+    const rollsOf = label => {
+        const t = label.trim().replace(/\s+/g, '');
+        if (!/^\d(?:[–-]\d)*$/.test(t)) return null;
+        const nums = t.split(/[–-]/).map(Number);
+        if (nums.some(n => !(n >= 1 && n <= 6))) return null;
+        // "1–3" is a range (three faces); "1–2–3" is the same range, printed out.
+        if (nums.length === 2) {
+            const out = [];
+            for (let n = nums[0]; n <= nums[1]; n++) out.push(n);
+            return out.length ? out : null;
+        }
+        if (nums.length > 2) {
+            let ok = true;
+            for (let i = 1; i < nums.length; i++) if (nums[i] !== nums[i - 1] + 1) ok = false;
+            return ok ? nums : null;
+        }
+        return nums;
+    };
+
+    /** Cards printed as "Remove the following cards …: Age I: 8/11/12/18; …" */
+    const removed = text => {
+        const out = {};
+        const m = /\*\*Remove the following cards from (?:their|[\w/]+)'?s? Bot [Dd]eck:\*\*([^\n]*)/.exec(text);
+        if (!m) return out;
+        for (const part of m[1].split(';')) {
+            const age = /Age (IV\*?|III|II|I):\s*(.*)/.exec(part.trim());
+            if (!age) continue;
+            out[age[1].replace('*', '')] = age[2].split('/')
+                .map(x => x.trim()).filter(x => /^\d+$/.test(x))
+                .map(x => x.padStart(2, '0'));
+        }
+        return out;
+    };
+
+    /** One printed chart block -> { start, nodes: { name: [{rolls, to}] } }. */
+    const parseChart = block => {
+        const nodes = {};
+        // A node exists as soon as it is named — as the head of a line or as the
+        // target of an arrow — so a node without outgoing arrows is `[]`, not
+        // `undefined`: the reader of the chart sees "no arrows", not "no page".
+        const touch = name => {
+            if (!name) return;
+            if (!nodes[name]) nodes[name] = [];
+            return name;
+        };
+        const add = (from, arrow) => {
+            if (!from) return;
+            touch(from);
+            nodes[from].push(arrow);
+            touch(arrow.to);
+        };
+        for (const line of block.split('\n')) {
+            const t = line.trim();
+            if (!t.startsWith('- ')) continue;
+            // A correction note in italic carries arrows of its own ("Curved-рёбра
+            // Aquitaine→Brittany…"): it is prose about the page, not the page.
+            let body = t.slice(2).replace(/\*\([\s\S]*?\)\*/g, '').trim();
+            body = body.replace(/\.$/, '').trim();
+            if (!body) continue;
+            // The node this line is about: before the first ':' if a ':' comes
+            // before any arrow, else the head of the first arrow.
+            const colon = body.indexOf(':');
+            const arrowAt = body.indexOf('→');
+            const head = colon >= 0 && (arrowAt < 0 || colon < arrowAt)
+                ? body.slice(0, colon).trim() : null;
+            const rest = head ? body.slice(colon + 1) : body;
+            // Clauses by ';', arrows inside a clause by '→'.
+            for (const clause of rest.split(';')) {
+                const parts = clause.split('→').map(x => x.trim()).filter(x => x !== '');
+                if (!parts.length) continue;
+                const rolls = rollsOf(parts[0]);
+                if (rolls) {
+                    // "1–2 → Target" (and a second target after the roll is a
+                    // printing slip no chart has: the page gives one target a roll)
+                    for (let i = 1; i < parts.length; i++) add(head, { rolls, to: parts[i] });
+                    continue;
+                }
+                // A chain of node names: each link is its own node.
+                for (let i = 0; i < parts.length - 1; i++) {
+                    const from = i === 0 && head ? head : parts[i];
+                    add(from, { rolls: null, to: parts[i + 1] });
+                }
+                // A lone name with no arrow is a node with no outgoing arrows.
+                if (parts.length === 1) touch(head || parts[0]);
+            }
+        }
+        return { start: nodes.START ? 'START' : null, nodes };
+    };
+
+    const bots = [];
+    for (const name of names) {
+        const rel = dir + '/' + name;
+        const text = read(rel);
+        const heads = [...text.matchAll(/^## (.+)$/gm)];
+        heads.forEach((head, i) => {
+            const title = head[1].trim();
+            if (/Targeting/i.test(title)) return;
+            const body = text.slice(head.index, i + 1 < heads.length ? heads[i + 1].index : text.length);
+            // "AragonBot" -> aragon; "CastileBot/SpainBot" -> castile (the Realm the
+            // chart is printed for); "Brandenburg/PrussiaBot" -> brandenburg.
+            const first = title.split('/')[0].trim().replace(/Bot$/, '').trim();
+            const id = first.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+            const setup = (/Setup Cards:\*\*\s*([^\n]*)/.exec(body) || [])[1] || '';
+            const chart = kind => {
+                const at = body.indexOf('### ' + kind + ' Targeting Chart');
+                if (at < 0) return null;
+                const rest = body.slice(at + 1);
+                const next = rest.indexOf('\n### ');
+                return parseChart(next < 0 ? rest : rest.slice(0, next));
+            };
+            const military = chart('Military');
+            const diplomatic = chart('Diplomatic');
+            if (!military && !diplomatic) return;
+            bots.push({
+                id,
+                name: title,
+                setupCards: setup.split(',').map(x => x.trim()).filter(Boolean),
+                military,
+                diplomatic,
+                removed: removed(body),
+                source: rel,
+            });
+        });
+    }
+    return { bots };
+}
+
 function parseEvents() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
@@ -1617,6 +1766,7 @@ export function build() {
     const tradeCards = parseTradeCards();
     const curia = parseCuria();
     const bots = parseBots();
+    const targeting = parseTargeting();
     const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
     const aliases = [];
@@ -1709,6 +1859,9 @@ export function build() {
         'bots.json': { version: 1,
             source: 'cards/bot-deck.md, rules/solo-bot-01-03-setup-sequence-choices.md',
             deck: bots.deck, levels: bots.levels, facts: bots.facts },
+        'targeting.json': { version: 1,
+            source: 'boards/bot-targeting-*.md (the Targeting Charts of the Bot Realms)',
+            bots: targeting.bots },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,

@@ -72,6 +72,10 @@ const EUBot = {
 /** The page of the booklet each chart is printed on (the plan names it). */
 const PAGE = EURulesData.BOT.PAGE;
 
+/** A Realm the booklet prints no Targeting Chart for: the page has no target to
+ *  roll for, and the bot says so instead of picking a neighbour of its own. */
+const NO_CHART = 'у державы нет печатной таблицы целей: выбирать нечем';
+
 /**
  * The printed thresholds a chart asks about, in the numbers its own page prints:
  * the Main Turn Structure's power questions, and the Military chart's army floor
@@ -347,14 +351,62 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
                     cost: ASK.DOW_POWER, why: 'щит на ' + claimed + ' — повод для войны: ' + realm };
             }
         }
-        // 5-7 (the Targeting Chart) is not transcribed: the nearest lawful
-        // neighbour is the substitute the page prints for an invalid roll.
-        const near = nearestTarget(state, mat, myAreas);
-        if (near) return { step: 'claim', page: PAGE.MILITARY, target: near.area, realm: near.realm,
-            why: 'соседняя область без нашего щита: целей на карте нет' };
-        return { step: 'end', page: PAGE.MILITARY,
-            why: claimed ? 'щит есть, но воевать с его владельцем нельзя: ход кончен'
-                : 'целей рядом нет: ход кончен' };
+        // 5. "Go to Military Target Chart (roll for target: if an NPR, place a
+        //    Claim)" — the chart of THIS Realm, one roll of a standard die, and
+        //    the Invalid Targets procedure when the roll lands on a Realm the page
+        //    excludes. Nothing of ours is preferred: the die decides.
+        const chart = EUBotTarget.chart(mat.id, 'military');
+        if (!chart) return { step: 'end', page: PAGE.MILITARY, why: NO_CHART };
+
+        // ONE roll per Action: node 5 is walked once, and the chart remembers the
+        // die and the name it landed on. Without that, a plan asked twice would
+        // roll twice — and the second answer would contradict the first.
+        const picked = EUBot.militaryRoll(state, mat, chart);
+        if (!picked) return { step: 'end', page: PAGE.MILITARY, why: NO_CHART };
+        const { die, rolled } = picked;
+        const line = 'бросок ' + die + ' → ' + rolled.name;
+        if (!rolled.target) {
+            return { step: 'end', page: PAGE.MILITARY, die, why: line + ': ' + rolled.why };
+        }
+        // A printed group ("All NPRs in Ireland") is a list of Realms, not one:
+        // "select valid Opponent" sends the Claim to the one that can be fought.
+        const realmId = Array.isArray(rolled.target) ? rolled.target[0] : rolled.target;
+        // Where the Claim goes: "Normally the Claim is placed in the NPR's Capital
+        // Area, but for all 'Owner of [Province]' and 'Realm in [Area]' results,
+        // the Claim is placed in the named Area or where the named Province is."
+        const parsed = rolled.parsed || {};
+        const named = parsed.type === 'area' ? parsed.name
+            : parsed.type === 'owner' ? provinceAreaOf(state, parsed.name) : null;
+        const where = named ? String(named).toUpperCase()
+            : String(capitalAreaOf(state, realmId) || '').toUpperCase();
+        if (!where) {
+            return { step: 'end', page: PAGE.MILITARY, die, why: line + ': у цели нет области для щита' };
+        }
+        // 7. "Target is eligible?, and Bot has < 4 [Influence] in target's Areas if
+        //    it is an NPR?" — the eligibility itself was settled by the roll's walk
+        //    (Invalid Targets, p. 6); this is the Influence half.
+        const gate = EUBotTarget.invalidMilitary(state, mat, realmId);
+        if (!gate.ok) {
+            return { step: 'end', page: PAGE.MILITARY, die,
+                why: line + ': цель не годится (' + gate.why + ')' };
+        }
+        // The Claim of this very Action is already on the table: node 2 is
+        // answered ("Has [Claim]? Yes"), and the page walks 7–9 to the War.
+        if ((mat.claims || []).map(a => String(a).toUpperCase()).includes(where)) {
+            const deny = targetValid(state, mat, realmId);
+            if (deny.ok) {
+                return { step: 'declareWar', page: PAGE.MILITARY, realm: realmId, area: where,
+                    cost: ASK.DOW_POWER, die, roll: rolled.path,
+                    why: 'щит ' + where + ' уже на столе — повод для войны: ' + realmId };
+            }
+            return { step: 'end', page: PAGE.MILITARY, die,
+                why: line + ': щит на столе, но воевать нельзя (' + deny.why + ')' };
+        }
+        // A Claim on the table IS the Casus Belli the page needs ("Place a Claim
+        // on target"), so the next step of the same chart is the War (node 9).
+        return { step: 'claim', page: PAGE.MILITARY, target: where, realm: realmId,
+            die, roll: rolled.path,
+            why: line + (parsed.type === 'realm' || !parsed.name ? '' : ' (' + parsed.name + ')') };
     }
 
     const targetAreas = areasOf(state, target);
@@ -407,6 +459,58 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     return { step: 'end', page: PAGE.MILITARY, why: 'армия на месте: ждём боя' };
 };
 
+/**
+ * One Military Targeting Chart looked up for a Realm and rolled once: the die,
+ * the walk with the printed repair, and the first pick that came out of it. The
+ * die is taken from the state RNG, so a replay reaches the same target.
+ * @returns {{die:number, rolled:any}|null} null when the Realm has no chart
+ */
+EUBot.militaryPick = function militaryPick(state, mat, chart, opts) {
+    if (!chart) return null;
+    const die = EUState.pick(state, EURulesData.BOT.CHART_DIE) + 1;
+    const rolled = EUBotTarget.resolve(state, mat, chart, die, {
+        rnd: () => EUState.random(state),
+        valid: opts && opts.valid,
+    });
+    return { die, rolled };
+};
+
+/**
+ * The roll of node 5, kept on the mat for the Turn that made it: "roll a standard
+ * die" happens once, and every later Question of the same chart reads the same
+ * answer. `mat.botRoll` is `{ chart, die, name }` — a printed, open die face.
+ * @returns {{die:number, rolled:any}|null}
+ */
+EUBot.militaryRoll = function militaryRoll(state, mat, chart) {
+    if (!chart) return null;
+    const kept = mat.botRoll;
+    if (kept && kept.chart === 'military' && kept.die >= 1
+        && kept.die <= EURulesData.BOT.CHART_DIE) {
+        const rolled = EUBotTarget.resolve(state, mat, chart, kept.die, { rnd: () => 0 });
+        return { die: kept.die, rolled };
+    }
+    const picked = EUBot.militaryPick(state, mat, chart, {
+        valid: id => EUBotTarget.invalidMilitary(state, mat, id).ok,
+    });
+    if (picked) mat.botRoll = { chart: 'military', die: picked.die, name: picked.rolled.name };
+    return picked;
+};
+
+/** The Area a Claim goes in when the chart named a Province: its Area on the boards. */
+function provinceAreaOf(state, province) {
+    const want = String(province || '').toLowerCase();
+    const book = (EU_DATA.areas && EU_DATA.areas.province) || {};
+    const hit = Object.keys(book).find(p => p.toLowerCase() === want);
+    return hit ? String(book[hit]).toUpperCase() : null;
+}
+
+/** The Capital Area of a Realm, as the boards print it. */
+function capitalAreaOf(state, realmId) {
+    const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === realmId);
+    if (realm && realm.capitalArea) return String(realm.capitalArea).toUpperCase();
+    return (EUNpr.areaNames(state, realmId) || [])[0] || null;
+}
+
 /** Who holds an Area: a seat at the table, else the NPR the boards print. */
 function realmOfArea(state, area) {
     const seat = Object.entries(state.mats || {}).find(([, m]) => m
@@ -416,22 +520,6 @@ function realmOfArea(state, area) {
 }
 
 /** The nearest Area of another Realm that touches one of the bot's own. */
-function nearestTarget(state, mat, myAreas) {
-    const neighbours = a => [a].concat(state.adjacency && state.adjacency[a] ? state.adjacency[a] : [])
-        .map(x => String(x).toUpperCase());
-    for (const area of myAreas) {
-        for (const near of neighbours(area)) {
-            const owner = EUNpr.areaOwner(near) || null;
-            const seat = Object.entries(state.mats || {}).find(([, m]) => m
-                && ownAreas(m).includes(near));
-            const realm = seat ? seat[1].id : owner;
-            if (!realm || realm === mat.id) continue;
-            if (!targetValid(state, mat, realm).ok) continue;
-            return { area: near, realm };
-        }
-    }
-    return null;
-}
 
 /**
  * One step of the Army toward the Enemy: the next Area on the shortest walk over

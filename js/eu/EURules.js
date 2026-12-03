@@ -4375,6 +4375,8 @@ EURules.add('botCard', {
             // the mat until one of its Questions answers END TURN, and every step
             // of it is a command of the table (`botClaim`, `botRecruit`, …).
             mat.botChart = 'military';
+            // A new Action rolls its own die: the previous Turn's roll is gone.
+            mat.botRoll = null;
             return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
                 action: 'Military', page: next.page, why: next.why, chart: 'military' } } };
         }
@@ -4672,6 +4674,7 @@ EURules.add('botEndChart', {
         if (!chart) return { ok: false, reason: 'у бота нет открытой схемы' };
         const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat) : null;
         mat.botChart = null;
+        mat.botRoll = null;
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);

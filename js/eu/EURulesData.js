@@ -54,6 +54,37 @@ const EURulesData = {
         // names a level this build does not print is refused in the open.
         LEVELS: ['Easy', 'Normal', 'Hard', 'Very Hard'],
         DEFAULT_LEVEL: 'Easy',
+        // A Targeting Chart is a walk of a few nodes; this is a guard so a
+        // malformed page stops instead of looping, not a rule of the game.
+        CHART_STEPS: 64,
+        // "roll a standard die" ("Bot Realms", p. 6) — the die the charts are read
+        // with. The Battle Die is a different die (ARMY.DIE_FACES) with faces of
+        // its own; this one has numbers 1–6.
+        CHART_DIE: 6,
+        // "Bot has 4+ [Influence] in NPR target's Areas" — an Invalid Military
+        // Target (p. 6). And "[Influence] < target's Base Tax" gates the
+        // Diplomatic Action (p. 11).
+        NPR_INFLUENCE_LIMIT: 4,
+        // "Target is a DNPR with 10+ Base Tax" — an Invalid Diplomatic Target.
+        DNPR_TAX_LIMIT: 10,
+        // A chart is printed for a Realm under one name ("KalmarBot", "CastileBot/
+        // SpainBot", "Brandenburg/PrussiaBot"); a Scenario may seat it under
+        // another. The chart is found by the Realm it names, then through these
+        // printed aliases — a name in the booklet, not a guess about the map.
+        CHART_ALIAS: {
+            kalmar: ['denmark', 'sweden'],
+            'castilebot': ['castile'],
+            castile: ['castile', 'spain'],
+            spain: ['castile', 'spain'],
+            mamluk: ['mamluks'],
+            mamluks: ['mamluks'],
+            ottoman: ['ottomans'],
+            ottomans: ['ottomans'],
+            muscovy: ['muscovy', 'russia'],
+            russia: ['muscovy', 'russia'],
+            brandenburg: ['brandenburg', 'brandenburg-prussia'],
+            'brandenburg-prussia': ['brandenburg', 'brandenburg-prussia'],
+        },
         // The pages the charts are printed on, so a plan can say where its answer
         // comes from without a number of its own. Every row is the printed Table
         // of Contents of the booklet (solo-bot-01-03, "Table of Contents"), and

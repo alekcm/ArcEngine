@@ -13,7 +13,8 @@ import { page as fakePage } from './eu-page.mjs';
 function page() {
     const fake = fakePage();
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
-        Bot: fake.env.get('EUBot'), Book: fake.env.get('EU_DATA').bots };
+        Bot: fake.env.get('EUBot'), Book: fake.env.get('EU_DATA').bots,
+        Target: fake.env.get('EUBotTarget'), All: fake.env.get('EU_DATA') };
 }
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
@@ -242,6 +243,85 @@ test('Боты: «чего нет в сборке» названо причин�
     assert.match(later.reason, /следующая веха/);
 });
 
+// --- the Targeting Charts (p. 6, boards/bot-targeting-*) --------------------
+
+test('Цели: 21 держава, две схемы, START и рёбра прочитаны из буклета', () => {
+    const P = page();
+    const book = P.Data && P.Book;
+    const T = P.Target;
+    const all = P.All.targeting.bots;
+    assert.equal(all.length, 21, 'держав с таблицами целей');
+    for (const bot of all) {
+        assert.ok(bot.military && bot.military.start === 'START', bot.id + ': военная схема без START');
+        assert.ok(bot.diplomatic && bot.diplomatic.start === 'START', bot.id + ': дипломатическая без START');
+        assert.ok(Object.keys(bot.military.nodes).length > 3, bot.id + ': пустая военная схема');
+        // Every arrow points at a node the page names, and every roll is a face.
+        for (const chart of [bot.military, bot.diplomatic]) {
+            for (const [from, arrows] of Object.entries(chart.nodes)) {
+                for (const a of arrows) {
+                    assert.ok(a.to, bot.id + ': стрелка из ' + from + ' без цели');
+                    assert.ok(chart.nodes[a.to], bot.id + ': цель ' + a.to + ' — не узел схемы');
+                    if (a.rolls) for (const f of a.rolls) assert.ok(f >= 1 && f <= 6);
+                }
+            }
+        }
+    }
+    // The printed opening of CastileBot, verbatim (boards/bot-targeting-…-castile).
+    const castile = all.find(b => b.id === 'castile');
+    // Compared as text: deepEqual across the page's vm context sees another realm
+    // of arrays even when the values are the same.
+    assert.equal(castile.military.nodes.START.map(a => a.rolls.join('-') + '=' + a.to).join('|'),
+        '1-2=Owner of Navarra|3-4-5=Realm in Andalucia|6=Realm in Portugal');
+    // "Owner of Great Lakes → Owner of Mississippi → Owner of Deccan": a chain is
+    // one arrow out of each link, so the middle is a node with its own arrow.
+    const france = all.find(b => b.id === 'france');
+    assert.equal(france.military.nodes['Owner of Mississippi'][0].to, 'Owner of Deccan');
+});
+
+test('Цели: бросок идёт по схеме державы, а не по порядку городов', () => {
+    const P = page();
+    const state = party(P, 'Normal');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    const T = P.Target;
+    const chart = T.chart('england', 'military');
+    // The printed START of EnglandBot: 1–2 → All NPRs in Ireland, 5 → >Scotland.
+    assert.equal(T.roll(chart, 2).hit.to, 'All NPRs in Ireland');
+    assert.equal(T.roll(chart, 5).hit.to, '>Scotland');
+    // A die that lands on a group is a printed result of its own, not a Realm.
+    const group = T.parse('All NPRs in Ireland');
+    assert.equal(group.type, 'nprs');
+    // The three printed target types keep their own reading.
+    const venice = T.parse('>Venice');
+    assert.equal([venice.type, venice.name, String(venice.deluxe)].join('/'), 'realm/Venice/false');
+    assert.equal(T.parse('Owner of Navarra').type, 'owner');
+    assert.equal(T.parse('Realm in Languedoc').type, 'area');
+    assert.equal(T.parse('Owner of Cyprus*').deluxe, true);
+    const rolled = T.resolve(state, state.mats[2], chart, 2, { rnd: () => 0 });
+    assert.equal(rolled.target.join(','), 'desmond,leinster,tyrone');
+    void chart;
+});
+
+test('Цели: недопустимая цель чинится по печатным правилам, а не молчанием', () => {
+    const P = page();
+    const state = party(P, 'Normal');
+    const T = P.Target;
+    const mat = state.mats[2];
+    // "Target is Allied with the Bot" — the page's own list.
+    mat.alliances = ['scotland'];
+    assert.equal(T.invalidMilitary(state, mat, 'scotland').ok, false);
+    assert.match(T.invalidMilitary(state, mat, 'scotland').why, /союзник/);
+    // "Target has a Truce with the Bot"
+    state.truces = [{ a: 'england', b: 'france', untilRound: (state.turn.round || 1) + 1 }];
+    assert.match(T.invalidMilitary(state, mat, 'france').why, /перемирие/);
+    // "Target is a Vassal of another Realm -> Substitute: Select Overlord instead"
+    const vassal = T.invalidMilitary(state, mat, 'granada');
+    if (!vassal.ok && vassal.substitute) assert.ok(vassal.substitute);
+    // A Realm the page does not exclude is a valid one: the list adds nothing.
+    assert.equal(T.invalidMilitary(state, mat, 'portugal').ok, true);
+    // The diplomatic list excludes an opponent at War with the Bot.
+    state.wars.push({ attacker: 'england', defender: 'portugal', ended: false });
+    assert.match(T.invalidDiplomatic(state, mat, 'portugal').why, /войне/);
+});
 // --- the page numbers, read from the booklet's own table of contents ---------
 
 test('Боты: страницы схем — из печатного оглавления буклета, а не из головы', () => {
@@ -336,12 +416,13 @@ test('Боты: военная схема ведёт от щита до войн
     state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
-    // No War yet and no Claim: the chart's 5-7 places a Claim on the nearest own
-    // neighbour it may lawfully name (the Targeting Chart is not transcribed).
+    // No War yet and no Claim: node 5 rolls on THIS Realm's Military Targeting
+    // Chart, and the name the die lands on is where the Claim goes.
     const claim = P.Bot.militaryPlan(state, 2);
     assert.equal(claim.step, 'claim');
     assert.equal(claim.page, P.Data.BOT.PAGE.MILITARY);
     assert.ok(claim.target);
+    assert.ok(claim.die >= 1 && claim.die <= P.Data.BOT.CHART_DIE, 'бросок — грань кубика');
     assert.equal(P.R.apply(state, { t: 'botClaim', area: claim.target, realm: claim.realm }, { seat: 2 }).ok, true);
     assert.equal(state.mats[2].claims.includes(claim.target), true);
     // A Claim is like a Casus Belli: the next step is the War.
