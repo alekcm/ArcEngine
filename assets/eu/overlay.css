@@ -1048,3 +1048,27 @@
 .eu-trade-power th { text-align: left; font-weight: 600; color: var(--eu-dim); padding: 0 10px 2px 0; }
 .eu-trade-power td { padding: 1px 10px 1px 0; font-variant-numeric: tabular-nums; }
 .eu-trade-decline { margin-top: 8px; }
+
+/* --- characters tab (§7.2): who serves, and the bottom half of the hand --- */
+.eu-chars { display: flex; flex-direction: column; gap: 14px; }
+.eu-chars-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-chars-serve h3, .eu-chars-hand h3 {
+    margin: 0 0 6px; font: 600 12px/1.2 var(--eu-sans);
+    text-transform: uppercase; letter-spacing: .06em; color: var(--eu-dim);
+}
+.eu-chars-advisors, .eu-chars-faces { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.eu-chars-advisors li, .eu-chars-faces li {
+    display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto; align-items: center; gap: 8px;
+    border: 1px solid var(--eu-line); border-radius: 3px; background: #fffdf6; padding: 6px 9px;
+}
+.eu-chars-faces li { grid-template-columns: minmax(90px, 1fr) 2fr 1fr; }
+.eu-chars-advisors b, .eu-chars-faces b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-chars-advisors span, .eu-chars-faces span { font-size: 12px; color: var(--eu-ink); }
+.eu-none { color: var(--eu-dim); border-style: dashed !important; background: transparent !important; }
+.eu-general {
+    display: flex; align-items: baseline; gap: 10px; margin: 8px 0 0;
+    border-top: 1px dashed var(--eu-line); padding-top: 6px;
+}
+.eu-general b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-general span { font-size: 12px; color: var(--eu-dim); }
+.eu-wound { color: var(--eu-blood); }

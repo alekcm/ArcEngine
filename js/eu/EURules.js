@@ -48,6 +48,12 @@ const EURules = {
     tradeSheet: null,
     /** Where each Merchant stands, made once and then only moved (§12.4). */
     merchantTable: null,
+    /**
+     * The Battle Dice a General adds, read from the banner (§09a). Declared here
+     * so the type of the singleton is complete, assigned with the rule below.
+     * @type {(mat:any, sea?:boolean)=>number}
+     */
+    leaderDice: null,
 
     /**
      * Register one command.
@@ -1555,6 +1561,25 @@ function rollSide(state, units, extra) {
     };
 }
 
+/**
+ * The Battle Dice a General gives one side (§09a): the number printed on the
+ * banner, one Leader per side — and only of the kind the Battle has. A banner
+ * of "2 cavalry" adds nothing to a Naval Battle, and "Battle Dice" of a General
+ * add to either. A Ruler in command and a General both count through the same
+ * rule: only what the banner prints.
+ * @returns {number}
+ */
+function leaderDice(mat, sea) {
+    const g = mat && mat.general;
+    if (!g || !g.dice) return 0;
+    const m = /^(\d+)\s+(.*)$/.exec(String(g.dice));
+    if (!m) return 0;
+    const kind = m[2].toLowerCase();
+    if (sea && /infantry|cavalry|artillery/.test(kind)) return 0;
+    if (!sea && /naval/.test(kind)) return 0;
+    return Number(m[1]);
+}
+
 /** Heavy Ships add an automatic hit every time their side rolls (§9a). */
 function navalHits(units) {
     return units.reduce((n, u) => n + (u.type === 'heavyShip' ? u.count * EURulesData.WAR.HEAVY_SHIP_HITS : 0), 0);
@@ -1692,8 +1717,12 @@ EURules.add('fight', {
         if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
 
         const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
-        const atk = rollSide(state, atkArmy.units, Math.max(0, cmd.dice | 0));
-        const def = rollSide(state, defArmy.units, 0);
+        // §09a: a General with Battle Dice on its banner adds them, one Leader per
+        // side. A Battle Action's own dice come on top, capped by the printed limit.
+        const atkExtra = Math.max(0, cmd.dice | 0) + leaderDice(state.mats[battle.attacker], sea);
+        const defExtra = leaderDice(state.mats[battle.defender], sea);
+        const atk = rollSide(state, atkArmy.units, atkExtra);
+        const def = rollSide(state, defArmy.units, defExtra);
         const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
         const defHits = def.total + (sea ? navalHits(defArmy.units) : 0);
         const atkLoss = applyCasualties(state, state.mats[battle.attacker], battle.where, defHits);
@@ -2358,3 +2387,142 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
         piecesOf,
     });
 };
+
+// ---------------------------------------------------------------------------
+//  V11 — Characters: Appointing an Advisor or a Leader, and what a General
+//  gives a Battle. rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md
+//  §5.2 (a Minor Action: it does not spend the Turn's Action), rules/09a
+//  (a Leader adds its Battle Dice; a Leader without a printed price can only
+//  rule or advise). The faces and their prices are data (cards.json), the
+//  numbers of the rule are EURulesData.CHARACTERS.
+// ---------------------------------------------------------------------------
+
+/** The face of an Action Card by instance id in a hand, or null. */
+function characterFace(state, seat, instance) {
+    const card = cardInHand(state, seat, instance);
+    return card ? cardById(card.id) : null;
+}
+
+/**
+ * Does this Realm still have a Character to appoint of that kind? One Advisor
+ * per type (§7.2), one Leader in command (§09a).
+ * @returns {{ok:boolean, reason?:string}}
+ */
+function canAppoint(mat, face, opts) {
+    const ch = (face && face.character) || {};
+    if (ch.kind === 'advisor') {
+        const same = (mat.advisors || []).filter(a => a.type === ch.type).length;
+        if (same >= EURulesData.CHARACTERS.ADVISORS_PER_TYPE) {
+            return { ok: false, reason: 'советник этого типа уже служит' };
+        }
+        return { ok: true };
+    }
+    if (ch.kind === 'leader') {
+        if (ch.appoint === null) return { ok: false, reason: 'этот лидер не может командовать: у него нет цены генерала' };
+        if (opts && opts.ruler) return { ok: true };      // a Ruler commands for free (§09a)
+        if (mat.general) return { ok: false, reason: 'уже есть полководец: сначала снимите его' };
+        return { ok: true };
+    }
+    return { ok: false, reason: 'у карты нет персонажа' };
+}
+
+/**
+ * Appoint an Advisor or a Leader from the hand — a Minor Action (§5.2):
+ *  - Advisor: pay the printed Ducats, tuck the card under its Advisor slot;
+ *  - General: pay the printed Military Power, tuck the card under an Army;
+ *  - Ruler: free, only when the Realm has no Ruler (§7.2 Interregnum).
+ * The card leaves the hand for the mat, so it is no longer a card to play.
+ *   {instance, as: 'advisor'|'general'|'ruler'}
+ */
+EURules.add('appoint', {
+    hint: 'назначить советника или полководца с карты из руки (малое действие, ход не тратит)',
+    fields: { instance: 'string', as: 'string?', where: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'action') return { ok: false, reason: 'назначают в фазе действий' };
+        const mat = gate.mat;
+        if (mat.hasPassed) return { ok: false, reason: 'после паса малое действие — только реакцией' };
+        const face = characterFace(state, ctx.seat, cmd.instance);
+        if (!face) return { ok: false, reason: 'такой карты нет в руке' };
+        /** @type {any} */
+        const ch = face.character || {};
+        const as = cmd.as || (ch.kind === 'advisor' ? 'advisor' : 'general');
+        if (as === 'advisor' && ch.kind !== 'advisor') return { ok: false, reason: 'на этой карте не советник' };
+        if (as !== 'advisor' && ch.kind !== 'leader') return { ok: false, reason: 'на этой карте не лидер' };
+        if (as === 'ruler' && !mat.interregnum) return { ok: false, reason: 'у державы уже есть правитель' };
+
+        const able = canAppoint(mat, face, { ruler: as === 'ruler' });
+        if (!able.ok) return { ok: false, reason: able.reason };
+
+        // The price is the character's, not the Action's: Ducats for an Advisor,
+        // Military Power for a General, nothing for a Ruler.
+        if (as === 'advisor') {
+            const price = ch.upkeep || 0;
+            if (mat.ducats < price) return { ok: false, reason: `нужно ${price} дуката` };
+            mat.ducats = round1(mat.ducats - price);
+            mat.advisors.push({ name: ch.name, type: ch.type, skill: ch.skill,
+                upkeep: ch.upkeep || 0, mortality: ch.mortality || '', id: face.id });
+        } else {
+            const price = as === 'ruler' ? 0 : (ch.appoint || 0);
+            if ((mat.monarch.mil || 0) < price) return { ok: false, reason: `нужно ${price} военной власти` };
+            mat.monarch.mil -= price;
+            const leader = { name: ch.name, skills: ch.skills, dice: ch.dice || '',
+                appoint: ch.appoint, mortality: ch.mortality || '', illHealth: 0, id: face.id,
+                where: cmd.where || null, ruler: as === 'ruler' };
+            if (as === 'ruler') {
+                mat.ruler = { name: ch.name, skill: { ...ch.skills }, years: null, fromCard: face.id };
+                mat.interregnum = false;
+            } else {
+                mat.general = leader;
+            }
+        }
+        // The card leaves the hand and does not go to the discard pile: it is on
+        // the mat now, and comes back only when the character dies or is fired.
+        const hand = state.hands[ctx.seat];
+        const card = hand.find(c => c.instance === cmd.instance);
+        hand.splice(hand.indexOf(card), 1);
+        return { ok: true, log: { kind: 'appoint', data: {
+            seat: ctx.seat, card: face.id, as, name: ch.name,
+            ducats: as === 'advisor' ? (ch.upkeep || 0) : 0,
+            power: as === 'advisor' || as === 'ruler' ? 0 : (ch.appoint || 0),
+        } } };
+    },
+});
+
+/**
+ * Fire an Advisor or relieve a General — the other half of the same Minor Action
+ * (§5.2: "hire Advisors and Leaders … and/or fire active ones"). The card goes to
+ * the discard pile of its deck. A General is relieved without a price; a Leader
+ * that has nowhere to go is discarded, which is what this does.
+ *   {who: 'advisor'|'general', type?: 'adm'|'dip'|'mil'}
+ */
+EURules.leaderDice = (mat, sea) => leaderDice(mat, sea || false);
+
+EURules.add('fireCharacter', {
+    hint: 'уволить советника или снять полководца (малое действие)',
+    fields: { who: 'string', type: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'action') return { ok: false, reason: 'увольняют в фазе действий' };
+        const mat = gate.mat;
+        let gone = null;
+        if (cmd.who === 'advisor') {
+            const at = (mat.advisors || []).findIndex(a => !cmd.type || a.type === cmd.type);
+            if (at < 0) return { ok: false, reason: 'такого советника нет' };
+            [gone] = mat.advisors.splice(at, 1);
+        } else if (cmd.who === 'general') {
+            if (!mat.general) return { ok: false, reason: 'полководца нет' };
+            gone = mat.general;
+            mat.general = null;
+        } else {
+            return { ok: false, reason: 'уволить можно советника или полководца' };
+        }
+        // A fired character's card returns to the discard pile of its own deck.
+        const face = gone && gone.id ? cardById(gone.id) : null;
+        const deck = face ? deckOf(face) : null;
+        if (deck && state.decks[deck]) state.decks[deck].discard.push(gone.id);
+        return { ok: true, log: { kind: 'fire', data: { seat: ctx.seat, who: cmd.who, name: gone.name || '' } } };
+    },
+});

@@ -32,8 +32,9 @@ const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json')
  * that cannot be expressed right now (no Army, no neighbour, no face of this
  * Age) is dropped rather than waited on.
  */
-const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'royalMarriage',
-    'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone', 'playCard', 'trade', 'tradePay'];
+const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'appoint', 'fireCharacter',
+    'royalMarriage', 'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
+    'playCard', 'trade', 'tradePay'];
 
 test('обход: меню команд и движок согласны друг с другом', () => {
     const P = page();
@@ -203,6 +204,28 @@ test('обход: четыре раунда всеми командами, ка�
                     }
                 }
                 return { t: 'tradePay' };
+            }
+            // Characters (§7.2, §5.2): appoint a face from the hand, then relieve
+            // it in the same Round — the walk has to reach both halves of the
+            // Minor Action. The general is taken before the advisors, because a
+            // General needs its printed price and the advisors do not.
+            case 'appoint': {
+                const faces = (state.hands[seat] || []).map(c => {
+                    const card = (P.env.get('EU_DATA').cards.cards || []).find(x => x.id === c.id);
+                    return card && card.character ? { instance: c.instance, ch: card.character } : null;
+                }).filter(Boolean);
+                if (seat !== 0) return null;
+                const general = faces.find(f => f.ch.kind === 'leader' && f.ch.appoint
+                    && /cavalry|infantry|artillery/.test(f.ch.dice || ''));
+                if (general) return { t: 'appoint', instance: general.instance, where: army ? army.where : null };
+                const advisor = faces.find(f => f.ch.kind === 'advisor');
+                return advisor ? { t: 'appoint', instance: advisor.instance } : null;
+            }
+            case 'fireCharacter': {
+                if (seat !== 0) return null;
+                if (mat.general) return { t: 'fireCharacter', who: 'general' };
+                const advisor = (mat.advisors || [])[0];
+                return advisor ? { t: 'fireCharacter', who: 'advisor', type: advisor.type } : null;
             }
             default: return null;
         }

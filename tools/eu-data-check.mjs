@@ -58,6 +58,23 @@ for (const c of cards.cards) {
         }
     }
     if (!c.character || !c.character.kind) fail(`${c.id}: нет персонажа на нижней половине`);
+    // §6/§7.2: the bottom half must be usable — an Advisor needs its type, skill
+    // and upkeep, a Leader its skills and a printed price for a General.
+    const ch = c.character || {};
+    if (ch.kind === 'advisor') {
+        if (!['adm', 'dip', 'mil'].includes(ch.type)) fail(`${c.id}: советник без типа власти`);
+        if (!(ch.skill >= 1 && ch.skill <= 3)) fail(`${c.id}: советник без навыка 1–3`);
+        if (!(ch.upkeep >= 1)) fail(`${c.id}: советник без печатного содержания`);
+    } else if (ch.kind === 'leader') {
+        if (!ch.skills || !('adm' in ch.skills)) fail(`${c.id}: лидер без навыков 3/1/2`);
+        if (ch.appoint === undefined) fail(`${c.id}: лидер без печатной цены генерала`);
+        if (ch.appoint === null && ch.dice) fail(`${c.id}: генерал без цены, но с боевыми кубиками`);
+        if (ch.appoint !== null && !ch.dice && !/Advisor/i.test(ch.advisor || '')) {
+            // A General that adds no dice is legal (a Ruler-only Leader), so this
+            // is a note, not a failure — but a price with no dice is worth seeing.
+            warn(`${c.id}: лидер за ${ch.appoint} MP без боевых кубиков`);
+        }
+    }
     if (!Array.isArray(c.text) || !c.text.length) fail(`${c.id}: нет текста действия`);
     if (!cards.groups.some(g => g.key === c.group)) fail(`${c.id}: группа ${c.group} не объявлена`);
 }

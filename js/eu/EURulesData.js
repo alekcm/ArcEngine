@@ -192,6 +192,20 @@ const EURulesData = {
     },
 
     /**
+     * Characters — rules/07-governing.md §7.2, rules/05-basic-actions.md §5.2
+     * (Appoint Advisor/Leader), rules/09a-war-capacities-units.md (Leaders in Battle).
+     */
+    CHARACTERS: {
+        // §7.2: one Advisor of each of the three types at a time.
+        ADVISORS_PER_TYPE: 1,
+        // §09a: "Only 1 Leader on each side may add dice to the Battle".
+        LEADERS_PER_SIDE: 1,
+        // §7.3 and the Appoint Minor Action: a Minor Action does not end the Turn,
+        // but may not be repeated in the Round after passing unless as a Reaction.
+        MINOR_PER_TURN: 1,
+    },
+
+    /**
      * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
@@ -338,6 +352,7 @@ const EURulesData = {
         CLEANUP: 'rules/04-phases-03-05-and-scoring.md §4.5-4.6 (Cleanup, End of Age)',
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
+        CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },
 };

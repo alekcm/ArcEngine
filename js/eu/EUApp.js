@@ -25,6 +25,7 @@ const EUApp = {
         ['war', 'Война'],
         ['diplo', 'Дипломатия'],
         ['trade', 'Торговля'],
+        ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
         ['realms', 'Державы'],
         ['icons', 'Иконки'],
@@ -155,6 +156,7 @@ const EUApp = {
         else if (this.tab === 'war') this.renderWar();
         else if (this.tab === 'diplo') this.renderDiplo();
         else if (this.tab === 'trade') this.renderTrade();
+        else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
         else if (this.tab === 'realms') this.renderRealms();
         else if (this.tab === 'icons') this.renderIcons();
@@ -658,6 +660,73 @@ const EUApp = {
      * out — take the income of a row or decline for 2 Ducats. Not a number is
      * computed here: the rows, the Ducats and the refusals come from the view.
      */
+    /**
+     * The Characters tab (§7.2): who serves the Realm, and what the bottom half
+     * of each card in hand would do. Every price is the card's own — the panel
+     * reads `view.characters` and never counts a cost itself.
+     */
+    renderChars() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Персонажи видны за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const c = v.characters;
+        const mine = v.you.seat === v.turn.seat && v.turn.phase === 'action';
+        const typeName = { adm: 'административный', dip: 'дипломатический', mil: 'военный' };
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-chars';
+        const advisors = c.advisors.length
+            ? c.advisors.map(a => `<li><b>${esc(a.name || '')}</b>
+                <span>${typeName[a.type] || a.type} · +${a.skill} · содержание ${fmt(a.upkeep)}</span>
+                <button type="button" class="eu-mini" data-fire="${esc(a.type)}">уволить</button></li>`).join('')
+            : '<li class="eu-none">советников нет</li>';
+        const general = c.general
+            ? `<p class="eu-general"><b>${esc(c.general.name || '')}</b>
+                <span>${esc(c.general.dice || 'без боевых кубиков')}${c.general.where ? ' · ' + esc(c.general.where) : ''}</span>
+                ${c.general.illHealth ? `<span class="eu-wound">болезнь: ${c.general.illHealth}</span>` : ''}
+                <button type="button" class="eu-mini" data-fire="general">снять</button></p>`
+            : '<p class="eu-lede">полководца нет: лидер с карты даёт кубики боя</p>';
+        const faces = c.hand.length
+            ? c.hand.map(f => `<li><b>${esc(f.name || '')}</b>
+                <span>${f.kind === 'advisor'
+                    ? typeName[f.type] + ' · +' + f.skill + ' · содержание ' + fmt(f.upkeep)
+                    : 'полководец' + (f.skills ? ' · ' + f.skills.adm + '/' + f.skills.dip + '/' + f.skills.mil : '')
+                        + (f.dice ? ' · ' + esc(f.dice) : ' · без кубиков')}</span>
+                <span class="eu-hint">${f.appoint === null ? 'генералом быть не может'
+                    : f.kind === 'advisor' ? 'назначить из руки' : 'назначить · −' + fmt(f.appoint) + ' ВВ'}</span></li>`).join('')
+            : '<li class="eu-none">в руке нет персонажей</li>';
+        wrap.innerHTML = `
+            <header class="eu-chars-head">
+                <h2>Персонажи</h2>
+                <span class="eu-hint">Малое действие: назначение не тратит ход.
+                    ${c.interregnum ? 'Идёт междуцарствие: лидера можно поставить правителем бесплатно.' : ''}</span>
+            </header>
+            <section class="eu-chars-serve">
+                <h3>Служат державе</h3>
+                <ul class="eu-chars-advisors">${advisors}</ul>
+                ${general}
+            </section>
+            <section class="eu-chars-hand">
+                <h3>На нижней половине карт в руке</h3>
+                <ul class="eu-chars-faces">${faces}</ul>
+            </section>`;
+        const fire = (who, type) => this.cmd('fireCharacter', type ? { who, type } : { who });
+        this.bindFire(wrap, fire);
+        this.body.appendChild(wrap);
+    },
+
+    /** Wire the "уволить"/"снять" buttons of the Characters tab. */
+    bindFire(root, fire) {
+        const nodes = root.querySelectorAll ? root.querySelectorAll('[data-fire]') : [];
+        for (const b of nodes) {
+            b.addEventListener('click', () => {
+                const who = b.getAttribute('data-fire');
+                fire(who === 'general' ? 'general' : 'advisor', who === 'general' ? null : who);
+            });
+        }
+    },
+
     renderTrade() {
         const v = this.view;
         if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
@@ -917,6 +986,19 @@ const EUApp = {
             </footer>` : ''}
             <div class="eu-card-actions"></div>`;
         const actions = this.pick(el, '.eu-card-actions');
+        // §5.2: the same card may be Appointed instead of played — a Minor Action,
+        // so it sits beside "Сыграть" and not in its place.
+        if (phase === 'action' && v.turn.seat === v.you.seat && card.character
+            && card.character.kind && !v.mats[v.you.seat].hasPassed) {
+            const ch = card.character;
+            const appoint = ch.kind === 'advisor'
+                ? this.matButton('Советник · −' + fmt(ch.upkeep || 0), () => this.cmd('appoint',
+                    { instance: card.instance, as: 'advisor' }))
+                : this.matButton('Полководец · −' + fmt(ch.appoint || 0) + ' ВВ', () => this.cmd('appoint',
+                    { instance: card.instance, as: 'general' }));
+            appoint.className = 'eu-btn';
+            actions.appendChild(appoint);
+        }
         if (phase === 'draw' && !card.paid) {
             const keep = this.matButton('Оставить · −' + fmt(v.draw.cost), () => this.cmd('keepCard', { instance: card.instance, keep: true }));
             keep.className = 'eu-btn primary';

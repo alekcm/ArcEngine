@@ -539,8 +539,23 @@ function parseCharacter(cell) {
     if (skills) out.skills = { adm: Number(skills[1]), dip: Number(skills[2]), mil: Number(skills[3]) };
     const dice = /(\d+)\s+(Infantry|Cavalry|Artillery)\s+Di(?:e|ce)/i.exec(cell);
     if (dice) out.dice = dice[1] + ' ' + dice[2].toLowerCase();
-    const appoint = /(?:General|стоимость назначения):\s*(\d+)\s+Military Power/.exec(cell);
-    if (appoint) out.appoint = Number(appoint[1]);
+    // The cost in Military Power to employ the Leader as a General. A printed
+    // dash is not zero: a Leader that can only rule or advise has no price.
+    if (/(?:General|стоимость назначения):\s*прочерк/.test(cell)) out.appoint = null;
+    else {
+        const appoint = /(?:General|стоимость назначения):\s*(\d+)\s+Military Power/.exec(cell);
+        if (appoint) out.appoint = Number(appoint[1]);
+    }
+    // The Ducats to Appoint and to keep an Advisor, printed in its lower-right
+    // corner. It is a cost of the character, not of the card's Action.
+    const upkeep = /(?:стоимость и содержание|Upkeep):\s*(\d+)\s+Ducat/i.exec(cell);
+    if (upkeep) out.upkeep = Number(upkeep[1]);
+    // §7.2: an Advisor adds its skill to the Realm's Total Skill Level, and
+    // 'adm2' says which type it is. The panel and the budget read these two.
+    if (out.kind === 'advisor') {
+        const skills = /^(adm|dip|mil)(\d)$/.exec(out.advisor || '');
+        if (skills) { out.type = skills[1]; out.skill = Number(skills[2]); }
+    }
     return out;
 }
 

@@ -35,6 +35,8 @@ const EUPlayers = {
             merchants: (s.merchants || []).slice(),
             units: this.units(realm),
             advisors: [],
+            // One Military Leader in command (§09a): `{ name, skills, dice, … }`.
+            general: null,
             interest: [],
             prestige: 0,
             monarch: { adm: EURulesData.SETUP.MONARCH, dip: EURulesData.SETUP.MONARCH, mil: EURulesData.SETUP.MONARCH },

@@ -7524,7 +7524,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Johannes"
+            "name": "Johannes",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-row01.md (r01c02)"
         },
@@ -7592,7 +7595,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Immanuel"
+            "name": "Immanuel",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-row01.md (r01c04)"
         },
@@ -7624,7 +7630,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Simon"
+            "name": "Simon",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-row01.md (r01c05)"
         },
@@ -7656,7 +7665,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Maximilien"
+            "name": "Maximilien",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-row01.md (r01c06)"
         },
@@ -7691,7 +7703,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Henrietta Maria"
           },
           "source": "cards/actions-administrative-row01.md (r01c07)"
@@ -7727,7 +7739,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Marie"
           },
           "source": "cards/actions-administrative-row01.md (r01c08)"
@@ -7759,7 +7771,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Rembrandt"
+            "name": "Rembrandt",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-row01.md (r01c09)"
         },
@@ -7790,7 +7805,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Robert"
+            "name": "Robert",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-row01.md (r01c10)"
         },
@@ -7856,7 +7874,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "John"
+            "name": "John",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-row04.md (r04c02)"
         },
@@ -7887,7 +7908,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Baruch"
+            "name": "Baruch",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-row04.md (r04c03)"
         },
@@ -7918,7 +7942,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Nikolaus"
+            "name": "Nikolaus",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-row04.md (r04c04)"
         },
@@ -7949,7 +7976,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Galileo"
+            "name": "Galileo",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-row04.md (r04c05)"
         },
@@ -8050,7 +8080,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Christiaan"
+            "name": "Christiaan",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c02)"
         },
@@ -8081,7 +8114,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "David"
+            "name": "David",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c03)"
         },
@@ -8112,7 +8148,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Francis"
+            "name": "Francis",
+            "upkeep": 4,
+            "type": "adm",
+            "skill": 3
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c04)"
         },
@@ -8178,7 +8217,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Tomáš"
+            "name": "Tomáš",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c06)"
         },
@@ -8209,7 +8251,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Jules"
+            "name": "Jules",
+            "upkeep": 4,
+            "type": "adm",
+            "skill": 3
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c07)"
         },
@@ -8240,7 +8285,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Pierre"
+            "name": "Pierre",
+            "upkeep": 2,
+            "type": "adm",
+            "skill": 2
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c08)"
         },
@@ -8307,7 +8355,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Caterina"
           },
           "source": "cards/actions-administrative-rows02-03.md (r02c10)"
@@ -8406,7 +8454,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Isaac"
+            "name": "Isaac",
+            "upkeep": 4,
+            "type": "adm",
+            "skill": 3
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c03)"
         },
@@ -8439,7 +8490,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Maria Magdalena"
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c04)"
@@ -8470,7 +8521,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Thomas"
+            "name": "Thomas",
+            "upkeep": 4,
+            "type": "adm",
+            "skill": 3
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c05)"
         },
@@ -8536,7 +8590,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Martin"
+            "name": "Martin",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c07)"
         },
@@ -8567,7 +8624,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "John"
+            "name": "John",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c08)"
         },
@@ -8598,7 +8658,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Izzet"
+            "name": "Izzet",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c09)"
         },
@@ -8629,7 +8692,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "René"
+            "name": "René",
+            "upkeep": 1,
+            "type": "adm",
+            "skill": 1
           },
           "source": "cards/actions-administrative-rows02-03.md (r03c10)"
         },
@@ -8660,7 +8726,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Corfitz"
+            "name": "Corfitz",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c01)"
         },
@@ -8761,7 +8830,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Maria"
+            "name": "Maria",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c04)"
         },
@@ -8828,7 +8900,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Edvin"
+            "name": "Edvin",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c06)"
         },
@@ -8860,7 +8935,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Patrick"
+            "name": "Patrick",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c07)"
         },
@@ -8892,7 +8970,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Henri"
+            "name": "Henri",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c08)"
         },
@@ -8959,7 +9040,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Jacques"
+            "name": "Jacques",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r01c10)"
         },
@@ -8990,7 +9074,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Thomas"
+            "name": "Thomas",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c01)"
         },
@@ -9024,7 +9111,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Joana"
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c02)"
@@ -9056,7 +9143,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Tieleman"
+            "name": "Tieleman",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c03)"
         },
@@ -9090,7 +9180,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Margarete"
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c04)"
@@ -9122,7 +9212,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Alessio"
+            "name": "Alessio",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c05)"
         },
@@ -9223,7 +9316,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Niccolò"
+            "name": "Niccolò",
+            "upkeep": 4,
+            "type": "dip",
+            "skill": 3
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c08)"
         },
@@ -9254,7 +9350,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Francis"
+            "name": "Francis",
+            "upkeep": 4,
+            "type": "dip",
+            "skill": 3
           },
           "source": "cards/actions-diplomatic-rows01-02.md (r02c09)"
         },
@@ -9321,7 +9420,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Pyotr"
+            "name": "Pyotr",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c01)"
         },
@@ -9353,7 +9455,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Michael"
+            "name": "Michael",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c02)"
         },
@@ -9421,7 +9526,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Olivier"
+            "name": "Olivier",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c04)"
         },
@@ -9453,7 +9561,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Victor"
+            "name": "Victor",
+            "upkeep": 2,
+            "type": "dip",
+            "skill": 2
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c05)"
         },
@@ -9483,7 +9594,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Nils"
+            "name": "Nils",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c06)"
         },
@@ -9513,7 +9627,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Jeanne Antoinette"
+            "name": "Jeanne Antoinette",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c07)"
         },
@@ -9577,7 +9694,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Pieter"
+            "name": "Pieter",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r03c09)"
         },
@@ -9648,7 +9768,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Elisabeth"
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c01)"
@@ -9683,7 +9803,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Barbara"
+            "name": "Barbara",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c02)"
         },
@@ -9717,7 +9840,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Walter"
+            "name": "Walter",
+            "upkeep": 4,
+            "type": "dip",
+            "skill": 3
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c03)"
         },
@@ -9751,7 +9877,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Louis"
+            "name": "Louis",
+            "upkeep": 1,
+            "type": "dip",
+            "skill": 1
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c04)"
         },
@@ -9785,7 +9914,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Roberto"
+            "name": "Roberto",
+            "upkeep": 4,
+            "type": "dip",
+            "skill": 3
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c05)"
         },
@@ -9822,7 +9954,7 @@ const EU_DATA = {
               "mil": 1
             },
             "dice": "",
-            "appoint": 0,
+            "appoint": null,
             "name": "Caroline"
           },
           "source": "cards/actions-diplomatic-rows03-04.md (r04c06)"
@@ -9994,7 +10126,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Gerhard"
+            "name": "Gerhard",
+            "upkeep": 4,
+            "type": "mil",
+            "skill": 3
           },
           "source": "cards/actions-military-rows01-02.md (r01c05)"
         },
@@ -10025,7 +10160,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Alexander"
+            "name": "Alexander",
+            "upkeep": 4,
+            "type": "mil",
+            "skill": 3
           },
           "source": "cards/actions-military-rows01-02.md (r01c06)"
         },
@@ -10055,7 +10193,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Francisco"
+            "name": "Francisco",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r01c07)"
         },
@@ -10119,7 +10260,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Ingmar"
+            "name": "Ingmar",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r01c09)"
         },
@@ -10149,7 +10293,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Urbain"
+            "name": "Urbain",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r01c10)"
         },
@@ -10179,7 +10326,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Svante"
+            "name": "Svante",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r02c01)"
         },
@@ -10209,7 +10359,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Karl Augustus"
+            "name": "Karl Augustus",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r02c02)"
         },
@@ -10241,7 +10394,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Alessandro"
+            "name": "Alessandro",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows01-02.md (r02c03)"
         },
@@ -10273,7 +10429,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Albert"
+            "name": "Albert",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r02c04)"
         },
@@ -10341,7 +10500,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Armand"
+            "name": "Armand",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows01-02.md (r02c06)"
         },
@@ -10409,7 +10571,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Guidobaldo"
+            "name": "Guidobaldo",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r02c08)"
         },
@@ -10477,7 +10642,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Martinus"
+            "name": "Martinus",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows01-02.md (r02c10)"
         },
@@ -10507,7 +10675,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Steven"
+            "name": "Steven",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r03c01)"
         },
@@ -10537,7 +10708,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "James"
+            "name": "James",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r03c02)"
         },
@@ -10601,7 +10775,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Philippe"
+            "name": "Philippe",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r03c04)"
         },
@@ -10631,7 +10808,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Quentin"
+            "name": "Quentin",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r03c05)"
         },
@@ -10729,7 +10909,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Hüsayn"
+            "name": "Hüsayn",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows03-04.md (r03c08)"
         },
@@ -10793,7 +10976,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Carlo Francesco"
+            "name": "Carlo Francesco",
+            "upkeep": 1,
+            "type": "mil",
+            "skill": 1
           },
           "source": "cards/actions-military-rows03-04.md (r03c10)"
         },
@@ -10823,7 +11009,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Giancarlo"
+            "name": "Giancarlo",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r04c01)"
         },
@@ -10853,7 +11042,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Jonathan"
+            "name": "Jonathan",
+            "upkeep": 2,
+            "type": "mil",
+            "skill": 2
           },
           "source": "cards/actions-military-rows03-04.md (r04c02)"
         },
@@ -10951,7 +11143,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Jan Amor"
+            "name": "Jan Amor",
+            "upkeep": 4,
+            "type": "mil",
+            "skill": 3
           },
           "source": "cards/actions-military-rows03-04.md (r04c05)"
         },
@@ -10981,7 +11176,10 @@ const EU_DATA = {
             "skills": null,
             "dice": "",
             "appoint": 0,
-            "name": "Gustav"
+            "name": "Gustav",
+            "upkeep": 4,
+            "type": "mil",
+            "skill": 3
           },
           "source": "cards/actions-military-rows03-04.md (r04c06)"
         }

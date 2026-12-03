@@ -23,14 +23,16 @@ const EUView = {
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay'],
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'appoint', 'fireCharacter'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay'],
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'appoint', 'fireCharacter'],
         spectator: [],
     },
 
@@ -84,6 +86,33 @@ const EUView = {
             // cards and their order are not: this is a count, never the deck.
             piles: Object.fromEntries(Object.entries(state.decks || {}).map(([k, d]) =>
                 [k, { draw: d.draw.length, discard: d.discard.length }])),
+            // Characters (V11): who serves this Realm and what appointing a face
+            // from the hand would cost. The prices are the card's printed ones,
+            // read from the face — the panel never counts them.
+            characters: (() => {
+                const mat = state.mats[seat] || {};
+                const mine = (state.hands[seat] || []).map(c => {
+                    const face = EUPlayers.card(c.id);
+                    /** @type {any} */
+                    const ch = (face && face.character) || {};
+                    return { instance: c.instance, id: c.id, name: ch.name || '',
+                        kind: ch.kind || '', type: ch.type || null, skill: ch.skill || null,
+                        skills: ch.skills || null, upkeep: ch.upkeep || 0,
+                        appoint: ch.appoint === undefined ? null : ch.appoint,
+                        dice: ch.dice || '', mortality: ch.mortality || '',
+                        title: face ? face.title : c.id };
+                });
+                return {
+                    advisors: (mat.advisors || []).map(a => ({ name: a.name, type: a.type,
+                        skill: a.skill, upkeep: a.upkeep })),
+                    general: mat.general ? { name: mat.general.name, dice: mat.general.dice,
+                        skills: mat.general.skills, illHealth: mat.general.illHealth || 0,
+                        where: mat.general.where || null } : null,
+                    interregnum: !!mat.interregnum,
+                    hand: mine,
+                    minorPerTurn: EURulesData.CHARACTERS.MINOR_PER_TURN,
+                };
+            })(),
             // The Army panel: what the Reserve holds and what a unit costs. The
             // prices come from EUBudget, so the panel prints them, never counts.
             army: {
