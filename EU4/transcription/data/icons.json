@@ -675,13 +675,13 @@
     },
     {
       "raw": "Vassal token",
-      "count": 58,
+      "count": 59,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
         "BATCHES.md",
-        "cards/actions-diplomatic-rows03-04.md",
-        "cards/dd-administrative-action-cards.md"
+        "boards/e2-ee-1444.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {

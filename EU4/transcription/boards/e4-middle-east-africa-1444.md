@@ -17,7 +17,8 @@
 
 | Area | Provinces | Примечания |
 |---|---|---|
-| (Ottoman core) | **Edirne ✓ [gold-картуш]**, **Constantinople ✓** (золото-белый щит, кресты; синий якорь), Hüdavendigär ✓? [gold], Ankara ✓ [gold], Amasya [gold], Sivas [gold], Kütahya, Aydin, Teke, Menteşe | Muslim watermark; gold-рамки = Major Power ›Ottomans ✓ (player aid M 53); рамка Kütahya/Aydin/Teke/Menteşe — флаг |
+| (Ottoman core) | **Edirne ✓ [gold-картуш]**, **Constantinople ✓** (золото-белый щит, кресты; синий якорь), Hüdavendigär ✓? [gold], Ankara ✓ [gold], Amasya [gold], Sivas [gold] | Muslim watermark; gold-рамки = Major Power ›Ottomans ✓ (player aid M 53) |
+| AYDIN | Izmir (якорь), Kütahya, Teke (якорь), Menteşe (якорь) | label «AYDIN» печатается в зелёной Area южнее Hüdavendigär/западнее Konya — подтверждено доп. кропами (2026-12-02, `Карта мира.jpg` (4409,3250)+941x650 @130% → `aegean_core.png`, и (5000,2850)+700x450 @160% → `izmir_aydin.png`); все 4 province-щита — один Ottoman red-crescent герб, одна закраска; **снимает флаг «рамка Kütahya/Aydin/Teke/Menteşe»** — «Aydin» был печатным именем Area, не отдельной провинцией; **Izmir** ранее не транскрибирован (ошибочно опущен) — добавлен per setup-card `setup-1444-006-010.md` («Edirne (L), Hüdavendigar (L), Selanik, Yanya, Sofya, Silistre, Ankara, **Izmir**, Kütahya, Menteşe, Teke, Amasya, Sivas») |
 | NORTHERN ANATOLIA | **Kastamonu ✓** (красный щит, белая звезда+полумесяц?; [gold]?) | label «NORTHERN ANATOLIA» печатается на самой карте, западнее Ankara/Kastamonu — подтверждено доп. кропом (2026-12-02, `Карта мира.jpg` (5300,2900)+1500x600 @150%); player aid «Candar \| N. Anatolia \| M 1» ✓ |
 | RUM | **Trebizond ✓** (серебряно-серые полосы; якорь) | label «RUM» печатается прямо над Trebizond, тем же доп. кропом; player aid «Trebizond \| Rum \| M 1» ✓ |
 | KARAMAN | **Konya ✓**, **Karaman ✓** (якорь) (**белый щит с шестиконечной звездой** — один герб на обе Prov), **Adana ✓** (белый, красно-вертикальные полосы; якорь) | label «KARAMAN» печатается над Konya тем же доп. кропом; Adana — на той же прибрежной полосе Area (подтверждено отдельным кропом e7f2_adana, партия 9.204); player aid «Karaman \| Karaman \| M 2», «Ramazan \| Karaman \| M 1» ✓ (два Realm делят одну Area, как Bosnia/Croatia на CROATIA & BOSNIA) |
@@ -45,7 +46,7 @@
 |---|---|---|
 | SYRIA | **Halab** (tan щит, белый полумесяц; **крупный** щит — флаг), **Tarabulus** (tan; якорь), **Dimashq** (tan) + **node «Aleppo»** | Muslim watermark |
 | PALESTINE | **Al-Quds (Jerusalem)** (tan; малый ярлык «(Jerusalem)» в скобках), **Gazzah** (tan), **Jaffa** (tan; якорь) | Muslim watermark |
-| EGYPT | **Qahira ✓** (tan, крупный щит, белый полумесяц), **Fayyum** (tan), **Dumyat** (tan; якорь), **Iskandariyya** (tan; якорь) + **node «Alexandria»** | Muslim watermark |
+| EGYPT | **Qahirah ✓** (**подчёркнута** = столица ›Mamluks; tan, крупный щит, белый полумесяц), **Fayyum** (tan), **Dumyat** (tan; якорь), **Iskandariyya** (tan; якорь) + **node «Alexandria»** | Muslim watermark; **коррекция:** ранее читалось «Qahira» (без h) — доп. кроп (2026-12-02, `Карта мира.jpg` (4600,3650)+1150x454 @200%) показывает печатное «Qahirah» (с h, подчёркнуто), как и на карте настройки Mamluks (`setup-1444-011-015.md`: «Qahirah (L)») — расхождение было опиской чтения, не расхождением источников |
 | CYPRUS | **Cyprus ✓** (белый щит, красный кантон?; якорь) | **Orthodox** watermark |
 
 ### Эгейский мир (кромка E2/E4)

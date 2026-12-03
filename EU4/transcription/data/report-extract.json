@@ -3,7 +3,7 @@
   "playable": 17,
   "symbols": 50,
   "tokens": 186,
-  "tokensTotal": 5870,
+  "tokensTotal": 5871,
   "unknownTokens": [],
   "abbrevTokens": [
     "DI",
@@ -15,8 +15,8 @@
   "noteTokens": 67,
   "actionCards": 108,
   "actionGroups": 27,
-  "areas": 97,
-  "areaProvinces": 288,
+  "areas": 99,
+  "areaProvinces": 299,
   "areaConflicts": 8,
   "areaUnnamed": [
     "**Шов с чёрными треугольниками** (1)",
@@ -30,8 +30,8 @@
     "(island) (1)",
     "(кромка) (2)"
   ],
-  "capitals": 38,
-  "faiths": 40,
+  "capitals": 39,
+  "faiths": 41,
   "tradeCards": 44,
   "tradeGoods": 26,
   "tradeNodes": 27,

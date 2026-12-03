@@ -5366,13 +5366,13 @@ const EU_DATA = {
         },
         {
           "raw": "Vassal token",
-          "count": 58,
+          "count": 59,
           "kind": "icon",
           "icon": "vassal-token",
           "files": [
             "BATCHES.md",
-            "cards/actions-diplomatic-rows03-04.md",
-            "cards/dd-administrative-action-cards.md"
+            "boards/e2-ee-1444.md",
+            "cards/actions-diplomatic-rows03-04.md"
           ]
         },
         {
@@ -21383,6 +21383,7 @@ const EU_DATA = {
           "name": "AUSTRIA",
           "provinces": [
             "Wien",
+            "Österreich",
             "Steiermark",
             "Kärnten"
           ],
@@ -21411,7 +21412,8 @@ const EU_DATA = {
           "provinces": [
             "Venezia",
             "Verona",
-            "Treviso"
+            "Treviso",
+            "Krain"
           ],
           "uncertain": [],
           "boards": [
@@ -21546,6 +21548,19 @@ const EU_DATA = {
           ],
           "owners": [],
           "religion": null
+        },
+        {
+          "name": "MACARONESIA",
+          "provinces": [
+            "Madeira",
+            "Canarias"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ],
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "NORTHERN MOROCCO",
@@ -21712,7 +21727,10 @@ const EU_DATA = {
         {
           "name": "MAZOVIA & MALOPOLSKA",
           "provinces": [
-            "Kraków"
+            "Kraków",
+            "Warszawa",
+            "Sandomierz",
+            "Lublin"
           ],
           "uncertain": [],
           "boards": [
@@ -21766,14 +21784,11 @@ const EU_DATA = {
           "provinces": [
             "Moskva",
             "Tver",
-            "Rzhhev",
+            "Rzhev",
             "Ryazan",
             "Odoyev"
           ],
-          "uncertain": [
-            "Kasimov",
-            "Vladimir/Murom"
-          ],
+          "uncertain": [],
           "boards": [
             "e2-ee-1444.md"
           ],
@@ -21786,7 +21801,10 @@ const EU_DATA = {
             "Yaroslavl",
             "Galich",
             "Suzdal",
-            "Nizhny Novgorod"
+            "Nizhny Novgorod",
+            "Vladimir",
+            "Murom",
+            "Kasimov"
           ],
           "uncertain": [],
           "boards": [
@@ -21812,7 +21830,7 @@ const EU_DATA = {
           "name": "PERM",
           "provinces": [
             "Perm",
-            "Vyatka"
+            "Viatka"
           ],
           "uncertain": [],
           "boards": [
@@ -21908,7 +21926,7 @@ const EU_DATA = {
           "provinces": [
             "Tirgoviste",
             "Buzau",
-            "Sofia",
+            "Sofya",
             "Silistre"
           ],
           "uncertain": [],
@@ -21948,7 +21966,7 @@ const EU_DATA = {
         {
           "name": "GREECE",
           "provinces": [
-            "Vanya",
+            "Yanya",
             "Athina",
             "Morea"
           ],
@@ -21968,11 +21986,7 @@ const EU_DATA = {
             "Hüdavendigar",
             "Ankara",
             "Amasya",
-            "Sivas",
-            "Kütahya",
-            "Aydin",
-            "Teke",
-            "Menteşe"
+            "Sivas"
           ],
           "uncertain": [
             "Hüdavendigär"
@@ -22042,6 +22056,21 @@ const EU_DATA = {
           "uncertain": [],
           "boards": [
             "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "AYDIN",
+          "provinces": [
+            "Izmir",
+            "Kütahya",
+            "Teke",
+            "Menteşe"
+          ],
+          "uncertain": [],
+          "boards": [
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
@@ -22185,7 +22214,7 @@ const EU_DATA = {
         {
           "name": "EGYPT",
           "provinces": [
-            "Qahira",
+            "Qahirah",
             "Fayyum",
             "Dumyat",
             "Iskandariyya"
@@ -22256,6 +22285,7 @@ const EU_DATA = {
         {
           "name": "WIELKOPOLSKA",
           "provinces": [
+            "Poznań",
             "Kalisz",
             "Sieradz",
             "Silesia",
@@ -22389,6 +22419,7 @@ const EU_DATA = {
         "Augsburg": "BAVARIA & SWABIA",
         "Ulm": "BAVARIA & SWABIA",
         "Wien": "AUSTRIA",
+        "Österreich": "AUSTRIA",
         "Steiermark": "AUSTRIA",
         "Kärnten": "AUSTRIA",
         "Tirol": "TIROL",
@@ -22396,6 +22427,7 @@ const EU_DATA = {
         "Venezia": "VENETIA",
         "Verona": "VENETIA",
         "Treviso": "VENETIA",
+        "Krain": "VENETIA",
         "Firenze": "CENTRAL ITALY",
         "Pisa": "CENTRAL ITALY",
         "Siena": "CENTRAL ITALY",
@@ -22422,6 +22454,8 @@ const EU_DATA = {
         "Hum": "CROATIA & BOSNIA",
         "Palermo": "SICILY",
         "Mesina": "SICILY",
+        "Madeira": "MACARONESIA",
+        "Canarias": "MACARONESIA",
         "Gharb": "NORTHERN MOROCCO",
         "Marrakech": "NORTHERN MOROCCO",
         "Fez": "NORTHERN MOROCCO",
@@ -22449,6 +22483,9 @@ const EU_DATA = {
         "Naugardukas": "LITHUANIA",
         "Smolenskas": "WHITE RUTHENIA",
         "Kraków": "MAZOVIA & MALOPOLSKA",
+        "Warszawa": "MAZOVIA & MALOPOLSKA",
+        "Sandomierz": "MAZOVIA & MALOPOLSKA",
+        "Lublin": "MAZOVIA & MALOPOLSKA",
         "Lwów": "WESTERN UKRAINE",
         "Podole": "WESTERN UKRAINE",
         "Kijev": "WESTERN UKRAINE",
@@ -22458,17 +22495,20 @@ const EU_DATA = {
         "Pskov": "NOVGOROD",
         "Moskva": "MOSCOW & RYAZAN",
         "Tver": "MOSCOW & RYAZAN",
-        "Rzhhev": "MOSCOW & RYAZAN",
+        "Rzhev": "MOSCOW & RYAZAN",
         "Ryazan": "MOSCOW & RYAZAN",
         "Odoyev": "MOSCOW & RYAZAN",
         "Yaroslavl": "CENTRAL RUSSIA",
         "Galich": "CENTRAL RUSSIA",
         "Suzdal": "CENTRAL RUSSIA",
         "Nizhny Novgorod": "CENTRAL RUSSIA",
+        "Vladimir": "CENTRAL RUSSIA",
+        "Murom": "CENTRAL RUSSIA",
+        "Kasimov": "CENTRAL RUSSIA",
         "Beloozero": "VOLOGDA",
         "Vologda": "VOLOGDA",
         "Perm": "PERM",
-        "Vyatka": "PERM",
+        "Viatka": "PERM",
         "Kazan": "KAZAN",
         "Saratov": "SARATOV",
         "Tambov": "SARATOV",
@@ -22485,14 +22525,14 @@ const EU_DATA = {
         "Edisanas": "MOLDAVIA",
         "Tirgoviste": "WALLACHIA & BULGARIA",
         "Buzau": "WALLACHIA & BULGARIA",
-        "Sofia": "WALLACHIA & BULGARIA",
+        "Sofya": "WALLACHIA & BULGARIA",
         "Silistre": "WALLACHIA & BULGARIA",
         "Beograd": "SERBIA & ALBANIA",
         "Smederevo": "SERBIA & ALBANIA",
         "Kosovo": "SERBIA & ALBANIA",
         "Albania": "SERBIA & ALBANIA",
         "Selanik": "MACEDONIA & THRACE",
-        "Vanya": "GREECE",
+        "Yanya": "GREECE",
         "Athina": "GREECE",
         "Morea": "GREECE",
         "Edirne": "OTTOMAN CORE",
@@ -22501,10 +22541,6 @@ const EU_DATA = {
         "Ankara": "OTTOMAN CORE",
         "Amasya": "OTTOMAN CORE",
         "Sivas": "OTTOMAN CORE",
-        "Kütahya": "OTTOMAN CORE",
-        "Aydin": "OTTOMAN CORE",
-        "Teke": "OTTOMAN CORE",
-        "Menteşe": "OTTOMAN CORE",
         "Kyzyl-Yar": "CRIMEA",
         "Azov": "CRIMEA",
         "Yedi Shkul": "CRIMEA",
@@ -22517,6 +22553,10 @@ const EU_DATA = {
         "Shirvan": "CAUCASUS",
         "Tblisi": "TRANSCAUCASIA",
         "Yerevan": "TRANSCAUCASIA",
+        "Izmir": "AYDIN",
+        "Kütahya": "AYDIN",
+        "Teke": "AYDIN",
+        "Menteşe": "AYDIN",
         "Kastamonu": "NORTHERN ANATOLIA",
         "Trebizond": "RUM",
         "Konya": "KARAMAN",
@@ -22538,7 +22578,7 @@ const EU_DATA = {
         "Al-Quds": "PALESTINE",
         "Gazzah": "PALESTINE",
         "Jaffa": "PALESTINE",
-        "Qahira": "EGYPT",
+        "Qahirah": "EGYPT",
         "Fayyum": "EGYPT",
         "Dumyat": "EGYPT",
         "Iskandariyya": "EGYPT",
@@ -22554,6 +22594,7 @@ const EU_DATA = {
         "Mecklenburg": "POMERANIA",
         "Stralsund": "POMERANIA",
         "Stettin": "POMERANIA",
+        "Poznań": "WIELKOPOLSKA",
         "Kalisz": "WIELKOPOLSKA",
         "Sieradz": "WIELKOPOLSKA",
         "Silesia": "WIELKOPOLSKA",
@@ -22571,14 +22612,6 @@ const EU_DATA = {
         },
         "Voluine": {
           "area": "RED RUTHENIA",
-          "why": "?"
-        },
-        "Kasimov": {
-          "area": "MOSCOW & RYAZAN",
-          "why": "?"
-        },
-        "Vladimir/Murom": {
-          "area": "MOSCOW & RYAZAN",
           "why": "?"
         },
         "Hüdavendigär": {
@@ -22755,6 +22788,11 @@ const EU_DATA = {
           "source": "boards/e1d-we-1444-central-italy-med.md"
         },
         {
+          "province": "Qahirah",
+          "realm": "mamluks",
+          "source": "boards/e4-middle-east-africa-1444.md"
+        },
+        {
           "province": "Roma",
           "realm": "papal-states",
           "source": "boards/e1f-we-1444-italy-africa-edge.md"
@@ -22844,6 +22882,7 @@ const EU_DATA = {
         "LANGUEDOC": "catholic",
         "LEON": "catholic",
         "LITHUANIA": "catholic",
+        "MACARONESIA": "catholic",
         "NAPLES": "catholic",
         "NAVARRA": "catholic",
         "NORTHERN MOROCCO": "muslim",

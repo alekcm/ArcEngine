@@ -1393,9 +1393,19 @@ function parseAreas() {
     const unnamed = [];              // a row with Provinces whose heading is a note
     for (const name of list) {
         const rel = dir + '/' + name;
-        for (const line of read(rel).split('\n')) {
+        for (const rawLine of read(rel).split('\n')) {
+            // A quoted player-aid cite inside a cell ("Poland \| (Maz. & Malop.)")
+            // prints an escaped pipe for a literal "|" character, same as any
+            // markdown table. `[^|]*` does not know the backslash and ends the
+            // column there — Sandomierz's own cell (MAZOVIA & MALOPOLSKA, e2) was
+            // being cut in half by one such cite in the Province BEFORE it, and
+            // "Sandomierz" fell into the notes column instead of the Provinces one.
+            // Hidden here, restored right after the column split.
+            const ESCAPED_PIPE = '\u0001';
+            const line = rawLine.replace(/\\\|/g, ESCAPED_PIPE);
             const cells = /^\|([^|]*)\|([^|]*)\|([^|]*)\|/.exec(line);
             if (!cells) continue;
+            for (let i = 1; i <= 3; i++) cells[i] = cells[i].replace(new RegExp(ESCAPED_PIPE, 'g'), '|');
             // "WALES & WESSEX (коричневая)" -> "WALES & WESSEX": the colour of the
             // mass is a note of the board, not part of the printed Area name.
             // "LOMBAR[DI]" — the transcription puts the letters it could not read
@@ -1519,7 +1529,14 @@ function parseAreas() {
             if (!firstColumn || !section) continue;
             if (!/^[-: ]+$/.test(cells[0] || '')) {
                 const province = String(cells[0] || '').replace(/[*✓★?]/g, '').trim();
-                if (/^[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\- ]{2,24}$/.test(province) && !isSeaArea(province.toUpperCase())) {
+                // À-ÿ (Latin-1 Supplement) covers Kraków's ó but not Poznań's ń —
+                // the Polish diacritics ą ć ę ł ń ó ś ź ż sit in Latin Extended-A,
+                // one code block further out. Without them this is the ONLY name
+                // in the whole corpus that silently failed the full-string match
+                // here (WIELKOPOLSKA's own first Province, dropped while Kalisz,
+                // Sieradz, Silesia, Danzig, Kulm right below it were kept).
+                if (/^[A-ZÀ-ÞĄĆĘŁŃÓŚŹŻ][A-Za-zÀ-ÿØøÆæąćęłńóśźż.'’\- ]{2,24}$/.test(province)
+                    && !isSeaArea(province.toUpperCase())) {
                     if (!areas.has(section)) {
                         areas.set(section, { name: section, provinces: [], uncertain: [], boards: [], owners: [] });
                     }
