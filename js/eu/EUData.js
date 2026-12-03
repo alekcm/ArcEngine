@@ -21356,7 +21356,7 @@ const EU_DATA = {
             "e1f-we-1444-italy-africa-edge.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "catholic"
         },
         {
           "name": "DALMATIA",
@@ -21385,18 +21385,6 @@ const EU_DATA = {
           "religion": null
         },
         {
-          "name": "CORSICA & SARDINIA",
-          "provinces": [
-            "Sardenya"
-          ],
-          "uncertain": [],
-          "boards": [
-            "e1f-we-1444-italy-africa-edge.md"
-          ],
-          "owners": [],
-          "religion": null
-        },
-        {
           "name": "NORTHERN MOROCCO",
           "provinces": [
             "Gharb",
@@ -21410,7 +21398,7 @@ const EU_DATA = {
             "e1f-we-1444-italy-africa-edge.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "SOUTHERN MOROCCO",
@@ -21423,7 +21411,7 @@ const EU_DATA = {
             "e1f-we-1444-italy-africa-edge.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "ALGIERS",
@@ -21435,7 +21423,7 @@ const EU_DATA = {
             "e1f-we-1444-italy-africa-edge.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "OSTROBOTHNIA",
@@ -21479,11 +21467,10 @@ const EU_DATA = {
         {
           "name": "POMORYE",
           "provinces": [
+            "Arkhangelsk",
             "Kargopol"
           ],
-          "uncertain": [
-            "Arkhangelsk"
-          ],
+          "uncertain": [],
           "boards": [
             "e2-ee-1444.md"
           ],
@@ -21616,11 +21603,11 @@ const EU_DATA = {
           "provinces": [
             "Moskva",
             "Tver",
+            "Rzhhev",
             "Ryazan",
             "Odoyev"
           ],
           "uncertain": [
-            "Rzhhev",
             "Kasimov",
             "Vladimir/Murom"
           ],
@@ -21669,7 +21656,7 @@ const EU_DATA = {
             "e2-ee-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "KAZAN",
@@ -21716,11 +21703,10 @@ const EU_DATA = {
         {
           "name": "HUNGARIAN PLAIN",
           "provinces": [
+            "Szepes",
             "Szabolcs"
           ],
-          "uncertain": [
-            "Szepes"
-          ],
+          "uncertain": [],
           "boards": [
             "e2-ee-1444.md"
           ],
@@ -21809,6 +21795,33 @@ const EU_DATA = {
           "religion": null
         },
         {
+          "name": "OTTOMAN CORE",
+          "provinces": [
+            "Edirne",
+            "Constantinople",
+            "Hüdavendigar",
+            "Ankara",
+            "Amasya",
+            "Sivas",
+            "Kütahya",
+            "Aydin",
+            "Teke",
+            "Menteşe"
+          ],
+          "uncertain": [
+            "Hüdavendigär"
+          ],
+          "boards": [
+            "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [
+            "Ottomans ✓"
+          ],
+          "readerName": true,
+          "religion": "muslim"
+        },
+        {
           "name": "CRIMEA",
           "provinces": [
             "Kyzyl-Yar",
@@ -21878,21 +21891,48 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
+          "religion": "muslim"
+        },
+        {
+          "name": "ARTUQID/DULKADIR",
+          "provinces": [
+            "Erzurum",
+            "Mush",
+            "Urfa"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "readerName": true,
           "religion": null
         },
         {
           "name": "KURDISTAN",
           "provinces": [
             "Bitlis",
+            "Urfa",
             "Mush"
           ],
-          "uncertain": [
-            "Urfa"
-          ],
+          "uncertain": [],
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
+          "religion": "muslim"
+        },
+        {
+          "name": "PERSIA",
+          "provinces": [
+            "Tabriz"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "readerName": true,
           "religion": null
         },
         {
@@ -21908,7 +21948,7 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "SYRIA",
@@ -21922,7 +21962,7 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "PALESTINE",
@@ -21936,7 +21976,7 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "EGYPT",
@@ -21951,7 +21991,7 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "muslim"
         },
         {
           "name": "CYPRUS",
@@ -22158,7 +22198,6 @@ const EU_DATA = {
         "Ragusa": "DALMATIA",
         "Palermo": "SICILY",
         "Mesina": "SICILY",
-        "Sardenya": "CORSICA & SARDINIA",
         "Gharb": "NORTHERN MOROCCO",
         "Marrakech": "NORTHERN MOROCCO",
         "Fez": "NORTHERN MOROCCO",
@@ -22173,6 +22212,7 @@ const EU_DATA = {
         "Olonets": "KARELIA",
         "Ladoga": "KARELIA",
         "Neva": "KARELIA",
+        "Arkhangelsk": "POMORYE",
         "Kargopol": "POMORYE",
         "Reval": "ESTONIA & LIVONIA",
         "Livland": "ESTONIA & LIVONIA",
@@ -22194,6 +22234,7 @@ const EU_DATA = {
         "Pskov": "NOVGOROD",
         "Moskva": "MOSCOW & RYAZAN",
         "Tver": "MOSCOW & RYAZAN",
+        "Rzhhev": "MOSCOW & RYAZAN",
         "Ryazan": "MOSCOW & RYAZAN",
         "Odoyev": "MOSCOW & RYAZAN",
         "Yaroslavl": "CENTRAL RUSSIA",
@@ -22211,6 +22252,7 @@ const EU_DATA = {
         "Astrakhan": "ASTRAKHAN",
         "Sarai": "ASTRAKHAN",
         "Majar": "ASTRAKHAN",
+        "Szepes": "HUNGARIAN PLAIN",
         "Szabolcs": "HUNGARIAN PLAIN",
         "Torda": "TRANSYLVANIA",
         "Hunyad": "TRANSYLVANIA",
@@ -22227,6 +22269,16 @@ const EU_DATA = {
         "Albania": "SERBIA & ALBANIA",
         "Selanik": "MACEDONIA & THRACE",
         "Vanya": "GREECE",
+        "Edirne": "OTTOMAN CORE",
+        "Constantinople": "OTTOMAN CORE",
+        "Hüdavendigar": "OTTOMAN CORE",
+        "Ankara": "OTTOMAN CORE",
+        "Amasya": "OTTOMAN CORE",
+        "Sivas": "OTTOMAN CORE",
+        "Kütahya": "OTTOMAN CORE",
+        "Aydin": "OTTOMAN CORE",
+        "Teke": "OTTOMAN CORE",
+        "Menteşe": "OTTOMAN CORE",
         "Kyzyl-Yar": "CRIMEA",
         "Azov": "CRIMEA",
         "Yedi Shkul": "CRIMEA",
@@ -22240,8 +22292,11 @@ const EU_DATA = {
         "Tblisi": "TRANSCAUCASIA",
         "Yerevan": "TRANSCAUCASIA",
         "Bangazi": "CYRENAICA",
-        "Bitlis": "KURDISTAN",
+        "Erzurum": "ARTUQID/DULKADIR",
         "Mush": "KURDISTAN",
+        "Urfa": "KURDISTAN",
+        "Bitlis": "KURDISTAN",
+        "Tabriz": "PERSIA",
         "Mosul": "IRAQ",
         "Kirkuk": "IRAQ",
         "Tikrit": "IRAQ",
@@ -22272,10 +22327,6 @@ const EU_DATA = {
         "Kulm": "WIELKOPOLSKA"
       },
       "uncertain": {
-        "Arkhangelsk": {
-          "area": "POMORYE",
-          "why": "?"
-        },
         "Polockas": {
           "area": "LITHUANIA",
           "why": "?"
@@ -22288,10 +22339,6 @@ const EU_DATA = {
           "area": "RED RUTHENIA",
           "why": "?"
         },
-        "Rzhhev": {
-          "area": "MOSCOW & RYAZAN",
-          "why": "?"
-        },
         "Kasimov": {
           "area": "MOSCOW & RYAZAN",
           "why": "?"
@@ -22300,12 +22347,8 @@ const EU_DATA = {
           "area": "MOSCOW & RYAZAN",
           "why": "?"
         },
-        "Szepes": {
-          "area": "HUNGARIAN PLAIN",
-          "why": "?"
-        },
-        "Urfa": {
-          "area": "KURDISTAN",
+        "Hüdavendigär": {
+          "area": "OTTOMAN CORE",
           "why": "?"
         }
       },
@@ -22329,6 +22372,16 @@ const EU_DATA = {
           "province": "Nürnberg",
           "a": "BAVARIA & SWABIA",
           "b": "SAXONY"
+        },
+        {
+          "province": "Urfa",
+          "a": "ARTUQID/DULKADIR",
+          "b": "KURDISTAN"
+        },
+        {
+          "province": "Mush",
+          "a": "ARTUQID/DULKADIR",
+          "b": "KURDISTAN"
         },
         {
           "province": "Bremen",
@@ -22514,6 +22567,7 @@ const EU_DATA = {
         }
       ],
       "faiths": {
+        "ALGIERS": "muslim",
         "ANDALUCIA": "diverse",
         "AQUITAINE": "catholic",
         "ARAGON": "catholic",
@@ -22523,24 +22577,41 @@ const EU_DATA = {
         "CAUCASUS": "muslim",
         "CIRCASSIA": "orthodox",
         "CRIMEA": "muslim",
+        "CYRENAICA": "muslim",
+        "EGYPT": "muslim",
         "ESTONIA & LIVONIA": "catholic",
         "FINLAND": "catholic",
+        "IRAQ": "muslim",
         "KARELIA": "orthodox",
+        "KURDISTAN": "muslim",
         "LANGUEDOC": "catholic",
         "LEON": "catholic",
         "LITHUANIA": "catholic",
+        "NAPLES": "catholic",
         "NAVARRA": "catholic",
+        "NORTHERN MOROCCO": "muslim",
         "NOVGOROD": "orthodox",
+        "OTTOMAN CORE": "muslim",
+        "PALESTINE": "muslim",
+        "PERM": "muslim",
         "POMORYE": "orthodox",
         "PORTUGAL": "catholic",
         "PRUSSIA": "catholic",
         "SARATOV": "muslim",
+        "SOUTHERN MOROCCO": "muslim",
+        "SYRIA": "muslim",
         "TRANSYLVANIA": "diverse",
         "TRØNDELAG": "catholic",
         "WHITE RUTHENIA": "orthodox",
         "WIELKOPOLSKA": "catholic"
       },
-      "faithsUncertain": []
+      "faithsUncertain": [
+        {
+          "area": "CENTRAL ITALY",
+          "faith": "catholic",
+          "line": "| CENTRAL ITALY | Ferrara (★? подчёркивание не верифицировано); Firenze (**✓** = столица ›Florence); Pisa; Siena (**✓** "
+        }
+      ]
     },
     events: {
       "version": 1,

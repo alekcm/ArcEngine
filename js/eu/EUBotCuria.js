@@ -79,8 +79,18 @@ const EUBotCuria = {
      * @returns {typeof EUBotCuria.crusadeAreas extends (...a:any) => infer R ? R : never}
      */
     adjacentCrusadeAreas(state, mat) {
-        const mine = [...new Set((mat.towns || [])
-            .map(t => String(t.area || t.name || '').toUpperCase()).filter(Boolean))];
+        // The Bot's own land, two ways. Its Towns print an Area; when the map
+        // graph is silent about that Area (the Western Europe test map carries nine
+        // Areas and no British one) the Town's NAME still resolves to an Area
+        // through the boards — East Anglia is a name the map prints, and its
+        // neighbours are what `state.adjacency` holds for it.
+        const mine = new Set();
+        for (const t of mat.towns || []) {
+            const byArea = String(t.area || '').toUpperCase();
+            if (byArea) mine.add(byArea);
+            const byName = t.name ? EUNpr.areaName(t.name) : null;
+            if (byName) mine.add(String(byName).toUpperCase());
+        }
         const near = new Set();
         for (const area of mine) {
             for (const next of ((state.adjacency && state.adjacency[area]) || [])) {

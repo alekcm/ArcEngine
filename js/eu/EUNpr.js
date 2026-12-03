@@ -88,6 +88,20 @@ const EUNpr = {
         return key ? table[key] : null;
     },
 
+    /**
+     * The Realm the map's Area split gives a Province to, if any Realm prints its
+     * Area. `null` when the Province's Area has nobody to split it among.
+     * @param {string} province
+     * @returns {string|null}
+     */
+    holderOf(province) {
+        const area = this.areaName(province);
+        if (!area) return null;
+        const holders = this.areaHolders(area);
+        const key = Object.keys(holders).find(k => String(k).toLowerCase() === String(province).toLowerCase());
+        return key ? holders[key] : null;
+    },
+
     /** Every Realm record of the transcription: playable (a setup card) or NPR. */
     realms() {
         return (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
@@ -394,6 +408,34 @@ const EUNpr = {
                     tax: sizes[String(own).toLowerCase()] === 'large' ? 2 : 1 });
                 seenOwn.add(String(own).toLowerCase());
             }
+        }
+        // The Realm's own setup card. A card lists the Towns that stand on the
+        // Realm's mat: they are its land, and the map prints them under its shield
+        // (Edirne, Ankara and Amasya are Ottoman Towns on the Ottoman card and in
+        // the printed Area). `provinces()` never used the card at all, so a Realm
+        // whose Towns lie in an Area the boards give no name — or in an Area that
+        // also prints three one-Tax neighbours — came out with less than it holds.
+        // A Town another Realm's card ALSO names (`claimedBy` keeps the first card)
+        // is not added here: one Town belongs to one Realm.
+        const mineCards = this.claimedBy();
+        for (const p of (realm.setup && realm.setup.provinces) || []) {
+            if (!p || !p.name) continue;
+            const key = String(p.name).toLowerCase();
+            // A printed choice ("Amsterdam and Zeeland, or Brugge and Gent") is not
+            // a Town list: none of its words is a Province the map prints.
+            const row = this.areaName(p.name);
+            if (!row) continue;
+            if (mineCards.get(key) !== id) continue;
+            if (seenOwn.has(key)) continue;
+            // A Town the Area's split already handed to another Realm stays there:
+            // the split is the map's reading, the card is the mat's, and a Town on
+            // both is the map's (Selanik is a Town of the Ottoman card AND the one
+            // Province of MACEDONIA & THRACE that Byzantium also prints).
+            const holder = this.holderOf(p.name);
+            if (holder && holder !== id) continue;
+            out.push({ name: p.name, area: row, size: p.large ? 'large' : 'small',
+                tax: p.large ? 2 : 1 });
+            seenOwn.add(key);
         }
         // The Realm's own land. A Vassal's Provinces are read in `allProvinces`
         // instead: they count for War and Peace (§13.2) but the map prints them

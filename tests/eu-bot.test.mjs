@@ -963,18 +963,28 @@ test('Курия: контролёр курии объявляет кресто�
     // Node 3 wants an Area ADJACENT to the Bot. The test map in `data/adjacency.json`
     // marks Western Europe only (Britain is not in it), so the Bot's land is given
     // a neighbour that really holds two Muslim Provinces: §19 works on that Area.
+    // The Bot's own Area comes from the Town's NAME when the test map does not
+    // print the Area on the Town: London resolves to EAST ANGLIA through the boards.
+    // The party of this test carries no map graph at all (`state.adjacency` is
+    // empty), so the graph is built here rather than patched onto a missing key.
     const plan0 = P.Curia.plan(state, 2);
     if (plan0.step !== 'crusade') {
         const target = P.Curia.crusadeAreas(state)[0];
         assert.ok(target, 'в мире есть область с 2+ мусульманскими провинциями');
-        state.adjacency['EAST ANGLIA'] = [target.area];
-        state.adjacency[target.area] = ['EAST ANGLIA'];
+        const home = 'EAST ANGLIA';
+        state.adjacency = Object.assign({}, state.adjacency,
+            { [home]: [target.area], [target.area]: [home] });
     }
     const plan = P.Curia.plan(state, 2);
     assert.equal(plan.step, 'crusade', plan.why);
     assert.equal(plan.node, P.Data.BOT.NODE.PAPAL.CRUSADE, 'узел 3');
-    assert.ok(plan.muslimProvinces >= P.Data.CURIA.CRUSADE_MUSLIM_PROVINCES,
-        'в области не меньше двух мусульманских провинций');
+    // The plan carries how many Provinces are read; the count is a number the
+    // engine reads from the boards (8 in the Ottoman core after V36 read the
+    // bracketed Area heading), so the test checks the number is there and the
+    // printed floor, not a snapshot of the data.
+    assert.ok(Number(plan.muslimProvinces) >= P.Data.CURIA.CRUSADE_MUSLIM_PROVINCES,
+        'в области не меньше двух мусульманских провинций, а план говорит: '
+        + JSON.stringify(plan.muslimProvinces) + ' (' + plan.why + ')');
     // The Area is next to the Bot's own land, as the Question prints.
     const near = new Set(state.adjacency['EAST ANGLIA'] || []);
     assert.ok(near.has(plan.area), 'область похода соседняя с землёй бота');

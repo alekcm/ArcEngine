@@ -1092,17 +1092,44 @@ function parseCharacter(cell) {
  * so. A name whose spelling is in doubt is also looked up among the alternatives
  * the cell prints in quotes.
  */
+/** Split a cell on ";" and "," that stand outside (…). */
+function splitOutsideBrackets(cell) {
+    const out = [];
+    let depth = 0;
+    let cur = '';
+    for (const ch of String(cell)) {
+        if (ch === '(') depth += 1;
+        if (ch === ')') depth = Math.max(0, depth - 1);
+        if ((ch === ';' || ch === ',') && depth === 0) { out.push(cur); cur = ''; continue; }
+        cur += ch;
+    }
+    out.push(cur);
+    return out;
+}
+
 function parseProvinceCell(cell) {
     const sure = [];
     const uncertain = [];
     // Provinces are separated by ";" on the Western boards and by "," on the
     // Eastern ones; no printed Province name contains either mark.
-    for (const raw of String(cell).split(/[;,]/)) {
-        let text = raw.replace(/\*\*/g, '').trim();
+    // Provinces are separated by ";" and by "," — but a "," inside a bracket is
+    // the reader's note on the Province ("**Kastamonu ✓** (красный щит, белая
+    // звезда+полумесяц?; [gold]?)”), not a separator. Splitting on every comma cut
+    // such a Province in two and threw both halves away.
+    for (const raw of splitOutsideBrackets(String(cell))) {
+        // "**Edirne ✓ [gold-картуш]**" — the bracket is the reader's note on the
+        // frame of the shield, not part of the printed name. Left in, "Edirne" and
+        // "Edirne  [gold-картуш]" became two Provinces of one Area.
+        let text = raw.replace(/\*\*/g, '').replace(/\s*\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
         if (!text || text.startsWith('—') || /^(тёмн|серебр|золот)/i.test(text)) continue;
         // In brackets: "the reader is not sure this Province is here".
         const bracketed = /^\(/.test(text);
-        text = text.replace(/\s*\(.*$/, '').trim();          // the note in brackets
+        // "Kastamonu ✓ (красный щит, …)" — the tick sits against the name and the
+        // name is followed by a SPACE before the bracket. Cut the badge of an
+        // underline first, or `^\s*\(` misses and the Province is read as a
+        // sentence of five words and thrown away.
+        text = text.replace(/[✓★]\s*/g, '').replace(/\s*\?\s*(?=\()/g, ' ').trim();
+        text = text.replace(/\s*\(.*$/, '').trim();           // the note in brackets
         text = text.replace(/\s+—.*$/, '').trim();             // a dash note
         // "Ottoman crescent)" — a bracket the reader could not close is a note of
         // the board (the Muslim crescent), not a Province. No printed name ends in
@@ -1111,6 +1138,11 @@ function parseProvinceCell(cell) {
         // A cell that names something other than a Province ("Trade Node-круг
         // «Saxony»") is a note of the board: a Province name never says so.
         if (/Trade Node|Sea Zone|икон|маркер|щит|watermark/i.test(text)) continue;
+        // "**RUM** label" is a note that the Area label is printed there, not a
+        // Province named "RUM label": the words after a name that say what kind of
+        // print it is belong to the reader.
+        text = text.replace(/\s+label$/i, '').trim();
+        if (/^(label|ярлык)$/i.test(text)) continue;
         // A "?" in the NAME is a doubt about the name ("Rzhhev?", "Olonets?"). A
         // "?" inside a note ("Venezia (**?подчёркнута** — флаг)") is a doubt about
         // an underline, not about the Province, and the note is already gone above.
@@ -1118,7 +1150,10 @@ function parseProvinceCell(cell) {
         text = text.replace(/[?✓★]/g, '').trim();
         if (!text || !/^[A-ZÀ-Þ]/.test(text)) continue;
         if (text.split(/\s+/).length > 3) continue;            // a sentence, not a name
-        (bracketed || unsure ? uncertain : sure).push(text);
+        // One Province is printed once: a cell that names it again (the gold frame
+        // repeats it) is the same Town, not a second one.
+        const list = bracketed || unsure ? uncertain : sure;
+        if (!list.includes(text) && !sure.includes(text)) list.push(text);
     }
     return { sure, uncertain };
 }
@@ -1264,8 +1299,12 @@ function parseFaiths(rows, areas) {
         //    is named after the stamp, in words, and is read from there.
         // A stamp the reader flagged ("флаг", "vs", "?") marks a doubt, and a doubt
         // is not a faith.
-        for (const mark of line.matchAll(/watermark\s*«([^»]+)»/gi)) {
-            const faith = FAITH[mark[1].trim().toLowerCase()];
+        // The stamp is printed both ways: «Catholic watermark» in quotes on E1a and
+        // bare on E4 ("Muslim watermark; gold-рамки = …"). Both are the same stamp;
+        // reading only the quoted form left the Ottoman core and the beyliks with
+        // no faith at all, which is what a Crusade reads.
+        for (const mark of line.matchAll(/(?:watermark\s*«([^»]+)»)|(?:(Catholic|Orthodox|Muslim|Diverse Faiths)\s+watermarks?)/gi)) {
+            const faith = FAITH[String(mark[1] || mark[2]).trim().toLowerCase()];
             if (!faith) continue;
             const note = line.slice(mark.index, mark.index + 160);
             const row = /^\|([^|]*)\|/.exec(line);
@@ -1275,7 +1314,12 @@ function parseFaiths(rows, areas) {
                 // (a cartouche, a coat of arms) and do not contradict the stamp —
                 // but a doubt printed after it does: E1e stamps «Diverse Faiths»
                 // over BOHEMIA and then calls it "расхождение … флаг E7".
-                const first = row[1].replace(/\s*\([^)]*\)\s*$/g, '').replace(/\[([A-Za-z]+)\]/g, '$1');
+                // The same reader's name as in the Area table: "(Ottoman core)" is
+                // the row's whole heading, and cutting the bracket left no name at
+                // all — the stamp was printed there and never read.
+                const whole = /^\s*\(([^)]+)\)\s*$/.exec(row[1]);
+                const first = whole ? whole[1].trim()
+                    : row[1].replace(/\s*\([^)]*\)\s*$/g, '').replace(/\[([A-Za-z]+)\]/g, '$1');
                 // "Bosnia/Hum (кромка)" names two places at the map's edge: a doubt.
                 const area = first.includes('/') ? null : resolve(first);
                 if (!area) continue;
@@ -1337,6 +1381,7 @@ function parseAreas() {
     const areas = new Map();
     const seen = new Map();          // province -> Area (first board wins)
     const conflicts = [];
+    const unnamed = [];              // a row with Provinces whose heading is a note
     for (const name of list) {
         const rel = dir + '/' + name;
         for (const line of read(rel).split('\n')) {
@@ -1347,15 +1392,65 @@ function parseAreas() {
             // "LOMBAR[DI]" — the transcription puts the letters it could not read
             // with certainty in brackets; the Area itself is LOMBARDI, so the
             // brackets are dropped and their letters kept, not invented.
-            const area = cells[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ')
-                .replace(/\[([A-Za-z]+)\]/g, '$1');
-            if (!/^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’\[\]-]{2,}$/.test(area) || isSeaArea(area)) continue;
+            const raw = cells[1].trim();
+            // A heading that is ONLY a bracket — "(Ottoman core)", "(beyliks)",
+            // "(Persia?)" — is the reader's own name for a stretch whose Area label
+            // the board does not print. Cutting a trailing bracket first would leave
+            // an empty name and take the whole row with it: eleven Ottoman Provinces,
+            // Trebizond, Karaman, Tabriz. Such a name is kept and marked as the
+            // reader's; the notes column says which printed labels cover it.
+            let reader = false;
+            let area = raw;
+            const only = /^\(([^)]+)\)$/.exec(raw);
+            // An Area NAME is compared in capitals across the whole engine
+            // (`areaHolders`, `EURules` creed counts, the bot's Area lookups), so a
+            // reader's name is stored the same way; `readerName` remembers it was
+            // not printed that way.
+            if (only) {
+                // `(island)` is a note on the row, not a name — the row names Malta
+                // under a Sicily card. `(beyliks)` is a note too — the cell prints
+                // TWO Area labels of its own ("RUM label", "NORTHERN ANATOLIA
+                // label"), so the four Provinces under it belong to those, not to
+                // a stand-in Area named after the note. A reader's own name is
+                // taken only when it is capitalised English ("Ottoman core",
+                // "Persia?"); a lower-case or Russian word stays `area = raw` so
+                // the row below falls through to `unnamed` instead of inventing an
+                // Area that was never named — the row is still kept in the report,
+                // not silently dropped.
+                const phrase = only[1].trim().replace(/\?$/, '');
+                if (/^[A-ZÀ-Þ]/.test(phrase) && !isSeaArea(phrase.toUpperCase())) {
+                    area = phrase.toUpperCase();
+                    reader = true;
+                }
+            }
+            else {
+                area = area.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ')
+                    .replace(/\[([A-Za-z]+)\]/g, '$1');
+            }
+            // A printed Area name is all capitals ("WALES & WESSEX"); a reader's own
+            // name is a written phrase ("Ottoman core"). Both are read, but a lower-
+            // case bracket ("(island)", "(beyliks)") is not a name at all — it is a
+            // note, and a row with Provinces under it goes to `unnamed` of the
+            // report instead of being invented into an Area.
+            const PRINTED = /^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’\[\]-]{2,}$/;
+            const READER = /^[A-ZÀ-Þ][A-Za-zÀ-ÿ &.,''’\/-]{2,}$/;
             const cell = parseProvinceCell(cells[2]);
+            if (!(reader ? READER : PRINTED).test(area) || isSeaArea(area)) {
+                // Table headers ("Area") and legend rows are not land: only a heading
+                // that reads like a place may ask the transcription for a name.
+                const legend = /^(Area|Зона|Узел|Обозначение|Провинция|Province)\b/i.test(raw)
+                    || /^(Provinces|Провинция)$/i.test(String(cells[2]).trim());
+                if (cell.sure.length && !legend) {
+                    unnamed.push({ board: name, name: raw, provinces: cell.sure.slice() });
+                }
+                continue;
+            }
             if (!cell.sure.length && !cell.uncertain.length) continue;
             // An index table repeats a name with a colour ("BOHEMIA | золотой");
             // parseProvinceCell already dropped those, so this is a real Area.
             if (!areas.has(area)) areas.set(area, { name: area, provinces: [], uncertain: [], boards: [], owners: [] });
             const entry = areas.get(area);
+            if (reader) entry.readerName = true;
             if (!entry.boards.includes(name)) entry.boards.push(name);
             for (const province of cell.sure) {
                 if (entry.uncertain.includes(province)) continue;   // now printed for sure
@@ -1467,8 +1562,11 @@ function parseAreas() {
     for (const area of areas.values()) {
         area.religion = faiths[area.name] || null;
     }
+    // Rows the boards print with Provinces but whose heading is a note rather than a
+    // name. They are kept in the report so they are VISIBLE: a land of eleven Towns
+    // that no Area holds is a debt of the transcription, not a silence.
     return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts, capitals,
-        faiths, faithsUncertain: faithsUnsure };
+        unnamed, faiths, faithsUncertain: faithsUnsure };
 }
 
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
@@ -1819,6 +1917,7 @@ export function build() {
         areas: areaBook.areas.length,
         areaProvinces: Object.keys(areaBook.province).length,
         areaConflicts: areaBook.conflicts.length,
+        areaUnnamed: areaBook.unnamed.map(u => u.name + ' (' + u.provinces.length + ')'),
         capitals: areaBook.capitals.length,
         faiths: Object.keys(areaBook.faiths).length,
         tradeCards: tradeCards.length,
