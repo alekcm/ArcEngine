@@ -96,6 +96,9 @@ test('торговля: могущество — купец, ключевые п
     const withShips = { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 3 };
     assert.equal(P.Trade.power(inland, withShips), 1, 'внутренний узел кораблей не считает');
     if (!P.Trade.SHIP_ZONES.sevilla) assert.equal(P.Trade.power(coastal, withShips), 1, 'зоны узла нет в данных — корабль не засчитан');
+    // The panel and the command agree on the same fact: §12.3 is off until the
+    // node-to-Sea-Zone pairing is transcribed, and the view says so out loud.
+    assert.equal(P.Data.TRADE.SHIP_MOVE, false, '§12.3 выключена одним флагом');
 });
 
 test('торговля: строки дохода — по полосам могущества, расширенный столбец по Expanded', () => {

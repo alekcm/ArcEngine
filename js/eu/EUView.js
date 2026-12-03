@@ -244,6 +244,9 @@ const EUView = {
                 power: EURulesData.TRADE.ACTION_POWER, draw: EURulesData.TRADE.DRAW,
                 decline: EURulesData.TRADE.DECLINE_DUCATS, merchants: EURulesData.TRADE.MERCHANTS,
             },
+            // §12.3 is not modelled yet: the panel says so instead of letting a
+            // player look for a Ship button that does not exist.
+            ships: { move: EURulesData.TRADE.SHIP_MOVE },
             goods: [...new Set(cards.map(c => c.good))].sort(),
         };
     },

@@ -685,6 +685,11 @@ const EUApp = {
                 <h2>Торговля</h2>
                 <span class="eu-hint">Действие торговли: ${t.numbers.power} дипломатия, ${t.numbers.draw} карты.
                     Отказ — ${t.numbers.decline} дуката. Колода: ${t.deck.draw} / сброс: ${t.deck.discard}.</span>
+                ${t.ships && !t.ships.move
+                    ? '<span class="eu-hint">Корабль в торговлю (правила 12.3) пока не ходит: ' +
+                        'в переносе поля нет пар «узел — морская зона», поэтому торговое могущество ' +
+                        'считается без лёгких кораблей.</span>'
+                    : ''}
             </header>
             <section class="eu-trade-merch">
                 <h3>Купцы · ${mine.length}</h3>

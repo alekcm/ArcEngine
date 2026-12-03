@@ -254,6 +254,14 @@ const EURulesData = {
         // §12.5: how many players may collect from one node in one Action — one
         // per printed Income row (three rows on every card of the deck).
         INCOME_ROWS: 3,
+        // §05 step 3 / §12.3: a Light Ship moved by a Trade Action must enter a Sea
+        // Zone adjacent to the chosen node, and each such Ship adds 1 Trade Power.
+        // The board prints which Zone adjoins which node; the transcription does not
+        // carry that pairing yet, so the ACTION does not move a Ship (the command
+        // has no `ship` field) and the power is not counted. When the pairing is
+        // transcribed, this flag becomes true and EUTrade.SHIP_ZONES is filled from
+        // the data instead of being empty — one switch, not a rewrite.
+        SHIP_MOVE: false,
     },
 
     /**
