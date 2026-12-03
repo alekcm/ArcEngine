@@ -50,6 +50,14 @@ const EUApp = {
 
         EUNet.on('view', v => this.onView(v));
         EUNet.on('rejected', r => this.toast_(r.message || 'отклонено', 'bad'));
+        // The server's own confirmation of a load: the table says so out loud,
+        // because a save that quietly did nothing looks exactly like one that worked.
+        EUNet.on('ack', a => {
+            if (!a || a.cmd !== 'load') return;
+            this.toast_('Сохранение разложено на столе', 'good');
+            const line = this.all(document, '.eu-restored')[0];
+            if (line) line.textContent = 'Стол восстановлен из сохранения';
+        });
         EUNet.on('closed', () => { if (this.open) this.render(); });
         EUNet.on('open', () => { /* the view that follows is what matters */ });
 
@@ -257,8 +265,59 @@ const EUApp = {
             wrap.appendChild(this.phaseBar(v));
             if (v.action) wrap.appendChild(this.turnPanel(v));
         }
+        wrap.appendChild(this.saveBar(v));
+        const restored = document.createElement('p');
+        restored.className = 'eu-restored';
+        restored.setAttribute('role', 'status');
+        wrap.appendChild(restored);
         wrap.appendChild(this.journal(v));
         this.body.appendChild(wrap);
+    },
+
+    /**
+     * §4 (and the table's own habit): the game as a file. "Сохранить» downloads the
+     * state the server holds; "Загрузить» reads one back into the lobby. Nothing is
+     * kept in the browser, so a save is always the server's own state.
+     */
+    saveBar(v) {
+        const box = document.createElement('div');
+        box.className = 'eu-savebar';
+        const url = typeof EUNet !== 'undefined' && EUNet.saveUrl ? EUNet.saveUrl() : null;
+        box.innerHTML = '<span class="eu-hint">Партия как файл: сохранение — состояние стола, '
+            + 'загрузка — только в лобби</span>';
+        const save = document.createElement('a');
+        save.className = 'eu-btn';
+        save.textContent = 'Сохранить';
+        if (url) save.setAttribute('href', url);
+        else save.setAttribute('aria-disabled', 'true');
+        save.setAttribute('download', '');
+        box.appendChild(save);
+        const load = document.createElement('button');
+        load.type = 'button';
+        load.className = 'eu-btn eu-load';
+        load.textContent = 'Загрузить';
+        load.disabled = !(v.phase === 'lobby' || v.phase === 'over');
+        box.appendChild(load);
+        // A file picker, not a text box: the browser reads the file and hands the
+        // server its text, and the server's own reader says what is wrong with it.
+        const file = document.createElement('input');
+        file.type = 'file';
+        file.accept = 'application/json,.json';
+        file.className = 'eu-load-file';
+        file.style.display = 'none';
+        file.addEventListener('change', () => {
+            const picked = file.files && file.files[0];
+            if (!picked) return;
+            const reader = new FileReader();
+            reader.onload = () => {
+                if (typeof EUNet !== 'undefined' && EUNet.load) EUNet.load(String(reader.result || ''));
+            };
+            reader.readAsText(picked);
+            file.value = '';
+        });
+        load.addEventListener('click', () => file.click());
+        box.appendChild(file);
+        return box;
     },
 
     /** The clock of the Round: where we are and what the host may do next. */

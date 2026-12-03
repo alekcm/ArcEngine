@@ -21,7 +21,7 @@ const EUNet = {
     n: 0,                  // counter of the last sent command
     retries: 0,
     queue: [],             // commands sent while the socket was opening
-    handlers: { view: [], rejected: [], open: [], closed: [] },
+    handlers: { view: [], rejected: [], open: [], closed: [], ack: [] },
 
     /** Address of the game server. Same origin by default: the server serves the page. */
     url() {
@@ -98,6 +98,23 @@ const EUNet = {
     leave() { this.raw({ t: 'leave' }); this.code = null; this.seat = null; this.token = null; return this; },
 
     /**
+     * §4: the table as a file. The server hands the state over at `/eu/save`, so a
+     * browser downloads it with its own download (no socket, no parsing here).
+     * @returns {string|null} the address, or null when there is no party yet
+     */
+    saveUrl() {
+        if (!this.code) return null;
+        return '/eu/save?code=' + encodeURIComponent(this.code);
+    },
+
+    /**
+     * §4: put a save back into the lobby. The text of the file is read by the
+     * server's own reader, so a broken file is refused with its reason.
+     * @param {string} text
+     */
+    load(text) { this.raw({ t: 'load', save: String(text || '') }); return this; },
+
+    /**
      * Send a game command. The server answers `rejected` for a refusal or acks a
      * fresh view — the panel never changes anything locally.
      */
@@ -119,6 +136,10 @@ const EUNet = {
             this.emit('view', msg.view);
         } else if (msg.t === 'rejected') {
             this.emit('rejected', { cmd: msg.cmd, message: msg.message, n: msg.n });
+        } else if (msg.t === 'ack') {
+            // The server's own confirmation of a command, with the counter the
+            // client sent, so a panel can say "loaded" without guessing.
+            this.emit('ack', { cmd: msg.cmd, n: msg.n, changed: !!msg.changed });
         } else if (msg.t === 'rooms') {
             this.emit('view', { rooms: msg.rooms });
         } else if (msg.t === 'error') {

@@ -176,6 +176,26 @@ function handle(clientId, socket, intent) {
         applyIntent(clientId, link.room, intent.cmd, intent.n);
         return;
     }
+    if (t === 'load') {
+        // §4: put a save back on the table. Only the lobby can be replaced — a game
+        // in progress is not overwritten behind the players' backs.
+        const link = seatOf(clientId);
+        if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
+        const read = State.fromSave(typeof intent.save === 'string' ? intent.save : '');
+        if (!read.ok) { send(socket, { t: 'rejected', cmd: 'load', message: read.why }); return; }
+        const room = link.room;
+        if (room.state.phase !== 'lobby' && room.state.phase !== 'over') {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'партия уже идёт: сохранение кладут в лобби' });
+            return;
+        }
+        room.state = read.state;
+        room.history.length = 0;
+        // The seats of the save are not the seats of this room: each player takes
+        // back the seat they already hold, and the rest stays empty for the table.
+        broadcast(room);
+        send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: room.state.seq, changed: true });
+        return;
+    }
     if (t === 'leave') { leave(clientId); return; }
     if (t === 'ping') { send(socket, { t: 'pong', now: Date.now() }); return; }
 }
@@ -325,6 +345,25 @@ const STARTED = Date.now();
 const server = http.createServer(async (req, res) => {
     let pathname;
     try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end('bad url'); return; }
+    // §4: a save is the state itself, so the server can hand it over as a file.
+    // `/eu/save?code=ABCD` answers with the room's own save, named by its code and
+    // the Round it was written in; a room that is not there is a 404, not an empty
+    // file, so a browser never downloads a save of nothing.
+    if (pathname === '/eu/save') {
+        let code = '';
+        try { code = (new URL(req.url, 'http://x').searchParams.get('code') || '').toUpperCase(); } catch { /* bad query */ }
+        const room = rooms.get(code);
+        if (!room) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('нет партии с кодом ' + code); return; }
+        const body = State.toSave(room.state, Date.now());
+        const name = 'eu4-' + code + '-a' + room.state.turn.age + 'r' + room.state.turn.round + '.json';
+        res.writeHead(200, {
+            'content-type': 'application/json; charset=utf-8',
+            'content-disposition': 'attachment; filename="' + name + '"',
+            'cache-control': 'no-store',
+        });
+        res.end(body);
+        return;
+    }
     if (pathname === '/eu/status') {
         res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         res.end(JSON.stringify({

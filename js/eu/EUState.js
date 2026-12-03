@@ -227,6 +227,53 @@ const EUState = {
         return Object.keys(state).filter(k => !(k in EUState.SHAPE));
     },
 
+    /**
+     * A save file, as one string: the state, its version and when it was written.
+     * The state is already plain JSON (see the note at the top of this file), so a
+     * save is the state itself, wrapped in the envelope a reader can recognise.
+     * @param {any} state
+     * @param {number} [now] milliseconds since the epoch, passed in by the caller
+     * @returns {string}
+     */
+    toSave(state, now) {
+        return JSON.stringify({
+            app: 'eu4-arcengine',
+            v: EUState.VERSION,
+            savedAt: Number(now) || 0,
+            // The seed is part of the state and the save is the table's own file:
+            // a save that cannot reproduce the dice is not a save.
+            hash: EUState.hash(state),
+            state,
+        });
+    },
+
+    /**
+     * Read a save back. A file that is not one of ours, or one written by another
+     * version, is refused with the reason — never half-loaded.
+     * @param {string} text
+     * @returns {{ok:true, state:any, savedAt:number}|{ok:false, why:string}}
+     */
+    fromSave(text) {
+        let book = null;
+        try { book = JSON.parse(String(text)); } catch { return { ok: false, why: 'это не файл сохранения: не разбирается как JSON' }; }
+        if (!book || book.app !== 'eu4-arcengine') return { ok: false, why: 'это не сохранение EU4' };
+        if (book.v !== EUState.VERSION) {
+            return { ok: false, why: `сохранение версии ${book.v}, а сборка читает ${EUState.VERSION}` };
+        }
+        const state = book.state;
+        if (!state || typeof state !== 'object' || !Array.isArray(state.seats) || !state.turn) {
+            return { ok: false, why: 'в сохранении нет стола: повреждён файл' };
+        }
+        const unknown = EUState.undeclared(state);
+        if (unknown.length) {
+            return { ok: false, why: 'сохранение знает поля, которых эта сборка не знает: ' + unknown.join(', ') };
+        }
+        if (book.hash && EUState.hash(state) !== book.hash) {
+            return { ok: false, why: 'содержимое сохранения не совпадает с его отпечатком: файл испорчен' };
+        }
+        return { ok: true, state, savedAt: Number(book.savedAt) || 0 };
+    },
+
     /** The seat of a player, or null. */
     seatOf(state, seat) {
         return state.seats.find(s => s.seat === seat) || null;
