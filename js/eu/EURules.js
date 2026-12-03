@@ -811,10 +811,11 @@ function nprInvasion(state, id, atWar) {
     const mine = EUNpr.provinces(state, id);
     const count = area => mine.filter(p => String(p.area).toUpperCase() === String(area).toUpperCase()).length;
     const capital = String(realm.capitalArea || '').toUpperCase();
-    const byLand = targets.filter(a => (state.adjacency[capital] || []).includes(a));
-    const chosen = (targets.includes(capital) ? capital : null)
+    const isCapital = targets.includes(capital);
+    const chosen = (isCapital ? capital : null)
         || targets.slice().sort((a, b) => (count(b) - count(a)) || a.localeCompare(b))[0];
-    void byLand;
+    const why = isCapital ? 'вторжение идёт в столичную область'
+        : 'вторжение идёт в область с наибольшим числом его провинций';
     // Step 2: Unrest on 2 Towns of the players at War with it, alphabetically.
     const towns = EUSiege.provinces(state)
         .filter(p => p.area === chosen && warBetween(state, p.owner, id) && !p.occupiedBy)
@@ -837,8 +838,7 @@ function nprInvasion(state, id, atWar) {
     const holder = invaded ? matOf(state, invaded.owner)
         : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
     if (holder) applyRebelUnits(holder, chosen, units);
-    return { ok: true, npr: id, area: chosen, units, unrest,
-        why: 'вторжение идёт в столичную область' };
+    return { ok: true, npr: id, area: chosen, units, unrest, why };
 }
 
 // ---------------------------------------------------------------------------

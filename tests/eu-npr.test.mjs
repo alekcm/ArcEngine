@@ -213,3 +213,14 @@ test('NPR: вид показывает удар по обороне и её ос
     assert.ok(battle, 'бой с NPR виден');
     assert.ok(battle.nprUnits >= 0);
 });
+
+test('NPR: причина вторжения называет ту ветку приоритета, что сработала', () => {
+    const P = page();
+    const state = party(P);
+    R(P).apply(state, { t: 'warOnNpr', realm: 'novgorod', casus: true }, { seat: 0 });
+    state.turn.phase = 'peace';
+    const one = log(R(P).apply(state, { t: 'nprInvade' }, { seat: 0 })).invasions[0];
+    const capital = String((P.Npr.realmById('novgorod') || {}).capitalArea || '').toUpperCase();
+    const isCapital = capital === one.area;
+    assert.equal(/столичную/.test(one.why), isCapital, one.why);
+});
