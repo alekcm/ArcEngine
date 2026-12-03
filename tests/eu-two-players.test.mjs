@@ -147,6 +147,18 @@ test('§21: выбывшая держава оставляет города бе
     assert.equal(state.retired[0].towns.length, townsBefore.length);
 });
 
+test('§20.2: вариант не гаснет, когда один из двоих выбывает', () => {
+    const P = page();
+    const state = party(P);
+    assert.equal(P.R.twoPlayerVariant(state), true);
+    state.turn.phase = 'cleanup';
+    P.R.apply(state, { t: 'retire', realm: 'france' }, { seat: 0 });
+    // One Realm is left, but the table still plays the variant it started.
+    assert.equal(state.seats.filter(s => s.realm).length, 1);
+    assert.equal(P.R.twoPlayerVariant(state), true);
+    assert.equal(P.R.actionInfo(state).twoPlayers.events, 2);
+});
+
 test('§21: выбывание — только в конце раунда', () => {
     const P = page();
     const state = party(P);

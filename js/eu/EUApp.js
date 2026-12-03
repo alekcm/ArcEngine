@@ -1307,6 +1307,13 @@ const EUApp = {
                         ${['adm', 'dip', 'mil'].map(t => `<li>${EUApp.ico(t === 'adm' ? 'admin-power' : t === 'dip' ? 'dip-power' : 'mil-power', 18)}
                             <span>${mat.monarch[t]}</span><em>+${power[t]}${power.bonus ? ' (+' + power.bonus + ')' : ''}</em></li>`).join('')}
                     </ul>
+                    ${v.twoPlayers.on ? `<p class="eu-mat-small eu-two-players">Партия вдвоём без ботов (§20.2): событий
+                        за фазу действий — ${v.twoPlayers.events}, первый пас платит ${v.twoPlayers.firstPass} дуката,
+                        оставшемуся — два хода до паса</p>` : ''}
+                    ${v.retired.length ? `<p class="eu-mat-small eu-retired">Выбыли (§21): ${v.retired
+                        .map(r => esc(r.name) + ' с раунда ' + esc(r.round) + ' — ' + r.towns
+                            + ' город(ов) и ' + r.vassals + ' вассал(ов) на карте без игрока')
+                        .join('; ')}</p>` : ''}
                     <h3>Империя и курия</h3>
                     <p class="eu-mat-small">${v.empire.emperor
                         ? 'император: ' + esc(v.empire.emperor.realm) + ' · власть +' + v.empire.emperor.authority
@@ -1315,12 +1322,6 @@ const EUApp = {
                         ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
                     ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
-                    ${v.twoPlayers.on ? `<p class="eu-mat-small eu-mat-two-players">Партия вдвоём без ботов: событий
-                        за фазу действий — ${v.twoPlayers.events}, первый пас платит
-                        ${v.twoPlayers.firstPass} дуката, оставшемуся — два хода до паса</p>` : ''}
-                    ${v.retired.length ? `<p class="eu-mat-small eu-mat-retired">Выбыли: ${v.retired
-                        .map(r => esc(r.name) + ' (' + esc(r.round) + '): ' + r.towns + ' город(ов) на карте без игрока')
-                        .join('; ')}</p>` : ''}
                     <h3>Курия</h3>
                     <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
                     ${v.curia.opening && !v.curia.track.some(x => x.realm)

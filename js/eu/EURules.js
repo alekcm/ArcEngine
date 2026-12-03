@@ -2604,6 +2604,12 @@ EURules.resolveUnpicked = function resolveUnpicked(state, seat) {
  */
 EURules.twoPlayerVariant = twoPlayerVariant;
 function twoPlayerVariant(state) {
+    // Once the party has begun the variant is a fact of the table, written at
+    // `start`: a Realm that later leaves must not switch the rules back to the
+    // standard game behind the remaining player's back.
+    if (state.phase === 'play' || state.phase === 'over') {
+        if (state.twoPlayers) return true;
+    }
     const named = !!state.twoPlayers || !!(state.opts && state.opts.twoPlayers);
     return named && state.seats.filter(s => s.realm).length === 2;
 }
