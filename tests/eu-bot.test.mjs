@@ -1103,3 +1103,90 @@ test('Курия: отлучение снимает престиж и карди
     assert.equal(state.excommunicated, 'france');
     assert.ok(state.curia.track.filter(x => x === 'france').length < before, 'кардинал снят');
 });
+
+// --- DEBT-BOT-1: "(Prefer Opponent)" on the Military chart (p. 10, nodes 1-4) --
+
+/** A started party of four, England the bot, with the booklet's own adjacency. */
+function militaryParty(P, seed) {
+    const state = P.State.create({ seed, scenario: 'S1-01' });
+    for (let i = 0; i < 4; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england'], [3, 'austria']]) {
+        assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
+        assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
+    }
+    assert.equal(P.R.apply(state, { t: 'botSeat', seat: 2, level: 'Normal' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.mats[2].botChart = 'military';
+    return state;
+}
+
+test('Боты: "Prefer Opponent" — узел 1 отдаёт равную силу сидящему Реалму, а не NPR', () => {
+    const P = page();
+    const state = militaryParty(P, 1);
+    // Two Wars at the same strength: Castile (a seat, army = 2 strength) and
+    // Scotland (an NPR the booklet also prints at strength 2, §13.4). The
+    // printed node reads "greatest strength... (Prefer Opponent)": a tie goes
+    // to the seated Realm, human or Bot, never to an NPR.
+    assert.equal(P.Bot.isOpponent(state, 'castile'), true, 'Кастилия — место за столом');
+    assert.equal(P.Bot.isOpponent(state, 'scotland'), false, 'Шотландия — NPR, не Opponent');
+    assert.equal(P.Npr.strength(state, 'scotland'), 4, 'Шотландия печатается силой 4');
+    const castileSeat = Object.values(state.mats).find(m => m && m.id === 'castile');
+    castileSeat.armies = [{ where: 'MADRID', units: [{ type: 'infantry', count: 4 }] }];
+    castileSeat.manpowerAvailable = 0;
+    state.wars = [
+        { id: 'w1', attacker: 'england', defender: 'castile', since: { age: 1, round: 1 } },
+        { id: 'w2', attacker: 'england', defender: 'scotland', since: { age: 1, round: 1 } },
+    ];
+    assert.equal(P.Bot.warTarget(state, state.mats[2], state.wars), 'castile',
+        'при равной силе цель — сидящий Реалм, не NPR');
+});
+
+test('Боты: "Prefer Opponent" — узел 2 видит оба Реалма Area, которую делят между собой', () => {
+    const P = page();
+    const state = militaryParty(P, 1);
+    // ANDALUCIA is split in `data/areas.json` between Castile (a seat, most of
+    // the Area's Towns) and Granada (an NPR holding Granada & Gibraltar) — the
+    // single-owner `areaOwner` the old code read names only Granada, but the
+    // printed node 2 offers "Realm for which this Claim is valid", i.e. either.
+    assert.equal(P.Npr.areaOwner('ANDALUCIA'), 'granada',
+        'единоличный владелец по налогу — Гранада, но это не единственный Реалм области');
+    const realms = P.Bot.realmsOfArea(state, 'ANDALUCIA').sort();
+    assert.equal(realms.join(','), ['castile', 'granada'].sort().join(','));
+    // "Prefer Opponent" picks the seated Realm over the NPR.
+    assert.equal(P.Bot.preferOpponent(state, realms), 'castile');
+    // Castile weak enough to fight: node 2 declares War on it, not Granada.
+    const castileSeat = Object.values(state.mats).find(m => m && m.id === 'castile');
+    castileSeat.armies = [];
+    castileSeat.manpowerAvailable = 0;
+    assert.equal(P.R.apply(state, { t: 'botClaim', area: 'ANDALUCIA' }, { seat: 2 }).ok, true);
+    const plan = P.Bot.militaryPlan(state, 2);
+    assert.equal(plan.step, 'declareWar', plan.why);
+    assert.equal(plan.realm, 'castile', 'щит достаётся Кастилии, а не Гранаде');
+});
+
+test('Боты: "Prefer Opponent" — узел 2 среди двух NPR одной Area берёт более сильный', () => {
+    const P = page();
+    const state = militaryParty(P, 1);
+    // OTTOMAN CORE is split between two NPRs alone (no seat owns a Town
+    // there): `areaOwner` (single highest-tax owner) returns null for it, so
+    // the old single-owner lookup found no Realm to fight at all. Both NPRs
+    // are valid targets, and "then highest NPR Strength" prefers the Ottomans
+    // (printed strength 15) over Byzantium (printed strength 3).
+    assert.equal(P.Npr.areaOwner('OTTOMAN CORE'), null, 'нет единоличного владельца по налогу');
+    const realms = P.Bot.realmsOfArea(state, 'OTTOMAN CORE').sort();
+    assert.equal(realms.join(','), ['byzantium', 'ottomans'].sort().join(','));
+    assert.equal(P.Bot.preferOpponent(state, realms), 'ottomans', 'выше печатная сила NPR');
+    // node 8 ("target's strength >= 2x Bot's") reads the same preferred Realm:
+    // the deny names the Ottomans' own strength, not Byzantium's.
+    assert.equal(P.R.apply(state, { t: 'botClaim', area: 'OTTOMAN CORE' }, { seat: 2 }).ok, true);
+    const die = P.Bot.claimDie(state, state.mats[2], state.mats[2].claims);
+    assert.equal(die.hit, true, 'щит 1 совпадает с первым броском при этом посеве');
+    const war = P.Bot.marchToWar(state, state.mats[2], P.Bot.preferOpponent(state, realms),
+        { area: 'OTTOMAN CORE', die: die.die, why: 'т' });
+    assert.equal(war.step, 'end');
+    assert.match(war.why, /15/, 'отказ посчитан по силе Османов, не Византии');
+});

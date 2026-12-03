@@ -377,6 +377,20 @@ EUBot.canCallCrusade = function canCallCrusade(state, mat, area) {
 };
 
 /**
+ * Node 1 of p. 10: "At War? Yes → Select Enemy Realm with greatest strength.
+ * (Prefer Opponent)" — the Realm with the most Land Units/Manpower (a seated
+ * Realm) or NPR Strength (§13.4) wins; a tie goes to a seated Realm (human or
+ * Bot) over an NPR, per p. 3's "Opponent selection".
+ * @returns {string|null}
+ */
+EUBot.warTarget = function warTarget(state, mat, wars) {
+    const list = wars || atWarWith(state, mat);
+    return list.map(w => enemyOf(w, mat.id))
+        .sort((a, b) => (enemyStrength(state, b) - enemyStrength(state, a))
+            || ((isOpponent(state, b) ? 1 : 0) - (isOpponent(state, a) ? 1 : 0)))[0] || null;
+};
+
+/**
  * The Military Action (p. 10) of a bot, one Question at a time, the way the
  * booklet prints it. The Answer is a step of `EUBot.move`; the chart is read
  * here and moves nothing itself — every number it moves is moved by a command.
@@ -393,9 +407,10 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     const army = landArmy(mat);
     const myAreas = ownAreas(mat);
 
-    // 1. "MILITARY → At War? Yes → Select Enemy Realm with greatest strength."
-    const target = wars.map(w => enemyOf(w, mat.id))
-        .sort((a, b) => enemyStrength(state, b) - enemyStrength(state, a))[0] || null;
+    // 1. "MILITARY → At War? Yes → Select Enemy Realm with greatest strength.
+    //    (Prefer Opponent)" — greatest strength decides first, and a tie goes
+    //    to a seated Realm (human or Bot) over an NPR.
+    const target = EUBot.warTarget(state, mat, wars);
 
     if (!target) {
         const claims = (mat.claims || []).map(a => String(a).toUpperCase());
@@ -406,8 +421,10 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
             const die = EUBot.claimDie(state, mat, claims);
             if (die.hit) {
                 // "Select Realm for which this [Claim] is valid (Prefer Opponent,
-                // then highest NPR Strength)" — the Realm the Area prints.
-                const realm = realmOfArea(state, die.claim);
+                // then highest NPR Strength)" — every Realm with a stake in the
+                // Area the Claim sits on, not just the one `realmOfArea` names (an
+                // Area two NPRs split offers either as a valid target).
+                const realm = preferOpponent(state, realmsOfArea(state, die.claim));
                 const war = realm ? EUBot.marchToWar(state, mat, realm, { area: die.claim, die: die.die,
                     why: 'щит ' + die.claim + ' совпал с броском ' + die.die
                         + ' — повод для войны: ' + realm }) : null;
@@ -420,10 +437,13 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         //    expansion, which this build does not carry: the node is answered No
         //    by that reason, never silently (EURules.NOT_PRINTED says the same).
         // 4. "Bot has [Royal Marriage] with [Disputed Succession] side up, in Area
-        //    adjacent to Bot? Yes -> ... -> 7." A Disputed Succession IS in this
-        //    build, as `marriages[].disputed`.
+        //    adjacent to Bot? Yes -> Select Realm for which this [Claim]/
+        //    [Disputed Succession] is valid (Prefer Opponent) -> 7." A Disputed
+        //    Succession IS in this build, as `marriages[].disputed`; several at
+        //    once favour a seated Realm over an NPR, same as nodes 1-3.
         const disputed = (mat.marriages || []).filter(m => m && m.disputed)
-            .map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean);
+            .map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean)
+            .sort((a, b) => (isOpponent(state, b) ? 1 : 0) - (isOpponent(state, a) ? 1 : 0));
         if (disputed.length) {
             const area = claimedAreaOf(state, mat, disputed[0]);
             if (area) {
@@ -742,13 +762,57 @@ function capitalAreaOf(state, realmId) {
     return (EUNpr.areaNames(state, realmId) || [])[0] || null;
 }
 
-/** Who holds an Area: a seat at the table, else the NPR the boards print. */
-function realmOfArea(state, area) {
-    const seat = Object.entries(state.mats || {}).find(([, m]) => m
-        && ownAreas(m).includes(String(area).toUpperCase()));
-    if (seat) return seat[1].id;
-    return EUNpr.areaOwner(String(area).toUpperCase()) || null;
+/**
+ * p. 3 "Opponent selection" reads p. 2's own definition: "Opponent: This term
+ * refers to the other players in the game: humans and bots." A seat at the
+ * table is a player, whether a human or a Bot runs it; an NPR never sits down.
+ */
+function isOpponent(state, realmId) {
+    return Object.values(state.mats || {}).some(m => m && m.id === realmId);
 }
+
+/**
+ * Every Realm "for which [a Claim] is valid" on an Area — p. 10 nodes 2-4 ask
+ * for one of these: an Area the boards split between two NPRs (Macedonia &
+ * Thrace: Ottomans and Byzantium) offers either as a target, and a seated
+ * Realm with Towns there is one too.
+ * @returns {string[]}
+ */
+function realmsOfArea(state, area) {
+    const up = String(area).toUpperCase();
+    const out = new Set();
+    for (const m of Object.values(state.mats || {})) {
+        if (m && ownAreas(m).includes(up)) out.add(m.id);
+    }
+    for (const npr of EUNpr.realms()) {
+        if (!EUNpr.isNpr(state, npr.id)) continue;
+        if (EUNpr.allProvinces(state, npr.id).some(p => String(p.area || '').toUpperCase() === up)) {
+            out.add(npr.id);
+        }
+    }
+    return [...out];
+}
+
+/**
+ * "(Prefer Opponent[, then highest NPR Strength])" — printed at p. 10 nodes 1-4
+ * every time a choice is made among Realms. A seated Realm (human or Bot) always
+ * outranks an NPR; among several seated Realms — or with none — p. 3's own
+ * fallback for "no other criteria" (alphabetical) decides, except the explicit
+ * NPR branch nodes 2-4 print ("then highest NPR Strength").
+ * @returns {string|null}
+ */
+function preferOpponent(state, ids) {
+    const list = [...new Set((ids || []).filter(Boolean))];
+    if (!list.length) return null;
+    const opponents = list.filter(id => isOpponent(state, id)).sort();
+    if (opponents.length) return opponents[0];
+    return list.slice().sort((a, b) => enemyStrength(state, b) - enemyStrength(state, a)
+        || a.localeCompare(b))[0];
+}
+
+EUBot.isOpponent = isOpponent;
+EUBot.realmsOfArea = realmsOfArea;
+EUBot.preferOpponent = preferOpponent;
 
 /** The nearest Area of another Realm that touches one of the bot's own. */
 

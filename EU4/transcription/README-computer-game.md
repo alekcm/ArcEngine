@@ -176,6 +176,46 @@ Expansion — зелёный, фиолетовый; Character Mortality — кв
   направо, Roma и контролёр с пометкой «без спора»; если сценарий назван, есть кнопка
   «Разложить курию сценария» (иначе честно сказано, что стартовая курия не напечатана).
 
+## V39 — Prefer Opponent (стр. 10, узлы 1, 2, 4); Bot Power сверен (сделано)
+
+**Почему этот ломоть.** `DEBT-BOT-1` стоял с V35: узлы 1, 2, 3, 4 военной схемы печатают
+«(Prefer Opponent, then highest NPR Strength)», а код решал единолично — `realmOfArea`
+отдавал либо сидящую державу (по `ownAreas`), либо единоличного владельца области по налогу
+(`EUNpr.areaOwner`), никогда не предлагая выбор, если область делят две стороны. `DEBT-BOT-3`
+стоял с V35 тоже: подозрение, что часть команд бота тратит `Bot Power`, когда буклет для этого
+места печатает `Monarch Power` игрока.
+
+- **`isOpponent(state, realmId)`** — p. 2 определяет Opponent как «other players… humans and
+  bots»: сидит за столом (есть в `state.mats`) — Opponent, NPR никогда не сидит.
+- **`realmsOfArea(state, area)`** заменяет единоличный `realmOfArea`: собирает ВСЕ державы с
+  интересом в Area — сидящие через `ownAreas`, NPR через `EUNpr.allProvinces` — а не только
+  владельца по налогу. Разница видна на разделённых Area: Andalucía (Castile — большинство
+  таунов, Granada NPR — Granada и Gibraltar) печатным `areaOwner` отдаётся целиком Granada,
+  хотя Castile там тоже законная цель; Ottoman Core (Ottomans/Byzantium, обе NPR) вовсе не
+  имеет единоличного владельца — `areaOwner` раньше возвращал `null`, то есть узел 2 не находил
+  цели вовсе.
+- **`preferOpponent(state, ids)`** — сидящая держава побеждает NPR (p. 3 «Prefer Opponent»);
+  среди нескольких NPR решает печатная сила (`EUNpr.strength`, «then highest NPR Strength»).
+- **Узел 1** (`EUBot.warTarget`, вынесен отдельной функцией для тестов): равная сила между
+  Realm-ом и NPR теперь решается в пользу сидящего, как раньше решал только порядок по силе.
+- **Узел 2** (щит совпал с броском): `realmOfArea(state, die.claim)` →
+  `preferOpponent(state, realmsOfArea(state, die.claim))`.
+- **Узел 4** (Disputed Succession): несколько спорных браков сортируются тем же правилом —
+  сидящая сторона бракоразводного спора идёт первой.
+- Три новых теста гоняют обе печатные разделённые Area по-настоящему (не синтетическое
+  состояние): равная сила Castile/Scotland на узле 1, Andalucía (Castile побеждает Granada) и
+  Ottoman Core (Ottomans, выше печатная сила, побеждает Byzantium) на узле 2.
+- **`DEBT-BOT-3` сверен заново** (и закрыт без изменения кода): перечитаны все 5 мест
+  `EURules.js`, что читают `mat.botPower` (`botScore`, разыгрывание карты бота, `botSiege`,
+  `botDefend`, `botDeclareWar`) — все пять строго внутри хода самого бота (`botMat(state,
+  ctx)`), и буклет печатает Bot Power именно как замену трёх шкал Monarch Power на ход бота,
+  а не как утечку в счёт игрока. Единственная мутация `monarch.{adm,dip,mil}` во всём файле
+  (`monarch.mil += WIN_POWER`) — внутри обычного (не бот-) пути победы в войне, человеческого
+  или ботовского игрока за столом, что и требуется.
+
+**Итог:** `DEBT-BOT-1` и `DEBT-BOT-3` закрыты и удалены из `DEBTS.json`. 440/440 тестов, 6/6
+гейтов, `tools/check.mjs` и `tools/eu-extract.mjs --check` чисты.
+
 ## V38 — узел 22: крестовый поход из военной схемы (сделано)
 
 **Почему этот ломоть.** `DEBT-BOT-2` стоял с V34: Papal Curia (стр. 12) умела звать крестовый
