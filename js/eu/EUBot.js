@@ -755,10 +755,12 @@ EUBot.move = function move(state, seat) {
     // before any new card, and its own END TURN closes it.
     if (mat.botChart) {
         const step = mat.botChart === 'military' ? this.militaryPlan(state, seat)
-            : mat.botChart === 'diplomacy' ? this.diploPlan(state, seat) : { step: 'end' };
+            : mat.botChart === 'diplomacy' ? this.diploPlan(state, seat)
+                : mat.botChart === 'papal' ? EUBotCuria.plan(state, seat) : { step: 'end' };
         if (step.step === 'end') return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
         const cmd = mat.botChart === 'military' ? this.militaryMove(state, seat, step)
-            : this.diploMove(state, seat, step);
+            : mat.botChart === 'diplomacy' ? this.diploMove(state, seat, step)
+                : this.curiaMove(state, seat, step);
         if (cmd) return cmd;
         return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
     }
@@ -794,6 +796,9 @@ EUBot.move = function move(state, seat) {
         // The Diplomacy chart (p. 11), one step at a time, like the Military one.
         case 'Diplomacy':
             return this.diploMove(state, seat, this.diploPlan(state, seat));
+        // The Papal Curia chart (p. 12), one step at a time.
+        case 'Papal Curia':
+            return this.curiaMove(state, seat, EUBotCuria.plan(state, seat));
         default:
             return null;
     }
@@ -902,10 +907,41 @@ EUBot.diploMove = function diploMove(state, seat, plan) {
     return cmd ? { cmd, action: 'Diplomacy', why } : null;
 };
 
+/**
+ * Turn one step of the Papal Curia chart into the command the table accepts.
+ * The page's own escape — "Perform second Action on card instead" — is not a
+ * command of the Curia chart: it hands the Turn back to the card, and the table
+ * closes the chart with `botEndChart`.
+ * @returns {{cmd:any, action:string, why:string}|null}
+ */
+EUBot.curiaMove = function curiaMove(state, seat, plan) {
+    const step = plan || EUBotCuria.plan(state, seat);
+    const why = step.why;
+    switch (step.step) {
+        case 'cardinal':
+            // §19.1: a Cardinal is a cube on the Curia track, and the command that
+            // places it names the Realm it belongs to.
+            return { cmd: { t: 'cardinal', realm: state.mats[seat].id }, action: 'Papal Curia', why };
+        case 'crusade':
+            return { cmd: { t: 'papalAction', action: 'crusade', area: step.area,
+                realm: step.realm || undefined }, action: 'Papal Curia', why };
+        case 'excommunicate':
+            return { cmd: { t: 'papalAction', action: 'excommunicate', realm: step.realm },
+                action: 'Papal Curia', why };
+        // "Perform second Action on card instead" — the printed escape of the
+        // Papal Curia page. The card's second Action (if it prints one) is taken
+        // by the table's own chart; with no second Action the Turn just ends.
+        case 'secondAction':
+            return null;
+        default:
+            return null;
+    }
+};
+
 EUBot.CHART_LATER = {
     Naval: chartLater('Naval'),
+    // Papal Curia is carried since V34: it is a chart of the table now.
     Unrest: chartLater('Unrest'),
-    'Papal Curia': chartLater('Papal Curia'),
     Convert: chartLater('Convert'),
     Focus: chartLater('Focus'),
     Idea: chartLater('Idea'),

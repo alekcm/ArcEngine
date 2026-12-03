@@ -31,7 +31,7 @@ const EUView = {
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence'],
+            'botSpendInfluence', 'cardinal', 'papalAction'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -46,7 +46,7 @@ const EUView = {
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence'],
+            'botSpendInfluence', 'cardinal', 'papalAction'],
         spectator: [],
     },
 

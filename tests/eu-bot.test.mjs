@@ -15,7 +15,8 @@ function page() {
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
         Bot: fake.env.get('EUBot'), Book: fake.env.get('EU_DATA').bots,
         Target: fake.env.get('EUBotTarget'), All: fake.env.get('EU_DATA'),
-        Diplo: fake.env.get('EUBotDiplo'), Npr: fake.env.get('EUNpr') };
+        Diplo: fake.env.get('EUBotDiplo'), Npr: fake.env.get('EUNpr'),
+        Curia: fake.env.get('EUBotCuria') };
 }
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
@@ -899,4 +900,118 @@ test('Колода: посадка даёт боту его колоду, а н�
     // A Realm the boards print no targeting chart for is not invented either.
     assert.equal(P.Bot.deckFor('atlantis', 1).age, null);
     assert.equal(P.Bot.deckFor('atlantis', 1).deck.length, P.Bot.deck().length);
+});
+
+// --- the Papal Curia chart (p. 12) -----------------------------------------
+//
+// Six Questions, and two of their arrows leave the chart: "Perform second Action
+// on card instead". The page is walked here as the table walks it — a step names
+// its node, and the answers come from §19 (the Curia) rather than from us.
+
+/** A party on the S1-01 Curia, with the Papal Curia chart open at the bot. */
+function curiaParty(P) {
+    const state = party(P);
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.mats[2].botChart = 'papal';
+    P.R.apply(state, { t: 'layCuria' }, { seat: 0 });
+    return state;
+}
+
+test('Курия: схема отвечает по узлам 1–5 и читает религию державы', () => {
+    const P = page();
+    const state = curiaParty(P);
+    const mat = state.mats[2];
+    const C = P.Curia;
+    assert.equal(C.isCatholic(state, mat), true, 'Англия — католическая держава');
+    const plan = C.plan(state, 2);
+    assert.ok(plan.node >= 1 && plan.node <= 5, 'узел схемы: ' + plan.node);
+    assert.ok(plan.why.includes('узел ' + plan.node), 'шаг называет свой узел');
+    // Node 2's No, with no Cardinal of its own: a Cardinal into slot 1.
+    assert.equal(plan.step, 'cardinal');
+    const moved = P.Bot.curiaMove(state, 2, plan);
+    assert.equal(moved.cmd.t, 'cardinal');
+    const done = P.R.apply(state, moved.cmd, { seat: 2 });
+    assert.equal(done.ok, true, done.reason);
+    assert.equal(state.curia.track.filter(x => x === 'england').length, 1);
+});
+
+test('Курия: «второе действие карты» — напечатанный выход, а не шаг схемы', () => {
+    const P = page();
+    const state = curiaParty(P);
+    // A Realm whose State Religion is not Catholic: node 1 says so and leaves.
+    const mat = state.mats[2];
+    P.Curia.realmOf(mat.id).religion1444 = 'sunni';
+    const plan = P.Curia.plan(state, 2);
+    assert.equal(plan.step, 'secondAction');
+    assert.equal(plan.node, P.Data.BOT.NODE.PAPAL.START);
+    assert.match(plan.why, /второе действие/);
+    // The table closes the chart with botEndChart, as the page prints.
+    assert.equal(P.Bot.curiaMove(state, 2, plan), null, 'выход схемы не команда курии');
+    P.Curia.realmOf(mat.id).religion1444 = 'catholic';
+});
+
+test('Курия: контролёр курии объявляет крестовый поход в мусульманской области', () => {
+    const P = page();
+    const state = curiaParty(P);
+    const mat = state.mats[2];
+    // Two Cardinals make England the uncontested Controller (§19.2).
+    for (let i = 0; i < P.Data.CURIA.UNCONTESTED_MIN; i++) {
+        P.R.apply(state, { t: 'cardinal', realm: 'england' }, { seat: 0 });
+    }
+    assert.equal(P.R.curiaController(state).uncontested, true);
+    // Node 3 wants an Area ADJACENT to the Bot. The test map in `data/adjacency.json`
+    // marks Western Europe only (Britain is not in it), so the Bot's land is given
+    // a neighbour that really holds two Muslim Provinces: §19 works on that Area.
+    const plan0 = P.Curia.plan(state, 2);
+    if (plan0.step !== 'crusade') {
+        const target = P.Curia.crusadeAreas(state)[0];
+        assert.ok(target, 'в мире есть область с 2+ мусульманскими провинциями');
+        state.adjacency['EAST ANGLIA'] = [target.area];
+        state.adjacency[target.area] = ['EAST ANGLIA'];
+    }
+    const plan = P.Curia.plan(state, 2);
+    assert.equal(plan.step, 'crusade', plan.why);
+    assert.equal(plan.node, P.Data.BOT.NODE.PAPAL.CRUSADE, 'узел 3');
+    assert.ok(plan.muslimProvinces >= P.Data.CURIA.CRUSADE_MUSLIM_PROVINCES,
+        'в области не меньше двух мусульманских провинций');
+    // The Area is next to the Bot's own land, as the Question prints.
+    const near = new Set(state.adjacency['EAST ANGLIA'] || []);
+    assert.ok(near.has(plan.area), 'область похода соседняя с землёй бота');
+    const moved = P.Bot.curiaMove(state, 2, plan);
+    const done = P.R.apply(state, moved.cmd, { seat: 2 });
+    assert.equal(done.ok, true, done.reason);
+    assert.equal(state.curia.crusade.area, plan.area, 'жетон похода лёг на область');
+    // The page's own preference: an Area where the Bot has a Town comes first.
+    const mine = new Set((mat.towns || []).map(t => String(t.area || '').toUpperCase()));
+    const pref = P.Curia.preferOwnTown(state, mat, [{ area: 'ZZZ' }].concat(
+        [{ area: [...mine][0] || 'EAST ANGLIA' }]));
+    assert.equal(pref[0].area, [...mine][0] || 'EAST ANGLIA');
+});
+
+test('Курия: отлучение снимает престиж и кардинала противника', () => {
+    const P = page();
+    const state = curiaParty(P);
+    const mat = state.mats[2];
+    // A Catholic Opponent: a War on France, and a Cardinal of France on the track.
+    const france = Object.values(state.mats).find(m => m && m.id === 'france');
+    assert.ok(france, 'Франция за столом');
+    state.wars = state.wars.concat([{ id: 'war-x', attacker: 'england', defender: 'france',
+        since: { age: 1, round: 1 }, casus: true }]);
+    for (let i = 0; i < P.Data.CURIA.UNCONTESTED_MIN; i++) {
+        P.R.apply(state, { t: 'cardinal', realm: 'england' }, { seat: 0 });
+    }
+    P.R.apply(state, { t: 'cardinal', realm: 'france' }, { seat: 0 });
+    state.turn.age = P.Data.CURIA.AGES[0];
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    mat.monarch.dip = P.Data.CURIA.EXCOMMUNICATE_POWER;
+    const plan = P.Curia.plan(state, 2);
+    assert.equal(plan.step, 'excommunicate', plan.why);
+    const before = state.curia.track.filter(x => x === 'france').length;
+    const moved = P.Bot.curiaMove(state, 2, plan);
+    const done = P.R.apply(state, moved.cmd, { seat: 2 });
+    assert.equal(done.ok, true, done.reason);
+    assert.equal(state.excommunicated, 'france');
+    assert.ok(state.curia.track.filter(x => x === 'france').length < before, 'кардинал снят');
 });

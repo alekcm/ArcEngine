@@ -661,6 +661,12 @@ test('обход: четыре раунда всеми командами, ка�
     act(2, { t: 'botAnnex', realm: 'scotland' }, { must: false, reached: true });
     act(2, { t: 'botCovert', target: partner || 'scotland', area: home }, { must: false, reached: true });
     act(2, { t: 'botSpendInfluence', area: home, count: 2 }, { must: false, reached: true });
+    // V34 (solo-bot §p. 12): the Papal Curia chart's own steps — a Cardinal, a
+    // Crusade into a Muslim Area, and the Excommunication of an Opponent.
+    state.mats[2].botChart = 'papal';
+    act(2, { t: 'cardinal', realm: state.mats[2].id }, { must: false });
+    act(2, { t: 'papalAction', action: 'crusade', area: home }, { must: false, reached: true });
+    act(2, { t: 'papalAction', action: 'excommunicate', realm: partner || 'scotland' }, { must: false, reached: true });
     state.mats[2].botChart = null;
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after

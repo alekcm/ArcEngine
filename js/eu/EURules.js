@@ -1340,7 +1340,9 @@ function seatCuria(state, opening) {
 EURules.add('cardinal', {
     hint: 'кардинал: кубик на трек курии (§19.1)',
     fields: { realm: 'string?', count: 'int?', slot: 'int?' },
-    roles: ['host'],
+    // The host places a Cardinal for any Realm (a scenario's opening Curia, an
+    // Event card); a bot's own Papal Curia chart places its own (p. 12 node 2).
+    roles: ['host', 'player'],
     apply(state, cmd) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
         const target = cmd.realm ? matOf(state, cmd.realm) : null;
@@ -4384,11 +4386,12 @@ EURules.add('botCard', {
         // A chart this slice DOES carry is played now, inside the card's own Turn:
         // the card is paid above, and the chart's steps follow as their own
         // commands (the Military card is the first of them, p. 10).
-        if (EUBot.actionKey(next.action) === 'Military' || EUBot.actionKey(next.action) === 'Diplomacy') {
+        const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal' };
+        if (carried[EUBot.actionKey(next.action)]) {
             // The chart is played inside the card's own Turn: it stays "open" on
             // the mat until one of its Questions answers END TURN, and every step
             // of it is a command of the table (`botClaim`, `botRecruit`, …).
-            const which = EUBot.actionKey(next.action) === 'Military' ? 'military' : 'diplomacy';
+            const which = carried[EUBot.actionKey(next.action)];
             mat.botChart = which;
             // A new Action rolls its own die: the previous Turn's roll is gone.
             mat.botRoll = null;
@@ -4688,7 +4691,8 @@ EURules.add('botEndChart', {
         const chart = mat.botChart || null;
         if (!chart) return { ok: false, reason: 'у бота нет открытой схемы' };
         const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat)
-            : chart === 'diplomacy' ? EUBotDiplo.plan(state, ctx.seat) : null;
+            : chart === 'diplomacy' ? EUBotDiplo.plan(state, ctx.seat)
+                : chart === 'papal' ? EUBotCuria.plan(state, ctx.seat) : null;
         mat.botChart = null;
         mat.botRoll = null;
         mat.hasTakenTurn = true;

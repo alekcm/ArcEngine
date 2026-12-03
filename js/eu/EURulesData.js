@@ -70,6 +70,10 @@ const EURulesData = {
         // The Questions of the printed charts, by the number the booklet gives
         // them, so a step can say "узел 6" from data instead of a literal.
         NODE: {
+            // Page 12, the Papal Curia Action.
+            PAPAL: {
+                START: 1, SECOND: 2, CRUSADE: 3, OPPONENT: 4, EXCOMMUNICATE: 5,
+            },
             // Page 10, the Military Action. The numbers are the page's own, so a
             // step can name the node it came from without a literal.
             MILITARY: {
