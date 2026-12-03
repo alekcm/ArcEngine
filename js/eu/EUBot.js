@@ -337,6 +337,46 @@ function targetValid(state, mat, id) {
 }
 
 /**
+ * Node 22 of p. 10: "Is Papal Controller, can Call Crusade, and target is
+ * Muslim?" — "Papal Controller" here is §19.2's plain Controller, not the
+ * Curia page's own "uncontested" Controller (that word is printed only at
+ * Curia node 2; p. 10 prints none). "Can Call Crusade" is §19.3's own
+ * conditions: Age I or II, no Crusade/Excommunication token already on the
+ * board this Round, enough Diplomatic Power, and the Area has at least 2
+ * Provinces Owned by Muslim Realms (`EUBotCuria.crusadeAreas` reads the same
+ * Realms' printed religion that `papalAction` itself checks at apply time).
+ * @returns {{ok:boolean, why:string}}
+ */
+EUBot.canCallCrusade = function canCallCrusade(state, mat, area) {
+    if (!area) return { ok: false, why: 'нет области для похода' };
+    const turn = state.turn || {};
+    if (!EURulesData.CURIA.AGES.includes(turn.age)) {
+        return { ok: false, why: 'эпоха не I и не II: крестовый поход недоступен' };
+    }
+    if (EURules.curiaController(state).realm !== mat.id) {
+        return { ok: false, why: 'не папский контролёр' };
+    }
+    if ((state.curia && state.curia.crusade) || state.excommunicated) {
+        return { ok: false, why: 'папское действие в этом раунде уже на столе' };
+    }
+    const curia = state.curia || {};
+    const mark = turn.age + '.' + turn.round;
+    if (curia.round === mark && (curia.actions || 0) >= EURulesData.CURIA.ACTIONS_PER_ROUND) {
+        return { ok: false, why: 'в этом раунде папские действия уже сделаны' };
+    }
+    const dip = (mat.monarch && mat.monarch.dip) || 0;
+    if (dip < EURulesData.CURIA.CRUSADE_POWER) {
+        return { ok: false, why: 'нужно ' + EURulesData.CURIA.CRUSADE_POWER + ' дипломатии' };
+    }
+    const row = EUBotCuria.crusadeAreas(state).find(r => r.area === area);
+    if (!row) {
+        return { ok: false, why: 'в области меньше ' + EURulesData.CURIA.CRUSADE_MUSLIM_PROVINCES
+            + ' провинций мусульманских держав' };
+    }
+    return { ok: true, why: '' };
+};
+
+/**
  * The Military Action (p. 10) of a bot, one Question at a time, the way the
  * booklet prints it. The Answer is a step of `EUBot.move`; the chart is read
  * here and moves nothing itself — every number it moves is moved by a command.
@@ -437,9 +477,23 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         //    this Action places, and it is a Casus Belli already.
         const casus = claimsOn(state, mat, realmId, where);
         if (!casus) {
-            // 22. "… No → Place [Claim] on target. (Prefer adjacent, then Capital)
+            // 22. "Is Papal Controller, can Call Crusade, and target is Muslim?
+            //     Yes → Place Crusade token and [Claim] on target's Area. Score
+            //     1 [Prestige]. Recruit 2 Units → END TURN.
+            //     No → Place [Claim] on target. (Prefer adjacent, then Capital)
             //     → END TURN."
             const area = claimedAreaOf(state, mat, realmId) || where;
+            const foe = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === realmId);
+            const muslimTarget = foe && String(foe.religion1444 || '').toLowerCase() === 'muslim';
+            if (muslimTarget) {
+                const can = EUBot.canCallCrusade(state, mat, area);
+                if (can.ok) {
+                    return { step: 'crusade', page: PAGE.MILITARY, node: N.CRUSADE, target: area,
+                        realm: realmId, die, roll: rolled.path,
+                        why: line + ': папский контролёр, ' + area
+                            + ' мусульманская — крестовый поход (узел 22)' };
+                }
+            }
             if ((mat.claims || []).map(a => String(a).toUpperCase()).includes(area)) {
                 return { step: 'end', page: PAGE.MILITARY, node: N.CRUSADE, die,
                     why: line + ': щит на ' + area + ' уже стоит, а повода нет — ход кончен' };
@@ -821,6 +875,15 @@ EUBot.militaryMove = function militaryMove(state, seat, plan) {
         case 'claim':
             // "Place a [Claim] in the Area" — a token step of the table's own.
             return { cmd: { t: 'botClaim', area: step.target, realm: step.realm },
+                action: 'Military', why: step.why };
+        case 'crusade':
+            // Node 22's Yes answer: the same §19.3 Call Crusade the Papal Curia
+            // page uses (node 3), reached here because the Military chart was
+            // already looking at this Muslim Realm as its target. `realm` asks
+            // `papalAction` for the free Declare War against it too — the same
+            // 1 Prestige / 2 Mercenary Infantry the printed numbers on this node
+            // match exactly, so one command does what the two sentences print.
+            return { cmd: { t: 'papalAction', action: 'crusade', area: step.target, realm: step.realm },
                 action: 'Military', why: step.why };
         case 'recruitArmy':
             return { cmd: { t: 'botRecruit', count: step.count, cost: step.cost || 0, where: mat.capital },

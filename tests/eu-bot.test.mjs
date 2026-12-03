@@ -797,6 +797,84 @@ test('Война: без повода узел 22 ставит щит, с пов
     }
 });
 
+test('Война: узел 22 — папский контролёр без повода зовёт крестовый поход на мусульманскую цель', () => {
+    const P = page();
+    // Seed 3 rolls Castile's own printed Military Target Chart onto Granada
+    // (Realm in Andalucia), a Muslim NPR with no Casus Belli against it yet —
+    // exactly the Question node 22 asks. Castile sits as the Bot here (not seat
+    // 2's England, whose chart never reaches a Muslim Realm) so the printed
+    // chain is read as it comes off the booklet, not forced.
+    const state = P.State.create({ seed: 3, scenario: 'S1-01' });
+    for (let i = 0; i < 4; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england'], [3, 'austria']]) {
+        assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
+        assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
+    }
+    assert.equal(P.R.apply(state, { t: 'botSeat', seat: 0, level: 'Normal' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].botChart = 'military';
+    // Castile is made the (uncontested or not — node 22 prints no such word)
+    // Papal Controller directly, the way `curiaController` reads the track.
+    state.curia = { track: [], roma: 'castile' };
+    state.mats[0].monarch.dip = 5;
+    const plan = P.Bot.militaryPlan(state, 0);
+    assert.equal(plan.step, 'crusade', plan.why);
+    assert.equal(plan.node, P.Data.BOT.NODE.MILITARY.CRUSADE, 'узел 22');
+    assert.equal(plan.target, 'ANDALUCIA', 'область цели — Андалусия (столица Гранады)');
+    assert.equal(plan.realm, 'granada');
+    const moved = P.Bot.militaryMove(state, 0, plan);
+    assert.equal(moved.cmd.t, 'papalAction');
+    assert.equal(moved.cmd.action, 'crusade');
+    const prestige = state.mats[0].prestige || 0;
+    const applied = P.R.apply(state, moved.cmd, { seat: 0 });
+    assert.equal(applied.ok, true, applied.reason);
+    // "Place Crusade token and [Claim] on target's Area. Score 1 [Prestige].
+    //  Recruit 2 Units" — the token is the same one §19.3 places, read by the
+    // same `papalAction`; the free Declare War it offers is this node's
+    // "Recruit 2 Units" (2 Mercenary Infantry) and "Score 1 Prestige".
+    assert.equal(state.curia.crusade.area, 'ANDALUCIA');
+    assert.equal(state.curia.crusade.by, 'castile');
+    assert.equal(state.mats[0].prestige, prestige + P.Data.CURIA.CRUSADE_PRESTIGE);
+    const war = (state.wars || []).find(w => w.crusade === 'ANDALUCIA');
+    assert.ok(war, 'свободное объявление войны по §19.3');
+    assert.equal(war.attacker, 'castile');
+    assert.equal(war.defender, 'granada');
+});
+
+test('Война: узел 22 без папской власти или без повода у мусульман ставит обычный щит', () => {
+    const P = page();
+    // Same roll (seed 3, Castile → Granada), but Castile does not control the
+    // Curia: node 22's first condition ("Is Papal Controller") answers No, and
+    // the printed fallback is the plain Claim already covered above.
+    const state = P.State.create({ seed: 3, scenario: 'S1-01' });
+    for (let i = 0; i < 4; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england'], [3, 'austria']]) {
+        assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
+        assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
+    }
+    assert.equal(P.R.apply(state, { t: 'botSeat', seat: 0, level: 'Normal' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].botChart = 'military';
+    // Nobody controls the Curia at all (`state.curia` left unset).
+    const plan = P.Bot.militaryPlan(state, 0);
+    assert.equal(plan.step, 'claim', plan.why);
+    assert.equal(plan.node, P.Data.BOT.NODE.MILITARY.CRUSADE, 'узел 22');
+    assert.equal(plan.target, 'ANDALUCIA');
+    // The same Question, Castile IS the Controller this time, but a Crusade is
+    // already on the board — "can Call Crusade" answers No for that reason.
+    state.curia = { track: [], roma: 'castile', crusade: { area: 'EGYPT', by: 'castile' } };
+    const blocked = P.Bot.militaryPlan(state, 0);
+    assert.equal(blocked.step, 'claim', blocked.why);
+});
+
 test('Война: узел 8 не объявляет войну цели вдвое сильнее', () => {
     const P = page();
     const state = warParty(P, ['CASTILE']);
