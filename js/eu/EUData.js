@@ -21318,10 +21318,34 @@ const EU_DATA = {
         {
           "name": "TUNISIA",
           "provinces": [
+            "Kabylia",
             "Bizerte",
             "Tunis",
-            "Sousse",
+            "Sousse"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "NORTH SAHARA",
+          "provinces": [
             "Qafsah"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "TRIPOLITANIA",
+          "provinces": [
+            "Tripoli"
           ],
           "uncertain": [],
           "boards": [
@@ -21361,6 +21385,7 @@ const EU_DATA = {
         {
           "name": "DALMATIA",
           "provinces": [
+            "Rijeka",
             "Zara",
             "Ragusa"
           ],
@@ -21370,6 +21395,20 @@ const EU_DATA = {
           ],
           "owners": [],
           "religion": null
+        },
+        {
+          "name": "CROATIA & BOSNIA",
+          "provinces": [
+            "Zagreb",
+            "Bosnia",
+            "Hum"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ],
+          "owners": [],
+          "religion": "diverse"
         },
         {
           "name": "SICILY",
@@ -22184,18 +22223,24 @@ const EU_DATA = {
         "Ancona": "CENTRAL ITALY",
         "Ferrara": "CENTRAL ITALY",
         "Roma": "CENTRAL ITALY",
+        "Kabylia": "TUNISIA",
         "Bizerte": "TUNISIA",
         "Tunis": "TUNISIA",
         "Sousse": "TUNISIA",
-        "Qafsah": "TUNISIA",
+        "Qafsah": "NORTH SAHARA",
+        "Tripoli": "TRIPOLITANIA",
         "Berlin": "BRANDENBURG",
         "Potsdam": "BRANDENBURG",
         "Altmark": "BRANDENBURG",
         "Napoli": "NAPLES",
         "Bari": "NAPLES",
         "Salerno": "NAPLES",
+        "Rijeka": "DALMATIA",
         "Zara": "DALMATIA",
         "Ragusa": "DALMATIA",
+        "Zagreb": "CROATIA & BOSNIA",
+        "Bosnia": "CROATIA & BOSNIA",
+        "Hum": "CROATIA & BOSNIA",
         "Palermo": "SICILY",
         "Mesina": "SICILY",
         "Gharb": "NORTHERN MOROCCO",
@@ -22511,6 +22556,11 @@ const EU_DATA = {
           "source": "boards/e1d-we-1444-central-italy-med.md"
         },
         {
+          "province": "Qafsah",
+          "realm": "djerid",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
           "province": "Roma",
           "realm": "papal-states",
           "source": "boards/e1f-we-1444-italy-africa-edge.md"
@@ -22551,6 +22601,16 @@ const EU_DATA = {
           "source": "boards/e1e-we-1444-north-east.md"
         },
         {
+          "province": "Tripoli",
+          "realm": "tripoli",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Tunis",
+          "realm": "tunis",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
           "province": "Ulm",
           "realm": "ulm",
           "source": "boards/e1d-we-1444-central-italy-med.md"
@@ -22577,6 +22637,7 @@ const EU_DATA = {
         "CAUCASUS": "muslim",
         "CIRCASSIA": "orthodox",
         "CRIMEA": "muslim",
+        "CROATIA & BOSNIA": "diverse",
         "CYRENAICA": "muslim",
         "EGYPT": "muslim",
         "ESTONIA & LIVONIA": "catholic",

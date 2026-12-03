@@ -1,7 +1,7 @@
 {
   "_note": "Реестр долгов: что в игре ещё не сделано и ПОЧЕМУ. Проза забывается, файл — нет. Каждая запись проверяется машиной (tools/eu-guard.mjs, гейт 'debts'): пока долг открыт, его якорь (area / province / feature) обязан отсутствовать в данных, иначе данные уже пришли и запись пора закрыть. Закрывая долг, удаляйте запись — реестр не архив. Записи только про НАШУ работу: расхождения самих источников сюда не идут, у них есть свои флаги в boards/e7*.md.",
   "_howto": "id — префикс раздела (DEBT-*-N). need — чего не хватает в данных, одной фразой. blocks — что не сделано из-за этого и не может быть сделано честно. source — где это будет видно, когда данные появятся. fix — что закроет долг. guard — машинная проверка: {file, missing: [имена]} — имена, которых в файле быть не должно, пока долг открыт; {file, present: [имена]} — наоборот. Проверка по имени области/провинции, не по счёту: счёт изменится от любой другой правки.",
-  "updated": "2026-12-02 · V39",
+  "updated": "2026-12-02 · V40",
   "debts": [
     {
       "id": "DEBT-PROV-1",
@@ -22,12 +22,12 @@
     },
     {
       "id": "DEBT-PROV-2",
-      "title": "25 держав без земли (было 26)",
-      "need": "EUNpr.provinces() пусто у 25 держав из 124. Причины ТРИ: (а) Netherlands печатает выбор «Amsterdam and Zeeland, or Brugge and Gent, or Antwerpen and Breda» вместо списка провинций — все 6 имён уже есть в areas.json (Amsterdam/Zeeland/Breda → NETHERLANDS, Brugge/Gent/Antwerpen → FLANDERS & WALLONIA), но карта настройки Netherlands хранит фразы целиком («Amsterdam and Zeeland»), а не имена провинций, поэтому areaName() не узнаёт ни одной — нужно решение, какую из трёх пар игра/бот выбирает при начале партии, это не долг транскрипции, а недостающая механика выбора; (б) 5 имён столичных областей в realms.json упираются в DEBT-PROV-1 (Candar/N. Anatolia, Karaman, Ramazan, Naxos/Aegean Arch., Trebizond/Rum) и 3 — в DEBT-AREA-1 (Bosnia+Croatia/Cro. & Bosn., Djerid/N. Sahara, Tripoli/Tripolitania); (в) 15 записей 1618 без Base Tax 1444 (Algiers, Spain, Tuscany, Transylvania, Nogai, Russia, Polish-Lithuania, Kurland, Zaporozhie, Stettin, Wolgast, Brandenburg-Prussia, Gazikumukh, Parma, Mazovia) — не долг, а свойство данных (см. DEBT-BOT-4).",
-      "evidence": "Замер V37 после починки Ottoman core/Persia: пусто 25 — algiers, bosnia, brandenburg-prussia, candar, croatia, djerid, gazikumukh, karaman, kurland, mazovia, naxos, netherlands, nogai, parma, polish-lithuania, ramazan, russia, spain, stettin, transylvania, trebizond, tripoli, tuscany, wolgast, zaporozhie. Ottomans (10 провинций) и Byzantium (Constantinople) теперь получают землю — больше не в списке.",
-      "blocks": "Сила цели в Military 7–8, Base Tax соседа в Diplomacy 3–4, War/Peace по провинциям — у этих 25 держав считают ноль или занижено.",
+      "title": "6 держав без земли (было 25 на V37)",
+      "need": "EUNpr.provinces() пусто у 6 держав из 124. Причины ДВЕ: (а) 5 имён столичных областей в realms.json упираются в DEBT-PROV-1/DEBT-AREA-1 (Candar/N. Anatolia, Karaman, Ramazan/Karaman, Naxos/Aegean Arch., Trebizond/Rum); (б) Mazovia (Maz. & Malop.) резолвится исправно, но её единственная печатная провинция Kraków уже числится за Польшей по карте настройки — область пуста законно, это не долг транскрипции. Netherlands (трёхвариантный выбор провинций) и 15 записей 1618-без-Base-Tax-1444 (Algiers, Spain, Tuscany, Transylvania, Nogai, Russia, Polish-Lithuania, Kurland, Zaporozhie, Stettin, Wolgast, Brandenburg-Prussia, Gazikumukh, Parma) **закрыты отдельно** — tax1444 у них пуст/null, EUNpr.realms()-фильтр их больше не считает landless.",
+      "evidence": "Замер 2026-12-02 (после закрытия Cro.&Bosn./N.Sahara/Tripolitania в DEBT-AREA-1): landless = candar, karaman, mazovia, naxos, ramazan, trebizond (6, было 25 на V37). Bosnia/Croatia/Djerid/Tripoli вышли из списка — areas.json теперь даёт им землю через CROATIA & BOSNIA/NORTH SAHARA/TRIPOLITANIA.",
+      "blocks": "Сила цели в Military 7–8, Base Tax соседа в Diplomacy 3–4, War/Peace по провинциям — у Candar/Karaman/Ramazan/Naxos/Trebizond считают ноль или занижено.",
       "source": "EU4/transcription/data/realms.json (capitalArea, setup.provinceChoice), areas.json, tests/eu-npr.test.mjs",
-      "fix": "(а) код: правило выбора карты настройки (игрок/бот решает между тремя вариантами при старте) + разбор выбранной фразы на имена провинций; (б) закрывается DEBT-PROV-1 + DEBT-AREA-1; (в) не чинится, это 1618-записи (DEBT-BOT-4).",
+      "fix": "Закрывается DEBT-PROV-1 + DEBT-AREA-1 (Анатолия/Эгей). Netherlands/1618-записи не чинятся здесь — не долг транскрипции (см. DEBT-BOT-4 для 1618).",
       "guard": {
         "file": "EU4/transcription/data/areas.json",
         "missing": [
@@ -119,18 +119,17 @@
     },
     {
       "id": "DEBT-AREA-1",
-      "title": "Семь имён столичных областей не совпали с данными",
-      "need": "realms.json печатает Capital Area сокращением aid: Cro. & Bosn., N. Anatolia, N. Sahara, Karaman, Aegean Arch., Rum, Tripolitania. resolveArea не находит ни одну: таких областей нет в areas.json.",
-      "evidence": "Замер V35: из 70 различных Capital Area не разрешилось 7 (было 8 — Lombardy закрыт: доски e1c/e1d/e1f печатали фрагмент «LOMBAR[DI]», e1e:105 даёт полное «LOMBARDY», области слились в одну).",
-      "blocks": "Bosnia, Croatia, Candar, Djerid, Karaman, Ramazan, Naxos, Trebizond, Tripoli — без земли (DEBT-PROV-2б).",
-      "source": "boards/e1f-we-1444-italy-africa-edge.md (CROATIA & BOSNIA, TRIPOLITANIA, N. SAHARA); e4 §Анатолия (KARAMAN, RUM, NORTHERN ANATOLIA); e4 §Эгей (AEGEAN ARCHIPELAGO)",
-      "fix": "Транскрибировать эти области с досок (у всех есть ярлык на поле — кроме N. Sahara, которую aid печатает, а доска зовёт «deserts»). После этого resolveArea найдёт их без таблицы сокращений.",
+      "title": "Четыре имени столичных областей (Анатолия/Эгей) не совпали с данными",
+      "need": "realms.json печатает Capital Area сокращением aid: N. Anatolia, Karaman, Aegean Arch., Rum. resolveArea не находит ни одну: таких областей нет в areas.json. (Cro. & Bosn., N. Sahara, Tripolitania — закрыты 2026-12-02: доска e1d-we-1444-central-italy-med.md размечена доп. кропами, resolveArea отдаёт CROATIA & BOSNIA / NORTH SAHARA / TRIPOLITANIA; areas.json и EUData.js перестроены через tools/eu-extract.mjs + tools/eu-import.mjs.)",
+      "evidence": "Замер 2026-12-02 (после фикса): из 70 различных Capital Area не разрешаются 4 (было 7 на V35). tests/eu-npr.test.mjs: landless-фильтр даёт только 6 держав без земли (candar, karaman, mazovia, naxos, ramazan, trebizond) — mazovia не долг (её единственная провинция Kraków уже занята Польшей по карте настройки), остальные 5 упираются в эти 4 имени.",
+      "blocks": "Candar, Karaman, Ramazan, Naxos, Trebizond — без земли (DEBT-PROV-1, DEBT-PROV-2б).",
+      "source": "e4-middle-east-africa-1444.md §Анатолия (KARAMAN, RUM, NORTHERN ANATOLIA); e4 §Эгей (AEGEAN ARCHIPELAGO)",
+      "fix": "Транскрибировать эти области с досок (у всех есть ярлык на поле). После этого resolveArea найдёт их без таблицы сокращений. Пересекается с DEBT-PROV-1 (разбор строки «(beyliks)»).",
       "guard": {
         "file": "EU4/transcription/data/areas.json",
         "missing": [
-          "CROATIA & BOSNIA",
-          "TRIPOLITANIA",
-          "N. SAHARA"
+          "NORTHERN ANATOLIA",
+          "AEGEAN ARCHIPELAGO"
         ]
       },
       "owner": "данные"

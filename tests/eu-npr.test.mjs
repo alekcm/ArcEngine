@@ -446,7 +446,7 @@ test('NPR: земля делится по печатным фактам, и пе
         .filter(r => !r.setup && Number(r.tax1444) > 0)
         .filter(r => P.Npr.provinces(state, r.id).length === 0);
     // The only exception is a Realm whose Area no board printed a Province list
-    // for (CROATIA & BOSNIA, KARAMAN, N. SAHARA…): a gap of the transcription.
+    // for (KARAMAN…): a gap of the transcription.
     // An Area is no promise of free land: a board may print it with a single
     // Province, and that one may already stand on a seat's mat (Kraków is a Town
     // of Poland, so MAZOVIA & MALOPOLSKA has nothing left to share).
@@ -478,7 +478,7 @@ test('NPR: земля делится по печатным фактам, и пе
     // Navarra under the same Capital Area: the host takes the name, the split
     // takes the rest.
     assert.equal(P.Npr.areaOwner('ARAGON'), 'aragon');
-    assert.equal(P.Npr.resolveArea('Cro. & Bosn.'), null, 'области нет на карте — не угадываем');
+    assert.equal(P.Npr.resolveArea('Cro. & Bosn.'), 'CROATIA & BOSNIA');
     assert.equal(P.Npr.resolveArea('Lower Saxony'), 'LOWER SAXONY');
     assert.equal(P.Npr.resolveArea('Maz. & Malop.'), 'MAZOVIA & MALOPOLSKA');
     assert.equal(P.Npr.resolveArea('Flan. & Wall.'), 'FLANDERS & WALLONIA');

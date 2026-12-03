@@ -67,10 +67,10 @@
 | Area | Provinces / порты | Наблюдения |
 |---|---|---|
 | ALGIERS | (Tlemcen — столица ›Tlemcen per player aid; **не в кропе** — флаг E1f) | label «ALGIERS» |
-| TUNISIA | Bizerte (порт); Tunis (порт, **подчёркнут?** = столица ›Tunis per player aid — флаг); Sousse (порт); Qafsah (порт) | Qafsah — оранжевый щит с полумесяцем = Muslim; watermark **«Muslim»** (полумесяц) в TUNISIA |
-| N. SAHARA | (Djerid — столица ›Djerid per player aid; не в кропе — флаг E1f) | label «NORTH SAHARA» (именованная Area, не пустыня) |
+| TUNISIA | Kabylia (порт); Bizerte (порт); Tunis (**✓ подчёркнут** = столица ›Tunis per player aid — подтверждено кропом E7g close-up, 2026-12-02; Bizerte/Sousse/Kabylia **без подчёркивания**); Sousse (порт) | watermark **«Muslim»** (полумесяц) расположен в TUNISIA (у Sousse), **не** в North Sahara — подтверждено тем же close-up кропом; **Kabylia добавлена, Qafsah снята** (кроп-доп. E7g: Qafsah лежит западнее границы Area, в NORTH SAHARA) |
+| NORTH SAHARA | **Qafsah** (**✓ подчёркнута** = столица ›Djerid, player aid «Djerid \| N. Sahara \| M 1»; оранжевый щит с полумесяцем = Muslim) | label «NORTH SAHARA» печатается на самой карте (не «deserts» — флаг E1f снят доп. кропом E7g, 2026-12-02: `Карта мира.jpg` x≈1300–3500, y≈3700–4104, граница с TUNISIA — чётко видимая белая линия западнее Qafsah/Sousse) |
+| TRIPOLITANIA | **Tripoli** (**✓ подчёркнута** = столица ›Tripoli, Realm только 1618 per player aid «*»; якорь-порт) | label «TRIPOLITANIA» подтверждена тем же доп. кропом E7g (восточнее NORTH SAHARA, южнее Malta); снимает «(восток, fragment)» ниже — Palermo уже верно в SICILY (E1f), Tripoli сюда переносится из fragment-строки |
 | (юг) | **«To Timbuktu»** — белая стрелка + текст у нижней кромки | соединение с другой картой (метка №22); безымянные Areas ниже = **impassable deserts** (метка №26) |
-| (восток, fragment) | Tripoli / «TRIP…»; Palermo | Tripoli — realm только на 1618 (player aid «*»); Palermo — жёлто-красный щит (›Aragon/Sicily?) — E1f |
 
 - **Watermarks религий:** «Catholic» (Sardinia, Roma-район и др.); **«Muslim»** (TUNISIA); **«Diverse Faiths»** (Andalucia — E1c; Bohemia-восток — E1d; полный обход → E1e/E1f/E7).
 
@@ -88,10 +88,12 @@
 1. **Значение позолоченного картуша** (Madrid/Sevilla/Stockholm/Wien/London/Paris/København — все столицы кроме Sevilla): верифицировать по `EU4/Стартовые условия 1444.png`, борту 1618, tax values.
 2. **«Rudohori»** — написание (Saxony, Gold Province).
 3. **Watermark «Diverse Faiths»** у восточной кромки Bohemia (≈ (4115, 1950)) — Area-владелец (Bohemia/Moravia/Hungary?).
-4. **Атрибуция Areas:** Tirol/Lienz/Kärnten/Steiermark (TIROL vs AUSTRIA); Krain/Rijeka (Venetia vs Cro. & Bosn. vs Dalmatia); Franche-Comté-державa.
+4. **Атрибуция Areas:** Tirol/Lienz/Kärnten/Steiermark (TIROL vs AUSTRIA); Franche-Comté-державa.
+   - **Krain** — доп. кроп E7g (2026-12-02, `Карта мира.jpg` x≈3700–4600, y≈2150–3050) показывает Krain в зелёной закраске рядом с Venezia/Verona, за горным швом (треугольный шов) от Zagreb/Croatia & Bosnia → **флаг снят: Krain — провинция, не отнесена ни к Venetia, ни к Cro.&Bosn. на кропе (гербовый щит ›Austria, вне обеих именованных Areas — сверено, не входит в «VENETIA», т.к. player aid не числит Krain за Venetia; остаётся вне структуры areas.json до отдельной сверки).**
+   - **Rijeka** — тем же доп. кропом **флаг снят**: Rijeka лежит в серо-зелёной закраске, идентичной Zara/Ragusa, и label «DALMATIA» тянется по дуге именно через Rijeka→Zara→Ragusa; белая граница Area отделяет этот пояс от коричневой закраски CROATIA & BOSNIA (Zagreb/Bosnia/Hum) восточнее. **Rijeka ∈ DALMATIA** (третья провинция Area, наряду с Zara и Ragusa) — см. полную таблицу DALMATIA в `e1f-we-1444-italy-africa-edge.md`.
 5. **Тонкие морские линии** (торговые пути?) — E7.
 6. **Центральный средиземноморский †** (не виден на кромке) — доверифицировать.
-7. **Venezia/Ferrara/Tunis подчёркивания** (должны быть, если столицы per player aid) — кропы E1e/E1f.
+7. **Venezia/Ferrara подчёркивания** (должны быть, если столицы per player aid) — кропы E1e/E1f. *(Tunis снят: **✓ подчёркнут**, подтверждено close-up кропом 2026-12-02.)*
 8. **Baleares** — остров, но белый якорь (не синий) — сверить.
 9. **Орёл Bohemia (золотой) vs Rhineland (тёмный)** — один маркер Elector Area?
 10. **Leon-державa**: player aid не содержит державы Leon — Area LEON (Galicia, Salamanca, Badajoz) без столица-провинции; владелец → E7 (вероятно ›Castile).
