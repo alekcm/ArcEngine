@@ -577,9 +577,11 @@ EUBot.move = function move(state, seat) {
     // A chart a card opened is finished first: its remaining Questions come
     // before any new card, and its own END TURN closes it.
     if (mat.botChart) {
-        const step = mat.botChart === 'military' ? this.militaryPlan(state, seat) : { step: 'end' };
+        const step = mat.botChart === 'military' ? this.militaryPlan(state, seat)
+            : mat.botChart === 'diplomacy' ? this.diploPlan(state, seat) : { step: 'end' };
         if (step.step === 'end') return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
-        const cmd = this.militaryMove(state, seat, step);
+        const cmd = mat.botChart === 'military' ? this.militaryMove(state, seat, step)
+            : this.diploMove(state, seat, step);
         if (cmd) return cmd;
         return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
     }
@@ -612,6 +614,9 @@ EUBot.move = function move(state, seat) {
         // a Claim, a War, a recruit, a march, a Siege.
         case 'Military':
             return this.militaryMove(state, seat, plan);
+        // The Diplomacy chart (p. 11), one step at a time, like the Military one.
+        case 'Diplomacy':
+            return this.diploMove(state, seat, this.diploPlan(state, seat));
         default:
             return null;
     }
@@ -677,8 +682,50 @@ EUBot.chartPage = function chartPage(chart) {
 const chartLater = name => 'схема ' + name + ' (стр. ' + EUBot.chartPage(name)
     + ') — следующая веха порта; карта оплачена, ход закончен';
 
+/** The Diplomacy chart (p. 11) of a seat, node by node. */
+EUBot.diploPlan = function diploPlan(state, seat) {
+    return EUBotDiplo.plan(state, seat);
+};
+
+/**
+ * Turn one step of the Diplomacy chart into the command the table accepts. A step
+ * the table refuses is not a step: `move` returns null and `botTurn` writes the
+ * refusal into the journal, so a missing piece is named, never faked.
+ * @returns {{cmd:any, action:string, why:string}|null}
+ */
+EUBot.diploMove = function diploMove(state, seat, plan) {
+    const mat = state.mats[seat];
+    const step = plan || (mat ? EUBotDiplo.plan(state, seat) : null);
+    if (!step) return null;
+    const why = step.why;
+    const cmd = (() => {
+        switch (step.step) {
+            case 'influence':
+                return { t: 'botInfluence', area: step.area, count: step.count,
+                    fresh: !!step.fresh, reason: why };
+            case 'alliance':
+                return { t: 'botAlliance', realm: step.target, area: step.area };
+            case 'marriage':
+                return { t: 'botMarriage', realm: step.target };
+            case 'annex':
+                return { t: 'botAnnex', realm: step.target, tax: step.need };
+            case 'covert':
+                return { t: 'botCovert', target: step.target, area: step.area };
+            // Node 11: "Spend 2 [Bot Power] to add 2 [Influence]" — one command,
+            // because the page prints one step.
+            case 'chartInfluence':
+                return { t: 'botSpendInfluence', area: step.area, count: step.count,
+                    cost: step.cost, reason: why };
+            default:
+                return null;
+        }
+    })();
+    // The arrow of the step is what the chart stands on next Turn of this chart.
+    if (cmd && mat) EUBotDiplo.advance(state, mat, step);
+    return cmd ? { cmd, action: 'Diplomacy', why } : null;
+};
+
 EUBot.CHART_LATER = {
-    Diplomacy: chartLater('Diplomacy'),
     Naval: chartLater('Naval'),
     Unrest: chartLater('Unrest'),
     'Papal Curia': chartLater('Papal Curia'),

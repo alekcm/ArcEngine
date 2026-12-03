@@ -645,6 +645,24 @@ test('обход: четыре раунда всеми командами, ка�
     act(2, { t: 'botEndChart' }, { must: false, reached: true });
     botTurn({ t: 'botDeclareWar', realm: foe ? foe.id : 'france', cost: 1 });
 
+    // V31 (solo-bot §p. 11): the Diplomacy chart's own steps. The Areas are read
+    // off the walk's own board — the Capital Areas of Realms without a player —
+    // and the target of the marriage is a Realm with no token against it yet.
+    const partner = ['scotland', 'portugal', 'holland'].find(id => !(state.mats[2].alliances || []).includes(id));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'diplomacy';
+    const home = [...new Set(state.mats[2].towns.map(t => t.area))][0] || 'EAST ANGLIA';
+    act(2, { t: 'botInfluence', area: home, count: 2 }, { must: false });
+    act(2, { t: 'botAlliance', realm: partner || 'scotland', area: home }, { must: false });
+    act(2, { t: 'botMarriage', realm: partner || 'scotland' }, { must: false });
+    act(2, { t: 'botAnnex', realm: 'scotland' }, { must: false, reached: true });
+    act(2, { t: 'botCovert', target: partner || 'scotland', area: home }, { must: false, reached: true });
+    act(2, { t: 'botSpendInfluence', area: home, count: 2 }, { must: false, reached: true });
+    state.mats[2].botChart = null;
+
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
     // its Wars are resolved. The walk gives the third seat's Realm the leave; its
     // Towns stay on the map as an NPR, which is the shape of the rule itself.

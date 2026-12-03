@@ -452,6 +452,21 @@ const EUNpr = {
     },
 
     /**
+     * "Ignore all Distant NPRs" (solo p. 11): a Realm whose home is a Distant
+     * Continent. A European Realm with colonial holdings is not distant — its
+     * setup card is printed on its home board, and Portugal (WE, with Distant
+     * Provinces) is a Western Europe Realm by that rule.
+     * @returns {boolean}
+     */
+    isDistant(state, id) {
+        const realm = this.realmById(id);
+        if (!realm) return false;
+        const boards = (realm.boards || []).map(b => String(b).toUpperCase());
+        if (!boards.length) return false;
+        return boards[0] !== 'WE' && boards.every(b => b === 'DC' || b === 'DISTANT');
+    },
+
+    /**
      * The Provinces that count for an NPR in War and Peace: its own and its
      * Vassals' (§13.2 "An NPR's Vassal Provinces count as part of their Overlord's
      * Realm for all purposes during War and Peace Resolution").

@@ -67,6 +67,45 @@ const EURulesData = {
         NPR_INFLUENCE_LIMIT: 4,
         // "Target is a DNPR with 10+ Base Tax" — an Invalid Diplomatic Target.
         DNPR_TAX_LIMIT: 10,
+        // The Questions of the printed charts, by the number the booklet gives
+        // them, so a step can say "узел 6" from data instead of a literal.
+        NODE: {
+            DIPLO: {
+                // The page's own numbering, including the two marks that are not
+                // Questions: START is the entry, END_TURN the printed close of a step.
+                START: 0, MARRIAGE_TAX: 1, ALLIANCE_TAX: 2, INFLUENCE: 3, ANNEX: 4,
+                INFLUENCE_HIGH: 5, INFLUENCE_ADD: 6, ALLIANCE: 7, CHART: 8, MARRIAGE: 9,
+                END: 10, SPEND: 11, END_TURN: 12,
+            },
+        },
+        // Node 11: "re-roll if same as any previous target this Turn" — the page
+        // never says how many times, so a printed number of tries is needed to
+        // stop the chart from spinning: six, the die's own faces.
+        DIPLO_CHART_REROLLS: 6,
+        // --- page 11, the Diplomacy Action -------------------------------------
+        // "2+ [Influence] and no [Alliance] in any NPR adjacent to Bot?" (node 3),
+        // and the two cubes a node adds at a time.
+        DIPLO_INFLUENCE_NEEDED: 2,
+        DIPLO_INFLUENCE_ADD: 2,
+        // "Has higher Base Tax than NPR?" (node 1), "Has double Base Tax of NPR?"
+        // (node 2), and "Has [Influence] ≥ NPR's Base Tax + Opponent [Influence]"
+        // (node 4, the Annexation).
+        DIPLO_TAX_RATIO: 2,
+        // "Score 3 [Prestige]" for an Annexation, and "1 [Bot Power]" for the Core
+        // an Annexation may place.
+        ANNEX_PRESTIGE: 3,
+        ANNEX_CORE_POWER: 1,
+        // Footnote 1: "Alliance requires: Bot is at Peace and has < 3 [Alliances]
+        // in play" — the bot's own limit, printed on the page.
+        DIPLO_ALLIANCES: 3,
+        // Footnote 3: "1–2 Dip. Ideas: +1 [Influence], 3+ Dip. Ideas: +2".
+        DIPLO_IDEA_CUBES: [0, 1, 2],
+        // Node 10: "At Peace and has 6+ [Bot Power] left?"
+        DIPLO_POWER_LEFT: 6,
+        // Node 11: "Spend 2 [Bot Power] to add 2 [Influence]".
+        DIPLO_CHART_POWER: 2,
+        // Node 9: "roll: 1–2 → узел 10; 3–6 → Place [Royal Marriage]".
+        DIPLO_MARRIAGE_ROLL: 2,
         // A chart is printed for a Realm under one name ("KalmarBot", "CastileBot/
         // SpainBot", "Brandenburg/PrussiaBot"); a Scenario may seat it under
         // another. The chart is found by the Realm it names, then through these

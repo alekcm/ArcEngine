@@ -2979,6 +2979,17 @@ function influenceIn(mat, area) {
         .reduce((n, i) => n + i.value, 0);
 }
 
+/**
+ * What a bot's Diplomacy chart has done this Turn (p. 11 nodes 10-11 speak of
+ * "Areas where no [Influence] has been placed this Turn" and of "any previous
+ * target this Turn"). The record lives on the Turn, so it is wiped with it.
+ * @returns {{placed:string[], targets:string[], allies:string[], marriages:string[]}}
+ */
+function diploTurn(state, mat) {
+    const turn = state.turn.diplo = state.turn.diplo || {};
+    return turn[mat.id] = turn[mat.id] || { placed: [], targets: [], allies: [], marriages: [] };
+}
+
 /** Does this Realm have a token (marriage / alliance) with another Realm? */
 function hasToken(mat, list, realm) {
     return (mat[list] || []).includes(realm);
@@ -4195,6 +4206,9 @@ function advanceTurn(state, fromSeat) {
     // player owes before it must Pass. The credit is set by the first Pass.
     const done = state.mats[fromSeat];
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
+    // The Diplomacy chart counts what it placed "this Turn" (nodes 10-11), so the
+    // record lives with the Turn, not with the mat, and dies with it.
+    delete state.turn.diplo;
     state.turn.seat = next;
     state.pending = { kind: 'turn', seat: next };
     return { kind: 'turn', data: { seat: next } };
@@ -4370,15 +4384,16 @@ EURules.add('botCard', {
         // A chart this slice DOES carry is played now, inside the card's own Turn:
         // the card is paid above, and the chart's steps follow as their own
         // commands (the Military card is the first of them, p. 10).
-        if (EUBot.actionKey(next.action) === 'Military') {
+        if (EUBot.actionKey(next.action) === 'Military' || EUBot.actionKey(next.action) === 'Diplomacy') {
             // The chart is played inside the card's own Turn: it stays "open" on
             // the mat until one of its Questions answers END TURN, and every step
             // of it is a command of the table (`botClaim`, `botRecruit`, …).
-            mat.botChart = 'military';
+            const which = EUBot.actionKey(next.action) === 'Military' ? 'military' : 'diplomacy';
+            mat.botChart = which;
             // A new Action rolls its own die: the previous Turn's roll is gone.
             mat.botRoll = null;
             return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
-                action: 'Military', page: next.page, why: next.why, chart: 'military' } } };
+                action: next.action, page: next.page, why: next.why, chart: which } } };
         }
         // Every printed Bot Action chart ends in END TURN, and a card is one Turn.
         // A chart this slice does not carry yet is named, never faked: the card is
@@ -4672,7 +4687,8 @@ EURules.add('botEndChart', {
         const mat = gate.mat;
         const chart = mat.botChart || null;
         if (!chart) return { ok: false, reason: 'у бота нет открытой схемы' };
-        const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat) : null;
+        const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat)
+            : chart === 'diplomacy' ? EUBotDiplo.plan(state, ctx.seat) : null;
         mat.botChart = null;
         mat.botRoll = null;
         mat.hasTakenTurn = true;
@@ -4975,6 +4991,242 @@ EURules.seatBots = function seatBots(state) {
     }
     return Object.keys(state.bots || {}).length;
 };
+
+/**
+ * The Influence a bot places by its Diplomacy chart (p. 11 node 6): "Add 2
+ * [Influence] in target's Areas. (Prefer target's Capital)". The bot pays nothing
+ * — the page prints no cost for these cubes, and its Bot Power is spent by cards
+ * and by the chart's own steps (nodes 10–11), not by the cubes of node 6.
+ *   { area: 'LIGURIA', count?: 2, reason?: '…' }
+ */
+EURules.add('botInfluence', {
+    hint: 'бот кладёт влияние в области цели (solo §p. 11, узлы 6 и 10)',
+    fields: { area: 'string', count: 'int?', region: 'string?', fresh: 'bool?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const area = String(cmd.area || '');
+        if (!area) return { ok: false, reason: 'не указана область' };
+        const want = Math.max(1, Math.min(cmd.count | 0 || EURulesData.BOT.DIPLO_INFLUENCE_ADD,
+            EURulesData.DIPLO.INFLUENCE_PER_TURN));
+        // "Bot ignores limit of placing max. 2 [Influence] in the same Area" only
+        // for Ideas (footnote 3); the 5-cube ceiling of the Area still holds.
+        const room = EURulesData.DIPLO.INFLUENCE_MAX - influenceIn(mat, area);
+        if (room <= 0) return { ok: false, reason: `в области ${area} уже ${EURulesData.DIPLO.INFLUENCE_MAX} влияния` };
+        // Node 10: "Add 2 [Influence] in Areas where no [Influence] has been placed
+        // this Turn" — the Turn's own record answers, not a fresh look at the mat.
+        const log = diploTurn(state, mat);
+        if (cmd.fresh && log.placed.some(a => String(a).toUpperCase() === area.toUpperCase())) {
+            return { ok: false, reason: `в ${area} влияние уже клали за этот ход` };
+        }
+        const add = Math.min(want, room);
+        const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === area.toLowerCase());
+        if (same) same.value += add;
+        else mat.influence = (mat.influence || []).concat([{ area, value: add }]);
+        log.placed.push(area);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Influence', area, count: add,
+            reason: cmd.reason || '', total: influenceIn(mat, area) } } };
+    },
+});
+
+/**
+ * The Alliance of a bot's Diplomacy chart (p. 11 node 7): "Place [Alliance] on
+ * target's Capital, and add 1 [Influence] there if space". The bot pays nothing
+ * here — the page prints no Power for it — and the printed limits of footnote 1
+ * were already checked by the chart that asked for this step.
+ *   { realm: 'milan' }
+ */
+EURules.add('botAlliance', {
+    hint: 'бот заключает союз по схеме (solo §p. 11, узел 7)',
+    fields: { realm: 'string', area: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const id = String(cmd.realm || '');
+        if (!id) return { ok: false, reason: 'не указана держава' };
+        if ((mat.alliances || []).includes(id)) return { ok: false, reason: 'союз уже заключён' };
+        if ((mat.alliances || []).length >= EURulesData.BOT.DIPLO_ALLIANCES) {
+            return { ok: false, reason: `у бота уже ${EURulesData.BOT.DIPLO_ALLIANCES} союза` };
+        }
+        mat.alliances = (mat.alliances || []).concat([id]);
+        const other = Object.values(state.mats || {}).find(m => m && m.id === id);
+        if (other) other.alliances = (other.alliances || []).concat([mat.id]);
+        else state.nprAllies = (state.nprAllies || []).concat([{ bot: mat.id, realm: id }]);
+        const log = diploTurn(state, mat);
+        log.allies.push(id);
+        log.targets.push(id);
+        // Node 7: "…and add 1 [Influence] there if space".
+        const capital = String(cmd.area || '').toUpperCase();
+        if (capital && influenceIn(mat, capital) < EURulesData.DIPLO.INFLUENCE_MAX) {
+            const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === capital.toLowerCase());
+            if (same) same.value += 1;
+            else mat.influence = (mat.influence || []).concat([{ area: capital, value: 1 }]);
+            log.placed.push(capital);
+        }
+        return { ok: true, log: { kind: 'bot', data: { action: 'Alliance', realm: id } } };
+    },
+});
+
+/**
+ * The Royal Marriage of a bot's Diplomacy chart (p. 11 node 9): "Place [Royal
+ * Marriage] on target's Capital". Three marriages at most, as for a player.
+ *   { realm: 'milan' }
+ */
+EURules.add('botMarriage', {
+    hint: 'бот заключает брак по схеме (solo §p. 11, узел 9)',
+    fields: { realm: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const id = String(cmd.realm || '');
+        if (!id) return { ok: false, reason: 'не указана держава' };
+        if ((mat.marriages || []).includes(id)) return { ok: false, reason: 'брак уже заключён' };
+        if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) {
+            return { ok: false, reason: `браков не больше ${EURulesData.DIPLO.MARRIAGES}` };
+        }
+        mat.marriages = (mat.marriages || []).concat([id]);
+        const other = Object.values(state.mats || {}).find(m => m && m.id === id);
+        if (other) other.marriages = (other.marriages || []).concat([mat.id]);
+        const log = diploTurn(state, mat);
+        log.marriages.push(id);
+        log.targets.push(id);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Marriage', realm: id } } };
+    },
+});
+
+/**
+ * The Annexation of a bot's Diplomacy chart (p. 11 node 4): "Annex this NPR.
+ * Remove Bot's [Influence], equal to target's Base Tax + Opponent [Influence],
+ * from target Realm. Score 3 [Prestige]." The NPR's Towns become the bot's, and
+ * the published table of the page is the only thing that decides.
+ *   { realm: 'milan', tax?: 9 }
+ */
+EURules.add('botAnnex', {
+    hint: 'бот аннексирует NPR по схеме (solo §p. 11, узел 4)',
+    fields: { realm: 'string', tax: 'number?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const id = String(cmd.realm || '');
+        if (!id) return { ok: false, reason: 'не указана держава' };
+        if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'аннексируют только державу без игрока' };
+        const areas = EUNpr.areaNames(state, id).map(a => String(a).toUpperCase());
+        const cubes = (mat.influence || []);
+        const mine = areas.reduce((n, a) => n + cubes.filter(i => String(i.area).toUpperCase() === a)
+            .reduce((x, i) => x + (i.value || 0), 0), 0);
+        if (!mine) return { ok: false, reason: 'у бота нет влияния в областях цели' };
+        // "Score 3 [Prestige]" and the towns of the annexed Realm become the bot's.
+        mat.prestige = (mat.prestige || 0) + EURulesData.BOT.ANNEX_PRESTIGE;
+        const taken = [];
+        for (const p of EUNpr.allProvinces(state, id)) {
+            taken.push({ name: p.name, area: p.area, size: p.size || 'small' });
+        }
+        mat.towns = (mat.towns || []).concat(taken.map(t => ({ name: t.name, area: t.area,
+            size: t.size, capital: false, unrest: false })));
+        // The Influence spent is "Base Tax + Opponent [Influence]"; the chart
+        // computed it, and the cube bookkeeping follows the same Areas.
+        const spend = Number(cmd.tax || 0);
+        let left = spend;
+        for (const i of mat.influence.slice()) {
+            if (left <= 0) break;
+            if (!areas.includes(String(i.area).toUpperCase())) continue;
+            const use = Math.min(left, i.value || 0);
+            i.value -= use;
+            left -= use;
+        }
+        mat.influence = (mat.influence || []).filter(i => (i.value || 0) > 0);
+        state.annexed = (state.annexed || []).concat([{ realm: id, by: mat.id,
+            towns: taken.map(t => t.name) }]);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Annex', realm: id,
+            prestige: EURulesData.BOT.ANNEX_PRESTIGE, towns: taken.length, spent: spend } } };
+    },
+});
+
+/**
+ * "Covert Action: Replace 2 Opponent [Influence] with 2 of Bot's [Influence] in
+ * target's Areas. (Prefer target's Capital)" (p. 11 node 6). The opponent cubes
+ * come out first; the bot's go in by the same printed ceiling of the Area.
+ *   { target: 'milan', area: 'LOMBARDY' }
+ */
+EURules.add('botCovert', {
+    hint: 'тайное действие бота: заменить чужое влияние своим (solo §p. 11, узел 6)',
+    fields: { target: 'string', area: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const area = String(cmd.area || '');
+        const target = String(cmd.target || '');
+        if (!area || !target) return { ok: false, reason: 'нужна цель и её область' };
+        if (!EUBotDiplo.enemies(state, mat).includes(target)) {
+            return { ok: false, reason: 'тайное действие только против противника по войне' };
+        }
+        const other = Object.values(state.mats || {}).find(m => m && m.id === target);
+        if (!other) return { ok: false, reason: 'у цели нет планшета с влиянием' };
+        const theirs = (other.influence || []).find(i => String(i.area).toLowerCase() === area.toLowerCase());
+        if (!theirs || !(theirs.value > 0)) return { ok: false, reason: 'у цели нет влияния в этой области' };
+        const take = Math.min(EURulesData.BOT.DIPLO_INFLUENCE_ADD, theirs.value,
+            EURulesData.DIPLO.INFLUENCE_MAX - influenceIn(mat, area));
+        if (take <= 0) return { ok: false, reason: 'в области нет места для своего влияния' };
+        theirs.value -= take;
+        other.influence = (other.influence || []).filter(i => (i.value || 0) > 0);
+        const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === area.toLowerCase());
+        if (same) same.value += take;
+        else mat.influence = (mat.influence || []).concat([{ area, value: take }]);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Covert', target, area, count: take } } };
+    },
+});
+
+/**
+ * Node 11 of the bot's Diplomacy chart (p. 11): "Spend 2 [Bot Power] to add 2
+ * [Influence]" in the Areas of a Realm the Target Chart named. One command for
+ * one printed step: the Power and the cubes are paid together, so a refusal
+ * spends nothing.
+ *   { area: 'PORTUGAL', count?: 2, cost?: 2 }
+ */
+EURules.add('botSpendInfluence', {
+    hint: 'бот тратит силу и кладёт влияние по узлу 11 (solo §p. 11)',
+    fields: { area: 'string', count: 'int?', cost: 'int?', reason: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const area = String(cmd.area || '');
+        if (!area) return { ok: false, reason: 'не указана область' };
+        const add = Math.max(1, Math.min(cmd.count | 0 || EURulesData.BOT.DIPLO_INFLUENCE_ADD,
+            EURulesData.DIPLO.INFLUENCE_PER_TURN));
+        const cost = Math.max(0, cmd.cost | 0 || EURulesData.BOT.DIPLO_CHART_POWER);
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        if (left < cost) return { ok: false, reason: `силы в запасе ${left}, нужно ${cost}` };
+        const room = EURulesData.DIPLO.INFLUENCE_MAX - influenceIn(mat, area);
+        if (room <= 0) return { ok: false, reason: `в области ${area} уже ${EURulesData.DIPLO.INFLUENCE_MAX} влияния` };
+        const put = Math.min(add, room);
+        mat.botSpent = (mat.botSpent || 0) + cost;
+        const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === area.toLowerCase());
+        if (same) same.value += put;
+        else mat.influence = (mat.influence || []).concat([{ area, value: put }]);
+        const log = diploTurn(state, mat);
+        log.placed.push(area);
+        // "→ END TURN": the chart is closed by the step itself.
+        mat.botChart = null;
+        mat.botRoll = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'SpendInfluence', area, count: put,
+            cost, reason: cmd.reason || '', next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
 
 EURules.add('pass', {
     hint: 'спасовать: получить дукаты за порядок паса и закончить ходы в раунде',

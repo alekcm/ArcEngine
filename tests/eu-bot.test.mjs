@@ -14,7 +14,8 @@ function page() {
     const fake = fakePage();
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
         Bot: fake.env.get('EUBot'), Book: fake.env.get('EU_DATA').bots,
-        Target: fake.env.get('EUBotTarget'), All: fake.env.get('EU_DATA') };
+        Target: fake.env.get('EUBotTarget'), All: fake.env.get('EU_DATA'),
+        Diplo: fake.env.get('EUBotDiplo'), Npr: fake.env.get('EUNpr') };
 }
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
@@ -235,10 +236,17 @@ test('Боты: «чего нет в сборке» названо причин�
     // data this build does not have.
     // A chart that IS carried is not on that list any more (V28: Military is in).
     assert.equal(P.Bot.CHART_LATER.Military, undefined);
-    assert.ok(P.Bot.CHART_LATER.Diplomacy);
+    // A chart that IS carried is not on that list any more (V31: Diplomacy is in).
+    assert.equal(P.Bot.CHART_LATER.Diplomacy, undefined);
+    assert.ok(P.Bot.CHART_LATER.Naval);
     assert.ok(P.Bot.NOT_IN_BUILD.Explore);
     assert.equal(P.Bot.CHART_LATER.Colonize, undefined);
-    const later = P.R.apply(state, { t: 'botAction', action: 'Diplomacy' }, { seat: 2 });
+    // Diplomacy IS carried now (V31), so it is a chart, not a refusal: asking
+    // for it as a missing action is itself an error.
+    const carried = P.R.apply(state, { t: 'botAction', action: 'Diplomacy' }, { seat: 2 });
+    assert.equal(carried.ok, false);
+    assert.match(carried.reason, /такого действия у бота нет/);
+    const later = P.R.apply(state, { t: 'botAction', action: 'Naval' }, { seat: 2 });
     assert.equal(later.ok, false);
     assert.match(later.reason, /следующая веха/);
 });
@@ -322,6 +330,81 @@ test('Цели: недопустимая цель чинится по печат
     state.wars.push({ attacker: 'england', defender: 'portugal', ended: false });
     assert.match(T.invalidDiplomatic(state, mat, 'portugal').why, /войне/);
 });
+// --- the Diplomacy chart (p. 11) --------------------------------------------
+
+test('Дипломатия: схема идёт по узлам 1–10 и считает налог по печатным числам', () => {
+    const P = page();
+    const state = party(P, 'Normal');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    // The Bot's own Base Tax is the printed one of its setup card.
+    assert.equal(D.myTax(state, mat), 16, 'Англия: налог 16 по карте 003-1');
+    // "Ignore all Distant NPRs" — Portugal has Distant provinces, but its setup
+    // card is a Western Europe one: it is NOT distant.
+    assert.equal(D.isDistant(state, 'portugal'), false);
+    // Node 8 on this table settles on a Realm whose Areas the page can name.
+    const plan = D.plan(state, 2);
+    assert.ok(plan.node >= 1 && plan.node <= 10, 'узел схемы: ' + plan.node);
+    assert.ok(plan.why && plan.why.length, 'у узла есть причина');
+    const cmd = P.Bot.diploMove(state, 2, plan);
+    assert.ok(cmd && cmd.cmd && cmd.cmd.t, 'шаг схемы даёт команду');
+    const done = P.R.apply(state, cmd.cmd, { seat: 2 });
+    assert.equal(done.ok, true, done.reason);
+    assert.ok((mat.influence || []).length >= 1, 'влияние легло на планшет');
+});
+
+test('Дипломатия: союз и брак по схеме платят не силой, а токенами', () => {
+    const P = page();
+    const state = party(P, 'Normal');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    const mat = state.mats[2];
+    const power = mat.botPower;
+    const ally = P.R.apply(state, { t: 'botAlliance', realm: 'portugal' }, { seat: 2 });
+    assert.equal(ally.ok, true, ally.reason);
+    assert.equal(mat.alliances.includes('portugal'), true);
+    assert.equal(mat.botPower, power, 'союз по схеме не тратит Bot Power');
+    const wed = P.R.apply(state, { t: 'botMarriage', realm: 'portugal' }, { seat: 2 });
+    assert.equal(wed.ok, true, wed.reason);
+    assert.equal(mat.marriages.includes('portugal'), true);
+    // The printed limits still bite: 3 marriages, 3 alliances.
+    P.R.apply(state, { t: 'botMarriage', realm: 'scotland' }, { seat: 2 });
+    P.R.apply(state, { t: 'botMarriage', realm: 'holland' }, { seat: 2 });
+    state.turn.seat = 2;
+    const fourth = P.R.apply(state, { t: 'botMarriage', realm: 'france' }, { seat: 2 });
+    assert.equal(fourth.ok, false);
+    assert.match(fourth.reason, /браков не больше/);
+});
+
+test('Дипломатия: аннексия NPR по узлу 4 даёт престиж и забирает города', () => {
+    const P = page();
+    const state = party(P, 'Normal');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    const mat = state.mats[2];
+    const prestige = mat.prestige || 0;
+    const towns = (mat.towns || []).length;
+    // An NPR whose Capital Area one Realm prints, so its land is on the map.
+    const area = P.Npr.areaNames(state, 'scotland')[0];
+    mat.influence = [{ area, value: 4 }];
+    const res = P.R.apply(state, { t: 'botAnnex', realm: 'scotland', tax: 3 }, { seat: 2 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.prestige, prestige + P.Data.BOT.ANNEX_PRESTIGE, '3 престижа за аннексию');
+    assert.ok((mat.towns || []).length > towns, 'города NPR стали нашими');
+    // The chart spends "Base Tax + Opponent [Influence]" — here the tax alone.
+    const left = mat.influence.filter(i => i.area === area).reduce((n, i) => n + i.value, 0);
+    assert.equal(left, 4 - 3, 'влияние списано на сумму аннексии');
+    // Only an NPR can be annexed by this chart.
+    state.turn.seat = 2;
+    const pr = P.R.apply(state, { t: 'botAnnex', realm: 'france' }, { seat: 2 });
+    assert.equal(pr.ok, false);
+});
+
 // --- the page numbers, read from the booklet's own table of contents ---------
 
 test('Боты: страницы схем — из печатного оглавления буклета, а не из головы', () => {
@@ -505,4 +588,145 @@ test('Боты: военная схема закрывается своим ко
     assert.ok(String(got.why).length > 0, 'схема называет вопрос, на котором кончилась');
     assert.equal(state.mats[2].botChart, null);
     assert.notEqual(state.turn.seat, 2);
+});
+
+// --- the Diplomacy chart (p. 11) --------------------------------------------
+//
+// The page prints eleven Questions and the arrows between them. These tests walk
+// the arrows, not a preference of ours: every step names the node it came from,
+// and the node the chart stands on next is what the arrow prints.
+
+/** A started party on the scenario map, with the Diplomacy chart open at the bot. */
+function diplo(P, level = 'Normal') {
+    const state = party(P, level);
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.mats[2].botChart = 'diplomacy';
+    return state;
+}
+
+test('Дипломатия: «Ignore all Distant NPRs» — дальняя держава не кандидат', () => {
+    const P = page();
+    const state = diplo(P);
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    const rows = D.around(state, mat);
+    assert.ok(rows.length > 0, 'рядом есть державы без игрока');
+    for (const row of rows) {
+        assert.equal(D.isDistant(state, row.id), false, row.id + ' назван дальним, но он в списке');
+        assert.ok(row.areas.length, row.id + ': у кандидата есть области');
+    }
+    // A Realm that is a player at the table is not an NPR and is never "around".
+    assert.equal(rows.some(r => r.id === 'france'), false);
+    // The Bot's own Base Tax is the number its setup row prints.
+    assert.equal(D.myTax(state, mat), 16, 'Англия: налог 16');
+});
+
+test('Дипломатия: узел 6 кладёт 2 влияния в столицу цели, узел 7 — союз', () => {
+    const P = page();
+    const state = diplo(P);
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    const first = D.plan(state, 2);
+    assert.equal(first.step, 'influence', first.why);
+    assert.equal(first.count, P.Data.BOT.DIPLO_INFLUENCE_ADD, 'два кубика за шаг');
+    // The setup card may already print a cube in that Area; the step adds two.
+    const before = D.cubesIn(state, mat, first.area);
+    const moved = P.Bot.diploMove(state, 2, first);
+    assert.equal(P.R.apply(state, moved.cmd, { seat: 2 }).ok, true);
+    assert.equal(D.cubesIn(state, mat, first.area), before + P.Data.BOT.DIPLO_INFLUENCE_ADD);
+    // The arrow of node 6 now leads to 7 (Alliance possible), not back to node 1.
+    const second = D.plan(state, 2);
+    assert.equal(second.step, 'alliance', second.why);
+    assert.equal(second.next, null, 'узел 7 заканчивает ход');
+    const ally = P.Bot.diploMove(state, 2, second);
+    assert.equal(P.R.apply(state, ally.cmd, { seat: 2 }).ok, true);
+    assert.ok(mat.alliances.includes(second.target), 'союз записан на планшете');
+    // Node 7 adds 1 [Influence] on the Capital if there is room.
+    assert.equal(D.cubesIn(state, mat, second.area), before + P.Data.BOT.DIPLO_INFLUENCE_ADD + 1,
+        'кубики узла 6 + 1 за союз');
+});
+
+test('Дипломатия: узел 10 считает, что уже положено за этот ход, и узел 11 тратит силу', () => {
+    const P = page();
+    const state = diplo(P);
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    // Enough Power for node 10's own Question ("6+ [Bot Power] left").
+    mat.botPower = P.Data.BOT.DIPLO_POWER_LEFT + 1;
+    mat.botSpent = 0;
+    const step = D.lastStep(state, mat, D.turn(state, mat), D.N.END);
+    assert.equal(step.step, 'influence', step.why);
+    assert.equal(step.fresh, true);
+    // The Area node 10 names has no cube placed this Turn — that is its Question.
+    assert.equal(D.cubesIn(state, mat, step.area), 0);
+    const moved = P.Bot.diploMove(state, 2, step);
+    assert.equal(P.R.apply(state, moved.cmd, { seat: 2 }).ok, true);
+    // The same Area is refused a second time this Turn, by the printed sentence.
+    const again = P.R.apply(state, { t: 'botInfluence', area: step.area, fresh: true }, { seat: 2 });
+    assert.equal(again.ok, false);
+    assert.match(again.reason, /уже клали за этот ход/);
+    // Node 11 spends 2 [Bot Power] for 2 [Influence] and closes the Turn.
+    const spend = P.Diplo.chartSpend(state, mat, D.turn(state, mat), D.N.SPEND);
+    if (spend.step === 'chartInfluence') {
+        const before = mat.botPower - mat.botSpent;
+        const res = P.R.apply(state, { t: 'botSpendInfluence', area: spend.area,
+            count: spend.count, cost: spend.cost }, { seat: 2 });
+        assert.equal(res.ok, true, res.reason);
+        assert.equal(mat.botPower - mat.botSpent, before - P.Data.BOT.DIPLO_CHART_POWER);
+        assert.equal(mat.botChart, null, 'узел 11 закрывает схему');
+    } else {
+        // No target matched the chart this time: the page says so and stops.
+        assert.equal(spend.step, 'end');
+        assert.match(spend.why, /узел 11/);
+    }
+});
+
+test('Дипломатия: узел 4 аннексирует за влияние и платит 3 престижа', () => {
+    const P = page();
+    const state = diplo(P);
+    const mat = state.mats[2];
+    state.turn.seat = 2;
+    // A Realm whose land the boards print, so there is something to annex.
+    const id = 'scotland';
+    const area = P.Npr.areaNames(state, id)[0];
+    const row = P.Diplo.row(state, mat, id);
+    mat.influence = [{ area, value: row.tax + 1 }];
+    const prestige = mat.prestige || 0;
+    const res = P.R.apply(state, { t: 'botAnnex', realm: id, tax: row.tax }, { seat: 2 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(mat.prestige, prestige + P.Data.BOT.ANNEX_PRESTIGE, '3 престижа за аннексию');
+    assert.ok((mat.towns || []).length > 0);
+});
+
+test('Дипломатия: узел 9 бросает кубик, узел 8 берёт цель из таблицы', () => {
+    const P = page();
+    const state = diplo(P);
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    // Node 9: a Rei whose marriage is possible rolls; 1-2 is "no marriage".
+    const row = D.around(state, mat).find(r => !r.married && r.tax);
+    assert.ok(row, 'есть держава, с которой брак возможен');
+    let sawRoll = false;
+    for (let seed = 1; seed <= 12; seed++) {
+        state.seed = seed;
+        state.rng = 0;
+        const step = D.royalMarriageStep(state, mat, row, D.N.MARRIAGE, D.turn(state, mat));
+        assert.ok([2, 4, 5, 6].includes(step.die) || step.die >= 1, 'бросок обычным кубиком');
+        assert.ok(step.die >= 1 && step.die <= P.Data.BOT.CHART_DIE);
+        if (step.die <= P.Data.BOT.DIPLO_MARRIAGE_ROLL) {
+            assert.equal(step.step, 'goto');
+            assert.equal(step.next, D.N.END, '1–2 → узел 10');
+            sawRoll = true;
+        } else {
+            assert.equal(step.step, 'marriage');
+            assert.equal(step.next, null, '3–6 → брак и конец хода');
+        }
+    }
+    assert.equal(sawRoll, true, 'бросок 1–2 действительно случается');
+    // Node 8: the printed Diplomatic Target Chart names the Realm.
+    const walked = D.walk(state, mat, D.N.CHART, D.turn(state, mat));
+    assert.ok(['goto', 'end'].includes(walked.step), walked.why);
+    assert.match(walked.why, /узел 8/);
 });
