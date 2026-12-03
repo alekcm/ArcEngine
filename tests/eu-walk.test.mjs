@@ -20,6 +20,17 @@ import { ROOT } from './browser-scripts.mjs';
 const ROUNDS = 4;
 
 /**
+ * The Event Action as a player really sends it: the leftmost open card of the
+ * display, with option A when the card offers a choice (§05 step 1, §16.2).
+ */
+const takeEventCommand = (state, P) => {
+    const slot = (state.eventDisplay || []).find(x => x.faceUp);
+    if (!slot) return { t: 'takeEvent' };
+    const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
+    return { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined };
+};
+
+/**
  * The Area graph a served game gets: the server puts `data/adjacency.json` into
  * the state of every room. Read from the same file, so a walk without neighbours
  * (and therefore without Move, Fight or Retreat) cannot happen unnoticed.
@@ -330,7 +341,7 @@ test('обход: четыре раунда всеми командами, ка�
                 continue;
             }
             if (mat.eventsTaken < 1) {
-                act(seat, { t: 'takeEvent', event: 'unknown' });
+                act(seat, takeEventCommand(state, P));
                 continue;
             }
             let cmd = null;

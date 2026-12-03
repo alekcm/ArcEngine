@@ -498,10 +498,10 @@
       ]
     },
     {
-      "raw": "Trade Node",
+      "raw": "Influence",
       "count": 290,
       "kind": "icon",
-      "icon": "trade-node",
+      "icon": "influence",
       "files": [
         "BATCHES.md",
         "boards/bot-targeting-aragon-portugal-castile.md",
@@ -509,10 +509,10 @@
       ]
     },
     {
-      "raw": "Influence",
-      "count": 289,
+      "raw": "Trade Node",
+      "count": 290,
       "kind": "icon",
-      "icon": "influence",
+      "icon": "trade-node",
       "files": [
         "BATCHES.md",
         "boards/bot-targeting-aragon-portugal-castile.md",

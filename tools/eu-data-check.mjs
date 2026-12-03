@@ -231,6 +231,86 @@ for (const r of playable) {
     }
 }
 
+// --- 2b. Areas and their Provinces (boards/e1*-e4) --------------------------
+// The Areas are printed on the maps as a table; a Province is placed by the
+// transcription, not by a guess. So: every Town a Realm starts with must land in
+// an Area, or the game cannot ask "is this the Capital Area" about it; and a
+// Province put in two Areas must be a conflict the boards themselves mark.
+const areasBook = read('areas.json');
+const provinceOf = areasBook.province || {};
+const areaNames = new Set((areasBook.areas || []).map(a => a.name));
+const uncertain = areasBook.uncertain || {};
+for (const [area, of] of Object.entries(provinceOf)) {
+    if (!areaNames.has(of)) fail(`провинция ${area} отнесена к области «${of}», которой нет в списке`);
+}
+for (const c of areasBook.conflicts || []) {
+    if (provinceOf[c.province] !== c.a && provinceOf[c.province] !== c.b) {
+        fail(`расхождение по ${c.province} записано, но провинция не в ${c.a} и не в ${c.b}`);
+    }
+}
+for (const [province, why] of Object.entries(uncertain)) {
+    if (!areaNames.has(why.area)) fail(`неуверенное чтение ${province} ссылается на область «${why.area}»`, why.why);
+}
+const townAreas = [];      // Towns of the starting position that no board places
+for (const r of playable) {
+    for (const p of r.setup.provinces) {
+        if (provinceOf[p.name] || uncertain[p.name]) continue;
+        townAreas.push(`${p.name} (${r.id})`);
+    }
+}
+if (townAreas.length) {
+    // Not an error while the boards of a region are not transcribed yet; but the
+    // screen must be able to say "this Province has no Area", so the count is
+    // checked here and printed by the game, never filled in by a guess.
+    warn(`${townAreas.length} стартовых провинций без области на напечатанных картах: ` +
+        townAreas.slice(0, 8).join(', ') + (townAreas.length > 8 ? ' …' : ''));
+}
+for (const [province, of] of Object.entries(provinceOf)) {
+    const area = (areasBook.areas || []).find(a => a.name === of);
+    if (area && !area.provinces.includes(province)) fail(`${province} указана в области ${of}, но её нет в списке провинций этой области`);
+}
+
+// --- 2c. Event Cards (§16) --------------------------------------------------
+const events = read('events.json');
+const evIds = new Set();
+for (const c of events.cards) {
+    if (evIds.has(c.id)) fail(`событие ${c.id} разобрано дважды`);
+    evIds.add(c.id);
+    if (!(c.age >= 1 && c.age <= 4)) fail(`событие ${c.id}: нет эпохи`);
+    if (!c.mark) fail(`событие ${c.id}: нет маркера (1/2/X)`);
+    if (!c.title) fail(`событие ${c.id}: нет названия`);
+    if (!c.options.length && !c.text) fail(`событие ${c.id}: ни текста, ни вариантов`);
+    const seenChoice = new Set();
+    const keys = new Set();
+    for (const o of c.options) {
+        if (!['A', 'B'].includes(o.choice)) fail(`событие ${c.id}: вариант «${o.choice}»`);
+        if (!o.key || keys.has(o.key)) fail(`событие ${c.id}: вариант без ключа или с повтором ключа`);
+        keys.add(o.key);
+        if (seenChoice.has(o.choice) && !c.misprint) {
+            fail(`событие ${c.id}: вариант ${o.choice} повторяется без пометки misprint`);
+        }
+        seenChoice.add(o.choice);
+        if (!o.text) fail(`событие ${c.id}: вариант ${o.choice} без текста`);
+    }
+    if (c.misprint && seenChoice.size === c.options.length) fail(`событие ${c.id}: misprint без повтора буквы`);
+    if (c.kind === 'realm' && !c.realm) fail(`событие ${c.id}: державное, но без державы`);
+    if (c.kind !== 'realm' && c.realm) fail(`событие ${c.id}: общее, но с державой ${c.realm}`);
+}
+// A Realm-specific Event of a Realm the 1444 aid never names (Persia is on the
+// 1618 side) has nowhere to land: its card is printed, its Realm is not in play.
+// That is a gap of the scenario, so it is named here and never filled in.
+const eventRealmGap = new Set();
+for (const c of events.cards.filter(c => c.realm)) {
+    if (!realms.some(r => r.id === c.realm)) eventRealmGap.add(c.realmName + ' (' + c.realm + ')');
+}
+if (eventRealmGap.size) {
+    warn(`события держав, которых нет в памятке 1444: ${[...eventRealmGap].join(', ')} — такие карты в колоду не попадут`);
+}
+const misprints = events.cards.filter(c => c.misprint).map(c => c.id);
+if (misprints.length) warn(`на картах событий повторяется буква варианта (как напечатано): ${misprints.join(', ')}`);
+const perAge = [1, 2, 3, 4].map(a => events.cards.filter(c => c.age === a).length);
+if (perAge.some(n => n === 0)) fail('в одной из эпох нет событий: ' + perAge.join('/'));
+
 // --- 3. Icons ---------------------------------------------------------------
 const canonical = new Set(icons.canonical);
 for (const s of icons.symbols) {

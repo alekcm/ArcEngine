@@ -54,6 +54,10 @@ const EUState = {
         // V10: the Trade deck and its discard pile. The cards left in it are a
         // count on the table, the pile order is the shuffle — as secret as `decks`.
         tradeDeck: 'secret',
+        // V13: the Age's Event pile. Its order is the shuffle — as secret as the
+        // Action decks; the row dealt from it is on the open table.
+        eventDeck: 'secret',
+        eventDisplay: 'public',
         tradeSeq: 'secret',
         trade: 'public',
     },
@@ -112,6 +116,11 @@ const EUState = {
             tradeDeck: { draw: [], discard: [] },
             tradeSeq: 0,
             trade: null,
+            // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
+            // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
+            // is the shuffle and stays secret; the row lies open on the table.
+            eventDeck: null,
+            eventDisplay: [],
         };
     },
 

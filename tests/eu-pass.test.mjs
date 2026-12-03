@@ -30,12 +30,29 @@ function actionPhase(P, n = 3) {
     return state;
 }
 
-/** Everyone takes the Event Action in turn order, so the phase is ready to pass. */
+/** Take the leftmost open Event, choosing A when the card offers a choice. */
+function takeOne(state, P, seat) {
+    const slot = (state.eventDisplay || []).find(s => s.faceUp);
+    if (!slot) return { ok: false, reason: 'на столе нет открытого события' };
+    const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
+    const option = card && card.options.length ? 'A' : undefined;
+    return P.Rules.apply(state, { t: 'takeEvent', event: slot.id, option }, { seat });
+}
+
+/**
+ * Everyone takes the Event Action in turn order, so the phase is ready to pass.
+ * The Event is the card lying open on the display (§16.2) — this file tests the
+ * order of Turns, not the cards, so it always takes the leftmost open one.
+ */
 function takeEvents(state, P, n) {
     for (let i = 0; i < n; i++) {
         const seat = state.turn.seat;
-        assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: 'e' + i }, { seat }).ok, true);
+        assert.equal(takeOne(state, P, seat).ok, true, 'событие берётся на месте ' + seat);
     }
+    // Taking an Event collects the Ducats piled on its card (§05 step 1). That is
+    // the Event's money, not the Pass ladder's: this file counts the ladder, so
+    // every treasury goes back to its printed start first.
+    for (const mat of Object.values(state.mats)) mat.ducats = P.Data.SETUP.DUCATS;
 }
 
 test('пас: ход открывается первым игроком и идёт по местам', () => {
@@ -213,9 +230,10 @@ test('пас: если первый игрок спасовал первым, ж
 test('пас: событие берётся раз в раунд, и после него ход уходит', () => {
     const P = page();
     const state = actionPhase(P, 3);
-    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: 'a' }, { seat: 0 }).ok, true);
+    const first = (state.eventDisplay || []).find(s => s.faceUp);
+    assert.equal(takeOne(state, P, 0).ok, true);
     assert.equal(state.turn.seat, 1);
-    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: 'b' }, { seat: 0 }).ok, false,
+    assert.equal(P.Rules.apply(state, { t: 'takeEvent', event: first.id }, { seat: 0 }).ok, false,
         'второе событие в раунде не берётся');
     assert.equal(state.mats[0].eventsTaken, P.Data.TURN.EVENT_PER_ROUND);
 });
@@ -277,8 +295,8 @@ test('пас: в последней волне без события дают е
     const P = page();
     const state = actionPhase(P, 3);
     // Seats 0 and 1 take their Event and Pass; seat 2 defers its Event.
-    P.Rules.apply(state, { t: 'takeEvent', event: 'a' }, { seat: 0 });
-    P.Rules.apply(state, { t: 'takeEvent', event: 'b' }, { seat: 1 });
+    assert.equal(takeOne(state, P, 0).ok, true);
+    assert.equal(takeOne(state, P, 1).ok, true);
     assert.equal(state.turn.seat, 2);
     assert.equal(P.Rules.apply(state, { t: 'pass' }, { seat: 0 }).ok, false, 'не свой ход');
     // Seat 2 spends its Turn without an Event and the wheel comes round to 0.
@@ -297,7 +315,7 @@ test('пас: в последней волне без события дают е
     assert.equal(state.turn.seat, 2, 'без события место получает ещё ход');
 
     // Taking the Event is what ends its Round: the phase closes right after.
-    const last = P.Rules.apply(state, { t: 'takeEvent', event: 'c' }, { seat: 2 });
+    const last = takeOne(state, P, 2);
     assert.equal(last.ok, true);
     assert.equal(state.mats[2].hasPassed, true);
     assert.equal(state.turn.phase, 'peace');

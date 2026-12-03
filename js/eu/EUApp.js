@@ -25,6 +25,7 @@ const EUApp = {
         ['war', 'Война'],
         ['diplo', 'Дипломатия'],
         ['trade', 'Торговля'],
+        ['events', 'События'],
         ['sieges', 'Осады'],
         ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
@@ -157,6 +158,7 @@ const EUApp = {
         else if (this.tab === 'war') this.renderWar();
         else if (this.tab === 'diplo') this.renderDiplo();
         else if (this.tab === 'trade') this.renderTrade();
+        else if (this.tab === 'events') this.renderEvents();
         else if (this.tab === 'sieges') this.renderSieges();
         else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
@@ -676,6 +678,50 @@ const EUApp = {
      * out — take the income of a row or decline for 2 Ducats. Not a number is
      * computed here: the rows, the Ducats and the refusals come from the view.
      */
+    /**
+     * The Events tab (§16.2): the row dealt for this Round. A face-up card is
+     * readable and takeable; a face-down one is only a back with the Ducats piled
+     * on it, because its text is not on the table yet.
+     */
+    renderEvents() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">События видны за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const e = v.events;
+        const my = v.you.seat === v.turn.seat && v.turn.phase === 'action';
+        const owe = (e.taken || 0) < e.perRound;
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-events';
+        const card = c => `<article class="eu-event${c.faceUp ? '' : ' back'}">
+                <header><b>${c.faceUp ? esc(c.title) : 'Событие закрыто'}</b>
+                    <span>${esc(c.id)}${c.mark ? ' · маркер ' + esc(c.mark) : ''}</span></header>
+                ${c.ducats ? `<p class="eu-event-ducats">на карте ${c.ducats} дукат(ов)</p>` : ''}
+                ${c.text ? `<p class="eu-event-text">${esc(c.text)}</p>` : ''}
+                ${c.options.length ? `<ol class="eu-event-opts">${c.options.map(o =>
+                    `<li><b>${esc(o.choice)}) ${esc(o.title)}</b> — ${esc(o.text)}</li>`).join('')}</ol>` : ''}
+                ${c.faceUp && my && owe ? `<div class="eu-event-acts">
+                    ${c.options.length
+                        ? c.options.map(o => `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}" data-option="${esc(o.key || o.choice)}">Взять: ${esc(o.key || o.choice)}</button>`).join('')
+                        : `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}">Взять событие</button>`}
+                </div>` : ''}
+            </article>`;
+        wrap.innerHTML = `
+            <header class="eu-events-head">
+                <h2>События</h2>
+                <span class="eu-hint">Раунд ${v.turn.round}: на столе ${e.dealt}, в колоде ${e.left}.
+                    Взятие даёт дукаты с карты и кладёт ${e.clue.ADD_PER_LEFT} дуката на каждую оставшуюся открытую.</span>
+            </header>
+            ${owe && my ? '<p class="eu-lede">Ваше действие события ещё не сделано: без него пасовать нельзя.</p>' : ''}
+            <section class="eu-event-row">${e.cards.length ? e.cards.map(card).join('') : '<p class="eu-lede">Стол событий пуст.</p>'}</section>`;
+        for (const b of this.all(wrap, '[data-event]')) {
+            b.addEventListener('click', () => this.cmd('takeEvent',
+                { event: b.dataset.event, option: b.dataset.option || undefined }));
+        }
+        this.body.appendChild(wrap);
+    },
+
     /**
      * The Sieges tab (§9.8): every Province by Area, who Owns it and who stands
      * on it, and a Siege button where my Army stands and Enemy Provinces do.

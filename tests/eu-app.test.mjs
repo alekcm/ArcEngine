@@ -191,7 +191,14 @@ test('панель: в последней волне нет кнопки пас�
     }
     P.env.get('EURules').apply(state, { t: 'start' }, { seat: 0 });
     P.env.get('EURules').apply(state, { t: 'nextPhase' }, { seat: 0 });
-    for (const seat of [0, 1, 2]) P.env.get('EURules').apply(state, { t: 'takeEvent', event: 'e' }, { seat });
+    // The Event Action takes the card lying open on the display (§16.2).
+    const take = seat => {
+        const slot = (state.eventDisplay || []).find(x => x.faceUp);
+        const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
+        return P.env.get('EURules').apply(state,
+            { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined }, { seat });
+    };
+    for (const seat of [0, 1, 2]) take(seat);
     // Two passes spend the ladder for three players; seat 2 gets the last Turn.
     P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 0 });
     P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 1 });

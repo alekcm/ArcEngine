@@ -114,6 +114,17 @@ const EUView = {
                     }),
                 };
             })(),
+            // Events (§16.2): the row dealt for this Round, the Ducats piled on
+            // each card, and whether this seat still owes its Event Action.
+            events: (() => {
+                const mat = state.mats[seat] || {};
+                return {
+                    ...EURules.eventRow(state),
+                    taken: mat.eventsTaken || 0,
+                    perRound: EURulesData.TURN.EVENT_PER_ROUND,
+                    clue: EURulesData.EVENT,
+                };
+            })(),
             sieges: (() => {
                 const mat = state.mats[seat] || {};
                 const rows = EUSiege.provinces(state);
@@ -339,5 +350,6 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck'],
+        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
+        'eventDeck', 'eventDisplay'],
 };

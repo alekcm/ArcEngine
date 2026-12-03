@@ -491,6 +491,161 @@ function parseMilestoneSheet(name) {
     return milestones;
 }
 
+// ---------------------------------------------------------------------------
+//  Event Cards (p. 39-41): cards/dd-events-*.md
+//
+//  An Event is a card of the Age deck, not a rule: the transcription prints its
+//  ID, its sort mark, its A/B options word for word, the Realm it belongs to and
+//  the symbols along its bottom edge. Those bottom symbols are what an UNPICKED
+//  Event still resolves (§16.4), so they are kept as data, never re-worded.
+// ---------------------------------------------------------------------------
+
+/** Sort mark of an Event card: "**Маркер:** X." -> "X" (else ""). */
+function parseEventMark(text) {
+    const m = /\*\*Маркер:\*\*\s*([0-9X]+)/i.exec(text || '');
+    return m ? m[1].toUpperCase() : '';
+}
+
+/** Age of an Event from its printed ID: the first digit is the Age (§16.1). */
+function ageOfEventId(id) {
+    const m = /^(\d)/.exec(id || '');
+    return m ? Number(m[1]) : 0;
+}
+
+/**
+ * The A/B options of one Event, in the order printed. A line that starts with
+ * "A)" or "B)" opens an option; the lines under it belong to that option until
+ * the next heading. An Event without an option is a plain card: its text is the
+ * whole body, and `options` is empty.
+ */
+function parseEventOptions(body) {
+    const options = [];
+    const plain = [];
+    let current = null;
+    for (const raw of body.split('\n')) {
+        const line = raw.trim();
+        if (!line || line.startsWith('##') || line.startsWith('|')) continue;
+        const bare = line.replace(/\*\*/g, '').trim();
+        // "A) Follow Alfons' testament: Remove all …" — the option headline and
+        // the first sentence of its text sit on the same printed line.
+        const opt = /^([AB])\)\s*(.+)$/.exec(bare);
+        if (opt) {
+            if (current) options.push(current);
+            const rest = opt[2];
+            const cut = /^(.{2,60}?[:.])\s+(.*)$/.exec(rest);
+            current = cut
+                ? { choice: opt[1], title: cut[1].replace(/[:.]$/, '').trim(), text: cut[2].trim() }
+                : { choice: opt[1], title: rest.replace(/[:.]$/, '').trim(), text: '' };
+            continue;
+        }
+        // The card's own labels (Маркер / Персонаж / Вторичные эффекты / Нижние
+        // символы) are read separately; they are not part of the Event's text.
+        if (/^(Маркер|Персонаж|Вторичные эффекты|Нижни[ех] символ|Правитель|Примечание|Источник):/.test(bare)) continue;
+        if (line.startsWith('**') && /^\*\*[^*]+:\*\*/.test(line)) continue;
+        if (current) current.text = (current.text ? current.text + ' ' : '') + bare;
+        else plain.push(bare);
+    }
+    if (current) options.push(current);
+    // A printed card may carry the same letter twice (134-1 says so in a note,
+    // 229-2 shows it on the card). Two choices are still two choices: each keeps
+    // its printed letter and gets a stable key — "A" and "A2".
+    const used = new Map();
+    for (const option of options) {
+        const seen = (used.get(option.choice) || 0) + 1;
+        used.set(option.choice, seen);
+        option.key = seen === 1 ? option.choice : option.choice + seen;
+    }
+    return { options, plain };
+}
+
+/** The printed name of a Realm on an Event card -> the id of that Realm. */
+function realmIdOfName(name) {
+    const slug = slugFold(name);
+    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
+    const realms = book.realms || [];
+    const exact = realms.find(r => r.id === slug);
+    if (exact) return exact.id;
+    const byName = realms.find(r => slugFold(String(r.name).replace('*', '')) === slug);
+    if (byName) return byName.id;
+    // "Teutonic Order" is the card's name; the aid abbreviates it ("Teutonic
+    // Ord."), and the file of the aid already carries that translation.
+    // "Teutonic Order" the card name -> "Teutonic-Ord" the aid's print.
+    const words = name.split(/\s+/);
+    const abbreviated = slugFold(words[0]) + '-ord';
+    const alias = REALM_ALIAS[abbreviated] || REALM_ALIAS[slugFold(name).split('-').slice(0, 2).join('-')];
+    if (alias && realms.some(r => r.id === alias)) return alias;
+    // "Savoy/Piedmont" is printed as one card name for the Realm of Savoy.
+    for (const part of name.split('/')) {
+        const hit = realms.find(r => r.id === slugFold(part) || slugFold(String(r.name).replace('*', '')) === slugFold(part));
+        if (hit) return hit.id;
+    }
+    // A Realm the guide never names (Persia is not in the 1444 table): the card
+    // still belongs to it, and the gap is printed by the data check, not hidden.
+    return slug;
+}
+
+function parseEvents() {
+    const dir = 'cards';
+    const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
+    const cards = [];
+    const seen = new Map();
+    for (const name of names) {
+        const rel = dir + '/' + name;
+        const text = read(rel);
+        // Each "## …" is one card: "## 11A-4 Growth of Cities" or
+        // "## Aragon — 118-1 The Aragonese Succession" (a Realm-specific card).
+        const parts = text.split(/^## /m).slice(1);
+        for (const part of parts) {
+            const lines = part.split('\n');
+            const head = lines[0].trim();
+            const m = /^(?:([^—]+?)\s+—\s+)?(\d+A?-?\d*[AB]?)\s+(.*)$/.exec(head);
+            if (!m) continue;
+            const id = m[2].trim();
+            if (seen.has(id)) continue;
+            // A Realm-specific card prints its Realm in two ways: in front of the
+            // ID ("## Aragon — 118-1 …") or after the title ("## 102-3 The
+            // Impotent King — Castile"). Both are the same fact.
+            let realmName = m[1] ? m[1].trim() : '';
+            let title = m[3].trim();
+            if (!realmName) {
+                const tail = /\s+—\s+([A-Z][A-Za-z ./]+)$/.exec(title);
+                if (tail) { realmName = tail[1].trim(); title = title.slice(0, tail.index).trim(); }
+            }
+            const body = lines.slice(1).join('\n');
+            const { options, plain } = parseEventOptions(body.replace(/\*\*Маркер:[\s\S]*?\n/, '\n'));
+            const secondary = /\*\*Вторичные эффекты:\*\*\s*([^\n]+)/.exec(body);
+            const bottoms = /\*\*Нижни[ех] символ[ыа]:?\*\*\s*([^\n]+)/.exec(body);
+            const character = /\*\*Персонаж:\*\*\s*([^\n]+)/.exec(body);
+            const record = {
+                id,
+                age: ageOfEventId(id),
+                // §16.1: A-Events "make the engine tick", B-Events may be swapped,
+                // a card without a letter is a Realm-specific Event.
+                kind: /A/i.test(id) ? 'A' : (/B/i.test(id) ? 'B' : 'realm'),
+                // The printed Realm name of the card -> the Realm's own id, by the
+                // names the realms file carries. "Savoy/Piedmont" is one card name
+                // for two ids, and the data says which of them exists.
+                realm: realmName ? realmIdOfName(realmName) : '',
+                realmName,
+                title,
+                mark: parseEventMark(body),
+                options,
+                // Same letter on two options: the card prints it that way.
+                misprint: options.length > new Set(options.map(o => o.choice)).size,
+                // An Event with no A/B choice: the printed text acts as it says.
+                text: plain.join(' ').replace(/\s+/g, ' ').trim(),
+                secondary: secondary ? secondary[1].trim() : '',
+                bottom: bottoms ? bottoms[1].trim() : (secondary ? '' : ''),
+                character: character ? character[1].trim() : '',
+                source: rel,
+            };
+            seen.set(id, record);
+            cards.push(record);
+        }
+    }
+    return cards;
+}
+
 function parseIdeasAndMissions() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir));
@@ -570,69 +725,123 @@ function parseCharacter(cell) {
 // ---------------------------------------------------------------------------
 
 /**
- * One cell of a printed province list -> the province names it names.
- * "@@Dresden (**подчёркнута** = столица ›Saxony)**" -> ["Dresden"]; a fragment
- * in brackets ("(Padova? — fragment)") is not a province of the Area yet.
+ * One cell of a printed province list -> the provinces it names, in the order
+ * the board prints them, and whether the board prints the name clearly.
+ *
+ * Two kinds of doubt are marked IN THE TRANSCRIPTION and must stay marked here:
+ *  - a "?" after the name ("Rzhhev?", "Polockas?") — the reader was unsure of
+ *    the spelling, so the name may not match the card's own wording;
+ *  - a name in brackets ("(Kijev?)") — the reader was unsure it belongs to that
+ *    Area at all.
+ * Dropping the mark would turn a doubt into a fact. So a suspected name still
+ * gives its Province an Area (it is the best reading the text offers), and the
+ * list of suspects is handed to the game as `uncertain`, where the screen can say
+ * so. A name whose spelling is in doubt is also looked up among the alternatives
+ * the cell prints in quotes.
  */
 function parseProvinceCell(cell) {
-    const out = [];
-    for (const raw of String(cell).split(';')) {
+    const sure = [];
+    const uncertain = [];
+    // Provinces are separated by ";" on the Western boards and by "," on the
+    // Eastern ones; no printed Province name contains either mark.
+    for (const raw of String(cell).split(/[;,]/)) {
         let text = raw.replace(/\*\*/g, '').trim();
-        if (!text || text.startsWith('(') || /^(тёмн|серебр|золот)/i.test(text)) continue;
+        if (!text || text.startsWith('—') || /^(тёмн|серебр|золот)/i.test(text)) continue;
+        // In brackets: "the reader is not sure this Province is here".
+        const bracketed = /^\(/.test(text);
         text = text.replace(/\s*\(.*$/, '').trim();          // the note in brackets
         text = text.replace(/\s+—.*$/, '').trim();             // a dash note
+        // "Ottoman crescent)" — a bracket the reader could not close is a note of
+        // the board (the Muslim crescent), not a Province. No printed name ends in
+        // a bracket.
+        if (/[()]/.test(text) || text.split(/\s+/).length > 3) continue;
+        // A cell that names something other than a Province ("Trade Node-круг
+        // «Saxony»") is a note of the board: a Province name never says so.
+        if (/Trade Node|Sea Zone|икон|маркер|щит|watermark/i.test(text)) continue;
+        // A "?" in the NAME is a doubt about the name ("Rzhhev?", "Olonets?"). A
+        // "?" inside a note ("Venezia (**?подчёркнута** — флаг)") is a doubt about
+        // an underline, not about the Province, and the note is already gone above.
+        const unsure = /\?/.test(text);
         text = text.replace(/[?✓★]/g, '').trim();
         if (!text || !/^[A-ZÀ-Þ]/.test(text)) continue;
         if (text.split(/\s+/).length > 3) continue;            // a sentence, not a name
-        out.push(text);
+        (bracketed || unsure ? uncertain : sure).push(text);
     }
-    return out;
+    return { sure, uncertain };
 }
 
 /** Is this Area a sea zone rather than a land Area? */
 function isSeaArea(name) {
-    return /SEA|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY/.test(name);
+    return /SEA\b|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY|ARCHIPELAGO|STRAIT|SOUND/.test(name);
 }
 
 function parseAreas() {
     const dir = 'boards';
-    // Every board section that prints "| Area | Provinces |": Western Europe
-    // (e1a-e1f), Eastern Europe (e2) and the Near East (e4). The other boards
-    // print sea labels and markers, not province lists.
+    // Every board that prints "| Area | Provinces |": Western Europe (e1a-e1f),
+    // Eastern Europe (e2) and the Near East (e4). The other boards print sea
+    // labels and markers, not province lists.
     const list = fs.readdirSync(files(dir)).filter(f => /^e[124][a-f]?[-.].*\.md$/.test(f)).sort();
-    /** @type {Map<string, {name:string, provinces:string[], boards:string[]}>} */
+    /** @type {Map<string, {name:string, provinces:string[], uncertain:string[], boards:string[], owners:string[]}>} */
     const areas = new Map();
     const seen = new Map();          // province -> Area (first board wins)
     const conflicts = [];
     for (const name of list) {
         const rel = dir + '/' + name;
         for (const line of read(rel).split('\n')) {
-            const row = /^\|\s*([A-Z][A-Z &.,''-]{2,}?)\s*\|\s*([^|]*)\|\s*([^|]*)\|/.exec(line);
-            if (!row) continue;
+            const cells = /^\|([^|]*)\|([^|]*)\|([^|]*)\|/.exec(line);
+            if (!cells) continue;
             // "WALES & WESSEX (коричневая)" -> "WALES & WESSEX": the colour of the
             // mass is a note of the board, not part of the printed Area name.
-            const area = row[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ');
-            if (isSeaArea(area)) continue;
-            const provinces = parseProvinceCell(row[2]);
-            if (!provinces.length) continue;
+            const area = cells[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ');
+            if (!/^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’-]{2,}$/.test(area) || isSeaArea(area)) continue;
+            const cell = parseProvinceCell(cells[2]);
+            if (!cell.sure.length && !cell.uncertain.length) continue;
             // An index table repeats a name with a colour ("BOHEMIA | золотой");
             // parseProvinceCell already dropped those, so this is a real Area.
-            if (!areas.has(area)) areas.set(area, { name: area, provinces: [], boards: [] });
+            if (!areas.has(area)) areas.set(area, { name: area, provinces: [], uncertain: [], boards: [], owners: [] });
             const entry = areas.get(area);
             if (!entry.boards.includes(name)) entry.boards.push(name);
-            for (const province of provinces) {
+            for (const province of cell.sure) {
+                if (entry.uncertain.includes(province)) continue;   // now printed for sure
                 if (!entry.provinces.includes(province)) entry.provinces.push(province);
                 if (seen.has(province) && seen.get(province) !== area) {
-                    conflicts.push({ province, a: seen.get(province), b: area });
+                    if (!conflicts.some(c => c.province === province && c.a === seen.get(province) && c.b === area)) {
+                        conflicts.push({ province, a: seen.get(province), b: area });
+                    }
                 } else {
                     seen.set(province, area);
                 }
+            }
+            // A name the board prints with a "?" is still the best reading of that
+            // Province, so it gets the Area — but it is listed as uncertain too.
+            for (const province of cell.uncertain) {
+                if (entry.provinces.includes(province)) continue;
+                if (!entry.uncertain.includes(province)) entry.uncertain.push(province);
+                if (!seen.has(province)) seen.set(province, area);
+            }
+            // "| JUTLAND | Vestjylland… | … | ›Denmark (…); Holstein — NPR |" — the
+            // Realm that holds the Area, as the board's last cell prints it. In an
+            // index table the same cell is a Province list, so this only reads a
+            // flag mark, never a bare name.
+            const own = /›([^;)+]+)/.exec(cells[3]);
+            if (own) {
+                const who = own[1].trim().replace(/\s*\(.*$/, '').trim();
+                if (who && who.split(/\s+/).length <= 3 && !entry.owners.includes(who)) entry.owners.push(who);
             }
         }
     }
     const provinceOf = {};
     for (const area of areas.values()) for (const p of area.provinces) provinceOf[p] = area.name;
-    return { areas: [...areas.values()], province: provinceOf, conflicts };
+    // A name read with a "?" gets its Area above, and is named here as a doubt:
+    // the screen prints "?" by it instead of passing a guess off as print.
+    const uncertain = {};
+    for (const area of areas.values()) {
+        for (const p of area.uncertain) {
+            if (provinceOf[p]) continue;
+            if (!uncertain[p]) uncertain[p] = { area: area.name, why: '?' };
+        }
+    }
+    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts };
 }
 
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
@@ -1002,8 +1211,12 @@ export function build() {
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
         'trade.json': { version: 1, source: 'cards/trade-*.md', alias: TRADE_NODE_ALIAS, cards: tradeCards },
-        'areas.json': { version: 1, source: 'boards/e1[a-f]-we-1444-*.md',
-            areas: areaBook.areas, province: areaBook.province, conflicts: areaBook.conflicts },
+        'areas.json': { version: 1,
+            source: 'boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)',
+            areas: areaBook.areas, province: areaBook.province,
+            uncertain: areaBook.uncertain, conflicts: areaBook.conflicts },
+        'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
+            cards: parseEvents() },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,

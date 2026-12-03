@@ -206,6 +206,24 @@ const EURulesData = {
     },
 
     /**
+     * Events — rules/16a-event-decks-and-guidelines.md §16.1-16.2 and
+     * rules/05-basic-actions.md "Event (mandatory)".
+     */
+    EVENT: {
+        // §16.2: "a number of Events equal to the number of players plus 1".
+        DISPLAY_EXTRA: 1,
+        // §16.2: "The first 3 Events (from the left) are placed face-up".
+        FACE_UP: 3,
+        // 05-basic-actions step 1-2: taking an Event collects the Ducats on it, and
+        // 2 Ducats from the General Supply go onto each Event still face-up.
+        COLLECT: 'on the card',
+        ADD_PER_LEFT: 2,
+        // §16.1: all A-Events of the Age are in the deck; B-Events are listed by
+        // the scenario. The transcription is the list until a scenario narrows it.
+        DECK: { A: true, B: true, REALM: 'playable' },
+    },
+
+    /**
      * Sieges and Occupation — rules/09c-battles-sieges.md §9.8 and
      * rules/09a-war-capacities-units.md (Siege Strength of a Unit).
      */
@@ -395,6 +413,7 @@ const EURulesData = {
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
+        EVENT: 'rules/16a-event-decks-and-guidelines.md §16.1-16.2, rules/05-basic-actions.md (Event Action)',
         TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },
 };

@@ -1,24 +1,118 @@
 {
   "version": 1,
-  "source": "boards/e1[a-f]-we-1444-*.md",
+  "source": "boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)",
   "areas": [
+    {
+      "name": "SCOTLAND",
+      "provinces": [
+        "Perth",
+        "Aberdeen",
+        "Lothian",
+        "Ayrshire"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "IRELAND",
+      "provinces": [
+        "Ulaith",
+        "Pale",
+        "Laighin",
+        "Mhumhain"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "NORTHUMBRIA",
+      "provinces": [
+        "Northumberland",
+        "York",
+        "Lancashire"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "WALES & WESSEX",
+      "provinces": [
+        "Shrewsbury",
+        "Wales",
+        "Wessex"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "EAST ANGLIA",
+      "provinces": [
+        "Oxford",
+        "Essex",
+        "London"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "TRØNDELAG",
+      "provinces": [
+        "Trondheim"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": []
+    },
     {
       "name": "VESTLANDET",
       "provinces": [
         "Bergenhus"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
-      ]
+      ],
+      "owners": []
+    },
+    {
+      "name": "ØSTLANDET",
+      "provinces": [
+        "Akershus",
+        "Borgarsysla"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": []
     },
     {
       "name": "NORRLAND",
       "provinces": [
         "Hälsingland"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SVEALAND",
@@ -26,9 +120,24 @@
         "Bergslagen",
         "Stockholm"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
-      ]
+      ],
+      "owners": []
+    },
+    {
+      "name": "GÖTALAND & SKÅNE",
+      "provinces": [
+        "Östergötland",
+        "Lund",
+        "Gotland"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": []
     },
     {
       "name": "JUTLAND",
@@ -37,8 +146,40 @@
         "Østjylland",
         "Holstein"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "SJÆLLAND & FYN",
+      "provinces": [
+        "København",
+        "Slesvig"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "NETHERLANDS",
+      "provinces": [
+        "Amsterdam",
+        "Zeeland",
+        "Gelre",
+        "Friesland",
+        "Breda"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [
+        "Burgundy-вассалы"
       ]
     },
     {
@@ -51,21 +192,27 @@
         "Namur",
         "Luxembourg"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md",
         "e1e-we-1444-north-east.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "WESTPHALIA",
       "provinces": [
         "Münster",
         "Kleve",
-        "Bremen"
+        "Bremen",
+        "Köln"
       ],
+      "uncertain": [],
       "boards": [
-        "e1b-we-1444-northeast.md"
-      ]
+        "e1b-we-1444-northeast.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": []
     },
     {
       "name": "RHINELAND",
@@ -74,11 +221,17 @@
         "Trier",
         "Mainz",
         "Frankfurt",
-        "Pfalz"
+        "Pfalz",
+        "Lorraine",
+        "Sundgau"
       ],
+      "uncertain": [],
       "boards": [
-        "e1b-we-1444-northeast.md"
-      ]
+        "e1b-we-1444-northeast.md",
+        "e1d-we-1444-central-italy-med.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": []
     },
     {
       "name": "SWITZERLAND",
@@ -87,10 +240,13 @@
         "St. Gallen",
         "Genève"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md",
+        "e1c-we-1444-south.md",
         "e1d-we-1444-central-italy-med.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SEINE",
@@ -98,9 +254,11 @@
         "Paris",
         "Champagne"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "BRITTANY & NORMANDY",
@@ -112,9 +270,11 @@
         "Saintonge",
         "Poitou"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "LOIRE",
@@ -126,10 +286,12 @@
         "Poitou",
         "Limousin"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md",
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "BURGUNDY",
@@ -139,11 +301,13 @@
         "Lyon",
         "Savoie"
       ],
+      "uncertain": [],
       "boards": [
         "e1b-we-1444-northeast.md",
         "e1c-we-1444-south.md",
         "e1d-we-1444-central-italy-med.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "LEON",
@@ -152,9 +316,11 @@
         "Salamanca",
         "Badajoz"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "PORTUGAL",
@@ -163,9 +329,11 @@
         "Beira",
         "Lisboa"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CASTILE",
@@ -173,9 +341,11 @@
         "Burgos",
         "Madrid"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "ANDALUCIA",
@@ -186,18 +356,22 @@
         "Granada",
         "Gibraltar"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "NAVARRA",
       "provinces": [
         "Navarra"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "ARAGON",
@@ -206,9 +380,11 @@
         "Barcelona",
         "Valencia"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "AQUITAINE",
@@ -216,9 +392,11 @@
         "Bordeaux",
         "Armagnac"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "LANGUEDOC",
@@ -228,9 +406,11 @@
         "Montpellier",
         "Provence"
       ],
+      "uncertain": [],
       "boards": [
         "e1c-we-1444-south.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SAXONY",
@@ -239,13 +419,14 @@
         "Rudohori",
         "Wittenberg",
         "Leipzig",
-        "Nürnberg",
-        "Trade Node-круг «Saxony»"
+        "Nürnberg"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md",
         "e1e-we-1444-north-east.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "BOHEMIA",
@@ -253,9 +434,11 @@
         "Praha",
         "Budejovice"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "BAVARIA & SWABIA",
@@ -268,9 +451,11 @@
         "Ulm",
         "Nürnberg"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "AUSTRIA",
@@ -279,9 +464,23 @@
         "Steiermark",
         "Kärnten"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md"
-      ]
+      ],
+      "owners": []
+    },
+    {
+      "name": "TIROL",
+      "provinces": [
+        "Tirol",
+        "Lienz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": []
     },
     {
       "name": "VENETIA",
@@ -290,9 +489,12 @@
         "Verona",
         "Treviso"
       ],
+      "uncertain": [],
       "boards": [
-        "e1d-we-1444-central-italy-med.md"
-      ]
+        "e1d-we-1444-central-italy-med.md",
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": []
     },
     {
       "name": "CENTRAL ITALY",
@@ -304,10 +506,12 @@
         "Ferrara",
         "Roma"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md",
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "TUNISIA",
@@ -317,22 +521,11 @@
         "Sousse",
         "Qafsah"
       ],
+      "uncertain": [],
       "boards": [
         "e1d-we-1444-central-italy-med.md"
-      ]
-    },
-    {
-      "name": "NETHERLANDS",
-      "provinces": [
-        "Friesland",
-        "Amsterdam",
-        "Gelre",
-        "Zeeland",
-        "Breda"
       ],
-      "boards": [
-        "e1e-we-1444-north-east.md"
-      ]
+      "owners": []
     },
     {
       "name": "BRANDENBURG",
@@ -341,9 +534,11 @@
         "Potsdam",
         "Altmark"
       ],
+      "uncertain": [],
       "boards": [
         "e1e-we-1444-north-east.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "NAPLES",
@@ -352,9 +547,11 @@
         "Bari",
         "Salerno"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "DALMATIA",
@@ -362,9 +559,11 @@
         "Zara",
         "Ragusa"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SICILY",
@@ -372,9 +571,22 @@
         "Palermo",
         "Mesina"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
+    },
+    {
+      "name": "CORSICA & SARDINIA",
+      "provinces": [
+        "Sardenya"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": []
     },
     {
       "name": "NORTHERN MOROCCO",
@@ -385,9 +597,11 @@
         "Tangiers",
         "Ceuta"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SOUTHERN MOROCCO",
@@ -395,117 +609,171 @@
         "Sus",
         "Tafiltalt"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "ALGIERS",
       "provinces": [
         "Tlemcen"
       ],
+      "uncertain": [],
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "OSTROBOTHNIA",
       "provinces": [
         "Österbotten"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "FINLAND",
       "provinces": [
-        "Åbo"
+        "Åbo",
+        "Nyland"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "KARELIA",
       "provinces": [
-        "Olonets, Ladoga, Neva"
+        "Olonets",
+        "Ladoga",
+        "Neva"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "POMORYE",
       "provinces": [
+        "Kargopol"
+      ],
+      "uncertain": [
         "Arkhangelsk"
       ],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "ESTONIA & LIVONIA",
       "provinces": [
-        "Reval, Livland, Riga"
+        "Reval",
+        "Livland",
+        "Riga",
+        "Goldingen"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "PRUSSIA",
       "provinces": [
-        "Königsberg, Marienburg"
+        "Königsberg",
+        "Marienburg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": []
+    },
+    {
+      "name": "LITHUANIA",
+      "provinces": [
+        "Kaunas",
+        "Vilnius",
+        "Naugardukas"
+      ],
+      "uncertain": [
+        "Polockas",
+        "Minsk"
       ],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "WHITE RUTHENIA",
       "provinces": [
         "Smolenskas"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "RED RUTHENIA",
-      "provinces": [
+      "provinces": [],
+      "uncertain": [
         "Voluine"
       ],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "MAZOVIA & MALOPOLSKA",
       "provinces": [
         "Kraków"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "WESTERN UKRAINE",
       "provinces": [
-        "Lwów, Podole, Kijev,"
+        "Lwów",
+        "Podole",
+        "Kijev"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "EASTERN UKRAINE",
       "provinces": [
-        "Cernigovas, Poltava,"
+        "Cernigovas",
+        "Poltava"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "NOVGOROD",
@@ -513,241 +781,380 @@
         "Novgorod",
         "Pskov"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "MOSCOW & RYAZAN",
       "provinces": [
-        "Moskva"
+        "Moskva",
+        "Tver",
+        "Ryazan",
+        "Odoyev"
+      ],
+      "uncertain": [
+        "Rzhhev",
+        "Kasimov",
+        "Vladimir/Murom"
       ],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CENTRAL RUSSIA",
       "provinces": [
-        "Yaroslavl"
+        "Yaroslavl",
+        "Galich",
+        "Suzdal",
+        "Nizhny Novgorod"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "VOLOGDA",
       "provinces": [
-        "Beloozero"
+        "Beloozero",
+        "Vologda"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "PERM",
       "provinces": [
-        "Perm"
+        "Perm",
+        "Vyatka"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "KAZAN",
       "provinces": [
         "Kazan"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SARATOV",
       "provinces": [
-        "Saratov"
+        "Saratov",
+        "Tambov",
+        "Don"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "ASTRAKHAN",
       "provinces": [
-        "Astrakhan"
+        "Astrakhan",
+        "Sarai",
+        "Majar"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
+      ],
+      "owners": [
+        "Russia"
       ]
     },
     {
       "name": "HUNGARIAN PLAIN",
       "provinces": [
+        "Szabolcs"
+      ],
+      "uncertain": [
         "Szepes"
       ],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "TRANSYLVANIA",
       "provinces": [
-        "Torda, Hunyad"
+        "Torda",
+        "Hunyad"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "MOLDAVIA",
       "provinces": [
-        "Suceava"
+        "Suceava",
+        "Basarabia",
+        "Edisanas"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "WALLACHIA & BULGARIA",
       "provinces": [
         "Tirgoviste",
-        "Ottoman)"
+        "Buzau",
+        "Sofia",
+        "Silistre"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "SERBIA & ALBANIA",
       "provinces": [
-        "Beograd"
+        "Beograd",
+        "Smederevo",
+        "Kosovo",
+        "Albania"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "MACEDONIA & THRACE",
       "provinces": [
-        "Selanik",
-        "Ottoman crescent)"
+        "Selanik"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "GREECE",
       "provinces": [
-        "Vanya",
-        "Ottoman)"
+        "Vanya"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CRIMEA",
       "provinces": [
-        "Kyzyl-Yar, Azov"
+        "Kyzyl-Yar",
+        "Azov",
+        "Yedi Shkul",
+        "Crimea",
+        "Caffa"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
+      ],
+      "owners": [
+        "Crimea"
       ]
     },
     {
       "name": "CIRCASSIA",
       "provinces": [
-        "Circassia"
+        "Circassia",
+        "Imereti",
+        "Guria"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CAUCASUS",
       "provinces": [
-        "Terek, Shirvan",
-        "Terek"
+        "Terek",
+        "Shirvan"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md",
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "TRANSCAUCASIA",
       "provinces": [
-        "Tblisi"
+        "Tblisi",
+        "Yerevan"
       ],
+      "uncertain": [],
       "boards": [
         "e2-ee-1444.md",
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CYRENAICA",
       "provinces": [
         "Bangazi"
       ],
+      "uncertain": [],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "KURDISTAN",
       "provinces": [
-        "Bitlis"
+        "Bitlis",
+        "Mush"
+      ],
+      "uncertain": [
+        "Urfa"
       ],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
+    },
+    {
+      "name": "IRAQ",
+      "provinces": [
+        "Mosul",
+        "Kirkuk",
+        "Tikrit",
+        "Baghdad"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": []
     },
     {
       "name": "SYRIA",
       "provinces": [
-        "Halab"
+        "Halab",
+        "Tarabulus",
+        "Dimashq"
       ],
+      "uncertain": [],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "PALESTINE",
       "provinces": [
-        "Al-Quds"
+        "Al-Quds",
+        "Gazzah",
+        "Jaffa"
       ],
+      "uncertain": [],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "EGYPT",
       "provinces": [
-        "Qahira"
+        "Qahira",
+        "Fayyum",
+        "Dumyat",
+        "Iskandariyya"
       ],
+      "uncertain": [],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     },
     {
       "name": "CYPRUS",
       "provinces": [
         "Cyprus"
       ],
+      "uncertain": [],
       "boards": [
         "e4-middle-east-africa-1444.md"
-      ]
+      ],
+      "owners": []
     }
   ],
   "province": {
+    "Perth": "SCOTLAND",
+    "Aberdeen": "SCOTLAND",
+    "Lothian": "SCOTLAND",
+    "Ayrshire": "SCOTLAND",
+    "Ulaith": "IRELAND",
+    "Pale": "IRELAND",
+    "Laighin": "IRELAND",
+    "Mhumhain": "IRELAND",
+    "Northumberland": "NORTHUMBRIA",
+    "York": "NORTHUMBRIA",
+    "Lancashire": "NORTHUMBRIA",
+    "Shrewsbury": "WALES & WESSEX",
+    "Wales": "WALES & WESSEX",
+    "Wessex": "WALES & WESSEX",
+    "Oxford": "EAST ANGLIA",
+    "Essex": "EAST ANGLIA",
+    "London": "EAST ANGLIA",
+    "Trondheim": "TRØNDELAG",
     "Bergenhus": "VESTLANDET",
+    "Akershus": "ØSTLANDET",
+    "Borgarsysla": "ØSTLANDET",
     "Hälsingland": "NORRLAND",
     "Bergslagen": "SVEALAND",
     "Stockholm": "SVEALAND",
+    "Östergötland": "GÖTALAND & SKÅNE",
+    "Lund": "GÖTALAND & SKÅNE",
+    "Gotland": "GÖTALAND & SKÅNE",
     "Vestjylland": "JUTLAND",
     "Østjylland": "JUTLAND",
     "Holstein": "JUTLAND",
+    "København": "SJÆLLAND & FYN",
+    "Slesvig": "SJÆLLAND & FYN",
+    "Amsterdam": "NETHERLANDS",
+    "Zeeland": "NETHERLANDS",
+    "Gelre": "NETHERLANDS",
+    "Friesland": "NETHERLANDS",
+    "Breda": "NETHERLANDS",
     "Brugge": "FLANDERS & WALLONIA",
     "Gent": "FLANDERS & WALLONIA",
     "Antwerpen": "FLANDERS & WALLONIA",
@@ -762,6 +1169,8 @@
     "Mainz": "RHINELAND",
     "Frankfurt": "RHINELAND",
     "Pfalz": "RHINELAND",
+    "Lorraine": "RHINELAND",
+    "Sundgau": "RHINELAND",
     "Bern": "SWITZERLAND",
     "St. Gallen": "SWITZERLAND",
     "Genève": "SWITZERLAND",
@@ -809,7 +1218,6 @@
     "Wittenberg": "SAXONY",
     "Leipzig": "SAXONY",
     "Nürnberg": "BAVARIA & SWABIA",
-    "Trade Node-круг «Saxony»": "SAXONY",
     "Praha": "BOHEMIA",
     "Budejovice": "BOHEMIA",
     "Regensburg": "BAVARIA & SWABIA",
@@ -821,6 +1229,8 @@
     "Wien": "AUSTRIA",
     "Steiermark": "AUSTRIA",
     "Kärnten": "AUSTRIA",
+    "Tirol": "TIROL",
+    "Lienz": "TIROL",
     "Venezia": "VENETIA",
     "Verona": "VENETIA",
     "Treviso": "VENETIA",
@@ -834,11 +1244,6 @@
     "Tunis": "TUNISIA",
     "Sousse": "TUNISIA",
     "Qafsah": "TUNISIA",
-    "Friesland": "NETHERLANDS",
-    "Amsterdam": "NETHERLANDS",
-    "Gelre": "NETHERLANDS",
-    "Zeeland": "NETHERLANDS",
-    "Breda": "NETHERLANDS",
     "Berlin": "BRANDENBURG",
     "Potsdam": "BRANDENBURG",
     "Altmark": "BRANDENBURG",
@@ -849,6 +1254,7 @@
     "Ragusa": "DALMATIA",
     "Palermo": "SICILY",
     "Mesina": "SICILY",
+    "Sardenya": "CORSICA & SARDINIA",
     "Gharb": "NORTHERN MOROCCO",
     "Marrakech": "NORTHERN MOROCCO",
     "Fez": "NORTHERN MOROCCO",
@@ -859,44 +1265,132 @@
     "Tlemcen": "ALGIERS",
     "Österbotten": "OSTROBOTHNIA",
     "Åbo": "FINLAND",
-    "Olonets, Ladoga, Neva": "KARELIA",
-    "Arkhangelsk": "POMORYE",
-    "Reval, Livland, Riga": "ESTONIA & LIVONIA",
-    "Königsberg, Marienburg": "PRUSSIA",
+    "Nyland": "FINLAND",
+    "Olonets": "KARELIA",
+    "Ladoga": "KARELIA",
+    "Neva": "KARELIA",
+    "Kargopol": "POMORYE",
+    "Reval": "ESTONIA & LIVONIA",
+    "Livland": "ESTONIA & LIVONIA",
+    "Riga": "ESTONIA & LIVONIA",
+    "Goldingen": "ESTONIA & LIVONIA",
+    "Königsberg": "PRUSSIA",
+    "Marienburg": "PRUSSIA",
+    "Kaunas": "LITHUANIA",
+    "Vilnius": "LITHUANIA",
+    "Naugardukas": "LITHUANIA",
     "Smolenskas": "WHITE RUTHENIA",
-    "Voluine": "RED RUTHENIA",
     "Kraków": "MAZOVIA & MALOPOLSKA",
-    "Lwów, Podole, Kijev,": "WESTERN UKRAINE",
-    "Cernigovas, Poltava,": "EASTERN UKRAINE",
+    "Lwów": "WESTERN UKRAINE",
+    "Podole": "WESTERN UKRAINE",
+    "Kijev": "WESTERN UKRAINE",
+    "Cernigovas": "EASTERN UKRAINE",
+    "Poltava": "EASTERN UKRAINE",
     "Novgorod": "NOVGOROD",
     "Pskov": "NOVGOROD",
     "Moskva": "MOSCOW & RYAZAN",
+    "Tver": "MOSCOW & RYAZAN",
+    "Ryazan": "MOSCOW & RYAZAN",
+    "Odoyev": "MOSCOW & RYAZAN",
     "Yaroslavl": "CENTRAL RUSSIA",
+    "Galich": "CENTRAL RUSSIA",
+    "Suzdal": "CENTRAL RUSSIA",
+    "Nizhny Novgorod": "CENTRAL RUSSIA",
     "Beloozero": "VOLOGDA",
+    "Vologda": "VOLOGDA",
     "Perm": "PERM",
+    "Vyatka": "PERM",
     "Kazan": "KAZAN",
     "Saratov": "SARATOV",
+    "Tambov": "SARATOV",
+    "Don": "SARATOV",
     "Astrakhan": "ASTRAKHAN",
-    "Szepes": "HUNGARIAN PLAIN",
-    "Torda, Hunyad": "TRANSYLVANIA",
+    "Sarai": "ASTRAKHAN",
+    "Majar": "ASTRAKHAN",
+    "Szabolcs": "HUNGARIAN PLAIN",
+    "Torda": "TRANSYLVANIA",
+    "Hunyad": "TRANSYLVANIA",
     "Suceava": "MOLDAVIA",
+    "Basarabia": "MOLDAVIA",
+    "Edisanas": "MOLDAVIA",
     "Tirgoviste": "WALLACHIA & BULGARIA",
-    "Ottoman)": "GREECE",
+    "Buzau": "WALLACHIA & BULGARIA",
+    "Sofia": "WALLACHIA & BULGARIA",
+    "Silistre": "WALLACHIA & BULGARIA",
     "Beograd": "SERBIA & ALBANIA",
+    "Smederevo": "SERBIA & ALBANIA",
+    "Kosovo": "SERBIA & ALBANIA",
+    "Albania": "SERBIA & ALBANIA",
     "Selanik": "MACEDONIA & THRACE",
-    "Ottoman crescent)": "MACEDONIA & THRACE",
     "Vanya": "GREECE",
-    "Kyzyl-Yar, Azov": "CRIMEA",
+    "Kyzyl-Yar": "CRIMEA",
+    "Azov": "CRIMEA",
+    "Yedi Shkul": "CRIMEA",
+    "Crimea": "CRIMEA",
+    "Caffa": "CRIMEA",
     "Circassia": "CIRCASSIA",
-    "Terek, Shirvan": "CAUCASUS",
+    "Imereti": "CIRCASSIA",
+    "Guria": "CIRCASSIA",
     "Terek": "CAUCASUS",
+    "Shirvan": "CAUCASUS",
     "Tblisi": "TRANSCAUCASIA",
+    "Yerevan": "TRANSCAUCASIA",
     "Bangazi": "CYRENAICA",
     "Bitlis": "KURDISTAN",
+    "Mush": "KURDISTAN",
+    "Mosul": "IRAQ",
+    "Kirkuk": "IRAQ",
+    "Tikrit": "IRAQ",
+    "Baghdad": "IRAQ",
     "Halab": "SYRIA",
+    "Tarabulus": "SYRIA",
+    "Dimashq": "SYRIA",
     "Al-Quds": "PALESTINE",
+    "Gazzah": "PALESTINE",
+    "Jaffa": "PALESTINE",
     "Qahira": "EGYPT",
+    "Fayyum": "EGYPT",
+    "Dumyat": "EGYPT",
+    "Iskandariyya": "EGYPT",
     "Cyprus": "CYPRUS"
+  },
+  "uncertain": {
+    "Arkhangelsk": {
+      "area": "POMORYE",
+      "why": "?"
+    },
+    "Polockas": {
+      "area": "LITHUANIA",
+      "why": "?"
+    },
+    "Minsk": {
+      "area": "LITHUANIA",
+      "why": "?"
+    },
+    "Voluine": {
+      "area": "RED RUTHENIA",
+      "why": "?"
+    },
+    "Rzhhev": {
+      "area": "MOSCOW & RYAZAN",
+      "why": "?"
+    },
+    "Kasimov": {
+      "area": "MOSCOW & RYAZAN",
+      "why": "?"
+    },
+    "Vladimir/Murom": {
+      "area": "MOSCOW & RYAZAN",
+      "why": "?"
+    },
+    "Szepes": {
+      "area": "HUNGARIAN PLAIN",
+      "why": "?"
+    },
+    "Urfa": {
+      "area": "KURDISTAN",
+      "why": "?"
+    }
   },
   "conflicts": [
     {
@@ -910,14 +1404,14 @@
       "b": "LOIRE"
     },
     {
+      "province": "Köln",
+      "a": "RHINELAND",
+      "b": "WESTPHALIA"
+    },
+    {
       "province": "Nürnberg",
       "a": "BAVARIA & SWABIA",
       "b": "SAXONY"
-    },
-    {
-      "province": "Ottoman)",
-      "a": "WALLACHIA & BULGARIA",
-      "b": "GREECE"
     }
   ]
 }

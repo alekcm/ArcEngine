@@ -54,6 +54,25 @@ const EURules = {
      * @type {(mat:any, sea?:boolean)=>number}
      */
     leaderDice: null,
+    /**
+     * The Event Display of the Round: dealt in the Draw Phase, emptied when the
+     * next Round deals. What a card shows and where its Ducats are is state, so
+     * every panel reads the same row (§16.2).
+     */
+    dealEvents: null,
+    /**
+     * The Event deck of an Age: every A-Event, the B-Events, and the Events of
+     * the Realms actually seated (§16.1). Returns card ids, shuffled.
+     * @type {(state:any, age:number)=>string[]}
+     */
+    eventDeck: null,
+    /**
+     * The row of Events as a panel reads it: the card as printed, the Ducats on
+     * it, and the back of a card not yet revealed (§16.2).
+     * @type {(state:any)=>any}
+     */
+    eventRow: null,
+
     /** The Peace Terms of §10 and their printed requirements; see the table below. */
     /** @type {Record<string, any>} */
     PEACE_TERMS: {},
@@ -270,6 +289,8 @@ EURules.add('start', {
             first: seated[0].seat,        // who holds the First Player token
             order: [],                    // seats in pass order, filled while passing
         };
+        // §16.2: the first Round opens with its Events already on display.
+        EURules.dealEvents(state);
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         return { ok: true, log: { kind: 'start', data: { seats: seated.length } } };
     },
@@ -518,6 +539,8 @@ EURules.add('nextPhase', {
         state.turn.phase = 'draw';
         state.turn.step = '';
         state.turn.seat = state.turn.first;
+        // §16.2: the new Round's Events are dealt in this Draw Phase.
+        EURules.dealEvents(state);
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
         return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round } } };
     },
@@ -1973,7 +1996,13 @@ EURules.add('fight', {
         // Step 6: a side with nothing left cannot continue, so the Battle closes.
         if (unitsIn(state, battle.attacker, battle.where) === 0
             || unitsIn(state, battle.defender, battle.where) === 0) {
-            const end = finishBattle(state, battle, battle.dice, battle.dice);
+            const end = finishBattle(state, battle, atk, def);
+            // The Battle is over, so its closing line carries what it cost: the
+            // last round of casualties is still this Turn's answer (§9.7 step 6).
+            end.log.data.atkHits = atkHits;
+            end.log.data.defHits = defHits;
+            end.log.data.atkLoss = atkLoss.removed;
+            end.log.data.defLoss = defLoss.removed;
             return { ok: true, dice: battle.dice, log: end.log };
         }
         state.pending = { kind: 'battle', seat: battle.attacker, where: battle.where };
@@ -2009,6 +2038,7 @@ EURules.add('retreat', {
         // With one side gone the Battle is over and the side that stays wins.
         if (unitsIn(state, battle.attacker, battle.where) === 0
             || unitsIn(state, battle.defender, battle.where) === 0) {
+            // The last dice of the Battle are the ones printed on it, not this Turn's.
             const end = finishBattle(state, battle, battle.dice, battle.dice);
             return { ok: true, log: end.log };
         }
@@ -2231,13 +2261,109 @@ EURules.add('pass', {
     },
 });
 
+// ---------------------------------------------------------------------------
+//  V13 — the Event Display (§16.2) and the Event Action (05-basic-actions).
+//  The deck and the cards are data; the rules below only move them and count
+//  the Ducats that pile up on the Events nobody picked.
+// ---------------------------------------------------------------------------
+
+/** Every Event card of the data, by id. */
+function eventCards() {
+    const book = typeof EU_DATA !== 'undefined' && EU_DATA.events ? EU_DATA.events : { cards: [] };
+    return book.cards || [];
+}
+
+function eventById(id) {
+    return eventCards().find(c => c.id === id) || null;
+}
+
+/**
+ * The Event deck of one Age. §16.1: every A-Event of the Age is in it, B-Events
+ * too, and the Realm-specific Events only of the Realms in play. The Age's own
+ * cards are the ones whose printed ID starts with the Age's digit.
+ * @returns {string[]} card ids, in deck order for this table's shuffle
+ */
+EURules.eventDeck = function eventDeck(state, age) {
+    const seated = new Set(state.seats.filter(s => s.realm).map(s => s.realm));
+    return EUState.shuffle(state, eventCards()
+        .filter(c => c.age === age)
+        .filter(c => {
+            // §16.1: "an A in the ID indicates an A-Event" — the letter of the ID
+            // is the fact, not the field the parser wrote next to it.
+            const letter = /A/.test(c.id) ? 'A' : (/B/.test(c.id) ? 'B' : 'REALM');
+            if (letter === 'REALM') return c.realm && seated.has(c.realm);
+            return EURulesData.EVENT.DECK[letter] === true;
+        })
+        .map(c => c.id));
+};
+
+/**
+ * The Draw Phase of a Round, §16.2: deal `players + 1` Events from the top of
+ * the Age deck, the first three facing up and the rest face down. Called once
+ * when a Round opens; a Round that already has a display keeps it.
+ */
+EURules.dealEvents = function dealEvents(state) {
+    const seated = state.seats.filter(s => s.realm).length;
+    const size = seated + EURulesData.EVENT.DISPLAY_EXTRA;
+    const age = state.turn.age;
+    const pile = state.eventDeck && state.eventDeck.age === age
+        ? state.eventDeck
+        : { age, draw: EURules.eventDeck(state, age), discard: [] };
+    state.eventDeck = pile;
+    const row = [];
+    for (let i = 0; i < size && pile.draw.length; i++) {
+        row.push({
+            id: pile.draw.shift(),
+            // §16.2: "The first 3 Events (from the left) are placed face-up".
+            faceUp: i < EURulesData.EVENT.FACE_UP,
+            ducats: 0,
+        });
+    }
+    state.eventDisplay = row;
+    return row;
+};
+
+/**
+ * The row of Events on the table, read for a panel: the card as printed plus
+ * the Ducats piled on it. Undealt Events stay hidden — only their count is shown,
+ * because the deck order is the shuffle (§16.2).
+ */
+EURules.eventRow = function eventRow(state) {
+    const row = state.eventDisplay || [];
+    const pile = state.eventDeck || { draw: [] };
+    return {
+        cards: row.map(slot => {
+            const card = eventById(slot.id) || {};
+            return {
+                id: slot.id,
+                faceUp: slot.faceUp,
+                ducats: slot.ducats || 0,
+                // A face-down card shows nothing until it is revealed: the panel
+                // prints the back, not the card.
+                title: slot.faceUp ? card.title || '' : '',
+                mark: slot.faceUp ? card.mark || '' : '',
+                kind: slot.faceUp ? card.kind || '' : '',
+                options: slot.faceUp
+                    ? (card.options || []).map(o => ({ choice: o.choice, key: o.key || o.choice, title: o.title, text: o.text }))
+                    : [],
+                text: slot.faceUp ? card.text || '' : '',
+                character: slot.faceUp ? card.character || '' : '',
+            };
+        }),
+        left: pile.draw ? pile.draw.length : 0,
+        dealt: row.length,
+    };
+};
+
 /**
  * Take the Event Action: once per Round, and a Realm cannot Pass before it.
  * The Event itself is a card; V2 only records that the obligation is met.
  */
 EURules.add('takeEvent', {
     hint: 'взять событие раунда (обязательно до паса)',
-    fields: { event: 'string' },
+    // `event` is the card on the display; a table that has no display yet (an old
+    // journal, a test that only checks the obligation) may omit it.
+    fields: { event: 'string?', option: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -2246,13 +2372,62 @@ EURules.add('takeEvent', {
         if (mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) {
             return { ok: false, reason: 'событие этого раунда уже взято' };
         }
+        const row = state.eventDisplay || [];
+        let slot = null;
+        let picked = cmd.event || '';
+        if (row.length) {
+            // Only a FACE-UP Event may be taken (§05 step 1): a card face down is
+            // revealed by taking the one before it, not by picking it.
+            const open = row.filter(s => s.faceUp);
+            if (!open.length) return { ok: false, reason: 'на столе нет открытых событий' };
+            if (!picked) return { ok: false, reason: 'выберите открытое событие: ' + open.map(s => s.id).join(', ') };
+            slot = open.find(s => s.id === picked) || null;
+            if (!slot) return { ok: false, reason: 'это событие не лежит открытым на столе' };
+        }
+        const card = eventById(picked);
+        // A card may offer A or B; nothing else is a choice.
+        const option = cmd.option ? String(cmd.option).toUpperCase() : '';
+        if (card && (card.options || []).length) {
+            if (!option) return { ok: false, reason: 'у события есть выбор: укажите A или B' };
+            // A card may print its letter twice (134-1, 229-2): the second option
+            // carries the key "A2", and the letter alone still means the first.
+            const hit = card.options.find(o => o.key === option) || card.options.find(o => o.choice === option);
+            if (!hit) return { ok: false, reason: 'у события нет варианта ' + option };
+
+        }
+        // 05-basic-actions step 1: "collect any Ducats that are on it".
+        const collected = slot ? slot.ducats || 0 : 0;
+        if (collected) mat.ducats = round1(mat.ducats + collected);
+        if (slot) {
+            // The taken Event leaves the table; the Age deck keeps it as played,
+            // so an Age can be counted but never dealt twice.
+            slot.ducats = 0;
+            state.eventDisplay = row.filter(s => s !== slot);
+            if (state.eventDeck) state.eventDeck.discard.push(slot.id);
+        }
+        // Step 2: 2 Ducats from the General Supply onto each Event still face-up.
+        for (const left of state.eventDisplay || []) {
+            if (left.faceUp) left.ducats = (left.ducats || 0) + EURulesData.EVENT.ADD_PER_LEFT;
+        }
+        // Step 7: turn over a face-down Event, if any remain.
+        const hidden = (state.eventDisplay || []).find(s => !s.faceUp);
+        if (hidden) hidden.faceUp = true;
         mat.eventsTaken++;
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return {
             ok: true,
-            log: { kind: 'event', data: { event: cmd.event, next: moved.data.seat === undefined ? null : moved.data.seat } },
+            log: {
+                kind: 'event',
+                data: {
+                    event: picked || null,
+                    option: option || null,
+                    ducats: collected,
+                    title: card ? card.title : '',
+                    next: moved.data.seat === undefined ? null : moved.data.seat,
+                },
+            },
         };
     },
 });
