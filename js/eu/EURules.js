@@ -97,10 +97,11 @@ const EURules = {
      * §15 Religion & Faith: every Area's faith as the boards printed it, the faith
      * of one Area by any spelling of its name, the Areas where a Realm faces
      * Religious Dissent, and the Provinces it holds as this table reads them.
+     * @param {any} [state] the table, when its changes are read too
      * @returns {Record<string, string|null>}
      */
     faiths: null,
-    /** @type {(area:string)=>string|null} */
+    /** @type {(area:string, state?:any)=>string|null} */
     faithOf: null,
     /**
      * §15.3: the State Religion of a Realm and the Areas of Religious Dissent.
@@ -112,6 +113,17 @@ const EURules = {
      * @type {(state:any, mat:any)=>Array<{name:string, area:string|null}>}
      */
     landOf: null,
+    /**
+     * Lay a Religion token on an Area of this table (`state.areaFaiths`).
+     * @type {(state:any, area:string, faith:string|null)=>string|null}
+     */
+    setFaith: null,
+    /**
+     * §16.5 Secondary Effects: the symbols of one Event card, resolved left to
+     * right for the Active Player. Returns what took hold and what was refused.
+     * @type {(state:any, card:any, activeSeat:number, cmd?:any)=>{done:Array<any>, refused:Array<{symbol:string, why:string}>}}
+     */
+    secondary: null,
     /**
      * Play the printed text of one Event (§16.3) on the table, for the Realm that
      * took it.
@@ -2377,7 +2389,7 @@ EURules.add('convertArea', {
         const mat = gate.mat;
         const area = areaNameOf(cmd.area);
         if (!area) return { ok: false, reason: 'такой области на карте нет' };
-        const target = EURules.faithOf(area);
+        const target = EURules.faithOf(area, state);
         if (!target) return { ok: false, reason: 'вера области «' + area + '» на досках не напечатана' };
         if (target === 'diverse') {
             // "Diverse Faiths cannot be adopted" — and an Area of them is not one
@@ -2434,9 +2446,7 @@ EURules.add('convertArea', {
         }
         mat.monarch.adm -= power;
         mat.ducats = round1(mat.ducats - EURulesData.RELIGION.CONVERT_DUCATS);
-        const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
-        const record = (book.areas || []).find(a => a.name === area);
-        if (record) record.religion = mat.religion;
+        EURules.setFaith(state, area, mat.religion);
         // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
         // Unrest in the affected Area(s)."
         const unrest = addUnrestSomewhereIn(state, mat, area, 1);
@@ -2491,7 +2501,7 @@ EURules.add('stateReligion', {
         }
         // The Areas of the abandoned faith: those whose printed faith is the one
         // being left. An Area whose faith the boards never printed is not one.
-        const faiths = EURules.faiths();
+        const faiths = EURules.faiths(state);
         const held = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()));
         const left = Object.keys(faiths).filter(a => faiths[a] === from && held.has(a));
         // 1 Royal Marriage and 5 Influence, in total, out of those Areas.
@@ -3669,6 +3679,14 @@ EURules.eventRow = function eventRow(state) {
                 // A card without an A/B choice has one preview: its own text.
                 preview: slot.faceUp ? EURules.eventPreview(state, slot.id, '') : null,
                 character: slot.faceUp ? card.character || '' : '',
+                // §16.5: the symbols printed along the bottom edge, in the order
+                // the card resolves them, so the panel shows what comes after the
+                // text — and which of the symbols this build cannot carry.
+                secondary: slot.faceUp ? (() => {
+                    const effects = eventEffects(card);
+                    return { keys: effects.keys, mortality: effects.mortality,
+                        refused: effects.keys.filter(k => NOT_PRINTED[k]).map(k => k) };
+                })() : null,
             };
         }),
         left: pile.draw ? pile.draw.length : 0,
@@ -3772,24 +3790,39 @@ function applyEventStep(state, step) {
 //  `null`, and the engine says `null` instead of filling it in by region.
 // ---------------------------------------------------------------------------
 
-/** Every Area's faith, as data/areas.json records it: `{ AREA: faith|null }`. */
-EURules.faiths = function faiths() {
+/**
+ * Every Area's faith: what data/areas.json read off the boards, and then what the
+ * table has changed since (`state.areaFaiths` — a converted Area, a token of a
+ * Secondary Effect). The printed board is the source, the overlay is the history.
+ * @param {any} [state] the table, when its changes are to be read too
+ * @returns {Record<string, string|null>}
+ */
+EURules.faiths = function faiths(state) {
     const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
     const out = {};
     for (const area of book.areas || []) out[area.name] = area.religion || null;
+    const changed = (state && state.areaFaiths) || {};
+    for (const [area, faith] of Object.entries(changed)) out[area] = faith || null;
     return out;
+};
+
+/** The one writer of `state.areaFaiths`: a Religion token laid on an Area. */
+EURules.setFaith = function setFaith(state, area, faith) {
+    const name = areaNameOf(area);
+    if (!name) return null;
+    state.areaFaiths = state.areaFaiths || {};
+    state.areaFaiths[name] = faith || null;
+    return name;
 };
 
 /**
  * The faith of one Area by any printed spelling of its name.
  * @returns {string|null} the faith, or null when the boards did not print one
  */
-EURules.faithOf = function faithOf(area) {
+EURules.faithOf = function faithOf(area, state) {
     const name = areaNameOf(area);
     if (!name) return null;
-    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
-    const found = (book.areas || []).find(a => a.name === name);
-    return (found && found.religion) || null;
+    return EURules.faiths(state)[name] || null;
 };
 
 /**
@@ -3804,7 +3837,7 @@ EURules.dissent = function dissent(state, id) {
     const mat = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
         .find(m => m && m.id === id) || null;
     if (!mat) return { religion: null, areas: [], unprinted: 0 };
-    const faiths = this.faiths();
+    const faiths = this.faiths(state);
     const seen = new Set();
     const areas = [];
     let unprinted = 0;
@@ -4035,6 +4068,18 @@ EURules.eventPreview = function eventPreview(state, id, option) {
             // own words, not the map's name, so the player can find them again.
             where: s.area || s.realm || '' })),
         refused: read.refused,
+        // §16.5: what the bottom edge of the card will do, and what it cannot do
+        // here, so the panel can say it before the card is taken.
+        secondary: (() => {
+            const effects = eventEffects(card);
+            return {
+                keys: effects.keys,
+                mortality: effects.mortality,
+                colours: effects.colours,
+                refused: effects.keys.filter(k => NOT_PRINTED[k])
+                    .map(k => ({ symbol: k, why: NOT_PRINTED[k] })),
+            };
+        })(),
     };
 };
 
@@ -4077,6 +4122,10 @@ EURules.add('takeEvent', {
         // numbers is applied here; what it says in conditions is refused in the
         // open, so the panel can print what this card did and did not do.
         const played = card ? EURules.eventPlay(state, card, option, ctx.seat) : { steps: [], refused: [] };
+        // §16.5: the symbols along the bottom edge, after the printed text, left to
+        // right, by the Active Player. A symbol this build cannot carry is refused
+        // with its reason and travels in the same log as the text's own refusals.
+        const secondary = card ? EURules.secondary(state, card, ctx.seat, cmd) : { done: [], refused: [] };
         // 05-basic-actions step 1: "collect any Ducats that are on it".
         const collected = slot ? slot.ducats || 0 : 0;
         if (collected) mat.ducats = round1(mat.ducats + collected);
@@ -4110,13 +4159,408 @@ EURules.add('takeEvent', {
                     // The printed effects that took hold, and the ones left to the
                     // table with the reason — never a silent "done".
                     steps: played.steps,
-                    refused: played.refused,
+                    refused: played.refused.concat(secondary.refused.map(r => r.symbol + ': ' + r.why)),
+                    // §16.5: what the bottom edge of the card did, symbol by symbol.
+                    secondary: secondary.done,
                     next: moved.data.seat === undefined ? null : moved.data.seat,
                 },
             },
         };
     },
 });
+
+// ---------------------------------------------------------------------------
+//  V23 — §16.5 Secondary Effects: the symbols along the bottom edge of an Event
+//  card, resolved left to right by the Active Player after the printed text.
+//  Every symbol is a rule of §16.5 and writes through the helpers above; a symbol
+//  this table cannot carry (the map tokens of the Distant Continents, the ships of
+//  a Sea Zone the boards have not printed) is *refused in the open* with its
+//  reason, never pretended.
+// ---------------------------------------------------------------------------
+
+/** The printed symbols of one Event card, in the order the card prints them. */
+function eventEffects(card) {
+    const read = card && card.effects ? card.effects : null;
+    if (!read) return { keys: [], mortality: '', colours: [] };
+    return { keys: Array.isArray(read.keys) ? read.keys.slice() : [],
+        mortality: read.mortality || '', colours: Array.isArray(read.colours) ? read.colours.slice() : [] };
+}
+
+/** Every Realm at the table whose mat is known, in seat order. */
+function matsAtTable(state) {
+    return Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))
+        .filter(([, mat]) => Boolean(mat))
+        .map(([seat, mat]) => ({ seat: Number(seat), mat }));
+}
+
+/** The name of a Character the card may sicken: its printed name, or none. */
+function characterLabel(who) {
+    return who && who.name ? who.name : '';
+}
+
+/**
+ * §16.5 Character Mortality: every character whose portrait carries the shape the
+ * card prints takes an Ill Health token; a second token kills him and his card
+ * leaves the table. On this table the characters are the General and the Advisors
+ * of every Realm's mat — the same tokens the Battle wounds (§09c).
+ */
+function applyMortality(state, card) {
+    const shape = eventEffects(card).mortality;
+    if (!shape) return { died: [], wounded: [], said: '' };
+    const died = [];
+    const wounded = [];
+    for (const { mat } of matsAtTable(state)) {
+        const chars = [];
+        if (mat.general) chars.push({ list: 'general', who: mat.general });
+        for (const advisor of mat.advisors || []) chars.push({ list: 'advisors', who: advisor });
+        for (const entry of chars) {
+            if (!entry.who || entry.who.mortality !== shape) continue;
+            entry.who.illHealth = (entry.who.illHealth || 0) + 1;
+            const label = characterLabel(entry.who) || entry.who.type || entry.list;
+            if (entry.who.illHealth >= 2) {
+                // \"they die and their card is discarded\"
+                if (entry.list === 'general') mat.general = null;
+                else mat.advisors = (mat.advisors || []).filter(a => a !== entry.who);
+                died.push({ realm: mat.id, who: label, shape });
+            } else {
+                wounded.push({ realm: mat.id, who: label, shape, tokens: entry.who.illHealth });
+            }
+        }
+    }
+    return { died, wounded, said: '' };
+}
+
+/**
+ * §16.5 Unrest/Rebellion: every player rolls a Rebel Die for each Town/Vassal with
+ * Unrest by the procedure of §14.2; the Active Player rolls only one die.
+ */
+function applyUnrestSymbol(state, activeSeat) {
+    const limit = EURulesData.EVENT.SECONDARY.UNREST_ACTIVE_DICE;
+    const done = [];
+    for (const { seat, mat } of matsAtTable(state)) {
+        const areas = EURebels.unrestAreas(mat);
+        const rows = [];
+        for (const area of areas) {
+            const rolled = rollRebelArea(state, mat, area.area);
+            if (rolled.ok) rows.push(rolled);
+        }
+        if (!rows.length) continue;
+        // The Active Player's dice are cut to the printed maximum; the last Areas
+        // of his realm wait for the next card, exactly as the printed cap says.
+        if (seat === activeSeat) {
+            let left = limit;
+            for (const row of rows) {
+                if (left <= 0) { done.push({ realm: mat.id, area: row.area, skipped: 'предел одного кубика' }); continue; }
+                done.push({ realm: mat.id, area: row.area, rolls: row.rolls.slice(0, left) });
+                left -= 1;
+            }
+            continue;
+        }
+        for (const row of rows) done.push({ realm: mat.id, area: row.area, rolls: row.rolls });
+    }
+    return done;
+}
+
+/**
+ * §16.5 Attrition: every PR at War, except the Active Player, loses 1 Land Unit per
+ * 4 Deployed Land Units (a Casualty, so the printed fractions are rounded down).
+ */
+function applyAttrition(state, activeSeat) {
+    const ratio = EURulesData.EVENT.SECONDARY.ATTRITION_RATIO;
+    const each = EURulesData.EVENT.SECONDARY.ATTRITION_UNITS;
+    const atWar = realmsAtWar(state);
+    const losses = [];
+    for (const { seat, mat } of matsAtTable(state)) {
+        if (seat === activeSeat || !atWar.has(mat.id)) continue;
+        let land = 0;
+        for (const army of mat.armies || []) {
+            for (const line of army.units || []) {
+                if (!EURulesData.ARMY.LAND.includes(line.type)) continue;
+                land += line.count || 0;
+            }
+        }
+        const lose = Math.floor(land / ratio) * each;
+        if (!lose) continue;
+        let left = lose;
+        const gone = [];
+        for (const army of mat.armies || []) {
+            for (const line of army.units || []) {
+                if (left <= 0) break;
+                if (!EURulesData.ARMY.LAND.includes(line.type)) continue;
+                const take = Math.min(left, line.count || 0);
+                line.count = (line.count || 0) - take;
+                left -= take;
+                gone.push({ where: army.where, type: line.type, count: take });
+            }
+        }
+        for (const army of mat.armies || []) army.units = (army.units || []).filter(u => (u.count || 0) > 0);
+        mat.armies = (mat.armies || []).filter(a => (a.units || []).length);
+        losses.push({ realm: mat.id, land, lost: lose - left, units: gone });
+    }
+    return losses;
+}
+
+/**
+ * §16.5 Native Uprising: every player loses 1 Colonist from the Pool and gains
+ * Unrest in a Distant Town. This build has neither a Colonist Pool on the mat nor
+ * the Distant Towns of the boards, and says so instead of taking a token it cannot
+ * see. The printed choice to ignore one of the two effects is carried by `ignore`.
+ */
+function applyNative(state, activeSeat) {
+    const note = 'колонистов и далёких городов на этой карте ещё нет: символ назван, но не исполнен';
+    const said = [];
+    for (const { seat, mat } of matsAtTable(state)) {
+        said.push({ realm: mat.id, colonist: false, unrest: false,
+            active: seat === activeSeat });
+    }
+    return { said, note };
+}
+
+/**
+ * §16.5 Pirates: one Pirate Ship into a Maritime Trade Node of the Active Player's
+ * choice (auto-resolution: the node with the most Merchants, ties by Expanded node,
+ * then random). The Ships of a node are state, so every Trade table reads them.
+ */
+function applyPirates(state, activeSeat, cmd) {
+    const table = tradeTable(state);
+    const nodes = (typeof EUTrade !== 'undefined' && EUTrade.nodes ? EUTrade.nodes() : []);
+    if (!nodes.length) return { refused: 'на карте нет морских торговых узлов' };
+    // Merchants are matched by the node id of their printed name: the deck and the
+    // setup card spell the same node differently (§12.4).
+    const tally = new Map();
+    for (const list of Object.values(/** @type {Record<string, any>} */ (table.merchants || {}))) {
+        for (const m of list || []) {
+            if (!m.node) continue;
+            const id = tradeNodeId(state, m.node);
+            if (!id) continue;
+            tally.set(id, (tally.get(id) || 0) + 1);
+        }
+    }
+    const wanted = cmd && cmd.node ? tradeNodeId(state, cmd.node) : '';
+    let node = wanted ? nodes.find(n => n.id === wanted) || null : null;
+    if (wanted && !node) return { refused: 'на карте нет торгового узла «' + cmd.node + '»' };
+    if (!node) {
+        const ranked = nodes.slice().sort((a, b) => (tally.get(b.id) || 0) - (tally.get(a.id) || 0)
+            || (b.expanded ? 1 : 0) - (a.expanded ? 1 : 0) || a.id.localeCompare(b.id));
+        node = ranked[0] || null;
+    }
+    if (!node) return { refused: 'на карте нет торгового узла для пирата' };
+    table.pirates = table.pirates || {};
+    table.pirates[node.id] = (table.pirates[node.id] || 0) + EURulesData.EVENT.SECONDARY.PIRATE_SHIPS;
+    return { node: node.id, name: node.name, ships: table.pirates[node.id],
+        merchants: tally.get(node.id) || 0 };
+}
+
+/**
+ * §16.5 Cardinal Dies: remove any Cardinal except the Roma Cardinal from the Curia
+ * and slide the rest left. Cardinals live on the mats as a count (§19.1), so the
+ * rightmost of them — the card's own order — leaves the Realm that holds them.
+ */
+function applyCardinalDies(state) {
+    const holders = [];
+    for (const { mat } of matsAtTable(state)) {
+        const n = Number(mat.cardinals) || 0;
+        if (n > 0) holders.push({ mat, n });
+    }
+    if (!holders.length) return { removed: null, said: 'на курии нет кардиналов' };
+    holders.sort((a, b) => b.n - a.n || String(a.mat.id).localeCompare(String(b.mat.id)));
+    const top = holders[0];
+    top.mat.cardinals = top.n - EURulesData.EVENT.SECONDARY.CARDINAL_DEATH;
+    return { removed: { realm: top.mat.id, left: top.mat.cardinals }, said: '' };
+}
+
+/**
+ * §16.5 Disloyal Vassals: every PR with an Area where its Vassal tokens have no
+ * Influence/Royal Marriage, or fewer Influence than any Opponent, picks the Area
+ * with the most of its Vassal tokens, puts Unrest on all of them there, and places
+ * Rebel Units equal to the Tax Value of those Vassals. The Active Player takes the
+ * Unrest but places no Rebel Units.
+ */
+function applyDisloyal(state, activeSeat) {
+    const applied = [];
+    for (const { seat, mat } of matsAtTable(state)) {
+        const byArea = new Map();
+        for (const vassal of mat.vassals || []) {
+            const area = vassal.area ? areaNameOf(vassal.area) : null;
+            if (!area) continue;
+            if (!byArea.has(area)) byArea.set(area, []);
+            byArea.get(area).push(vassal);
+        }
+        let best = null;
+        for (const [area, vassals] of byArea) {
+            const mine = influenceIn(mat, area);
+            const rivals = matsAtTable(state)
+                .filter(x => x.mat.id !== mat.id)
+                .map(x => influenceIn(x.mat, area))
+                .reduce((n, v) => Math.max(n, v), 0);
+            const married = (mat.marriages || []).some(m => String(m.area || '').toUpperCase() === area);
+            // "with either no Influence/Royal Marriage, or with fewer Influence in
+            // the Area than any Opponent": holding Influence (or a marriage) is
+            // enough unless an Opponent holds more than this Realm.
+            if ((mine > 0 || married) && rivals <= mine) continue;
+            if (!best || vassals.length > best.vassals.length) best = { area, vassals };
+        }
+        if (!best) continue;
+        const unrest = [];
+        let tax = 0;
+        for (const vassal of best.vassals) {
+            const got = addUnrest(state, mat, vassal.name, 1);
+            if (got.ok) unrest.push(vassal.name);
+            tax += vassal.tax || 1;
+        }
+        const rebels = seat === activeSeat
+            ? { area: best.area, count: 0, said: 'действующее лицо ставит беспокойство, но не повстанцев' }
+            : { ...applyRebelUnits(mat, best.area, tax * EURulesData.EVENT.SECONDARY.DISLOYAL_REBEL_PER_TAX) };
+        applied.push({ realm: mat.id, area: best.area, vassals: unrest, rebels });
+    }
+    return applied;
+}
+
+/**
+ * §16.5 Spread of Religious Ideas: one Infectious token (Protestant/Counter-
+ * Reformed) into an Area adjacent by Land to a cluster of the same faith, then
+ * again while clusters remain, up to 4 tokens a Turn and 2 of one type; with no
+ * cluster at all, 2 Diverse Faiths tokens into Catholic Areas instead. The faiths
+ * of the Areas are read from the boards (§15.3); an Area the boards never gave a
+ * faith is not a cluster and not a target.
+ */
+function applySpread(state, activeSeat) {
+    const cfg = EURulesData.EVENT.SECONDARY;
+    const faiths = EURules.faiths(state);
+    const adjacency = state.adjacency || {};
+    const areaOf = area => (String(area || '').toUpperCase());
+    // Adjacent by Land: the server's Area graph, which the boards' tables built.
+    const near = area => (adjacency[area] || []).map(areaOf);
+    const placed = [];
+    const clusters = kind => Object.keys(faiths).filter(a => faiths[a] === kind);
+    for (const kind of cfg.INFECTIOUS) {
+        if (!clusters(kind).length) continue;
+        let made = 0;
+        while (placed.length < cfg.SPREAD_MAX && made < cfg.SPREAD_MAX_ONE_TYPE) {
+            const same = new Set(placed.filter(p => p.faith === kind).map(p => p.area));
+            const targets = [];
+            for (const area of clusters(kind)) {
+                for (const next of near(area)) {
+                    if (!faiths[next]) continue;
+                    // \"Orthodox or Muslim Areas may not be chosen.\"
+                    if (faiths[next] === 'orthodox' || faiths[next] === 'muslim') continue;
+                    if (faiths[next] === kind) continue;
+                    if (same.has(next)) continue;
+                    if (placed.some(p => p.area === next)) continue;
+                    if (!targets.includes(next)) targets.push(next);
+                }
+            }
+            if (!targets.length) break;
+            // Auto-resolution: an Area with a Town first, then the most Tax Value.
+            const score = area => {
+                const towns = matsAtTable(state)
+                    .flatMap(({ mat }) => (mat.towns || []).filter(t => areaOf(t.area) === area))
+                    .reduce((n, t) => n + 1, 0);
+                const tax = matsAtTable(state)
+                    .flatMap(({ mat }) => (mat.towns || []).filter(t => areaOf(t.area) === area))
+                    .reduce((n, t) => n + (t.size === 'large' ? 2 : 1), 0);
+                return { towns, tax };
+            };
+            targets.sort((a, b) => (score(b).towns - score(a).towns) || (score(b).tax - score(a).tax)
+                || a.localeCompare(b));
+            const hit = targets[0];
+            faiths[hit] = kind;
+            EURules.setFaith(state, hit, kind);
+            placed.push({ area: hit, faith: kind, seat: activeSeat });
+            made += 1;
+        }
+    }
+    if (!placed.length) {
+        // No cluster: Diverse Faiths into 2 Catholic Areas, alphabetically.
+        const catholic = Object.keys(faiths).filter(a => faiths[a] === 'catholic' && !/\bdiverse\b/.test(a))
+            .sort((a, b) => a.localeCompare(b)).slice(0, cfg.SPREAD_NO_CLUSTER_TOKENS);
+        for (const area of catholic) {
+            faiths[area] = 'diverse';
+            EURules.setFaith(state, area, 'diverse');
+            placed.push({ area, faith: 'diverse', seat: activeSeat });
+        }
+    }
+    return placed;
+}
+
+/**
+ * §16.5 DNPR Expansion / the Revolution / the Power Struggle: the symbols of the
+ * expansions this table does not carry. Said aloud, with the reason, once.
+ */
+const NOT_PRINTED = {
+    dnpr: 'держав далёких континентов (DNPR) в этой сборке нет',
+    revolution: 'революции (дополнение Deluxe) в этой сборке нет',
+    powerStruggle: 'борьбы за власть (дополнение) в этой сборке нет',
+    lostAtSea: 'морских зон и портов для кораблей в этой сборке ещё нет',
+};
+
+/**
+ * Resolve the printed symbols of one Event card, left to right, for the Active
+ * Player (§16.5). One door for both the card taken at the table and the Events of
+ * a Realm whose seat is empty, so an unpicked card never resolves differently.
+ * @returns {{done: Array<any>, refused: Array<{symbol:string, why:string}>}}
+ */
+EURules.secondary = function secondary(state, card, activeSeat, cmd) {
+    const effects = eventEffects(card);
+    const done = [];
+    const refused = [];
+    for (const key of effects.keys) {
+        if (NOT_PRINTED[key]) {
+            refused.push({ symbol: key, why: NOT_PRINTED[key] });
+            continue;
+        }
+        if (key === 'unrest') {
+            const rows = applyUnrestSymbol(state, activeSeat);
+            // The card is printed, the step is taken, and the table sees both: an
+            // empty list is a fact about the board, not a missing symbol.
+            done.push({ symbol: key, rows,
+                said: rows.length ? '' : 'беспокойства на столе нет: кубики бросать не за что' });
+            continue;
+        }
+        if (key === 'attrition') {
+            const losses = applyAttrition(state, activeSeat);
+            done.push({ symbol: key, losses,
+                said: losses.length ? '' : 'в войне никого, кроме действующего лица: потерь нет' });
+            continue;
+        }
+        if (key === 'cardinal') {
+            const one = applyCardinalDies(state);
+            done.push({ symbol: key, ...one });
+            continue;
+        }
+        if (key === 'pirates') {
+            const one = applyPirates(state, activeSeat, cmd);
+            if (one.refused) refused.push({ symbol: key, why: one.refused });
+            else done.push({ symbol: key, ...one });
+            continue;
+        }
+        if (key === 'native') {
+            const read = applyNative(state, activeSeat);
+            refused.push({ symbol: key, why: read.note });
+            continue;
+        }
+        if (key === 'disloyal') {
+            const rows = applyDisloyal(state, activeSeat);
+            if (rows.length) done.push({ symbol: key, rows });
+            else refused.push({ symbol: key, why: 'непослушных вассалов нет' });
+            continue;
+        }
+        if (key === 'religious') {
+            const rows = applySpread(state, activeSeat);
+            if (rows.length) done.push({ symbol: key, rows });
+            else refused.push({ symbol: key, why: 'кластеров заразной веры на карте нет' });
+            continue;
+        }
+        refused.push({ symbol: key, why: 'символ не назван в §16.5' });
+    }
+    // Character Mortality is printed on the same edge and resolves with the rest;
+    // it is not a "symbol key" but the shape beside the portrait.
+    const mortality = applyMortality(state, card);
+    if (mortality.died.length || mortality.wounded.length) {
+        done.push({ symbol: 'mortality', died: mortality.died, wounded: mortality.wounded });
+    }
+    return { done, refused };
+};
 
 /**
  * Phase 5 C: discard down to the hand limit. The only way a card leaves a hand

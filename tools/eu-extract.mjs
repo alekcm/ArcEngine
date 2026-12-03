@@ -593,6 +593,54 @@ function realmIdOfName(name) {
     return slug;
 }
 
+/**
+ * §16.5 Secondary Effects: the symbols along the bottom edge of an Event card,
+ * left to right, in the order the Active Player resolves them. The transcription
+ * prints them as one line, "Unrest/Rebellion; DNPR Expansion — зелёный,
+ * фиолетовый; Character Mortality — квадрат", so the line is split on the printed
+ * separators and each piece read for its name, its printed colours and the shape
+ * of its mortality symbol.
+ * @param {string} line the printed "Вторичные эффекты" note
+ * @returns {{keys: string[], mortality: string, colours: string[]}}
+ */
+function parseSecondary(line) {
+    const NAMES = {
+        'unrest/rebellion': 'unrest', 'native uprising': 'native', 'lost at sea': 'lostAtSea',
+        'pirates': 'pirates', 'cardinal dies': 'cardinal', 'attrition': 'attrition',
+        'disloyal vassals': 'disloyal', 'dnpr expansion': 'dnpr',
+        'spread of religious ideas': 'religious', 'spread of the revolution': 'revolution',
+        'activate power struggle': 'powerStruggle',
+    };
+    const COLOURS = { 'зелёный': 'green', 'синий': 'blue', 'фиолетовый': 'violet',
+        'жёлтый': 'yellow', 'оранжевый': 'orange', 'красный': 'red' };
+    const keys = [];
+    const colours = [];
+    let mortality = '';
+    for (const raw of String(line || '').split(/[;]/)) {
+        const piece = raw.trim();
+        if (!piece) continue;
+        // "Character Mortality — квадрат" is a die shape, not a colour: it says
+        // which characters the Event may sicken, and its shape is kept as printed.
+        if (/character mortality/i.test(piece)) {
+            mortality = (piece.split(/—|–/)[1] || '').trim().replace(/\.$/, '');
+            continue;
+        }
+        if (/dnpr expansion/i.test(piece)) {
+            if (!keys.includes('dnpr')) keys.push('dnpr');
+            for (const m of piece.matchAll(/зелёный|синий|фиолетовый|жёлтый|оранжевый|красный/gi)) {
+                const id = COLOURS[m[0].toLowerCase()];
+                if (id && !colours.includes(id)) colours.push(id);
+            }
+            continue;
+        }
+        // The name of a symbol is the printed name, matched without case.
+        const name = piece.split(/—|–|\s+значок/i)[0].trim().toLowerCase().replace(/\.$/, '');
+        const key = NAMES[name];
+        if (key && !keys.includes(key)) keys.push(key);
+    }
+    return { keys, mortality, colours };
+}
+
 function parseEvents() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
@@ -644,6 +692,10 @@ function parseEvents() {
                 // An Event with no A/B choice: the printed text acts as it says.
                 text: plain.join(' ').replace(/\s+/g, ' ').trim(),
                 secondary: secondary ? secondary[1].trim() : '',
+                // §16.5: the same line, read as symbols: what resolves, in which
+                // order, and the shape of the mortality symbol of the card.
+                effects: secondary ? parseSecondary(secondary[1])
+                    : { keys: [], mortality: '', colours: [] },
                 bottom: bottoms ? bottoms[1].trim() : (secondary ? '' : ''),
                 character: character ? character[1].trim() : '',
                 source: rel,

@@ -22571,6 +22571,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Joan II de Trastámara, 1458–1479; правитель Aragon; смертность — круг; 3 / 1 / 1; три символа кавалерии.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22600,6 +22605,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferran II de Trastámara, 1475–1516; правитель Aragon; смертность — квадрат; 2 / 4 / 3; три символа пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22629,6 +22639,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ludwig IX Wittelsbach, 1450–1479; правитель Bavaria; смертность — крест; 3 / 2 / 1; два символа пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22658,6 +22673,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Albrecht IV Wittelsbach, 1467/1503–1508; правитель Bavaria; смертность — круг; 4 / 2 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22687,6 +22707,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Jiří z Poděbrad, 1458–1471; правитель Bohemia; смертность — квадрат; 3 / 3 / 2; один символ пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22716,6 +22741,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Vladislav II Jagellonský, 1471–1516; правитель Bohemia; смертность — треугольник; 1 / 3 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22745,6 +22775,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Charles I de Valois-Bourgogne, 1467–1477; правитель Burgundy; смертность — крест; 2 / 1 / 3; два символа пехоты; красный перечёркнутый символ на ленте.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22774,6 +22809,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Burgundy gains a [Royal Marriage] and an [Alliance] with a PR of their choice. Then, flip all [Royal Marriage tokens] in ›Burgundy to their [Disputed Succession] side. You gain 1 [Military Power] and a [Claim] in SEINE.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Philippe IV Habsbourg, 1482–1506; правитель Burgundy; смертность — квадрат; 1 / 2 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22803,6 +22843,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Lorenzo de’ Medici, 1469–1492; правитель Florence; смертность — треугольник; 4 / 3 / 2.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22832,6 +22877,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Place a Diverse Faiths token in or adjacent by land to CENTRAL ITALY.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Girolamo (C. ITALY), Savonarola, 1494–1498; смертность — крест; 3 / 3 / 2; герб Florence, красный перечёркнутый символ на ленте. Корона перед A сохранена без предположения о её значении.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22861,6 +22911,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "You gain 1 [Military Power]. All PRs up to 2 Areas away from ›Great Horde must choose:",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ahmad Borjigin, 1465–1481; правитель Great Horde; смертность — круг; 1 / 2 / 2; один символ кавалерии.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22890,6 +22945,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Shaikh Ahmad Borjigin, 1481–1502; правитель Great Horde; смертность — квадрат; 1 / 1 / 1; один символ кавалерии.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22919,6 +22979,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Mátyás I Hunyadi, 1458–1490; правитель Hungary; смертность — крест; 2 / 3 / 3; три символа пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22948,6 +23013,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ulászló II Jagelló, 1490–1516; правитель Hungary; смертность — треугольник; 1 / 3 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-aragon-hungary.md"
@@ -22977,6 +23047,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Unrest/Rebellion; DNPR Expansion — зелёный, фиолетовый; Character Mortality — квадрат.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "dnpr"
+            ],
+            "mortality": "квадрат",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -22993,6 +23074,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "If you have 1+ [Cardinal], you may pay 1 [Diplomatic Power] to gain [Claim] in 2 Distant Areas adjacent to 1+ of your [Claims], [Towns], or Ships. Remove any [Claims] already located in the Areas you choose. For each [Claim] removed, its owner gains 1 [Diplomatic Power]. Other PRs with 1+ [Cardinal] may then pay 1 [Diplomatic Power] to gain a [Claim] in a Distant Area that is adjacent to 1+ of their [Claims], [Towns], or Ships, and that has no token belonging to a Catholic Realm.",
           "secondary": "Native Uprising; DNPR Expansion — синий, жёлтый; Character Mortality — круг.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr"
+            ],
+            "mortality": "круг",
+            "colours": [
+              "blue",
+              "yellow"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -23022,6 +23114,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "красный перечёркнутый знак, Pirates, Character Mortality — крест.",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -23051,6 +23148,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "P в лавровом венке; красный круг с чёрными следами; Unrest/Rebellion; Character Mortality — треугольник.",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -23080,6 +23182,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "The Owner of Granada may pay 1 [Administrative Power] to gain 1 [Cardinal] and make ANDALUCIA Catholic. Other PRs facing †-marked Sea Zones must choose:",
           "secondary": "Pirates; DNPR Expansion — синий, фиолетовый.",
+          "effects": {
+            "keys": [
+              "pirates",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -23109,6 +23222,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Pick any PR with 1+ of: Interregnum, Ruler with [Ill Health], [Disputed Succession] on their Capital, -2/-3 [Stability], or 3+ [Unrest]. They must choose:",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Novus Rex, правитель; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; на ленте два символа пехоты.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23138,6 +23256,13 @@ const EU_DATA = {
           "misprint": false,
           "text": "All PRs with 1+ [Cardinal] must choose:",
           "secondary": "Native Uprising.",
+          "effects": {
+            "keys": [
+              "native"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-general.md"
@@ -23167,6 +23292,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Gjergj (SERB. & ALBANIA), Skanderbeg, 1443–1468; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три символа кавалерии; золотой щит.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23196,6 +23326,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Jakob Fugger, b. 1459 – d. 1525; советник, смертность — треугольник; Administrative +3; стоимость 4.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23225,6 +23360,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Vlad (WALLACHIA & BUL.), Dracula, 1448, 56–62, and 76; смертность — квадрат; Administrative 1, Diplomatic 1, Military 3; три символа кавалерии; золотой щит.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23254,6 +23394,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Anne de Valois, (1483–1491); правитель, смертность — треугольник; Administrative 4, Diplomatic 3, Military 1.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23283,6 +23428,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Cesare (CENTRAL ITALY), Borgia, b. 1475 – d. 1507; смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два символа пехоты; золотой щит.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23312,6 +23462,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Enrique IV de Trastámara, 1454–1474; правитель Castile; смертность — треугольник; Administrative 1, Diplomatic 1, Military 1; красный перечёркнутый символ на ленте.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23341,6 +23496,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Bayezid II Osmanlı, 1481–1512; правитель Ottomans; смертность — крест; Administrative 2, Diplomatic 2, Military 3; два символа пехоты.",
           "source": "cards/dd-events-age-1-general.md"
@@ -23370,6 +23530,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23399,6 +23564,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "All PRs adjacent to E. UKRAINE gain a [Claim] in or adjacent to that Area.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Aleksandras Jogailaitis, 1492–1506; правитель Lithuania; смертность — круг; 2 / 3 / 1; один символ кавалерии.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23428,6 +23598,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Francesco I (C. ITALY), Sforza, 1450–1466; смертность — треугольник; 3 / 3 / 3; три символа пехоты; герб Milan.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23457,6 +23632,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ludovico I Sforza, 1494–1499; правитель Milan; смертность — квадрат; 3 / 3 / 3; три символа пехоты и красный перечёркнутый символ на ленте.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23486,6 +23666,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad I al-Wattāsīyīn, 1472–1504; правитель Morocco; смертность — круг; 2 / 3 / 2; один символ кавалерии.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23515,6 +23700,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad II al-Wattāsīyīn, 1504–1524; правитель Morocco; смертность — треугольник; 1 / 2 / 1; один символ кавалерии.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23544,6 +23734,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "(Privy Council); правитель Norway; 1 / 1 / 1. На ленте: “May not Declare War or enter [Royal Marriage]”. Символ смертности не напечатан.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23573,6 +23768,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Knut Alvsson Tre Rosor, b. 1455 – d. 1502; правитель Norway; смертность — квадрат; 1 / 2 / 2; два символа пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23602,6 +23802,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Iona, 1459–1470; правитель Novgorod; смертность — крест; 2 / 2 / 1; красный перечёркнутый символ на ленте, портрет не напечатан.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23631,6 +23836,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Mikhail (WHITE RUTHENIA), Olelkovich, 1470–1471; смертность — треугольник; 2 / 3 / 1; один символ кавалерии, герб Novgorod; портрет не напечатан.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23660,6 +23870,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Uzun Hasan, Aq Qoyunlu, 1452/67–1478; правитель Persia; смертность — круг; 2 / 3 / 4; три символа кавалерии.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23689,6 +23904,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ismā‘īl I Safavi, 1483–1524; правитель Persia; смертность — треугольник; 4 / 3 / 3; три символа кавалерии.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23718,6 +23938,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Amedeo IX di Savoia, 1465–1472; правитель Savoy; смертность — крест; 2 / 1 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23747,6 +23972,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlo III di Savoia, 1504–1553; правитель Savoy; смертность — квадрат; 1 / 3 / 1.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23776,6 +24006,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add [Unrest] to 2 [Towns] in SAXONY.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ernst von Wettin, 1464–1486; правитель Saxony; смертность — круг; 1 / 2 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23805,6 +24040,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Frederick III von Wettin, 1486–1525; правитель Saxony; смертность — треугольник; 3 / 3 / 2; один символ пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23834,6 +24074,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add 1 [Unrest] and 2 [Rebel Units] in SCOTLAND.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "James III Stuart, 1460–1488; правитель Scotland; смертность — крест; 1 / 2 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23863,6 +24108,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add 1 [Unrest] and 2 [Rebel Units] in SCOTLAND.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "James IV Stuart, 1488–1513; правитель Scotland; смертность — квадрат; 2 / 3 / 1; два символа пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23892,6 +24142,11 @@ const EU_DATA = {
           "misprint": true,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ludwig von Erlichshausen, 1449–1467; правитель Teutonic Order; смертность — крест; 1 / 1 / 1; один символ кавалерии, портрет не напечатан.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23921,6 +24176,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Martin von Wetzhausen, 1477–1489; правитель Teutonic Order; смертность — треугольник; 2 / 1 / 2; один символ кавалерии, портрет не напечатан.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23950,6 +24210,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23979,6 +24244,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad IV Hafsid, 1494–1526; правитель Tunis; смертность — круг; 2 / 1 / 1; один символ пехоты.",
           "source": "cards/dd-events-age-1-lithuania-tunis.md"
@@ -23995,6 +24265,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "Select an NPR adjacent to 1+ PRs and currently at Peace to become a DNPR. Pick one of the [DNPR token] colors with the most available tokens in the General Supply, and place [DNPR tokens] on all of the NPR’s Core Provinces, as well as up to 3 Provinces Owned by other NPRs adjacent to it. Add 3 [Rebel Units] and [Unrest] to 2 [Towns]/[Vassal tokens] in an Area adjacent to the new DNPR.",
           "secondary": "Disloyal Vassals; DNPR Expansion — зелёный, оранжевый, фиолетовый; Character Mortality — квадрат.",
+          "effects": {
+            "keys": [
+              "disloyal",
+              "dnpr"
+            ],
+            "mortality": "квадрат",
+            "colours": [
+              "green",
+              "orange",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-a-events.md"
@@ -24011,6 +24293,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Place a Protestant token in ROYAL HUNGARY or TRANSYLVANIA. All players with a [Royal Marriage] or Truce with ›Hungary may place [Claims] in up to 2 ›Hungarian or ›Croatian Areas. You may then pay 3 [Diplomatic Power] or 3 [Military Power] to gain [Towns] on all ›Hungarian/›Croatian Provinces where you have [Claims]. If their Areas do not match your State Religion, add [Unrest] to these [Towns] or replace these [Towns] with your [Vassal tokens] instead.",
           "secondary": "Unrest/Rebellion; DNPR Expansion — синий, фиолетовый; Character Mortality — круг.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "dnpr"
+            ],
+            "mortality": "круг",
+            "colours": [
+              "blue",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-a-events.md"
@@ -24040,6 +24333,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add [DNPR tokens] to <u>Delhi</u> and Doab (›Mughals, pink), <u>Samarkand</u> (›Bukhara, green), and <u>Kazakhstan</u> (›Kazakh, blue).",
           "secondary": "Native Uprising; DNPR Expansion — зелёный, синий, фиолетовый; Character Mortality — крест.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr"
+            ],
+            "mortality": "крест",
+            "colours": [
+              "green",
+              "blue",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-a-events.md"
@@ -24069,6 +24374,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "You gain 1 [Military Power]. All PRs with negative [Stability], 3+ Exhausted [Manpower], or 1+ Areas with Religious Dissent must choose:",
           "secondary": "Attrition; Spread of Religious Ideas; Character Mortality — круг.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "religious"
+            ],
+            "mortality": "круг",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-a-events.md"
@@ -24098,6 +24411,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Unrest/Rebellion; Spread of Religious Ideas; Character Mortality — крест.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "religious"
+            ],
+            "mortality": "крест",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-a-events.md"
@@ -24127,6 +24448,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Joan III de Trastámara, b. 1509 – d. 1509; правитель Aragon; смертность — треугольник; Administrative 1, Diplomatic 3, Military 3; три Infantry Dice; герб Aragon; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24156,6 +24482,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferran d’Aragón, (1566–1575); правитель Aragon; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Aragon.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24185,6 +24516,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Wilhelm IV Wittelsbach, 1508–1550; правитель Bavaria; смертность — круг; Administrative 3, Diplomatic 1, Military 1; два Infantry Dice; герб Bavaria.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24214,6 +24550,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Wilhelm V Wittelsbach, 1579–1597; правитель Bavaria; смертность — крест; Administrative 2, Diplomatic 2, Military 1; два Infantry Dice; герб Bavaria.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24243,6 +24584,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferdinand I Habsburkové, 1526–1562; правитель Bohemia; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; один Infantry Die; герб Bohemia.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24272,6 +24618,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Rudolf II Habsburkové, 1576–1612; правитель Bohemia; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Bohemia.",
           "source": "cards/dd-events-age-2-aragon-bavaria-bohemia.md"
@@ -24301,6 +24652,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Unrest/Rebellion; Pirates.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "pirates"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-265-269.md"
@@ -24330,6 +24689,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Andrea (LOMBARDY), Doria, b. 1466 – d. 1560; смертность — треугольник; Administrative 2, Diplomatic 2, Military 2; три Artillery Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-2-b-events-265-269.md"
@@ -24359,6 +24723,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Pirates; DNPR Expansion — зелёный, фиолетовый.",
+          "effects": {
+            "keys": [
+              "pirates",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-265-269.md"
@@ -24388,6 +24763,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Choose 1–3 of C. ITALY, LOMBARDY, and SWITZERLAND that leave the HRE (place [Not HRE]). Reduce [Imperial Authority] by 1.",
           "secondary": "Cardinal Dies; DNPR Expansion — синий, оранжевый.",
+          "effects": {
+            "keys": [
+              "cardinal",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-265-269.md"
@@ -24417,6 +24803,13 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Lost at Sea.",
+          "effects": {
+            "keys": [
+              "lostAtSea"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-265-269.md"
@@ -24446,6 +24839,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Castile and ›Austria enter into a [Royal Marriage] and an [Alliance] with each other, and may each place 4 [Influence] in their new Ally’s Areas, or in HRE Areas. You gain 2 [Military Power].",
           "secondary": "Attrition; DNPR Expansion — синий, оранжевый.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24475,6 +24879,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Place 0–5 blue [DNPR tokens] on Hunyad, Torda, Tirgoviste, Buzau, Suceava, or Basarabia. PRs adjacent to Areas that gain [DNPR tokens], each gain a [Claim] in 1 such Area.",
           "secondary": "Unrest/Rebellion; DNPR Expansion — зелёный, фиолетовый.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24504,6 +24919,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Gain 2 [Influence] in ESTONIA & LIVONIA. PRs with [Influence] there, gain a [Claim] there.",
           "secondary": "Attrition; DNPR Expansion — синий, оранжевый.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24533,6 +24959,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferrante (LOMBARDY), Gonzaga, b. 1507 – d. 1557; смертность — крест; Administrative 2, Diplomatic 1, Military 3; три Cavalry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24562,6 +24993,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Draw Idea cards to create a new row in the display of Ideas (or complete an incomplete row). Then choose:",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Erasmus Roterodamus, b. 1466 – d. 1536; советник; смертность — крест; Administrative +3; стоимость 4.",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24591,6 +25027,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlos I (V) Habsburgo, 1516–1556; правитель Castile; смертность — крест; Administrative 2, Diplomatic 3, Military 3; три Infantry Dice; герб Castile.",
           "source": "cards/dd-events-age-2-b-events-270-274.md"
@@ -24620,6 +25061,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Marie Habsbourg, (1531–1555); правитель Burgundy; смертность — круг; Administrative 4, Diplomatic 1, Military 1; герб Burgundy.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24649,6 +25095,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Albert Habsburg, 1598–1621; правитель Burgundy; смертность — крест; Administrative 2, Diplomatic 2, Military 2; один Infantry Die; герб Burgundy.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24678,6 +25129,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Cosimo I de’ Medici, 1537–1574; правитель Florence; смертность — треугольник; Administrative 2, Diplomatic 3, Military 3; один Infantry Die; герб Florence.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24707,6 +25163,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferdinando I de’ Medici, 1587–1609; правитель Florence; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; герб Florence.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24736,6 +25197,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Devlet I Giray, (1551–1577); правитель Great Horde; смертность — круг; Administrative 1, Diplomatic 2, Military 3; два Cavalry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24765,6 +25231,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ghazi II Giray, (1588–1596, 1597–1607); правитель Great Horde; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-2-burgundy-florence-great-horde.md"
@@ -24794,6 +25265,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "János I Szapolyai, 1526–1540; правитель Hungary; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Hungary.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24823,6 +25299,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "TRANSYLVANIA becomes Protestant.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "János II Szapolyai, 1540–51 and 1556–70; правитель Hungary; смертность — крест; Administrative 1, Diplomatic 2, Military 1; герб Hungary; значок Ill Health на ленте. Последняя цифра второго диапазона дат на изображении мелкая; чтение «70» не вполне уверенное. Портрет не напечатан.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24852,6 +25333,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Žygimantas II Jogailaitis, 1548–1572; правитель Lithuania; смертность — круг; Administrative 2, Diplomatic 2, Military 1; один Cavalry Die; герб Lithuania.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24881,6 +25367,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Steponas (TRANSYLV. / RED RUTH.), Batoras, 1576–1586; смертность — треугольник; Administrative 3, Diplomatic 1, Military 4; два Cavalry Dice; герб Lithuania на половине щита, вторая половина золотая; крест у портрета; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24910,6 +25401,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Francesco II Sforza, 1521–1535; правитель Milan; смертность — крест; Administrative 3, Diplomatic 1, Military 1; один Infantry Die; герб Milan.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24939,6 +25435,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlo (SICILY, C. ITALY), d’Aragona Tagliavia, (1583–1592); смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два Artillery Dice; герб Milan на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-2-hungary-lithuania-milan.md"
@@ -24968,6 +25469,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -24997,6 +25503,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -25026,6 +25537,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Christian II Oldenburg, 1513–1523, d. 1559; правитель Norway; смертность — крест; Administrative 2, Diplomatic 2, Military 1; два Infantry Dice; герб Norway.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -25055,6 +25571,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Christina Oldenburg, b. 1521 – d. 1590; правитель Norway; смертность — треугольник; Administrative 2, Diplomatic 3, Military 2; герб Norway.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -25084,6 +25605,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Andrey (CENTRAL RUSSIA), Kurbsky, b. 1528 – d. 1583; смертность — круг; Administrative 2, Diplomatic 2, Military 3; два Cavalry Dice; герб Novgorod; фиолетовый православный крест у портрета.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -25113,6 +25639,11 @@ const EU_DATA = {
           "misprint": true,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Pimen, 1552–1570; правитель Novgorod; смертность — квадрат; Administrative 2, Diplomatic 3, Military 1; герб Novgorod; портрет не напечатан.",
           "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
@@ -25142,6 +25673,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Thamāsp I Ṣafavī, 1524–1576; правитель Persia; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Cavalry Dice; герб Persia.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25171,6 +25707,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Abbas I Ṣafavī, 1588–1629; правитель Persia; смертность — круг; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Persia.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25200,6 +25741,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Emanuele I (LOMBARDY), di Savoia, 1553–1580; смертность — крест; Administrative 3, Diplomatic 3, Military 3; три Infantry Dice; герб Savoy на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25229,6 +25775,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlo Emanuele I di Savoia, 1580–1630; правитель Savoy; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; три Infantry Dice; герб Savoy.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25258,6 +25809,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Saxony adopts Protestantism, places a [Protestant/Counter-Reformed token] in 1 of their Areas, and gains 15 [Ducats].",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Moritz I von Wettin, 1541–1553; правитель Saxony; смертность — крест; Administrative 1, Diplomatic 1, Military 3; два Infantry Dice; герб Saxony.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25287,6 +25843,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "August von Wettin, 1553–1586; правитель Saxony; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; один Infantry Die; герб Saxony.",
           "source": "cards/dd-events-age-2-persia-savoy-saxony.md"
@@ -25316,6 +25877,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add 1 [Unrest], and a Protestant token <u>or</u> 2 [Rebel Units], in SCOTLAND. You gain 2 [Military Power].",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Mary I Stuart, 1542–1567; правитель Scotland; смертность — круг; Administrative 2, Diplomatic 2, Military 2; герб Scotland.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25345,6 +25911,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Scotland gains a [Royal Marriage] and an [Alliance] with ›England and may adopt Protestantism.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "James VI Stuart, 1603–1625; правитель Scotland; смертность — крест; Administrative 1, Diplomatic 2, Military 3; один Infantry Die; герб Scotland.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25374,6 +25945,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Wolter (ESTONIA & LIVONIA), von Plettenberg, (1494–1535); смертность — треугольник; Administrative 3, Diplomatic 2, Military 3; два Cavalry Dice; герб Teutonic Order на половине щита, вторая половина золотая.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25403,6 +25979,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Maximilian (MAZ. & MAL. / ROYAL HUN.), Habsburg, b. 1558 – d. 1618; смертность — квадрат; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Teutonic Order на половине щита, вторая половина золотая.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25432,6 +26013,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ahmad III Hafsid, 1542–1573; правитель Tunis; смертность — круг; Administrative 1, Diplomatic 1, Military 2; один Infantry Die; герб Tunis; портрет не напечатан.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25461,6 +26047,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Tunis loses all their [Alliances] and must then offer an [Alliance] to an adjacent PR.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Uthman Uthmanid, 1593–1610; правитель Tunis; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; три Artillery Dice; герб Tunis.",
           "source": "cards/dd-events-age-2-scotland-teutonic-tunis.md"
@@ -25490,6 +26081,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "Select an NPR adjacent to 1+ PRs and currently at Peace to become a DNPR. Pick a DNPR color with available [DNPR tokens] and place [DNPR tokens] on all of the NPR’s Core Provinces (incl. PR Controlled).",
           "secondary": "Unrest/Rebellion; DNPR Expansion — зелёный, фиолетовый; Lost at Sea; Character Mortality — квадрат.",
+          "effects": {
+            "keys": [
+              "unrest",
+              "dnpr",
+              "lostAtSea"
+            ],
+            "mortality": "квадрат",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-a-events.md"
@@ -25519,6 +26122,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Gain 2 [Administrative Power]. All PRs with at least +2 [Stability] or “Absolute Monarchy” Researched may draw 2 Action Cards of any type(s), and must choose:",
           "secondary": "Native Uprising; DNPR Expansion — синий, оранжевый; Character Mortality — крест.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr"
+            ],
+            "mortality": "крест",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-a-events.md"
@@ -25548,6 +26162,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add 1 Pirate in each: N. America [Trade Node], S. America [Trade Node], and Indian Ocean [Trade Node].",
           "secondary": "Pirates; Spread of Religious Ideas; Character Mortality — круг.",
+          "effects": {
+            "keys": [
+              "pirates",
+              "religious"
+            ],
+            "mortality": "круг",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-a-events.md"
@@ -25577,6 +26199,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "Pay 1 [Administrative Power]. All other PRs must choose:",
           "secondary": "Activate Power Struggle (значок серый); Spread of Religious Ideas; Unrest/Rebellion; Character Mortality — треугольник.",
+          "effects": {
+            "keys": [
+              "religious",
+              "unrest"
+            ],
+            "mortality": "треугольник",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-a-events.md"
@@ -25606,6 +26236,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "You gain 1 [Military Power] and a [Claim] in AQUITAINE, LANGUEDOC, ARAGON, or NAPLES.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferran de Borja, (1621–1632); правитель Aragon; смертность — крест; Administrative 2, Diplomatic 3, Military 1; один Infantry Die; герб Aragon.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25635,6 +26270,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Flip all [Royal Marriage tokens] in ›Castile to their [Disputed Succession] side.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Joan Josep d’Austria, (1669–1676); правитель Aragon; смертность — круг; Administrative 1, Diplomatic 2, Military 3; два Infantry Dice; герб Aragon; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25664,6 +26304,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Maximilian I Wittelsbach, 1597–1651; правитель Bavaria; смертность — крест; Administrative 2, Diplomatic 3, Military 1; два Infantry Dice; герб Bavaria.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25693,6 +26338,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Maximilian II (BAV. & SWA.), Wittelsbach, 1679–1726; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Artillery Dice; герб Bavaria на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25722,6 +26372,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Fridrich I Wittelsbach, 1619–1620; правитель Bohemia; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; один Infantry Die; герб Bohemia; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25751,6 +26406,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Leopold I Habsburg, 1656–1705; правитель Bohemia; смертность — круг; Administrative 2, Diplomatic 2, Military 3; один Infantry Die; герб Bohemia.",
           "source": "cards/dd-events-age-3-aragon-bavaria-bohemia.md"
@@ -25780,6 +26440,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Pirates; Disloyal Vassals.",
+          "effects": {
+            "keys": [
+              "pirates",
+              "disloyal"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-365-369.md"
@@ -25809,6 +26477,13 @@ const EU_DATA = {
           "misprint": false,
           "text": "All PRs who are at War with 1+ PRs must choose (Active Player picks last):",
           "secondary": "Cardinal Dies.",
+          "effects": {
+            "keys": [
+              "cardinal"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-365-369.md"
@@ -25838,6 +26513,13 @@ const EU_DATA = {
           "misprint": false,
           "text": "Gain 2 [Administrative Power] and Expand a Trade Node. All other PRs must choose:",
           "secondary": "Pirates.",
+          "effects": {
+            "keys": [
+              "pirates"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-365-369.md"
@@ -25867,6 +26549,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Native Uprising; DNPR Expansion — синий, оранжевый; Lost at Sea.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr",
+              "lostAtSea"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-365-369.md"
@@ -25896,6 +26590,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Albrecht (BOHEMIA), Wallenstein, b. 1583 – d. 1634; смертность — треугольник; Administrative 2, Diplomatic 1, Military 3; три Cavalry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-3-b-events-365-369.md"
@@ -25912,6 +26611,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "You gain 3 [Prestige] and 4 [Military Power], and must name a rival among your Opponents. All other players must side with you or the rival, or lose 5 [Prestige]. By joining a side, players will gain [Military Power] equal to current number of players on the other side. Remove all [Alliances] and Truces between players on opposite sides. You must then Declare War on the designated rival. All players must join their chosen side in this War.",
           "secondary": "Attrition; DNPR Expansion — синий, оранжевый.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-370-374.md"
@@ -25941,6 +26651,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Remove any [Towns]/[Vassal tokens]/[DNPR tokens] from Mantova, and flip all [Royal Marriage tokens] in LOMBARDY to their [Disputed Succession] side. You gain 1 [Military Power].",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ottavio (CENTRAL ITALY), Piccolomini, b. 1599 – d. 1656; смертность — квадрат; Administrative 1, Diplomatic 2, Military 3; три Infantry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-3-b-events-370-374.md"
@@ -25970,6 +26685,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Eugene (LOMBARDY, WESTPHALIA), Savoy-Carignano, b. 1663 – d. 1736; смертность — треугольник; Administrative 1, Diplomatic 3, Military 4; три Cavalry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-3-b-events-370-374.md"
@@ -25999,6 +26719,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Native Uprising; DNPR Expansion — зелёный, фиолетовый; Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr",
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-3-b-events-370-374.md"
@@ -26028,6 +26760,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Alexander (NOVGOROD), Menshikov, b. 1673 – d. 1729; смертность — квадрат; Administrative 2, Diplomatic 1, Military 4; два Artillery Dice; золотой щит; фиолетовый православный крест у портрета.",
           "source": "cards/dd-events-age-3-b-events-370-374.md"
@@ -26057,6 +26794,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Isabella Clara Eugenia Habsburg, (1598/1621–33); правитель Burgundy; смертность — крест; Administrative 4, Diplomatic 1, Military 1; герб Burgundy; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26086,6 +26828,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Maximilian (BAV. & SWAB.), Wittelsbach, (1692–1706); смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; два Artillery Dice; герб Burgundy на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26115,6 +26862,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferdinando II de’ Medici, 1621–1670; правитель Florence/Tuscany; смертность — треугольник; Administrative 1, Diplomatic 3, Military 2; герб Florence/Tuscany.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26144,6 +26896,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Cosimo III de’ Medici, 1670–1723; правитель Florence/Tuscany; смертность — круг; Administrative 1, Diplomatic 2, Military 3; один Infantry Die; герб Florence/Tuscany.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26173,6 +26930,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Kho Orluk Torghut, (1633–1644); правитель Great Horde; смертность — треугольник; Administrative 2, Diplomatic 1, Military 2; два Cavalry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26202,6 +26964,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add ›Dzungar as pink [DNPR tokens] in <u>Oirat</u> and in Chagatai and/or Mongolia.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ayuka Torghut, (1672–1723); правитель Great Horde; смертность — квадрат; Administrative 2, Diplomatic 3, Military 3; два Cavalry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-3-burgundy-florence-great-horde.md"
@@ -26231,6 +26998,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Gábor Bethlen, 1620–21 (1613–29); правитель Hungary; смертность — крест; Administrative 3, Diplomatic 3, Military 2; три Cavalry Dice; герб Hungary.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26260,6 +27032,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ferenc II Rákóczi, (1704–1711); правитель Hungary; смертность — круг; Administrative 2, Diplomatic 3, Military 3; два Cavalry Dice; герб Hungary.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26289,6 +27066,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Jonušas (WHITE RUTHENIA), Radvila, b. 1612 – d. 1655; смертность — треугольник; Administrative 1, Diplomatic 3, Military 3; два Cavalry Dice; герб Lithuania на половине щита, вторая половина золотая; синий крест у портрета.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26318,6 +27100,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте. Написание фамилии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26347,6 +27134,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26376,6 +27168,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
@@ -26405,6 +27202,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Hannibal Sehested, (1642–1651); правитель Norway; смертность — крест; Administrative 3, Diplomatic 1, Military 2; один Infantry Die; герб Norway.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26434,6 +27236,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ulrik Frederik Gyldenløve, (1664–1699); правитель Norway; смертность — треугольник; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Norway.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26463,6 +27270,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Persia gains a [Claim] in CAUCASUS or a Distant Area adjacent to their Realm.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Abbas II Ṣafavī, 1642–1666; правитель Persia; смертность — треугольник; Administrative 2, Diplomatic 3, Military 2; два Cavalry Dice; герб Persia.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26492,6 +27304,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Suleiman I Ṣafavī, 1666–1694; правитель Persia; смертность — круг; Administrative 1, Diplomatic 2, Military 1; герб Persia.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26521,6 +27338,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlo Emanuele II di Savoia, 1639–1675; правитель Savoy/Piedmont; смертность — крест; Administrative 2, Diplomatic 1, Military 2; герб Savoy.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26550,6 +27372,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Vittorio Amedeo II di Savoia, 1675–1730; правитель Savoy/Piedmont; смертность — квадрат; Administrative 3, Diplomatic 4, Military 3; два Infantry Dice; герб Savoy.",
           "source": "cards/dd-events-age-3-norway-persia-savoy.md"
@@ -26579,6 +27406,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Johann Georg I von Wettin, 1611–1656; правитель Saxony; смертность — треугольник; Administrative 2, Diplomatic 2, Military 3; два Infantry Dice; герб Saxony.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26608,6 +27440,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Friedrich August I von Wettin, 1694–1733; правитель Saxony; смертность — круг; Administrative 2, Diplomatic 1, Military 1; один Infantry Die; герб Saxony.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26637,6 +27474,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add 5 [Unrest] and gain a [Claim] in: IRELAND, SCOTLAND, or WALES & WESSEX. Add 2 [Rebel Units] in each listed Area with [Unrest].",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Charles I Stuart, 1625–1649; правитель Scotland; смертность — треугольник; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Scotland.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26666,6 +27508,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Charles II Stuart, 1649–51 and 1660–85; правитель Scotland; смертность — крест; Administrative 1, Diplomatic 2, Military 2; два Infantry Dice; герб Scotland.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26695,6 +27542,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Jakob (ESTONIA & LIVONIA), von Kettler, 1619–1640; смертность — квадрат; Administrative 2, Diplomatic 2, Military 3; два Infantry Dice; герб Teutonic Order на половине щита, вторая половина золотая; синий крест у портрета.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26724,6 +27576,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Friedrich I Hohenzollern, 1681–1713; правитель Teutonic Order; смертность — крест; Administrative 4, Diplomatic 3, Military 2; два Infantry Dice; герб Teutonic Order.",
           "source": "cards/dd-events-age-3-saxony-scotland-teutonic.md"
@@ -26753,6 +27610,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Murad I (TUNISIA, ALGIERS), Muradid, 1613–1631; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; два Artillery Dice; герб Tunis на половине щита, вторая половина золотая; зелёный полумесяц у портрета. Портрет на изображении карты отсутствует.",
           "source": "cards/dd-events-age-3-tunis.md"
@@ -26782,6 +27644,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad II Muradid, 1675–1696; правитель Tunis; смертность — круг; Administrative 2, Diplomatic 2, Military 2; один Cavalry Die; герб Tunis. Портрет на изображении карты отсутствует.",
           "source": "cards/dd-events-age-3-tunis.md"
@@ -26811,6 +27678,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "All PRs with 1+ [Alliances] must choose:",
           "secondary": "Native Uprising; DNPR Expansion — синий, фиолетовый; Cardinal Dies; Character Mortality — квадрат.",
+          "effects": {
+            "keys": [
+              "native",
+              "dnpr",
+              "cardinal"
+            ],
+            "mortality": "квадрат",
+            "colours": [
+              "blue",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-a-events.md"
@@ -26840,6 +27719,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Take a free *Trade* Action, draw 4 Trade Cards and pick an eligible Distant Trade Node (draw 4 new if none).",
           "secondary": "Activate Power Struggle (значок серый); DNPR Expansion — зелёный, оранжевый; Native Uprising; Character Mortality — круг.",
+          "effects": {
+            "keys": [
+              "dnpr",
+              "native"
+            ],
+            "mortality": "круг",
+            "colours": [
+              "green",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-a-events.md"
@@ -26869,6 +27759,15 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Native Uprising; Spread of the Revolution; Unrest/Rebellion; Character Mortality — крест.",
+          "effects": {
+            "keys": [
+              "native",
+              "revolution",
+              "unrest"
+            ],
+            "mortality": "крест",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-a-events.md"
@@ -26898,6 +27797,15 @@ const EU_DATA = {
           "misprint": false,
           "text": "Pick 1 Main Map NPR adjacent to 2+ PRs. All adjacent PRs must pick:",
           "secondary": "Attrition; Spread of the Revolution; Unrest/Rebellion; Character Mortality — треугольник.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "revolution",
+              "unrest"
+            ],
+            "mortality": "треугольник",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-a-events.md"
@@ -26927,6 +27835,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carles III Habsburg, 1705–1714, d. 1740; правитель Aragon; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Infantry Die; герб Aragon.",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -26956,6 +27869,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -26985,6 +27903,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Karl Albrecht I Wittelsbach, 1726–1745; правитель Bavaria; смертность — круг; Administrative 1, Diplomatic 3, Military 2; один Artillery Die; герб Bavaria.",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -27014,6 +27937,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Maximilian IV Joseph Wittelsbach, 1799–1825; правитель Bavaria; смертность — квадрат; Administrative 3, Diplomatic 3, Military 1; один Infantry Die; герб Bavaria.",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -27043,6 +27971,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Karel III Wittelsbach, 1741–1743; правитель Bohemia; смертность — круг; Administrative 1, Diplomatic 3, Military 2; один Artillery Die; герб Bohemia.",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -27072,6 +28005,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia. Написание династии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
@@ -27088,6 +28026,15 @@ const EU_DATA = {
           "misprint": false,
           "text": "Choose a PR and gain up to 3 [Claims] in any Distant Areas with their [Towns]/[Vassal tokens] that are adjacent to your Realm. The chosen PR gains up to 2 [Claims] in any Distant Areas with your [Towns]/[Vassal tokens] that are adjacent to their Realm. Add [Unrest] in one of the Areas where you gained a [Claim]. Then, take a free *Declare War* Action, targeting the chosen PR, to gain 1 [Military Power] and 2 [Prestige].",
           "secondary": "Attrition; Disloyal Vassals; Spread of the Revolution.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "disloyal",
+              "revolution"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-459-463.md"
@@ -27117,6 +28064,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Arthur Wellesley, b. 1769 – d. 1852; смертность — треугольник; Administrative —, Diplomatic —, Military —; три Artillery Dice.",
           "source": "cards/dd-events-age-4-b-events-459-463.md"
@@ -27133,6 +28085,13 @@ const EU_DATA = {
           "misprint": false,
           "text": "You gain 3 [Prestige] and 4 [Military Power], and must name a rival among your Opponents. All other players must side with you or the rival, or lose 5 [Prestige]. By joining a side, players will gain [Military Power] equal to current number of players on the other side. Remove all [Alliances] and Truces between players on opposite sides. You must then Declare War on the designated rival. All players must join their chosen side in this War.",
           "secondary": "Pirates.",
+          "effects": {
+            "keys": [
+              "pirates"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-459-463.md"
@@ -27162,6 +28121,14 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Cardinal Dies; Spread of the Revolution.",
+          "effects": {
+            "keys": [
+              "cardinal",
+              "revolution"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-459-463.md"
@@ -27191,6 +28158,18 @@ const EU_DATA = {
           "misprint": false,
           "text": "Create a DNPR (use an available color) by placing [DNPR tokens] on 5 NPR Provinces in BAVARIA & SWABIA, RHINELAND, or WESTPHALIA. Add [Revolutionary tokens] in 2 of those.",
           "secondary": "Activate Power Struggle; DNPR Expansion — зелёный, фиолетовый; Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "powerStruggle",
+              "dnpr",
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": [
+              "green",
+              "violet"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-459-463.md"
@@ -27220,6 +28199,17 @@ const EU_DATA = {
           "misprint": false,
           "text": "Add ›Qing as orange [DNPR tokens] in <u>Beijing</u> and all ›Ming and ›Manchu Provinces, as well as [Unrest] to any [Towns]/[Vassal tokens] on these.",
           "secondary": "Attrition; DNPR Expansion — синий, оранжевый.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "dnpr"
+            ],
+            "mortality": "",
+            "colours": [
+              "blue",
+              "orange"
+            ]
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-464-468.md"
@@ -27249,6 +28239,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Francesco III (LOMBARDY), d’Este, b. 1698 – d. 1780; смертность — круг; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-4-b-events-464-468.md"
@@ -27278,6 +28273,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Eugène (SEINE, LOMBARDY), de Beauharnais, (1805–1814); смертность — треугольник; Administrative 3, Diplomatic 2, Military 3; два Infantry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-4-b-events-464-468.md"
@@ -27307,6 +28307,15 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "Attrition; Disloyal Vassals; Unrest/Rebellion.",
+          "effects": {
+            "keys": [
+              "attrition",
+              "disloyal",
+              "unrest"
+            ],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-b-events-464-468.md"
@@ -27336,6 +28345,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Jean-Baptiste Bernadotte, b. 1763 – d. 1844; смертность — треугольник; Administrative 3, Diplomatic 3, Military 3; три Infantry Dice; золотой щит; крест у портрета.",
           "source": "cards/dd-events-age-4-b-events-464-468.md"
@@ -27365,6 +28379,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Burgundy must end all their [Alliances] (at no cost). You gain a [Claim] in FLANDERS & WALLONIA or RHINELAND.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Karl (RHINELAND), von Lothringen, (1744–1780); смертность — треугольник; Administrative 2, Diplomatic 3, Military 1; один Artillery Die; герб Burgundy на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27394,6 +28413,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Hendrik van der Noot, (1790); правитель Burgundy; смертность — квадрат; Administrative 2, Diplomatic 1, Military 2; один Artillery Die; герб Burgundy.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27423,6 +28447,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Gian Gastone de’ Medici, 1723–1737; правитель Florence/Tuscany; смертность — треугольник; Administrative 2, Diplomatic 3, Military 1; герб Florence/Tuscany; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27452,6 +28481,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Lodovico I (C. ITALY), Borbone di Parma, 1801–1803; смертность — крест; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Florence на половине щита, вторая половина золотая; значок Ill Health на ленте.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27481,6 +28515,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Donduk Dashi Torghut, (1741–1761); правитель Great Horde; смертность — крест; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27510,6 +28549,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Ubashi Torghut, (1761–1771); правитель Great Horde; смертность — круг; Administrative 1, Diplomatic 3, Military 1; два Infantry Dice; герб Great Horde.",
           "source": "cards/dd-events-age-4-burgundy-florence-great-horde.md"
@@ -27539,6 +28583,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Mária Terézia Habsburg, 1745–1765; правитель Hungary; смертность — треугольник; Administrative 3, Diplomatic 3, Military 2; герб Hungary.",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27568,6 +28617,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Hungary gains 3 [Unrest] in TRANSYLVANIA, MOLDAVIA, or WALLACHIA & BUL.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27597,6 +28651,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета. Написание фамилии на мелкой ленте прочитано приблизительно.",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27626,6 +28685,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27655,6 +28719,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Reduce a Large [Town] on a Port in N. MOROCCO to a Small [Town].",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "’Abd Allāh Alawi, 1729–34 ... 1748–57; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 1, Military 1; один Cavalry Die; герб Morocco. Портрет на изображении карты отсутствует.",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27684,6 +28753,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Muhammad III Alawi, 1757–1790; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 3, Military 2; два Cavalry Dice; герб Morocco.",
           "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
@@ -27713,6 +28787,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Waldemar Løvendal, (1710–1712), d. 1740; правитель Norway; смертность — крест; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Norway.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27742,6 +28821,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Christian Frederik Oldenburg, 1814; правитель Norway; смертность — треугольник; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Norway.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27771,6 +28855,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Nadir Afsharid, 1736–1747; правитель Persia; смертность — круг; Administrative 1, Diplomatic 3, Military 4; три Cavalry Dice; герб Persia.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27800,6 +28889,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "›Persia gains 2 [Unrest] adjacent to Balkh. You may cancel your [Alliance] with ›Persia.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Karim Khan Zand, 1751–1779; правитель Persia; смертность — треугольник; Administrative 3, Diplomatic 2, Military 2; два Infantry Dice; герб Persia.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27829,6 +28923,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Carlo Emanuele III di Savoia, 1730–1773; правитель Savoy/Piedmont; смертность — крест; Administrative 3, Diplomatic 3, Military 4; два Artillery Dice; герб Savoy.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27858,6 +28957,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "Gain 2 [Unrest] and place 3 [Rebel Units] in your Areas.",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Provisional gov. (LOMBARDY), 1798–1799; смертность — квадрат; Administrative 3, Diplomatic 2, Military 1; герб Savoy на половине щита, вторая половина золотая.",
           "source": "cards/dd-events-age-4-norway-persia-savoy.md"
@@ -27887,6 +28991,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Friedrich August II von Wettin, 1733–1763; правитель Saxony; смертность — круг; Administrative 1, Diplomatic 2, Military 1; один Infantry Die; герб Saxony.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"
@@ -27916,6 +29025,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Friedrich August III von Wettin, 1763–1827; правитель Saxony; смертность — треугольник; Administrative 3, Diplomatic 1, Military 2; два Infantry Dice; герб Saxony.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"
@@ -27945,6 +29059,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "James Francis Stuart, (1701–1766); правитель Scotland; смертность — крест; Administrative 2, Diplomatic 2, Military 1; один Infantry Die; герб Scotland.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"
@@ -27974,6 +29093,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Charles (NORTHUMBRIA), Stuart, (1766–1788); смертность — круг; Administrative 2, Diplomatic 1, Military 2; два Infantry Dice; герб Scotland на половине щита, вторая половина золотая; крест у портрета.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"
@@ -28003,6 +29127,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Abu Husaynid, 1735–1756; правитель Tunis; смертность — треугольник; Administrative 1, Diplomatic 2, Military 2; два Cavalry Dice; герб Tunis; портрет отсутствует в источнике.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"
@@ -28032,6 +29161,11 @@ const EU_DATA = {
           "misprint": false,
           "text": "",
           "secondary": "",
+          "effects": {
+            "keys": [],
+            "mortality": "",
+            "colours": []
+          },
           "bottom": "",
           "character": "Hammuda Husaynid, 1782–1814; правитель Tunis; смертность — квадрат; Administrative 2, Diplomatic 1, Military 2; один Cavalry Die; герб Tunis.",
           "source": "cards/dd-events-age-4-saxony-scotland-tunis.md"

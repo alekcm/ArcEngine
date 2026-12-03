@@ -325,6 +325,26 @@ for (const c of events.cards.filter(c => c.realm)) {
 if (eventRealmGap.size) {
     warn(`события держав, которых нет в памятке 1444: ${[...eventRealmGap].join(', ')} — такие карты в колоду не попадут`);
 }
+// §16.5: every symbol printed along the bottom edge of a card has to be read as
+// one of the twelve the section names, in the order the card prints them; a card
+// that prints a note nobody recognised is a card this build would resolve quietly.
+const EFFECT_KEYS = new Set(['unrest', 'native', 'lostAtSea', 'pirates', 'cardinal',
+    'attrition', 'disloyal', 'dnpr', 'religious', 'revolution', 'powerStruggle']);
+const MORTALITY = new Set(['квадрат', 'круг', 'крест', 'треугольник', '']);
+for (const c of events.cards) {
+    const printed = (c.secondary || '').trim();
+    const read = c.effects || { keys: [], mortality: '', colours: [] };
+    if (!printed && read.keys.length) fail(`событие ${c.id}: символы прочитаны, а напечатанных нет`);
+    if (printed && !read.keys.length) fail(`событие ${c.id}: вторичные эффекты напечатаны, но не прочитаны: ${printed}`);
+    for (const key of read.keys) {
+        if (!EFFECT_KEYS.has(key)) fail(`событие ${c.id}: символ «${key}» не назван в §16.5`);
+    }
+    if (!MORTALITY.has(read.mortality || '')) fail(`событие ${c.id}: смертность «${read.mortality}» — не печатная фигура`);
+    if (/character mortality/i.test(printed) && !read.mortality) {
+        fail(`событие ${c.id}: смертность напечатана без фигуры`);
+    }
+}
+const symbolCards = events.cards.filter(c => (c.effects || {}).keys.length).length;
 const misprints = events.cards.filter(c => c.misprint).map(c => c.id);
 if (misprints.length) warn(`на картах событий повторяется буква варианта (как напечатано): ${misprints.join(', ')}`);
 const perAge = [1, 2, 3, 4].map(a => events.cards.filter(c => c.age === a).length);

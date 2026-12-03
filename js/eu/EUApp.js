@@ -735,6 +735,14 @@ const EUApp = {
             const no = p.refused.map(x => `<li class="no">не исполнится: ${esc(x.why)}</li>`).join('');
             return `<ul class="eu-event-fx">${done}${no}</ul>`;
         };
+        // §16.5: the symbols along the bottom edge of the card, in print order.
+        const symbols = (sec) => {
+            if (!sec || (!sec.keys.length && !sec.mortality)) return '';
+            const said = sec.keys.map(k => secondaryLabel(k)).filter(Boolean)
+                .map(([title, off]) => `<li class="${off ? 'no' : ''}">${esc(title)}</li>`).join('');
+            const shape = sec.mortality ? `<li>смертность персонажей: ${esc(sec.mortality)}</li>` : '';
+            return `<ul class="eu-event-sym">${said}${shape}</ul>`;
+        };
         const card = c => `<article class="eu-event${c.faceUp ? '' : ' back'}">
                 <header><b>${c.faceUp ? esc(c.title) : 'Событие закрыто'}</b>
                     <span>${esc(c.id)}${c.mark ? ' · маркер ' + esc(c.mark) : ''}</span></header>
@@ -744,6 +752,7 @@ const EUApp = {
                     `<li><b>${esc(o.key || o.choice)}) ${esc(o.title)}</b> — ${esc(o.text)}
                         ${effects(o.preview)}</li>`).join('')}</ol>` : ''}
                 ${!c.options.length && c.preview ? effects(c.preview) : ''}
+                ${c.secondary ? symbols(c.secondary) : ''}
                 ${c.faceUp && my && owe ? `<div class="eu-event-acts">
                     ${c.options.length
                         ? c.options.map(o => `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}" data-option="${esc(o.key || o.choice)}">Взять: ${esc(o.key || o.choice)}</button>`).join('')
@@ -1746,6 +1755,28 @@ function phaseLabel(phase) {
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch);
+}
+
+/**
+ * §16.5: a printed Secondary Effect symbol -> its Russian name and whether this
+ * build can carry it. The second half is printed too, so a card never looks
+ * stronger than the table plays it.
+ */
+function secondaryLabel(key) {
+    const map = {
+        unrest: ['Беспокойство/мятеж: кубики за каждый город с беспокойством', false],
+        native: ['Восстание туземцев: колонист и беспокойство в далёком городе', true],
+        lostAtSea: ['Потеря в море: корабль у соседа без родного порта', true],
+        pirates: ['Пираты: корабль в морской торговый узел', false],
+        cardinal: ['Смерть кардинала: кардинал уходит с курии', false],
+        attrition: ['Потери: 1 сухопутная единица на каждые 4 в войне', false],
+        disloyal: ['Непослушные вассалы: беспокойство и повстанцы', false],
+        dnpr: ['Расширение DNPR: далёкие державы', true],
+        religious: ['Распространение заразной веры (§15.1)', false],
+        revolution: ['Распространение революции', true],
+        powerStruggle: ['Борьба за власть', true],
+    };
+    return map[key] || null;
 }
 
 /** Printed religion letter -> the icon and the Russian name. */

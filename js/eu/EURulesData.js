@@ -221,6 +221,47 @@ const EURulesData = {
         // §16.1: all A-Events of the Age are in the deck; B-Events are listed by
         // the scenario. The transcription is the list until a scenario narrows it.
         DECK: { A: true, B: true, REALM: 'playable' },
+        /**
+         * §16.5 Secondary Effects — the symbols along the bottom edge of an Event
+         * card, resolved left to right after the printed text. Each one is a rule
+         * of this section: what it does, and the shape of mortality it prints.
+         */
+        SECONDARY: {
+            // "All players must roll a Rebel Die for each of their Towns/Vassals
+            // with Unrest … You roll a maximum of 1 Rebel Die" — the Active Player
+            // rolls one, everybody else rolls for every Town.
+            UNREST_ACTIVE_DICE: 1,
+            // Native Uprising: 1 Colonist from the Pool and Unrest in a Distant
+            // Town; one of the two may be ignored.
+            NATIVE_COLONISTS: 1,
+            NATIVE_UNREST: 1,
+            // Attrition: "1 Land Unit as a Casualty for every 4 Deployed Land
+            // Units", for every PR at War except the Active Player.
+            ATTRITION_RATIO: 4,
+            ATTRITION_UNITS: 1,
+            // Spread of Religious Ideas: at most 4 tokens a Turn, and 2 of one type.
+            SPREAD_MAX: 4,
+            SPREAD_MAX_ONE_TYPE: 2,
+            SPREAD_NO_CLUSTER_TOKENS: 2,
+            // The two Infectious Faiths of §15.1, in the auto-resolution order.
+            INFECTIOUS: ['protestant', 'counter-reformed'],
+            // Disloyal Vassals: a Vassal token in an Area with no Influence and no
+            // Royal Marriage, or with fewer Influence than any Opponent there.
+            DISLOYAL_REBEL_PER_TAX: 1,
+            // Pirates: one ship into a Maritime Trade Node; the printed node is the
+            // one with the most Merchants, ties by Expanded node, then random.
+            PIRATE_SHIPS: 1,
+            // Cardinal Dies: one Cardinal off the Curia, never the Roma Cardinal.
+            CARDINAL_DEATH: 1,
+            ROMA_CARDINAL: true,
+            // Lost at Sea: 1 Ship of each Opponent not adjacent to a Friendly Port.
+            LOST_AT_SEA_SHIPS: 1,
+            // Activate Power Struggle: the Upcoming becomes the Active Struggle.
+            POWER_STRUGGLE_STEPS: 1,
+            // The tokens a symbol may put on the map, named as the map names them.
+            TOKENS: { protestant: 'protestant', counterReformed: 'counter-reformed',
+                diverse: 'diverse', revolutionary: 'revolutionary' },
+        },
 
     },
 
@@ -539,7 +580,7 @@ const EURulesData = {
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
-        EVENT: 'rules/16a-event-decks-and-guidelines.md §16.1-16.2, rules/05-basic-actions.md (Event Action)',
+        EVENT: 'rules/16a-event-decks-and-guidelines.md §16.1-16.3, rules/16b-event-secondary-effects.md §16.5, rules/05-basic-actions.md (Event Action)',
         TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },
 };

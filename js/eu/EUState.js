@@ -67,6 +67,10 @@ const EUState = {
         // Round — the phase is walked once per Round, so the marks are cleared
         // when the next Round opens.
         peace: 'public',
+        // V23: the Religion tokens this table has laid on Areas (§15.3, §16.5).
+        // The printed faith stays in data/areas.json; this is the history on top.
+        // It starts empty (a board with no tokens changed) — see `create`.
+        areaFaiths: 'public',
     },
 
     /**
@@ -127,6 +131,9 @@ const EUState = {
             bankruptcies: 0,
             // V16: the steps of Phase 3 already done this Round (`{G,H,I}`).
             peace: { G: false, H: false, I: false },
+            // V23: Religion tokens laid on Areas by this table — `{ AREA: faith }`.
+            // The boards' printed faiths stay in the data; this is only what changed.
+            areaFaiths: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

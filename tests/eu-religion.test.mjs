@@ -106,7 +106,11 @@ test('Convert Area: 2 админ. силы + 3 дуката, вера облас
     assert.equal(data.ducats, 3);
     assert.equal(lithuania.monarch.adm, 4);
     assert.equal(lithuania.ducats, 12);
-    assert.equal(P.R.faithOf('LITHUANIA'), 'protestant');
+    // The conversion is a token of the table, not an edit of the printed boards:
+    // the faith is read with the table, and the data file keeps what it read.
+    assert.equal(P.R.faithOf('LITHUANIA', state), 'protestant');
+    assert.equal(P.R.faithOf('LITHUANIA'), 'catholic');
+    assert.equal(P.Data_.areas.faiths.LITHUANIA, 'catholic');
     // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
     // Unrest in the affected Area(s)".
     assert.equal(data.unrest.join(', '), 'Vilnius');

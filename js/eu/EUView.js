@@ -235,7 +235,7 @@ const EUView = {
                     religion: read.religion || (mat && mat.religion) || null,
                     areas: read.areas.slice(),
                     unprinted: read.unprinted,
-                    faiths: EURules.faiths(),
+                    faiths: EURules.faiths(state),
                     steps: { dissent: EURulesData.RELIGION.DISSENT_UNREST,
                         convert: { power: EURulesData.RELIGION.CONVERT_POWER,
                             ducats: EURulesData.RELIGION.CONVERT_DUCATS },
@@ -479,5 +479,5 @@ const EUView = {
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
-        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace'],
+        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths'],
 };
