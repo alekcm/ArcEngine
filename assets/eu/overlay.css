@@ -1090,3 +1090,10 @@
 /* --- peace terms (§10): one Term, one button, refused ones are shown --- */
 .eu-terms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .eu-terms .eu-btn.off { opacity: .45; cursor: not-allowed; }
+
+/* --- events (§16.2): what a card's printed text does, and what it does not --- */
+.eu-event-fx { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; }
+.eu-event-fx li { padding: 1px 0; }
+.eu-event-fx li.up { color: #2f6b3a; }
+.eu-event-fx li.down { color: var(--eu-blood); }
+.eu-event-fx li.no { color: var(--eu-dim); font-style: italic; }

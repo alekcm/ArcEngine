@@ -3,14 +3,14 @@
   "playable": 17,
   "symbols": 50,
   "tokens": 185,
-  "tokensTotal": 5852,
+  "tokensTotal": 5851,
   "unknownTokens": [],
   "abbrevTokens": [
     "DI",
     "IA",
     "DP",
-    "MP",
-    "DIP"
+    "DIP",
+    "MP"
   ],
   "noteTokens": 67,
   "actionCards": 108,

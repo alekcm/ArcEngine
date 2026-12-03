@@ -694,13 +694,24 @@ const EUApp = {
         const owe = (e.taken || 0) < e.perRound;
         const wrap = document.createElement('div');
         wrap.className = 'eu-events';
+        // What the printed text does, and what it does not: both are printed, so a
+        // card never looks stronger than the game plays it.
+        const effects = (p) => {
+            if (!p || (!p.steps.length && !p.refused.length)) return '';
+            const done = p.steps.map(x => `<li class="${x.amount > 0 ? 'up' : 'down'}">${esc(x.name)}:
+                ${x.amount > 0 ? '+' : ''}${x.amount} · ${esc(x.resource)}</li>`).join('');
+            const no = p.refused.map(x => `<li class="no">не исполнится: ${esc(x.why)}</li>`).join('');
+            return `<ul class="eu-event-fx">${done}${no}</ul>`;
+        };
         const card = c => `<article class="eu-event${c.faceUp ? '' : ' back'}">
                 <header><b>${c.faceUp ? esc(c.title) : 'Событие закрыто'}</b>
                     <span>${esc(c.id)}${c.mark ? ' · маркер ' + esc(c.mark) : ''}</span></header>
                 ${c.ducats ? `<p class="eu-event-ducats">на карте ${c.ducats} дукат(ов)</p>` : ''}
                 ${c.text ? `<p class="eu-event-text">${esc(c.text)}</p>` : ''}
                 ${c.options.length ? `<ol class="eu-event-opts">${c.options.map(o =>
-                    `<li><b>${esc(o.choice)}) ${esc(o.title)}</b> — ${esc(o.text)}</li>`).join('')}</ol>` : ''}
+                    `<li><b>${esc(o.key || o.choice)}) ${esc(o.title)}</b> — ${esc(o.text)}
+                        ${effects(o.preview)}</li>`).join('')}</ol>` : ''}
+                ${!c.options.length && c.preview ? effects(c.preview) : ''}
                 ${c.faceUp && my && owe ? `<div class="eu-event-acts">
                     ${c.options.length
                         ? c.options.map(o => `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}" data-option="${esc(o.key || o.choice)}">Взять: ${esc(o.key || o.choice)}</button>`).join('')

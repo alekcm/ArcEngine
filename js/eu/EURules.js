@@ -59,6 +59,7 @@ const EURules = {
      * next Round deals. What a card shows and where its Ducats are is state, so
      * every panel reads the same row (§16.2).
      */
+    /** @type {(state:any)=>any} */
     dealEvents: null,
     /**
      * The Event deck of an Age: every A-Event, the B-Events, and the Events of
@@ -72,6 +73,19 @@ const EURules = {
      * @type {(state:any)=>any}
      */
     eventRow: null,
+    /**
+     * What one Event would change if taken now: the steps its printed text gives,
+     * and the sentences this game cannot execute yet. The panel shows both, so a
+     * card never looks stronger than it is.
+     * @type {(state:any, id:string, option?:string)=>any}
+     */
+    eventPreview: null,
+    /**
+     * Play the printed text of one Event (§16.3) on the table, for the Realm that
+     * took it.
+     * @type {(state:any, card:any, option:string, seat:number)=>any}
+     */
+    eventPlay: null,
 
     /** The Peace Terms of §10 and their printed requirements; see the table below. */
     /** @type {Record<string, any>} */
@@ -2344,9 +2358,14 @@ EURules.eventRow = function eventRow(state) {
                 mark: slot.faceUp ? card.mark || '' : '',
                 kind: slot.faceUp ? card.kind || '' : '',
                 options: slot.faceUp
-                    ? (card.options || []).map(o => ({ choice: o.choice, key: o.key || o.choice, title: o.title, text: o.text }))
+                    ? (card.options || []).map(o => ({ choice: o.choice, key: o.key || o.choice,
+                        title: o.title, text: o.text,
+                        // What taking THIS option would change — the rules' own answer.
+                        preview: EURules.eventPreview(state, slot.id, o.key || o.choice) }))
                     : [],
                 text: slot.faceUp ? card.text || '' : '',
+                // A card without an A/B choice has one preview: its own text.
+                preview: slot.faceUp ? EURules.eventPreview(state, slot.id, '') : null,
                 character: slot.faceUp ? card.character || '' : '',
             };
         }),
@@ -2359,6 +2378,96 @@ EURules.eventRow = function eventRow(state) {
  * Take the Event Action: once per Round, and a Realm cannot Pass before it.
  * The Event itself is a card; V2 only records that the obligation is met.
  */
+/**
+ * Who is at the table, by Realm id: the Event reader names Realms as the card
+ * prints them, and a card about a Realm that is not seated has nobody to act on.
+ */
+function realmNamesOf(state) {
+    const out = {};
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (mat && mat.id) out[mat.id] = true;
+    }
+    return out;
+}
+
+/**
+ * One step of an Event, applied to the Realm it names. A step that would take the
+ * treasury or a pool below zero is clamped at the printed floor, not refused: the
+ * card is already played and the Event Action taken (§05 "Event — mandatory").
+ * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean}}
+ */
+function applyEventStep(state, step) {
+    const target = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .find(m => m && m.id === step.who);
+    if (!target) return null;
+    const field = step.field;
+    // Influence is a token in an Area the sentence does not name: refused by the
+    // reader already, so it can never reach here with a made-up Area.
+    if (field === 'influence') return null;
+    // The three Monarch Powers are one pool object on the mat, not three fields.
+    const where = field === 'adm' || field === 'dip' || field === 'mil' ? (target.monarch || {})[field] : undefined;
+    let before = field === 'ducats' ? target.ducats
+        : (field === 'manpower' ? target.manpowerAvailable
+            : (where !== undefined ? where : target[field]));
+    if (before === undefined || before === null) return null;
+    let after = typeof before === 'number' ? before + step.amount : before;
+    let clamped = false;
+    if (field === 'ducats' && after < 0) { after = 0; clamped = true; }
+    if (field === 'manpower' && after < 0) { after = 0; clamped = true; }
+    if (field === 'stability') {
+        after = Math.max(EURulesData.STABILITY.MIN, Math.min(EURulesData.STABILITY.MAX, after));
+        clamped = after !== before + step.amount;
+    }
+    if (field === 'prestige') after = Math.max(0, after);
+    if (field === 'adm' || field === 'dip' || field === 'mil') {
+        after = Math.max(0, Math.min(EURulesData.MONARCH.CAP, after));
+        clamped = after !== before + step.amount;
+    }
+    if (field === 'ducats') target.ducats = round1(after);
+    else if (field === 'manpower') target.manpowerAvailable = after;
+    else if (field === 'adm' || field === 'dip' || field === 'mil') {
+        // The three Monarch Powers live in their own pools on the mat (§4.4).
+        target.monarch = target.monarch || {};
+        target.monarch[field] = after;
+    } else target[field] = after;
+    return { field, who: target.id, amount: step.amount, before, after, printed: step.printed, clamped };
+}
+
+/**
+ * Play the printed text of one Event (§16.3): read it into steps (EUEffects), then
+ * apply each step. "You" is the player who took the card. Everything the reader
+ * could not turn into a step comes back in `refused`, with its sentence and the
+ * reason, so the screen says "this card did not do this" instead of pretending.
+ * @returns {{steps:Array<any>, refused:Array<{sentence:string, why:string}>}}
+ */
+EURules.eventPlay = function eventPlay(state, card, option, seat) {
+    const read = EUEffects.read(card, option, realmNamesOf(state));
+    const done = [];
+    const refused = read.refused.slice();
+    for (const step of read.steps) {
+        const who = step.who === 'you' ? (state.mats[seat] && state.mats[seat].id) : step.who;
+        const applied = applyEventStep(state, Object.assign({}, step, { who: who || step.who }));
+        if (applied) done.push(applied);
+        else refused.push({ sentence: step.printed, why: 'у этой державы нет такого запаса' });
+    }
+    return { steps: done, refused };
+};
+
+/** What one Event would change, without changing anything — the panel's answer. */
+EURules.eventPreview = function eventPreview(state, id, option) {
+    const card = eventById(id);
+    if (!card) return { steps: [], refused: [] };
+    const read = EUEffects.read(card, option || '', realmNamesOf(state));
+    const named = new Map();
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) named.set(mat.id, mat.name);
+    return {
+        steps: read.steps.map(s => ({ who: s.who, field: s.field, amount: s.amount,
+            resource: s.resource, printed: s.printed,
+            name: s.who === 'you' ? 'вы' : (named.get(s.who) || s.who) })),
+        refused: read.refused,
+    };
+};
+
 EURules.add('takeEvent', {
     hint: 'взять событие раунда (обязательно до паса)',
     // `event` is the card on the display; a table that has no display yet (an old
@@ -2393,8 +2502,11 @@ EURules.add('takeEvent', {
             // carries the key "A2", and the letter alone still means the first.
             const hit = card.options.find(o => o.key === option) || card.options.find(o => o.choice === option);
             if (!hit) return { ok: false, reason: 'у события нет варианта ' + option };
-
         }
+        // Step 3 of the Event Action: play the Event. What its text says in plain
+        // numbers is applied here; what it says in conditions is refused in the
+        // open, so the panel can print what this card did and did not do.
+        const played = card ? EURules.eventPlay(state, card, option, ctx.seat) : { steps: [], refused: [] };
         // 05-basic-actions step 1: "collect any Ducats that are on it".
         const collected = slot ? slot.ducats || 0 : 0;
         if (collected) mat.ducats = round1(mat.ducats + collected);
@@ -2425,6 +2537,10 @@ EURules.add('takeEvent', {
                     option: option || null,
                     ducats: collected,
                     title: card ? card.title : '',
+                    // The printed effects that took hold, and the ones left to the
+                    // table with the reason — never a silent "done".
+                    steps: played.steps,
+                    refused: played.refused,
                     next: moved.data.seat === undefined ? null : moved.data.seat,
                 },
             },

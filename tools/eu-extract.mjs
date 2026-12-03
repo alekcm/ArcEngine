@@ -1171,7 +1171,9 @@ export function build() {
         }
         aliases.push({ raw, count, kind: 'unknown', files: top });
     }
-    aliases.sort((a, b) => b.count - a.count);
+    // Equal counts would otherwise swap places between runs: the printed name is
+    // the tie-break, so the same corpus always gives the same file.
+    aliases.sort((a, b) => b.count - a.count || String(a.raw).localeCompare(String(b.raw)));
 
     const report = {
         realms: realms.length,

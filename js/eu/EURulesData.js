@@ -221,6 +221,7 @@ const EURulesData = {
         // §16.1: all A-Events of the Age are in the deck; B-Events are listed by
         // the scenario. The transcription is the list until a scenario narrows it.
         DECK: { A: true, B: true, REALM: 'playable' },
+
     },
 
     /**
