@@ -25,6 +25,7 @@ const EUApp = {
         ['war', 'Война'],
         ['diplo', 'Дипломатия'],
         ['trade', 'Торговля'],
+        ['sieges', 'Осады'],
         ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
         ['realms', 'Державы'],
@@ -156,6 +157,7 @@ const EUApp = {
         else if (this.tab === 'war') this.renderWar();
         else if (this.tab === 'diplo') this.renderDiplo();
         else if (this.tab === 'trade') this.renderTrade();
+        else if (this.tab === 'sieges') this.renderSieges();
         else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
         else if (this.tab === 'realms') this.renderRealms();
@@ -585,6 +587,7 @@ const EUApp = {
                     ${[w.attacker, w.defender].includes(me) ? `<div class="eu-war-acts">
                         <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}">Белый мир</button>
                         ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
+                        ${w.victory.winner === me ? `<div class="eu-terms" data-terms-list="${esc(w.attacker === me ? w.defender : w.attacker)}"></div>` : ''}
                         ${w.surrendered !== me ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
                     </div>` : ''}
                 </article>`).join('') : '<p class="eu-lede">Войн нет: стол в мире.</p>'}
@@ -644,8 +647,21 @@ const EUApp = {
         for (const btn of this.all(wrap, '[data-peace]')) {
             btn.addEventListener('click', () => this.cmd('peace', { realm: btn.dataset.peace, white: true }));
         }
+        // §10: "only 1 Peace Term may be chosen per War" — so the button opens the
+        // printed list, and only a Term the rules allow is offered as pressable.
         for (const btn of this.all(wrap, '[data-terms]')) {
-            btn.addEventListener('click', () => this.cmd('peace', { realm: btn.dataset.terms }));
+            btn.addEventListener('click', () => {
+                const realm = btn.dataset.terms;
+                const list = this.all(wrap, '[data-terms-list]').find(el => el.dataset.termsList === realm);
+                if (!list) return;
+                const war = (v.peace.wars || []).find(x => x.enemy === realm);
+                if (!war) return;
+                list.innerHTML = war.terms.map(t => `<button type="button" class="eu-btn${t.ok ? '' : ' off'}"
+                    data-term="${esc(t.id)}"${t.ok ? '' : ' disabled'} title="${esc(t.why || t.hint)}">${esc(t.title)}</button>`).join('');
+                for (const b of list.children || []) {
+                    b.addEventListener('click', () => this.cmd('peace', { realm, term: b.dataset.term }));
+                }
+            });
         }
         for (const btn of this.all(wrap, '[data-surrender]')) {
             btn.addEventListener('click', () => this.cmd('surrender', { realm: btn.dataset.surrender }));
@@ -660,6 +676,57 @@ const EUApp = {
      * out — take the income of a row or decline for 2 Ducats. Not a number is
      * computed here: the rows, the Ducats and the refusals come from the view.
      */
+    /**
+     * The Sieges tab (§9.8): every Province by Area, who Owns it and who stands
+     * on it, and a Siege button where my Army stands and Enemy Provinces do.
+     * The Strength and the price come from `view.sieges`, which EUSiege fills.
+     */
+    renderSieges() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Осады видны за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const s = v.sieges;
+        const mine = v.you.seat === v.turn.seat && v.turn.phase === 'action';
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-sieges';
+        const byArea = new Map();
+        for (const p of s.provinces) {
+            const key = p.area || '—';
+            if (!byArea.has(key)) byArea.set(key, []);
+            byArea.get(key).push(p);
+        }
+        const armyAt = where => (s.armies || []).find(a => a.where === where && a.mine);
+        const rows = [...byArea.entries()].map(([area, list]) => {
+            const army = armyAt(area);
+            const enemy = list.filter(p => p.owner !== v.mats[v.you.seat].id && !p.occupiedBy);
+            return `<article class="eu-area-siege">
+                <header><b>${esc(area)}</b>
+                    <span>${list.length} пров.${army ? ' · моя армия' : ''}</span></header>
+                <ul>${list.map(p => `<li class="${p.capital ? 'cap' : ''}">
+                    <span class="eu-prov">${esc(p.name)}</span>
+                    <span class="eu-prov-owner">${esc(p.owner)}</span>
+                    ${p.occupiedBy ? `<span class="eu-prov-occ">занято: ${esc(p.occupiedBy)}</span>` : ''}
+                </li>`).join('')}</ul>
+                ${army ? `<p class="eu-hint">Сила осады ${army.strength} · цена ${army.power} ВВ</p>` : ''}
+                ${army && enemy.length && mine ? `<button type="button" class="eu-btn assault"
+                    data-siege="${esc(area)}">Осадить</button>` : ''}
+            </article>`;
+        }).join('');
+        wrap.innerHTML = `
+            <header class="eu-sieges-head">
+                <h2>Осады</h2>
+                <span class="eu-hint">Сила отряда: пехота ${s.strengthOf.infantry}, кавалерия ${s.strengthOf.cavalry},
+                    артиллерия ${s.strengthOf.artillery}. Осада стоит хода и 1 ВВ за отряд сверх первого.</span>
+            </header>
+            <section class="eu-siege-areas">${rows || '<p class="eu-lede">Провинций на столе нет.</p>'}</section>`;
+        for (const b of this.all(wrap, '[data-siege]')) {
+            b.addEventListener('click', () => this.cmd('siege', { where: b.dataset.siege }));
+        }
+        this.body.appendChild(wrap);
+    },
+
     /**
      * The Characters tab (§7.2): who serves the Realm, and what the bottom half
      * of each card in hand would do. Every price is the card's own — the panel

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -178,13 +178,35 @@ test('дипломатия: победитель ставит условия, п
     const winner = P.Rules.warVictory(state, state.wars[0]);
     assert.equal(winner.winner, 'castile');
     assert.equal(winner.kind, 'total');
-    const res = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
-    assert.equal(res.ok, true, res.reason);
-    assert.equal(res.result.log.data.terms, 'total');
+    // Since V12 a Peace names its Term (§10 "only 1 Peace Term may be chosen"):
+    // a bare peace with no Term is a White Peace, and that costs both sides 1.
+    const unnamed = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    assert.equal(unnamed.ok, true, unnamed.reason);
+    assert.equal(unnamed.result.log.data.terms, 'white');
+    assert.equal(state.mats[0].prestige, -P.Data.DIPLO.WHITE_PRESTIGE);
+    assert.equal(state.mats[1].prestige, -P.Data.DIPLO.WHITE_PRESTIGE);
     assert.equal(state.wars.length, 0, 'война закончилась');
     assert.equal(state.truces.length, 1, 'поставлено перемирие');
-    assert.equal(state.mats[0].prestige, P.Data.DIPLO.SURRENDER_PRESTIGE);
-    assert.equal(state.mats[1].prestige, -P.Data.DIPLO.SURRENDER_PRESTIGE);
+});
+
+test('дипломатия: победитель называет условие войны, и оно исполняется', () => {
+    const P = page();
+    const state = party(P);
+    P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
+    state.mats[1].armies = [];
+    state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
+    assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'total');
+    // Humiliation asks for the Loser's Capital (§10 terms) — a Term with its own
+    // requirement is refused without it, and the refusal says which.
+    const without = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
+    assert.equal(without.ok, false);
+    assert.match(without.reason, /столицу/);
+    // "Keep Current Board State" needs no Capital: it is the Term of a Total
+    // Victory that returns nothing but leaves the board as it stands.
+    const res = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'board' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.result.log.data.terms, 'board');
+    assert.equal(state.wars.length, 0, 'война закончилась');
 });
 
 test('дипломатия: белый мир доступен всегда, но условия — только победителю', () => {
@@ -195,13 +217,14 @@ test('дипломатия: белый мир доступен всегда, н�
     state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'inconclusive');
-    const terms = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    const terms = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(terms.ok, false);
     assert.match(terms.reason, /победител/);
     const white = P.Rules.apply(state, { t: 'peace', realm: 'france', white: true }, { seat: 0 });
     assert.equal(white.ok, true, white.reason);
     assert.equal(white.result.log.data.terms, 'white');
-    assert.equal(state.mats[0].prestige, 0, 'белый мир престижа не даёт');
+    // §10 terms, "White Peace": "Any PRs involved lose 1 Prestige each."
+    assert.equal(state.mats[0].prestige, -P.Data.DIPLO.WHITE_PRESTIGE, 'белый мир стоит престижа');
 });
 
 test('дипломатия: сдача отдаёт победу и престиж даже без перевеса', () => {
@@ -218,9 +241,9 @@ test('дипломатия: сдача отдаёт победу и прести
     assert.equal(P.Rules.warVictory(state, state.wars[0]).winner, 'castile');
     assert.equal(state.mats[1].prestige, -P.Data.DIPLO.SURRENDER_PRESTIGE);
     // The Victor may now set terms.
-    const res = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
+    const res = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    assert.equal(res.result.log.data.terms, 'surrender');
+    assert.equal(res.result.log.data.terms, 'humiliation', 'сдача позволяет частичные условия');
 });
 
 test('дипломатия: войны и перемирия видны обеим сторонам, счётчик — тайна', () => {

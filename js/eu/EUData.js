@@ -20730,4 +20730,927 @@ const EU_DATA = {
         }
       ]
     },
+    areas: {
+      "version": 1,
+      "source": "boards/e1[a-f]-we-1444-*.md",
+      "areas": [
+        {
+          "name": "VESTLANDET",
+          "provinces": [
+            "Bergenhus"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "NORRLAND",
+          "provinces": [
+            "Hälsingland"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "SVEALAND",
+          "provinces": [
+            "Bergslagen",
+            "Stockholm"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "JUTLAND",
+          "provinces": [
+            "Vestjylland",
+            "Østjylland",
+            "Holstein"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "FLANDERS & WALLONIA",
+          "provinces": [
+            "Brugge",
+            "Gent",
+            "Antwerpen",
+            "Liège",
+            "Namur",
+            "Luxembourg"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md",
+            "e1e-we-1444-north-east.md"
+          ]
+        },
+        {
+          "name": "WESTPHALIA",
+          "provinces": [
+            "Münster",
+            "Kleve",
+            "Bremen"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "RHINELAND",
+          "provinces": [
+            "Köln",
+            "Trier",
+            "Mainz",
+            "Frankfurt",
+            "Pfalz"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "SWITZERLAND",
+          "provinces": [
+            "Bern",
+            "St. Gallen",
+            "Genève"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md",
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "SEINE",
+          "provinces": [
+            "Paris",
+            "Champagne"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "BRITTANY & NORMANDY",
+          "provinces": [
+            "Normandie",
+            "Caux",
+            "Maine",
+            "Anjou",
+            "Saintonge",
+            "Poitou"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md"
+          ]
+        },
+        {
+          "name": "LOIRE",
+          "provinces": [
+            "Orléans",
+            "Berry",
+            "Bourbon",
+            "Saintonge",
+            "Poitou",
+            "Limousin"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md",
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "BURGUNDY",
+          "provinces": [
+            "Bourgogne",
+            "Franche-Comté",
+            "Lyon",
+            "Savoie"
+          ],
+          "boards": [
+            "e1b-we-1444-northeast.md",
+            "e1c-we-1444-south.md",
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "LEON",
+          "provinces": [
+            "Galicia",
+            "Salamanca",
+            "Badajoz"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "PORTUGAL",
+          "provinces": [
+            "Porto",
+            "Beira",
+            "Lisboa"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "CASTILE",
+          "provinces": [
+            "Burgos",
+            "Madrid"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "ANDALUCIA",
+          "provinces": [
+            "Córdoba",
+            "Sevilla",
+            "Murcia",
+            "Granada",
+            "Gibraltar"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "NAVARRA",
+          "provinces": [
+            "Navarra"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "ARAGON",
+          "provinces": [
+            "Zaragoza",
+            "Barcelona",
+            "Valencia"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "AQUITAINE",
+          "provinces": [
+            "Bordeaux",
+            "Armagnac"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "LANGUEDOC",
+          "provinces": [
+            "Toulouse",
+            "Avignon",
+            "Montpellier",
+            "Provence"
+          ],
+          "boards": [
+            "e1c-we-1444-south.md"
+          ]
+        },
+        {
+          "name": "SAXONY",
+          "provinces": [
+            "Dresden",
+            "Rudohori",
+            "Wittenberg",
+            "Leipzig",
+            "Nürnberg",
+            "Trade Node-круг «Saxony»"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md",
+            "e1e-we-1444-north-east.md"
+          ]
+        },
+        {
+          "name": "BOHEMIA",
+          "provinces": [
+            "Praha",
+            "Budejovice"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "BAVARIA & SWABIA",
+          "provinces": [
+            "Regensburg",
+            "Landshut",
+            "München",
+            "Salzburg",
+            "Augsburg",
+            "Ulm",
+            "Nürnberg"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "AUSTRIA",
+          "provinces": [
+            "Wien",
+            "Steiermark",
+            "Kärnten"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "VENETIA",
+          "provinces": [
+            "Venezia",
+            "Verona",
+            "Treviso"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "CENTRAL ITALY",
+          "provinces": [
+            "Firenze",
+            "Pisa",
+            "Siena",
+            "Ancona",
+            "Ferrara",
+            "Roma"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md",
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "TUNISIA",
+          "provinces": [
+            "Bizerte",
+            "Tunis",
+            "Sousse",
+            "Qafsah"
+          ],
+          "boards": [
+            "e1d-we-1444-central-italy-med.md"
+          ]
+        },
+        {
+          "name": "NETHERLANDS",
+          "provinces": [
+            "Friesland",
+            "Amsterdam",
+            "Gelre",
+            "Zeeland",
+            "Breda"
+          ],
+          "boards": [
+            "e1e-we-1444-north-east.md"
+          ]
+        },
+        {
+          "name": "BRANDENBURG",
+          "provinces": [
+            "Berlin",
+            "Potsdam",
+            "Altmark"
+          ],
+          "boards": [
+            "e1e-we-1444-north-east.md"
+          ]
+        },
+        {
+          "name": "NAPLES",
+          "provinces": [
+            "Napoli",
+            "Bari",
+            "Salerno"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "DALMATIA",
+          "provinces": [
+            "Zara",
+            "Ragusa"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "SICILY",
+          "provinces": [
+            "Palermo",
+            "Mesina"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "NORTHERN MOROCCO",
+          "provinces": [
+            "Gharb",
+            "Marrakech",
+            "Fez",
+            "Tangiers",
+            "Ceuta"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "SOUTHERN MOROCCO",
+          "provinces": [
+            "Sus",
+            "Tafiltalt"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "ALGIERS",
+          "provinces": [
+            "Tlemcen"
+          ],
+          "boards": [
+            "e1f-we-1444-italy-africa-edge.md"
+          ]
+        },
+        {
+          "name": "OSTROBOTHNIA",
+          "provinces": [
+            "Österbotten"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "FINLAND",
+          "provinces": [
+            "Åbo"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "KARELIA",
+          "provinces": [
+            "Olonets, Ladoga, Neva"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "POMORYE",
+          "provinces": [
+            "Arkhangelsk"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "ESTONIA & LIVONIA",
+          "provinces": [
+            "Reval, Livland, Riga"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "PRUSSIA",
+          "provinces": [
+            "Königsberg, Marienburg"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "WHITE RUTHENIA",
+          "provinces": [
+            "Smolenskas"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "RED RUTHENIA",
+          "provinces": [
+            "Voluine"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "MAZOVIA & MALOPOLSKA",
+          "provinces": [
+            "Kraków"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "WESTERN UKRAINE",
+          "provinces": [
+            "Lwów, Podole, Kijev,"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "EASTERN UKRAINE",
+          "provinces": [
+            "Cernigovas, Poltava,"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "NOVGOROD",
+          "provinces": [
+            "Novgorod",
+            "Pskov"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "MOSCOW & RYAZAN",
+          "provinces": [
+            "Moskva"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "CENTRAL RUSSIA",
+          "provinces": [
+            "Yaroslavl"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "VOLOGDA",
+          "provinces": [
+            "Beloozero"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "PERM",
+          "provinces": [
+            "Perm"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "KAZAN",
+          "provinces": [
+            "Kazan"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "SARATOV",
+          "provinces": [
+            "Saratov"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "ASTRAKHAN",
+          "provinces": [
+            "Astrakhan"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "HUNGARIAN PLAIN",
+          "provinces": [
+            "Szepes"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "TRANSYLVANIA",
+          "provinces": [
+            "Torda, Hunyad"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "MOLDAVIA",
+          "provinces": [
+            "Suceava"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "WALLACHIA & BULGARIA",
+          "provinces": [
+            "Tirgoviste",
+            "Ottoman)"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "SERBIA & ALBANIA",
+          "provinces": [
+            "Beograd"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "MACEDONIA & THRACE",
+          "provinces": [
+            "Selanik",
+            "Ottoman crescent)"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "GREECE",
+          "provinces": [
+            "Vanya",
+            "Ottoman)"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "CRIMEA",
+          "provinces": [
+            "Kyzyl-Yar, Azov"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "CIRCASSIA",
+          "provinces": [
+            "Circassia"
+          ],
+          "boards": [
+            "e2-ee-1444.md"
+          ]
+        },
+        {
+          "name": "CAUCASUS",
+          "provinces": [
+            "Terek, Shirvan",
+            "Terek"
+          ],
+          "boards": [
+            "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "TRANSCAUCASIA",
+          "provinces": [
+            "Tblisi"
+          ],
+          "boards": [
+            "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "CYRENAICA",
+          "provinces": [
+            "Bangazi"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "KURDISTAN",
+          "provinces": [
+            "Bitlis"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "SYRIA",
+          "provinces": [
+            "Halab"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "PALESTINE",
+          "provinces": [
+            "Al-Quds"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "EGYPT",
+          "provinces": [
+            "Qahira"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        },
+        {
+          "name": "CYPRUS",
+          "provinces": [
+            "Cyprus"
+          ],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ]
+        }
+      ],
+      "province": {
+        "Bergenhus": "VESTLANDET",
+        "Hälsingland": "NORRLAND",
+        "Bergslagen": "SVEALAND",
+        "Stockholm": "SVEALAND",
+        "Vestjylland": "JUTLAND",
+        "Østjylland": "JUTLAND",
+        "Holstein": "JUTLAND",
+        "Brugge": "FLANDERS & WALLONIA",
+        "Gent": "FLANDERS & WALLONIA",
+        "Antwerpen": "FLANDERS & WALLONIA",
+        "Liège": "FLANDERS & WALLONIA",
+        "Namur": "FLANDERS & WALLONIA",
+        "Luxembourg": "FLANDERS & WALLONIA",
+        "Münster": "WESTPHALIA",
+        "Kleve": "WESTPHALIA",
+        "Bremen": "WESTPHALIA",
+        "Köln": "RHINELAND",
+        "Trier": "RHINELAND",
+        "Mainz": "RHINELAND",
+        "Frankfurt": "RHINELAND",
+        "Pfalz": "RHINELAND",
+        "Bern": "SWITZERLAND",
+        "St. Gallen": "SWITZERLAND",
+        "Genève": "SWITZERLAND",
+        "Paris": "SEINE",
+        "Champagne": "SEINE",
+        "Normandie": "BRITTANY & NORMANDY",
+        "Caux": "BRITTANY & NORMANDY",
+        "Maine": "BRITTANY & NORMANDY",
+        "Anjou": "BRITTANY & NORMANDY",
+        "Saintonge": "LOIRE",
+        "Poitou": "LOIRE",
+        "Orléans": "LOIRE",
+        "Berry": "LOIRE",
+        "Bourbon": "LOIRE",
+        "Limousin": "LOIRE",
+        "Bourgogne": "BURGUNDY",
+        "Franche-Comté": "BURGUNDY",
+        "Lyon": "BURGUNDY",
+        "Savoie": "BURGUNDY",
+        "Galicia": "LEON",
+        "Salamanca": "LEON",
+        "Badajoz": "LEON",
+        "Porto": "PORTUGAL",
+        "Beira": "PORTUGAL",
+        "Lisboa": "PORTUGAL",
+        "Burgos": "CASTILE",
+        "Madrid": "CASTILE",
+        "Córdoba": "ANDALUCIA",
+        "Sevilla": "ANDALUCIA",
+        "Murcia": "ANDALUCIA",
+        "Granada": "ANDALUCIA",
+        "Gibraltar": "ANDALUCIA",
+        "Navarra": "NAVARRA",
+        "Zaragoza": "ARAGON",
+        "Barcelona": "ARAGON",
+        "Valencia": "ARAGON",
+        "Bordeaux": "AQUITAINE",
+        "Armagnac": "AQUITAINE",
+        "Toulouse": "LANGUEDOC",
+        "Avignon": "LANGUEDOC",
+        "Montpellier": "LANGUEDOC",
+        "Provence": "LANGUEDOC",
+        "Dresden": "SAXONY",
+        "Rudohori": "SAXONY",
+        "Wittenberg": "SAXONY",
+        "Leipzig": "SAXONY",
+        "Nürnberg": "BAVARIA & SWABIA",
+        "Trade Node-круг «Saxony»": "SAXONY",
+        "Praha": "BOHEMIA",
+        "Budejovice": "BOHEMIA",
+        "Regensburg": "BAVARIA & SWABIA",
+        "Landshut": "BAVARIA & SWABIA",
+        "München": "BAVARIA & SWABIA",
+        "Salzburg": "BAVARIA & SWABIA",
+        "Augsburg": "BAVARIA & SWABIA",
+        "Ulm": "BAVARIA & SWABIA",
+        "Wien": "AUSTRIA",
+        "Steiermark": "AUSTRIA",
+        "Kärnten": "AUSTRIA",
+        "Venezia": "VENETIA",
+        "Verona": "VENETIA",
+        "Treviso": "VENETIA",
+        "Firenze": "CENTRAL ITALY",
+        "Pisa": "CENTRAL ITALY",
+        "Siena": "CENTRAL ITALY",
+        "Ancona": "CENTRAL ITALY",
+        "Ferrara": "CENTRAL ITALY",
+        "Roma": "CENTRAL ITALY",
+        "Bizerte": "TUNISIA",
+        "Tunis": "TUNISIA",
+        "Sousse": "TUNISIA",
+        "Qafsah": "TUNISIA",
+        "Friesland": "NETHERLANDS",
+        "Amsterdam": "NETHERLANDS",
+        "Gelre": "NETHERLANDS",
+        "Zeeland": "NETHERLANDS",
+        "Breda": "NETHERLANDS",
+        "Berlin": "BRANDENBURG",
+        "Potsdam": "BRANDENBURG",
+        "Altmark": "BRANDENBURG",
+        "Napoli": "NAPLES",
+        "Bari": "NAPLES",
+        "Salerno": "NAPLES",
+        "Zara": "DALMATIA",
+        "Ragusa": "DALMATIA",
+        "Palermo": "SICILY",
+        "Mesina": "SICILY",
+        "Gharb": "NORTHERN MOROCCO",
+        "Marrakech": "NORTHERN MOROCCO",
+        "Fez": "NORTHERN MOROCCO",
+        "Tangiers": "NORTHERN MOROCCO",
+        "Ceuta": "NORTHERN MOROCCO",
+        "Sus": "SOUTHERN MOROCCO",
+        "Tafiltalt": "SOUTHERN MOROCCO",
+        "Tlemcen": "ALGIERS",
+        "Österbotten": "OSTROBOTHNIA",
+        "Åbo": "FINLAND",
+        "Olonets, Ladoga, Neva": "KARELIA",
+        "Arkhangelsk": "POMORYE",
+        "Reval, Livland, Riga": "ESTONIA & LIVONIA",
+        "Königsberg, Marienburg": "PRUSSIA",
+        "Smolenskas": "WHITE RUTHENIA",
+        "Voluine": "RED RUTHENIA",
+        "Kraków": "MAZOVIA & MALOPOLSKA",
+        "Lwów, Podole, Kijev,": "WESTERN UKRAINE",
+        "Cernigovas, Poltava,": "EASTERN UKRAINE",
+        "Novgorod": "NOVGOROD",
+        "Pskov": "NOVGOROD",
+        "Moskva": "MOSCOW & RYAZAN",
+        "Yaroslavl": "CENTRAL RUSSIA",
+        "Beloozero": "VOLOGDA",
+        "Perm": "PERM",
+        "Kazan": "KAZAN",
+        "Saratov": "SARATOV",
+        "Astrakhan": "ASTRAKHAN",
+        "Szepes": "HUNGARIAN PLAIN",
+        "Torda, Hunyad": "TRANSYLVANIA",
+        "Suceava": "MOLDAVIA",
+        "Tirgoviste": "WALLACHIA & BULGARIA",
+        "Ottoman)": "GREECE",
+        "Beograd": "SERBIA & ALBANIA",
+        "Selanik": "MACEDONIA & THRACE",
+        "Ottoman crescent)": "MACEDONIA & THRACE",
+        "Vanya": "GREECE",
+        "Kyzyl-Yar, Azov": "CRIMEA",
+        "Circassia": "CIRCASSIA",
+        "Terek, Shirvan": "CAUCASUS",
+        "Terek": "CAUCASUS",
+        "Tblisi": "TRANSCAUCASIA",
+        "Bangazi": "CYRENAICA",
+        "Bitlis": "KURDISTAN",
+        "Halab": "SYRIA",
+        "Al-Quds": "PALESTINE",
+        "Qahira": "EGYPT",
+        "Cyprus": "CYPRUS"
+      },
+      "conflicts": [
+        {
+          "province": "Saintonge",
+          "a": "BRITTANY & NORMANDY",
+          "b": "LOIRE"
+        },
+        {
+          "province": "Poitou",
+          "a": "BRITTANY & NORMANDY",
+          "b": "LOIRE"
+        },
+        {
+          "province": "Nürnberg",
+          "a": "BAVARIA & SWABIA",
+          "b": "SAXONY"
+        },
+        {
+          "province": "Ottoman)",
+          "a": "WALLACHIA & BULGARIA",
+          "b": "GREECE"
+        }
+      ]
+    },
 };

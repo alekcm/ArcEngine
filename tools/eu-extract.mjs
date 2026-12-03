@@ -559,6 +559,82 @@ function parseCharacter(cell) {
     return out;
 }
 
+// ---------------------------------------------------------------------------
+//  Areas and their Provinces: boards/e1*-we-1444-*.md
+//
+//  Every board of Western Europe prints a table "| AREA | Provinces | Ports |",
+//  so the Area of a Province is IN THE TEXT — no image is needed for it. Rows of
+//  other tables (sea labels, an index of markers) are filtered out by requiring
+//  a province-looking cell; the same Area may appear on two boards, and its two
+//  lists are merged, because a border runs through both.
+// ---------------------------------------------------------------------------
+
+/**
+ * One cell of a printed province list -> the province names it names.
+ * "@@Dresden (**подчёркнута** = столица ›Saxony)**" -> ["Dresden"]; a fragment
+ * in brackets ("(Padova? — fragment)") is not a province of the Area yet.
+ */
+function parseProvinceCell(cell) {
+    const out = [];
+    for (const raw of String(cell).split(';')) {
+        let text = raw.replace(/\*\*/g, '').trim();
+        if (!text || text.startsWith('(') || /^(тёмн|серебр|золот)/i.test(text)) continue;
+        text = text.replace(/\s*\(.*$/, '').trim();          // the note in brackets
+        text = text.replace(/\s+—.*$/, '').trim();             // a dash note
+        text = text.replace(/[?✓★]/g, '').trim();
+        if (!text || !/^[A-ZÀ-Þ]/.test(text)) continue;
+        if (text.split(/\s+/).length > 3) continue;            // a sentence, not a name
+        out.push(text);
+    }
+    return out;
+}
+
+/** Is this Area a sea zone rather than a land Area? */
+function isSeaArea(name) {
+    return /SEA|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY/.test(name);
+}
+
+function parseAreas() {
+    const dir = 'boards';
+    // Every board section that prints "| Area | Provinces |": Western Europe
+    // (e1a-e1f), Eastern Europe (e2) and the Near East (e4). The other boards
+    // print sea labels and markers, not province lists.
+    const list = fs.readdirSync(files(dir)).filter(f => /^e[124][a-f]?[-.].*\.md$/.test(f)).sort();
+    /** @type {Map<string, {name:string, provinces:string[], boards:string[]}>} */
+    const areas = new Map();
+    const seen = new Map();          // province -> Area (first board wins)
+    const conflicts = [];
+    for (const name of list) {
+        const rel = dir + '/' + name;
+        for (const line of read(rel).split('\n')) {
+            const row = /^\|\s*([A-Z][A-Z &.,''-]{2,}?)\s*\|\s*([^|]*)\|\s*([^|]*)\|/.exec(line);
+            if (!row) continue;
+            // "WALES & WESSEX (коричневая)" -> "WALES & WESSEX": the colour of the
+            // mass is a note of the board, not part of the printed Area name.
+            const area = row[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ');
+            if (isSeaArea(area)) continue;
+            const provinces = parseProvinceCell(row[2]);
+            if (!provinces.length) continue;
+            // An index table repeats a name with a colour ("BOHEMIA | золотой");
+            // parseProvinceCell already dropped those, so this is a real Area.
+            if (!areas.has(area)) areas.set(area, { name: area, provinces: [], boards: [] });
+            const entry = areas.get(area);
+            if (!entry.boards.includes(name)) entry.boards.push(name);
+            for (const province of provinces) {
+                if (!entry.provinces.includes(province)) entry.provinces.push(province);
+                if (seen.has(province) && seen.get(province) !== area) {
+                    conflicts.push({ province, a: seen.get(province), b: area });
+                } else {
+                    seen.set(province, area);
+                }
+            }
+        }
+    }
+    const provinceOf = {};
+    for (const area of areas.values()) for (const p of area.provinces) provinceOf[p] = area.name;
+    return { areas: [...areas.values()], province: provinceOf, conflicts };
+}
+
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
 function parsePosition(cell) {
     const m = /^\s*(r\d+c\d+)\s*,\s*([A-Z]{3}-[0-9]{2}-[0-9]+)\s*$/.exec(cell);
@@ -854,6 +930,7 @@ export function build() {
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
     const actionCards = parseActionCards();
+    const areaBook = parseAreas();
     const tradeCards = parseTradeCards();
     const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
@@ -898,6 +975,9 @@ export function build() {
         noteTokens: aliases.filter(a => a.kind === 'note').length,
         actionCards: actionCards.cards.length,
         actionGroups: actionCards.groups.length,
+        areas: areaBook.areas.length,
+        areaProvinces: Object.keys(areaBook.province).length,
+        areaConflicts: areaBook.conflicts.length,
         tradeCards: tradeCards.length,
         tradeGoods: [...new Set(tradeCards.map(c => c.good))].length,
         tradeNodes: [...new Set(tradeCards.flatMap(c => c.nodes.map(n => n.id)))]
@@ -922,6 +1002,8 @@ export function build() {
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
         'trade.json': { version: 1, source: 'cards/trade-*.md', alias: TRADE_NODE_ALIAS, cards: tradeCards },
+        'areas.json': { version: 1, source: 'boards/e1[a-f]-we-1444-*.md',
+            areas: areaBook.areas, province: areaBook.province, conflicts: areaBook.conflicts },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,

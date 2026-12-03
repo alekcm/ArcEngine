@@ -284,6 +284,12 @@ test('обход: четыре раунда всеми командами, ка�
                 cmd: () => ({ t: 'retreat', where: (state.battles.find(b => b.open) || {}).where }) },
             { forSeat: () => 1, done: () => state.wars.some(w => w.surrendered),
                 cmd: () => ({ t: 'surrender', realm: state.mats[0].id }) },
+            // A Siege needs a beaten Enemy holding a Province in the Area of my
+            // Army and no Enemy Units there — which is exactly the state after the
+            // Battle above: France retreated out of AQUITAINE, Castile stands in it.
+            { forSeat: () => 0, done: () => (state.mats[0].occupied || []).length > 0,
+                possible: () => state.wars.length > 0 && !(state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'siege', where: 'AQUITAINE' }) },
             { forSeat: () => 0, done: () => state.wars.length === 0,
                 cmd: () => ({ t: 'peace', realm: state.mats[1].id, white: true }) },
         ] : [];

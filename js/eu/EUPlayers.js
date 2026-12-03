@@ -101,11 +101,18 @@ const EUPlayers = {
         return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
     },
 
-    /** Towns: the capital is large, anything printed "(L)" is large, the rest small. */
+    /**
+     * Towns: the capital is large, anything printed "(L)" is large, the rest small.
+     * The Area of a Province is printed on the boards (data/areas.json), so a Town
+     * carries it: that is what a Siege (§9.8), the Capital Area of §10 and the
+     * connection of a Trade node (§12.2) all ask about.
+     */
     towns(realm) {
         const s = realm.setup || {};
+        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.province) || {};
         const list = (s.provinces || []).map((p, i) => ({
             name: p.name,
+            area: book[p.name] || p.area || null,
             size: p.large ? 'large' : 'small',
             capital: i === 0,
             unrest: false,

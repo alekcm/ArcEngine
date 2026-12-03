@@ -24,7 +24,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter'],
+            'appoint', 'fireCharacter', 'siege'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -32,7 +32,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter'],
+            'appoint', 'fireCharacter', 'siege'],
         spectator: [],
     },
 
@@ -86,6 +86,58 @@ const EUView = {
             // cards and their order are not: this is a count, never the deck.
             piles: Object.fromEntries(Object.entries(state.decks || {}).map(([k, d]) =>
                 [k, { draw: d.draw.length, discard: d.discard.length }])),
+            // Sieges (§9.8): every Province of the table by Area, with who Owns it
+            // and who Occupies it now, plus the Armies that could besiege. The
+            // numbers (Strength, the price) come from EUSiege, never from here.
+            // Peace (§10): the Terms of the table, which of them this seat may
+            // enforce now, and what the Enemy holds of mine. `peaceCheck` is the
+            // rule itself, so the panel and the command cannot disagree.
+            peace: (() => {
+                const mat = state.mats[seat] || {};
+                const wars = (state.wars || []).filter(w => w.attacker === mat.id || w.defender === mat.id);
+                return {
+                    wars: wars.map(w => {
+                        const enemy = w.attacker === mat.id ? w.defender : w.attacker;
+                        const victory = EURules.warVictory(state, w);
+                        return {
+                            enemy,
+                            attacker: w.attacker,
+                            victory: victory.winner === mat.id ? victory.kind
+                                : victory.winner ? 'loser' : 'inconclusive',
+                            winner: victory.winner,
+                            terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => ({
+                                id, title: def.title, hint: def.hint,
+                                ok: EURules.peaceCheck(state, w, mat.id, id).ok,
+                                why: EURules.peaceCheck(state, w, mat.id, id).reason || '',
+                            })),
+                        };
+                    }),
+                };
+            })(),
+            sieges: (() => {
+                const mat = state.mats[seat] || {};
+                const rows = EUSiege.provinces(state);
+                const areas = [...new Set(rows.map(p => p.area).filter(Boolean))].sort();
+                return {
+                    provinces: rows.map(p => ({ name: p.name, area: p.area, owner: p.owner,
+                        size: p.size, capital: p.capital,
+                        occupiedBy: p.occupiedBy ? p.occupiedBy.realm : null,
+                        mine: p.owner === mat.id })),
+                    areas,
+                    // Every Army of the table, not only mine: the panel asks "can I
+                    // besiege from this Area", and the answer must name my Units
+                    // with the same numbers the command would charge.
+                    armies: Object.entries(state.mats || {}).flatMap(([key, m]) => (m.armies || [])
+                        .filter(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)))
+                        .map(a => ({ where: a.where, seat: Number(key), mine: Number(key) === seat,
+                            realm: m.id,
+                            strength: EUSiege.strength(a),
+                            power: EUSiege.powerFor((a.units || [])
+                                .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+                                .reduce((n, u) => n + (u.count || 0), 0)) }))),
+                    strengthOf: EURulesData.SIEGE.STRENGTH,
+                };
+            })(),
             // Characters (V11): who serves this Realm and what appointing a face
             // from the hand would cost. The prices are the card's printed ones,
             // read from the face — the panel never counts them.

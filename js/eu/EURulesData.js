@@ -206,6 +206,24 @@ const EURulesData = {
     },
 
     /**
+     * Sieges and Occupation — rules/09c-battles-sieges.md §9.8 and
+     * rules/09a-war-capacities-units.md (Siege Strength of a Unit).
+     */
+    SIEGE: {
+        // §9.8 step 2: the Action's own Military Power covers the first Unit,
+        // and every further Unit taking part costs 1 more.
+        ACTION_POWER: 1,
+        // Printed Siege Strength (§09a): infantry 1, cavalry ½ rounded down,
+        // artillery 2. The same numbers as the Unit table, read here by rule.
+        STRENGTH: { infantry: 1, cavalry: 0.5, artillery: 2 },
+        // §09a: "Artillery may Siege 2 Small Provinces or 1 Large Province at the
+        // cost of just 1 Military Power" — its own Action price, not a neighbour's.
+        ARTILLERY_ALONE: 1,
+        // Cavalry Strength is halved and rounded down, so 1 Cavalry sieges nothing.
+        ROUND_DOWN: true,
+    },
+
+    /**
      * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
@@ -237,6 +255,29 @@ const EURulesData = {
         // 10.4 Truces last until Phase 3 of the next Round: the Cleanup Phase of
         // this Round is followed by the Peace & Rebels Phase of the next one.
         TRUCE_PHASES: 1,
+        // 10.1 "White Peace": "Any PRs involved lose 1 Prestige each."
+        WHITE_PRESTIGE: 1,
+        // terms "Keep Current Board State": a Ransom for an Occupied Capital and
+        // 3 Ducats per Tax Value of a Province the Victor gives back.
+        CAPITAL_RANSOM: 10,
+        RETURN_PER_TAX: 3,
+        // …and the whole demand is capped at 2 x the Loser's Tax Income, counted
+        // after the returned Provinces have left their mat.
+        DEMAND_CAP_TAX: 2,
+        // terms "Humiliation": 2 Prestige per Tax Value returned, at most 10.
+        HUMILIATION_PER_TAX: 2,
+        HUMILIATION_MAX: 10,
+        // terms "Force Conversion": the Victor gains 3 and the Loser loses 5
+        // Prestige; the Loser removes 4 Influence from the board.
+        CONVERSION_WIN_PRESTIGE: 3,
+        CONVERSION_LOSE_PRESTIGE: 5,
+        CONVERSION_INFLUENCE_REMOVED: 4,
+        // terms "Secure Desired Succession": 3 Prestige per token removed.
+        SUCCESSION_PER_TOKEN: 3,
+        // terms "Vassalization": Influence added to the Loser's Realm.
+        VASSAL_INFLUENCE: 2,
+        // 10.2: a Surrender lets the Enemy enforce as if a Partial Victory.
+        SURRENDER_TERMS: 'partial',
     },
 
     /**
@@ -353,6 +394,7 @@ const EURulesData = {
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
+        SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
         TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },
 };

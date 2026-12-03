@@ -1072,3 +1072,21 @@
 .eu-general b { font: 600 13px/1.2 var(--eu-serif); }
 .eu-general span { font-size: 12px; color: var(--eu-dim); }
 .eu-wound { color: var(--eu-blood); }
+
+/* --- sieges tab (§9.8): Areas, their Provinces, who stands on each --- */
+.eu-sieges { display: flex; flex-direction: column; gap: 12px; }
+.eu-sieges-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-siege-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.eu-area-siege { border: 1px solid var(--eu-line); border-radius: 3px; background: #fffdf6; padding: 8px 10px; }
+.eu-area-siege > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.eu-area-siege > header b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-area-siege > header span { font-size: 11.5px; color: var(--eu-dim); }
+.eu-area-siege ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.eu-area-siege li { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: 12px; padding: 1px 0; }
+.eu-area-siege li.cap .eu-prov { font-weight: 600; }
+.eu-prov-occ { grid-column: 1 / -1; color: var(--eu-blood); font-size: 11px; }
+.eu-area-siege .assault { width: 100%; }
+
+/* --- peace terms (§10): one Term, one button, refused ones are shown --- */
+.eu-terms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.eu-terms .eu-btn.off { opacity: .45; cursor: not-allowed; }

@@ -54,6 +54,14 @@ const EURules = {
      * @type {(mat:any, sea?:boolean)=>number}
      */
     leaderDice: null,
+    /** The Peace Terms of §10 and their printed requirements; see the table below. */
+    /** @type {Record<string, any>} */
+    PEACE_TERMS: {},
+    /**
+     * Can this Term be enforced right now? (§10.1 and 10-peace-terms.md)
+     * @type {(state:any, war:any, victorId:string, term:string)=>{ok:boolean, reason?:string}}
+     */
+    peaceCheck: null,
 
     /**
      * Register one command.
@@ -1405,36 +1413,256 @@ function warVictory(state, war) {
 EURules.warVictory = warVictory;
 
 /**
+ * The Peace Terms §10 allows, with their printed requirements (10-peace-terms.md).
+ * A Term is a table here, not a branch in the command: the panel lists what is
+ * possible and the command refuses what the table forbids, from one source.
+ */
+const PEACE_TERMS = {
+    white: {
+        title: 'Белый мир', victory: 'any', capital: false,
+        hint: 'всё возвращается, компенсации нет; каждая держава теряет 1 престиж',
+    },
+    board: {
+        title: 'Оставить доску как есть', victory: 'partial', capital: false,
+        hint: 'оккупированные столицы возвращаются за выкуп, провинции остаются у оккупанта',
+    },
+    humiliation: {
+        title: 'Унижение', victory: 'partial', capital: true,
+        hint: 'столица занята или сдача: престиж за возвращённые провинции, до 10',
+    },
+    annexation: {
+        title: 'Полная аннексия', victory: 'total', capital: false,
+        hint: 'только полная победа: провинции побеждённого входят в державу победителя',
+    },
+    vassalization: {
+        title: 'Вассализация', victory: 'partial', capital: true,
+        hint: 'столица занята: побеждённый становится вассалом',
+    },
+    conversion: {
+        title: 'Смена веры', victory: 'partial', capital: true,
+        hint: 'столица занята, веры разные: побеждённый меняет государственную веру',
+    },
+    succession: {
+        title: 'Желаемое наследство', victory: 'partial', capital: true,
+        hint: 'на столице побеждённого лежит спорное наследство',
+    },
+};
+EURules.PEACE_TERMS = PEACE_TERMS;
+
+/**
+ * Can this Term be enforced by this Victor right now? §10.1 conditions and the
+ * per-Term requirements of 10-peace-terms.md, in one place.
+ * @returns {{ok:boolean, reason?:string}}
+ */
+EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
+    const def = PEACE_TERMS[term];
+    if (!def) return { ok: false, reason: 'такого условия мира нет' };
+    if (term === 'white') return { ok: true };
+    const victory = warVictory(state, war);
+    const kind = victory.winner === victorId ? victory.kind : null;
+    if (!kind) return { ok: false, reason: 'условия ставит только победитель этой войны' };
+    if (def.victory === 'total' && kind !== 'total') {
+        return { ok: false, reason: 'для этого условия нужна полная победа' };
+    }
+    if (def.victory === 'partial' && kind !== 'partial' && kind !== 'total' && kind !== 'surrender') {
+        return { ok: false, reason: 'для этого условия нужна хотя бы частичная победа' };
+    }
+    const loser = victorId === war.attacker ? war.defender : war.attacker;
+    const victorSeat = seatOfRealm(state, victorId);
+    if (def.capital) {
+        // "Victor must Occupy Loser's Capital or Loser must have Surrendered"
+        const cap = EUSiege.provinces(state).find(p => p.owner === loser && p.capital);
+        const occupied = cap && cap.occupiedBy && cap.occupiedBy.realm === victorId;
+        if (war.surrendered !== loser && !occupied) {
+            return { ok: false, reason: 'нужно занять столицу побеждённого (или его сдача)' };
+        }
+    }
+    if (term === 'annexation') {
+        const seat = seatOfRealm(state, loser);
+        if (seat >= 0 && state.seats[seat] && state.seats[seat].realm) {
+            return { ok: false, reason: 'аннексия — только для NPR: за столом сидит игрок' };
+        }
+    }
+    if (term === 'conversion') {
+        const victor = state.mats[victorSeat];
+        const other = matOf(state, loser);
+        if (victor && other && victor.religion === other.religion) {
+            return { ok: false, reason: 'веры совпадают: обращать некого' };
+        }
+        if (!EUSiege.controlsCapitalArea(state, loser, victorSeat)) {
+            return { ok: false, reason: 'нужно контролировать всю столичную область побеждённого' };
+        }
+    }
+    if (term === 'vassalization') {
+        const seat = seatOfRealm(state, loser);
+        if (seat >= 0 && state.seats[seat] && state.seats[seat].realm) {
+            return { ok: false, reason: 'вассализация — только для NPR' };
+        }
+    }
+    if (term === 'succession') {
+        const other = matOf(state, loser);
+        const disputed = (other && other.marriages || []).some(m => m.disputed);
+        if (!disputed) return { ok: false, reason: 'на столице побеждённого нет спорного наследства' };
+    }
+    return { ok: true };
+};
+
+/**
  * Peace (§10.1-10.4) — the Victor with a Total or Partial Victory may end the
  * War; both sides start a Truce that holds until Phase 3 of the next Round.
  * A White Peace is always available, as in §10.1 "Automatic White Peace".
+ *   {realm, white?, term?, keep?: [province names], return?: ['capital', name…]}
  */
 EURules.add('peace', {
-    hint: 'мир: белый мир или условия победителя; после мира — перемирие',
-    fields: { realm: 'string', white: 'bool?' },
+    hint: 'мир: белый мир или условие победителя; после мира — перемирие',
+    fields: { realm: 'string', white: 'bool?', term: 'string?', keep: 'array?', giveBack: 'array?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const mat = gate.mat;
         const war = warBetween(state, mat.id, cmd.realm);
         if (!war) return { ok: false, reason: 'войны с этой державой нет' };
-        const victory = warVictory(state, war);
-        const white = !!cmd.white;
-        if (!white && victory.winner !== mat.id) {
-            return { ok: false, reason: 'условия мира ставит только победитель — или заключите белый мир' };
-        }
         const other = matOf(state, cmd.realm);
-        const terms = white ? 'white' : victory.kind;
+        const term = cmd.white ? 'white' : (cmd.term || 'white');
+        const check = EURules.peaceCheck(state, war, mat.id, term);
+        if (!check.ok) return check;
+
+        const terms = term;
         state.wars = (state.wars || []).filter(w => w !== war);
         const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
         state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.realm, untilRound }]);
-        if (!white) {
-            const prestige = EURulesData.DIPLO.SURRENDER_PRESTIGE;
-            mat.prestige = (mat.prestige || 0) + prestige;
-            if (other) other.prestige = (other.prestige || 0) - prestige;
+
+        /** Every Province my Towns stand on, and every Province of the loser I hold. */
+        const detail = { returned: [], kept: [], ducats: 0, prestige: 0 };
+
+        /** Give an Occupied Province back to its Lawful Owner (§9.8 undo). */
+        const giveBack = name => {
+            const row = EUSiege.province(state, name);
+            if (!row || row.occupiedBy === null) return null;
+            const owner = matOf(state, row.owner);
+            const seat = row.seat;
+            if (!owner) return null;
+            const town = townOf(owner, row.name);
+            if (town) { town.occupiedBy = null; town.unrest = false; }
+            const occ = state.mats[row.occupiedBy.seat];
+            if (occ && Array.isArray(occ.occupied)) {
+                occ.occupied = occ.occupied.filter(o => String(o.name).toLowerCase() !== String(row.name).toLowerCase());
+            }
+            void seat;
+            return row;
+        };
+
+        // §10.1: an Automatic White Peace returns every Occupied Province; the same
+        // is the printed body of the White Peace and of every Term that says
+        // "All Occupied Provinces must be returned" (Humiliation, Conversion,
+        // Succession).
+        const returnAll = term === 'white' || term === 'humiliation'
+            || term === 'conversion' || term === 'succession';
+        if (returnAll) {
+            for (const row of EUSiege.provinces(state)) {
+                if (row.occupiedBy && (row.occupiedBy.realm === mat.id || row.occupiedBy.realm === cmd.realm)) {
+                    if (row.owner === mat.id || row.owner === cmd.realm) {
+                        if (giveBack(row.name)) detail.returned.push(row.name);
+                    }
+                }
+            }
         }
+
+        if (term === 'white') {
+            const p = EURulesData.DIPLO.WHITE_PRESTIGE;
+            mat.prestige = (mat.prestige || 0) - p;
+            if (other) other.prestige = (other.prestige || 0) - p;
+        } else if (term === 'humiliation') {
+            // "2 x Tax Value of the Provinces returned to the Loser (max. 10)"
+            const mine = detail.returned.map(n => EUSiege.province(state, n))
+                .filter(p => p && p.owner === cmd.realm);
+            const tax = mine.reduce((n, p) => n + EUSiege.taxValue(p), 0);
+            const gain = Math.min(EURulesData.DIPLO.HUMILIATION_MAX, tax * EURulesData.DIPLO.HUMILIATION_PER_TAX);
+            mat.prestige = (mat.prestige || 0) + gain;
+            if (other) other.prestige = (other.prestige || 0) - gain;
+            detail.prestige = gain;
+        } else if (term === 'conversion') {
+            // "The Loser must change their State Religion … to match the Victor's"
+            if (other) other.religion = mat.religion;
+            mat.prestige = (mat.prestige || 0) + EURulesData.DIPLO.CONVERSION_WIN_PRESTIGE;
+            if (other) {
+                other.prestige = (other.prestige || 0) - EURulesData.DIPLO.CONVERSION_LOSE_PRESTIGE;
+                other.influence = (other.influence || []).slice(0, Math.max(0,
+                    (other.influence || []).length - EURulesData.DIPLO.CONVERSION_INFLUENCE_REMOVED));
+            }
+        } else if (term === 'succession') {
+            // "3 Prestige per Royal Marriage / Disputed Succession token removed"
+            if (other) {
+                const tokens = (other.marriages || []).length;
+                other.marriages = [];
+                other.alliances = [];
+                const gain = tokens * EURulesData.DIPLO.SUCCESSION_PER_TOKEN;
+                mat.prestige = (mat.prestige || 0) + gain;
+                other.prestige = (other.prestige || 0) - gain;
+                detail.prestige = gain;
+            }
+        } else if (term === 'board') {
+            // "Occupied Capitals must be returned … who must pay a ransom of 10" and
+            // "3 Ducats per Tax Value" for a Province the Victor gives back; what is
+            // not returned stays with its Occupier.
+            const cap = EUSiege.provinces(state).find(p => p.owner === cmd.realm && p.capital);
+            const returned = new Set((cmd.giveBack || []).map(n => String(n).toLowerCase()));
+            let ducats = 0;
+            for (const row of EUSiege.provinces(state)) {
+                if (!row.occupiedBy || row.owner !== cmd.realm) continue;
+                if (row.capital) {
+                    if (giveBack(row.name)) { detail.returned.push(row.name); ducats += EURulesData.DIPLO.CAPITAL_RANSOM; }
+                    continue;
+                }
+                if (returned.has(String(row.name).toLowerCase())) {
+                    if (giveBack(row.name)) {
+                        detail.returned.push(row.name);
+                        ducats += EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX;
+                    }
+                } else {
+                    // Kept: the Town on it becomes mine, the owner loses the token.
+                    const owner = matOf(state, row.owner);
+                    const town = owner && townOf(owner, row.name);
+                    if (town && row.occupiedBy.realm === mat.id) {
+                        owner.towns = (owner.towns || []).filter(t => t !== town);
+                        mat.towns = (mat.towns || []).concat([{ name: town.name, area: town.area,
+                            size: town.size, capital: false, unrest: false }]);
+                        detail.kept.push(town.name);
+                    }
+                }
+            }
+            void cap;
+            // "the total Ducats demanded … capped at 2 x Tax Income of the Loser"
+            if (other) {
+                const capTax = EUBudget.taxIncome(other).ducats * EURulesData.DIPLO.DEMAND_CAP_TAX;
+                ducats = Math.min(ducats, capTax);
+            }
+            if (other) { other.ducats = round1((other.ducats || 0) - ducats); mat.ducats = round1((mat.ducats || 0) + ducats); }
+            detail.ducats = ducats;
+        } else if (term === 'annexation' || term === 'vassalization') {
+            // The loser's Provinces leave its mat: annexed into the Victor's Realm,
+            // or become Vassal tokens of the Victor (§7.5, p. 33).
+            if (other) {
+                const towns = (other.towns || []).slice();
+                other.towns = [];
+                if (term === 'annexation') {
+                    mat.towns = (mat.towns || []).concat(towns.map(t => ({ name: t.name, area: t.area,
+                        size: t.size, capital: false, unrest: false })));
+                } else {
+                    mat.vassals = (mat.vassals || []).concat(towns.map(t => ({ name: t.name, realm: other.id })));
+                }
+                other.units = [];
+                other.armies = [];
+                detail.kept = towns.map(t => t.name);
+            }
+        }
+
+        // §10.4: "Remove any War/Truce tokens from Realms that have been Vassalized".
+        if (term === 'vassalization' && other) other.vassalOf = mat.id;
         return { ok: true, log: { kind: 'peace', data: {
-            seat: ctx.seat, realm: cmd.realm, terms, untilRound } } };
+            seat: ctx.seat, realm: cmd.realm, terms, untilRound,
+            returned: detail.returned, kept: detail.kept,
+            ducats: detail.ducats, prestige: detail.prestige } } };
     },
 });
 
@@ -2524,5 +2752,103 @@ EURules.add('fireCharacter', {
         const deck = face ? deckOf(face) : null;
         if (deck && state.decks[deck]) state.decks[deck].discard.push(gone.id);
         return { ok: true, log: { kind: 'fire', data: { seat: ctx.seat, who: cmd.who, name: gone.name || '' } } };
+    },
+});
+
+// ---------------------------------------------------------------------------
+//  V12 — Sieges and Occupation: rules/09c-battles-sieges.md §9.8. A Province is
+//  Occupied by placing the Occupier's Town on top of the owner's, so the fact
+//  lives on the owner's Town (`occupiedBy`) and the map is the only record.
+//  EUSiege is the one reader of the numbers; this section only moves tokens.
+// ---------------------------------------------------------------------------
+
+/** The Town of a Realm on the table by printed name, or null. */
+function townOf(mat, name) {
+    const key = String(name || '').toLowerCase();
+    return (mat.towns || []).find(t => String(t.name).toLowerCase() === key) || null;
+}
+
+/** The Realm (mat) that Lawfully Owns a Province, or null. */
+function ownerOfProvince(state, name) {
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (mat && townOf(mat, name)) return mat;
+    }
+    return null;
+}
+
+/**
+ * Siege — §9.8, one Land Activation of the Siege option:
+ *  1. an Area with Enemy Provinces but no Enemy Units, and my Land Units in it;
+ *  2. Siege Strength of the Units taking part, 1 Military Power for each Unit
+ *     beyond the first;
+ *  3. the Enemy Provinces there must total no more Tax Value than the Strength;
+ *  5. each of them gets my Town with the Unrest side up on top of the owner's.
+ * The Siege is a Turn's Action, like any other Land Activation.
+ *   {where, provinces?: [names]}
+ */
+EURules.add('siege', {
+    hint: 'осада: занять вражеские провинции области силой осады (стоит хода)',
+    fields: { where: 'string', provinces: 'array?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const where = cmd.where;
+        const army = armyAt(mat, where);
+        if (!army) return { ok: false, reason: 'в этой области нет вашей армии' };
+
+        // §9.8 step 1: no Enemy Units in the Area — a Siege is not a Battle. An
+        // Army whose Area is the besieged one belongs to whoever stands there.
+        for (const [key, other] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
+            if (!other || Number(key) === ctx.seat) continue;
+            const theirs = armyAt(other, where);
+            if (!theirs || !theirs.units.length) continue;
+            const atWar = warBetween(state, mat.id, other.id)
+                || !!(state.battles || []).some(b => b.open && b.where === where
+                    && (b.attacker === Number(key) || b.defender === Number(key)));
+            if (atWar) return { ok: false, reason: 'в области стоят вражеские войска: сначала бой' };
+        }
+        // Enemy Provinces of the Area: Owned by a Realm I am at War with, and not
+        // already Occupied by me.
+        const rows = EUSiege.provinces(state)
+            .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== ctx.seat)
+            .filter(p => warBetween(state, mat.id, p.owner));
+        const named = Array.isArray(cmd.provinces) && cmd.provinces.length
+            ? rows.filter(p => cmd.provinces.some(n => String(n).toLowerCase() === String(p.name).toLowerCase()))
+            : rows;
+        if (!named.length) return { ok: false, reason: 'в области нет вражеских провинций для осады' };
+
+        // Steps 2-3: the price of the Units and the printed Strength limit.
+        const land = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type));
+        const units = land.reduce((n, u) => n + (u.count || 0), 0);
+        if (!units) return { ok: false, reason: 'в области нет сухопутных отрядов' };
+        const power = EUSiege.powerFor(units);
+        const strength = EUSiege.strength(army);
+        const tax = named.reduce((n, p) => n + EUSiege.taxValue(p), 0);
+        if (strength < tax) {
+            return { ok: false, reason: `сила осады ${strength} меньше цены провинций ${tax}` };
+        }
+        if ((mat.monarch.mil || 0) < power) return { ok: false, reason: `нужно ${power} военной власти` };
+
+        mat.monarch.mil -= power;
+        const taken = [];
+        for (const row of named) {
+            const owner = ownerOfProvince(state, row.name);
+            const town = owner && townOf(owner, row.name);
+            if (!town) continue;
+            // §9.8 step 5: my Town, Unrest side up, on top of the owner's token.
+            town.occupiedBy = { seat: ctx.seat, realm: mat.id, size: town.size };
+            town.unrest = true;
+            taken.push({ name: town.name, owner: owner.id, size: town.size });
+            if (!Array.isArray(mat.occupied)) mat.occupied = [];
+            mat.occupied.push({ name: town.name, owner: owner.id, size: town.size });
+        }
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'siege', data: {
+            seat: ctx.seat, where, power, strength, provinces: taken,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
