@@ -4718,6 +4718,16 @@ EURules.add('botClaim', {
         if (!area) return { ok: false, reason: 'не указана область' };
         mat.claims = mat.claims || [];
         if (mat.claims.includes(area)) return { ok: false, reason: 'щит в этой области уже стоит' };
+        // The page counts the Bot's Claims ("Does roll match # on a non-Colonial
+        // [Claim]?"): the tokens are numbered 1-6 on their face, so a Claim placed
+        // here is the next free number, kept beside the Areas in `mat.claimNos`.
+        const nos = mat.claimNos = mat.claimNos || {};
+        if (!nos[area]) {
+            const used = Object.values(nos);
+            for (let n = 1; n <= EURulesData.BOT.CLAIM_DIE; n++) {
+                if (!used.includes(n)) { nos[area] = n; break; }
+            }
+        }
         if (cmd.realm) {
             const other = matOf(state, cmd.realm);
             if (other && (mat.alliances || []).includes(cmd.realm)) {
@@ -4727,7 +4737,8 @@ EURules.add('botClaim', {
         mat.claims.push(area);
         // A Claim is not an Action of the Turn: the chart's node 3 places one, and
         // the Turn goes on to the War the claim justifies.
-        return { ok: true, log: { kind: 'bot', data: { action: 'Claim', area, realm: cmd.realm || null } } };
+        return { ok: true, log: { kind: 'bot', data: { action: 'Claim', area, realm: cmd.realm || null,
+            no: nos[area] || null } } };
     },
 });
 
@@ -4799,7 +4810,10 @@ EURules.add('botMarch', {
         }
         if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
         const moved = moveArmy(mat, from, to);
-        army.onMap = true;
+        // `moveArmy` takes the old Army record apart and makes a new one in the
+        // Area it reached: the `onMap` mark has to ride on the new record, or the
+        // chart places the very same Army on the map again, Turn after Turn.
+        for (const unit of (mat.armies || [])) if (String(unit.where) === to) unit.onMap = true;
         mat.hasTakenTurn = true;
         const battle = startBattle(state, to, ctx.seat, from);
         if (battle) {

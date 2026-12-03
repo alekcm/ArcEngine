@@ -730,3 +730,119 @@ test('Дипломатия: узел 9 бросает кубик, узел 8 б�
     assert.ok(['goto', 'end'].includes(walked.step), walked.why);
     assert.match(walked.why, /узел 8/);
 });
+
+// --- the Military chart, nodes 2-9 (p. 10) ----------------------------------
+//
+// V32 walks the arrows on the way to a War: a Claim's own number against the die,
+// the Casus Belli of node 6, and the two refusals of nodes 7 and 8 (a target that
+// is not eligible, a target twice the Bot's strength).
+
+/** The bot's Military chart, opened on a party that already holds Claims. */
+function warParty(P, claims = [], seed = 21) {
+    const state = party(P);
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.seed = seed;
+    state.rng = 0;
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.mats[2].botChart = 'military';
+    for (const area of claims) {
+        const res = P.R.apply(state, { t: 'botClaim', area }, { seat: 2 });
+        assert.equal(res.ok, true, res.reason);
+    }
+    return state;
+}
+
+test('Война: щит нумеруется 1–6, и бросок узла 2 сверяется с его номером', () => {
+    const P = page();
+    const state = warParty(P, ['CASTILE', 'SEINE']);
+    const mat = state.mats[2];
+    // \"The Bot will only use the [Claim tokens] numbered from 1–6\" (p. 4).
+    assert.deepEqual(Object.values(mat.claimNos).sort(), [1, 2]);
+    const die = P.Bot.claimDie(state, mat, mat.claims);
+    assert.ok(die.die >= 1 && die.die <= P.Data.BOT.CLAIM_DIE, 'бросок обычным кубиком');
+    // The match is against the Claim's own number, not against its Area's tax.
+    const numbers = Object.values(mat.claimNos);
+    assert.equal(die.hit, numbers.includes(die.die));
+    if (die.hit) assert.ok(mat.claims.includes(die.claim));
+    // A third Claim takes the next free number, never a used one.
+    P.R.apply(state, { t: 'botClaim', area: 'SCOTLAND' }, { seat: 2 });
+    assert.deepEqual(Object.values(mat.claimNos).sort(), [1, 2, 3]);
+});
+
+test('Война: без повода узел 22 ставит щит, с поводом — объявляет войну', () => {
+    const P = page();
+    // No Claim at all: the Target Chart names a Realm, and with no Casus Belli
+    // node 6 sends the chart to 22, which places a Claim and ends the Turn.
+    const bare = warParty(P);
+    const step = P.Bot.militaryPlan(bare, 2);
+    assert.equal(step.step, 'claim', step.why);
+    assert.equal(step.node, P.Data.BOT.NODE.MILITARY.CRUSADE, 'узел 22');
+    const claimed = P.R.apply(bare, { t: 'botClaim', area: step.target, realm: step.realm }, { seat: 2 });
+    assert.equal(claimed.ok, true, claimed.reason);
+    // With that Claim on the table the same chart has its Casus Belli and walks
+    // 7-9 to the War (§9a \"Conquest (Claim)\").
+    bare.turn.phase = 'action';
+    bare.turn.seat = 2;
+    const war = P.Bot.militaryPlan(bare, 2);
+    assert.ok(['declareWar', 'end'].includes(war.step), war.why);
+    if (war.step === 'declareWar') {
+        assert.equal(bare.mats[2].claims.includes(war.area), true, 'война идёт за щит на столе');
+    }
+});
+
+test('Война: узел 8 не объявляет войну цели вдвое сильнее', () => {
+    const P = page();
+    const state = warParty(P, ['CASTILE']);
+    const mat = state.mats[2];
+    // A target twice the Bot's army is the printed No of node 8.
+    const res = P.Bot.marchToWar(state, mat, 'castile', { area: 'CASTILE' });
+    assert.equal(res.step, 'end');
+    assert.equal(res.node, P.Data.BOT.NODE.MILITARY.STRENGTH, 'узел 8');
+    assert.match(res.why, /вдвое/);
+    // At zero strength the same target is fightable, and the step is the War:
+    // Castile is a seat at this table, and its army is what node 8 weighs.
+    const seat = Object.values(state.mats).find(m => m && m.id === 'castile');
+    assert.ok(seat, 'Кастилия — место за столом');
+    seat.armies = [];
+    seat.manpowerAvailable = 0;
+    const war = P.Bot.marchToWar(state, mat, 'castile', { area: 'CASTILE' });
+    assert.equal(war.step, 'declareWar', war.why);
+    assert.equal(war.cost, P.Data.ASK ? P.Data.ASK.DOW_POWER : war.cost);
+});
+
+test('Война: узел 7 не идёт на цель с 4+ влиянием бота', () => {
+    const P = page();
+    const state = warParty(P, ['SCOTLAND']);
+    const mat = state.mats[2];
+    mat.influence = [{ area: 'SCOTLAND', value: P.Data.BOT.NPR_INFLUENCE_LIMIT }];
+    const res = P.Bot.marchToWar(state, mat, 'scotland', { area: 'SCOTLAND' });
+    assert.equal(res.step, 'end');
+    assert.equal(res.node, P.Data.BOT.NODE.MILITARY.ELIGIBLE, 'узел 7');
+    assert.match(res.why, new RegExp(String(P.Data.BOT.NPR_INFLUENCE_LIMIT) + ' влияния'));
+});
+
+test('Война: армия, поставленная на карту, больше не ставится заново', () => {
+    const P = page();
+    const state = warParty(P, ['IRELAND']);
+    const mat = state.mats[2];
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    // Walk the chart until the Army is on the map, then spend the Turn.
+    for (let i = 0; i < 4; i++) {
+        state.turn.phase = 'action';
+        state.turn.seat = 2;
+        const step = P.Bot.militaryPlan(state, 2);
+        const moved = P.Bot.militaryMove(state, 2, step);
+        if (!moved) break;
+        P.R.apply(state, moved.cmd, { seat: 2 });
+        if (moved.cmd.t === 'botMarch' && moved.cmd.place) break;
+    }
+    const army = mat.armies.find(a => (a.units || []).some(u => P.Data.ARMY.LAND.includes(u.type)));
+    assert.equal(army.onMap, true, 'пометка «на карте» переехала вместе с армией');
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    const next = P.Bot.militaryPlan(state, 2);
+    // The chart no longer places it: it either marches it or stops at the Battle.
+    if (next.step === 'move') assert.notEqual(next.place, true, 'армия уже на карте');
+});

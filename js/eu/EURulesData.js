@@ -70,6 +70,13 @@ const EURulesData = {
         // The Questions of the printed charts, by the number the booklet gives
         // them, so a step can say "узел 6" from data instead of a literal.
         NODE: {
+            // Page 10, the Military Action. The numbers are the page's own, so a
+            // step can name the node it came from without a literal.
+            MILITARY: {
+                START: 1, CLAIM: 2, BATTLEGROUND: 3, MARRIAGE: 4, CHART: 5, OPPONENT: 6,
+                ELIGIBLE: 7, STRENGTH: 8, WAR: 9, ARMY: 10, DOUBLE: 11, POWER: 12,
+                ON_MAP: 13, SIEGE: 14, MOVE: 15, SHIP: 16, CRUSADE: 22,
+            },
             DIPLO: {
                 // The page's own numbering, including the two marks that are not
                 // Questions: START is the entry, END_TURN the printed close of a step.
@@ -78,6 +85,11 @@ const EURulesData = {
                 END: 10, SPEND: 11, END_TURN: 12,
             },
         },
+        // Node 8 of p. 10: "Target's strength >= 2x Bot's strength?" — the War is
+        // refused while the target stands at twice the Bot's army.
+        DOW_STRENGTH_RATIO: 2,
+        // Node 2 of p. 10: "Does roll match # on a non-Colonial [Claim]?"
+        CLAIM_DIE: 6,
         // Node 11: "re-roll if same as any previous target this Turn" — the page
         // never says how many times, so a printed number of tries is needed to
         // stop the chart from spinning: six, the die's own faces.

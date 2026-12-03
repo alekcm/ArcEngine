@@ -340,17 +340,42 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         .sort((a, b) => enemyStrength(state, b) - enemyStrength(state, a))[0] || null;
 
     if (!target) {
-        // 2-4: a Claim already on the table is the Casus Belli the page needs, so
-        // a bot with a Claim goes to the War (nodes 7-9) instead of claiming again.
-        // The bot's Claims are Areas on its mat (§16.3).
-        const claimed = (mat.claims || []).map(a => String(a).toUpperCase())[0] || null;
-        if (claimed) {
-            const realm = realmOfArea(state, claimed);
-            if (realm && targetValid(state, mat, realm).ok) {
-                return { step: 'declareWar', page: PAGE.MILITARY, realm, area: claimed,
-                    cost: ASK.DOW_POWER, why: 'щит на ' + claimed + ' — повод для войны: ' + realm };
+        const claims = (mat.claims || []).map(a => String(a).toUpperCase());
+        // 2. "Has [Claim]? Yes -> roll a die -> Does roll match # on a non-Colonial
+        //    [Claim]? Yes -> Select Realm for which this [Claim] is valid ... -> 7.
+        //    No -> 3."
+        if (claims.length) {
+            const die = EUBot.claimDie(state, mat, claims);
+            if (die.hit) {
+                // "Select Realm for which this [Claim] is valid (Prefer Opponent,
+                // then highest NPR Strength)" — the Realm the Area prints.
+                const realm = realmOfArea(state, die.claim);
+                const war = realm ? EUBot.marchToWar(state, mat, realm, { area: die.claim, die: die.die,
+                    why: 'щит ' + die.claim + ' совпал с броском ' + die.die
+                        + ' — повод для войны: ' + realm }) : null;
+                if (war && war.step === 'declareWar') return war;
+                // Node 7 or 8 said No, and their arrow is "No → узел 5".
             }
         }
+        // 3. "Any Area with [Battleground] token adjacent to Bot? Yes -> Place a
+        //    [Claim] here ... -> 7." The token belongs to the Power Struggle
+        //    expansion, which this build does not carry: the node is answered No
+        //    by that reason, never silently (EURules.NOT_PRINTED says the same).
+        // 4. "Bot has [Royal Marriage] with [Disputed Succession] side up, in Area
+        //    adjacent to Bot? Yes -> ... -> 7." A Disputed Succession IS in this
+        //    build, as `marriages[].disputed`.
+        const disputed = (mat.marriages || []).filter(m => m && m.disputed)
+            .map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean);
+        if (disputed.length) {
+            const area = claimedAreaOf(state, mat, disputed[0]);
+            if (area) {
+                const war = EUBot.marchToWar(state, mat, disputed[0], { area,
+                    why: 'спорное наследство с ' + disputed[0] + ' в ' + area + ' — повод для войны' });
+                if (war.step === 'declareWar') return war;
+            }
+        }
+
+        const N = EURulesData.BOT.NODE.MILITARY;
         // 5. "Go to Military Target Chart (roll for target: if an NPR, place a
         //    Claim)" — the chart of THIS Realm, one roll of a standard die, and
         //    the Invalid Targets procedure when the roll lands on a Realm the page
@@ -382,32 +407,57 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         if (!where) {
             return { step: 'end', page: PAGE.MILITARY, die, why: line + ': у цели нет области для щита' };
         }
+        // 6. "Has Casus Belli? Yes → 7. No → 22." A Claim on the target's Area IS
+        //    the Casus Belli the page accepts (§9a "Conquest (Claim)": a Claim on an
+        //    Area is a CB against its Lawful Owners), and a War already declared is
+        //    one too. Without either, node 22 places a Claim on the target instead
+        //    of declaring a War nobody can justify.
+        // 6. "Has Casus Belli? Yes → 7. No → 22." A Claim on the target's Area IS the
+        //    Casus Belli the page accepts (§9a "Conquest (Claim)": a Claim on an Area
+        //    is a CB against its Lawful Owners), and a War already declared is one.
+        //    Node 5 also says "if an NPR, place a [Claim]" — that Claim is the one
+        //    this Action places, and it is a Casus Belli already.
+        const casus = claimsOn(state, mat, realmId, where);
+        if (!casus) {
+            // 22. "… No → Place [Claim] on target. (Prefer adjacent, then Capital)
+            //     → END TURN."
+            const area = claimedAreaOf(state, mat, realmId) || where;
+            if ((mat.claims || []).map(a => String(a).toUpperCase()).includes(area)) {
+                return { step: 'end', page: PAGE.MILITARY, node: N.CRUSADE, die,
+                    why: line + ': щит на ' + area + ' уже стоит, а повода нет — ход кончен' };
+            }
+            return { step: 'claim', page: PAGE.MILITARY, node: N.CRUSADE, target: area,
+                realm: realmId, die, roll: rolled.path,
+                why: line + ': повода нет — щит на ' + area + ' (узел 22)' };
+        }
         // 7. "Target is eligible?, and Bot has < 4 [Influence] in target's Areas if
-        //    it is an NPR?" — the eligibility itself was settled by the roll's walk
-        //    (Invalid Targets, p. 6); this is the Influence half.
+        //    it is an NPR? Yes → 8. No → 5." The only arrow out of 7 named on the
+        //    page is its No; the Yes is the walk to 8 and then 9.
         const gate = EUBotTarget.invalidMilitary(state, mat, realmId);
         if (!gate.ok) {
-            return { step: 'end', page: PAGE.MILITARY, die,
-                why: line + ': цель не годится (' + gate.why + ')' };
+            return { step: 'end', page: PAGE.MILITARY, node: N.ELIGIBLE, die,
+                why: line + ': цель не годится (' + gate.why + '), к узлу 5' };
         }
-        // The Claim of this very Action is already on the table: node 2 is
-        // answered ("Has [Claim]? Yes"), and the page walks 7–9 to the War.
-        if ((mat.claims || []).map(a => String(a).toUpperCase()).includes(where)) {
-            const deny = targetValid(state, mat, realmId);
-            if (deny.ok) {
-                return { step: 'declareWar', page: PAGE.MILITARY, realm: realmId, area: where,
-                    cost: ASK.DOW_POWER, die, roll: rolled.path,
-                    why: 'щит ' + where + ' уже на столе — повод для войны: ' + realmId };
+        if (EUNpr.isNpr(state, realmId)) {
+            const there = areasOf(state, realmId).reduce((n, a) => n + (mat.influence || [])
+                .filter(i => String(i.area).toUpperCase() === a)
+                .reduce((k, i) => k + (i.value || 0), 0), 0);
+            if (there >= EURulesData.BOT.NPR_INFLUENCE_LIMIT) {
+                return { step: 'end', page: PAGE.MILITARY, node: N.ELIGIBLE, die,
+                    why: line + ': у цели ' + there + ' влияния бота (предел '
+                        + EURulesData.BOT.NPR_INFLUENCE_LIMIT + '), к узлу 5' };
             }
-            return { step: 'end', page: PAGE.MILITARY, die,
-                why: line + ': щит на столе, но воевать нельзя (' + deny.why + ')' };
         }
-        // A Claim on the table IS the Casus Belli the page needs ("Place a Claim
-        // on target"), so the next step of the same chart is the War (node 9).
-        return { step: 'claim', page: PAGE.MILITARY, target: where, realm: realmId,
-            die, roll: rolled.path,
-            why: line + (parsed.type === 'realm' || !parsed.name ? '' : ' (' + parsed.name + ')') };
+        const deny = targetValid(state, mat, realmId);
+        if (!deny.ok) {
+            return { step: 'end', page: PAGE.MILITARY, node: N.ELIGIBLE, die,
+                why: line + ': цель не годится (' + deny.why + '), к узлу 5' };
+        }
+        // 8-9. "Target's strength ≥ 2x Bot's strength? Yes → 5. No → 9. Declare War."
+        return EUBot.marchToWar(state, mat, realmId, { area: where, die, node: N.WAR,
+            why: line + ': щит ' + where + ' — повод для войны: ' + realmId });
     }
+
 
     const targetAreas = areasOf(state, target);
 
@@ -433,24 +483,42 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
             why: 'армия слабее цели вдвое: наём за ' + ASK.MIL_RECRUIT_POWER + ' силы' };
     }
 
-    // 13-16. The Army goes where the Enemy is: first to an Area of its own that
-    // touches the Enemy, then into the Enemy's land by the map's own adjacency.
-    const there = army && targetAreas.includes(String(army.where).toUpperCase());
-    if (!there) {
-        const step = marchToward(state, mat, army, targetAreas, myAreas);
-        if (step) return { step: 'move', page: PAGE.MILITARY, ...step,
-            why: 'армия идёт к врагу: ' + step.to };
-        // "For the MILITARY Action, the Army can be placed in any of the Bot's Areas
-        // on the map, if it is not already on the map" (p. 5): an Army that has
-        // never stood on the board is placed in the own Area that faces the Enemy.
-        if (army && army.onMap !== true) {
-            const spot = myAreas.find(a => (state.adjacency && state.adjacency[a] || [])
+    // 13. "Army is on the map board? Yes → Check for MAC → 14. No → Place Army in
+    //     own Area closest to Enemy." A Navy is not the piece this Question walks:
+    //     `landArmy` is, and a Land Army already on the map is never placed again.
+    if (army && army.onMap !== true) {
+        const from = String(army.where || '');
+        const facing = myAreas.find(a => a !== from.toUpperCase()
+            && (state.adjacency && state.adjacency[a] || [])
                 .map(x => String(x).toUpperCase()).some(x => targetAreas.includes(x)));
-            if (spot) return { step: 'move', page: PAGE.MILITARY, from: army.where, to: spot,
-                place: true, why: 'армия выходит на карту: ' + spot };
+        const spot = facing || myAreas.find(a => a !== from.toUpperCase());
+        if (spot) {
+            return { step: 'move', page: PAGE.MILITARY, from, to: spot, place: true,
+                why: 'армия выходит на карту: ' + spot };
         }
-        return { step: 'end', page: PAGE.MILITARY, why: 'дороги к врагу нет: ход кончен' };
     }
+    const here = army && String(army.where).toUpperCase();
+    // "DoW triggers Land Battles? Yes → LAND BATTLE → END TURN": a Battle on the
+    // Army's own Area is that Battle, and the table's `fight` resolves it.
+    const battle = here && (state.battles || []).find(b => String(b.where).toUpperCase() === here
+        && b.open !== false);
+    if (battle) {
+        return { step: 'end', page: PAGE.MILITARY, battle: battle.id,
+            why: 'в области ' + here + ' идёт бой: его решает стол, а не схема' };
+    }
+    // 15. "Hostile Units or Area 1–2 spaces away? Yes → Move Army to Enemy Area in
+    //     range … No → 16. 16. … No → Move Army up to 4 spaces to non-Hostile Area
+    //     closest to Enemy → END TURN."
+    const walk = marchToward(state, mat, army, targetAreas, myAreas);
+    if (walk) {
+        return { step: 'move', page: PAGE.MILITARY, ...walk,
+            why: 'армия идёт к врагу: ' + walk.to };
+    }
+    if (!(here && targetAreas.includes(here))) {
+        return { step: 'end', page: PAGE.MILITARY,
+            why: 'дороги к врагу нет: армия стоит в ' + (here || '—') + ', ход кончен' };
+    }
+
     // 14. "Can Siege in current Area? Yes → SIEGE."
     const siege = armyToSiege(state, mat);
     if (siege) return { step: 'siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
@@ -458,6 +526,97 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     // table's own command (`fight`), so the bot's Army waits for its die.
     return { step: 'end', page: PAGE.MILITARY, why: 'армия на месте: ждём боя' };
 };
+
+/**
+ * Node 2 of the Military chart: "Has [Claim]? → roll a die → Does roll match # on
+ * a non-Colonial [Claim]?". The number a Claim prints is the printed Tax Value of
+ * its Area (`EU_DATA.areas`), and the die is the chart's own — one `EUState.pick`,
+ * so the same seed reaches the same face. A Claim of a Colonial Area is skipped:
+ * the page says "non-Colonial", and Colonists are not in this build.
+ * @returns {{die:number, hit:boolean, claim:string|null}}
+ */
+EUBot.claimDie = function claimDie(state, mat, claims) {
+    const die = EUState.pick(state, Math.min(EURulesData.BOT.CLAIM_DIE, EURulesData.BOT.CHART_DIE)) + 1;
+    const nos = mat.claimNos || {};
+    // "a non-Colonial [Claim]" — a Claim on a Colonial Area is skipped, because
+    // Colonists and the Distant board are not in this build.
+    const book = (EU_DATA.areas && EU_DATA.areas.areas) || [];
+    const hit = claims.find(area => {
+        if (Number(nos[area]) !== die) return false;
+        const entry = book.find(a => String(a.name).toUpperCase() === area);
+        const colonial = entry && (entry.boards || []).some(b => /dc|distant|colonial/i.test(String(b)));
+        return !colonial;
+    });
+    return { die, hit: !!hit, claim: hit || null };
+};
+
+/**
+ * Nodes 7-9 for a Realm that a Claim or a Royal Marriage just named: "Target is
+ * eligible, and Bot has < 4 [Influence] in target's Areas if it is an NPR? Yes →
+ * 8. No → 5." then "Target's strength >= 2x Bot's strength? Yes → 5. No → 9",
+ * and node 9 declares the War.
+ */
+EUBot.marchToWar = function marchToWar(state, mat, realm, opts = {}) {
+    const N = EURulesData.BOT.NODE.MILITARY;
+    const area = opts.area || capitalAreaOf(state, realm);
+    if (!realm || !area) {
+        return { step: 'end', page: PAGE.MILITARY, why: 'у цели нет области для щита' };
+    }
+    const mine = landCount(mat);
+    // 7: "Bot has < 4 [Influence] in target's Areas if it is an NPR".
+    if (EUNpr.isNpr(state, realm)) {
+        const there = areasOf(state, realm)
+            .reduce((n, a) => n + (mat.influence || []).filter(i =>
+                String(i.area).toUpperCase() === a).reduce((k, i) => k + (i.value || 0), 0), 0);
+        if (there >= EURulesData.BOT.NPR_INFLUENCE_LIMIT) {
+            return { step: 'end', node: N.ELIGIBLE, page: PAGE.MILITARY,
+                why: 'у цели ' + there + ' влияния бота (предел ' + EURulesData.BOT.NPR_INFLUENCE_LIMIT
+                    + ') — войну не начинают, к узлу 5' };
+        }
+    }
+    const deny = targetValid(state, mat, realm);
+    if (!deny.ok) {
+        return { step: 'end', node: N.ELIGIBLE, page: PAGE.MILITARY,
+            why: 'цель не годится (' + deny.why + ')' };
+    }
+    // 8: "Target's strength ≥ 2x Bot's strength? Yes → 5."
+    const theirs = enemyStrength(state, realm);
+    if (theirs && mine * EURulesData.BOT.DOW_STRENGTH_RATIO <= theirs) {
+        return { step: 'end', node: N.STRENGTH, page: PAGE.MILITARY,
+            why: 'сила цели ' + theirs + ' вдвое больше нашей ' + mine + ' — войны нет, к узлу 5' };
+    }
+    return { step: 'declareWar', page: PAGE.MILITARY, realm, area, node: N.WAR,
+        cost: ASK.DOW_POWER, die: opts.die, why: opts.why || ('война: ' + realm) };
+};
+
+/**
+ * Node 6 of the Military chart: "Has Casus Belli?". A Claim the Bot holds on one
+ * of the target's Areas is the CB the page accepts (§9a "Conquest (Claim)"), the
+ * Claim of this very Action included; a War already declared is one too.
+ * @returns {{kind:string, area:string|null}|null}
+ */
+function claimsOn(state, mat, realm, where) {
+    const theirs = new Set(areasOf(state, realm).concat(where ? [String(where).toUpperCase()] : []));
+    const on = (mat.claims || []).map(a => String(a).toUpperCase()).find(a => theirs.has(a));
+    if (on) return { kind: 'claim', area: on };
+    const war = (state.wars || []).find(w => (w.attacker === mat.id && w.defender === realm)
+        || (w.defender === mat.id && w.attacker === realm));
+    return war ? { kind: 'war', area: null } : null;
+}
+
+/**
+ * The Area a Realm's land runs to for a Claim: a neighbour of the bot's own land
+ * first, then the Realm's Capital Area. Both are printed facts — the map's Areas
+ * and the setup card's Capital Area.
+ */
+function claimedAreaOf(state, mat, realm) {
+    const mine = ownAreas(mat);
+    const near = a => [].concat(state.adjacency && state.adjacency[a] ? state.adjacency[a] : [])
+        .map(x => String(x).toUpperCase());
+    const theirs = areasOf(state, realm);
+    const touching = theirs.find(a => mine.some(m => near(m).includes(a)));
+    return touching || capitalAreaOf(state, realm) || theirs[0] || null;
+}
 
 /**
  * One Military Targeting Chart looked up for a Realm and rolled once: the die,
