@@ -94,6 +94,25 @@ const EURules = {
      */
     areaNames: null,
     /**
+     * §15 Religion & Faith: every Area's faith as the boards printed it, the faith
+     * of one Area by any spelling of its name, the Areas where a Realm faces
+     * Religious Dissent, and the Provinces it holds as this table reads them.
+     * @returns {Record<string, string|null>}
+     */
+    faiths: null,
+    /** @type {(area:string)=>string|null} */
+    faithOf: null,
+    /**
+     * §15.3: the State Religion of a Realm and the Areas of Religious Dissent.
+     * @type {(state:any, id:string)=>{religion:string|null, areas:Array<{area:string, faith:string}>, unprinted:number}}
+     */
+    dissent: null,
+    /**
+     * The Provinces of a Realm: the printed tables and its own setup card.
+     * @type {(state:any, mat:any)=>Array<{name:string, area:string|null}>}
+     */
+    landOf: null,
+    /**
      * Play the printed text of one Event (§16.3) on the table, for the Realm that
      * took it.
      * @type {(state:any, card:any, option:string, seat:number)=>any}
@@ -898,7 +917,7 @@ function nprInvasion(state, id, atWar) {
     // Units; step 5: they behave as Rebel Units from now on — so they stand on
     // the mat of the Realm whose land they came into, where a Siege reads them.
     // "½ of the NPR Strength, ignoring Areas with Hostile Units": the printed
-    // Base Tax is the Strength of a Realm (§13), and the boards' tables give fewer
+    // Base Tax is the Strength of a Realm (§13), and the tables of the boards give fewer
     // Provinces than the aid prints — so a Realm standing unharassed fights with
     // what the aid says it is worth, not with what the tables happened to list.
     const held = mine.filter(p => !hostile(p.area)).reduce((n, p) => n + p.tax, 0);
@@ -1441,14 +1460,43 @@ EURules.add('peaceStep', {
         const done = [];
         const said = [];
         if (step === 'G') {
-            // The map's Religion slots are not in this build: one flag, said aloud.
-            said.push('религиозное разномыслие: значки религий на карте этой сборке ещё не переданы');
-            for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+            // §15.3 Religious Dissent: Unrest in 1 own Town in each Area whose
+            // printed faith is not the Realm's, and either 1 Influence less or
+            // Unrest in 1 Vassal there. Areas whose faith the boards never printed
+            // are counted, not guessed: they are the map this build has not read.
+            let unprinted = 0;
+            for (const [key, mat] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
                 if (!mat) continue;
-                const vassals = (mat.vassals || []).length;
-                if (!vassals) continue;
-                said.push(mat.id + ': вассалы в областях другой веры — шаг ждёт значков религий');
+                const read = EURules.dissent(state, mat.id);
+                unprinted += read.unprinted;
+                if (!read.areas.length) continue;
+                for (const area of read.areas) {
+                    // "must add Unrest to 1 of their own Towns in each Area": the
+                    // Town is in THAT Area, not the first free Town of the Realm.
+                    const unrest = addUnrestSomewhereIn(state, mat, area.area, 1);
+                    done.push({ seat: Number(key), realm: mat.id, area: area.area, faith: area.faith,
+                        unrest: unrest.added });
+                }
+                // "…and either remove 1 Influence, or add Unrest to 1 of their
+                // Vassals in 1 Area with Religious Dissent where they have Vassals":
+                // one such Area, and one of the two prices. The step is the host's,
+                // so the engine takes the Vassal first where there is one and falls
+                // back to the Influence; the player's own choice of Area is not
+                // printed and is not invented.
+                const held = new Set(read.areas.map(a => String(a.area).toUpperCase()));
+                const there = (mat.vassals || []).find(v => held.has(String(v.area || '').toUpperCase()));
+                if (there) {
+                    const vassal = addUnrestSomewhereIn(state, mat, there.area, 1);
+                    const seat = done[done.length - 1];
+                    if (seat) seat.vassal = vassal.added;
+                } else if ((mat.influence || []).length) {
+                    const influence = removeInfluence(state, mat, EURulesData.RELIGION.DISSENT_INFLUENCE);
+                    const seat = done[done.length - 1];
+                    if (seat) seat.influence = influence.removed;
+                }
             }
+            if (!done.length) said.push('религиозного разномыслия нет: в прочитанных областях вера совпадает с государственной');
+            if (unprinted) said.push('областей с непереданной верой: ' + unprinted + ' — они не считаются разномыслием');
         }
         if (step === 'H') {
             const atWar = realmsAtWar(state);
@@ -1510,6 +1558,40 @@ EURules.add('placeRebels', {
         return { ok: true, log: { kind: 'rebels', data: { realm: target.id, placed: applied } } };
     },
 });
+
+/** Take Influence off a mat of a Realm, last token first; never below 0 (§11.1). */
+function removeInfluence(state, mat, count, from) {
+    let left = Math.max(0, count | 0);
+    const taken = [];
+    // Only the Areas the caller names take the loss (the Areas of a faith being
+    // abandoned); no list means any Area.
+    const tokens = (mat.influence || []).filter(t => !from || from.has(String(t.area).toUpperCase()));
+    const keep = (mat.influence || []).filter(t => from && !from.has(String(t.area).toUpperCase()));
+    while (left > 0 && tokens.length) {
+        const token = tokens.pop();
+        const took = Math.min(left, token.value);
+        token.value -= took;
+        left -= took;
+        taken.push(token.area);
+        if (token.value > 0) tokens.push(token);
+    }
+    mat.influence = keep.concat(tokens.filter(t => t.value > 0));
+    void state;
+    return { removed: count - left, areas: taken };
+}
+
+/** Add Unrest to the first `count` Provinces of one Area of a Realm that can take it. */
+function addUnrestSomewhereIn(state, mat, area, count) {
+    const key = String(area || '').toUpperCase();
+    const rows = EURebels.provinces(mat)
+        .filter(p => String(p.area || '').toUpperCase() === key && !p.unrest && !p.rebel && !p.occupied);
+    const added = [];
+    for (const row of rows.slice(0, Math.max(0, count))) {
+        const got = addUnrest(state, mat, row.name, 1);
+        if (got.ok) added.push(got.name);
+    }
+    return { added };
+}
 
 /** Add Unrest to the first `count` Provinces of a Realm that can take it (§4.3 H). */
 function addUnrestSomewhere(state, mat, count) {
@@ -2224,7 +2306,7 @@ function hasToken(mat, list, realm) {
 /**
  * Influence — rules/05-basic-actions.md "Influence": 1 Diplomacy for the first
  * Influence of the Turn, then 1 Diplomacy or 3 Ducats each. An Area holds 5 at
- * most and takes 2 a Turn, and the Area must touch the Realm's Towns, Vassals,
+ * most and takes 2 a Turn, and the Area must touch the Towns of the Realm, Vassals,
  * Alliances, Marriages or its existing Influence (§11.1).
  */
 EURules.add('influence', {
@@ -2271,6 +2353,181 @@ EURules.add('influence', {
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'influence', data: {
             seat: ctx.seat, area, count, power: inPower, ducats, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Convert Area (§15.3, 05-basic-actions «Convert Area»): 2 Administrative Power and
+ * 3 Ducats turn an Area's faith to the State Religion of the Realm. The Realm must Own
+ * every Province of the Area, or all the others must be Owned by Realms of the
+ * same faith. Then the Area gets the new token, 1 of the Towns of the Realm there takes
+ * Unrest, and the Rebel Dice are rolled for its Unrest in that Area. The Area's
+ * faith has to be printed on a board: an Area this build never read cannot be
+ * called Catholic or Muslim, so the Action is refused there in the open.
+ *   { area }
+ */
+EURules.add('convertArea', {
+    hint: 'обратить область в свою веру: админ. сила и дукаты по печатной цене (стоит хода)',
+    fields: { area: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = areaNameOf(cmd.area);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        const target = EURules.faithOf(area);
+        if (!target) return { ok: false, reason: 'вера области «' + area + '» на досках не напечатана' };
+        if (target === 'diverse') {
+            // "Diverse Faiths cannot be adopted" — and an Area of them is not one
+            // of the faiths a Realm can hold.
+            return { ok: false, reason: 'область с «Diverse Faiths» в государственную веру не обращается' };
+        }
+        if (!mat.religion) return { ok: false, reason: 'у державы нет государственной веры' };
+        if (target === mat.religion) return { ok: false, reason: 'область уже вашей веры' };
+        const inArea = p => String(p.area || '').toUpperCase() === area.toUpperCase();
+        const mine = EURules.landOf(state, mat).filter(inArea);
+        if (!mine.length) return { ok: false, reason: 'у вас нет провинций в этой области' };
+        // "Own every Province … or Own at least 1 and all the remaining ones are
+        // Owned by Realms of the same State Religion as yours." The other Realms
+        // at the table are read from their own cards. An NPR that has no mat yet
+        // is the one gap: its Provinces are on the tables of the map, and the engine
+        // says so instead of calling the Area free.
+        const held = new Set(mine.map(p => String(p.name).toLowerCase()));
+        const foreign = [];
+        for (const other of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+            if (!other || other.id === mat.id) continue;
+            for (const province of EURules.landOf(state, other).filter(inArea)) {
+                if (held.has(String(province.name).toLowerCase())) continue;
+                if (other.religion !== mat.religion) foreign.push(province.name);
+            }
+        }
+        if (foreign.length) {
+            return { ok: false, reason: 'не все провинции области ваши или единоверцев: ' + foreign.join(', ') };
+        }
+        // A Realm without a mat is read from its printed setup: the Realms of War
+        // and Peace (§13.2) keep their faith on the aid, and the same faith counts
+        // as ours. A Realm whose faith the aid never printed is the one gap.
+        const unknown = [];
+        for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms() : [])) {
+            if (realm.id === mat.id) continue;
+            if (Object.values(state.mats || {}).some(m => m && m.id === realm.id)) continue;
+            const faith = realm.religion1444 || null;
+            for (const province of (typeof EUNpr !== 'undefined' ? EUNpr.allProvinces(state, realm.id) : []).filter(inArea)) {
+                if (held.has(String(province.name).toLowerCase())) continue;
+                if (!faith) unknown.push(province.name);
+                else if (faith !== mat.religion) foreign.push(province.name);
+            }
+        }
+        if (unknown.length) {
+            return { ok: false, reason: 'в области есть провинции держав без напечатанной веры: ' + unknown.join(', ') };
+        }
+        if (foreign.length) {
+            return { ok: false, reason: 'не все провинции области ваши или единоверцев: ' + foreign.join(', ') };
+        }
+        const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER
+            - (mat.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0));
+        if (mat.monarch.adm < power) return { ok: false, reason: 'нужно ' + power + ' админ. силы' };
+        if (mat.ducats < EURulesData.RELIGION.CONVERT_DUCATS) {
+            return { ok: false, reason: 'нужно ' + EURulesData.RELIGION.CONVERT_DUCATS + ' дукатов' };
+        }
+        mat.monarch.adm -= power;
+        mat.ducats = round1(mat.ducats - EURulesData.RELIGION.CONVERT_DUCATS);
+        const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+        const record = (book.areas || []).find(a => a.name === area);
+        if (record) record.religion = mat.religion;
+        // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
+        // Unrest in the affected Area(s)."
+        const unrest = addUnrestSomewhereIn(state, mat, area, 1);
+        const rolled = rollRebelArea(state, mat, area);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'religion', data: {
+            seat: ctx.seat, action: 'convertArea', area, from: target, to: mat.religion,
+            power, ducats: EURulesData.RELIGION.CONVERT_DUCATS, unrest: unrest.added,
+            rebel: rolled.ok ? rolled : null, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Change State Religion (§15.2, 05-basic-actions «Change State Religion»): from Age
+ * II, Catholic to Protestant or back, no Power — and the price below: 2 Prestige,
+ * 1 Stability, 1 Royal Marriage and 5 Influence out of the Areas of the faith being
+ * abandoned, that Influence into Areas of the new faith, 1 Unrest in each own Area
+ * of the abandoned faith, and the Rebel Dice for them.
+ *   { religion }
+ */
+EURules.add('stateReligion', {
+    hint: 'сменить государственную веру (с эпохи II): −2 престижа, −1 стабильности',
+    fields: { religion: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const want = String(cmd.religion || '').toLowerCase();
+        const from = mat.religion;
+        // "Catholic to Protestant, or the opposite, from Age II onwards" — and
+        // Counter-Reformed Catholicism is still Catholic (§15 Catholicism).
+        // "Counter-Reformed Realms and Areas are still considered to be Catholic"
+        // (§15 Catholicism), so leaving them for Catholicism is no change at all;
+        // adopting Counter-Reformed Catholicism is the printed 3 Power Action.
+        if (want === 'counter-reformed') {
+            return { ok: false, reason: 'контрреформация принимается за 3 админ. силы, когда на карте есть её жетон' };
+        }
+        if (from === 'counter-reformed' && want === 'catholic') {
+            return { ok: false, reason: 'контрреформированная держава и так считается католической' };
+        }
+        const catholic = from === 'catholic' || from === 'counter-reformed';
+        const pair = (catholic && want === 'protestant') || (from === 'protestant' && want === 'catholic');
+        if (!pair) return { ok: false, reason: 'из «' + from + '» в «' + want + '» эта карта не переходит' };
+        if ((state.turn.age | 0) < EURulesData.RELIGION.CONVERT_FROM_AGE) {
+            return { ok: false, reason: 'смена государственной веры — с эпохи II' };
+        }
+        if (String(mat.id) === EURulesData.RELIGION.PAPAL_ALWAYS_CATHOLIC) {
+            return { ok: false, reason: 'Папская область всегда остаётся католической' };
+        }
+        // The Areas of the abandoned faith: those whose printed faith is the one
+        // being left. An Area whose faith the boards never printed is not one.
+        const faiths = EURules.faiths();
+        const held = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()));
+        const left = Object.keys(faiths).filter(a => faiths[a] === from && held.has(a));
+        // 1 Royal Marriage and 5 Influence, in total, out of those Areas.
+        const marriage = (mat.marriages || [])[0] || null;
+        if (marriage) mat.marriages = mat.marriages.slice(1);
+        // "…from any Area(s) that belong to the Religion that you are abandoning":
+        // Influence elsewhere is not touched.
+        const taken = removeInfluence(state, mat, EURulesData.RELIGION.CHANGE_INFLUENCE,
+            new Set(left.map(a => a.toUpperCase())));
+        // …and that Influence into Areas of the new faith.
+        const right = Object.keys(faiths).filter(a => faiths[a] === want && held.has(a));
+        const into = right[0] || capitalOf(mat);
+        if (into && taken.removed) {
+            mat.influence = (mat.influence || []).concat([{ area: into, value: taken.removed }]);
+        }
+        mat.prestige = Math.max(0, (mat.prestige || 0) - EURulesData.RELIGION.CHANGE_PRESTIGE);
+        mat.stability = Math.max(-3, Math.min(3, (mat.stability || 0) - EURulesData.RELIGION.CHANGE_STABILITY));
+        mat.religion = want;
+        // "Gain 1 Unrest in each of your Areas of the Religion you abandoned."
+        const unrest = [];
+        for (const area of left) {
+            const got = addUnrestSomewhereIn(state, mat, area, EURulesData.RELIGION.CHANGE_UNREST);
+            for (const name of got.added) unrest.push({ area, name });
+        }
+        // "Then roll Rebel Dice for these Areas."
+        const rolled = [];
+        for (const area of left) {
+            const row = rollRebelArea(state, mat, area);
+            if (row.ok) rolled.push(row);
+        }
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'religion', data: {
+            seat: ctx.seat, action: 'stateReligion', from, to: want, marriage,
+            influence: { removed: taken.removed, into }, prestige: mat.prestige,
+            stability: mat.stability, unrest, rebel: rolled, next: turned.data.seat } } };
     },
 });
 
@@ -3506,6 +3763,86 @@ function applyEventStep(state, step) {
     } else target[field] = after;
     return { field, who: target.id, amount: step.amount, before, after, printed: step.printed, clamped };
 }
+
+// ---------------------------------------------------------------------------
+//  V22 — §15 Religion & Faith: the faith of an Area, the State Religion of a
+//  Realm, the Religious Dissent of Phase 3 Step G, and the actions that change
+//  them. The map's Religion slots are not transcribed — the boards print a faith
+//  only where they say it in a note — so an Area without a printed faith is
+//  `null`, and the engine says `null` instead of filling it in by region.
+// ---------------------------------------------------------------------------
+
+/** Every Area's faith, as data/areas.json records it: `{ AREA: faith|null }`. */
+EURules.faiths = function faiths() {
+    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+    const out = {};
+    for (const area of book.areas || []) out[area.name] = area.religion || null;
+    return out;
+};
+
+/**
+ * The faith of one Area by any printed spelling of its name.
+ * @returns {string|null} the faith, or null when the boards did not print one
+ */
+EURules.faithOf = function faithOf(area) {
+    const name = areaNameOf(area);
+    if (!name) return null;
+    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+    const found = (book.areas || []).find(a => a.name === name);
+    return (found && found.religion) || null;
+};
+
+/**
+ * The State Religion of a Realm, and the Areas where it faces Religious Dissent
+ * (§15.3): it holds a Province in an Area whose faith is printed and differs from
+ * its own. An Area with no printed faith is skipped and counted in `unprinted`,
+ * because a map slot this build has not read cannot be called a Dissent.
+ * @returns {{religion: string|null, areas: Array<{area: string, faith: string}>, unprinted: number}}
+ */
+EURules.dissent = function dissent(state, id) {
+    // The mats are keyed by seat, and a id of a Realm is what the caller has.
+    const mat = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .find(m => m && m.id === id) || null;
+    if (!mat) return { religion: null, areas: [], unprinted: 0 };
+    const faiths = this.faiths();
+    const seen = new Set();
+    const areas = [];
+    let unprinted = 0;
+    for (const province of this.landOf(state, mat)) {
+        const area = province.area ? areaNameOf(province.area) : null;
+        if (!area || seen.has(area)) continue;
+        seen.add(area);
+        const faith = faiths[area] || null;
+        if (!faith) { unprinted += 1; continue; }
+        // "Areas with Diverse Faiths are ALWAYS in a state of Religious Dissent for
+        // all PRs, regardless of their State Religion" (§15 Diverse Faiths).
+        if (faith === 'diverse' || faith !== mat.religion) areas.push({ area, faith });
+    }
+    return { religion: mat.religion || null, areas, unprinted };
+};
+
+/**
+ * The Provinces a Realm holds, as this table knows them: what the NPR tables give
+ * its Capital Area, and what its own setup card prints as Towns and Vassals. The
+ * two disagree for some Realms (the setup card of Poland prints Kraków, the map
+ * prints it under WIELKOPOLSKA), and neither is a guess, so both are read.
+ * @returns {Array<{name: string, area: string|null}>}
+ */
+EURules.landOf = function landOf(state, mat) {
+    const out = [];
+    const seen = new Set();
+    const add = (name, area) => {
+        const key = String(name).toLowerCase();
+        if (!name || seen.has(key)) return;
+        seen.add(key);
+        out.push({ name, area: area ? areaNameOf(area) || String(area).toUpperCase() : null });
+    };
+    if (typeof EUNpr !== 'undefined' && EUNpr) {
+        for (const p of EUNpr.allProvinces(state, mat.id)) add(p.name, p.area);
+    }
+    for (const town of (mat.towns || []).concat(mat.vassals || [])) add(town.name, town.area);
+    return out;
+};
 
 EURules.areaNames = function areaNames() {
     const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };

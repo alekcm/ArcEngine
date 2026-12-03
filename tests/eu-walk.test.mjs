@@ -45,7 +45,10 @@ const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json')
  */
 const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'appoint', 'fireCharacter',
     'royalMarriage', 'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
-    'playCard', 'trade', 'tradePay'];
+    'playCard', 'trade', 'tradePay',
+    // V22 (§15): the Convert Area Action comes last, because it moves the Unrest
+    // of the walk's Towns and is refused where the boards printed no faith.
+    'convertArea'];
 
 test('обход: меню команд и движок согласны друг с другом', () => {
     const P = page();
@@ -231,6 +234,21 @@ test('обход: четыре раунда всеми командами, ка�
                 if (general) return { t: 'appoint', instance: general.instance, where: army ? army.where : null };
                 const advisor = faces.find(f => f.ch.kind === 'advisor');
                 return advisor ? { t: 'appoint', instance: advisor.instance } : null;
+            }
+            // §15.3 «Convert Area»: an Area the boards gave a faith, held whole by
+            // this Realm or by Realms of the same faith. Andalucia is Diverse
+            // Faiths and never converts; the first Catholic Area of the mat is the
+            // one to try, and the rule says no when the land is not all ours.
+            case 'convertArea': {
+                const faiths = R.faiths();
+                const areas = [...new Set((mat.towns || []).map(t => t.area).filter(Boolean))]
+                    .filter(a => faiths[a] && faiths[a] !== 'diverse');
+                if (!areas.length) return null;
+                // Every Area of this mat is already of its faith, and the Action
+                // needs a differing one: the walk gives the Realm another State
+                // Religion to reach the command, as it gives it money elsewhere.
+                if (!areas.some(a => faiths[a] !== mat.religion)) mat.religion = 'orthodox';
+                return { t: 'convertArea', area: areas[0] };
             }
             case 'fireCharacter': {
                 if (seat !== 0) return null;
@@ -500,6 +518,13 @@ test('обход: четыре раунда всеми командами, ка�
     state.mats[seatOfEmpire].hasPassed = false;
     act(seatOfEmpire, { t: 'raiseAuthority' }, { must: false });
     act(0, { t: 'cardinal', realm: state.mats[0].id, count: 1 });
+    // §15.2 «Change State Religion» (V22): the fourth Cleanup closed Age I, so the
+    // printed "from Age II onwards" now holds. The walk gives the seat a Turn of
+    // the Action Phase to take it, and reads the printed price afterwards.
+    put('action');
+    state.mats[0].religion = 'catholic';
+    state.mats[0].prestige = Math.max(state.mats[0].prestige, 4);
+    act(0, { t: 'stateReligion', religion: 'protestant' }, { must: false });
 
     // Table commands, outside the clock; undo is last, because the server, not
     // the rule, is what turns it back.

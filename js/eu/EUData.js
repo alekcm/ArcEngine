@@ -20756,7 +20756,8 @@ const EU_DATA = {
           "boards": [
             "e1a-we-1444-britain.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "IRELAND",
@@ -20770,7 +20771,8 @@ const EU_DATA = {
           "boards": [
             "e1a-we-1444-britain.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NORTHUMBRIA",
@@ -20783,7 +20785,8 @@ const EU_DATA = {
           "boards": [
             "e1a-we-1444-britain.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "WALES & WESSEX",
@@ -20796,7 +20799,8 @@ const EU_DATA = {
           "boards": [
             "e1a-we-1444-britain.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "EAST ANGLIA",
@@ -20809,7 +20813,8 @@ const EU_DATA = {
           "boards": [
             "e1a-we-1444-britain.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "TRØNDELAG",
@@ -20820,7 +20825,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "VESTLANDET",
@@ -20831,7 +20837,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "ØSTLANDET",
@@ -20843,7 +20850,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NORRLAND",
@@ -20854,7 +20862,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SVEALAND",
@@ -20866,7 +20875,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "GÖTALAND & SKÅNE",
@@ -20879,7 +20889,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "JUTLAND",
@@ -20892,7 +20903,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SJÆLLAND & FYN",
@@ -20904,7 +20916,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NETHERLANDS",
@@ -20922,7 +20935,8 @@ const EU_DATA = {
           ],
           "owners": [
             "Burgundy-вассалы"
-          ]
+          ],
+          "religion": null
         },
         {
           "name": "FLANDERS & WALLONIA",
@@ -20939,7 +20953,8 @@ const EU_DATA = {
             "e1b-we-1444-northeast.md",
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "WESTPHALIA",
@@ -20954,7 +20969,8 @@ const EU_DATA = {
             "e1b-we-1444-northeast.md",
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "RHINELAND",
@@ -20973,7 +20989,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SWITZERLAND",
@@ -20988,7 +21005,8 @@ const EU_DATA = {
             "e1c-we-1444-south.md",
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SEINE",
@@ -21000,7 +21018,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "BRITTANY & NORMANDY",
@@ -21016,7 +21035,8 @@ const EU_DATA = {
           "boards": [
             "e1b-we-1444-northeast.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "LOIRE",
@@ -21033,7 +21053,8 @@ const EU_DATA = {
             "e1b-we-1444-northeast.md",
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "BURGUNDY",
@@ -21049,7 +21070,8 @@ const EU_DATA = {
             "e1c-we-1444-south.md",
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "LEON",
@@ -21062,7 +21084,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "PORTUGAL",
@@ -21075,7 +21098,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "CASTILE",
@@ -21087,7 +21111,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "ANDALUCIA",
@@ -21102,7 +21127,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "diverse"
         },
         {
           "name": "NAVARRA",
@@ -21113,7 +21139,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "ARAGON",
@@ -21126,7 +21153,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "AQUITAINE",
@@ -21138,7 +21166,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "LANGUEDOC",
@@ -21152,7 +21181,8 @@ const EU_DATA = {
           "boards": [
             "e1c-we-1444-south.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "LOMBARDI",
@@ -21172,7 +21202,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SAXONY",
@@ -21188,7 +21219,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "BOHEMIA",
@@ -21202,7 +21234,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "diverse"
         },
         {
           "name": "BAVARIA & SWABIA",
@@ -21219,7 +21252,8 @@ const EU_DATA = {
           "boards": [
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "AUSTRIA",
@@ -21232,7 +21266,8 @@ const EU_DATA = {
           "boards": [
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "TIROL",
@@ -21244,7 +21279,8 @@ const EU_DATA = {
           "boards": [
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "VENETIA",
@@ -21258,7 +21294,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CENTRAL ITALY",
@@ -21275,7 +21312,8 @@ const EU_DATA = {
             "e1d-we-1444-central-italy-med.md",
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "TUNISIA",
@@ -21289,7 +21327,8 @@ const EU_DATA = {
           "boards": [
             "e1d-we-1444-central-italy-med.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "BRANDENBURG",
@@ -21302,7 +21341,8 @@ const EU_DATA = {
           "boards": [
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NAPLES",
@@ -21315,7 +21355,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "DALMATIA",
@@ -21327,7 +21368,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SICILY",
@@ -21339,7 +21381,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CORSICA & SARDINIA",
@@ -21350,7 +21393,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NORTHERN MOROCCO",
@@ -21365,7 +21409,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SOUTHERN MOROCCO",
@@ -21377,7 +21422,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "ALGIERS",
@@ -21388,7 +21434,8 @@ const EU_DATA = {
           "boards": [
             "e1f-we-1444-italy-africa-edge.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "OSTROBOTHNIA",
@@ -21399,7 +21446,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "FINLAND",
@@ -21411,7 +21459,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "KARELIA",
@@ -21424,7 +21473,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "POMORYE",
@@ -21437,7 +21487,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "ESTONIA & LIVONIA",
@@ -21451,7 +21502,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "PRUSSIA",
@@ -21463,7 +21515,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "LITHUANIA",
@@ -21479,7 +21532,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         },
         {
           "name": "WHITE RUTHENIA",
@@ -21490,7 +21544,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "RED RUTHENIA",
@@ -21501,7 +21556,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "MAZOVIA & MALOPOLSKA",
@@ -21512,7 +21568,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "WESTERN UKRAINE",
@@ -21525,7 +21582,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "EASTERN UKRAINE",
@@ -21537,7 +21595,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "NOVGOROD",
@@ -21549,7 +21608,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "MOSCOW & RYAZAN",
@@ -21567,7 +21627,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CENTRAL RUSSIA",
@@ -21581,7 +21642,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "VOLOGDA",
@@ -21593,7 +21655,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "PERM",
@@ -21605,7 +21668,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "KAZAN",
@@ -21616,7 +21680,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SARATOV",
@@ -21629,7 +21694,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "muslim"
         },
         {
           "name": "ASTRAKHAN",
@@ -21644,7 +21710,8 @@ const EU_DATA = {
           ],
           "owners": [
             "Russia"
-          ]
+          ],
+          "religion": "muslim"
         },
         {
           "name": "HUNGARIAN PLAIN",
@@ -21657,7 +21724,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "TRANSYLVANIA",
@@ -21669,7 +21737,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "diverse"
         },
         {
           "name": "MOLDAVIA",
@@ -21682,7 +21751,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "WALLACHIA & BULGARIA",
@@ -21696,7 +21766,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SERBIA & ALBANIA",
@@ -21710,7 +21781,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "MACEDONIA & THRACE",
@@ -21721,7 +21793,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "GREECE",
@@ -21732,7 +21805,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CRIMEA",
@@ -21749,7 +21823,8 @@ const EU_DATA = {
           ],
           "owners": [
             "Crimea"
-          ]
+          ],
+          "religion": "muslim"
         },
         {
           "name": "CIRCASSIA",
@@ -21762,7 +21837,8 @@ const EU_DATA = {
           "boards": [
             "e2-ee-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "CAUCASUS",
@@ -21775,7 +21851,8 @@ const EU_DATA = {
             "e2-ee-1444.md",
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "muslim"
         },
         {
           "name": "TRANSCAUCASIA",
@@ -21788,7 +21865,8 @@ const EU_DATA = {
             "e2-ee-1444.md",
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CYRENAICA",
@@ -21799,7 +21877,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "KURDISTAN",
@@ -21813,7 +21892,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "IRAQ",
@@ -21827,7 +21907,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "SYRIA",
@@ -21840,7 +21921,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "PALESTINE",
@@ -21853,7 +21935,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "EGYPT",
@@ -21867,7 +21950,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "CYPRUS",
@@ -21878,7 +21962,8 @@ const EU_DATA = {
           "boards": [
             "e4-middle-east-africa-1444.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "LOWER SAXONY",
@@ -21892,7 +21977,8 @@ const EU_DATA = {
           "boards": [
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "POMERANIA",
@@ -21906,7 +21992,8 @@ const EU_DATA = {
           "boards": [
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": null
         },
         {
           "name": "WIELKOPOLSKA",
@@ -21921,7 +22008,8 @@ const EU_DATA = {
           "boards": [
             "e1e-we-1444-north-east.md"
           ],
-          "owners": []
+          "owners": [],
+          "religion": "catholic"
         }
       ],
       "province": {
@@ -22424,7 +22512,35 @@ const EU_DATA = {
           "realm": null,
           "source": "boards/e1d-we-1444-central-italy-med.md"
         }
-      ]
+      ],
+      "faiths": {
+        "ANDALUCIA": "diverse",
+        "AQUITAINE": "catholic",
+        "ARAGON": "catholic",
+        "ASTRAKHAN": "muslim",
+        "BOHEMIA": "diverse",
+        "CASTILE": "catholic",
+        "CAUCASUS": "muslim",
+        "CIRCASSIA": "orthodox",
+        "CRIMEA": "muslim",
+        "ESTONIA & LIVONIA": "catholic",
+        "FINLAND": "catholic",
+        "KARELIA": "orthodox",
+        "LANGUEDOC": "catholic",
+        "LEON": "catholic",
+        "LITHUANIA": "catholic",
+        "NAVARRA": "catholic",
+        "NOVGOROD": "orthodox",
+        "POMORYE": "orthodox",
+        "PORTUGAL": "catholic",
+        "PRUSSIA": "catholic",
+        "SARATOV": "muslim",
+        "TRANSYLVANIA": "diverse",
+        "TRØNDELAG": "catholic",
+        "WHITE RUTHENIA": "orthodox",
+        "WIELKOPOLSKA": "catholic"
+      },
+      "faithsUncertain": []
     },
     events: {
       "version": 1,

@@ -26,7 +26,8 @@ const EUView = {
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
-            'warOnNpr', 'defendNpr', 'nprInvade'],
+            'warOnNpr', 'defendNpr', 'nprInvade',
+            'convertArea', 'stateReligion'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -36,7 +37,8 @@ const EUView = {
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
-            'warOnNpr', 'defendNpr', 'nprInvade'],
+            'warOnNpr', 'defendNpr', 'nprInvade',
+            'convertArea', 'stateReligion'],
         spectator: [],
     },
 
@@ -220,6 +222,29 @@ const EUView = {
                         religion: m.religion || null })),
                     raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
                         + (Number(emperor.imperialAuthority) || 0) : EURulesData.HRE.RAISE_COST_BASE,
+                };
+            })(),
+            // Religion (V22, §15): the State Religion of the Realm at this seat and
+            // the Areas where it faces Religious Dissent. The Areas whose faith the
+            // boards never printed are counted apart — they are the map this build
+            // has not read, and they are never called a Dissent.
+            religion: (() => {
+                const mat = state.mats[seat] || null;
+                const read = mat ? EURules.dissent(state, mat.id) : { religion: null, areas: [], unprinted: 0 };
+                return {
+                    religion: read.religion || (mat && mat.religion) || null,
+                    areas: read.areas.slice(),
+                    unprinted: read.unprinted,
+                    faiths: EURules.faiths(),
+                    steps: { dissent: EURulesData.RELIGION.DISSENT_UNREST,
+                        convert: { power: EURulesData.RELIGION.CONVERT_POWER,
+                            ducats: EURulesData.RELIGION.CONVERT_DUCATS },
+                        change: { prestige: EURulesData.RELIGION.CHANGE_PRESTIGE,
+                            stability: EURulesData.RELIGION.CHANGE_STABILITY,
+                            marriage: EURulesData.RELIGION.CHANGE_MARRIAGE,
+                            influence: EURulesData.RELIGION.CHANGE_INFLUENCE } },
+                    canConvert: state.turn.phase === 'action' && state.turn.seat === seat && !!mat,
+                    said: 'вера области читается только там, где доска её подписала: остальные области в этой сборке — без веры',
                 };
             })(),
             // Rebels (V16, §14): every Province with its Unrest, the Areas where a

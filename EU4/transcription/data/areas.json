@@ -14,7 +14,8 @@
       "boards": [
         "e1a-we-1444-britain.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "IRELAND",
@@ -28,7 +29,8 @@
       "boards": [
         "e1a-we-1444-britain.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NORTHUMBRIA",
@@ -41,7 +43,8 @@
       "boards": [
         "e1a-we-1444-britain.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "WALES & WESSEX",
@@ -54,7 +57,8 @@
       "boards": [
         "e1a-we-1444-britain.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "EAST ANGLIA",
@@ -67,7 +71,8 @@
       "boards": [
         "e1a-we-1444-britain.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "TRØNDELAG",
@@ -78,7 +83,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "VESTLANDET",
@@ -89,7 +95,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "ØSTLANDET",
@@ -101,7 +108,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NORRLAND",
@@ -112,7 +120,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SVEALAND",
@@ -124,7 +133,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "GÖTALAND & SKÅNE",
@@ -137,7 +147,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "JUTLAND",
@@ -150,7 +161,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SJÆLLAND & FYN",
@@ -162,7 +174,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NETHERLANDS",
@@ -180,7 +193,8 @@
       ],
       "owners": [
         "Burgundy-вассалы"
-      ]
+      ],
+      "religion": null
     },
     {
       "name": "FLANDERS & WALLONIA",
@@ -197,7 +211,8 @@
         "e1b-we-1444-northeast.md",
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "WESTPHALIA",
@@ -212,7 +227,8 @@
         "e1b-we-1444-northeast.md",
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "RHINELAND",
@@ -231,7 +247,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SWITZERLAND",
@@ -246,7 +263,8 @@
         "e1c-we-1444-south.md",
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SEINE",
@@ -258,7 +276,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "BRITTANY & NORMANDY",
@@ -274,7 +293,8 @@
       "boards": [
         "e1b-we-1444-northeast.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "LOIRE",
@@ -291,7 +311,8 @@
         "e1b-we-1444-northeast.md",
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "BURGUNDY",
@@ -307,7 +328,8 @@
         "e1c-we-1444-south.md",
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "LEON",
@@ -320,7 +342,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "PORTUGAL",
@@ -333,7 +356,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "CASTILE",
@@ -345,7 +369,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "ANDALUCIA",
@@ -360,7 +385,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "diverse"
     },
     {
       "name": "NAVARRA",
@@ -371,7 +397,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "ARAGON",
@@ -384,7 +411,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "AQUITAINE",
@@ -396,7 +424,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "LANGUEDOC",
@@ -410,7 +439,8 @@
       "boards": [
         "e1c-we-1444-south.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "LOMBARDI",
@@ -430,7 +460,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SAXONY",
@@ -446,7 +477,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "BOHEMIA",
@@ -460,7 +492,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "diverse"
     },
     {
       "name": "BAVARIA & SWABIA",
@@ -477,7 +510,8 @@
       "boards": [
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "AUSTRIA",
@@ -490,7 +524,8 @@
       "boards": [
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "TIROL",
@@ -502,7 +537,8 @@
       "boards": [
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "VENETIA",
@@ -516,7 +552,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CENTRAL ITALY",
@@ -533,7 +570,8 @@
         "e1d-we-1444-central-italy-med.md",
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "TUNISIA",
@@ -547,7 +585,8 @@
       "boards": [
         "e1d-we-1444-central-italy-med.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "BRANDENBURG",
@@ -560,7 +599,8 @@
       "boards": [
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NAPLES",
@@ -573,7 +613,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "DALMATIA",
@@ -585,7 +626,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SICILY",
@@ -597,7 +639,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CORSICA & SARDINIA",
@@ -608,7 +651,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NORTHERN MOROCCO",
@@ -623,7 +667,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SOUTHERN MOROCCO",
@@ -635,7 +680,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "ALGIERS",
@@ -646,7 +692,8 @@
       "boards": [
         "e1f-we-1444-italy-africa-edge.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "OSTROBOTHNIA",
@@ -657,7 +704,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "FINLAND",
@@ -669,7 +717,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "KARELIA",
@@ -682,7 +731,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "POMORYE",
@@ -695,7 +745,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "ESTONIA & LIVONIA",
@@ -709,7 +760,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "PRUSSIA",
@@ -721,7 +773,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "LITHUANIA",
@@ -737,7 +790,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     },
     {
       "name": "WHITE RUTHENIA",
@@ -748,7 +802,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "RED RUTHENIA",
@@ -759,7 +814,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "MAZOVIA & MALOPOLSKA",
@@ -770,7 +826,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "WESTERN UKRAINE",
@@ -783,7 +840,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "EASTERN UKRAINE",
@@ -795,7 +853,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "NOVGOROD",
@@ -807,7 +866,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "MOSCOW & RYAZAN",
@@ -825,7 +885,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CENTRAL RUSSIA",
@@ -839,7 +900,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "VOLOGDA",
@@ -851,7 +913,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "PERM",
@@ -863,7 +926,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "KAZAN",
@@ -874,7 +938,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SARATOV",
@@ -887,7 +952,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "muslim"
     },
     {
       "name": "ASTRAKHAN",
@@ -902,7 +968,8 @@
       ],
       "owners": [
         "Russia"
-      ]
+      ],
+      "religion": "muslim"
     },
     {
       "name": "HUNGARIAN PLAIN",
@@ -915,7 +982,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "TRANSYLVANIA",
@@ -927,7 +995,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "diverse"
     },
     {
       "name": "MOLDAVIA",
@@ -940,7 +1009,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "WALLACHIA & BULGARIA",
@@ -954,7 +1024,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SERBIA & ALBANIA",
@@ -968,7 +1039,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "MACEDONIA & THRACE",
@@ -979,7 +1051,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "GREECE",
@@ -990,7 +1063,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CRIMEA",
@@ -1007,7 +1081,8 @@
       ],
       "owners": [
         "Crimea"
-      ]
+      ],
+      "religion": "muslim"
     },
     {
       "name": "CIRCASSIA",
@@ -1020,7 +1095,8 @@
       "boards": [
         "e2-ee-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "CAUCASUS",
@@ -1033,7 +1109,8 @@
         "e2-ee-1444.md",
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "muslim"
     },
     {
       "name": "TRANSCAUCASIA",
@@ -1046,7 +1123,8 @@
         "e2-ee-1444.md",
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CYRENAICA",
@@ -1057,7 +1135,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "KURDISTAN",
@@ -1071,7 +1150,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "IRAQ",
@@ -1085,7 +1165,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "SYRIA",
@@ -1098,7 +1179,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "PALESTINE",
@@ -1111,7 +1193,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "EGYPT",
@@ -1125,7 +1208,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "CYPRUS",
@@ -1136,7 +1220,8 @@
       "boards": [
         "e4-middle-east-africa-1444.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "LOWER SAXONY",
@@ -1150,7 +1235,8 @@
       "boards": [
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "POMERANIA",
@@ -1164,7 +1250,8 @@
       "boards": [
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": null
     },
     {
       "name": "WIELKOPOLSKA",
@@ -1179,7 +1266,8 @@
       "boards": [
         "e1e-we-1444-north-east.md"
       ],
-      "owners": []
+      "owners": [],
+      "religion": "catholic"
     }
   ],
   "province": {
@@ -1682,5 +1770,33 @@
       "realm": null,
       "source": "boards/e1d-we-1444-central-italy-med.md"
     }
-  ]
+  ],
+  "faiths": {
+    "ANDALUCIA": "diverse",
+    "AQUITAINE": "catholic",
+    "ARAGON": "catholic",
+    "ASTRAKHAN": "muslim",
+    "BOHEMIA": "diverse",
+    "CASTILE": "catholic",
+    "CAUCASUS": "muslim",
+    "CIRCASSIA": "orthodox",
+    "CRIMEA": "muslim",
+    "ESTONIA & LIVONIA": "catholic",
+    "FINLAND": "catholic",
+    "KARELIA": "orthodox",
+    "LANGUEDOC": "catholic",
+    "LEON": "catholic",
+    "LITHUANIA": "catholic",
+    "NAVARRA": "catholic",
+    "NOVGOROD": "orthodox",
+    "POMORYE": "orthodox",
+    "PORTUGAL": "catholic",
+    "PRUSSIA": "catholic",
+    "SARATOV": "muslim",
+    "TRANSYLVANIA": "diverse",
+    "TRØNDELAG": "catholic",
+    "WHITE RUTHENIA": "orthodox",
+    "WIELKOPOLSKA": "catholic"
+  },
+  "faithsUncertain": []
 }

@@ -332,6 +332,38 @@ const EURulesData = {
     },
 
     /**
+     * Religion — rules/15-religion-and-faith.md, rules/04 Sequence of Play §4.3 G
+     * and rules/05-basic-actions.md («Convert Area», «Change State Religion»).
+     */
+    RELIGION: {
+        // §15: the faiths of the Main Board, as the boards print them.
+        FAITHS: ['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse'],
+        // §15.2: from Age II a Catholic Realm may become Protestant and back.
+        CONVERT_FROM_AGE: 2,
+        // §15.3 «Religious Dissent»: Unrest to 1 own Town in each such Area, and
+        // either 1 Influence less or Unrest to 1 Vassal there (§4.3 G).
+        DISSENT_UNREST: 1,
+        DISSENT_INFLUENCE: 1,
+        // 05-basic-actions «Convert Area»: 2 Administrative Power + 3 Ducats.
+        CONVERT_POWER: 2,
+        CONVERT_DUCATS: 3,
+        // §15 Protestant Ability: 1 Administrative Power off the Convert Area
+        // Action, and off the Development Action Card.
+        PROTESTANT_CONVERT_DISCOUNT: 1,
+        // 05-basic-actions «Change State Religion»: no Power, but the price below.
+        CHANGE_PRESTIGE: 2,
+        CHANGE_STABILITY: 1,
+        CHANGE_MARRIAGE: 1,
+        CHANGE_INFLUENCE: 5,
+        CHANGE_UNREST: 1,
+        // §15 Orthodox Ability: 1 Administrative Power off raising Stability from
+        // -1 to 0 or from 0 to +1.
+        ORTHODOX_STABILITY_DISCOUNT: 1,
+        // §15: the Papal States always remain Catholic (§15.2).
+        PAPAL_ALWAYS_CATHOLIC: 'papal-states',
+    },
+
+    /**
      * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
@@ -503,6 +535,7 @@ const EURulesData = {
         IDEAS: 'rules/08-ideas.md (Research, Prestige, display, Government Forms)',
         CLEANUP: 'rules/04-phases-03-05-and-scoring.md §4.5-4.6 (Cleanup, End of Age)',
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
+        RELIGION: 'rules/15-religion-and-faith.md, rules/04-sequence-page-08.md §4.3 G, rules/05-basic-actions.md «Convert Area»/«Change State Religion»',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',

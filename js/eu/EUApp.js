@@ -1286,6 +1286,13 @@ const EUApp = {
                     </table>
                 </section>
                 <section class="eu-mat-power">
+                    <h3>Вера</h3>
+                    <p class="eu-mat-small eu-mat-faith">${EUApp.ico(religionLabel(v.religion.religion).icon, 16)}
+                        ${esc(religionLabel(v.religion.religion).title)}
+                        ${v.religion.areas.length
+                            ? ' · разномыслие: ' + v.religion.areas.map(a => esc(a.area) + ' (' + esc(religionLabel(a.faith).title) + ')').join(', ')
+                            : ' · разномыслия в прочитанных областях нет'}
+                        ${v.religion.unprinted ? ' · областей без напечатанной веры: ' + v.religion.unprinted : ''}</p>
                     <h3>Монаршая власть</h3>
                     <ul>
                         ${['adm', 'dip', 'mil'].map(t => `<li>${EUApp.ico(t === 'adm' ? 'admin-power' : t === 'dip' ? 'dip-power' : 'mil-power', 18)}
@@ -1749,6 +1756,10 @@ function religionLabel(id) {
         protestant: ['protestant-counter-reformed-token', 'протестантизм'],
         orthodox: ['religion', 'православие'],
         muslim: ['religion', 'ислам'],
+        // §15 "Diverse Faiths": no faith dominates an Area — a token, not a faith
+        // a Realm can hold.
+        diverse: ['religion', 'разные веры'],
+        revolutionary: ['religion', 'революционная идеология'],
     };
     const hit = map[id] || ['religion', id || '—'];
     return { icon: hit[0], title: hit[1] };

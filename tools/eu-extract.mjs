@@ -868,6 +868,121 @@ function parseCapitals(rows, provinceOf) {
     return [...out.values()].sort((a, b) => a.province.localeCompare(b.province));
 }
 
+/**
+ * The faith of each Area, from the boards' printed watermarks (§15.3: "Religions
+ * apply to Areas, rather than Provinces"). The boards say it in their notes, once
+ * per group of Areas: "«Catholic» (Leon, Castile, Portugal, …)" and "Orthodox
+ * (доминирует: Karelia/Pomorye/Novgorod/…)". The names are the abbreviations of
+ * the map, so each one is resolved against the Areas the same tables gave; a name
+ * that resolves to nothing is dropped, not guessed into the nearest Area. The
+ * token a board prints on a row ("watermark «Diverse Faiths»") is read too.
+ * @param {Array<{file:string, line:string}>} rows
+ * @param {Array<{name:string}>} areas the Areas the boards printed
+ * @returns {Record<string,string>} Area (as the map prints it) -> faith id
+ */
+function parseFaiths(rows, areas) {
+    const FAITH = { catholic: 'catholic', orthodox: 'orthodox', muslim: 'muslim',
+        'diverse faiths': 'diverse' };
+    const known = new Map(areas.map(a => [a.name.toUpperCase(), a.name]));
+    /** Areas a board names beside a stamp but flags as a doubt: not a faith yet. */
+    const uncertainFaiths = [];
+    const out = new Map();
+    const resolve = name => {
+        const key = String(name).toUpperCase().replace(/[.’']/g, '').replace(/\s+/g, ' ').trim();
+        if (known.has(key)) return known.get(key);
+        // The board abbreviates ("Flan. & Wall."); the same word-by-word reading as
+        // EUNpr.resolveArea, kept here because the extractor runs before the game.
+        const words = key.replace(/\./g, '').split(' ').filter(w => w && w !== '&' && w !== 'AND');
+        const fits = [...known.values()].filter(full => {
+            const parts = full.toUpperCase().replace(/&/g, ' ').replace(/\./g, '')
+                .split(/\s+/).filter(w => w && w !== 'AND');
+            const used = parts.map(() => false);
+            for (const word of words) {
+                const at = parts.findIndex((p, i) => !used[i] && p.startsWith(word));
+                if (at < 0) return false;
+                used[at] = true;
+            }
+            return used.every(Boolean);
+        });
+        return fits.length === 1 ? fits[0] : null;
+    };
+    /** A name list of a board: "A; B; C", "A/B/C", "A, B" — never a sentence. */
+    const names = text => String(text).split(/[;,/]/).map(x => x.replace(/^\(+|\)+$/g, '').trim())
+        .filter(x => x && /^[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\- &]{1,28}$/.test(x)
+            && !/^(доминирует|the|and|или|см)$/i.test(x));
+    for (const { line } of rows) {
+        // The stamp and the Area it belongs to. Three shapes are printed:
+        //  - "| ANDALUCIA | Cordoba; … | Gibraltar | **watermark «Diverse Faiths»**":
+        //    the stamp stands in the note cell and the row's first cell is the Area;
+        //  - "| TRANSYLVANIA | Torda, Hunyad | **watermark «Diverse Faiths»**": the
+        //    Area is again the first cell, the stamp just sits in the second cell;
+        //  - "**watermark «Diverse Faiths»** у восточной кромки Bohemia": the Area
+        //    is named after the stamp, in words, and is read from there.
+        // A stamp the reader flagged ("флаг", "vs", "?") marks a doubt, and a doubt
+        // is not a faith.
+        for (const mark of line.matchAll(/watermark\s*«([^»]+)»/gi)) {
+            const faith = FAITH[mark[1].trim().toLowerCase()];
+            if (!faith) continue;
+            const note = line.slice(mark.index, mark.index + 160);
+            const row = /^\|([^|]*)\|/.exec(line);
+            if (row) {
+                // In a table the row's first cell is the Area, and the stamp is
+                // printed on that row. The row's own doubts are about other things
+                // (a cartouche, a coat of arms) and do not contradict the stamp —
+                // but a doubt printed after it does: E1e stamps «Diverse Faiths»
+                // over BOHEMIA and then calls it "расхождение … флаг E7".
+                const first = row[1].replace(/\s*\([^)]*\)\s*$/g, '').replace(/\[([A-Za-z]+)\]/g, '$1');
+                // "Bosnia/Hum (кромка)" names two places at the map's edge: a doubt.
+                const area = first.includes('/') ? null : resolve(first);
+                if (!area) continue;
+                const cells = line.split('|');
+                const cell = cells.find(c => c.includes(mark[0])) || '';
+                // "флаг: столица ›Castile" is the doubt of another matter on the
+                // same row; a doubt of the stamp is the nearest flag, close by.
+                const tail = cell.slice(cell.indexOf(mark[0]) + mark[0].length, cell.indexOf(mark[0]) + 90);
+                const doubt = /флаг|\bvs\b|\?/i.test(tail);
+                if (doubt) uncertainFaiths.push({ area, faith, line: line.trim().slice(0, 120) });
+                else if (!out.has(area)) out.set(area, faith);
+                continue;
+            }
+            // In prose the Area is guessed from the words around the stamp, so a
+            // doubt printed there ("board «…» vs player aid «C 5+v» — флаг") keeps
+            // the Area out: the guess is not a reading.
+            // In prose the stamp is followed by the place it is printed over:
+            // "у восточной кромки Bohemia", "над WIELKOPOLSKA", "внутри BOHEMIA-ре".
+            // The parenthesised asides are skipped, and the first name after the
+            // stamp is taken as the Area; the words after it are read for a doubt,
+            // which keeps the reading in `uncertain` instead of the faith table.
+            const flat = note.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ');
+            const after = /"[^"]*"|«[^»]*»([^«»]{0,60}?)\b([A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\-]{2,24})\b/.exec(flat);
+            const area = (after && resolve(after[2])) || null;
+            // E1e prints "watermark «Diverse Faiths» … внутри BOHEMIA-регионы;
+            // расхождение: player aid даёт Bohemia «C 5+v» … флаг E7": the board
+            // and the player aid disagree, and the reader did not settle it. That
+            // is a doubt, and a doubt goes to `faithsUncertain`, not to a faith.
+            const doubt = /флаг|\bvs\b|\?/i.test(note.slice(0, 110));
+            if (area) {
+                if (doubt) uncertainFaiths.push({ area, faith, line: line.trim().slice(0, 120) });
+                else if (!out.has(area)) out.set(area, faith);
+            }
+        }
+        // A group of Areas: "«Catholic» (Leon, Castile, …)", "Orthodox (доминирует: …)".
+        const group = /(?:«([^»]+)»|\b(Catholic|Orthodox|Muslim|Protestant|Diverse Faiths)\b)\s*\(([^)]{3,400})\)/gi;
+        for (const mark of line.matchAll(group)) {
+            const faith = FAITH[String(mark[1] || mark[2]).trim().toLowerCase()];
+            if (!faith) continue;
+            for (const name of names(mark[3].replace(/^[^:]*:\s*/, ''))) {
+                const area = resolve(name.replace(/\s*\?$/, ''));
+                if (area && !out.has(area)) out.set(area, faith);
+            }
+        }
+    }
+    // A doubt of one board does not outlive a plain reading of another: the group
+    // line of E2 says "Diverse Faiths (Transylvania)" without any question mark.
+    return { faiths: Object.fromEntries([...out].sort((a, b) => a[0].localeCompare(b[0]))),
+        uncertain: uncertainFaiths.filter(u => !out.has(u.area)) };
+}
+
 function parseAreas() {
     const dir = 'boards';
     // Every board that prints "| Area | Provinces |": Western Europe (e1a-e1f),
@@ -1000,7 +1115,16 @@ function parseAreas() {
         for (const line of read(dir + '/' + name).split('\n')) rows.push({ file: dir + '/' + name, line });
     }
     const capitals = parseCapitals(rows, provinceOf);
-    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts, capitals };
+    // The faiths are read after the Areas, because a printed name is resolved
+    // against them: a name that matches no Area is a note of the board, not faith.
+    const { faiths, uncertain: faithsUnsure } = parseFaiths(rows, [...areas.values()]);
+    // Kept on the Area itself as well, because the game reads an Area's faith from
+    // the Area (EUNpr.area), not from a side table. A board is still the source.
+    for (const area of areas.values()) {
+        area.religion = faiths[area.name] || null;
+    }
+    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts, capitals,
+        faiths, faithsUncertain: faithsUnsure };
 }
 
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
@@ -1349,6 +1473,7 @@ export function build() {
         areaProvinces: Object.keys(areaBook.province).length,
         areaConflicts: areaBook.conflicts.length,
         capitals: areaBook.capitals.length,
+        faiths: Object.keys(areaBook.faiths).length,
         tradeCards: tradeCards.length,
         tradeGoods: [...new Set(tradeCards.map(c => c.good))].length,
         tradeNodes: [...new Set(tradeCards.flatMap(c => c.nodes.map(n => n.id)))]
@@ -1377,7 +1502,8 @@ export function build() {
             source: 'boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)',
             areas: areaBook.areas, province: areaBook.province,
             uncertain: areaBook.uncertain, conflicts: areaBook.conflicts,
-            capitals: areaBook.capitals },
+            capitals: areaBook.capitals, faiths: areaBook.faiths,
+            faithsUncertain: areaBook.faithsUncertain },
         'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
             cards: parseEvents() },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',

@@ -243,6 +243,25 @@ const uncertain = areasBook.uncertain || {};
 for (const [area, of] of Object.entries(provinceOf)) {
     if (!areaNames.has(of)) fail(`провинция ${area} отнесена к области «${of}», которой нет в списке`);
 }
+// §15 Religion: a faith is written on an Area only when a board printed it, and
+// only a faith the rules name. An Area the boards never mention stays null, and
+// the game says so; a faith invented by a reader would be a rule of its own.
+const FAITHS = new Set(['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse']);
+const printedFaiths = areasBook.faiths || {};
+for (const [area, faith] of Object.entries(printedFaiths)) {
+    if (!areaNames.has(area)) fail(`вера записана области «${area}», которой нет в списке`);
+    if (!FAITHS.has(faith)) fail(`область ${area} записана в веру «${faith}», которой нет в правилах §15`);
+}
+let unprinted = 0;
+for (const area of areasBook.areas || []) {
+    const faith = printedFaiths[area.name] || null;
+    if ((area.religion || null) !== faith) fail(`область ${area.name}: религия в списке и в таблице вер разошлись`);
+    if (!faith) unprinted += 1;
+}
+if (unprinted) {
+    warn(`областей без напечатанной веры: ${unprinted} из ${(areasBook.areas || []).length} — ` +
+        'на досках вера названа только там, где её подписали');
+}
 for (const c of areasBook.conflicts || []) {
     if (provinceOf[c.province] !== c.a && provinceOf[c.province] !== c.b) {
         fail(`расхождение по ${c.province} записано, но провинция не в ${c.a} и не в ${c.b}`);
