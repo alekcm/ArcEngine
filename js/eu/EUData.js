@@ -28,6 +28,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:38",
           "overlordId1444": null
         },
@@ -51,6 +52,7 @@ const EU_DATA = {
             "y1618": "M 2"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:35",
           "overlordId1444": null
         },
@@ -74,6 +76,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:63",
           "overlordId1444": null
         },
@@ -97,6 +100,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
           "overlordId1444": null
         },
@@ -120,6 +124,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:19",
           "overlordId1444": "byzantium"
         },
@@ -143,6 +148,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:46",
           "overlordId1444": null
         },
@@ -281,6 +287,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 001-1 Austria 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:88",
           "overlordId1444": null
         },
@@ -304,6 +311,7 @@ const EU_DATA = {
             "y1618": "C 3"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:47",
           "overlordId1444": null
         },
@@ -327,6 +335,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:41",
           "overlordId1444": "muscovy"
         },
@@ -350,6 +359,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:64",
           "overlordId1444": "qara-qoyunlu"
         },
@@ -373,6 +383,7 @@ const EU_DATA = {
             "y1618": "C 6"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:50",
           "overlordId1444": null
         },
@@ -396,6 +407,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:108",
           "overlordId1444": null
         },
@@ -419,6 +431,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:55",
           "overlordId1444": "burgundy"
         },
@@ -519,6 +532,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 013-1 Brandenburg 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:51",
           "overlordId1444": null
         },
@@ -543,6 +557,7 @@ const EU_DATA = {
             "y1618": "P 7"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
           "overlordId1444": null
         },
@@ -566,6 +581,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:59",
           "overlordId1444": null
         },
@@ -589,6 +605,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:14",
           "overlordId1444": null
         },
@@ -612,6 +629,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:60",
           "overlordId1444": null
         },
@@ -635,6 +653,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:53",
           "overlordId1444": null
         },
@@ -744,6 +763,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-016-017.md › 016-1 Byzantium 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:22",
           "overlordId1444": null
         },
@@ -767,6 +787,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:65",
           "overlordId1444": null
         },
@@ -891,6 +912,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 002-1 Castile 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:15",
           "overlordId1444": null
         },
@@ -914,6 +936,7 @@ const EU_DATA = {
             "y1618": "O 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:57",
           "overlordId1444": null
         },
@@ -937,6 +960,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:77",
           "overlordId1444": null
         },
@@ -960,6 +984,7 @@ const EU_DATA = {
             "y1618": "C 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:78",
           "overlordId1444": null
         },
@@ -983,6 +1008,7 @@ const EU_DATA = {
             "y1618": "M 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:14",
           "overlordId1444": null
         },
@@ -1006,6 +1032,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:109",
           "overlordId1444": "hungary"
         },
@@ -1029,6 +1056,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:59",
           "overlordId1444": null
         },
@@ -1158,6 +1186,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 008-1 Denmark 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:25",
           "overlordId1444": null
         },
@@ -1181,6 +1210,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:18",
           "overlordId1444": null
         },
@@ -1204,6 +1234,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:38",
           "overlordId1444": null
         },
@@ -1352,6 +1383,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 003-1 England 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:17",
           "overlordId1444": null
         },
@@ -1375,6 +1407,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:89",
           "overlordId1444": null
         },
@@ -1398,6 +1431,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:56",
           "overlordId1444": "burgundy"
         },
@@ -1421,6 +1455,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:90",
           "overlordId1444": null
         },
@@ -1561,6 +1596,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 004-1 France 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:24",
           "overlordId1444": null
         },
@@ -1584,6 +1620,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:79",
           "overlordId1444": null
         },
@@ -1607,6 +1644,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:63",
           "overlordId1444": null
         },
@@ -1630,6 +1668,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:55",
           "overlordId1444": null
         },
@@ -1653,6 +1692,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:64",
           "overlordId1444": null
         },
@@ -1677,6 +1717,7 @@ const EU_DATA = {
             "y1618": "CR 3"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:94",
           "overlordId1444": null
         },
@@ -1700,6 +1741,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:67",
           "overlordId1444": null
         },
@@ -1723,6 +1765,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:11",
           "overlordId1444": null
         },
@@ -1746,6 +1789,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:37",
           "overlordId1444": null
         },
@@ -1769,6 +1813,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:61",
           "overlordId1444": null
         },
@@ -1792,6 +1837,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:65",
           "overlordId1444": "burgundy"
         },
@@ -1815,6 +1861,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:58",
           "overlordId1444": "denmark"
         },
@@ -1839,6 +1886,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:107",
           "overlordId1444": null
         },
@@ -1862,6 +1910,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:58",
           "overlordId1444": null
         },
@@ -1885,6 +1934,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:61",
           "overlordId1444": null
         },
@@ -1908,6 +1958,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:20",
           "overlordId1444": null
         },
@@ -1932,6 +1983,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:98",
           "overlordId1444": null
         },
@@ -1955,6 +2007,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:16",
           "overlordId1444": null
         },
@@ -1978,6 +2031,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:19",
           "overlordId1444": null
         },
@@ -2001,6 +2055,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:57",
           "overlordId1444": null
         },
@@ -2024,6 +2079,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:21",
           "overlordId1444": null
         },
@@ -2047,6 +2103,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:17",
           "overlordId1444": null
         },
@@ -2070,6 +2127,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:72",
           "overlordId1444": null
         },
@@ -2093,6 +2151,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:67",
           "overlordId1444": null
         },
@@ -2116,6 +2175,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:62",
           "overlordId1444": null
         },
@@ -2139,6 +2199,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:73",
           "overlordId1444": null
         },
@@ -2277,6 +2338,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 015-1 Mamluks 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:60",
           "overlordId1444": null
         },
@@ -2300,6 +2362,7 @@ const EU_DATA = {
             "y1618": "CR 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:95",
           "overlordId1444": null
         },
@@ -2323,6 +2386,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:24",
           "overlordId1444": "poland"
         },
@@ -2346,6 +2410,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:68",
           "overlordId1444": null
         },
@@ -2369,6 +2434,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:96",
           "overlordId1444": null
         },
@@ -2392,6 +2458,7 @@ const EU_DATA = {
             "y1618": "O 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:27",
           "overlordId1444": "poland"
         },
@@ -2415,6 +2482,7 @@ const EU_DATA = {
             "y1618": "M 5"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
           "overlordId1444": null
         },
@@ -2438,6 +2506,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:80",
           "overlordId1444": null
         },
@@ -2575,6 +2644,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 005-1 Muscovy 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:28",
           "overlordId1444": null
         },
@@ -2598,6 +2668,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:99",
           "overlordId1444": "aragon"
         },
@@ -2621,6 +2692,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:13",
           "overlordId1444": null
         },
@@ -2644,6 +2716,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:11",
           "overlordId1444": "venice"
         },
@@ -2748,6 +2821,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 011-1 Netherlands 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:66",
           "overlordId1444": null
         },
@@ -2772,6 +2846,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:54",
           "overlordId1444": null
         },
@@ -2795,6 +2870,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:27",
           "overlordId1444": null
         },
@@ -2818,6 +2894,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:33",
           "overlordId1444": null
         },
@@ -2841,6 +2918,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:75",
           "overlordId1444": null
         },
@@ -2864,6 +2942,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:29",
           "overlordId1444": null
         },
@@ -3007,6 +3086,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 006-1 Ottomans 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:113",
           "overlordId1444": null
         },
@@ -3123,6 +3203,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 012-1 Papal States 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:91",
           "overlordId1444": null
         },
@@ -3146,6 +3227,7 @@ const EU_DATA = {
             "y1618": "CR 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:97",
           "overlordId1444": null
         },
@@ -3169,6 +3251,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:35",
           "overlordId1444": "muscovy"
         },
@@ -3299,6 +3382,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 007-1 Poland 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:111",
           "overlordId1444": null
         },
@@ -3323,6 +3407,7 @@ const EU_DATA = {
             "y1618": "C 22+v"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:112",
           "overlordId1444": null
         },
@@ -3346,6 +3431,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:69",
           "overlordId1444": null
         },
@@ -3446,6 +3532,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 010-1 Portugal 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:22",
           "overlordId1444": null
         },
@@ -3469,6 +3556,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:21",
           "overlordId1444": null
         },
@@ -3492,6 +3580,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:34",
           "overlordId1444": "muscovy"
         },
@@ -3515,6 +3604,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:68",
           "overlordId1444": null
         },
@@ -3538,6 +3628,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:110",
           "overlordId1444": null
         },
@@ -3561,6 +3652,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:62",
           "overlordId1444": null
         },
@@ -3584,6 +3676,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:18",
           "overlordId1444": null
         },
@@ -3607,6 +3700,7 @@ const EU_DATA = {
             "y1618": "O 29+v"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
           "overlordId1444": null
         },
@@ -3630,6 +3724,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:31",
           "overlordId1444": null
         },
@@ -3653,6 +3748,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:48",
           "overlordId1444": null
         },
@@ -3676,6 +3772,7 @@ const EU_DATA = {
             "y1618": "CR 3"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:54",
           "overlordId1444": null
         },
@@ -3699,6 +3796,7 @@ const EU_DATA = {
             "y1618": "P 3"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:76",
           "overlordId1444": null
         },
@@ -3722,6 +3820,7 @@ const EU_DATA = {
             "y1618": "P 4"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:23",
           "overlordId1444": null
         },
@@ -3745,6 +3844,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:39",
           "overlordId1444": null
         },
@@ -3768,6 +3868,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:56",
           "overlordId1444": null
         },
@@ -3791,6 +3892,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:92",
           "overlordId1444": null
         },
@@ -3814,6 +3916,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:82",
           "overlordId1444": "bohemia"
         },
@@ -3837,6 +3940,7 @@ const EU_DATA = {
             "y1618": "CR 52"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:16",
           "overlordId1444": null
         },
@@ -3860,6 +3964,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:70",
           "overlordId1444": null
         },
@@ -3973,6 +4078,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 009-1 Sweden 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:26",
           "overlordId1444": null
         },
@@ -3996,6 +4102,7 @@ const EU_DATA = {
             "y1618": "P 3"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:100",
           "overlordId1444": null
         },
@@ -4020,6 +4127,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:114",
           "overlordId1444": null
         },
@@ -4043,6 +4151,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:74",
           "overlordId1444": null
         },
@@ -4066,6 +4175,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:36",
           "overlordId1444": null
         },
@@ -4089,6 +4199,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:40",
           "overlordId1444": null
         },
@@ -4112,6 +4223,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:66",
           "overlordId1444": null
         },
@@ -4135,6 +4247,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:81",
           "overlordId1444": null
         },
@@ -4158,6 +4271,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:39",
           "overlordId1444": null
         },
@@ -4181,6 +4295,7 @@ const EU_DATA = {
             "y1618": "M 4"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:40",
           "overlordId1444": null
         },
@@ -4204,6 +4319,7 @@ const EU_DATA = {
             "y1618": "CR 4"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:93",
           "overlordId1444": null
         },
@@ -4227,6 +4343,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:32",
           "overlordId1444": null
         },
@@ -4250,6 +4367,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:20",
           "overlordId1444": null
         },
@@ -4338,6 +4456,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-016-017.md › 017-1 Ulm 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:49",
           "overlordId1444": null
         },
@@ -4468,6 +4587,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 014-1 Venice 1444"
           },
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:101",
           "overlordId1444": null
         },
@@ -4491,6 +4611,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:42",
           "overlordId1444": null
         },
@@ -4514,6 +4635,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:71",
           "overlordId1444": null
         },
@@ -4537,6 +4659,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:13",
           "overlordId1444": "muscovy"
         },
@@ -4560,6 +4683,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:15",
           "overlordId1444": null
         }

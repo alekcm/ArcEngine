@@ -1837,23 +1837,36 @@ export function build() {
             source: card.source, setup: card });
     }
 
-    const realms = [...byId.values()].map(r => ({
-        id: r.id,
-        name: r.name,
-        boards: r.boards,
-        section: r.section,
-        capitalArea: r.capitalArea,
-        religion1444: r.y1444 ? r.y1444.religion : null,
-        tax1444: r.y1444 ? r.y1444.tax : null,
-        hasVassalToken: r.y1444 ? !!r.y1444.vassal : null,
-        overlord1444: r.y1444 ? r.y1444.overlord : null,
-        marker1444: r.marker || '',
-        religion1618: r.y1618 ? r.y1618.religion : null,
-        tax1618: r.y1618 ? r.y1618.tax : null,
-        printed: { y1444: r.y1444 ? r.y1444.printed : null, y1618: r.y1618 ? r.y1618.printed : null },
-        setup: r.setup || null,
-        source: r.source,
-    })).sort((a, b) => a.id.localeCompare(b.id));
+    const realms = [...byId.values()].map(r => {
+        const tax1444 = r.y1444 ? r.y1444.tax : null;
+        const setup = r.setup || null;
+        // DEBT-BOT-4: a Realm with no 1444 tax AND no 1444 setup card never sat at
+        // the 1444 table at all — it is a `*` Realm the aid itself foots as "only
+        // present on the 1618 map" (e.g. Spain, Russia, Polish-Lithuania). The
+        // Netherlands is the one name that looks the same (tax1444 === null) but
+        // is NOT one of them: it has a 1444 setup card of its own (the Dutch
+        // Revolt mechanic seats it mid-game, not at setup) — `setup` is what
+        // tells the two apart, `tax1444` alone cannot.
+        const set = (tax1444 === null && !setup) ? '1618' : 'both';
+        return {
+            id: r.id,
+            name: r.name,
+            boards: r.boards,
+            section: r.section,
+            capitalArea: r.capitalArea,
+            religion1444: r.y1444 ? r.y1444.religion : null,
+            tax1444,
+            hasVassalToken: r.y1444 ? !!r.y1444.vassal : null,
+            overlord1444: r.y1444 ? r.y1444.overlord : null,
+            marker1444: r.marker || '',
+            religion1618: r.y1618 ? r.y1618.religion : null,
+            tax1618: r.y1618 ? r.y1618.tax : null,
+            printed: { y1444: r.y1444 ? r.y1444.printed : null, y1618: r.y1618 ? r.y1618.printed : null },
+            setup,
+            set,
+            source: r.source,
+        };
+    }).sort((a, b) => a.id.localeCompare(b.id));
 
     // `→ Burgundy` in the aid is a printed name: link it to an id when one exists.
     for (const r of realms) {

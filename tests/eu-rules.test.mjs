@@ -72,6 +72,35 @@ test('команды: неизвестная, чужая роль и плохо�
     assert.equal(JSON.stringify(state), frozen, 'отказы не меняют состояние ни на байт');
 });
 
+test('DEBT-BOT-4: ровно 15 держав помечены set=1618, Netherlands — нет; pickRealm их не берёт', () => {
+    const page = loadScripts(LAYER);
+    const L = { State: page.get('EUState'), Rules: page.get('EURules'), View: page.get('EUView') };
+    const EU_DATA = page.get('EU_DATA');
+    const only1618 = [...EU_DATA.realms.realms].filter(r => r.set === '1618').map(r => String(r.id)).sort();
+    assert.deepEqual(only1618, ['algiers', 'brandenburg-prussia', 'gazikumukh', 'kurland', 'nogai',
+        'parma', 'polish-lithuania', 'russia', 'spain', 'stettin', 'transylvania', 'tripoli',
+        'tuscany', 'wolgast', 'zaporozhie']);
+    assert.equal(EU_DATA.realms.realms.find(r => r.id === 'netherlands').set, 'both',
+        'Netherlands имеет 1444-карту (Dutch Revolt), хоть tax1444 и пуст — не 1618-только');
+    const state = L.State.create({ seed: 1 });
+    state.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
+    for (const realm of only1618) {
+        assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm }, { seat: 0 }).ok, false,
+            realm + ': 1618-только держава не выбирается в 1444-партии');
+    }
+    // The guard is a named rule (`r.set !== '1618'`), not a coincidence of
+    // `r.setup` being empty: a Realm that somehow got BOTH a setup card and the
+    // 1618 flag must still be refused.
+    const franceEntry = EU_DATA.realms.realms.find(r => r.id === 'france');
+    const savedSet = franceEntry.set;
+    franceEntry.set = '1618';
+    assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, false,
+        'set=1618 отказывает, даже когда setup-карта есть');
+    franceEntry.set = savedSet;
+    assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, true,
+        'france снова берётся после возврата set=both');
+});
+
 test('команды: seq растёт только при изменении, журнал пишется один раз', () => {
     const L = layer();
     const state = started(L);

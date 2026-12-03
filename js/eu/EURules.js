@@ -319,8 +319,16 @@ EURules.add('pickRealm', {
         if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
+        // DEBT-BOT-4: every scenario this engine can start is the 1444 one (no
+        // 1618 setup card has been transcribed, so `set: '1618'` Realms — Spain,
+        // Russia, Polish-Lithuania… — have no starting Provinces to deal them).
+        // `r.setup` alone used to be the only filter; it happened to exclude the
+        // same 15 names today only because none of them has a setup card yet.
+        // The `r.set !== '1618'` check makes that exclusion a named rule instead
+        // of a coincidence, so a future setup-card addition for the 1618 map
+        // cannot silently leak a 1618-only Realm into a 1444 lobby.
         const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
-            .some(r => r.id === cmd.realm && r.setup);
+            .some(r => r.id === cmd.realm && r.setup && r.set !== '1618');
         if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         if (state.seats.some(s => s.seat !== ctx.seat && s.realm === cmd.realm)) {
             return { ok: false, reason: 'держава уже занята' };
