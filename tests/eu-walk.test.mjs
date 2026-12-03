@@ -1,0 +1,345 @@
+// eu-walk: four Rounds played with every command, and the panel drawn after each.
+//
+// This is the cheap check of PLAN §12.4 that was missing. It does not check the
+// rules — they have their own tests — it checks that no command leaves the view
+// or the panels broken, and that every command really is reachable at a table.
+// Steps follow the printed order (Events, Passes, Income, Cleanup, cards in
+// their phases), not the order the commands were declared in.
+//
+// It also catches the other half: `EUView.ACTIONS` (the menu the client shows)
+// and `EURules.INTENTS` (what the engine accepts) drifting apart. The walk
+// compares the two lists before it plays, so a command forgotten in the menu, or
+// a menu line with no command behind it, fails here.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { page } from './eu-page.mjs';
+import { ROOT } from './browser-scripts.mjs';
+
+const ROUNDS = 4;
+
+/**
+ * The Area graph a served game gets: the server puts `data/adjacency.json` into
+ * the state of every room. Read from the same file, so a walk without neighbours
+ * (and therefore without Move, Fight or Retreat) cannot happen unnoticed.
+ */
+const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json'), 'utf8'));
+
+/**
+ * What a Realm wants to try in the first Round, in an order that works: the
+ * commands that take a Turn come one per Turn, the rest between them. A wish
+ * that cannot be expressed right now (no Army, no neighbour, no face of this
+ * Age) is dropped rather than waited on.
+ */
+const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'royalMarriage',
+    'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone', 'playCard'];
+
+test('обход: меню команд и движок согласны друг с другом', () => {
+    const P = page();
+    const rules = P.env.get('EURules');
+    const menu = new Set(P.View.ACTIONS.host.concat(P.View.ACTIONS.player));
+    const hostOnly = new Set(['undo']);            // the one command a guest never gets
+    for (const name of Object.keys(rules.INTENTS)) {
+        if (hostOnly.has(name)) {
+            assert.ok(P.View.ACTIONS.host.includes(name), `команда ${name} пропала из меню хозяина`);
+            assert.ok(!P.View.ACTIONS.player.includes(name), `команда ${name} не должна быть у игрока`);
+            continue;
+        }
+        assert.ok(menu.has(name), `команда ${name} не показана никому`);
+    }
+    for (const name of menu) assert.ok(rules.has(name), `в меню есть ${name}, а движок её не знает`);
+    assert.equal(P.View.ACTIONS.spectator.length, 0, 'наблюдателю не предлагают команд');
+});
+
+test('обход: четыре раунда всеми командами, каждый шаг — с панелью', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const Data = P.env.get('EURulesData');
+    const state = P.State.create({ seed: 2024 });
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    const used = new Set();
+    const refused = [];
+
+    /**
+     * Draw every tab every seat sees: none may throw, none may come up empty. An
+     * empty screen is a screen that lost its data — that is what a walk is for.
+     */
+    const panels = (after) => {
+        for (const seat of [0, 1, 2]) {
+            P.App.view = P.View.build(state, seat);
+            P.App.init();
+            for (const [tab] of P.App.TABS) {
+                if (tab === 'icons') continue;         // the legend has its own test
+                P.made.length = 0;
+                P.App.show(tab);
+                const drawn = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+                assert.ok(drawn.trim().length > 0, `вкладка «${tab}» пуста (место ${seat}, ${after})`);
+                used.add(tab);
+            }
+        }
+    };
+
+    /** Send one command and draw the panel after it; a refusal is not fatal. */
+    const act = (seat, cmd, { must = true } = {}) => {
+        // The payload is checked by the engine's own schema before it is sent: a
+        // walk that hands a command a field it does not take is a bug in the walk.
+        const bad = R.validate(cmd.t, cmd);
+        assert.equal(bad, null, `payload of ${cmd.t}: ${bad}`);
+        const r = R.apply(state, cmd, { seat });
+        if (!r.ok) {
+            refused.push(`${cmd.t} (место ${seat}): ${r.reason}`);
+            assert.equal(must, false, `${cmd.t} места ${seat}: ${r.reason}`);
+            return null;
+        }
+        used.add(cmd.t);
+        panels(cmd.t);
+        return r;
+    };
+
+    // --- the lobby, through the same door as everything else ----------------
+    for (let i = 0; i < 3; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    act(0, { t: 'setName', name: 'Хозяин' });
+    act(1, { t: 'setName', name: 'Первый сосед' });
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+        act(seat, { t: 'pickRealm', realm });
+        act(seat, { t: 'setReady', ready: true });
+    }
+    act(0, { t: 'start' });
+    const seats = [0, 1, 2];
+
+    /** The command a Realm wants to try next, with the payload it needs right now. */
+    const want = (seat, what) => {
+        const mat = state.mats[seat];
+        const army = (mat.armies || [])[0] || null;
+        const others = seats.filter(s => s !== seat);
+        switch (what) {
+            case 'recruit': {
+                if (!army) return null;
+                const line = army.units[0];
+                return { t: 'recruit', lines: [{ where: army.where, type: line.type, count: 1 }] };
+            }
+            case 'refreshManpower': return { t: 'refreshManpower', count: 1 };
+            case 'disband': {
+                if (!army) return null;
+                const line = army.units[0];
+                return { t: 'disband', where: army.where, type: line.type, count: 1, mercenary: !!line.mercenary };
+            }
+            case 'royalMarriage': return { t: 'royalMarriage', realm: state.mats[others[0]].id };
+            case 'influence': {
+                const area = (mat.influence[0] || {}).area || (mat.towns[0] || {}).name;
+                return area ? { t: 'influence', area } : null;
+            }
+            // The two seats of the war are 0 and 1; seat 2 keeps the peace and is
+            // the third party an Alliance is forged with (a war forbids it).
+            case 'alliance': {
+                if (seat !== 2) return null;
+                const partner = Object.values(state.mats).find(m => m && m.id !== mat.id);
+                return partner ? { t: 'alliance', realm: partner.id } : null;
+            }
+            case 'declareWar': return seat === 0 ? { t: 'declareWar', realm: state.mats[1].id } : null;
+            case 'surrender': return seat === 1 ? { t: 'surrender', realm: state.mats[0].id } : null;
+            case 'peace': return seat === 0 ? { t: 'peace', realm: state.mats[1].id, white: true } : null;
+            case 'fight': {
+                const battle = (state.battles || []).find(b => b.open);
+                return battle ? { t: 'fight', where: battle.where } : null;
+            }
+            case 'retreat': {
+                const battle = (state.battles || []).find(b => b.open);
+                return battle ? { t: 'retreat', where: battle.where } : null;
+            }
+            case 'move': {
+                if (!army) return null;
+                const to = (state.adjacency[army.where] || [])[0];
+                return to ? { t: 'move', from: army.where, to } : null;
+            }
+            case 'research': {
+                // A face of the current Age, on the display, not yet mine, payable.
+                const book = R.displayOf(state);
+                for (const deck of ['adm', 'dip', 'mil']) {
+                    for (const id of book.display[deck] || []) {
+                        const face = (P.env.get('EU_DATA').ideas.ideas || []).find(i => i.id === id);
+                        if (!face || (face.age && face.age > state.turn.age)) continue;
+                        if ((book.researched[id] || []).includes(seat)) continue;
+                        if (mat.monarch[deck] < face.cost) continue;
+                        return { t: 'research', idea: id };
+                    }
+                }
+                return null;
+            }
+            case 'scoreMission': {
+                const mission = (mat.missions || [])[0];
+                return mission ? { t: 'scoreMission', id: mission.id } : null;
+            }
+            case 'scoreMilestone': {
+                const mark = (state.milestones || []).find(m => !m.scored.includes(seat));
+                return mark ? { t: 'scoreMilestone', id: mark.id } : null;
+            }
+            case 'playCard': {
+                const card = (state.hands[seat] || []).find(c => c.paid);
+                return card ? { t: 'playCard', instance: card.instance } : null;
+            }
+            default: return null;
+        }
+    };
+
+    for (let round = 1; round <= ROUNDS; round++) {
+        // Phase 1 (cards): draw, then decide each card. Round 1 keeps two of the
+        // three, so the hand really does grow past its limit and Phase 5 has
+        // something to cut.
+        for (const seat of seats) {
+            state.mats[seat].ducats = Math.max(state.mats[seat].ducats, 20);
+            act(seat, { t: 'drawCards' });
+            const fresh = (state.hands[seat] || []).filter(c => !c.paid);
+            fresh.forEach((card, i) => act(seat, { t: 'keepCard', instance: card.instance, keep: i < 2 }));
+        }
+        // Phase 1 -> Phase 2.
+        act(0, { t: 'nextPhase' });
+        assert.equal(state.turn.phase, 'action', 'раунд открылся фазой действий');
+
+        // --- Round 1 is scripted: a War, a Battle, a Surrender, a Peace ------
+        // A walk needs a Battle to exist, and a Battle needs two Armies in one
+        // Area, which needs a War first. So Round 1 follows an order that really
+        // produces one; every other wish of the seats fills the turns between.
+        const objectives = round === 1 ? [
+            // A War needs no Battle, but a Battle needs two Armies in one Area
+            // and enough Units on both sides to survive the first roll: the walk
+            // recruits into its staging Areas before it marches.
+            { forSeat: () => 0, done: () => state.wars.length > 0,
+                cmd: () => ({ t: 'declareWar', realm: state.mats[1].id }) },
+            { forSeat: () => 0, done: () => unitsAt(0, 'CASTILE') >= 4,
+                cmd: () => ({ t: 'recruit', lines: [{ where: 'CASTILE', type: 'infantry', count: 2 }] }),
+                // The Reserve may refuse the second batch: the march goes anyway.
+                possible: () => unitsAt(0, 'CASTILE') >= 2 },
+            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'AQUITAINE'),
+                cmd: () => march(0, 'CASTILE', 'AQUITAINE') },
+            // France already stands in AQUITAINE from setup: reinforce that Area
+            // (not the staging one) so the first roll cannot wipe the defender out
+            // and Retreat has a Battle to be taken from.
+            { forSeat: () => 1, done: () => unitsAt(1, 'AQUITAINE') >= 3,
+                cmd: () => ({ t: 'recruit', lines: [{ where: 'AQUITAINE', type: 'infantry', count: 2 }] }),
+                possible: () => unitsAt(1, 'AQUITAINE') >= 1 },
+            // One roll of the dice with no extra Battle Dice: with four Units a
+            // side the Battle is still open afterwards, which is what Retreat and
+            // the Surrender below need. (The war test rolls the big dice.)
+            { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.attacker : null; },
+                done: () => (state.battles || []).some(b => b.round >= 2),
+                possible: () => (state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'fight', dice: 0 }) },
+            { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.defender : null; },
+                done: () => (state.battles || []).some(b => (b.retreated || []).length > 0),
+                possible: () => (state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'retreat', where: (state.battles.find(b => b.open) || {}).where }) },
+            { forSeat: () => 1, done: () => state.wars.some(w => w.surrendered),
+                cmd: () => ({ t: 'surrender', realm: state.mats[0].id }) },
+            { forSeat: () => 0, done: () => state.wars.length === 0,
+                cmd: () => ({ t: 'peace', realm: state.mats[1].id, white: true }) },
+        ] : [];
+        /** Land Units of a seat in one Area, read from the mat the rules keep. */
+        function unitsAt(seat, where) {
+            const army = (state.mats[seat].armies || []).find(a => a.where === where);
+            return army ? army.units.reduce((n, u) => n + u.count, 0) : 0;
+        }
+        /** March everything from one Area to the next: the whole Army. */
+        function march(seat, from, to) {
+            const army = state.mats[seat].armies.find(a => a.where === from) || state.mats[seat].armies[0];
+            return { t: 'move', from: army.where, to, type: army.units[0].type, count: army.units[0].count };
+        }
+        let step = 0;
+        // A wish that is not due yet waits; one that cannot ever be expressed
+        // now (no Army, no neighbour, no face of this Age) is dropped.
+        const queue = {};
+        for (const seat of seats) queue[seat] = round === 1 ? FIRST_ROUND.slice() : [];
+
+        for (let guard = 0; guard < 120 && state.turn.phase === 'action'; guard++) {
+            const seat = state.turn.seat;
+            const mat = state.mats[seat];
+            if (!mat || mat.hasPassed) break;
+            // Money for the Actions that need it, granted here and only here: a
+            // walk is about reach, not about a budget (that has its own tests).
+            mat.monarch = { adm: 10, dip: 10, mil: 10 };
+            mat.ducats = Math.max(mat.ducats, 40);
+            // The scripted order of Round 1 comes first, whenever its seat is up:
+            // the War, the two Armies and the Battle must exist before the rest of
+            // the table's Actions depend on them. A step is passed when it is done,
+            // or when the table moved past it.
+            const passed = (o) => o.done() || (o.possible && !o.possible());
+            while (step < objectives.length && passed(objectives[step])) step += 1;
+            const objective = objectives[step];
+            if (objective && objective.forSeat() === seat) {
+                act(seat, objective.cmd(), { must: false });
+                while (step < objectives.length && passed(objectives[step])) step += 1;
+                continue;
+            }
+            if (mat.eventsTaken < 1) {
+                act(seat, { t: 'takeEvent', event: 'unknown' });
+                continue;
+            }
+            let cmd = null;
+            while (!cmd && queue[seat].length) cmd = want(seat, queue[seat].shift());
+            if (cmd) {
+                act(seat, cmd, { must: false });
+                continue;
+            }
+            if (state.turn.final) {
+                const before = state.turn.seat;
+                act(seat, { t: 'endTurn' });
+                if (state.turn.phase === 'action' && state.turn.seat === before) break;
+            } else {
+                act(seat, { t: 'pass' });
+            }
+        }
+        if (round === 1) {
+            assert.ok(state.wars.length === 0, 'война закончилась миром');
+            assert.ok((state.battles || []).length > 0, 'бой состоялся');
+        }
+
+        // Phases 3-5: peace, income (with the money commands), cleanup.
+        for (let guard = 0; guard < 8 && state.turn.phase !== 'cleanup' && state.phase === 'play'; guard++) {
+            if (state.turn.phase === 'income') {
+                for (const seat of seats) act(seat, { t: 'collect' }, { must: false });
+                act(2, { t: 'takeLoan' }, { must: false });
+                act(2, { t: 'takeLoan' }, { must: false });
+                act(2, { t: 'repayLoan' }, { must: false });
+                act(2, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { must: false });
+            }
+            act(0, { t: 'nextPhase' });
+        }
+
+        // Phase 5 C: cut the hand to the limit, then close the Round.
+        for (const seat of seats) {
+            let hand = (state.hands[seat] || []).slice();
+            let over = hand.length - Data.ROUND.HAND_LIMIT;
+            while (over > 0 && hand.length) {
+                const card = hand.pop();
+                act(seat, { t: 'discardCard', instance: card.instance }, { must: false });
+                over -= 1;
+            }
+        }
+        act(0, { t: 'nextPhase' });
+        assert.equal(state.rounds.length, round, 'уборка пишет отчёт каждый раунд');
+    }
+
+    // Table commands, outside the clock; undo is last, because the server, not
+    // the rule, is what turns it back.
+    act(2, { t: 'say', text: 'обход закончен' });
+    act(0, { t: 'undo', steps: 1 });
+
+    // --- what the walk was for: every command was really reached -------------
+    const missed = Object.keys(R.INTENTS).filter(name => !used.has(name) && name !== 'undo');
+    assert.equal(missed.length, 0, 'обход не выполнил: ' + missed.join(', '));
+    for (const [tab] of P.App.TABS) {
+        if (tab === 'icons') continue;
+        assert.ok(used.has(tab), `вкладка «${tab}» ни разу не собрана`);
+    }
+    // The four Rounds really were played: each Cleanup wrote its report and the
+    // fourth one closed the first Age.
+    assert.equal(state.rounds.length, ROUNDS);
+    assert.ok(state.rounds.at(-1).endedAge, 'четвёртая уборка закрыла эпоху');
+    assert.equal(state.turn.age, 2);
+    assert.equal(state.turn.round, 1);
+    // A refusal is data, not silence: the walk keeps the reasons the engine gave.
+    assert.ok(refused.length > 0, 'обход ни разу не получил отказа — сценарий слишком снисходителен');
+});

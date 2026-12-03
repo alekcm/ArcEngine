@@ -948,12 +948,22 @@ function payMilestoneReward(mat, milestone) {
     return null;
 }
 
-/** The three starting columns of the display, one per Monarch Power type. */
+/**
+ * The three starting columns of the display, one per Monarch Power type.
+ * rules/08-ideas: "At the start of the game there are normally 3 Ideas of each
+ * type available to Research, with 1 of each type being a Basic Idea… laid out
+ * in a 3 x 3 grid". A face whose card prints an Age is not in the game before
+ * that Age, so the starting three are the faces that print no Age at all — not
+ * simply the first three of the sheet, which are the late ones.
+ */
 function defaultDisplay() {
     const out = { adm: [], dip: [], mil: [] };
     for (const deck of ['adm', 'dip', 'mil']) {
-        out[deck] = ideaFaces().filter(i => i.deck === deck)
-            .slice(0, EURulesData.IDEAS.DISPLAY_PER_TYPE).map(i => i.id);
+        const faces = ideaFaces().filter(i => i.deck === deck && !i.age);
+        // One Basic Idea per type stands in the grid; the rest are any others.
+        const basic = faces.filter(i => i.basic);
+        const rest = faces.filter(i => !i.basic);
+        out[deck] = basic.concat(rest).slice(0, EURulesData.IDEAS.DISPLAY_PER_TYPE).map(i => i.id);
     }
     return out;
 }

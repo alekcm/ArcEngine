@@ -134,8 +134,10 @@ test('идеи: форму правления держат по одной (Gove
     assert.ok(gov.length >= 2, 'в данных больше одной формы правления');
     state.turn.age = 4;
     const book = P.Rules.ideaDisplay(state);
-    // Put both faces on the display, as an Event would.
-    book.display.adm = gov.map(g => g.id);
+    // Every form has to stand in the column of its own Monarch Power type: the
+    // display is searched by the face's deck, so a form filed under another type
+    // is simply not on display (that is what the rule says, not a test detail).
+    for (const face of gov) book.display[face.deck] = [face.id];
     const first = P.Rules.apply(state, { t: 'research', idea: gov[0].id }, { seat: 0 });
     assert.equal(first.ok, true, first.reason);
     turnBack(state);

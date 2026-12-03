@@ -250,6 +250,10 @@ const EURulesData = {
         MILESTONE_PRESTIGE: [5, 3, 1],
         // 17.3: there are always 4 available Milestones, one per deck.
         MILESTONE_DECKS: 4,
+        // The Battle Dice a Battle Action or a General may add to one roll
+        // (09c §9.6 step 2). Until those cards are modelled, the walk and the
+        // tests ask the rule for the number instead of writing one down.
+        MAX_EXTRA_DICE: 3,
         // The four decks a Milestone is drawn from, one card each (17.3).
         MILESTONE_CATEGORIES: ['economics', 'expansion', 'politics', 'warfare'],
         // The lower-right corner of a Milestone face prints one of these two
