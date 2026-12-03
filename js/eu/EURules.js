@@ -4958,8 +4958,11 @@ EURules.endRoundBots = function endRoundBots(state) {
         mat.botSpent = 0;
         mat.botPower = keep + gained;
         // The deck of the Realm, put together again: every card it started the Age
-        // with, minus the ones not yet played.
-        const full = EUBot.deck().map(c => c.id);
+        // with, minus the ones not yet played. "Started the Age with" is its own
+        // printed list, not the booklet's 24: the Age it enters may remove others.
+        const dealt = EUBot.deckFor(mat.id, state.turn ? state.turn.age : 1);
+        const full = dealt.deck;
+        mat.botRemoved = dealt.removed;
         const inDeck = (mat.botDeck || []).slice();
         const used = full.filter(id => !inDeck.includes(id));
         const always = used.filter(id => {
@@ -4997,10 +5000,12 @@ EURules.seatBots = function seatBots(state) {
         // end of a Round" — the first Round starts with that same Power.
         mat.botPower = level ? level.power : 0;
         mat.botSpent = 0;
-        // "…the same 24 cards": the deck is the booklet's, minus the cards this
-        // Realm's targeting charts remove — that list is not transcribed yet, so
-        // the deck starts complete and the plan says so.
-        mat.botDeck = EUBot.deck().map(c => c.id);
+        // "…the same 24 cards": the deck is the booklet's, minus the four cards
+        // this Realm's own board removes in this Age. Eleven of the twenty-one
+        // bots print a different four, so the deck belongs to the Realm.
+        const dealt = EUBot.deckFor(mat.id, state.turn ? state.turn.age : 1);
+        mat.botDeck = dealt.deck;
+        mat.botRemoved = dealt.removed;
         mat.manpowerAvailable = Math.max(EURulesData.BOT.MIN_MANPOWER, mat.manpowerAvailable || 0);
     }
     return Object.keys(state.bots || {}).length;

@@ -30495,7 +30495,8 @@ const EU_DATA = {
             "IV": [
               "05",
               "11",
-              "12"
+              "12",
+              "14"
             ]
           },
           "source": "boards/bot-targeting-aragon-portugal-castile.md"
@@ -31175,7 +31176,8 @@ const EU_DATA = {
             "IV": [
               "04",
               "08",
-              "13"
+              "13",
+              "19"
             ]
           },
           "source": "boards/bot-targeting-aragon-portugal-castile.md"
@@ -32092,7 +32094,8 @@ const EU_DATA = {
             "IV": [
               "03",
               "08",
-              "11"
+              "11",
+              "17"
             ]
           },
           "source": "boards/bot-targeting-aragon-portugal-castile.md"
@@ -33330,7 +33333,8 @@ const EU_DATA = {
             "IV": [
               "08",
               "11",
-              "14"
+              "14",
+              "16"
             ]
           },
           "source": "boards/bot-targeting-austria-england-france.md"
@@ -34449,7 +34453,8 @@ const EU_DATA = {
             "IV": [
               "02",
               "14",
-              "15"
+              "15",
+              "17"
             ]
           },
           "source": "boards/bot-targeting-austria-england-france.md"
@@ -35585,7 +35590,8 @@ const EU_DATA = {
             "IV": [
               "10",
               "11",
-              "12"
+              "12",
+              "17"
             ]
           },
           "source": "boards/bot-targeting-austria-england-france.md"
@@ -36274,7 +36280,8 @@ const EU_DATA = {
             "IV": [
               "03",
               "04",
-              "08"
+              "08",
+              "14"
             ]
           },
           "source": "boards/bot-targeting-denmark-sweden-kalmar.md"
@@ -37067,7 +37074,8 @@ const EU_DATA = {
             "IV": [
               "02",
               "08",
-              "12"
+              "12",
+              "23"
             ]
           },
           "source": "boards/bot-targeting-denmark-sweden-kalmar.md"
@@ -38015,7 +38023,8 @@ const EU_DATA = {
             "IV": [
               "02",
               "12",
-              "14"
+              "14",
+              "23"
             ]
           },
           "source": "boards/bot-targeting-denmark-sweden-kalmar.md"
@@ -38679,7 +38688,8 @@ const EU_DATA = {
             "IV": [
               "04",
               "10",
-              "11"
+              "11",
+              "12"
             ]
           },
           "source": "boards/bot-targeting-hungary-burgundy-brandenburg.md"
@@ -39485,7 +39495,8 @@ const EU_DATA = {
             "IV": [
               "04",
               "10",
-              "11"
+              "11",
+              "19"
             ]
           },
           "source": "boards/bot-targeting-hungary-burgundy-brandenburg.md"
@@ -40208,7 +40219,8 @@ const EU_DATA = {
             "IV": [
               "11",
               "12",
-              "14"
+              "14",
+              "15"
             ]
           },
           "source": "boards/bot-targeting-hungary-burgundy-brandenburg.md"
@@ -40816,7 +40828,8 @@ const EU_DATA = {
             "IV": [
               "08",
               "12",
-              "14"
+              "14",
+              "17"
             ]
           },
           "source": "boards/bot-targeting-mamluk-venice-ottoman.md"
@@ -41519,7 +41532,8 @@ const EU_DATA = {
             "IV": [
               "03",
               "04",
-              "12"
+              "12",
+              "19"
             ]
           },
           "source": "boards/bot-targeting-mamluk-venice-ottoman.md"
@@ -42694,7 +42708,8 @@ const EU_DATA = {
             "IV": [
               "06",
               "11",
-              "12"
+              "12",
+              "14"
             ]
           },
           "source": "boards/bot-targeting-mamluk-venice-ottoman.md"
@@ -43503,7 +43518,8 @@ const EU_DATA = {
             "IV": [
               "14",
               "15",
-              "20"
+              "20",
+              "23"
             ]
           },
           "source": "boards/bot-targeting-netherlands-poland-muscovy.md"
@@ -44563,7 +44579,8 @@ const EU_DATA = {
             "IV": [
               "02",
               "10",
-              "11"
+              "11",
+              "12"
             ]
           },
           "source": "boards/bot-targeting-netherlands-poland-muscovy.md"
@@ -45634,7 +45651,8 @@ const EU_DATA = {
             "IV": [
               "08",
               "10",
-              "11"
+              "11",
+              "14"
             ]
           },
           "source": "boards/bot-targeting-netherlands-poland-muscovy.md"
@@ -46264,7 +46282,8 @@ const EU_DATA = {
             "IV": [
               "02",
               "11",
-              "14"
+              "14",
+              "15"
             ]
           },
           "source": "boards/bot-targeting-novgorod-lithuania-bohemia.md"
@@ -46905,7 +46924,8 @@ const EU_DATA = {
             "IV": [
               "10",
               "11",
-              "12"
+              "12",
+              "22"
             ]
           },
           "source": "boards/bot-targeting-novgorod-lithuania-bohemia.md"
@@ -47609,7 +47629,8 @@ const EU_DATA = {
             "IV": [
               "04",
               "09",
-              "11"
+              "11",
+              "12"
             ]
           },
           "source": "boards/bot-targeting-novgorod-lithuania-bohemia.md"

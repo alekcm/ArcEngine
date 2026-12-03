@@ -250,7 +250,11 @@ const EUView = {
                         chart: mat ? (mat.botChart || null) : null,
                         chartPage: mat && mat.botChart ? EUBot.chartPage(mat.botChart) : null,
                         claims: mat ? (mat.claims || []).slice() : [],
-                        deckSize: EUBot.deck().length,
+                        // The Realm's own deck: the booklet's 24 minus the four its
+                        // board removes in this Age. The panel names the four, so a
+                        // player can see why the pile is 20 and not 24.
+                        deckSize: EUBot.deckFor(mat && mat.id, state.turn && state.turn.age).deck.length,
+                        deckRemoved: mat ? (mat.botRemoved || []).slice() : [],
                         next: plan ? { action: plan.action, why: plan.why } : null,
                         mine: key === seat,
                     };

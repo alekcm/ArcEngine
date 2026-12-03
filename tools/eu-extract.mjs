@@ -829,8 +829,12 @@ function parseTargeting() {
         for (const part of m[1].split(';')) {
             const age = /Age (IV\*?|III|II|I):\s*(.*)/.exec(part.trim());
             if (!age) continue;
+            // The printed line ends with a full stop ("… Age IV*: 2/8/12/23."), and
+            // the last card number of the last Age carries it. Left in, the number
+            // failed the digit test and was dropped: every Realm lost the fourth
+            // card of Age IV, and the deck looked 3 cards smaller than it prints.
             out[age[1].replace('*', '')] = age[2].split('/')
-                .map(x => x.trim()).filter(x => /^\d+$/.test(x))
+                .map(x => x.trim().replace(/[.;,]+$/, '')).filter(x => /^\d+$/.test(x))
                 .map(x => x.padStart(2, '0'));
         }
         return out;

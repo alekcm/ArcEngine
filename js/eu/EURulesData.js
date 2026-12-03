@@ -90,6 +90,10 @@ const EURulesData = {
         DOW_STRENGTH_RATIO: 2,
         // Node 2 of p. 10: "Does roll match # on a non-Colonial [Claim]?"
         CLAIM_DIE: 6,
+        // A Bot Deck of 24 cards loses four by printed name in each Age ("Remove
+        // the following cards from their Bot Deck: Age I: 8/11/12/18 …"), so the
+        // Age a card carries is the Roman number of the booklet.
+        AGE_ROMAN: ['I', 'II', 'III', 'IV'],
         // Node 11: "re-roll if same as any previous target this Turn" — the page
         // never says how many times, so a printed number of tries is needed to
         // stop the chart from spinning: six, the die's own faces.

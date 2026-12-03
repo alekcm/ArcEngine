@@ -86,7 +86,9 @@ test('Боты: посадка даёт колоду, сложность и ст
     assert.equal(mat.botLevel, 'Hard');
     assert.equal(mat.botPower, 8, 'Hard: 8 Bot Power за раунд');
     assert.equal(mat.botSpent, 0);
-    assert.equal(mat.botDeck.length, 24);
+    // The Realm's own printed deck: the booklet's 24 minus this Age's four.
+    assert.equal(mat.botDeck.length, 24 - P.Data.BOT.AGE_ROMAN.length);
+    assert.equal(mat.botRemoved.length, P.Data.BOT.AGE_ROMAN.length, 'изъяты ровно четыре карты');
     assert.ok(mat.manpowerAvailable >= P.Data.BOT.MIN_MANPOWER, 'маньпауэр не ниже печатного минимума');
     assert.equal(state.bots[2].level, 'Hard');
     // A level the booklet does not print is refused, and the seat stays as it was.
@@ -177,7 +179,8 @@ test('Боты: конец раунда отдаёт силу по сложно�
     assert.equal(report.spent, spent, 'потраченная сила ушла в запас');
     assert.equal(state.mats[2].botSpent, 0);
     assert.ok(state.mats[2].botPower >= P.Data.BOT.PASS_FIRST, 'сила сложности начислена');
-    assert.equal(state.mats[2].botDeck.length, 24, 'использованная карта вернулась в колоду');
+    assert.equal(state.mats[2].botDeck.length, 24 - P.Data.BOT.AGE_ROMAN.length,
+        'использованная карта вернулась в колоду');
 });
 
 // --- the chart -----------------------------------------------------------
@@ -460,7 +463,9 @@ test('Боты: вкладка «Боты» рисует стол, сложно�
         const html = P.made.map(e => e.innerHTML || '').join('|');
         assert.ok(html.includes('Very Hard'), 'сложность бота на панели');
         assert.ok(html.includes('Bot Power'), 'сила бота на панели');
-        assert.ok(html.includes('колода 24 из 24'), 'колода на панели');
+        assert.ok(html.includes('колода ' + P.Data.BOT.AGE_ROMAN.length * 5 + ' из '
+            + P.Data.BOT.AGE_ROMAN.length * 5), 'колода на панели — своя, 20 из 20');
+        assert.ok(html.includes('изъяты на эту эпоху'), 'панель называет изъятые карты');
         assert.ok(html.includes('следующий шаг'), 'следующий шаг по схеме');
         // The two kinds of absence are on the page, separately.
         assert.ok(html.includes('ещё не сделано'), 'панель отличает недоделанное');
@@ -845,4 +850,53 @@ test('Война: армия, поставленная на карту, боль
     const next = P.Bot.militaryPlan(state, 2);
     // The chart no longer places it: it either marches it or stops at the Battle.
     if (next.step === 'move') assert.notEqual(next.place, true, 'армия уже на карте');
+});
+
+// --- the Bot Deck belongs to the Realm (p. 4, the boards) -------------------
+//
+// \"Remove the following cards from their Bot Deck: Age I: 8/11/12/18; Age II:
+// …\" — four by name in each Age, and eleven of the twenty-one bots print a
+// different four. One shared deck would hand every Realm somebody else's cards.
+
+test('Колода: у каждой державы свои 20 карт, изъятия читаются по эпохам', () => {
+    const P = page();
+    const bots = P.All.targeting.bots;
+    const decks = new Map();
+    for (const bot of bots) {
+        // Every Age of the booklet prints exactly four cards to take out.
+        for (const age of P.Data.BOT.AGE_ROMAN) {
+            assert.equal((bot.removed[age] || []).length, P.Data.BOT.AGE_ROMAN.length,
+                bot.id + ': эпоха ' + age + ' изымает четыре карты');
+        }
+        const first = P.Bot.deckFor(bot.id, 1);
+        assert.equal(first.deck.length, bots.length - 1, bot.id + ': колода — 24 минус четыре');
+        assert.ok(first.removed.every(id => P.Bot.deck().some(c => c.id === id)), bot.id + ': изъятые карты есть в буклете');
+        assert.ok(first.deck.every(id => !first.removed.includes(id)), bot.id + ': изъятое в колоде не осталось');
+        decks.set(bot.id, first.deck.join(','));
+    }
+    // The refusal of a shared deck: the printed lists really do differ.
+    const distinct = new Set(decks.values());
+    assert.ok(distinct.size > 1, 'колоды держав различаются, а не одна на всех');
+    // England and France print different Age I cards, so their decks differ.
+    assert.notEqual(P.Bot.deckFor('england', 1).removed.join(','),
+        P.Bot.deckFor('france', 1).removed.join(','));
+    // The Ages are read separately: an Age II list is not the Age I one.
+    assert.notEqual(P.Bot.deckFor('england', 1).removed.join(','),
+        P.Bot.deckFor('england', 2).removed.join(','));
+    // The last number of the printed line carries the full stop (\"… 23.\") and
+    // must not be dropped: that was every Realm's fourth card of Age IV.
+    assert.equal(P.Bot.deckFor('england', 4).removed.length, P.Data.BOT.AGE_ROMAN.length);
+    assert.equal(P.Bot.deckFor('sweden', 4).removed.length, P.Data.BOT.AGE_ROMAN.length);
+});
+
+test('Колода: посадка даёт боту его колоду, а не общую', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[2];
+    const own = P.Bot.deckFor('england', state.turn.age);
+    assert.deepEqual(mat.botDeck.slice().sort(), own.deck.slice().sort());
+    assert.deepEqual((mat.botRemoved || []).slice().sort(), own.removed.slice().sort());
+    // A Realm the boards print no targeting chart for is not invented either.
+    assert.equal(P.Bot.deckFor('atlantis', 1).age, null);
+    assert.equal(P.Bot.deckFor('atlantis', 1).deck.length, P.Bot.deck().length);
 });

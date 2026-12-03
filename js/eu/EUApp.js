@@ -1738,7 +1738,8 @@ const EUApp = {
                 </div>
                 <div class="eu-card-sub">
                     <span class="eu-rel">место ${row.seat}${row.mine ? ' · вы' : ''}</span>
-                    <span class="eu-cap">колода ${row.deck} из ${row.deckSize}</span>
+                    <span class="eu-cap">колода ${row.deck} из ${row.deckSize}${(row.deckRemoved || []).length
+                        ? ' · изъяты на эту эпоху: ' + esc(row.deckRemoved.join(', ')) : ''}</span>
                 </div>
                 <div class="eu-bot-power">
                     <span class="eu-hint">Bot Power</span>

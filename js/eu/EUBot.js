@@ -26,6 +26,24 @@ const EUBot = {
         return (EU_DATA.bots.deck || []).slice();
     },
 
+    /**
+     * The Bot Deck a Realm plays with, as its own printed board says it: the 24
+     * cards of the booklet minus the four the board removes in this Age
+     * ("Remove the following cards from their Bot Deck: Age I: 8/11/12/18 …").
+     * Eleven of the twenty-one bots print a different four cards each Age, so one
+     * shared deck would hand every Realm somebody else's cards.
+     * @returns {{deck:string[], removed:string[], age:string|null}} the deck, the
+     *   cards this Age takes out, and the Age as the booklet numbers it
+     */
+    deckFor(realmId, age) {
+        const full = this.deck().map(c => c.id);
+        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.targeting ? EU_DATA.targeting.bots : []) || [];
+        const bot = book.find(b => b.id === realmId) || null;
+        const roman = EURulesData.BOT.AGE_ROMAN[Math.max(0, (Number(age) || 1) - 1)] || 'I';
+        const removed = (bot && bot.removed && bot.removed[roman]) || [];
+        return { deck: full.filter(id => !removed.includes(id)), removed: removed.slice(), age: bot ? roman : null };
+    },
+
     /** The printed difficulty rows (Easy … Very Hard), or [] when the data is gone. */
     levels() {
         if (typeof EU_DATA === 'undefined' || !EU_DATA.bots) return [];
