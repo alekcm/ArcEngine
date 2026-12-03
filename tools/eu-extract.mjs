@@ -91,6 +91,11 @@ const REALM_ALIAS = {
     // Prussia" of 1618. One Realm, one id, whatever the page calls it.
     'papal-st': 'papal-states', 'papal-states': 'papal-states',
     'bran-prussia': 'brandenburg-prussia', 'brandenburg-prussia': 'brandenburg-prussia',
+    // A Scenario book may print the short half of the hyphen alone ("Prussia"
+    // in S3-03) where the realms file's own name is the full "Bran.-Prussia":
+    // the word-by-word match in parseCuria's `named()` cannot split a hyphenated
+    // single token, so the short form is listed here instead.
+    'prussia': 'brandenburg-prussia',
     'polish-lith-c': 'polish-lithuania', 'teutonic-o': 'teutonic-order',
     'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
 };
@@ -647,6 +652,13 @@ function parseSecondary(line) {
  * the Roma slot is printed separately ("›Papal States controls the Roma [Cardinal]"
  * in S1-02). Those lines are facts of the setup, so they are read, not invented: a
  * Realm the aid names is matched by the Realm names of the realms file.
+ *
+ * The three Scenario books do not all spell the Token the same way: Scenarios I and
+ * III print "[Cardinal] #N" in full, Scenarios II abbreviates it to "C #N" (and once,
+ * S2-05, writes "the Rome C." where every other book writes "the Roma [Cardinal]") —
+ * both are the same printed Token, read either way. A Realm given two slots without
+ * repeating its own name ("›Venice controls C #1 and C #2") is read by splitting the
+ * line at each "›Name", not by assuming one slot per mention.
  * @returns {{scenarios: Array<any>}}
  */
 function parseCuria() {
@@ -677,23 +689,45 @@ function parseCuria() {
             if (parts.length !== words.length) return false;
             return words.every((w, i) => parts[i].startsWith(w) || w.startsWith(parts[i]));
         });
-        return fits.length === 1 ? fits[0].id : '';
+        if (fits.length === 1) return fits[0].id;
+        // A hyphenated Realm name ("Bran.-Prussia") is one token to the word-split
+        // above, so a Scenario book that prints only its short half ("Prussia")
+        // falls through to here instead of a guess — REALM_ALIAS already carries
+        // this fact for every other reader of a printed name.
+        const alias = REALM_ALIAS[slug(raw)];
+        return alias && all.some(r => r.id === alias) ? alias : '';
     };
-    for (const name of fs.readdirSync(files(dir)).filter(n => /^scenarios-i-s1-\d+\.md$/.test(n)).sort()) {
+    const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
+    for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
         const rel = dir + '/' + name;
         const text = read(rel);
-        const head = /^#\s+(S1-\d+):\s*(.+)$/m.exec(text);
+        const head = /^#\s+(S[123]-\d+):\s*(.+)$/m.exec(text);
         if (!head) continue;
-        const part = /###\s*Papal Curia\s*\n+([^\n]+)/.exec(text);
+        // "### Papal Curia", "### Papal Curia setup", "### Papal Curia (see …)" —
+        // one heading per Scenario (a second "Papal Curia" mention in the body, as
+        // prose, is not this heading and is never matched by the leading "###").
+        const part = /###\s*Papal Curia[^\n]*\n+([^\n]+)/.exec(text);
         if (!part) continue;
         const line = part[1].trim();
+        // "the Roma [Cardinal]" (most books) or "the Rome C." (S2-05, as printed):
+        // the Realm before it is the Roma Controller, never a numbered slot.
+        const roma = /›([^,\n]+?)\s+controls\s+the\s+Rom[ae]\s*(?:\[Cardinal\]|C)\.?/i.exec(line);
         const cards = [];
-        for (const m of line.matchAll(/›([^[,\n]+?)\s*(?:controls\s*)?\[Cardinal\]\s*#(\d+)/g)) {
-            const printed = m[1].trim();
+        // One chunk per "›Name" mention, from it to the next "›" or line's end: every
+        // #N inside a chunk is a slot of that one Realm, however many there are.
+        const marks = [...line.matchAll(/›/g)].map(m => m.index);
+        for (let i = 0; i < marks.length; i++) {
+            const chunk = line.slice(marks[i] + 1, i + 1 < marks.length ? marks[i + 1] : line.length);
+            const slots = [...chunk.matchAll(/#(\d+)/g)].map(m => Number(m[1]));
+            if (!slots.length) continue;
+            // The name is everything before the first printed Token in this chunk
+            // ("[Cardinal]" or the abbreviation "C"), "controls" included.
+            const cut = /\[Cardinal\]|\bC\b/.exec(chunk);
+            const printed = (cut ? chunk.slice(0, cut.index) : chunk)
+                .replace(/\bcontrols\b/i, '').replace(/[,.]$/, '').trim();
             const id = named(printed);
-            cards.push({ realm: id, printed, slot: Number(m[2]) });
+            for (const slot of slots) cards.push({ realm: id, printed, slot });
         }
-        const roma = /›([^,\n]+?)\s+controls\s+the\s+Roma\s*\[Cardinal\]/i.exec(line);
         // "This means that the Papal Curia is not in play" (S1-00) is a scenario
         // where §19 is switched off; it has no line of its own and is not listed.
         out.push({

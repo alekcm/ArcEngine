@@ -38,7 +38,7 @@
   "ideas": 30,
   "missions": 142,
   "milestones": 64,
-  "curiaScenarios": 6,
+  "curiaScenarios": 21,
   "botCards": 24,
   "botLevels": [
     "Easy",
@@ -46,7 +46,7 @@
     "Hard",
     "Very Hard"
   ],
-  "curiaCards": 21,
+  "curiaCards": 73,
   "decks": [
     "ADM",
     "DIP",

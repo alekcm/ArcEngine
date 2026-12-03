@@ -166,6 +166,416 @@
       "roma": "",
       "romaPrinted": "",
       "inPlay": 3
+    },
+    {
+      "id": "S2-01",
+      "title": "The Grand Campaign (6 players)",
+      "source": "scenarios/scenarios-ii-s2-01.md",
+      "cards": [
+        {
+          "realm": "castile",
+          "printed": "Castile",
+          "slot": 1
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        },
+        {
+          "realm": "england",
+          "printed": "England",
+          "slot": 4
+        },
+        {
+          "realm": "poland",
+          "printed": "Poland",
+          "slot": 5
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 5
+    },
+    {
+      "id": "S2-02",
+      "title": "The Enemy at the Gates (4 players)",
+      "source": "scenarios/scenarios-ii-s2-02.md",
+      "cards": [
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 1
+        },
+        {
+          "realm": "poland",
+          "printed": "Poland",
+          "slot": 2
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 2
+    },
+    {
+      "id": "S2-03",
+      "title": "Mediterranean Dominance (5 players)",
+      "source": "scenarios/scenarios-ii-s2-03.md",
+      "cards": [
+        {
+          "realm": "castile",
+          "printed": "Castile",
+          "slot": 1
+        },
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S2-04",
+      "title": "Napoleon Rising (6 players)",
+      "source": "scenarios/scenarios-ii-s2-04.md",
+      "cards": [
+        {
+          "realm": "spain",
+          "printed": "Spain",
+          "slot": 1
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S2-05",
+      "title": "Here I Stand Once More (6 Players)",
+      "source": "scenarios/scenarios-ii-s2-05.md",
+      "cards": [
+        {
+          "realm": "",
+          "printed": "Habsburgs",
+          "slot": 1
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 2
+        },
+        {
+          "realm": "england",
+          "printed": "England",
+          "slot": 3
+        }
+      ],
+      "roma": "papal-states",
+      "romaPrinted": "Papal States",
+      "inPlay": 4
+    },
+    {
+      "id": "S2-06",
+      "title": "The Rise of the Purple Phoenix (solo)",
+      "source": "scenarios/scenarios-ii-s2-06.md",
+      "cards": [
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 1
+        },
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 2
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 2
+    },
+    {
+      "id": "S2-07",
+      "title": "Glory for Ulm (solo)",
+      "source": "scenarios/scenarios-ii-s2-07.md",
+      "cards": [
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 1
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 2
+        },
+        {
+          "realm": "ulm",
+          "printed": "Ulm",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S3-01",
+      "title": "Old and New Pretenders (4 players)",
+      "source": "scenarios/scenarios-iii-s3-01.md",
+      "cards": [
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 1
+        },
+        {
+          "realm": "portugal",
+          "printed": "Portugal",
+          "slot": 2
+        },
+        {
+          "realm": "sweden",
+          "printed": "Sweden",
+          "slot": 3
+        },
+        {
+          "realm": "netherlands",
+          "printed": "Netherlands",
+          "slot": 4
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 4
+    },
+    {
+      "id": "S3-02",
+      "title": "The Italian Job (2 players + 2 Bots)",
+      "source": "scenarios/scenarios-iii-s3-02.md",
+      "cards": [
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 1
+        },
+        {
+          "realm": "spain",
+          "printed": "Spain",
+          "slot": 2
+        },
+        {
+          "realm": "venice",
+          "printed": "Venice",
+          "slot": 3
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 4
+        }
+      ],
+      "roma": "papal-states",
+      "romaPrinted": "Papal States",
+      "inPlay": 5
+    },
+    {
+      "id": "S3-03",
+      "title": "Same Sejm, But Different (3 players + 1 Bot)",
+      "source": "scenarios/scenarios-iii-s3-03.md",
+      "cards": [
+        {
+          "realm": "brandenburg-prussia",
+          "printed": "Prussia",
+          "slot": 1
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 2
+        },
+        {
+          "realm": "russia",
+          "printed": "Russia",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S3-04",
+      "title": "Turning the Table (6 players)",
+      "source": "scenarios/scenarios-iii-s3-04.md",
+      "cards": [
+        {
+          "realm": "portugal",
+          "printed": "Portugal",
+          "slot": 1
+        },
+        {
+          "realm": "poland",
+          "printed": "Poland",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        },
+        {
+          "realm": "england",
+          "printed": "England",
+          "slot": 4
+        },
+        {
+          "realm": "denmark",
+          "printed": "Denmark",
+          "slot": 5
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 5
+    },
+    {
+      "id": "S3-05",
+      "title": "The Sun God Awakens (4 players / Solo)",
+      "source": "scenarios/scenarios-iii-s3-05.md",
+      "cards": [
+        {
+          "realm": "castile",
+          "printed": "Castile",
+          "slot": 1
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 2
+        },
+        {
+          "realm": "england",
+          "printed": "England",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S3-06",
+      "title": "Baltic Hegemony (3 players / Solo)",
+      "source": "scenarios/scenarios-iii-s3-06.md",
+      "cards": [
+        {
+          "realm": "poland",
+          "printed": "Poland",
+          "slot": 1
+        },
+        {
+          "realm": "sweden",
+          "printed": "Sweden",
+          "slot": 2
+        },
+        {
+          "realm": "sweden",
+          "printed": "Sweden",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
+    },
+    {
+      "id": "S3-07",
+      "title": "Turmoil in Western Europe (6 players)",
+      "source": "scenarios/scenarios-iii-s3-07.md",
+      "cards": [
+        {
+          "realm": "castile",
+          "printed": "Castile",
+          "slot": 1
+        },
+        {
+          "realm": "aragon",
+          "printed": "Aragon",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        },
+        {
+          "realm": "portugal",
+          "printed": "Portugal",
+          "slot": 4
+        },
+        {
+          "realm": "england",
+          "printed": "England",
+          "slot": 5
+        },
+        {
+          "realm": "burgundy",
+          "printed": "Burgundy",
+          "slot": 6
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 6
+    },
+    {
+      "id": "S3-08",
+      "title": "The 30 Years' War (6 players)",
+      "source": "scenarios/scenarios-iii-s3-08.md",
+      "cards": [
+        {
+          "realm": "spain",
+          "printed": "Spain II",
+          "slot": 1
+        },
+        {
+          "realm": "austria",
+          "printed": "Austria",
+          "slot": 2
+        },
+        {
+          "realm": "france",
+          "printed": "France",
+          "slot": 3
+        }
+      ],
+      "roma": "",
+      "romaPrinted": "",
+      "inPlay": 3
     }
   ]
 }

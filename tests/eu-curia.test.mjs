@@ -34,7 +34,9 @@ function party(P, scenario = 'S1-01') {
 test('Печатная стартовая курия сценариев прочитана', () => {
     const P = page();
     const book = P.Curia.scenarios;
-    assert.equal(book.length, 6, 'все шесть сценариев S1-01…S1-06');
+    // Scenarios I (S1-01…S1-06), II (S2-01…S2-07) and III (S3-01…S3-08) each print
+    // their own opening Papal Curia line — 6 + 7 + 8 Scenarios in all.
+    assert.equal(book.length, 21, 'все сценарии трёх буклетов (6 + 7 + 8)');
     const one = book.find(s => s.id === 'S1-01');
     assert.equal(one.cards.map(c => c.printed + '#' + c.slot).join(', '),
         'Castile#1, Austria#2, France#3, England#4');
@@ -42,8 +44,27 @@ test('Печатная стартовая курия сценариев проч
     // S1-02 prints the Roma Cardinal separately, and Papal States own it.
     const two = book.find(s => s.id === 'S1-02');
     assert.equal(two.roma, 'papal-states');
-    // Every printed card lands on a Realm the aid names.
-    for (const s of book) assert.equal(s.cards.every(c => c.realm), true, s.id);
+    // S2-01 "The Grand Campaign": the build's actual target, 5 Catholic PRs.
+    const grand = book.find(s => s.id === 'S2-01');
+    assert.equal(grand.cards.map(c => c.printed + '#' + c.slot).join(', '),
+        'Castile#1, Austria#2, France#3, England#4, Poland#5');
+    // Scenarios II prints the Token as "C #N", not "[Cardinal] #N" — same Token.
+    assert.equal(grand.cards.every(c => c.realm), true, 'сокращение C читается как [Cardinal]');
+    // S2-06 "The Rise of the Purple Phoenix": one Realm holds two Cardinals without
+    // repeating its own name ("›Venice controls C #1 and C #2") — both are read.
+    const phoenix = book.find(s => s.id === 'S2-06');
+    assert.equal(phoenix.cards.map(c => c.printed + '#' + c.slot).join(', '),
+        'Venice#1, Venice#2');
+    // Every printed card lands on a Realm the aid names, except S2-05's own
+    // "›Habsburgs": a composite PR unique to that Scenario (Austria+Castile, one
+    // player), never a single Realm of `realms.json` — left unresolved on purpose,
+    // not a guess (see tools/eu-extract.mjs's `named()`).
+    for (const s of book) {
+        // [...array] first: `s.cards` crosses the vm-sandbox boundary, and a plain
+        // Array built there is not `deepEqual`-comparable to one built here.
+        const bad = [...s.cards].filter(c => !c.realm).map(c => c.printed);
+        assert.deepEqual(bad, s.id === 'S2-05' ? ['Habsburgs'] : [], s.id);
+    }
 });
 
 test('Курия: кардинал в слот 1, трек сдвигается, крайний уходит домой', () => {
