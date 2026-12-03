@@ -458,6 +458,10 @@ test('NPR: земля делится по печатным фактам, и пе
         const capitals = new Set([...P.Npr.capitals().byRealm.values()].map(n => n.toLowerCase()));
         return entry.provinces.every(p => taken.has(p.toLowerCase()) && !capitals.has(p.toLowerCase()));
     };
+    // DEBT-DC-1 (closed): the 58 new Distant Continents Areas resolve cleanly —
+    // Vijayanagar's "Deccan/Coro." and Bijapur's "Goa/Deccan" each still find
+    // exactly one printed Area (DECCAN, GOA) through `resolveArea`'s existing
+    // word-match fallback, so this stays at its pre-DC count (Mazovia only).
     const unresolved = landless.filter(emptyArea);
     const known = landless.filter(r => !emptyArea(r));
     // (Compared as text: the data lives in another realm, so its Arrays are not
@@ -512,7 +516,16 @@ test('NPR: карта настройки державы — не заявка п
     // And the number the fix made visible: every Realm that prints a Tax Value and
     // whose Capital Area the boards printed has land. A landless Realm is now the
     // transcription's gap, listed in `DEBTS.json`, not the rule's arithmetic.
+    //
+    // DEBT-DC-1 (closed): every landless Realm left is one the boards print
+    // ONLY on the 1618 map (`set === '1618'`, no 1444 Capital Area to resolve
+    // at all — 29 of them, DEBT-BOT-4's own list) plus Netherlands (a 1444
+    // setup card of its own, but the 3 Towns it names sit nowhere on the
+    // printed Areas — a separate, already-known gap). No Realm with a real
+    // 1444 Capital Area is landless any more.
     const landless = P.Npr.realms().filter(r => P.Npr.provinces(state, r.id).length === 0);
+    const unexpected = landless.filter(r => r.set !== '1618' && r.id !== 'netherlands');
+    assert.equal(unexpected.map(r => r.id).join(', '), '', 'держава без земли, но не 1618-только и не Netherlands');
     assert.ok(landless.length <= 30, 'держав без земли стало больше: ' + landless.length);
     for (const id of ['england', 'france', 'castile', 'austria']) {
         assert.ok(P.Npr.provinces(state, id).length >= 1, id + ': земли нет');

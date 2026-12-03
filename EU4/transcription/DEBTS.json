@@ -1,7 +1,7 @@
 {
   "_note": "Реестр долгов: что в игре ещё не сделано и ПОЧЕМУ. Проза забывается, файл — нет. Каждая запись проверяется машиной (tools/eu-guard.mjs, гейт 'debts'): пока долг открыт, его якорь (area / province / feature) обязан отсутствовать в данных, иначе данные уже пришли и запись пора закрыть. Закрывая долг, удаляйте запись — реестр не архив. Записи только про НАШУ работу: расхождения самих источников сюда не идут, у них есть свои флаги в boards/e7*.md.",
   "_howto": "id — префикс раздела (DEBT-*-N). need — чего не хватает в данных, одной фразой. blocks — что не сделано из-за этого и не может быть сделано честно. source — где это будет видно, когда данные появятся. fix — что закроет долг. guard — машинная проверка: {file, missing: [имена]} — имена, которых в файле быть не должно, пока долг открыт; {file, present: [имена]} — наоборот. Проверка по имени области/провинции, не по счёту: счёт изменится от любой другой правки.",
-  "updated": "2026-12-02 · V41",
+  "updated": "2026-12-02 · V43: DEBT-DC-1/DEBT-DC-2 closed (DC realms + Areas transcribed)",
   "debts": [
     {
       "id": "DEBT-PORT-1",
@@ -14,42 +14,6 @@
       "guard": {
         "file": "EU4/transcription/data/areas.json",
         "missing_port_field": true
-      },
-      "owner": "данные"
-    },
-    {
-      "id": "DEBT-DC-1",
-      "title": "Distant Continents не в данных",
-      "need": "Области e3 (America / Africa / India & Arabia / Far East) не извлечены: areas.json держит только e1/e2/e4. Territories с circle-номерами, колониальные щиты (Mexico, Cuzco, Timbuktu, Delhi, Beijing…) — всё только в прозе доски.",
-      "evidence": "areas.json: 88 областей, все — Main Map. Canada, Virginia, Mexico, Timbuktu, Delhi, Beijing — нет. В realms.json DC-держав тоже нет: boards=['DC'] только у Nogai*, Ottomans*, Portugal (это инсеты их же карт).",
-      "blocks": "Explore/Colonize (стр. 14), Discover-броски «number on a Territory», DC-порты, Land Movement по белым линиям DC.",
-      "source": "boards/e3-distant-continents.md (Territories, щиты, порты, буквы A–I, «To …»); boards/realm-player-aid-distant-continents.md",
-      "fix": "Транскрипция DC в areas.json отдельным набором (поле board: 'DC') + DC-державы в realms.json. Без этого DC-схемы не начинать.",
-      "guard": {
-        "file": "EU4/transcription/data/areas.json",
-        "missing": [
-          "HUDSON BAY",
-          "CANADA",
-          "VIRGINIA",
-          "TIMBUKTU",
-          "DELHI"
-        ]
-      },
-      "owner": "данные"
-    },
-    {
-      "id": "DEBT-DC-2",
-      "title": "Колониальная претензия → Territory",
-      "need": "Нет карты «какая карта/претензия открывает какой Territory»: circle-номера есть, но сопоставления номер → Territory для Colonize/Explore не транскрибировано в машинном виде.",
-      "evidence": "e3 §AMERICA: circle 1 = Virginia/New England/Antilles …, 2 = Canada/Great Plains …, 3 = Hudson Bay/Amazonas …; правило 05:70 «discover a Territory matching the number rolled». В JSON — ничего.",
-      "blocks": "Explore (стр. 13–14): бросок Discover без таблицы ведёт в пустоту.",
-      "source": "boards/e3-distant-continents.md §1–4; rules/05-basic-actions.md:68–79; rules/12…:133–139",
-      "fix": "Извлечь circle-номера по DC-областям вместе с DEBT-DC-1 (поле territory: 1|2|3).",
-      "guard": {
-        "file": "EU4/transcription/data/areas.json",
-        "missing": [
-          "CANADA"
-        ]
       },
       "owner": "данные"
     },

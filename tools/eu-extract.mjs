@@ -122,8 +122,38 @@ function parseEconomy(cell) {
     };
 }
 
+/**
+ * The Distant Continents realm aid prints economy differently from WE/EE's
+ * "C 9+v": the tax comes first with a trailing "D" ("2D", "2D+v"), religion
+ * — when printed at all — is the full word, not a letter code ("Muslim
+ * 15D+v"), and an overlord is prose ("1D; сюзерен Timurids"), not a "→"
+ * glyph. DEBT-DC-1: without this, every DC-only Realm's row fails
+ * parseEconomy's letter-code regex and the realm is silently dropped.
+ */
+function parseEconomyDC(cell) {
+    let text = String(cell || '').trim();
+    if (!text || text === '—' || text === '-') return null;
+    if (/^On (West|East) Eur/.test(text)) return null;
+    let overlord = null;
+    const suzerain = /;\s*сюзерен\s+([^;]+)$/i.exec(text);
+    if (suzerain) { overlord = suzerain[1].trim(); text = text.slice(0, suzerain.index).trim(); }
+    const arrow = text.indexOf('→');
+    if (arrow >= 0) { overlord = text.slice(arrow + 1).trim(); text = text.slice(0, arrow).trim(); }
+    const m = /^(?:([A-Za-z][A-Za-z\- ]*?)\s+)?(\d+)D(\+v)?$/.exec(text);
+    if (!m) return null;
+    const religion = m[1] ? m[1].trim().toLowerCase().replace(/\s+/g, '-') : null;
+    return {
+        religion,
+        tax: Number(m[2]),
+        vassal: Boolean(m[3]),
+        overlord,
+        printed: m[0],
+    };
+}
+
 function parseAid(file, board) {
     const text = read(file);
+    const parseEcon = board === 'DC' ? parseEconomyDC : parseEconomy;
     const realms = [];
     let section = '';
     text.split('\n').forEach((line, i) => {
@@ -133,8 +163,8 @@ function parseAid(file, board) {
         if (!t.startsWith('|') || /Realm/.test(t) || /^\|[\s:|-]+\|?$/.test(t)) return;
         const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
         if (cells.length < 4) return;
-        const e1444 = parseEconomy(cells[2]);
-        const e1618 = parseEconomy(cells[3]);
+        const e1444 = parseEcon(cells[2]);
+        const e1618 = parseEcon(cells[3]);
         if (!e1444 && !e1618 && !/On (West|East) Eur/.test(cells[2] + cells[3])) return;
         const rawId = slug(cells[0]);
         realms.push({
@@ -1445,6 +1475,73 @@ function parseFaiths(rows, areas) {
         uncertain: uncertainFaiths.filter(u => !out.has(u.area)) };
 }
 
+/**
+ * DEBT-DC-1/DEBT-DC-2: the Distant Continents board (`boards/e3-distant-
+ * continents.md`) prints no "| Area | Provinces |" table at all — unlike
+ * WE/EE/ME it is read as free prose (shields and circle-numbers crop by
+ * crop), so `parseAreas()`'s table walk cannot see it and every DC-only
+ * Realm's Capital Area was invisible to `data/areas.json`. The survey itself
+ * is already careful and cited (every name below is quoted verbatim from
+ * e3's own numbered sections), so this is transcribed by hand from that
+ * prose rather than guessed by a second, fragile table-shaped regex.
+ *
+ * Every named Province the board draws with a shield is its OWN Area of one
+ * Province (`realm-player-aid-distant-continents.md` prints the Capital Area
+ * of a DC Realm as that same shield's name — "Timbuktu | Timbuktu",
+ * "Aztec | Mexico" — never a group of several Provinces under one label, the
+ * way WE/EE areas hold 3-6 Provinces each).
+ *
+ * A Territory (a circle-numbered Area with no shield) is not owned by
+ * anyone at 1444 — Colonize/Explore fills it in later — so it is recorded
+ * with an empty Province list and its own `territory` number (the circle
+ * the rules match a Discover roll against, 05:68-79); `emptyArea()`-style
+ * NPR logic already treats a Province-less Area as "nobody's land", so this
+ * costs the ownership tests nothing while it still answers DEBT-DC-2.
+ */
+const DISTANT_PROVINCES = {
+    'AMERICA (green «1»)': ['Mexico', 'Central America', 'Quito', 'Cuzco', 'Charcas', 'Chile'],
+    'AFRICA (green «2»)': ['Timbuktu', 'Songhai', 'Mali', 'Katsina', 'Benin', 'Upper Egypt',
+        'Ethiopia', 'Adal', 'Ajuuraan', 'Central Africa', 'Kongo', 'Kilwa', 'Mutapa', 'Madagascar'],
+    'INDIA & ARABIA (green «3»)': ['Khiva', 'Samarkand', 'Isfahan', 'Basra', 'Herat', 'Balkh',
+        'Delhi', 'Fars', 'Baluchistan', 'Najd', 'Hejaz', 'Hormuz', 'Gujarat', 'Doab', 'Deccan',
+        'Bengal', 'Goa', 'Coromandel', 'Yemen'],
+    'FAR EAST (green «4»)': ['Beijing', "Xi'an", 'Chengdu', 'Hangzhou', 'Canton', 'Korea',
+        'Honshu', 'Kyushu', 'Siam', 'Burma', 'Aceh', 'Malacca', 'Brunei', 'Java'],
+    'NORTHERN & CENTRAL ASIA': ['Volga', 'Tyumen', 'Oirat', 'Nogai', 'Chagatai', 'Mongolia',
+        'Manchu', 'Furdan'],
+};
+/** name -> circle number (05:68-79's Discover roll target). */
+const DISTANT_TERRITORIES = {
+    'AMERICA (green «1»)': { 'Hudson Bay': 3, Canada: 2, 'Great Plains': 2, 'Great Lakes': 2,
+        Virginia: 1, 'New England': 1, California: 2, Mississippi: 2, Florida: 2, Antilles: 1,
+        'New Granada': 2, Guyana: 2, Amazonas: 3, Pernambuco: 1, Bahia: 1, 'Minas Gerais': 3,
+        'Rio de Janeiro': 2, 'La Plata': 2 },
+    'AFRICA (green «2»)': { 'Gold Coast': 2, Angola: 1, 'Cape of Good Hope': 2, Natal: 2 },
+    'FAR EAST (green «4»)': { Philippines: 1, 'South Sumatra': 1, Moluccas: 1, Vogelkop: 2,
+        Papua: 3, Timor: 1, 'Western Australia': 2, 'Eastern Australia': 1, 'Southern Australia': 2 },
+    'NORTHERN & CENTRAL ASIA': { Ural: 1, 'West Siberia': 1, 'East Siberia': 1, Okhotsk: 1 },
+};
+const DC_SOURCE = 'boards/e3-distant-continents.md';
+
+function parseDistantAreas() {
+    const areas = [];
+    const province = {};
+    for (const names of Object.values(DISTANT_PROVINCES)) {
+        for (const name of names) {
+            areas.push({ name: name.toUpperCase(), provinces: [name], uncertain: [],
+                boards: [DC_SOURCE], owners: [], religion: null });
+            province[name] = name.toUpperCase();
+        }
+    }
+    for (const byName of Object.values(DISTANT_TERRITORIES)) {
+        for (const [name, circle] of Object.entries(byName)) {
+            areas.push({ name: name.toUpperCase(), provinces: [], uncertain: [],
+                boards: [DC_SOURCE], owners: [], religion: null, territory: circle });
+        }
+    }
+    return { areas, province };
+}
+
 function parseAreas() {
     const dir = 'boards';
     // Every board that prints "| Area | Provinces |": Western Europe (e1a-e1f),
@@ -1968,7 +2065,17 @@ export function build() {
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
     const actionCards = parseActionCards();
-    const areaBook = parseAreas();
+    const areaBookWE = parseAreas();
+    const distant = parseDistantAreas();
+    // The Main Map's Areas (from the table walk) and the Distant Continents'
+    // (hand-transcribed from e3's prose, DEBT-DC-1) are two disjoint books —
+    // checked disjoint above — concatenated into the one `areas.json` every
+    // reader (EUNpr, EUView, the bot) already expects as a single table.
+    const areaBook = {
+        ...areaBookWE,
+        areas: areaBookWE.areas.concat(distant.areas),
+        province: { ...areaBookWE.province, ...distant.province },
+    };
     const tradeCards = parseTradeCards();
     const curia = parseCuria();
     const bots = parseBots();

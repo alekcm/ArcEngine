@@ -1,5 +1,5 @@
 {
-  "realms": 124,
+  "realms": 184,
   "playable": 17,
   "symbols": 50,
   "tokens": 186,
@@ -15,8 +15,8 @@
   "noteTokens": 67,
   "actionCards": 108,
   "actionGroups": 27,
-  "areas": 99,
-  "areaProvinces": 299,
+  "areas": 195,
+  "areaProvinces": 360,
   "areaConflicts": 8,
   "areaUnnamed": [
     "**Шов с чёрными треугольниками** (1)",

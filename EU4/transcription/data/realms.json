@@ -3,6 +3,102 @@
   "source": "EU4/transcription (text only)",
   "realms": [
     {
+      "id": "aceh",
+      "name": "Aceh*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Aceh",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:74",
+      "overlordId1444": null
+    },
+    {
+      "id": "adal",
+      "name": "Adal",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Adal",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:22",
+      "overlordId1444": null
+    },
+    {
+      "id": "ajam",
+      "name": "Ajam",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Isfahan",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:60",
+      "overlordId1444": null
+    },
+    {
+      "id": "ajuuraan",
+      "name": "Ajuuraan",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Ajuuraan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:24",
+      "overlordId1444": null
+    },
+    {
       "id": "albania",
       "name": "Albania",
       "boards": [
@@ -286,6 +382,150 @@
       "overlordId1444": null
     },
     {
+      "id": "ava",
+      "name": "Ava",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Burma",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:78",
+      "overlordId1444": null
+    },
+    {
+      "id": "ayutthaya",
+      "name": "Ayutthaya",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Siam",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:85",
+      "overlordId1444": null
+    },
+    {
+      "id": "aztec",
+      "name": "Aztec",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "Mexico",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:13",
+      "overlordId1444": null
+    },
+    {
+      "id": "baluchistan",
+      "name": "Baluchistan",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Baluchistan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:47",
+      "overlordId1444": null
+    },
+    {
+      "id": "banten",
+      "name": "Banten*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "S. Sumatra",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:86",
+      "overlordId1444": null
+    },
+    {
+      "id": "basra",
+      "name": "Basra*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Basra",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:48",
+      "overlordId1444": null
+    },
+    {
       "id": "bavaria",
       "name": "Bavaria",
       "boards": [
@@ -332,6 +572,78 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:41",
       "overlordId1444": "muscovy"
+    },
+    {
+      "id": "bengal",
+      "name": "Bengal",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Bengal",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:50",
+      "overlordId1444": null
+    },
+    {
+      "id": "benin",
+      "name": "Benin",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Benin",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:25",
+      "overlordId1444": null
+    },
+    {
+      "id": "bijapur",
+      "name": "Bijapur",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Goa/Deccan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:55",
+      "overlordId1444": null
     },
     {
       "id": "bitlis",
@@ -604,6 +916,30 @@
       "overlordId1444": null
     },
     {
+      "id": "brunei",
+      "name": "Brunei",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Brunei",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:77",
+      "overlordId1444": null
+    },
+    {
       "id": "brunswick",
       "name": "Brunswick",
       "boards": [
@@ -625,6 +961,30 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:60",
+      "overlordId1444": null
+    },
+    {
+      "id": "bukhara",
+      "name": "Bukhara*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Samarkand",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": null,
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:63",
       "overlordId1444": null
     },
     {
@@ -759,6 +1119,54 @@
       },
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:22",
+      "overlordId1444": null
+    },
+    {
+      "id": "c-africa",
+      "name": "C. Africa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "C. Africa",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:26",
+      "overlordId1444": null
+    },
+    {
+      "id": "c-america",
+      "name": "C. America",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "C. America",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:11",
       "overlordId1444": null
     },
     {
@@ -911,6 +1319,30 @@
       "overlordId1444": null
     },
     {
+      "id": "chagatai",
+      "name": "Chagatai",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Chagatai",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:97",
+      "overlordId1444": null
+    },
+    {
       "id": "circassia",
       "name": "Circassia",
       "boards": [
@@ -1052,6 +1484,54 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:59",
+      "overlordId1444": null
+    },
+    {
+      "id": "delhi",
+      "name": "Delhi",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Delhi",
+      "religion1444": null,
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "4D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:52",
+      "overlordId1444": null
+    },
+    {
+      "id": "demak",
+      "name": "Demak*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Java",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:81",
       "overlordId1444": null
     },
     {
@@ -1382,6 +1862,54 @@
       "overlordId1444": null
     },
     {
+      "id": "ethiopia",
+      "name": "Ethiopia",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Ethiopia",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:27",
+      "overlordId1444": null
+    },
+    {
+      "id": "fars",
+      "name": "Fars",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Fars",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Timurids",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:54",
+      "overlordId1444": "timurids"
+    },
+    {
       "id": "ferrara",
       "name": "Ferrara",
       "boards": [
@@ -1643,6 +2171,30 @@
       "overlordId1444": null
     },
     {
+      "id": "fulo",
+      "name": "Fulo*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mali",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:33",
+      "overlordId1444": null
+    },
+    {
       "id": "gazikumukh",
       "name": "Gazikumukh*",
       "boards": [
@@ -1788,6 +2340,30 @@
       "overlordId1444": null
     },
     {
+      "id": "gujarat",
+      "name": "Gujarat",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Gujarat",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:56",
+      "overlordId1444": null
+    },
+    {
       "id": "hamburg",
       "name": "Hamburg",
       "boards": [
@@ -1810,6 +2386,30 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:61",
       "overlordId1444": null
+    },
+    {
+      "id": "hejaz",
+      "name": "Hejaz",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Hejaz",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Mamluks",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:57",
+      "overlordId1444": "mamluks"
     },
     {
       "id": "holland",
@@ -1858,6 +2458,30 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:58",
       "overlordId1444": "denmark"
+    },
+    {
+      "id": "hormuz",
+      "name": "Hormuz",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Hormuz",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:59",
+      "overlordId1444": null
     },
     {
       "id": "hungary",
@@ -1909,6 +2533,102 @@
       "overlordId1444": null
     },
     {
+      "id": "inca",
+      "name": "Inca",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "Cuzco",
+      "religion1444": null,
+      "tax1444": 5,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "5D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:12",
+      "overlordId1444": null
+    },
+    {
+      "id": "japan",
+      "name": "Japan",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Honshu",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": "3D",
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:80",
+      "overlordId1444": null
+    },
+    {
+      "id": "jenne",
+      "name": "Jenne*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Songhai",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:36",
+      "overlordId1444": null
+    },
+    {
+      "id": "kanem-bornu",
+      "name": "Kanem Bornu*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Katsina",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:28",
+      "overlordId1444": null
+    },
+    {
       "id": "karaman",
       "name": "Karaman",
       "boards": [
@@ -1933,10 +2653,59 @@
       "overlordId1444": null
     },
     {
+      "id": "katsina",
+      "name": "Katsina",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Katsina",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:29",
+      "overlordId1444": null
+    },
+    {
+      "id": "kazakh",
+      "name": "Kazakh*",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Kazakhstan",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": null,
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:98",
+      "overlordId1444": null
+    },
+    {
       "id": "kazan",
       "name": "Kazan",
       "boards": [
-        "EE"
+        "EE",
+        "DC"
       ],
       "section": "Eastern Europe",
       "capitalArea": "Kazan",
@@ -1954,6 +2723,54 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:20",
+      "overlordId1444": null
+    },
+    {
+      "id": "khiva",
+      "name": "Khiva*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Khiva",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:61",
+      "overlordId1444": null
+    },
+    {
+      "id": "kilwa",
+      "name": "Kilwa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Kilwa",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:30",
       "overlordId1444": null
     },
     {
@@ -1979,6 +2796,54 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:98",
+      "overlordId1444": null
+    },
+    {
+      "id": "kongo",
+      "name": "Kongo",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Kongo",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:31",
+      "overlordId1444": null
+    },
+    {
+      "id": "korea",
+      "name": "Korea",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Korea",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:83",
       "overlordId1444": null
     },
     {
@@ -2150,6 +3015,30 @@
       "overlordId1444": null
     },
     {
+      "id": "madagascar",
+      "name": "Madagascar",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Madagascar",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:32",
+      "overlordId1444": null
+    },
+    {
       "id": "magdeburg",
       "name": "Magdeburg",
       "boards": [
@@ -2198,10 +3087,83 @@
       "overlordId1444": null
     },
     {
+      "id": "majapahit",
+      "name": "Majapahit",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Java",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:82",
+      "overlordId1444": null
+    },
+    {
+      "id": "malacca",
+      "name": "Malacca",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Malacca",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:84",
+      "overlordId1444": null
+    },
+    {
+      "id": "mali",
+      "name": "Mali",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mali",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:34",
+      "overlordId1444": null
+    },
+    {
       "id": "mamluks",
       "name": "Mamluks",
       "boards": [
-        "EE"
+        "EE",
+        "DC"
       ],
       "section": "Middle East",
       "capitalArea": "Egypt",
@@ -2337,6 +3299,30 @@
       "overlordId1444": null
     },
     {
+      "id": "manchu",
+      "name": "Manchu",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Manchu",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:99",
+      "overlordId1444": null
+    },
+    {
       "id": "mantua",
       "name": "Mantua",
       "boards": [
@@ -2433,6 +3419,30 @@
       "overlordId1444": null
     },
     {
+      "id": "ming",
+      "name": "Ming",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Beijing",
+      "religion1444": null,
+      "tax1444": 10,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 10,
+      "printed": {
+        "y1444": "10D",
+        "y1618": "10D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:76",
+      "overlordId1444": null
+    },
+    {
       "id": "moldavia",
       "name": "Moldavia",
       "boards": [
@@ -2457,6 +3467,30 @@
       "overlordId1444": "poland"
     },
     {
+      "id": "mongolia",
+      "name": "Mongolia",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Mongolia",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Oirat",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:100",
+      "overlordId1444": "oirat"
+    },
+    {
       "id": "morocco",
       "name": "Morocco",
       "boards": [
@@ -2478,6 +3512,30 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
+      "overlordId1444": null
+    },
+    {
+      "id": "mughals",
+      "name": "Mughals*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Delhi",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 8,
+      "printed": {
+        "y1444": null,
+        "y1618": "8D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:53",
       "overlordId1444": null
     },
     {
@@ -2643,6 +3701,78 @@
       "overlordId1444": null
     },
     {
+      "id": "mushasha",
+      "name": "Mushasha",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Basra",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:49",
+      "overlordId1444": null
+    },
+    {
+      "id": "mutapa",
+      "name": "Mutapa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mutapa",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:35",
+      "overlordId1444": null
+    },
+    {
+      "id": "najd",
+      "name": "Najd",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Najd",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:62",
+      "overlordId1444": null
+    },
+    {
       "id": "naples",
       "name": "Naples",
       "boards": [
@@ -2718,7 +3848,9 @@
       "id": "netherlands",
       "name": "Netherlands*",
       "boards": [
-        "WE"
+        "WE",
+        "DC",
+        "DC"
       ],
       "section": "HRE & Italy — Germany & Low Countries",
       "capitalArea": "Netherlands",
@@ -2829,18 +3961,18 @@
       "section": "Middle East",
       "capitalArea": "Astrakhan",
       "religion1444": null,
-      "tax1444": null,
-      "hasVassalToken": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
       "overlord1444": null,
       "marker1444": "",
       "religion1618": "muslim",
       "tax1618": 1,
       "printed": {
-        "y1444": null,
+        "y1444": "2D",
         "y1618": "M 1"
       },
       "setup": null,
-      "set": "1618",
+      "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:54",
       "overlordId1444": null
     },
@@ -2938,6 +4070,30 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:29",
+      "overlordId1444": null
+    },
+    {
+      "id": "oirat",
+      "name": "Oirat",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Oirat",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:102",
       "overlordId1444": null
     },
     {
@@ -3226,6 +4382,30 @@
       "overlordId1444": null
     },
     {
+      "id": "pasai",
+      "name": "Pasai",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Aceh",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:75",
+      "overlordId1444": null
+    },
+    {
       "id": "perm",
       "name": "Perm",
       "boards": [
@@ -3248,6 +4428,30 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:35",
       "overlordId1444": "muscovy"
+    },
+    {
+      "id": "persia",
+      "name": "Persia*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Isfahan",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 10,
+      "printed": {
+        "y1444": null,
+        "y1618": "10D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:66",
+      "overlordId1444": null
     },
     {
       "id": "poland",
@@ -3678,7 +4882,8 @@
       "id": "russia",
       "name": "Russia*",
       "boards": [
-        "EE"
+        "EE",
+        "DC"
       ],
       "section": "Eastern Europe",
       "capitalArea": "Moscow & R.",
@@ -3915,10 +5120,36 @@
       "overlordId1444": "bohemia"
     },
     {
+      "id": "songhai",
+      "name": "Songhai",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Songhai",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:37",
+      "overlordId1444": null
+    },
+    {
       "id": "spain",
       "name": "Spain*",
       "boards": [
-        "WE"
+        "WE",
+        "DC",
+        "DC"
       ],
       "section": "Western Europe",
       "capitalArea": "Castile",
@@ -4101,6 +5332,30 @@
       "overlordId1444": null
     },
     {
+      "id": "taungu",
+      "name": "Taungu*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Burma",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:79",
+      "overlordId1444": null
+    },
+    {
       "id": "teutonic-order",
       "name": "Teutonic Ord.",
       "boards": [
@@ -4150,6 +5405,54 @@
       "overlordId1444": null
     },
     {
+      "id": "timbuktu",
+      "name": "Timbuktu",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Timbuktu",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:38",
+      "overlordId1444": null
+    },
+    {
+      "id": "timurids",
+      "name": "Timurids",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Herat",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "3D+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:58",
+      "overlordId1444": null
+    },
+    {
       "id": "tlemcen",
       "name": "Tlemcen",
       "boards": [
@@ -4172,6 +5475,30 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:36",
       "overlordId1444": null
+    },
+    {
+      "id": "transoxiana",
+      "name": "Transoxiana",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Samarkand",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": "Timurids",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "3D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:64",
+      "overlordId1444": "timurids"
     },
     {
       "id": "transylvania",
@@ -4455,6 +5782,30 @@
       "overlordId1444": null
     },
     {
+      "id": "uzbek",
+      "name": "Uzbek",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Tyumen",
+      "religion1444": null,
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "4D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:103",
+      "overlordId1444": null
+    },
+    {
       "id": "venice",
       "name": "Venice",
       "boards": [
@@ -4586,6 +5937,30 @@
       "overlordId1444": null
     },
     {
+      "id": "vijayanagar",
+      "name": "Vijayanagar",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Deccan/Coro.",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "3D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:51",
+      "overlordId1444": null
+    },
+    {
       "id": "wallachia",
       "name": "Wallachia",
       "boards": [
@@ -4607,6 +5982,30 @@
       "setup": null,
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:42",
+      "overlordId1444": null
+    },
+    {
+      "id": "warsangali",
+      "name": "Warsangali*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Adal",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:23",
       "overlordId1444": null
     },
     {
@@ -4634,6 +6033,30 @@
       "overlordId1444": null
     },
     {
+      "id": "yarkand",
+      "name": "Yarkand*",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Yarkand",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:104",
+      "overlordId1444": null
+    },
+    {
       "id": "yaroslavl",
       "name": "Yaroslavl",
       "boards": [
@@ -4656,6 +6079,30 @@
       "set": "both",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:13",
       "overlordId1444": "muscovy"
+    },
+    {
+      "id": "yemen",
+      "name": "Yemen",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Yemen",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:65",
+      "overlordId1444": null
     },
     {
       "id": "zaporozhie",

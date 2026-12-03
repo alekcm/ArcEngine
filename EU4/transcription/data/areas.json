@@ -1432,6 +1432,1123 @@
       ],
       "owners": [],
       "religion": "catholic"
+    },
+    {
+      "name": "MEXICO",
+      "provinces": [
+        "Mexico"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL AMERICA",
+      "provinces": [
+        "Central America"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "QUITO",
+      "provinces": [
+        "Quito"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CUZCO",
+      "provinces": [
+        "Cuzco"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHARCAS",
+      "provinces": [
+        "Charcas"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHILE",
+      "provinces": [
+        "Chile"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TIMBUKTU",
+      "provinces": [
+        "Timbuktu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SONGHAI",
+      "provinces": [
+        "Songhai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MALI",
+      "provinces": [
+        "Mali"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KATSINA",
+      "provinces": [
+        "Katsina"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BENIN",
+      "provinces": [
+        "Benin"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "UPPER EGYPT",
+      "provinces": [
+        "Upper Egypt"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ETHIOPIA",
+      "provinces": [
+        "Ethiopia"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ADAL",
+      "provinces": [
+        "Adal"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "AJUURAAN",
+      "provinces": [
+        "Ajuuraan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL AFRICA",
+      "provinces": [
+        "Central Africa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KONGO",
+      "provinces": [
+        "Kongo"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KILWA",
+      "provinces": [
+        "Kilwa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MUTAPA",
+      "provinces": [
+        "Mutapa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MADAGASCAR",
+      "provinces": [
+        "Madagascar"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KHIVA",
+      "provinces": [
+        "Khiva"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SAMARKAND",
+      "provinces": [
+        "Samarkand"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ISFAHAN",
+      "provinces": [
+        "Isfahan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BASRA",
+      "provinces": [
+        "Basra"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HERAT",
+      "provinces": [
+        "Herat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BALKH",
+      "provinces": [
+        "Balkh"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DELHI",
+      "provinces": [
+        "Delhi"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "FARS",
+      "provinces": [
+        "Fars"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BALUCHISTAN",
+      "provinces": [
+        "Baluchistan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NAJD",
+      "provinces": [
+        "Najd"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HEJAZ",
+      "provinces": [
+        "Hejaz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HORMUZ",
+      "provinces": [
+        "Hormuz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GUJARAT",
+      "provinces": [
+        "Gujarat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DOAB",
+      "provinces": [
+        "Doab"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DECCAN",
+      "provinces": [
+        "Deccan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BENGAL",
+      "provinces": [
+        "Bengal"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GOA",
+      "provinces": [
+        "Goa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "COROMANDEL",
+      "provinces": [
+        "Coromandel"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "YEMEN",
+      "provinces": [
+        "Yemen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BEIJING",
+      "provinces": [
+        "Beijing"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "XI'AN",
+      "provinces": [
+        "Xi'an"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHENGDU",
+      "provinces": [
+        "Chengdu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HANGZHOU",
+      "provinces": [
+        "Hangzhou"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CANTON",
+      "provinces": [
+        "Canton"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KOREA",
+      "provinces": [
+        "Korea"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HONSHU",
+      "provinces": [
+        "Honshu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KYUSHU",
+      "provinces": [
+        "Kyushu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SIAM",
+      "provinces": [
+        "Siam"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BURMA",
+      "provinces": [
+        "Burma"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ACEH",
+      "provinces": [
+        "Aceh"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MALACCA",
+      "provinces": [
+        "Malacca"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BRUNEI",
+      "provinces": [
+        "Brunei"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "JAVA",
+      "provinces": [
+        "Java"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "VOLGA",
+      "provinces": [
+        "Volga"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TYUMEN",
+      "provinces": [
+        "Tyumen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "OIRAT",
+      "provinces": [
+        "Oirat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NOGAI",
+      "provinces": [
+        "Nogai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHAGATAI",
+      "provinces": [
+        "Chagatai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MONGOLIA",
+      "provinces": [
+        "Mongolia"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MANCHU",
+      "provinces": [
+        "Manchu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "FURDAN",
+      "provinces": [
+        "Furdan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HUDSON BAY",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "CANADA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GREAT PLAINS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GREAT LAKES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "VIRGINIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "NEW ENGLAND",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "CALIFORNIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "MISSISSIPPI",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "FLORIDA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "ANTILLES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "NEW GRANADA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GUYANA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "AMAZONAS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "PERNAMBUCO",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "BAHIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "MINAS GERAIS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "RIO DE JANEIRO",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "LA PLATA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GOLD COAST",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "ANGOLA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "CAPE OF GOOD HOPE",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "NATAL",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "PHILIPPINES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "SOUTH SUMATRA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "MOLUCCAS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "VOGELKOP",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "PAPUA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "TIMOR",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "WESTERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "EASTERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "SOUTHERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "URAL",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "WEST SIBERIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "EAST SIBERIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "OKHOTSK",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
     }
   ],
   "province": {
@@ -1733,7 +2850,68 @@
     "Sieradz": "WIELKOPOLSKA",
     "Silesia": "WIELKOPOLSKA",
     "Danzig": "WIELKOPOLSKA",
-    "Kulm": "WIELKOPOLSKA"
+    "Kulm": "WIELKOPOLSKA",
+    "Mexico": "MEXICO",
+    "Central America": "CENTRAL AMERICA",
+    "Quito": "QUITO",
+    "Cuzco": "CUZCO",
+    "Charcas": "CHARCAS",
+    "Chile": "CHILE",
+    "Timbuktu": "TIMBUKTU",
+    "Songhai": "SONGHAI",
+    "Mali": "MALI",
+    "Katsina": "KATSINA",
+    "Benin": "BENIN",
+    "Upper Egypt": "UPPER EGYPT",
+    "Ethiopia": "ETHIOPIA",
+    "Adal": "ADAL",
+    "Ajuuraan": "AJUURAAN",
+    "Central Africa": "CENTRAL AFRICA",
+    "Kongo": "KONGO",
+    "Kilwa": "KILWA",
+    "Mutapa": "MUTAPA",
+    "Madagascar": "MADAGASCAR",
+    "Khiva": "KHIVA",
+    "Samarkand": "SAMARKAND",
+    "Isfahan": "ISFAHAN",
+    "Basra": "BASRA",
+    "Herat": "HERAT",
+    "Balkh": "BALKH",
+    "Delhi": "DELHI",
+    "Fars": "FARS",
+    "Baluchistan": "BALUCHISTAN",
+    "Najd": "NAJD",
+    "Hejaz": "HEJAZ",
+    "Hormuz": "HORMUZ",
+    "Gujarat": "GUJARAT",
+    "Doab": "DOAB",
+    "Deccan": "DECCAN",
+    "Bengal": "BENGAL",
+    "Goa": "GOA",
+    "Coromandel": "COROMANDEL",
+    "Yemen": "YEMEN",
+    "Beijing": "BEIJING",
+    "Xi'an": "XI'AN",
+    "Chengdu": "CHENGDU",
+    "Hangzhou": "HANGZHOU",
+    "Canton": "CANTON",
+    "Korea": "KOREA",
+    "Honshu": "HONSHU",
+    "Kyushu": "KYUSHU",
+    "Siam": "SIAM",
+    "Burma": "BURMA",
+    "Aceh": "ACEH",
+    "Malacca": "MALACCA",
+    "Brunei": "BRUNEI",
+    "Java": "JAVA",
+    "Volga": "VOLGA",
+    "Tyumen": "TYUMEN",
+    "Oirat": "OIRAT",
+    "Nogai": "NOGAI",
+    "Chagatai": "CHAGATAI",
+    "Mongolia": "MONGOLIA",
+    "Manchu": "MANCHU",
+    "Furdan": "FURDAN"
   },
   "uncertain": {
     "Polockas": {

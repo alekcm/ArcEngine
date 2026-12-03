@@ -77,9 +77,18 @@ test('DEBT-BOT-4: ровно 15 держав помечены set=1618, Netherla
     const L = { State: page.get('EUState'), Rules: page.get('EURules'), View: page.get('EUView') };
     const EU_DATA = page.get('EU_DATA');
     const only1618 = [...EU_DATA.realms.realms].filter(r => r.set === '1618').map(r => String(r.id)).sort();
-    assert.deepEqual(only1618, ['algiers', 'brandenburg-prussia', 'gazikumukh', 'kurland', 'nogai',
-        'parma', 'polish-lithuania', 'russia', 'spain', 'stettin', 'transylvania', 'tripoli',
-        'tuscany', 'wolgast', 'zaporozhie']);
+    // DEBT-DC-1 (closed): the Distant Continents realm aid prints economy as
+    // "2D"/"Muslim 15D+v", not WE/EE's "C 9+v" — once the importer reads that
+    // format too, 15 more DC Realms with no 1444 table row at all join this
+    // list (Aceh, Banten, Basra, Bukhara, Demak, Fulo, Jenne, Kanem Bornu,
+    // Kazakh, Khiva, Mughals, Persia, Taungu, Warsangali, Yarkand) — and Nogai,
+    // previously miscounted as 1618-only by the very same parsing bug, now
+    // correctly reads `both` (its own 1444 row is "2D").
+    assert.deepEqual(only1618, ['aceh', 'algiers', 'banten', 'basra', 'brandenburg-prussia',
+        'bukhara', 'demak', 'fulo', 'gazikumukh', 'jenne', 'kanem-bornu', 'kazakh', 'khiva',
+        'kurland', 'mughals', 'parma', 'persia', 'polish-lithuania', 'russia', 'spain', 'stettin',
+        'taungu', 'transylvania', 'tripoli', 'tuscany', 'warsangali', 'wolgast', 'yarkand',
+        'zaporozhie']);
     assert.equal(EU_DATA.realms.realms.find(r => r.id === 'netherlands').set, 'both',
         'Netherlands имеет 1444-карту (Dutch Revolt), хоть tax1444 и пуст — не 1618-только');
     const state = L.State.create({ seed: 1 });
