@@ -423,8 +423,11 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
                 // "Select Realm for which this [Claim] is valid (Prefer Opponent,
                 // then highest NPR Strength)" — every Realm with a stake in the
                 // Area the Claim sits on, not just the one `realmOfArea` names (an
-                // Area two NPRs split offers either as a valid target).
-                const realm = preferOpponent(state, realmsOfArea(state, die.claim));
+                // Area two NPRs split offers either as a valid target). The Bot's
+                // own Realm can hold land in that same Area (a shared border Area)
+                // but is never a Realm "for which this Claim is valid" against
+                // itself, so it is never a candidate here.
+                const realm = preferOpponent(state, realmsOfArea(state, die.claim).filter(id => id !== mat.id));
                 const war = realm ? EUBot.marchToWar(state, mat, realm, { area: die.claim, die: die.die,
                     why: 'щит ' + die.claim + ' совпал с броском ' + die.die
                         + ' — повод для войны: ' + realm }) : null;

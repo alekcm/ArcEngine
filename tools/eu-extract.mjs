@@ -547,7 +547,7 @@ function parseEventOptions(body) {
         }
         // The card's own labels (Маркер / Персонаж / Вторичные эффекты / Нижние
         // символы) are read separately; they are not part of the Event's text.
-        if (/^(Маркер|Персонаж|Вторичные эффекты|Нижни[ех] символ|Правитель|Примечание|Источник):/.test(bare)) continue;
+        if (/^(Маркер|Персонаж|Вторичные эффекты|Нижни[ех] символ|Правитель|Принадлежность|Примечание|Источник):/.test(bare)) continue;
         if (line.startsWith('**') && /^\*\*[^*]+:\*\*/.test(line)) continue;
         if (current) current.text = (current.text ? current.text + ' ' : '') + bare;
         else plain.push(bare);
@@ -935,14 +935,27 @@ function parseTargeting() {
 
 function parseEvents() {
     const dir = 'cards';
-    const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
+    // Two sources print the same kind of card:
+    //  - `dd-events-*.md` (Defying Destiny / Fate of Empires): the 24 secondary
+    //    and Deluxe-only Realms, read from the DD PDF.
+    //  - `events-age-N-rowNN.md`: the physical printed sheet of the base game,
+    //    read cell by cell (10 per row) — the 17 base/featured Realms (Austria,
+    //    Brandenburg(-Prussia), Byzantium, Castile(/Spain), Denmark, England,
+    //    France, Mamluks, Muscovy(/Russia), Netherlands, Ottomans, Papal States,
+    //    Poland, Portugal, Sweden, Ulm, Venice) plus every A- and B-Event of the
+    //    base game. Disjoint ID ranges from `dd-`, confirmed by `seen`.
+    const names = fs.readdirSync(files(dir))
+        .filter(n => /^dd-events-.*\.md$/.test(n) || /^events-age-\d-row\d+\.md$/.test(n))
+        .sort();
     const cards = [];
     const seen = new Map();
     for (const name of names) {
         const rel = dir + '/' + name;
         const text = read(rel);
-        // Each "## …" is one card: "## 11A-4 Growth of Cities" or
-        // "## Aragon — 118-1 The Aragonese Succession" (a Realm-specific card).
+        // Each "## …" is one card: "## 11A-4 Growth of Cities", "## Aragon —
+        // 118-1 The Aragonese Succession" (a dd- Realm-specific card), or
+        // "## r03c03 — 101-1 The Hungarian Throne" (a row-sheet cell: the grid
+        // position is not a Realm name and is discarded below).
         const parts = text.split(/^## /m).slice(1);
         for (const part of parts) {
             const lines = part.split('\n');
@@ -951,20 +964,38 @@ function parseEvents() {
             if (!m) continue;
             const id = m[2].trim();
             if (seen.has(id)) continue;
-            // A Realm-specific card prints its Realm in two ways: in front of the
-            // ID ("## Aragon — 118-1 …") or after the title ("## 102-3 The
-            // Impotent King — Castile"). Both are the same fact.
-            let realmName = m[1] ? m[1].trim() : '';
+            // A Realm-specific card prints its Realm in up to three ways: in
+            // front of the ID ("## Aragon — 118-1 …"), after the title
+            // ("## 102-3 The Impotent King — Castile"), or on the row sheet's
+            // own "**Принадлежность:**" line next to the sort mark (read below,
+            // once the body is known) — the grid cell "rNNcNN" before the ID is
+            // never a Realm name.
+            let realmName = m[1] && !/^r\d+c\d+$/i.test(m[1].trim()) ? m[1].trim() : '';
             let title = m[3].trim();
             if (!realmName) {
                 const tail = /\s+—\s+([A-Z][A-Za-z ./]+)$/.exec(title);
                 if (tail) { realmName = tail[1].trim(); title = title.slice(0, tail.index).trim(); }
             }
             const body = lines.slice(1).join('\n');
+            // The row sheet prints the Realm on the same line as the sort mark:
+            // "**Маркер:** 1. **Принадлежность:** Austria." — read it before the
+            // line is stripped below. A-/B-Events carry no such field.
+            if (!realmName) {
+                const owner = /\*\*Принадлежность:\*\*\s*([^\n.]+)/.exec(body);
+                if (owner) realmName = owner[1].trim();
+            }
             const { options, plain } = parseEventOptions(body.replace(/\*\*Маркер:[\s\S]*?\n/, '\n'));
-            const secondary = /\*\*Вторичные эффекты:\*\*\s*([^\n]+)/.exec(body);
+            let secondary = /\*\*Вторичные эффекты:\*\*\s*([^\n]+)/.exec(body);
+            // The row sheet spells out "не изображены" (none printed) instead of
+            // omitting the line the way dd- cards do when a card has no bottom
+            // symbols at all; a trailing transcription note ("Подчёркивание …
+            // сохранено") is not a fourth effect either. Both read as "no
+            // secondary effects", same as the dd- cards' missing line.
+            if (secondary && /^не изображен/i.test(secondary[1].trim())) secondary = null;
             const bottoms = /\*\*Нижни[ех] символ[ыа]:?\*\*\s*([^\n]+)/.exec(body);
-            const character = /\*\*Персонаж:\*\*\s*([^\n]+)/.exec(body);
+            // The row sheet names its character line "Правитель" (Ruler) where
+            // the dd- cards say "Персонаж" (Character) — same fact either way.
+            const character = /\*\*(?:Персонаж|Правитель):\*\*\s*([^\n]+)/.exec(body);
             const record = {
                 id,
                 age: ageOfEventId(id),

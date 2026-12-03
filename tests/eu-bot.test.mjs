@@ -514,10 +514,16 @@ test('Боты: военная схема ведёт от щита до войн
     assert.ok(claim.die >= 1 && claim.die <= P.Data.BOT.CHART_DIE, 'бросок — грань кубика');
     assert.equal(P.R.apply(state, { t: 'botClaim', area: claim.target, realm: claim.realm }, { seat: 2 }).ok, true);
     assert.equal(state.mats[2].claims.includes(claim.target), true);
-    // A Claim is like a Casus Belli: the next step is the War.
+    // A Claim is like a Casus Belli: the next step is the War. Node 2 rolls its
+    // own die and picks "Realm for which this Claim is valid (Prefer Opponent,
+    // then highest NPR Strength)" among every stakeholder of the claimed Area —
+    // that is not always the one Realm node 5 happened to land on when the Area
+    // sits on more than one Realm, so the printed fact to check is membership,
+    // not identity.
     const war = P.Bot.militaryPlan(state, 2);
     assert.equal(war.step, 'declareWar');
-    assert.equal(war.realm, claim.realm);
+    assert.ok(P.Bot.realmsOfArea(state, claim.target).includes(war.realm),
+        'повод — держава со ставкой в области щита');
     const declared = P.R.apply(state, { t: 'botDeclareWar', realm: war.realm, cost: war.cost }, { seat: 2 });
     assert.equal(declared.ok, true, declared.reason);
     assert.equal(state.wars.length, 1);
@@ -1147,7 +1153,11 @@ test('Боты: "Prefer Opponent" — узел 1 отдаёт равную си�
 
 test('Боты: "Prefer Opponent" — узел 2 видит оба Реалма Area, которую делят между собой', () => {
     const P = page();
-    const state = militaryParty(P, 1);
+    // Seed 5: node 2's own die (`claimDie`) must land on the printed number of
+    // this Claim on its first roll, so the scenario below is about that node and
+    // not about a retry; a seed is just which one does that after the Event deck
+    // shuffle at `start` (its size is a transcribed fact, not a free knob).
+    const state = militaryParty(P, 5);
     // ANDALUCIA is split in `data/areas.json` between Castile (a seat, most of
     // the Area's Towns) and Granada (an NPR holding Granada & Gibraltar) — the
     // single-owner `areaOwner` the old code read names only Granada, but the
@@ -1170,7 +1180,9 @@ test('Боты: "Prefer Opponent" — узел 2 видит оба Реалма 
 
 test('Боты: "Prefer Opponent" — узел 2 среди двух NPR одной Area берёт более сильный', () => {
     const P = page();
-    const state = militaryParty(P, 1);
+    // Same seed as the test above, for the same reason: node 2's die must hit
+    // this Claim's printed number on the first roll.
+    const state = militaryParty(P, 5);
     // OTTOMAN CORE is split between two NPRs alone (no seat owns a Town
     // there): `areaOwner` (single highest-tax owner) returns null for it, so
     // the old single-owner lookup found no Realm to fight at all. Both NPRs
