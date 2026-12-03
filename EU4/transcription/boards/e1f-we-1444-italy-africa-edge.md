@@ -10,7 +10,7 @@
 |---|---|---|
 | CENTRAL ITALY | Ferrara (★? подчёркивание не верифицировано); Firenze (**✓** = столица ›Florence); Pisa; Siena (**✓** = столица ›Siena); Ancona (папский щит); **Roma** (**✓ подчёркнута** = столица ›Papal States; **silver-рамка**, бледный флаг с **перекрещёнными ключами и тиарой**; **якорь-порт**; **красный диск с biretta** (кардинальская шапка) справа-сверху от щита; **золотое распятие** справа — метка №Y полностью подтверждена кропом Y 3×) | «не HRE» per player aid (Papal St.); Catholic watermark; red-yellow пунктир у западной кромки Segment (флаг трассы) |
 | NAPLES | Napoli (**✓** = столица ›Naples); Bari; Salerno | щиты — blue-fleur-de-lis (Анжу/Anjou) + малый золотой щит у Napoli (vassal-маркер → Aragon per player aid «C 4 → Aragon»? — флаг); Catholic watermark; «не HRE» per player aid |
-| LOMBAR[DI] (доп.) | Mantova (★? подчёркивание?); Parma; (Piemonte, Cremona, Milano ✓ — E1e) | player aid: Mantua | Lombardy → Mantova = столица ›Mantua (верифицировать) |
+| LOMBARDY (доп.) | Mantova (★? подчёркивание?); Parma; (Piemonte, Cremona, Milano ✓ — E1e) | player aid: Mantua | Lombardy → Mantova = столица ›Mantua (верифицировать); полное написание — e1e:105 |
 | VENETIA (доп.) | Venezia (★? подчёркивание не верифицировано); (Verona, Treviso — E1d) | player aid: Venice | Venetia → Venezia = столица ›Venice («не HRE») |
 | DALMATIA | Zara (якорь); Ragusa (якорь; красно-белый полосатый щит) | player aid: Ragusa | Dalmatia | C 1 → Ottomans (vassal-маркер? — флаг) |
 | Bosnia/Hum (кромка) | Hum (щит blue-silver bend?); label «Bosnia» | **watermark «Diverse Faiths»** (≈ (4305, 2730)); Area-принадлежность (DALMATIA vs CRO. & BOSN. — label не виден) — флаг |

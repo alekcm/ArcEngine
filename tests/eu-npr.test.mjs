@@ -519,3 +519,39 @@ test('NPR: карта настройки державы — не заявка п
         assert.ok(P.Npr.provinces(state, id).length >= 1, id + ': земли нет');
     }
 });
+
+test('NPR: земля на карте — и таун на карте настройки, и печатная провинция', () => {
+    const P = page();
+    const state = party(P);
+    // Moskva is on Muscovy's setup card AND in the printed Area MOSCOW & RYAZAN.
+    // Reading the card as "off the map" gave the Area to the three one-Tax
+    // neighbours (Tver, Ryazan, Odoyev) and left the Area's host with nothing.
+    assert.equal(P.Npr.provinces(state, 'muscovy').some(p => p.name === 'Moskva'), true,
+        'Москва — земля Москвы, хотя стоит на её карте');
+    assert.equal(P.Npr.provinces(state, 'tver').some(p => p.name === 'Moskva'), false,
+        'Москва не уходит Твери');
+    // London is the same case in the west: England's card names it, the board
+    // prints it in EAST ANGLIA, and the Area has no other claimant.
+    const england = P.Npr.provinces(state, 'england').map(p => p.name);
+    assert.equal(england.includes('London'), true, 'Лондон — земля Англии');
+    // A Town on another Realm's card is still drawn from the map: Selanik stands
+    // on the Ottoman card, and Byzantium (which prints the same Area) never takes it.
+    const macedonia = [...P.Npr.areaHolders('MACEDONIA & THRACE')];
+    assert.equal(macedonia.length, 1, 'у области один держатель');
+    assert.equal(macedonia[0][0], 'Selanik');
+    assert.equal(macedonia[0][1], 'ottomans');
+});
+
+test('NPR: карта настройки — это карта, а не строка карты', () => {
+    const P = page();
+    // \"Amsterdam and Zeeland, or Brugge and Gent, or Antwerpen and Breda\" is a
+    // printed CHOICE. Counting its four Towns as four Provinces read the whole
+    // NETHERLANDS Area as already on the mat.
+    const neth = P.Npr.realmById('netherlands');
+    const printed = (neth.setup.provinces || []).map(p => p.name).join(' ');
+    assert.match(printed, /or/i, 'карта Нидерландов печатает выбор');
+    const holders = [...P.Npr.areaHolders('NETHERLANDS')];
+    assert.ok(holders.length >= 1, 'у NETHERLANDS есть держатели');
+    assert.equal(holders.every(([, who]) => who !== 'netherlands'), true,
+        'Нидерланды не держат область, которой их тауны не принадлежат');
+});

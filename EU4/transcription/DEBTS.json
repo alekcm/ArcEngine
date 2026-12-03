@@ -5,12 +5,12 @@
   "debts": [
     {
       "id": "DEBT-PROV-1",
-      "title": "Провинции, напечатанные пачками, не извлечены",
-      "need": "eu-extract читает колонку Provinces по разделителю «;»/«,» и дробящих запятую не разбирает: строка «**Edirne** (нота), **Ankara** (нота), ...» даёт одну «провинцию» из предложения, которое он же потом отбрасывает.",
-      "evidence": "areas.json: 88 областей, 257 провинций; Edirne, Constantinople, Ankara, Amasya, Kastamonu, Trebizond, Konya, Karaman, Adana, Tabriz — ни одной нет, хотя e4 §Османское ядро/бейлики/Персия их печатает. 4 области e4 (Ottoman core, beyliks, Artuqid/Dulkadir, Persia) и 1 e1d (SAVOY-регион) в данные не попали вовсе. e1e печатает провинции построчно (| Bremen | ... |), e1a-e1c — через «;»; e4/e2 местами — через «,» внутри жирного.",
-      "blocks": "Османы/бейлики/Сефсвиды/Крым — пустая земля; война с ними считается по нулю провинций; Crusade-условие «2+ мусульманские провинции в области» на этих областях не имеет данных. Это и есть первопричина DEBT-PROV-2.",
+      "title": "Провинции, напечатанные пачками (жирным), не извлечены",
+      "need": "eu-extract читает колонку Provinces по разделителям «;» и «,». Строки, где каждая провинция напечатана жирным с нотой в скобках («**Edirne** (якорь; картуш), **Constantinople** (щит)…»), дают один кусок-предложение, который parseProvinceCell отбрасывает: имя в нём содержит «(». Области с именем в скобках ((Ottoman core), (beyliks), (Artuqid/Dulkadir), (Persia?)) eu-extract отбрасывает намеренно — имени области на поле нет, а выдумывать его нельзя.",
+      "evidence": "areas.json: 88 областей / 257 провинций. Нет: Edirne, Constantinople, Ankara, Amasya, Konya, Karaman, Adana, Kastamonu (e4 §Османское ядро/бейлики), Trebizond, Tabriz (e4), Morea, Athina, Rhodes, Creta (GREECE/Эгей, отметка E2/E4). Проверено по данным, а не по памяти.",
+      "blocks": "Османское ядро и бейлики — пустая земля. Byzantium (карта Constantinople+Morea) и Ottomans (13 провинций) не получают ни одной провинции в MACEDONIA & THRACE: у области в данных одна провинция (Selanik). Война и Crusade на этих державах считают по нулю.",
       "source": "EU4/transcription/boards/e2-ee-1444.md §Ottoman core; e4-middle-east-africa-1444.md §1 (Османское ядро, бейлики, Персия); e1d §SAVOY-регион",
-      "fix": "parseProvinceCell: разбирать ячейку, где провинции разделены жирным или запятой после «**» (шаблон '**Name**' как граница). Добавить области с именем в скобках ((Ottoman core) → Ottoman core), сверив с aid: у них нет ярлыка области на поле — имя надо брать из player aid, а не выдумывать.",
+      "fix": "parseProvinceCell: у строк, где провинции напечатаны жирным, брать границей «**» (а не только «;»/«,»). Имена областей в скобках — не извлекать автоматически, а сопоставить с player aid поимённо (у (Ottoman core) ярлыка на поле нет; aid печатает только Capital Area «Mace. & Thr.» — это отдельное решение о том, какой области принадлежит ядро).",
       "guard": {
         "file": "EU4/transcription/data/areas.json",
         "missing": [
@@ -26,15 +26,16 @@
     },
     {
       "id": "DEBT-PROV-2",
-      "title": "30 держав без земли",
-      "need": "EUNpr.provinces() пусто у 30 держав: 10 — имя столичной области не совпало с данными (Bosnia, Candar, Croatia, Djerid, Karaman, Naxos, Parma, Ramazan, Trebizond, Tripoli), 20 — область есть, но держателей нет (Muscovy, Ottomans, Byzantium, Poland, Portugal, Netherlands, Spain, Tuscany, Algiers, Nogai, Russia, Mazovia, Stettin, Wolgast, Kurland, Zaporozhie, Transylvania, Gazikumukh, Brandenburg-Prussia, Polish-Lithuania).",
-      "evidence": "Замер V35: 30 из 124. Для Ottomans tax=15 и 13 провинций на карте настройки, но MACEDONIA & THRACE держателей не имеет — значит у области нет провинций в данных (DEBT-PROV-1), а setup-карта сама по себе провинций не даёт. У Bosnia/Croatia/Karaman и т.п. capitalArea 'Serbia & Alb.', 'Croatia & Bosnia', 'Karaman' — таких имён в areas.json нет: короткие имена областей в realms.json сжаты и resolveArea их не находит.",
-      "blocks": "Схемы Military 7–8 (сила цели), Diplomacy 3–4 (Base Tax соседа), War/Peace Resolution по провинциям — у этих держав считают ноль. Сейчас обходится Capital Area из realms.json, то есть ноль же.",
+      "title": "26 держав без земли (было 30)",
+      "need": "EUNpr.provinces() пусто у 26 держав из 124. Причины ТРИ, и они разные: (а) 2 державы с картой настройки — Byzantium и Netherlands: у Byzantium карта (Constantinople, Morea) лежит в областях, которых нет в данных (DEBT-PROV-1), у Netherlands карта — напечатанный выбор «Amsterdam and Zeeland, or Brugge and Gent, or Antwerpen and Breda», и все её тауны записаны в HOLLAND/FLANDERS, а не в NETHERLANDS; (б) 7 имён столичных областей в realms.json не совпали ни с одной областью данных: Cro. & Bosn. (Bosnia, Croatia), N. Anatolia (Candar), N. Sahara (Djerid), Karaman (Karaman, Ramazan), Aegean Arch. (Naxos), Rum (Trebizond), Tripolitania (Tripoli); (в) 17 записей 1618 / без Base Tax 1444 (Algiers, Spain, Tuscany, Transylvania, Nogai, Russia, Poland-Lithuania, Kurland, Zaporozhie, Stettin, Wolgast, Brandenburg-Prussia, Gazikumukh, Parma, Mazovia, Polish-Lithuania, Parma) — у них нет ни провинций, ни печатного налога 1444, и это не долг, а свойство данных (см. DEBT-BOT-4).",
+      "evidence": "Замер V35 после починки: пусто 26. Пример: Muscovy получает только Moskva (карта державы занимает 9 провинций, которых нет на карте), Macedonia & Thrace даёт Ottomans Selanik, а Byzantium — ничего.",
+      "blocks": "Сила цели в Military 7–8, Base Tax соседа в Diplomacy 3–4, War/Peace по провинциям — у этих держав считают ноль или занижено.",
       "source": "EU4/transcription/data/realms.json (capitalArea), areas.json, tests/eu-npr.test.mjs",
-      "fix": "Две части: (1) починить DEBT-PROV-1 — закроет тех, у кого область есть; (2) таблица сокращений capitalArea → имя области (Mace. & Thr. → MACEDONIA & THRACE уже работает, Karaman → ?; для beyliks имени области на поле нет, нужно решение: область по aid). Проверка: provinceCount>0 у всех 124, кроме 1618-only.",
+      "fix": "(а) закрывается DEBT-PROV-1 + решение по карте-выбору Netherlands; (б) таблица сокращений aid → имя области, но только там, где имя области существует в данных: Cro. & Bosn. → CROATIA & BOSNIA (области нет — сначала транскрибировать её с e1f), Rum/N. Anatolia/Karaman/Tripolitania/Aegean Arch. — тоже сначала транскрипция; (в) не чинится, это 1618-записи (DEBT-BOT-4).",
       "guard": {
         "file": "EU4/transcription/data/areas.json",
         "missing": [
+          "Constantinople",
           "Edirne"
         ]
       },
@@ -162,6 +163,24 @@
         "missing": []
       },
       "owner": "код"
+    },
+    {
+      "id": "DEBT-AREA-1",
+      "title": "Семь имён столичных областей не совпали с данными",
+      "need": "realms.json печатает Capital Area сокращением aid: Cro. & Bosn., N. Anatolia, N. Sahara, Karaman, Aegean Arch., Rum, Tripolitania. resolveArea не находит ни одну: таких областей нет в areas.json.",
+      "evidence": "Замер V35: из 70 различных Capital Area не разрешилось 7 (было 8 — Lombardy закрыт: доски e1c/e1d/e1f печатали фрагмент «LOMBAR[DI]», e1e:105 даёт полное «LOMBARDY», области слились в одну).",
+      "blocks": "Bosnia, Croatia, Candar, Djerid, Karaman, Ramazan, Naxos, Trebizond, Tripoli — без земли (DEBT-PROV-2б).",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md (CROATIA & BOSNIA, TRIPOLITANIA, N. SAHARA); e4 §Анатолия (KARAMAN, RUM, NORTHERN ANATOLIA); e4 §Эгей (AEGEAN ARCHIPELAGO)",
+      "fix": "Транскрибировать эти области с досок (у всех есть ярлык на поле — кроме N. Sahara, которую aid печатает, а доска зовёт «deserts»). После этого resolveArea найдёт их без таблицы сокращений.",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing": [
+          "CROATIA & BOSNIA",
+          "TRIPOLITANIA",
+          "N. SAHARA"
+        ]
+      },
+      "owner": "данные"
     }
   ]
 }

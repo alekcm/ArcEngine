@@ -47,7 +47,7 @@
 
 | Area | Provinces | Наблюдения |
 |---|---|---|
-| LOMBAR[DI] | Milano; Brescia; Cremona; Piemonte; Mantova; Parma; Genova (**подчёркнута** = столица ›Genoa) | щиты: Milano — золотой/синий (Visconti?); Brescia — синий с золотым орлом; Cremona — бело-красный; Piemonte — «F E R T»-щит; Mantova — красный крест на белом; Parma — белый с красным крестом; Genova — белый с красным крестом; «LOMBARD» label fragment |
+| LOMBARDY | Milano; Brescia; Cremona; Piemonte; Mantova; Parma; Genova (**подчёркнута** = столица ›Genoa) | щиты: Milano — золотой/синий (Visconti?); Brescia — синий с золотым орлом; Cremona — бело-красный; Piemonte — «F E R T»-щит; Mantova — красный крест на белом; Parma — белый с красным крестом; Genova — белый с красным крестом; «LOMBARD» label fragment |
 | VENETIA | Venezia (**?подчёркнута** — флаг); Verona; Treviso; (Padova? — fragment) | щиты: Venezia — крупный золотой с львом (Mark's lion); Verona/Treviso — синий с золотым львом (›Venice, «не HRE» per player aid); **Krain** (красно-белый) и **Rijeka** (красно-белый шахматный) у восточной кромки — атрибуция Area (Venetia vs Cro./Dalm.) — флаг E1e |
 | CENTRAL ITALY | Firenze (**подчёркнута** = столица ›Florence); Pisa; Siena (**подчёркнута** = столица ›Siena); Ancona; Ferrara (**?подчёркнута** — флаг); (Roma — не в кропе, E1f) | щиты: Firenze — золотой щит с красным fleur-de-lis; Pisa — белый с красным крестом; Siena — белый с чёрным/серебряным; Ancona — красно-белый (папский); Ferrara — серый щит; player aid: Ferrara/Florence/Papal St./Siena = Capital Area «C. Italy» |
 | SWITZERLAND | Bern; St. Gallen; Genève | щиты «F E R T»-белый с красным крестом (Genève/Savoy-style); треугольный шов (Alps) вокруг |

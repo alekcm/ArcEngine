@@ -78,11 +78,13 @@ test('токены: область находится по печатному и
     const played = play(P, state, 'You gain 2 [Influence] in C. ITALY and a [Claim] in LOMBARD.');
     assert.equal(played.refused.length, 0, JSON.stringify(played.refused));
     assert.equal(played.steps.length, 2);
-    // "C. ITALY" is CENTRAL ITALY on the board, "LOMBARD" is LOMBARDI.
+    // "C. ITALY" is CENTRAL ITALY on the board, "LOMBARD" is LOMBARDY — the full
+    // spelling the boards give it (e1e:105: «LOMBAR[DI]» = «LOMBARDY», the first
+    // reading was a fragment cut by the crop). A card abbreviates, the map prints.
     assert.equal(played.steps[0].area, 'CENTRAL ITALY');
-    assert.equal(played.steps[1].area, 'LOMBARDI');
+    assert.equal(played.steps[1].area, 'LOMBARDY');
     const mat = state.mats[0];
-    assert.equal(mat.claims.filter(c => c === 'LOMBARDI').length, 1, 'клайм лёг в LOMBARDI');
+    assert.equal(mat.claims.filter(c => c === 'LOMBARDY').length, 1, 'клайм лёг в LOMBARDY');
     assert.ok(inArea(mat, 'CENTRAL ITALY') >= 2, 'влияние легло в CENTRAL ITALY');
 });
 

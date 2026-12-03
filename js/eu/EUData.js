@@ -5510,6 +5510,16 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "DI",
+          "count": 12,
+          "kind": "abbrev",
+          "files": [
+            "BATCHES.md",
+            "boards/e1d-we-1444-central-italy-med.md",
+            "boards/e1e-we-1444-north-east.md"
+          ]
+        },
+        {
           "raw": "",
           "count": 11,
           "kind": "note",
@@ -5523,16 +5533,6 @@ const EU_DATA = {
           "kind": "note",
           "files": [
             "BATCHES.md"
-          ]
-        },
-        {
-          "raw": "DI",
-          "count": 11,
-          "kind": "abbrev",
-          "files": [
-            "BATCHES.md",
-            "boards/e1c-we-1444-south.md",
-            "boards/e1d-we-1444-central-italy-med.md"
           ]
         },
         {
@@ -21185,7 +21185,7 @@ const EU_DATA = {
           "religion": "catholic"
         },
         {
-          "name": "LOMBARDI",
+          "name": "LOMBARDY",
           "provinces": [
             "Piemonte",
             "Milano",
@@ -22108,14 +22108,14 @@ const EU_DATA = {
         "Avignon": "LANGUEDOC",
         "Montpellier": "LANGUEDOC",
         "Provence": "LANGUEDOC",
-        "Piemonte": "LOMBARDI",
-        "Milano": "LOMBARDI",
-        "Genoa": "LOMBARDI",
-        "Brescia": "LOMBARDI",
-        "Cremona": "LOMBARDI",
-        "Mantova": "LOMBARDI",
-        "Parma": "LOMBARDI",
-        "Genova": "LOMBARDI",
+        "Piemonte": "LOMBARDY",
+        "Milano": "LOMBARDY",
+        "Genoa": "LOMBARDY",
+        "Brescia": "LOMBARDY",
+        "Cremona": "LOMBARDY",
+        "Mantova": "LOMBARDY",
+        "Parma": "LOMBARDY",
+        "Genova": "LOMBARDY",
         "Dresden": "SAXONY",
         "Rudohori": "SAXONY",
         "Wittenberg": "SAXONY",

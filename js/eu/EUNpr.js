@@ -110,7 +110,14 @@ const EUNpr = {
         const taken = new Map();
         for (const realm of this.realms()) {
             for (const p of (realm.setup && realm.setup.provinces) || []) {
-                if (p && p.name) taken.set(String(p.name).toLowerCase(), realm.id);
+                if (!p || !p.name) continue;
+                const key = String(p.name).toLowerCase();
+                // Two cards may list the same Town (Constantinople is on the cards
+                // of both the Ottomans and Byzantium — the map prints both shields
+                // there). The FIRST card that names it keeps it: a later write would
+                // silently hand the Town, and every Province ranked behind it in a
+                // shared Area, to whichever Realm the data file happens to list last.
+                if (!taken.has(key)) taken.set(key, realm.id);
             }
         }
         this._claimedBy = taken;
@@ -218,6 +225,10 @@ const EUNpr = {
         // land of an Area it does not print. (The vote of the name is read here too,
         // so a 1618-only entry never takes a 1444 Province.)
         const here = wordsOf(want);
+        // A Realm with no Base Tax for 1444 is a 1618 entry: it prints this Area
+        // and holds none of it. It must not stand in the order either — the Tax
+        // is the only measure of "how much of the Area"; a null read as 0 would
+        // put it behind every neighbour and a null read as -1 would hide it.
         const order = mine.filter(r => tax(r) >= 0).slice().sort((a, b) => {
             const host = x => here.includes(String(x.id).toLowerCase().split('-')[0]) ? 1 : 0;
             return (host(b) - host(a)) || (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id));
@@ -229,12 +240,47 @@ const EUNpr = {
         // How many Provinces a Realm wants: its printed Tax Value, less the Towns
         // its setup card already puts on its own mat. This is the printed rule of
         // §13 — an NPR's Base Tax equals the total Tax Value of its Provinces.
-        const want_ = new Map(order.map(r => [r.id,
-            Math.max(0, tax(r) - ((r.setup && r.setup.provinces) || []).length)]));
+        //
+        // But a card only counts for a REALM WITHOUT a card of its own. A Realm the
+        // table plays already holds the Towns its card lists — they are on its mat,
+        // not on the map — so the map's Area is shared among the NPRs that print
+        // it, and the Realm's own land lives on the card. Charging a card twice
+        // (Towns on the mat AND Towns the map then refuses to hand out) is what
+        // left Muscovy, Poland, the Ottomans, Byzantium, the Netherlands and
+        // Portugal with no land at all on the map.
+        // A card's Towns hold part of the Realm's Tax already — they sit on the
+        // mat, not on the map — so they are subtracted. The exception is a Town the
+        // Area ITSELF prints: that one is on the map and takes a Province here.
+        const here_ = new Set((entry.provinces || []).map(p => String(p).toLowerCase()));
+        // A card is a CARD, not a word: "Amsterdam and Zeeland, or Brugge and Gent"
+        // is a printed choice, and counting its four Towns as four Provinces read a
+        // whole Area as already on the mat.
+        const real = name => !/\s|,|(^|\s)(and|or)($|\s)/i.test(String(name || ''));
+        const offMap = r => ((r.setup && r.setup.provinces) || [])
+            .filter(p => p && p.name && real(p.name) && !here_.has(String(p.name).toLowerCase())).length;
+        const want_ = new Map(order.map(r => [r.id, Math.max(0, tax(r) - offMap(r))]));
         const got = new Map(order.map(r => [r.id, 0]));
         const free = [];
         for (const province of entry.provinces || []) {
-            if (this.claimedProvinces().has(String(province).toLowerCase())) continue;
+            // A Town on somebody's setup card is off the map for everyone — except
+            // for the Realm that card belongs to, and except for the map itself:
+            // Moskva stands on Muscovy's card AND in MOSCOW & RYAZAN, and reading
+            // the card as "not on the map" left the Area's host with no land while
+            // its three one-Tax neighbours took every Province. `provinces()` drops
+            // another Realm's card itself, and it also adds the Realm's own card,
+            // so nothing is invented here.
+            // The claim is read per Realm at the point of the split below, so a
+            // Province on the host's own card is not skipped here.
+            const on = this.claimedBy().get(String(province).toLowerCase());
+            // A Town on somebody's setup card is that Realm's land and is drawn
+            // from the map — but the card is ALSO the only record of it, so a card
+            // naming a Realm that prints this Area stays on the map: `provinces()`
+            // hands it back to that Realm. A card of a Realm that prints nothing
+            // here takes the Town off the map.
+            if (on) {
+                const prints = (this.areaClaims().get(want) || []).some(r => r.id === on);
+                if (!prints) continue;
+            }
             // A Province the boards print in two Areas (Köln, Nürnberg, Bremen,
             // Rudohori) belongs to the one the map's own table gives it, so two
             // Areas never hand the same Province to two Realms.
@@ -273,7 +319,8 @@ const EUNpr = {
             // empty is not a reading of the printed tables: the aid's Tax Value
             // says it holds Provinces of this very Area (Mazovia, whose single
             // Province of Tax is in MAZOVIA & MALOPOLSKA). It answers first.
-            const bare = order.filter(r => got.get(r.id) === 0 && want_.get(r.id) > 0);
+            const bare = order.filter(r => got.get(r.id) === 0
+                && (want_.get(r.id) > 0 || (r.setup && r.setup.provinces && r.setup.provinces.length && tax(r) > 0)));
             if (bare.length) {
                 const next = bare.sort((a, b) => (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id)))[0];
                 out.set(free.splice(0, 1)[0], next.id);
@@ -285,7 +332,8 @@ const EUNpr = {
                 const host = x => here.includes(String(x.id).toLowerCase().split('-')[0]) ? 1 : 0;
                 // A Realm with no Province at all answers before any arithmetic:
                 // the aid prints its Tax Value, so it holds land.
-                const bare = x => (got.get(x.id) === 0 && want_.get(x.id) > 0) ? 1 : 0;
+                const bare = x => (got.get(x.id) === 0
+                    && (want_.get(x.id) > 0 || (x.setup && x.setup.provinces && x.setup.provinces.length && tax(x) > 0))) ? 1 : 0;
                 return (bare(b) - bare(a)) || (room(b) - room(a)) || (host(b) - host(a))
                     || (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id));
             })[0];

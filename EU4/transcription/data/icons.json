@@ -943,6 +943,16 @@
       ]
     },
     {
+      "raw": "DI",
+      "count": 12,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md",
+        "boards/e1d-we-1444-central-italy-med.md",
+        "boards/e1e-we-1444-north-east.md"
+      ]
+    },
+    {
       "raw": "",
       "count": 11,
       "kind": "note",
@@ -956,16 +966,6 @@
       "kind": "note",
       "files": [
         "BATCHES.md"
-      ]
-    },
-    {
-      "raw": "DI",
-      "count": 11,
-      "kind": "abbrev",
-      "files": [
-        "BATCHES.md",
-        "boards/e1c-we-1444-south.md",
-        "boards/e1d-we-1444-central-italy-med.md"
       ]
     },
     {

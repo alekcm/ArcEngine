@@ -31,7 +31,7 @@
 | BURGUNDY | Bourgogne; Lyon; Franche-Comté | — | **Bourgogne подчёркнута**; Lyon — fleur-de-lis (без якоря) |
 | LANGUEDOC | Toulouse; Avignon; Montpellier; Provence | Montpellier; Provence | Avignon — розовый щит с ключами (папский); **Provence подчёркнута** |
 | ARAGON | Zaragoza; Barcelona; Valencia | Barcelona; Valencia | подтверждено кропом E |
-| LOMBAR[DI] (фрагмент) | Piemonte; Milano; Genoa | Genoa | правая кромка |
+| LOMBARDY (фрагмент) | Piemonte; Milano; Genoa | Genoa | правая кромка; **полное написание «LOMBARDY»** (e1e §87, e1e:105) |
 | SWITZERLAND (фрагмент) | Bern; St. Gallen; Genève | — | щиты «F E R T» (Савойя/Швейцария?) |
 
 ## Обозначения (наблюдения)
