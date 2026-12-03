@@ -1,0 +1,167 @@
+{
+  "_note": "Реестр долгов: что в игре ещё не сделано и ПОЧЕМУ. Проза забывается, файл — нет. Каждая запись проверяется машиной (tools/eu-guard.mjs, гейт 'debts'): пока долг открыт, его якорь (area / province / feature) обязан отсутствовать в данных, иначе данные уже пришли и запись пора закрыть. Закрывая долг, удаляйте запись — реестр не архив. Записи только про НАШУ работу: расхождения самих источников сюда не идут, у них есть свои флаги в boards/e7*.md.",
+  "_howto": "id — префикс раздела (DEBT-*-N). need — чего не хватает в данных, одной фразой. blocks — что не сделано из-за этого и не может быть сделано честно. source — где это будет видно, когда данные появятся. fix — что закроет долг. guard — машинная проверка: {file, missing: [имена]} — имена, которых в файле быть не должно, пока долг открыт; {file, present: [имена]} — наоборот. Проверка по имени области/провинции, не по счёту: счёт изменится от любой другой правки.",
+  "updated": "2026-12-02 · V35",
+  "debts": [
+    {
+      "id": "DEBT-PROV-1",
+      "title": "Провинции, напечатанные пачками, не извлечены",
+      "need": "eu-extract читает колонку Provinces по разделителю «;»/«,» и дробящих запятую не разбирает: строка «**Edirne** (нота), **Ankara** (нота), ...» даёт одну «провинцию» из предложения, которое он же потом отбрасывает.",
+      "evidence": "areas.json: 88 областей, 257 провинций; Edirne, Constantinople, Ankara, Amasya, Kastamonu, Trebizond, Konya, Karaman, Adana, Tabriz — ни одной нет, хотя e4 §Османское ядро/бейлики/Персия их печатает. 4 области e4 (Ottoman core, beyliks, Artuqid/Dulkadir, Persia) и 1 e1d (SAVOY-регион) в данные не попали вовсе. e1e печатает провинции построчно (| Bremen | ... |), e1a-e1c — через «;»; e4/e2 местами — через «,» внутри жирного.",
+      "blocks": "Османы/бейлики/Сефсвиды/Крым — пустая земля; война с ними считается по нулю провинций; Crusade-условие «2+ мусульманские провинции в области» на этих областях не имеет данных. Это и есть первопричина DEBT-PROV-2.",
+      "source": "EU4/transcription/boards/e2-ee-1444.md §Ottoman core; e4-middle-east-africa-1444.md §1 (Османское ядро, бейлики, Персия); e1d §SAVOY-регион",
+      "fix": "parseProvinceCell: разбирать ячейку, где провинции разделены жирным или запятой после «**» (шаблон '**Name**' как граница). Добавить области с именем в скобках ((Ottoman core) → Ottoman core), сверив с aid: у них нет ярлыка области на поле — имя надо брать из player aid, а не выдумывать.",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing": [
+          "Edirne",
+          "Constantinople",
+          "Ankara",
+          "Trebizond",
+          "Tabriz"
+        ]
+      },
+      "blocks_v": "V22–V34",
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-PROV-2",
+      "title": "30 держав без земли",
+      "need": "EUNpr.provinces() пусто у 30 держав: 10 — имя столичной области не совпало с данными (Bosnia, Candar, Croatia, Djerid, Karaman, Naxos, Parma, Ramazan, Trebizond, Tripoli), 20 — область есть, но держателей нет (Muscovy, Ottomans, Byzantium, Poland, Portugal, Netherlands, Spain, Tuscany, Algiers, Nogai, Russia, Mazovia, Stettin, Wolgast, Kurland, Zaporozhie, Transylvania, Gazikumukh, Brandenburg-Prussia, Polish-Lithuania).",
+      "evidence": "Замер V35: 30 из 124. Для Ottomans tax=15 и 13 провинций на карте настройки, но MACEDONIA & THRACE держателей не имеет — значит у области нет провинций в данных (DEBT-PROV-1), а setup-карта сама по себе провинций не даёт. У Bosnia/Croatia/Karaman и т.п. capitalArea 'Serbia & Alb.', 'Croatia & Bosnia', 'Karaman' — таких имён в areas.json нет: короткие имена областей в realms.json сжаты и resolveArea их не находит.",
+      "blocks": "Схемы Military 7–8 (сила цели), Diplomacy 3–4 (Base Tax соседа), War/Peace Resolution по провинциям — у этих держав считают ноль. Сейчас обходится Capital Area из realms.json, то есть ноль же.",
+      "source": "EU4/transcription/data/realms.json (capitalArea), areas.json, tests/eu-npr.test.mjs",
+      "fix": "Две части: (1) починить DEBT-PROV-1 — закроет тех, у кого область есть; (2) таблица сокращений capitalArea → имя области (Mace. & Thr. → MACEDONIA & THRACE уже работает, Karaman → ?; для beyliks имени области на поле нет, нужно решение: область по aid). Проверка: provinceCount>0 у всех 124, кроме 1618-only.",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing": [
+          "Edirne"
+        ]
+      },
+      "owner": "данные + код"
+    },
+    {
+      "id": "DEBT-PORT-1",
+      "title": "Порт → Sea Zone",
+      "need": "Связи «провинция-порт → морская зона» нет ни в одной доске: порты напечатаны списками провинций (e1a, e1b, e1c, e4), имена зон — отдельными ярлыками, связи между ними не печатаются.",
+      "evidence": "areas.json поля ports нет вовсе; колонка «Порты (якорь)» есть в markdown, но eu-extract её не разбирает. Названия зон: e1a–e1f, e2, e4, e3 (буквы A–I на кромках).",
+      "blocks": "Naval Action стр. 12, узлы 1–2 («Any Hostile Sea Zone adjacent to Bot's Ports or Ships?») — граф пришлось бы выдумать. Морской бой, снабжение через море, Island Province siege.",
+      "source": "boards/e1a §Порты, e1b, e1c, e4; rules/02-map-board.md §Sea Zones",
+      "fix": "Транскрипция колонки портов у всех 8 досок + прочтение привязки якоря к ближайшей Sea Zone по кропам. Пока её нет — Naval не начинать (решение пользователя).",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing_port_field": true
+      },
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-DC-1",
+      "title": "Distant Continents не в данных",
+      "need": "Области e3 (America / Africa / India & Arabia / Far East) не извлечены: areas.json держит только e1/e2/e4. Territories с circle-номерами, колониальные щиты (Mexico, Cuzco, Timbuktu, Delhi, Beijing…) — всё только в прозе доски.",
+      "evidence": "areas.json: 88 областей, все — Main Map. Canada, Virginia, Mexico, Timbuktu, Delhi, Beijing — нет. В realms.json DC-держав тоже нет: boards=['DC'] только у Nogai*, Ottomans*, Portugal (это инсеты их же карт).",
+      "blocks": "Explore/Colonize (стр. 14), Discover-броски «number on a Territory», DC-порты, Land Movement по белым линиям DC.",
+      "source": "boards/e3-distant-continents.md (Territories, щиты, порты, буквы A–I, «To …»); boards/realm-player-aid-distant-continents.md",
+      "fix": "Транскрипция DC в areas.json отдельным набором (поле board: 'DC') + DC-державы в realms.json. Без этого DC-схемы не начинать.",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing": [
+          "HUDSON BAY",
+          "CANADA",
+          "VIRGINIA",
+          "TIMBUKTU",
+          "DELHI"
+        ]
+      },
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-DC-2",
+      "title": "Колониальная претензия → Territory",
+      "need": "Нет карты «какая карта/претензия открывает какой Territory»: circle-номера есть, но сопоставления номер → Territory для Colonize/Explore не транскрибировано в машинном виде.",
+      "evidence": "e3 §AMERICA: circle 1 = Virginia/New England/Antilles …, 2 = Canada/Great Plains …, 3 = Hudson Bay/Amazonas …; правило 05:70 «discover a Territory matching the number rolled». В JSON — ничего.",
+      "blocks": "Explore (стр. 13–14): бросок Discover без таблицы ведёт в пустоту.",
+      "source": "boards/e3-distant-continents.md §1–4; rules/05-basic-actions.md:68–79; rules/12…:133–139",
+      "fix": "Извлечь circle-номера по DC-областям вместе с DEBT-DC-1 (поле territory: 1|2|3).",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing": [
+          "CANADA"
+        ]
+      },
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-MAP-1",
+      "title": "Карта соседства — огрызок на 9 областей",
+      "need": "data/adjacency.json — ручная заготовка: 9 областей Западной Европы (CASTILE, NAVARRE, ARAGON, AQUITAINE, SEINE, W. MEDITERRANEAN, C. ATLANTIC, GULF OF LION), Британии и всего остального нет. Соседство на поле печатается только линиями — текстом его в бордах нет.",
+      "evidence": "Файл сам это признаёт (_note). Покрытие: 9 из 88 областей и 0 морских зон Main Map.",
+      "blocks": "moveArmy за пределы Испании/Франции; марш бота к цели (marchToward); распространение войны; Crusade-«Adjacent to Area» проверяется по этому же графу — вне 9 областей всегда «нет».",
+      "source": "rules/02-map-board.md:37 (белые линии); все доски e1–e4 (линии на кропах)",
+      "fix": "Извлечь линии области-область из кропов (визуальная задача, не текстовая). До этого — не расширять схему на области вне графа.",
+      "guard": {
+        "file": "data/adjacency.json",
+        "missing": [
+          "EAST ANGLIA",
+          "SCOTLAND"
+        ]
+      },
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-BOT-1",
+      "title": "Prefer Opponent не реализован",
+      "need": "Схемы печатают «(Prefer Opponent)» в узлах 2, 3, 4 и 1 стр. 10 — выбор между державами при равных условиях. В коде этого предпочтения нет: берётся realmOfArea / порядок по силе.",
+      "evidence": "EUBot.js узел 2: комментарий «Select Realm ... (Prefer Opponent)» есть, разветвления по «оппонент ли» нет. Кто «оппонент», в состоянии не размечено.",
+      "blocks": "Точное следование схеме стр. 10 в спорных случаях: бот может выбрать нейтрала там, где буклет велит идти на контролёра/соперника.",
+      "source": "rules/solo-bot-10-13-military-diplomacy-naval-explore.md:10 (узлы 1–4)",
+      "fix": "Нужно определение «Opponent» из основных правил (§DoW restrictions, стр. 22) — прочитать и записать в EURulesData; затем фильтр в узлах 1–4.",
+      "guard": {
+        "file": "js/eu/EUBot.js",
+        "missing": []
+      },
+      "owner": "код"
+    },
+    {
+      "id": "DEBT-BOT-2",
+      "title": "Узел 22: крестовый поход в Military",
+      "need": "Узел 22 стр. 10 открывается «Is Papal Controller, can Call Crusade, and target is Muslim?» — в Military эту ветку не сделали (щит ставится всегда), хотя Papal Curia стр. 12 сделана в V34.",
+      "evidence": "EUBot.js: N.CRUSADE возвращает claim; EUBotCuria.adjacentCrusadeAreas() есть, но узел 22 её не спрашивает.",
+      "blocks": "Бот-папа не начинает крестовый поход из военной схемы: теряет 1 престиж и 2 отряда, которые печатает узел.",
+      "source": "rules/solo-bot-10-13…:60 (узел 22); js/eu/EUBotCuria.js",
+      "fix": "В узле 22 спросить EUBotCuria.crusadeAreas + adjacentCrusadeAreas, при попадании — команда papalAction 'crusade' (она уже есть, V34) + scorePrestige + recruit 2.",
+      "guard": {
+        "file": "js/eu/EUBot.js",
+        "missing": []
+      },
+      "owner": "код"
+    },
+    {
+      "id": "DEBT-BOT-3",
+      "title": "[Bot Power] против пауэров игрока",
+      "need": "Схемы печатают [Bot Power], у бота он свой (mat.botPower). Но там, где буклет велит тратить «Monarch Power» игрока (influence, alliance, royalMarriage, declareWar), код кое-где опирается на Bot Power вместо трёх шкал державы.",
+      "evidence": "EURules.js:4340, 4370, 4450, 4552, 4649 читают mat.botPower — проверить каждый случай против листа правила.",
+      "blocks": "Точная цена хода бота в терминах власти игрока; баланс «сколько бот может за раунд».",
+      "source": "EURulesData.BOT (таблица Bot Power), rules/solo-bot-10-13…",
+      "fix": "Пройти пять мест, у каждого цитата правила: если лист говорит [Bot Power] — оставить, если Monarch Power — перевести на state.mats[seat].monarch.",
+      "guard": {
+        "file": "js/eu/EURules.js",
+        "missing": []
+      },
+      "owner": "код"
+    },
+    {
+      "id": "DEBT-BOT-4",
+      "title": "Издание (Deluxe/1618) не спрашивается",
+      "need": "Age IV помечен `*` (Deluxe), часть держав — «only 1618» (Austria*, Brandenburg-Prussia*, Polish-Lithuania*, Russia, Kurland, Zaporozhie, Transylvania, Nogai, Gazikumukh): сегодня они попадают в общий список независимо от издания.",
+      "evidence": "realms.json: tax1444=null / age='1618' у этих держав; игра издание не спрашивает, а areaOwner уже отбрасывает tax=null.",
+      "blocks": "Честный выбор сценария: в партии 1444 держава 1618 недоступна для выбора, в 1618 — Age IV карты.",
+      "source": "boards/e7d-2-1618-deluxe-cjk-copyright.md; boards/e7f-3…; realms.json",
+      "fix": "Флаг set в realms.json (1444 | 1618 | both) из aid + вопрос «издание» при создании партии; фильтр выбора держав и колоды по set.",
+      "guard": {
+        "file": "EU4/transcription/data/realms.json",
+        "missing": []
+      },
+      "owner": "код"
+    }
+  ]
+}

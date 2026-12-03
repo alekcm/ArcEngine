@@ -87,3 +87,55 @@ test('гейт intents ловит роль, которой разрешена н
     });
     assert.ok(report['intents'].some(p => p.includes('несуществующую ghost')));
 });
+
+test('гейт debts ловит устаревший долг: данные пришли, а запись осталась', () => {
+    const book = (debts) => JSON.stringify({ debts });
+    const debt = (over) => Object.assign({
+        id: 'DEBT-DATA-1', title: 't', need: 'n', blocks: 'b', fix: 'f', owner: 'данные',
+        guard: { file: 'data/x.json', missing: ['EDIRNE'] },
+    }, over);
+    // The witness is already in the file: the debt is closed, the entry must go.
+    const stale = runGuards({
+        'EU4/transcription/DEBTS.json': book([debt({})]),
+        'data/x.json': '{"areas":[{"name":"EDIRNE"}]}',
+    });
+    assert.ok(stale.debts.some(p => p.includes('данные пришли')), 'устаревший долг найден');
+    // The witness is absent: the debt is real and the gate stays quiet.
+    const live = runGuards({
+        'EU4/transcription/DEBTS.json': book([debt({})]),
+        'data/x.json': '{"areas":[{"name":"ANKARA"}]}',
+    });
+    assert.deepEqual(live.debts, []);
+});
+
+test('гейт debts не даёт долгу стать прозой', () => {
+    const noGuard = runGuards({
+        'EU4/transcription/DEBTS.json': JSON.stringify({ debts: [{ id: 'DEBT-DATA-1', title: 't',
+            need: 'n', blocks: 'b', fix: 'f', owner: 'данные' }] }),
+    });
+    assert.ok(noGuard.debts.some(p => p.includes('машинной проверки')), 'долг без проверки найден');
+    const blind = runGuards({
+        'EU4/transcription/DEBTS.json': JSON.stringify({ debts: [{ id: 'DEBT-DATA-1', title: 't',
+            need: 'n', blocks: 'b', fix: 'f', owner: 'данные',
+            guard: { file: 'data/none.json', missing: ['X'] } }] }),
+    });
+    assert.ok(blind.debts.some(p => p.includes('guard.file не существует')), 'проверка в пустоту найдена');
+    const badId = runGuards({
+        'EU4/transcription/DEBTS.json': JSON.stringify({ debts: [{ id: 'dolzhok', title: 't',
+            need: 'n', blocks: 'b', fix: 'f', owner: 'данные', guard: { file: 'data/x.json' } }] }),
+        'data/x.json': '{}',
+    });
+    assert.ok(badId.debts.some(p => p.includes('DEBT-РАЗДЕЛ-N')), 'id проверяется');
+});
+
+test('гейт debts видит пришедшее поле ports', () => {
+    const one = (extra) => JSON.stringify({ debts: [{ id: 'DEBT-PORT-1', title: 't', need: 'n',
+        blocks: 'b', fix: 'f', owner: 'данные', guard: { file: 'data/a.json', missing_port_field: true } }],
+        ...extra });
+    const ports = runGuards({ 'EU4/transcription/DEBTS.json': one({}),
+        'data/a.json': '{"areas":[{"name":"SCOTLAND","ports":["Aberdeen"]}]}' });
+    assert.ok(ports.debts.some(p => p.includes('ports')), 'поле ports закрывает долг');
+    const none = runGuards({ 'EU4/transcription/DEBTS.json': one({}),
+        'data/a.json': '{"areas":[{"name":"SCOTLAND"}]}' });
+    assert.deepEqual(none.debts, []);
+});

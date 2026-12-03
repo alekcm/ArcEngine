@@ -98,16 +98,29 @@ const EUNpr = {
      * PRs print their Provinces; NPRs print a Capital Area and a Base Tax.
      * @returns {Set<string>} lower-cased Province names
      */
-    claimedProvinces() {
-        if (this._claimed) return this._claimed;
-        const taken = new Set();
+    /**
+     * The Provinces that are on somebody's setup card, by Realm id. A Province on
+     * a card is that Realm's land and is drawn from the map: it is not the map's
+     * to hand out. The Realm ASKED ABOUT is the one exception its caller makes —
+     * a Realm's own card names its own Provinces.
+     * @returns {Map<string, string>} Province (lower case) -> Realm id
+     */
+    claimedBy() {
+        if (this._claimedBy) return this._claimedBy;
+        const taken = new Map();
         for (const realm of this.realms()) {
             for (const p of (realm.setup && realm.setup.provinces) || []) {
-                if (p && p.name) taken.add(String(p.name).toLowerCase());
+                if (p && p.name) taken.set(String(p.name).toLowerCase(), realm.id);
             }
         }
-        this._claimed = taken;
+        this._claimedBy = taken;
         return taken;
+    },
+
+    claimedProvinces() {
+        if (this._claimed) return this._claimed;
+        this._claimed = new Set(this.claimedBy().keys());
+        return this._claimed;
     },
 
     /** Is this Realm an NPR — a Realm with no setup card at the table? */
@@ -300,7 +313,11 @@ const EUNpr = {
         if (this._prov.has(id)) return this._prov.get(id).slice();
         const realm = this.realmById(id);
         if (!realm) return [];
-        const claimed = this.claimedProvinces();
+        // A Province on the setup card of the Realm being asked about is that
+        // Realm's land, not a rival's claim: subtracting it emptied every Realm
+        // whose Provinces are all on its own card (England, France, Castile …).
+        const by = this.claimedBy();
+        const claimed = new Set([...by].filter(([, who]) => who !== id).map(([name]) => name));
         const sizes = this.sizes();
         const out = [];
         const areas = new Set();
@@ -322,7 +339,7 @@ const EUNpr = {
         // whether that Town sits in WESTPHALIA or in LOWER SAXONY).
         const own = this.capitalProvince(id);
         const seenOwn = new Set();
-        if (own && !claimed.has(String(own).toLowerCase())) {
+        if (own) {
             const area = this.areaName(own) || this.resolveArea(realm.capitalArea);
             if (area) {
                 out.push({ name: own, area, size: sizes[String(own).toLowerCase()] || 'small',

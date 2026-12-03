@@ -216,6 +216,76 @@ gates.push({
     },
 });
 
+/**
+ * A debt is a fact the game still lacks. The one failure a registry like this
+ * has is rotting: the data arrives and the entry stays "open" for months. So
+ * every entry names a witness — a Province or an Area that CANNOT be in the
+ * file while the debt is real — and this gate reads the file to see.
+ *
+ * Closing a debt is deleting its entry, not editing this gate.
+ */
+gates.push({
+    id: 'debts',
+    title: 'реестр долгов не устарел (данные ещё не пришли)',
+    run(files) {
+        // A test writes its own registry and its own witness file, so the gate is
+        // proven to bite instead of being trusted.
+        const REG = 'EU4/transcription/DEBTS.json';
+        const text = rel => (files && rel in files ? files[rel]
+            : (fs.existsSync(path.join(ROOT, rel)) ? read(rel) : null));
+        const src = text(REG);
+        if (src === null) return [REG + ': реестра долгов нет'];
+        let book;
+        try {
+            book = JSON.parse(src);
+        } catch (e) {
+            return ['DEBTS.json: не разбирается — ' + e.message];
+        }
+        const problems = [];
+        const seen = new Set();
+        for (const debt of book.debts || []) {
+            if (!debt.id || !/^DEBT-[A-Z]+-\d+$/.test(debt.id)) {
+                problems.push((debt.id || '?') + ': id не по форме DEBT-РАЗДЕЛ-N');
+                continue;
+            }
+            if (seen.has(debt.id)) problems.push(debt.id + ': id повторён');
+            seen.add(debt.id);
+            for (const key of ['title', 'need', 'blocks', 'fix', 'owner']) {
+                if (!debt[key]) problems.push(debt.id + ': нет поля ' + key);
+            }
+            const g = debt.guard;
+            if (!g || !g.file) {
+                problems.push(debt.id + ': нет машинной проверки (guard.file) — долг станет прозой');
+                continue;
+            }
+            const body = text(g.file);
+            if (body === null) {
+                problems.push(debt.id + ': guard.file не существует — ' + g.file);
+                continue;
+            }
+            for (const word of g.missing || []) {
+                const rx = new RegExp('(^|[^\\w])' + word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^\\w]|$)');
+                if (rx.test(body)) {
+                    problems.push(debt.id + ': данные пришли — «' + word + '» уже есть в '
+                        + g.file + ': долг закрывать, запись удалять');
+                }
+            }
+            for (const word of g.present || []) {
+                if (!body.includes(word)) problems.push(debt.id + ': ожидалось «' + word + '» в ' + g.file + ' — проверка ослепла');
+            }
+            if (g.missing_port_field) {
+                let parsed = null;
+                try { parsed = JSON.parse(body); } catch (e) { problems.push(debt.id + ': ' + g.file + ' не JSON'); }
+                const areas = (parsed && parsed.areas) || [];
+                if (areas.some(a => a && Object.prototype.hasOwnProperty.call(a, 'ports'))) {
+                    problems.push(debt.id + ': у областей появилось поле ports — долг закрывать');
+                }
+            }
+        }
+        return problems;
+    },
+});
+
 // ---------------------------------------------------------------------------
 export const GATES = gates;
 

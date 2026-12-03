@@ -483,3 +483,39 @@ test('NPR: земля делится по печатным фактам, и пе
     assert.equal(P.Npr.resolveArea('Maz. & Malop.'), 'MAZOVIA & MALOPOLSKA');
     assert.equal(P.Npr.resolveArea('Flan. & Wall.'), 'FLANDERS & WALLONIA');
 });
+
+test('NPR: карта настройки державы — не заявка против неё самой', () => {
+    const P = page();
+    const state = party(P);
+    // A setup card names the Provinces that Realm already holds. Read as a RIVAL's
+    // claim, those Provinces were taken from the Realm itself: every Realm whose
+    // land is on its own card (England, France, Castile, Portugal) came out with
+    // no land at all, and `provinces()` said so about 14 of 124 Realms.
+    const by = P.Npr.claimedBy();
+    assert.ok(by.size > 0, 'карты настройки читаются');
+    const england = P.Npr.realmById('england');
+    const own = ((england.setup && england.setup.provinces) || []).map(p => p.name.toLowerCase());
+    assert.ok(own.length >= 2, 'у Англии есть карта настройки');
+    assert.equal(own.every(n => by.get(n) === 'england'), true, 'карта принадлежит своей державе');
+    assert.equal(P.Npr.provinces(state, 'england').length >= 1, true,
+        'своя карта не отнимает землю у себя');
+    // The share a Realm keeps is its own capital: London stands on England's card,
+    // so the Town the cartouche marks is the one the Realm is left with.
+    assert.equal(P.Npr.provinces(state, 'england').some(p => p.name === 'London'), true,
+        'Лондон — земля Англии');
+    // Another Realm's card still IS a claim: a Province on France's card is not
+    // handed to England by the Area's split.
+    const france = new Set(((P.Npr.realmById('france').setup || {}).provinces || []).map(p => p.name));
+    for (const p of P.Npr.provinces(state, 'england')) {
+        assert.equal(france.has(p.name) && by.get(p.name.toLowerCase()) !== 'england', false,
+            p.name + ' стоит на карте Франции');
+    }
+    // And the number the fix made visible: every Realm that prints a Tax Value and
+    // whose Capital Area the boards printed has land. A landless Realm is now the
+    // transcription's gap, listed in `DEBTS.json`, not the rule's arithmetic.
+    const landless = P.Npr.realms().filter(r => P.Npr.provinces(state, r.id).length === 0);
+    assert.ok(landless.length <= 30, 'держав без земли стало больше: ' + landless.length);
+    for (const id of ['england', 'france', 'castile', 'austria']) {
+        assert.ok(P.Npr.provinces(state, id).length >= 1, id + ': земли нет');
+    }
+});
