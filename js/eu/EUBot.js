@@ -171,13 +171,13 @@ EUBot.plan = function plan(state, seat) {
         }
         // 4. "Army on map board and can Siege in same Area?"
         const siege = armyToSiege(state, mat);
-        if (siege) return { action: 'Siege', page: PAGE.DEFEND, why: 'армия стоит там, где можно осаждать', siege };
+        if (siege) return { action: 'Siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
         // 5. "Has 3+ [Bot Power] left and 1+ [Colonist]?" — a Realm has no Colonist
         //    Pool in this build (the Colonial Claims cards are not transcribed), so
         //    `mat.colonists` is always absent and the chart really answers No. The
         //    answer is written here so a reader sees why the step is skipped.
         if (sheet.power >= ASK.COLONIZE_POWER && (mat.colonists || 0) > 0) {
-            return { action: 'Colonize', page: PAGE.EVENT, why: 'есть колонист и сила',
+            return { action: 'Colonize', page: PAGE.COLONIZE, why: 'есть колонист и сила',
                 cost: ASK.COLONIZE_COST, limit: EUBot.NOT_IN_BUILD.Colonize };
         }
         // 6–7: "Spent [Bot Power] > [Bot Power] left?" and "At War, and has 4+?"
@@ -568,14 +568,35 @@ EUBot.militaryMove = function militaryMove(state, seat, plan) {
  *                 that page yet (a later worker takes it);
  *   NOT_IN_BUILD — the piece the chart itself needs is not in this build's data.
  */
+/**
+ * The name of a chart as the booklet prints it -> the row of PAGE it is printed
+ * on. One table, because "Papal Curia" is two words in the deck and one row in
+ * the booklet, and a page number must never be typed twice.
+ */
+const CHART_PAGE = {
+    military: 'MILITARY', diplomacy: 'DIPLOMACY', naval: 'NAVAL',
+    unrest: 'UNREST', 'papal curia': 'PAPAL', papal: 'PAPAL', convert: 'CONVERT',
+    focus: 'FOCUS', idea: 'IDEA', explore: 'EXPLORE', spy: 'SPY', colonize: 'COLONIZE',
+    event: 'EVENT', defend: 'DEFEND', siege: 'SIEGE',
+};
+
+/** The printed page of a chart, by any of the names the deck and the plan use. */
+EUBot.chartPage = function chartPage(chart) {
+    const key = CHART_PAGE[String(chart || '').trim().toLowerCase()];
+    return key ? PAGE[key] : null;
+};
+
+const chartLater = name => 'схема ' + name + ' (стр. ' + EUBot.chartPage(name)
+    + ') — следующая веха порта; карта оплачена, ход закончен';
+
 EUBot.CHART_LATER = {
-    Diplomacy: 'схема Diplomacy (стр. 12) — следующая веха порта; карта оплачена, ход закончен',
-    Naval: 'схема Naval (стр. 13) — следующая веха порта; карта оплачена, ход закончен',
-    Unrest: 'схема Unrest (стр. 14) — следующая веха порта; карта оплачена, ход закончен',
-    'Papal Curia': 'схема Papal Curia (стр. 11) — следующая веха порта; карта оплачена, ход закончен',
-    Convert: 'схема Convert (стр. 14) — следующая веха порта; карта оплачена, ход закончен',
-    Focus: 'схема Focus (стр. 14) — следующая веха порта; карта оплачена, ход закончен',
-    Idea: 'схема Idea (стр. 14) — следующая веха порта; карта оплачена, ход закончен',
+    Diplomacy: chartLater('Diplomacy'),
+    Naval: chartLater('Naval'),
+    Unrest: chartLater('Unrest'),
+    'Papal Curia': chartLater('Papal Curia'),
+    Convert: chartLater('Convert'),
+    Focus: chartLater('Focus'),
+    Idea: chartLater('Idea'),
 };
 
 EUBot.NOT_IN_BUILD = {

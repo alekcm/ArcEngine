@@ -242,6 +242,45 @@ test('Боты: «чего нет в сборке» названо причин�
     assert.match(later.reason, /следующая веха/);
 });
 
+// --- the page numbers, read from the booklet's own table of contents ---------
+
+test('Боты: страницы схем — из печатного оглавления буклета, а не из головы', () => {
+    const P = page();
+    // The booklet prints its own Table of Contents; every number of the plan must
+    // be a row of it. This is the test a worker cannot pass by "looking right":
+    // V29 found Diplomacy written as p. 12 (it is 11) exactly by this table.
+    const md = fs.readFileSync(new URL('../EU4/transcription/rules/'
+        + 'solo-bot-01-03-setup-sequence-choices.md', import.meta.url), 'utf8');
+    const printed = {};
+    for (const line of md.split('\n')) {
+        for (const m of line.matchAll(/\|\s*([A-Za-z &]+?)\s*\|\s*(\d+)\s*/g)) {
+            printed[m[1].trim()] = Number(m[2]);
+        }
+    }
+    // The two rows of the table that are not a chart of its own: the booklet puts
+    // the Military footnotes on the Diplomacy page, and the turn chart is "Main".
+    const PAGE = P.Data.BOT.PAGE;
+    const rows = {
+        TURN: 'Main Turn Structure', DEFEND: 'Defend Action', SIEGE: 'Siege Action',
+        COLONIZE: 'Colonize Action', EVENT: 'Event Action', MILITARY: 'Military Action',
+        DIPLOMACY: 'Diplomacy Action', NAVAL: 'Naval Action', PAPAL: 'Papal Curia Action',
+        EXPLORE: 'Explore Action', SPY: 'Spy Action', UNREST: 'Unrest Action',
+        CONVERT: 'Convert Action', FOCUS: 'Focus Action', IDEA: 'Idea Action',
+        PEACE: 'Bot Peace Resolution', LAND_BATTLE: 'Land Battle Resolution',
+        NAVAL_BATTLE: 'Naval Battle Resolution',
+    };
+    for (const [key, row] of Object.entries(rows)) {
+        assert.equal(PAGE[key], printed[row], row + ' — страница в данных ≠ оглавлению');
+    }
+    // No chart is printed twice, and a chart not yet ported names its own page.
+    for (const [name, why] of Object.entries(P.Bot.CHART_LATER)) {
+        const num = Number((/стр\. (\d+)/.exec(why) || [])[1]);
+        assert.equal(num, P.Bot.chartPage(name), name + ': причина отказа называет не ту страницу');
+    }
+    assert.equal(P.Bot.chartPage('military'), 10);
+    assert.equal(P.Bot.chartPage('diplomacy'), 11);
+});
+
 // --- the view and the panel ----------------------------------------------
 
 test('Боты: вкладка «Боты» рисует стол, сложность и следующий шаг', () => {

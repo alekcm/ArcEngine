@@ -55,8 +55,16 @@ const EURulesData = {
         LEVELS: ['Easy', 'Normal', 'Hard', 'Very Hard'],
         DEFAULT_LEVEL: 'Easy',
         // The pages the charts are printed on, so a plan can say where its answer
-        // comes from without a number of its own.
-        PAGE: { TURN: 7, DEFEND: 8, SIEGE: 8, EVENT: 9, MILITARY: 10 },
+        // comes from without a number of its own. Every row is the printed Table
+        // of Contents of the booklet (solo-bot-01-03, "Table of Contents"), and
+        // `tests/eu-bot.test.mjs` reads that very table and fails when a row here
+        // drifts from it: a page number is data, never a guess of a worker.
+        PAGE: {
+            TURN: 7, DEFEND: 8, SIEGE: 8, EVENT: 9, COLONIZE: 9,
+            MILITARY: 10, DIPLOMACY: 11, NAVAL: 12, PAPAL: 12,
+            EXPLORE: 13, SPY: 13, UNREST: 14, CONVERT: 14, FOCUS: 14, IDEA: 14,
+            PEACE: 15, LAND_BATTLE: 16, NAVAL_BATTLE: 16,
+        },
         // The thresholds the Main Turn Structure asks about, in its own words:
         // "Has 3+ [Bot Power] left" (Colonize), "At War, and has 4+ left",
         // "Has 2+ [Bot Power] left" (recruit in Defend).

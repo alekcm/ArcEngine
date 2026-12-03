@@ -244,6 +244,7 @@ const EUView = {
                         // The chart a card opened stays on the mat until its own
                         // END TURN, so the panel can say which page is being walked.
                         chart: mat ? (mat.botChart || null) : null,
+                        chartPage: mat && mat.botChart ? EUBot.chartPage(mat.botChart) : null,
                         claims: mat ? (mat.claims || []).slice() : [],
                         deckSize: EUBot.deck().length,
                         next: plan ? { action: plan.action, why: plan.why } : null,
