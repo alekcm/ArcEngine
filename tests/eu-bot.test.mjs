@@ -635,11 +635,38 @@ test('Дипломатия: «Ignore all Distant NPRs» — дальняя де�
     assert.equal(D.myTax(state, mat), 16, 'Англия: налог 16');
 });
 
+test('Дипломатия: узел 3 — Шотландия рядом и с влиянием, союз сразу', () => {
+    // DEBT-MAP-1 (partial): once Britain's own white-line Areas are read off
+    // the board (SCOTLAND touches NORTHUMBRIA, England's own printed Area),
+    // Scotland becomes a genuine node-3 candidate — England's setup card
+    // already prints 2 [Influence] there (realms.json: `influence: [{area:
+    // "SCOTLAND", value: 2}]`), which is exactly `DIPLO_INFLUENCE_NEEDED` —
+    // so the very first `plan()` call now answers node 3's own question
+    // ("2+ Influence and no Alliance in any NPR adjacent to Bot?") with
+    // Scotland and allies immediately, never touching nodes 5/6 at all.
+    const P = page();
+    const state = diplo(P);
+    const D = P.Diplo;
+    const mat = state.mats[2];
+    const first = D.plan(state, 2);
+    assert.equal(first.step, 'alliance', first.why);
+    assert.equal(first.target, 'scotland');
+    assert.equal(first.next, D.N.END_TURN, 'узел 3 + 7 отвечает сразу и закрывает ход');
+    const ally = P.Bot.diploMove(state, 2, first);
+    assert.equal(P.R.apply(state, ally.cmd, { seat: 2 }).ok, true);
+    assert.ok(mat.alliances.includes('scotland'), 'союз с Шотландией записан на планшете');
+});
+
 test('Дипломатия: узел 6 кладёт 2 влияния в столицу цели, узел 7 — союз', () => {
     const P = page();
     const state = diplo(P);
     const D = P.Diplo;
     const mat = state.mats[2];
+    // Node 3 now answers itself with Scotland (see the test above) before ever
+    // reaching node 5/6 — so this test of nodes 5-7 in isolation starts the
+    // walk there directly, same as the printed chart would once node 3 or 4
+    // sends it onward instead of answering "yes" on its own.
+    D.turn(state, mat).node = D.N.INFLUENCE_HIGH;
     const first = D.plan(state, 2);
     assert.equal(first.step, 'influence', first.why);
     assert.equal(first.count, P.Data.BOT.DIPLO_INFLUENCE_ADD, 'два кубика за шаг');

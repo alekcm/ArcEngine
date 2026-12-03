@@ -1,5 +1,16 @@
 {
-    "_note": "Area connections of the test map. The corpus prints them on the board (boards/e1*-e4); this is a hand-made subset for the Western Europe scenario, not a transcription. Replace it with the extracted map when E-series finishes.",
+    "_note": "Area connections of the map. The corpus prints them as white lines on the board (rules/02-map-board.md:37); DEBT-MAP-1 tracks how much of the full WE/EE/DC graph is read from the boards versus still a hand-made placeholder. Replace placeholder entries with extracted ones as the E-series work continues.",
+    "_verified": {
+        "source": "EU4/Карта мира.jpg crop (x 1225-2825, y 0-2052), cross-checked against boards/e1a-we-1444-britain.md",
+        "areas": ["SCOTLAND", "IRELAND", "NORTHUMBRIA", "WALES & WESSEX", "EAST ANGLIA"],
+        "note": "Britain's land (white-line) adjacency, read directly off the printed board crop: Ireland is an island with no land neighbour (its connections are by Sea Zone, DEBT-PORT-1's own open question, not this one). Sea Zone edges are intentionally left out of this file for now — a Port's facing Sea Zone is a separate, still-open question (DEBT-PORT-1)."
+    },
+    "SCOTLAND": ["NORTHUMBRIA"],
+    "IRELAND": [],
+    "NORTHUMBRIA": ["SCOTLAND", "WALES & WESSEX", "EAST ANGLIA"],
+    "WALES & WESSEX": ["NORTHUMBRIA", "EAST ANGLIA"],
+    "EAST ANGLIA": ["NORTHUMBRIA", "WALES & WESSEX"],
+
     "CASTILE": ["NAVARRE", "ARAGON", "W. MEDITERRANEAN", "C. ATLANTIC", "AQUITAINE"],
     "NAVARRE": ["CASTILE", "ARAGON", "AQUITAINE"],
     "ARAGON": ["CASTILE", "NAVARRE", "W. MEDITERRANEAN"],
