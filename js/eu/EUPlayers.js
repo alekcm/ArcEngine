@@ -45,7 +45,13 @@ const EUPlayers = {
                 : null,
             interregnum: Boolean(ruler.interregnum || ruler.council),
             papalController: false,
+            // §18.1: the Holy Roman Emperor has an Imperial Authority from 0 to +6,
+            // and the 1444 setup starts him at +3. The title is a printed setup fact
+            // (Austria in 1444), the authority is a counter on the mat.
             emperor: Boolean(realm.id === 'austria' && s.imperialInfluence && s.imperialInfluence.length),
+            imperialAuthority: EURulesData.HRE.SETUP_AUTHORITY,
+            // §19.1: Cardinals on the Papal Curia track, leftmost first.
+            cardinals: 0,
             hasPassed: false,
             eventsTaken: 0,
             // The Round whose cards this Realm has already drawn; '' — none yet.

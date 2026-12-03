@@ -83,7 +83,9 @@ test('эффекты: что игра не умеет — названо, а н�
     assert.equal(E.steps('Gain 2 [Unrest] in LEON.', actor).steps.map(s => s.field + ':' + s.amount).join(','),
         'unrest:2');
     // An unknown symbol is refused by its printed name.
-    assert.match(E.steps('Gain 1 [Cardinal].', actor).error, /кардинал/i);
+    // V17 (§19.1): a Cardinal is a cube on the Curia track — a step, not a refusal.
+    assert.equal(E.steps('Gain 1 [Cardinal].', actor).steps.map(s => s.field + ':' + s.amount).join(','),
+        'cardinal:1');
     // A sentence without a verb that moves numbers does nothing and says so.
     assert.match(E.steps('Flip all [Royal Marriage tokens].', actor).error, /ни одного числа|не читается/);
 });

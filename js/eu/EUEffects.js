@@ -37,6 +37,10 @@ const EUEffects = {
         // refused — the same rule as Influence.
         'Unrest': { field: 'unrest', kind: 'area' },
         'Rebel Units': { field: 'rebelUnits', kind: 'area' },
+        // V17 (§18.1, §19.1): the Emperor's Authority, a Cardinal of the Curia.
+        'Imperial Authority': { field: 'authority', kind: 'empire' },
+        'Cardinal': { field: 'cardinal', kind: 'curia' },
+        'Cardinals': { field: 'cardinal', kind: 'curia' },
     },
 
     /**
@@ -44,9 +48,7 @@ const EUEffects = {
      * Area the sentence often does not name; a token is placed, not counted, and a
      * made-up Area would be a guess. It is refused with this reason, in the open.
      */
-    EXCLUDED: {
-        'Cardinal': 'кардинал ставится в курию, а не на планшет державы',
-    },
+    EXCLUDED: {},
 
     /** Verbs of a sentence that this reader knows, and the sign they carry. */
     VERBS: {
@@ -55,6 +57,9 @@ const EUEffects = {
         pay: -1, pays: -1,
         lose: -1, loses: -1, losing: -1,
         remove: -1, removes: -1,
+        // §18.1 prints its own verbs: "Increase [Imperial Authority] by 1".
+        increase: 1, increases: 1, raise: 1, raises: 1,
+        reduce: -1, reduces: -1, decrease: -1, decreases: -1,
     },
 
     /** Words that make a sentence conditional, a choice or a repeat. */
@@ -116,7 +121,12 @@ const EUEffects = {
         // "Pay 3 [Ducats].", "Gain 1 [Stability].": an order without a subject is
         // the card's actor's order — §16.3, "the word you refers to the Active
         // Player or to the player required to make an A/B-choice".
-        if (/^(gain|gains|pay|pays|lose|loses|remove|removes|add)\b/i.test(text)) return { who: 'you' };
+        // An order with no subject is the card actor's order (§16.3). §18.1 prints
+        // its own verbs ("Increase/Reduce [Imperial Authority] by 1"), so they count
+        // as orders too — the step itself decides whose counter it moves.
+        if (/^(gain|gains|pay|pays|lose|loses|remove|removes|add|adds|increase|increases|reduce|reduces|decrease|decreases|raise|raises)\b/i.test(text)) {
+            return { who: 'you' };
+        }
         return { error: 'в предложении не сказано, к кому оно относится' };
     },
 
@@ -150,7 +160,20 @@ const EUEffects = {
         // verb without a subject ("Add 2 Unrest in LEON"), so it carries the same
         // sign as "gain" (§14.1: the token goes face-up).
         const re = /\b(gain|gains|gaining|add|adds|adding|pay|pays|lose|loses|losing|remove|removes)\s+(?:(\d+|a|an|one|any|all)\s+)?\[([^\]]+)\]/gi;
+        // §18.1 prints the number AFTER the symbol: "Increase [Imperial Authority]
+        // by 1". One more pattern, because the word order is the card's, not ours.
+        const reBy = /\b(increase|increases|raise|raises|reduce|reduces|decrease|decreases)\s+\[([^\]]+)\]\s+by\s+(\d+)/gi;
         let m;
+        while ((m = reBy.exec(text))) {
+            const resource = EUEffects.resourceOf(m[2]);
+            if (!resource) return { steps: [], error: 'значок [' + m[2] + '] этой игрой ещё не двигается' };
+            if (resource.excluded) return { steps: [], error: resource.excluded };
+            const sign = EUEffects.VERBS[m[1].toLowerCase()];
+            if (!sign) return { steps: [], error: 'глагол «' + m[1] + '» не читается' };
+            const step = { who: actor.who, field: resource.field, resource: resource.name,
+                kind: resource.kind, amount: sign * Number(m[3]), printed: m[0] };
+            steps.push(step);
+        }
         while ((m = re.exec(text))) {
             const resource = EUEffects.resourceOf(m[3]);
             if (resource && resource.excluded) return { steps: [], error: resource.excluded };

@@ -1266,6 +1266,14 @@ const EUApp = {
                         ${['adm', 'dip', 'mil'].map(t => `<li>${EUApp.ico(t === 'adm' ? 'admin-power' : t === 'dip' ? 'dip-power' : 'mil-power', 18)}
                             <span>${mat.monarch[t]}</span><em>+${power[t]}${power.bonus ? ' (+' + power.bonus + ')' : ''}</em></li>`).join('')}
                     </ul>
+                    <h3>Империя и курия</h3>
+                    <p class="eu-mat-small">${v.empire.emperor
+                        ? 'император: ' + esc(v.empire.emperor.realm) + ' · власть +' + v.empire.emperor.authority
+                            + ' (предел +' + v.empire.cap + ')'
+                        : 'императора за столом нет'}
+                        ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
+                    ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
+                        ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
                     <h3>Города и вассалы</h3>
                     <p class="eu-mat-small">${budget.tax.small} малых · ${budget.tax.large} крупных · вассалов ${budget.tax.vassals}</p>
                     <h3>Войска</h3>
@@ -1273,6 +1281,8 @@ const EUApp = {
                 </section>
             </div>
             <div class="eu-mat-actions"></div>`;
+        const authorityBtn = this.all(wrap, '.eu-mat-authority')[0];
+        if (authorityBtn) authorityBtn.addEventListener('click', () => this.cmd('raiseAuthority', {}));
         const actions = this.pick(wrap, '.eu-mat-actions');
         if (v.phase === 'play' && v.turn.phase === 'income') {
             actions.appendChild(this.matButton('Собрать доход', () => this.cmd('collect')));

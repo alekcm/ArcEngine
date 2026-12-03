@@ -24,7 +24,8 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels'],
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'imperialAuthority', 'raiseAuthority', 'cardinal'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -32,7 +33,8 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels'],
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'imperialAuthority', 'raiseAuthority', 'cardinal'],
         spectator: [],
     },
 
@@ -147,6 +149,31 @@ const EUView = {
                                 .filter(u => EURulesData.ARMY.LAND.includes(u.type))
                                 .reduce((n, u) => n + (u.count || 0), 0)) }))),
                     strengthOf: EURulesData.SIEGE.STRENGTH,
+                };
+            })(),
+            // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's
+            // Authority with its printed cap, and the Cardinals of every Realm.
+            // The numbers are EURulesData.HRE, never the panel's.
+            empire: (() => {
+                const mats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
+                const emperor = mats.find(m => m.emperor) || null;
+                const mine = state.mats[seat] || {};
+                return {
+                    emperor: emperor ? { realm: emperor.id, seat: mats.indexOf(emperor),
+                        authority: Number(emperor.imperialAuthority) || 0 } : null,
+                    mine: { emperor: !!mine.emperor, authority: Number(mine.imperialAuthority) || 0,
+                        cardinals: Number(mine.cardinals) || 0 },
+                    limits: { min: EURulesData.HRE.MIN, max: EURulesData.HRE.MAX,
+                        capBase: EURulesData.HRE.CAP_BASE, electors: EURulesData.HRE.ELECTOR_AREAS.slice() },
+                    // The reason the cap is the printed one: the map tokens that take
+                    // an Area out of the HRE are not in this build, and the screen says so.
+                    cap: Math.min(EURulesData.HRE.MAX,
+                        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length),
+                    said: 'значки «Not HRE» на карте этой сборке ещё не переданы: предел власти — печатный',
+                    cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
+                        religion: m.religion || null })),
+                    raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
+                        + (Number(emperor.imperialAuthority) || 0) : EURulesData.HRE.RAISE_COST_BASE,
                 };
             })(),
             // Rebels (V16, §14): every Province with its Unrest, the Areas where a

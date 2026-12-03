@@ -5176,7 +5176,7 @@ const EU_DATA = {
         },
         {
           "raw": "Cardinal",
-          "count": 108,
+          "count": 110,
           "kind": "icon",
           "icon": "cardinal",
           "files": [
@@ -5198,7 +5198,7 @@ const EU_DATA = {
         },
         {
           "raw": "Imperial Authority",
-          "count": 94,
+          "count": 96,
           "kind": "icon",
           "icon": "imperial-authority",
           "files": [

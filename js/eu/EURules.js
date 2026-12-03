@@ -603,6 +603,116 @@ EURules.actionInfo = function actionInfo(state) {
 
 
 // ---------------------------------------------------------------------------
+//  V17 — the Holy Roman Emperor and Imperial Authority (§18.1), and the one
+//  Papal fact an Event prints today: a Cardinal (§19.1). Both are counters on a
+//  Realm's mat, so an Event's "[Imperial Authority]" line lands on the Emperor.
+// ---------------------------------------------------------------------------
+
+/** The Realm that is Holy Roman Emperor now, or null (§18.1, one holder). */
+function emperorMat(state) {
+    return Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .find(m => m && m.emperor) || null;
+}
+
+/**
+ * The cap of Imperial Authority: "1 + the current number of Elector Areas"
+ * (§18.1). The five printed Elector Areas (§18.3) are the most there can be, and
+ * this build has no map tokens for "Not HRE", so the cap is the printed one and
+ * the reason it is not smaller is said in the view.
+ * @returns {number}
+ */
+function authorityCap() {
+    return Math.min(EURulesData.HRE.MAX,
+        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length);
+}
+
+/**
+ * Move Imperial Authority by `amount`, with the printed floor and cap: reducing it
+ * at 0 and raising it at the cap changes nothing (§18.1).
+ * @returns {{before:number, after:number, clamped:boolean}|null}
+ */
+function moveAuthority(state, amount) {
+    const emperor = emperorMat(state);
+    if (!emperor) return null;
+    const before = Number(emperor.imperialAuthority) || 0;
+    const after = Math.max(EURulesData.HRE.MIN, Math.min(authorityCap(), before + amount));
+    emperor.imperialAuthority = after;
+    return { before, after, clamped: after !== before + amount };
+}
+
+/**
+ * Imperial Authority — a Matter of the table, like Unrest: an Event prints
+ * "Increase/Reduce [Imperial Authority] by 1", and the rule moves the Emperor's
+ * counter, not a player's Action.
+ *   { amount: ±n }
+ */
+EURules.add('imperialAuthority', {
+    hint: 'имперская власть: поднять или уронить на 1',
+    fields: { amount: 'int' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (!emperorMat(state)) return { ok: false, reason: 'императора за столом нет' };
+        if (!cmd.amount) return { ok: false, reason: 'на сколько менять власть: ±1' };
+        const moved = moveAuthority(state, cmd.amount);
+        return { ok: true, log: { kind: 'authority', data: { ...moved, cap: authorityCap() } } };
+    },
+});
+
+/**
+ * §18.1 "The Emperor can increase their Imperial Authority by 1 step as an
+ * Action (by spending Administrative Power equal to 1 plus their current
+ * Imperial Authority level)". The Emperor's own Turn, like any other Action.
+ */
+EURules.add('raiseAuthority', {
+    hint: 'император: поднять имперскую власть действием (§18.1)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        if (!mat.emperor) return { ok: false, reason: 'имперская власть есть только у императора' };
+        const before = Number(mat.imperialAuthority) || 0;
+        if (before >= authorityCap()) {
+            return { ok: false, reason: 'имперская власть уже на пределе +' + authorityCap() };
+        }
+        const cost = EURulesData.HRE.RAISE_COST_BASE + before;
+        if ((mat.monarch.adm || 0) < cost) return { ok: false, reason: `нужно ${cost} административной власти` };
+        mat.monarch.adm -= cost;
+        const moved = moveAuthority(state, EURulesData.HRE.RAISE_STEP);
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const next = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'authority', data: { seat: ctx.seat, cost,
+            before: moved.before, after: moved.after, next: next.data.seat === undefined ? null : next.data.seat } } };
+    },
+});
+
+/**
+ * A Cardinal (§19.1): a cube on the Papal Curia track. The track itself — slots,
+ * sliding and the Roma slot — needs the Status Mat, which this build does not
+ * print yet, so the counter lives on the mat and the screen says what is missing.
+ *   { realm?: id, count?: ±n }
+ */
+EURules.add('cardinal', {
+    hint: 'кардинал: кубик на трек курии (§19.1)',
+    fields: { realm: 'string?', count: 'int?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const target = cmd.realm ? matOf(state, cmd.realm) : null;
+        if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
+        const count = cmd.count === undefined ? 1 : cmd.count | 0;
+        if (!count) return { ok: false, reason: 'сколько кардиналов: ±1' };
+        const before = Number(target.cardinals) || 0;
+        target.cardinals = Math.max(0, before + count);
+        return { ok: true, log: { kind: 'cardinal', data: { realm: target.id, before,
+            after: target.cardinals, said: 'трек курии на планшете статуса этой сборке ещё не передан' } } };
+    },
+});
+
+// ---------------------------------------------------------------------------
 //  V16 — Unrest, Rebel Dice and Rebels (§14, and steps G-I of §4.3).
 //  Unrest sits on a Town or a Vassal of one Province; a Rebel Die is rolled per
 //  AREA, not per Province; a Rebel Unit sieges one Small Province or half of a
@@ -2970,6 +3080,23 @@ function applyEventStep(state, step) {
     // time, and Rebel Units stand in that Area.
     if (field === 'unrest' || field === 'rebelUnits') {
         return applyRebelStep(state, target, step);
+    }
+    // V17 (§18.1, §19.1): Imperial Authority belongs to the Emperor, whoever the
+    // card names; a Cardinal is a cube on the Curia track of the named Realm.
+    if (field === 'authority') {
+        const moved = moveAuthority(state, step.amount);
+        if (!moved) {
+            return { field: 'authority', who: target.id, amount: step.amount, before: 0, after: 0,
+                printed: step.printed, clamped: false, refused: 'императора за столом нет' };
+        }
+        return { field: 'authority', who: (emperorMat(state) || target).id, amount: step.amount,
+            before: moved.before, after: moved.after, printed: step.printed, clamped: moved.clamped };
+    }
+    if (field === 'cardinal') {
+        const before = Number(target.cardinals) || 0;
+        target.cardinals = Math.max(0, before + step.amount);
+        return { field: 'cardinal', who: target.id, amount: step.amount, before,
+            after: target.cardinals, printed: step.printed, clamped: false };
     }
     // The three Monarch Powers are one pool object on the mat, not three fields.
     const where = field === 'adm' || field === 'dip' || field === 'mil' ? (target.monarch || {})[field] : undefined;

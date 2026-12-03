@@ -243,6 +243,29 @@ const EURulesData = {
     },
 
     /**
+     * The Holy Roman Empire — rules/18-holy-roman-empire.md §18.1, and the
+     * Elector Areas of §18.3. Imperial Authority is 0..+6, the 1444 Emperor starts
+     * at +3, and the printed bonus table is read from these numbers.
+     */
+    HRE: {
+        MIN: 0,
+        MAX: 6,
+        // §18.1: "In a 1444 setup, the Emperor starts with +3 Imperial Authority."
+        SETUP_AUTHORITY: 3,
+        // §18.1: "The Emperor can increase their Imperial Authority by 1 step as an
+        // Action (by spending Administrative Power equal to 1 plus their current
+        // Imperial Authority level)".
+        RAISE_STEP: 1,
+        RAISE_COST_BASE: 1,
+        // §18.1: "Imperial Authority is capped at 1 + the current number of Elector
+        // Areas" — and §18.3 prints five of them.
+        ELECTOR_AREAS: ['SAXONY', 'WESTPHALIA', 'BRANDENBURG', 'BOHEMIA', 'RHINELAND'],
+        // §18.3: "the 5 Elector Areas are Saxony, Westphalia, Brandenburg, Bohemia,
+        // Rhineland" — the cap takes 1 + how many of them still count.
+        CAP_BASE: 1,
+    },
+
+    /**
      * Rebels — rules/14-rebels.md §14.1-14.4 and rules/04 §4.3 (steps G-I) and
      * §4.3 step C (Rebels Siege or Move). Unrest sits on a Town or a Vassal, a
      * Rebel Die is rolled per Area, and a Rebel Unit sieges one Small Province or
@@ -446,6 +469,7 @@ const EURulesData = {
         CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
         REBELS: 'rules/14-rebels.md §14.1-14.4, rules/04-phases-03-05-and-scoring.md §4.3 G-I, C',
+        HRE: 'rules/18-holy-roman-empire.md §18.1, §18.3',
         UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
         STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',

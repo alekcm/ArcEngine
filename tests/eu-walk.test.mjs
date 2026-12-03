@@ -405,6 +405,23 @@ test('обход: четыре раунда всеми командами, ка�
         assert.equal(state.rounds.length, round, 'уборка пишет отчёт каждый раунд');
     }
 
+    // V17 (§18.1, §19.1): the Empire and the Curia. The Emperor raises his own
+    // Authority by an Action (the walk gives him a Turn to do it); the rest are
+    // Matters of the table, so the host moves them outside the clock.
+    // The three seats play Castile, France and England, so no Emperor sits at this
+    // table. The walk needs one to reach the command, so it crowns Austria's
+    // neighbour the way a 1444 setup does: the printed title, not a free number.
+    const seatOfEmpire = 0;
+    state.mats[seatOfEmpire].emperor = true;
+    state.mats[seatOfEmpire].imperialAuthority = P.env.get('EURulesData').HRE.SETUP_AUTHORITY;
+    state.mats[seatOfEmpire].monarch.adm = Math.max(state.mats[seatOfEmpire].monarch.adm, 9);
+    act(0, { t: 'imperialAuthority', amount: -1 });
+    state.turn.phase = 'action';
+    state.turn.seat = seatOfEmpire;
+    state.mats[seatOfEmpire].hasPassed = false;
+    act(seatOfEmpire, { t: 'raiseAuthority' }, { must: false });
+    act(0, { t: 'cardinal', realm: state.mats[0].id, count: 1 });
+
     // Table commands, outside the clock; undo is last, because the server, not
     // the rule, is what turns it back.
     act(2, { t: 'say', text: 'обход закончен' });
