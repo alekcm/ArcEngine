@@ -183,3 +183,71 @@ test('эффекты: точка внутри названия области н
     // Two real sentences stay two, even when both are short and start with a verb.
     assert.equal(E.sentences('You gain 1 [Stability]. You gain 1 [Prestige].').length, 2);
 });
+
+test('эффекты: печатная война двух держав — шаг, а не отказ', () => {
+    const P = page();
+    const E = P.env.get('EUEffects');
+    // "›Poland Declares War on ›Teutonic Order." — no seat plays either, and the
+    // card still says the War happened (§13 keeps Wars for Realms without mats).
+    const fact = E.fact('›Poland Declares War on ›Teutonic Order.');
+    assert.equal(fact.steps.length, 1);
+    assert.equal(fact.steps[0].field, 'war');
+    assert.equal(fact.steps[0].who, 'poland');
+    assert.equal(fact.steps[0].target, 'teutonic-order');
+    // A conditional sentence is not a fact: the reader refuses, it does not guess.
+    assert.equal(E.fact('If at Peace with them, gain a Truce, or pay 5 [Ducats].'), null);
+});
+
+test('эффекты: «then» и скобка с последствием не мешают печатной войне', () => {
+    const P = page();
+    const E = P.env.get('EUEffects');
+    const war = E.fact('›Denmark then Declares War on ›Norway (any Truce or [Alliance] is removed).');
+    assert.equal(war.steps[0].who, 'denmark');
+    assert.equal(war.steps[0].target, 'norway');
+    assert.equal(war.steps[0].unTruce, true);
+    assert.equal(war.steps[0].unAlliance, true);
+    // "… rejects Leopold I and must Declare War on ›Austria" — the actor is Bohemia.
+    const second = E.fact('›Bohemia rejects Leopold I and must Declare War on ›Austria.');
+    assert.equal(second.steps[0].who, 'bohemia');
+    assert.equal(second.steps[0].target, 'austria');
+});
+
+test('эффекты: война из текста пишется в wars и снимает перемирие с союзом', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const state = party(P);
+    // Two Realms without a seat: Poland and the Teutonic Order.
+    state.truces = [{ a: 'poland', b: 'teutonic-order', untilRound: 9 }];
+    state.mats[0].alliances = ['poland'];       // a third party's Alliance, not theirs
+    const play = R.eventPlay(state, { text: '', options: [{ choice: 'A', key: 'A',
+        text: '›Poland then Declares War on ›Teutonic Order (any Truce or [Alliance] is removed).' }] }, 'A', 0);
+    assert.equal(play.refused.length, 0, JSON.stringify(play.refused));
+    const war = state.wars.find(w => w.attacker === 'poland' && w.defender === 'teutonic-order');
+    assert.ok(war, 'война записана');
+    assert.equal(war.byEvent, true);
+    assert.equal(state.truces.length, 0, 'перемирие снято');
+    assert.equal((state.mats[0].alliances || []).includes('poland'), true,
+        'союз третьей стороны карта не снимает');
+});
+
+test('эффекты: брак с державой без игрока остаётся токеном на планшете', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const state = party(P);
+    const play = R.eventPlay(state, { text: '', options: [{ choice: 'A', key: 'A',
+        text: '›Castile enters a [Royal Marriage] with ›Novgorod.' }] }, 'A', 0);
+    assert.equal(play.refused.length, 0, JSON.stringify(play.refused));
+    assert.equal((state.mats[0].marriages || []).includes('novgorod'), true);
+});
+
+test('эффекты: токен после числа делить глагол с предыдущим шагом', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const state = party(P);
+    const play = R.eventPlay(state, { text: '', options: [{ choice: 'A', key: 'A',
+        text: 'You gain 1 [Military Power] and a [Claim] in PRUSSIA.' }] }, 'A', 0);
+    assert.equal(play.refused.length, 0, JSON.stringify(play.refused));
+    assert.equal(play.steps.map(s => s.field).join(','), 'mil,claim');
+    const claim = (state.mats[0].claims || []).find(a => /PRUSSIA/i.test(a));
+    assert.ok(claim, 'клайм лёг на карту');
+});

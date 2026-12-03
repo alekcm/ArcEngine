@@ -3430,9 +3430,13 @@ function realmNamesOf(state) {
  * treasury or a pool below zero is clamped at the printed floor, not refused: the
  * card is already played and the Event Action taken (§05 "Event — mandatory").
  * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean,
- *   area?:string, with?:string, refused?:string}|null}
+ *   area?:string, with?:string, refused?:string, target?:string}|null}
  */
 function applyEventStep(state, step) {
+    // A printed War between two Realms (§16.3): neither side may be a seat, so it is
+    // read before the mat is: the card says the War happened, and a War needs no
+    // mat to exist.
+    if (step.field === 'war') return applyFactWar(state, step);
     const target = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
         .find(m => m && m.id === step.who);
     if (!target) return null;
@@ -3533,6 +3537,58 @@ function realmAtTable(state, raw) {
 }
 
 /**
+ * A War printed on an Event card (§16.3): "›Poland Declares War on ›Teutonic
+ * Order". Either side may be a Realm with no seat, so the War is written to
+ * `state.wars` with `byEvent`; a War that already holds is not doubled.
+ * @returns {{field:string, who:string, target:string, amount:number, before:any, after:any,
+ *   printed:string, clamped:boolean, refused?:string}}
+ */
+function applyFactWar(state, step) {
+    const norm = s => String(s || '').toLowerCase().replace(/[.’']/g, '').trim();
+    const seats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
+    const a = seats.find(m => m.id === step.who) ? step.who : step.who;
+    const b = seats.find(m => m.id === norm(step.target)) ? seats.find(m => m.id === norm(step.target)).id : norm(step.target);
+    const known = id => seats.some(m => m.id === id)
+        || (typeof EUNpr !== 'undefined' && !!EUNpr.realmById(id));
+    if (!known(a) || !known(b)) {
+        return { field: 'war', who: a, target: b, amount: 0, before: 0, after: 0,
+            printed: step.printed, clamped: false,
+            refused: 'державы «' + (!known(a) ? step.who : step.target) + '» нет ни за столом, ни без игрока' };
+    }
+    const already = (state.wars || []).some(w => !w.ended
+        && ((w.attacker === a && w.defender === b) || (w.attacker === b && w.defender === a)));
+    if (already) {
+        return { field: 'war', who: a, target: b, amount: 0, before: 1, after: 1,
+            printed: step.printed, clamped: false, refused: 'война ' + a + ' и ' + b + ' уже идёт' };
+    }
+    state.wars = (state.wars || []).concat([{
+        id: 'war-' + ((state.warSeq || 0) + 1),
+        attacker: a, defender: b,
+        since: { age: state.turn.age, round: state.turn.round },
+        byEvent: true,
+        casus: true,
+    }]);
+    state.warSeq = (state.warSeq || 0) + 1;
+    // "… (any Truce or [Alliance] is removed)": the card says the War also ends the
+    // Truce and the Alliance, so both tokens come off with it.
+    if (step.unTruce) {
+        state.truces = (state.truces || []).filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
+    }
+    if (step.unAlliance) {
+        // The card removes the Alliance between the two Realms that go to War — not
+        // a third party's Alliance with either of them. A Realm with no mat keeps
+        // its own lists, so only the seats' mats are touched.
+        for (const mat of seats) {
+            const partner = mat.id === a ? b : (mat.id === b ? a : null);
+            if (!partner) continue;
+            mat.alliances = (mat.alliances || []).filter(x => x !== partner);
+        }
+    }
+    return { field: 'war', who: a, target: b, amount: 1, before: 0, after: 1,
+        printed: step.printed, clamped: false };
+}
+
+/**
  * A token step: Influence or a Claim in an Area, an Alliance or a Royal Marriage
  * with a Realm. The printed limits hold (§11.1: 5 Influence per Area), and a step
  * that cannot be placed is refused with the reason, not dropped.
@@ -3564,6 +3620,19 @@ function applyTokenStep(state, mat, step) {
     }
     const other = realmAtTable(state, step.realm);
     if (!other) {
+        // A Realm with no seat still takes an Alliance or a Marriage token: §13
+        // keeps those tokens on the NPR itself, so it is written to its own list
+        // and a War with it does not erase it.
+        const npr = typeof EUNpr !== 'undefined' ? EUNpr.realmById(String(step.realm || '')) : null;
+        if (npr) {
+            const list = step.field === 'alliance' ? 'alliances' : 'marriages';
+            const mine = mat[list] = mat[list] || [];
+            const before = mine.includes(npr.id);
+            if (step.amount > 0 && !before) mine.push(npr.id);
+            if (step.amount < 0 && before) mat[list] = mine.filter(a => a !== npr.id);
+            return { field: step.field, who: mat.id, with: npr.id, amount: step.amount,
+                before, after: (mat[list] || []).includes(npr.id), printed: step.printed, clamped: false };
+        }
         return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
             printed: step.printed, clamped: false, refused: 'державы «' + step.realm + '» нет за столом' };
     }

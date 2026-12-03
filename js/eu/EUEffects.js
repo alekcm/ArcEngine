@@ -65,6 +65,78 @@ const EUEffects = {
     /** Words that make a sentence conditional, a choice or a repeat. */
     NOT_SIMPLE: /\b(may|might|choose|either|or|instead|unless|for each|per |equal|all other|every|other PR|other PRs|the PR with|in order to|to recruit|to develop|then)\b/i,
 
+    /**
+     * A printed fact about two Realms that is not a number: "›Poland Declares War on
+     * ›Teutonic Order", "›Bohemia enters a [Royal Marriage] with ›Hungary". These are
+     * the card's own words about the table, so they are read as steps of their own —
+     * never guessed from "or", "may" or a list of Realms.
+     * @returns {{steps:Array<any>, error?:string}|null} null when it is not such a fact
+     */
+    fact(sentence) {
+        const raw = String(sentence).replace(/\*\*/g, '').trim();
+        // A card may print the consequence of the War in brackets — "(any Truce or
+        // [Alliance] is removed)". That is not a condition on the War, it is what
+        // happens to a Truce and an Alliance, so it is read as part of the fact.
+        const brackets = /\(([^)]*)\)/g;
+        let note = '';
+        const bare = raw.replace(brackets, (all, inner) => { note += ' ' + inner; return ' '; }).trim();
+        // "then" and "must" in front of the verb are the card's sequence, not a
+        // condition: they are dropped before the conditional words are looked for.
+        const flat = bare.replace(/\b(?:then|must|also|first|thereafter|immediately)\b/gi, ' ').trim();
+        if (EUEffects.NOT_SIMPLE.exec(flat)) return null;     // a condition, not a fact
+        const pair = (a, b) => {
+            const first = EUEffects.realmKey(a);
+            const second = EUEffects.realmKey(b);
+            if (!first || !second || first === second) return null;
+            return { first, second };
+        };
+        // "›Poland Declares War on ›Teutonic Order." — the name is whatever precedes
+        // the printed verb, and the card ends the sentence with a full stop.
+        // "… then Declares War on ›Norway" and "must Declare War on ›Austria" carry a
+        // word in front of the verb that is not part of the Realm's name ("then",
+        // "must", "also", "first"). The verb is what marks the War, so whatever
+        // stands in front of it is dropped from the name — never used as one.
+        const lead = /^(?:then|and|also|first|thereafter|immediately|must|may|now|is to)\b[\s,]*/i;
+        // /i makes "Declares" match "declare" as well, so "must Declare War on" needs
+        // no second pattern — only the name in front of it has to lose its verbs.
+        const war = /^›?([^\[\]]+?)\s+(?:(?:then|must|also|first)\s+)?Declares?\s+War\s+on\s+›?([^\[\]().]+?)\s*(?:[.(]|$)/i.exec(bare);
+        if (war) {
+            // "›Bohemia rejects Leopold I and must Declare War on ›Austria" — the
+            // actor is the first Realm of the clause, not the whole clause.
+            const actorName = war[1].replace(lead, '')
+                .replace(/\s+\b(rejects?|accepts?|may|must|gains?|loses?|then|and)\b.*$/i, '');
+            const names = pair(actorName, war[2]);
+            if (!names) return null;
+            const step = { who: names.first, target: names.second, field: 'war',
+                amount: 1, printed: raw, fact: true };
+            if (/\bTruce\b/i.test(note)) step.unTruce = true;
+            if (/\[Alliance\]/i.test(note)) step.unAlliance = true;
+            return { steps: [step] };
+        }
+        const marriage = /^›?([^\[\]]+?)\s+(?:(?:then|must|also)\s+)?enters?\s+an?\s+\[Royal Marriage\]\s+with\s+›?([^\[\]().]+?)\s*(?:\.|$)/i.exec(bare);
+        if (marriage) {
+            const names = pair(marriage[1].replace(lead, ''), marriage[2]);
+            if (!names) return null;
+            return { steps: [{ who: names.first, field: 'marriage', realm: names.second,
+                amount: 1, printed: raw, fact: true }] };
+        }
+        return null;
+    },
+
+    /**
+     * The last clause of a sentence when it names a Realm of its own: "›Aragon gains
+     * 1 [Prestige], and 2 [Diplomatic Power] or 3 [Influence] in CASTILE, and enters a
+     * [Royal Marriage] with ›Castile". The printed clause after the final comma is
+     * read as its own sentence — the reader never guesses what the earlier half
+     * meant, it just stops letting one half hide the other.
+     * @returns {string} the clause, or the whole sentence when there is none
+     */
+    tailClause(sentence) {
+        const raw = String(sentence).replace(/\*\*/g, '').trim();
+        const parts = raw.split(/,\s+(?=(?:and|then)\s+›?[A-Z])/);
+        return parts.length > 1 ? parts[parts.length - 1] : raw;
+    },
+
     /** The sentences of one Event, both its top text and the option it took. */
     sentences(text) {
         // A dot is not always the end of a sentence: "C. ITALY", "N. MOROCCO" and
@@ -240,6 +312,23 @@ const EUEffects = {
                 continue;
             }
             steps.push(step);
+            // "… and a [Claim] in PRUSSIA" — a token that shares the verb and the
+            // sign of the step before it, joined by "and" or a comma. It is read
+            // only when it prints its own place, so nothing is guessed.
+            const rest = text.slice(m.index + m[0].length);
+            const joined = /^\s*(?:,\s*)?and\s+(?:a|an|one|(\d+))\s*\[(Influence|Claims?|Alliances?|Royal Marriages?)\]/i.exec(rest);
+            if (joined) {
+                const field = EUEffects.resourceOf(joined[2]);
+                const place = EUEffects.areaAfter(rest, joined[0].length)
+                    || EUEffects.realmAfter(rest, joined[0].length);
+                if (field && place && !steps.some(x => x.field === field.field)) {
+                    const extra = { who: actor.who, field: field.field, resource: field.name,
+                        kind: field.kind, amount: sign * (joined[1] ? Number(joined[1]) : 1),
+                        printed: joined[0].trim() };
+                    if (field.kind === 'area') extra.area = place; else extra.realm = place;
+                    steps.push(extra);
+                }
+            }
         }
         if (!steps.length) return { steps: [], error: 'предложение не двигает ни одного числа' };
         // A token the sentence prints but the reader did not turn into a step is a
@@ -330,6 +419,26 @@ const EUEffects = {
         const refused = [];
         for (const part of parts) {
             for (const sentence of EUEffects.sentences(part)) {
+                // A printed fact about two Realms is read before the actor: the
+                // sentence has two subjects, so "whose step is this" is the wrong
+                // question and would refuse a sentence the card states plainly.
+                const fact = EUEffects.fact(sentence)
+                    || EUEffects.fact(EUEffects.tailClause(sentence));
+                if (fact) {
+                    // A War may be between two Realms with no seat (§13): the card
+                    // states it, and both are in the game's own realm table.
+                    const inGame = id => (realmNames && realmNames[id])
+                        || (typeof EUNpr !== 'undefined' && !!EUNpr.realmById(String(id)));
+                    const known = fact.steps.every(s => inGame(s.who)
+                        && (s.field === 'war' ? inGame(s.target) : inGame(s.realm)));
+                    if (!known) {
+                        refused.push({ sentence, why: 'держава «' + fact.steps[0].who + '» или «'
+                            + (fact.steps[0].target || fact.steps[0].realm) + '» не за столом' });
+                        continue;
+                    }
+                    for (const step of fact.steps) steps.push(step);
+                    continue;
+                }
                 const actor = EUEffects.actorOf(sentence, realmNames);
                 if (actor.error) { refused.push({ sentence, why: actor.error }); continue; }
                 const read = EUEffects.steps(sentence, actor);
