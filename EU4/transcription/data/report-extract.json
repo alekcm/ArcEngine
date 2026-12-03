@@ -27,6 +27,13 @@
   "missions": 142,
   "milestones": 64,
   "curiaScenarios": 6,
+  "botCards": 24,
+  "botLevels": [
+    "Easy",
+    "Normal",
+    "Hard",
+    "Very Hard"
+  ],
   "curiaCards": 21,
   "decks": [
     "ADM",

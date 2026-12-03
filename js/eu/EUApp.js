@@ -31,6 +31,7 @@ const EUApp = {
         ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
         ['realms', 'Державы'],
+        ['bots', 'Боты'],
         ['icons', 'Иконки'],
         ['rules', 'Справка'],
     ],
@@ -173,6 +174,7 @@ const EUApp = {
         else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
         else if (this.tab === 'realms') this.renderRealms();
+        else if (this.tab === 'bots') this.renderBots();
         else if (this.tab === 'icons') this.renderIcons();
         else this.renderRules();
     },
@@ -1695,6 +1697,156 @@ const EUApp = {
                 ${r.marker1444 ? `<span class="eu-marker">${esc(r.marker1444)}</span>` : ''}
             </div>`;
         return el;
+    },
+
+    // --- tab: the bots (M8, rules/solo-bot-*) ------------------------------
+    /**
+     * The bots of the Solo & Bot booklet: what each one is, what it has left, and
+     * what the printed chart says it will do next. Seating a bot and stepping its
+     * Turn are the host's two buttons; every number on the page comes from the view
+     * (EUBot and EURulesData), never from the panel.
+     */
+    renderBots() {
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-bots';
+        const v = this.view;
+        if (!EUNet.code || !v) { this.renderDoor(); return; }
+        const b = v.bots || { on: false, rows: [], levels: [] };
+        wrap.innerHTML = '<p class="eu-lede">Одиночная игра с буклетом Solo &amp; Bot: за столом '
+            + 'сидят боты. У бота своя колода из 24 карт, своя сложность и Bot Power вместо '
+            + 'власти монарха; ход он делает по напечатанной схеме страниц 7–9.</p>';
+
+        // --- the seats of the table that are bots
+        const list = document.createElement('div');
+        list.className = 'eu-grid';
+        if (!b.rows.length) {
+            const none = document.createElement('p');
+            none.className = 'eu-none';
+            none.textContent = b.said || 'за столом нет ботов';
+            list.appendChild(none);
+        }
+        for (const row of b.rows) {
+            const card = document.createElement('article');
+            card.className = 'eu-card eu-bot';
+            const left = Number(row.left) || 0;
+            const pips = Array.from({ length: Math.max(0, Number(row.power) || 0) },
+                (_, i) => `<i class="${i < left ? 'on' : 'spent'}"></i>`).join('');
+            card.innerHTML = `
+                <div class="eu-card-head">
+                    <h2>${esc(row.realm || 'место ' + row.seat)}</h2>
+                    <div class="eu-money">${esc(row.level || '')}</div>
+                </div>
+                <div class="eu-card-sub">
+                    <span class="eu-rel">место ${row.seat}${row.mine ? ' · вы' : ''}</span>
+                    <span class="eu-cap">колода ${row.deck} из ${row.deckSize}</span>
+                </div>
+                <div class="eu-bot-power">
+                    <span class="eu-hint">Bot Power</span>
+                    <span class="eu-pips">${pips || '<i class="spent"></i>'}</span>
+                    <span class="eu-num"><b>${left}</b> свободно · ${row.power} всего · ${row.spent} потрачено</span>
+                </div>
+                <ul class="eu-bot-row">
+                    <li><span>сложность</span><b>${esc(row.level || '—')}</b></li>
+                    <li><span>Focus</span><b>${row.focus == null ? '—' : esc(String(row.focus))}</b></li>
+                    <li><span>наём за 1 BP</span><b>${row.units == null ? '—' : row.units}</b></li>
+                    <li><span>минимум BP при войне</span><b>${row.minPower == null ? '—' : row.minPower}</b></li>
+                </ul>
+                <div class="eu-card-foot">
+                    <span>следующий шаг по схеме: <b>${row.next ? esc(row.next.action) : '—'}</b></span>
+                    ${row.next ? `<span class="eu-hint">${esc(row.next.why)}</span>` : ''}
+                </div>`;
+            list.appendChild(card);
+        }
+        wrap.appendChild(list);
+
+        // --- the printed difficulty rows
+        if (b.levels.length) {
+            const table = document.createElement('table');
+            table.className = 'eu-table-bots';
+            table.innerHTML = '<caption>Сложность бота (буклет, стр. 2)</caption>'
+                + '<thead><tr><th>сложность</th><th>Bot Power за раунд</th><th>Focus</th>'
+                + '<th>минимум BP при объявлении войны</th><th>отрядов за наём</th></tr></thead><tbody>'
+                + b.levels.map(l => `<tr><td>${esc(l.level)}</td><td>${l.power}</td><td>${l.focus}</td>`
+                    + `<td>${l.minPower}</td><td>${l.units}</td></tr>`).join('')
+                + '</tbody>';
+            wrap.appendChild(table);
+        }
+
+        // --- the booklet's facts the table uses
+        const facts = document.createElement('ul');
+        facts.className = 'eu-bot-facts';
+        facts.innerHTML = [
+            `пас: первый — +${b.passPower.first} BP, второй — +${b.passPower.second} BP`,
+            `защита: ${b.defendPower} BP за наём по сложности`,
+            `маньпауэр бота — не меньше ${b.minManpower}`,
+            `в колоде ${b.facts.deck || 24} карт; действий ${b.actions.length}`,
+        ].map(t => `<li>${esc(t)}</li>`).join('');
+        wrap.appendChild(facts);
+
+        // --- what the chart asks for that this build cannot do, and why
+        const limits = document.createElement('div');
+        limits.className = 'eu-bot-limits';
+        const later = Object.entries(b.later || {}).map(([k, why]) =>
+            `<li><b>${esc(k)}</b> — ${esc(why)}</li>`).join('');
+        const missing = Object.entries(b.limits || {}).map(([k, why]) =>
+            `<li><b>${esc(k)}</b> — ${esc(why)}</li>`).join('');
+        limits.innerHTML = '<h3>Чего в этой сборке нет и почему</h3>'
+            + '<p class="eu-hint">Это «ещё не сделано» и «нет данных», а не одно и то же:</p>'
+            + `<ul class="eu-bot-later">${later || '<li class="eu-none">—</li>'}</ul>`
+            + `<ul class="eu-bot-missing">${missing || '<li class="eu-none">—</li>'}</ul>`;
+        wrap.appendChild(limits);
+
+        // --- the host's two buttons: seat a bot, step its Turn
+        if (v.you && v.you.role === 'host') {
+            const bar = document.createElement('div');
+            bar.className = 'eu-bot-bar';
+            bar.innerHTML = `<span class="eu-hint">${b.canSeat
+                ? 'бот садится за свободное место в лобби и играет по схеме страниц 7–9'
+                : 'шаг бота делает хозяин стола, когда ход у бота'}</span>`;
+            if (b.canSeat) {
+                const label = document.createElement('label');
+                label.className = 'eu-hint';
+                label.textContent = 'место бота: ';
+                const seatSel = document.createElement('select');
+                for (const s of v.seats) {
+                    const free = !s.realm;
+                    const opt = document.createElement('option');
+                    opt.value = String(s.seat);
+                    opt.textContent = `место ${s.seat}` + (s.realm ? ` — ${s.realm}` : ' — свободно');
+                    opt.disabled = !free;
+                    seatSel.appendChild(opt);
+                }
+                const levelSel = document.createElement('select');
+                for (const l of (b.levels.length ? b.levels : [{ level: b.defaultLevel }])) {
+                    const opt = document.createElement('option');
+                    opt.value = l.level;
+                    opt.textContent = l.level;
+                    if (l.level === b.defaultLevel) opt.selected = true;
+                    levelSel.appendChild(opt);
+                }
+                const seat = document.createElement('button');
+                seat.type = 'button';
+                seat.className = 'eu-btn';
+                seat.textContent = 'Посадить бота';
+                seat.addEventListener('click', () => this.cmd('botSeat',
+                    { seat: Number(seatSel.value), level: levelSel.value }));
+                bar.appendChild(label);
+                bar.appendChild(seatSel);
+                bar.appendChild(levelSel);
+                bar.appendChild(seat);
+            }
+            const step = document.createElement('button');
+            step.type = 'button';
+            step.className = 'eu-btn primary';
+            step.textContent = 'Шаг бота';
+            step.disabled = !b.canStep;
+            step.title = b.canStep ? 'один шаг по напечатанной схеме'
+                : 'шаг бота — в фазе действий, когда ход у бота';
+            step.addEventListener('click', () => this.cmd('botTurn'));
+            bar.appendChild(step);
+            wrap.appendChild(bar);
+        }
+        this.body.appendChild(wrap);
     },
 
     // --- tab: the dictionary, drawn ---------------------------------------

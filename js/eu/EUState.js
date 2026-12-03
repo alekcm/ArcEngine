@@ -89,6 +89,9 @@ const EUState = {
         // V25 (§21): the bottom edge of the additional Unpicked Event, resolved
         // for the Round because a Realm left the table.
         unpickedResolved: 'public',
+        // V27 (§solo-bot): the seats run by a bot — `{ seat: { realm, level } }`.
+        // A bot is a player at this table, so its place and level are open.
+        bots: 'public',
     },
 
     /**
@@ -167,6 +170,7 @@ const EUState = {
             // what the panel reads without knowing about the lobby.
             twoPlayers: false,
             unpickedResolved: null,
+            bots: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

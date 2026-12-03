@@ -18,7 +18,7 @@ const OUT = path.join(ROOT, 'js', 'eu', 'EUData.js');
 
 /** Every data file, in the order the game reads them. */
 const FILES = ['realms.json', 'icons.json', 'cards.json', 'ideas.json', 'trade.json', 'areas.json',
-    'events.json', 'curia.json'];
+    'events.json', 'curia.json', 'bots.json'];
 
 export function buildData() {
     const out = {};

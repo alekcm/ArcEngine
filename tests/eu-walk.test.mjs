@@ -96,7 +96,7 @@ test('обход: четыре раунда всеми командами, ка�
     };
 
     /** Send one command and draw the panel after it; a refusal is not fatal. */
-    const act = (seat, cmd, { must = true } = {}) => {
+    const act = (seat, cmd, { must = true, reached = false } = {}) => {
         // The payload is checked by the engine's own schema before it is sent: a
         // walk that hands a command a field it does not take is a bug in the walk.
         const bad = R.validate(cmd.t, cmd);
@@ -104,6 +104,10 @@ test('обход: четыре раунда всеми командами, ка�
         const r = R.apply(state, cmd, { seat });
         if (!r.ok) {
             refused.push(`${cmd.t} (место ${seat}): ${r.reason}`);
+            // `reached` is for a command whose printed answer IS a refusal — a Bot
+            // Action this build has no pieces for. The walk reached it; the reason
+            // it gave is the point of the step.
+            if (reached) used.add(cmd.t);
             assert.equal(must, false, `${cmd.t} места ${seat}: ${r.reason}`);
             return null;
         }
@@ -576,6 +580,46 @@ test('обход: четыре раунда всеми командами, ка�
     state.mats[0].religion = 'catholic';
     state.mats[0].prestige = Math.max(state.mats[0].prestige, 4);
     act(0, { t: 'stateReligion', religion: 'protestant' }, { must: false });
+
+    // M8 (solo-bot §p. 1-9): a bot at the table. The walk seats one on the third
+    // place after the four human Rounds, because a bot's Pass pays Bot Power and
+    // those Rounds have their own prices. The lobby is put back for the seating,
+    // the Action Phase is opened by hand, and the bot's Turns are stepped the way
+    // the host steps them. The seat is seated before the Realm retires below, so
+    // the leave still has a mat to leave.
+    state.phase = 'lobby';
+    state.turn.phase = 'draw';
+    const seatTwoRealm = state.seats.find(x => x.seat === 2).realm;
+    state.seats.find(x => x.seat === 2).realm = null;
+    state.seats.find(x => x.seat === 2).ready = false;
+    act(0, { t: 'botSeat', seat: 2, realm: seatTwoRealm, level: 'Hard' });
+    state.phase = 'play';
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].eventsTaken = 0;
+    // One Turn of the bot is a chain of steps, so the clock is handed back to the
+    // bot before every one of them: the walk is about reach, not about the ladder.
+    const botTurn = (cmd, who = 2, opts = {}) => {
+        state.turn.phase = 'action';
+        state.turn.seat = 2;
+        state.turn.final = false;
+        state.mats[2].hasPassed = false;
+        return act(who, cmd, Object.assign({ must: false }, opts));
+    };
+    // A whole Turn of the chart, step by step, until the bot hands the clock over.
+    for (let i = 0; i < 6 && state.turn.seat === 2; i++) botTurn({ t: 'botTurn' }, 0);
+    // The commands of the chart a driven Turn does not always reach: a card of a
+    // chart this slice does not carry, the score of node 8, the Event by the die,
+    // the Pass that pays Bot Power, the defence and the siege.
+    botTurn({ t: 'botCard', id: '09' });
+    botTurn({ t: 'botScore' });
+    botTurn({ t: 'botEvent' }, 2, { reached: true });
+    botTurn({ t: 'botPass' });
+    botTurn({ t: 'botDefend' });
+    botTurn({ t: 'botSiege' }, 2, { reached: true });
+    botTurn({ t: 'botAction', action: 'Colonize' }, 2, { reached: true });
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
     // its Wars are resolved. The walk gives the third seat's Realm the leave; its

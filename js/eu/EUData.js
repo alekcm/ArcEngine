@@ -29343,4 +29343,327 @@ const EU_DATA = {
         }
       ]
     },
+    bots: {
+      "version": 1,
+      "source": "cards/bot-deck.md, rules/solo-bot-01-03-setup-sequence-choices.md",
+      "deck": [
+        {
+          "id": "01",
+          "position": "1.10",
+          "first": "Event",
+          "second": null,
+          "war": null,
+          "power": 0,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 7
+        },
+        {
+          "id": "02",
+          "position": "2.3",
+          "first": "Military",
+          "second": null,
+          "war": null,
+          "power": 1,
+          "discard": "Military",
+          "source": "cards/bot-deck.md",
+          "line": 8
+        },
+        {
+          "id": "03",
+          "position": "2.4",
+          "first": "Military",
+          "second": null,
+          "war": null,
+          "power": 1,
+          "discard": "Military",
+          "source": "cards/bot-deck.md",
+          "line": 9
+        },
+        {
+          "id": "04",
+          "position": "2.5",
+          "first": "Military",
+          "second": null,
+          "war": null,
+          "power": 2,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 10
+        },
+        {
+          "id": "05",
+          "position": "2.6",
+          "first": "Diplomacy",
+          "second": null,
+          "war": "Military",
+          "power": 3,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 11
+        },
+        {
+          "id": "06",
+          "position": "1.7",
+          "first": "Diplomacy",
+          "second": null,
+          "war": "Military",
+          "power": 3,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 12
+        },
+        {
+          "id": "07",
+          "position": "1.8",
+          "first": "Diplomacy",
+          "second": null,
+          "war": null,
+          "power": 2,
+          "discard": "Diplomatic",
+          "source": "cards/bot-deck.md",
+          "line": 13
+        },
+        {
+          "id": "08",
+          "position": "1.9",
+          "first": "Diplomacy",
+          "second": null,
+          "war": null,
+          "power": 2,
+          "discard": "Diplomatic",
+          "source": "cards/bot-deck.md",
+          "line": 14
+        },
+        {
+          "id": "09",
+          "position": "2.7",
+          "first": "Naval",
+          "second": null,
+          "war": null,
+          "power": 1,
+          "discard": "Military",
+          "source": "cards/bot-deck.md",
+          "line": 15
+        },
+        {
+          "id": "10",
+          "position": "2.8",
+          "first": "Naval",
+          "second": null,
+          "war": null,
+          "power": 2,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 16
+        },
+        {
+          "id": "11",
+          "position": "2.1",
+          "first": "Explore",
+          "second": null,
+          "war": "Naval",
+          "power": 2,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 17
+        },
+        {
+          "id": "12",
+          "position": "1.1",
+          "first": "Colonize",
+          "second": null,
+          "war": "Military",
+          "power": 3,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 18
+        },
+        {
+          "id": "13",
+          "position": "3.4",
+          "first": "Unrest",
+          "second": "Spy",
+          "war": "Spy",
+          "power": 2,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 19
+        },
+        {
+          "id": "14",
+          "position": "2.9",
+          "first": "Papal Curia",
+          "second": "Spy",
+          "war": "Spy",
+          "power": 2,
+          "discard": "Administrative",
+          "source": "cards/bot-deck.md",
+          "line": 20
+        },
+        {
+          "id": "15",
+          "position": "1.6",
+          "first": "Convert",
+          "second": "Papal Curia",
+          "war": "Military",
+          "power": 2,
+          "discard": "Administrative",
+          "source": "cards/bot-deck.md",
+          "line": 21
+        },
+        {
+          "id": "16",
+          "position": "1.2",
+          "first": "Convert",
+          "second": "Focus (Eco)",
+          "war": null,
+          "power": 1,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 22
+        },
+        {
+          "id": "17",
+          "position": "1.3",
+          "first": "Convert",
+          "second": "Focus (Exp)",
+          "war": null,
+          "power": 1,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 23
+        },
+        {
+          "id": "18",
+          "position": "1.4",
+          "first": "Convert",
+          "second": "Focus (Pol)",
+          "war": null,
+          "power": 1,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 24
+        },
+        {
+          "id": "19",
+          "position": "1.5",
+          "first": "Convert",
+          "second": "Focus (War)",
+          "war": null,
+          "power": 1,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 25
+        },
+        {
+          "id": "20",
+          "position": "2.10",
+          "first": "Unrest",
+          "second": "Focus (Eco)",
+          "war": null,
+          "power": 1,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 26
+        },
+        {
+          "id": "21",
+          "position": "3.1",
+          "first": "Unrest",
+          "second": "Focus (Exp)",
+          "war": null,
+          "power": 1,
+          "discard": "Administrative",
+          "source": "cards/bot-deck.md",
+          "line": 27
+        },
+        {
+          "id": "22",
+          "position": "3.2",
+          "first": "Unrest",
+          "second": "Focus (Pol)",
+          "war": null,
+          "power": 1,
+          "discard": "Diplomatic",
+          "source": "cards/bot-deck.md",
+          "line": 28
+        },
+        {
+          "id": "23",
+          "position": "3.3",
+          "first": "Unrest",
+          "second": "Focus (War)",
+          "war": null,
+          "power": 1,
+          "discard": "Military",
+          "source": "cards/bot-deck.md",
+          "line": 29
+        },
+        {
+          "id": "24",
+          "position": "2.2",
+          "first": "Idea",
+          "second": null,
+          "war": null,
+          "power": 3,
+          "discard": null,
+          "source": "cards/bot-deck.md",
+          "line": 30
+        }
+      ],
+      "levels": [
+        {
+          "level": "Easy",
+          "power": 6,
+          "focus": 3,
+          "minPower": 5,
+          "units": 7,
+          "source": "rules/solo-bot-01-03-setup-sequence-choices.md",
+          "line": 103
+        },
+        {
+          "level": "Normal",
+          "power": 7,
+          "focus": 2,
+          "minPower": 5,
+          "units": 9,
+          "source": "rules/solo-bot-01-03-setup-sequence-choices.md",
+          "line": 104
+        },
+        {
+          "level": "Hard",
+          "power": 8,
+          "focus": 2,
+          "minPower": 6,
+          "units": 9,
+          "source": "rules/solo-bot-01-03-setup-sequence-choices.md",
+          "line": 105
+        },
+        {
+          "level": "Very Hard",
+          "power": 9,
+          "focus": 2,
+          "minPower": 7,
+          "units": 11,
+          "source": "rules/solo-bot-01-03-setup-sequence-choices.md",
+          "line": 106
+        }
+      ],
+      "facts": {
+        "deckSize": 24,
+        "passFirst": 2,
+        "passSecond": 1,
+        "minManpower": 3,
+        "smallTownsForPower": 20,
+        "largeTownsForPower": 8,
+        "maxNprInvasions": 1,
+        "maxReligiousUnrest": 1,
+        "warUnrest": 2,
+        "sources": {
+          "deck": "Each Bot Deck initially has the same 24 cards",
+          "difficulty": "Bots gain [Bot Power] according to the chosen difficulty level"
+        }
+      }
+    },
 };

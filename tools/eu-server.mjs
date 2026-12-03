@@ -53,7 +53,7 @@ const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\
 function loadLayer() {
     const ctx = vm.createContext({ console, Math, JSON, Number, String, Array, Object, Error, isNaN });
     const files = ['EUData.js', 'EUIcons.js', 'EURulesData.js', 'EUPlayers.js', 'EUBudget.js',
-        'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUState.js', 'EURules.js', 'EUView.js'];
+        'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUState.js', 'EUBot.js', 'EURules.js', 'EUView.js'];
     for (const file of files) {
         const full = path.join(ROOT, 'js', 'eu', file);
         vm.runInContext(fs.readFileSync(full, 'utf8'), ctx, { filename: 'js/eu/' + file });
@@ -265,7 +265,9 @@ function takeBack(clientId, socket, room, token) {
 
 function join(clientId, socket, room, name) {
     leave(clientId); // one seat per connection
+    // A bot holds its place at the table, so a person joining never sits on it.
     const taken = new Set(room.players.map(p => p.seat));
+    for (const key of Object.keys(room.state.bots || {})) taken.add(Number(key));
     let seat = 0;
     while (taken.has(seat)) seat++;
     if (seat >= room.state.opts.maxSeats) {

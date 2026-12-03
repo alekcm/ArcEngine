@@ -711,6 +711,75 @@ function parseCuria() {
     return { scenarios: out };
 }
 
+/**
+ * Bot data of the Solo & Bot booklet: the 24-card deck, the four difficulty levels,
+ * and the numbers of the printed flowcharts. All of it is tables in prose —
+ * `cards/bot-deck.md` and `rules/solo-bot-01-03-*.md` — so none of it is guessed:
+ * a missing row is a missing row, and the reader says so by leaving it out.
+ */
+function parseBots() {
+    const deck = [];
+    const deckRel = 'cards/bot-deck.md';
+    for (const { cells, line } of tableRows(read(deckRel))) {
+        if (cells.length < 7 || !/^\d+$/.test(cells[0])) continue;
+        const [id, position, first, second, war, power, discard] = cells;
+        // "—" is what the card does not print, and it is kept as null, not as a
+        // word: a card without a War Action is a different card from one with it.
+        const action = cell => (/^—$|^$/.test(cell) ? null : cell.trim());
+        deck.push({
+            id: id.padStart(2, '0'),
+            position,
+            first: action(first),
+            second: action(second),
+            war: action(war),
+            power: Number(power),
+            discard: action(discard),
+            source: deckRel,
+            line,
+        });
+    }
+    // The difficulty table: one row per level, five printed numbers. The levels are
+    // a list, not a ladder — "Very Hard" is a name, not "Hard + 1".
+    const levels = [];
+    const rulesRel = 'rules/solo-bot-01-03-setup-sequence-choices.md';
+    for (const { cells, line } of tableRows(read(rulesRel))) {
+        if (cells.length < 5 || !/^(Easy|Normal|Hard|Very Hard)$/.test(cells[0])) continue;
+        levels.push({
+            level: cells[0],
+            power: Number(cells[1]),
+            focus: Number(cells[2]),
+            minPower: Number(cells[3]),
+            units: Number(cells[4]),
+            source: rulesRel,
+            line,
+        });
+    }
+    // The bot's own printed numbers, quoted with the line they were read from so a
+    // reader can find the sentence: the deck size, the Power a Pass pays, the
+    // minimum Manpower, and the two Towns that add Power in Phase 4.
+    const text = read(rulesRel);
+    const at = sentence => {
+        const m = new RegExp(sentence, 'i').exec(text);
+        return m ? m[0].replace(/\s+/g, ' ').trim() : '';
+    };
+    const facts = {
+        deckSize: deck.length,
+        passFirst: Number((/Passes first, it gains (\d+)/i.exec(text) || [])[1]) || null,
+        passSecond: Number((/Passes second it gains (\d+)/i.exec(text) || [])[1]) || null,
+        minManpower: Number((/minimum of (\d+) \[Manpower\]/i.exec(text) || [])[1]) || null,
+        smallTownsForPower: Number((/(\d+)\+ Small \[Towns\]/i.exec(text) || [])[1]) || null,
+        largeTownsForPower: Number((/(\d+) Large \[Towns\]/i.exec(text) || [])[1]) || null,
+        maxNprInvasions: Number((/maximum of (\d+) NPR Invasion/i.exec(text) || [])[1]) || null,
+        maxReligiousUnrest: Number((/maximum of (\d+) \[Unrest\] in this step/i.exec(text) || [])[1]) || null,
+        warUnrest: Number((/gain (\d+) \[Unrest\] for being at War/i.exec(text) || [])[1]) || null,
+        sources: {
+            deck: at('Each Bot Deck initially has the same \\d+ cards'),
+            difficulty: at('Bots gain \\[Bot Power\\] according to the chosen difficulty level'),
+        },
+    };
+    return { deck, levels, facts };
+}
+
 function parseEvents() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
@@ -1547,6 +1616,7 @@ export function build() {
     const areaBook = parseAreas();
     const tradeCards = parseTradeCards();
     const curia = parseCuria();
+    const bots = parseBots();
     const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
     const aliases = [];
@@ -1605,6 +1675,8 @@ export function build() {
         missions: extra.missions.length,
         milestones: extra.milestones.length,
         curiaScenarios: curia.scenarios.length,
+        botCards: bots.deck.length,
+        botLevels: bots.levels.map(l => l.level),
         curiaCards: curia.scenarios.reduce((n, s2) => n + s2.cards.length, 0),
         decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
     };
@@ -1634,6 +1706,9 @@ export function build() {
         'curia.json': { version: 1,
             source: 'scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)',
             scenarios: curia.scenarios },
+        'bots.json': { version: 1,
+            source: 'cards/bot-deck.md, rules/solo-bot-01-03-setup-sequence-choices.md',
+            deck: bots.deck, levels: bots.levels, facts: bots.facts },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,

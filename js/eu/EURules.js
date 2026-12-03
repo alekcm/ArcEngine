@@ -162,6 +162,19 @@ const EURules = {
      */
     eventPlay: null,
 
+    /**
+     * M8 (solo-bot §p. 1-3): a bot's own pieces — deck, difficulty row, Power and
+     * the printed Manpower floor — put on its mat when the party starts.
+     * @type {(state:any)=>number}
+     */
+    seatBots: null,
+    /**
+     * M8 (solo-bot §p. 3): what the end of a Round does to every bot — the Spent
+     * pile back to Supply, the difficulty row gained, the used cards reshuffled.
+     * @type {(state:any)=>Record<string, any>}
+     */
+    endRoundBots: null,
+
     /** The Peace Terms of §10 and their printed requirements; see the table below. */
     /** @type {Record<string, any>} */
     PEACE_TERMS: {},
@@ -382,8 +395,10 @@ EURules.add('start', {
         };
         // §16.2: the first Round opens with its Events already on display.
         EURules.dealEvents(state);
+        // M8: a bot's own pieces — its deck, its difficulty row and its Power.
+        const bots = EURules.seatBots(state);
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
-        return { ok: true, log: { kind: 'start', data: { seats: seated.length } } };
+        return { ok: true, log: { kind: 'start', data: { seats: seated.length, bots } } };
     },
 });
 
@@ -608,6 +623,10 @@ EURules.add('nextPhase', {
         // Reserve and §4.5 C cuts the hand, and the report of the finished Round
         // is written once, here, so no screen has to remember it.
         const report = runCleanup(state);
+        // Solo §p. 3: the Cleanup Phase is also where a bot takes its Power and
+        // deals its deck again, so the report names both.
+        const bots = EURules.endRoundBots(state);
+        if (Object.keys(bots).length) report.bots = bots;
         // Cleanup is the last phase: the Round ends and the next one begins.
         state.turn.round++;
         if (state.turn.round > EURulesData.ROUND.ROUNDS_PER_AGE) {
@@ -4207,6 +4226,431 @@ function isActive(state, seat) {
  * hands the Turn on. The First Player token moves at the end of the Round, not
  * now — that is step B6 of the Cleanup Phase.
  */
+// ---------------------------------------------------------------------------
+//  M8 — the bot as a player at this table (rules/solo-bot-*). A bot is a seat
+//  whose mat carries `bot: true`, and every command here is sent by that seat
+//  like any other: the table sees a bot take its Turn, not a special mode.
+//  The chart lives in EUBot (js/eu/EUBot.js); this section only moves the
+//  printed pieces its answers ask for.
+// ---------------------------------------------------------------------------
+
+/** The mat of a bot seat, or a refusal naming what is missing. */
+function botMat(state, ctx) {
+    const gate = myMat(state, ctx.seat);
+    if (!gate.mat) return { error: gate.error };
+    if (!gate.mat.bot) return { error: 'место не бота: этим ходом распоряжается игрок' };
+    if (!isActive(state, ctx.seat)) return { error: 'сейчас не ваш ход' };
+    return { mat: gate.mat };
+}
+
+/** A small whole number of Prestige, never below the printed floor of 0. */
+function addPrestige(mat, n) {
+    mat.prestige = Math.max(0, (mat.prestige || 0) + (n | 0));
+    return mat.prestige;
+}
+
+/**
+ * The bot takes its Event Action (p. 9). The die decides WHICH card, exactly as the
+ * chart prints it: 1 leftmost, 2 second, 3 rightmost, 4 an opponent's Event,
+ * 5-6 no card of its own — then the card's option (A for its own, B for another's).
+ *   {}
+ */
+EURules.add('botEvent', {
+    hint: 'бот берёт событие раунда по своему броску кубика (solo §p. 9)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        if (pickedEvent(state, mat)) return { ok: false, reason: 'событие этого раунда уже взято' };
+        const row = (state.eventDisplay || []).filter(s => s.faceUp);
+        if (!row.length) return { ok: false, reason: 'на столе нет открытых событий' };
+        const roll = 1 + EUState.pick(state, 6);
+        const card = id => eventById(id) || null;
+        let slot = null;
+        let own = false;
+        if (roll === 1) slot = row[0];
+        else if (roll === 2) slot = row[1] || row[0];
+        else if (roll === 3) slot = row[row.length - 1];
+        else if (roll === 4) {
+            // "Opponent Event is revealed? Yes → Pick such Event … No → node 3."
+            slot = row.find(s => card(s.id) && card(s.id).realm && card(s.id).realm !== mat.id) || null;
+        }
+        if (!slot) {
+            // Node 3: own Event first, then the Event of an Opponent at War, then
+            // the leftmost revealed one — the same order the page prints.
+            slot = row.find(s => card(s.id) && card(s.id).realm === mat.id) || null;
+            own = !!slot;
+            if (!slot) {
+                const atWar = new Set((state.wars || [])
+                    .filter(w => (w.attacker === mat.id) || (w.defender === mat.id))
+                    .map(w => (w.attacker === mat.id ? w.defender : w.attacker)));
+                slot = row.find(s => card(s.id) && atWar.has(card(s.id).realm)) || row[0];
+            }
+        }
+        const picked = card(slot.id);
+        if (!picked) return { ok: false, reason: 'карты события нет в данных: ' + slot.id };
+        // "Resolve option B) on Event" for another Realm's card, "option A)" for its
+        // own. A card with one option has one key, and A is that one.
+        const mine = picked.realm === mat.id;
+        const options = picked.options || [];
+        const want = mine ? (options.find(o => /^A$/i.test(o.choice || '')) || options[0])
+            : (options.find(o => /^B$/i.test(o.choice || '')) || options[options.length - 1]);
+        const res = EURules.apply(state, { t: 'takeEvent', event: slot.id, option: want ? (want.key || want.choice) : undefined },
+            { seat: ctx.seat, now: ctx.now });
+        // Taking an Event spends the Turn; the bot's own counter is what the chart
+        // reads, and `takeEvent` already moved the Turn on.
+        if (!res.ok) return res;
+        const ducats = slot.ducats || 0;
+        mat.botPower = (mat.botPower || 0) + ducats;
+        return { ok: true, log: res.result && res.result.log ? res.result.log : { kind: 'bot', data: { roll } } };
+    },
+});
+
+/**
+ * Node 8/12 of the chart without a legal Action: "Spend 1 [Bot Power], Score
+ * 1 [Prestige] → END TURN".
+ *   {}
+ */
+EURules.add('botScore', {
+    hint: 'бот тратит 1 силу и получает 1 престиж, если у карты нет действия (solo §p. 7)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        if (left < 1) return { ok: false, reason: 'у бота нет свободной силы' };
+        mat.botSpent = (mat.botSpent || 0) + 1;
+        addPrestige(mat, 1);
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Score', prestige: 1,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Card Action at War or out of it (nodes 9-12). The Bot Card of the deck names
+ * the Action; the Action itself is taken by its own command, which the bot then
+ * sends on its next Tick. Power is spent here, once per card, as the card prints.
+ *   { id: the Bot Card }
+ */
+EURules.add('botCard', {
+    hint: 'бот берёт карту колоды и платит её силу (solo §p. 7)',
+    fields: { id: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const card = EUBot.deck().find(c => c.id === cmd.id) || null;
+        if (!card) return { ok: false, reason: 'такой карты бота нет: ' + cmd.id };
+        // "If Bot has less [Bot Power] left than card's cost, spend remaining and
+        // execute card" — the page's own footnote.
+        const left = Math.max(0, (mat.botPower || 0) - (mat.botSpent || 0));
+        const paid = Math.min(left, card.power);
+        mat.botSpent = (mat.botSpent || 0) + paid;
+        // The card leaves the deck; a deck that runs out is shuffled back by the
+        // Cleanup Phase, which is what "All Bot decks are reshuffled" means.
+        mat.botDeck = (mat.botDeck || []).filter(id => id !== card.id);
+        const next = EUBot.cardAction(state, ctx.seat, card);
+        // "Event" on a card IS the Event Action of p. 9: the bot takes it now.
+        if (EUBot.actionKey(next.action) === 'Event' && !EUBot.pickedEvent(state, mat)) {
+            const res = EURules.apply(state, { t: 'botEvent' }, { seat: ctx.seat, now: ctx.now });
+            if (res.ok) {
+                return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
+                    action: 'Event', page: next.page, why: next.why } } };
+            }
+            return res;
+        }
+        // Every printed Bot Action chart ends in END TURN, and a card is one Turn.
+        // A chart this slice does not carry yet is named, never faked: the card is
+        // paid and spent, the Turn ends, and the journal says which page is missing.
+        const chart = EUBot.CHART_LATER[EUBot.actionKey(next.action)] || null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
+            action: next.action, page: next.page, why: next.why, chart,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * A Bot Action that is not one of the printed charts of this build (Colonize,
+ * Explore, Spy): the command refuses with the booklet's own reason, so the bot's
+ * plan can move on instead of the table looking stuck.
+ *   { action: 'Colonize' }
+ */
+EURules.add('botAction', {
+    hint: 'действие бота, которого в этой сборке нет: отказ называет причину',
+    fields: { action: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const why = EUBot.NOT_IN_BUILD[cmd.action] || EUBot.CHART_LATER[cmd.action];
+        if (!why) return { ok: false, reason: 'такого действия у бота нет: ' + cmd.action };
+        return { ok: false, reason: cmd.action + ': ' + why };
+    },
+});
+
+/**
+ * The Siege Action (p. 8): "Siege Hostile Provinces of up to 3 Tax Value … Spend
+ * 1 [Bot Power] per Tax Value sieged." The bot picks the first Province of its
+ * Army's Area that the printed preference names (own Core Occupied by an Enemy,
+ * then any Opponent's Town, then an NPR's), and does one point of Tax per Tick.
+ *   {}
+ */
+EURules.add('botSiege', {
+    hint: 'бот осаждает вражескую провинцию: 1 сила за 1 налог (solo §p. 8)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const found = EUBot.armyToSiege(state, mat);
+        if (!found) return { ok: false, reason: 'армия стоит не там, где есть что осаждать' };
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        if (left < 1) return { ok: false, reason: 'у бота нет свободной силы на осаду' };
+        const province = found.provinces[0];
+        mat.botSpent = (mat.botSpent || 0) + 1;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Siege', area: found.where,
+            province: province.name, power: 1,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Defend Action (p. 8) at its first printed branch the table can take: the
+ * recruits of node 4 — "Spend 2 [Bot Power] to recruit 7/9/11 Units", the number
+ * of the difficulty row. Then the Turn ends; the Battle itself is the table's.
+ *   {}
+ */
+EURules.add('botDefend', {
+    hint: 'бот защищается: нанимает отряд по своей сложности за 2 силы (solo §p. 8)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const sheet = EUBot.sheet(state, mat);
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        // "Bots always have a minimum of 3 [Manpower]": the array is never empty,
+        // so the floor is set before it is read.
+        mat.manpowerAvailable = Math.max(EURulesData.BOT.MIN_MANPOWER, mat.manpowerAvailable || 0);
+        if (left < EURulesData.BOT.DEFEND_POWER) {
+            // Node 5: without the Power to recruit, the Army fights with what it has.
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'Defend', recruited: 0,
+                why: 'силы на наём нет: армия дерётся тем, что есть',
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        mat.botSpent = (mat.botSpent || 0) + EURulesData.BOT.DEFEND_POWER;
+        const units = Math.max(0, sheet.units || 0);
+        for (let i = 0; i < units; i++) {
+            addUnits(mat, state.turn.area || (mat.armies[0] && mat.armies[0].where) || 'HOME',
+                'infantry', 1, false);
+        }
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Defend', recruited: units,
+            level: sheet.level, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * Pass, as a bot does it (solo §p. 2): "If a Bot Passes first, it gains 2 [Bot
+ * Power], and if it Passes second it gains 1" — Bot Power for the ladder, and no
+ * Ducats, which a bot never spends. The table's own `pass` keeps every other
+ * printed condition, so this command delegates the order of passing to it and
+ * moves the cubes after it succeeded.
+ *   {}
+ */
+EURules.add('botPass', {
+    hint: 'бот пасует: сила за первый и за второй пас (solo §p. 2)',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const place = (state.turn.order || []).length;
+        const reward = place === 0 ? EURulesData.BOT.PASS_FIRST
+            : (place === 1 ? EURulesData.BOT.PASS_SECOND : 0);
+        const ducats = mat.ducats;
+        const res = EURules.apply(state, { t: 'pass' }, { seat: ctx.seat, now: ctx.now });
+        if (!res.ok) return res;
+        // A bot has no treasury to spend, so the Ducats ladder is put back; the
+        // printed reward of a bot's Pass is Bot Power.
+        mat.ducats = ducats;
+        if (reward) mat.botPower = (mat.botPower || 0) + reward;
+        return { ok: true, log: { kind: 'bot', data: { action: 'Pass', reward,
+            place: place + 1, power: mat.botPower || 0, next: res.result && res.result.log
+                ? (res.result.log.data || {}).next : null } } };
+    },
+});
+
+/**
+ * Seat a bot at a free table place and give it its deck, its Difficulty level and
+ * its starting Bot Power. The host sends it — bots belong to the room, not to a
+ * player — and the mat of the Realm is laid out by `start` as usual.
+ *   { seat: n, realm?: id, level?: 'Easy'…'Very Hard' }
+ */
+EURules.add('botSeat', {
+    hint: 'посадить бота за место: колода, сложность и стартовая сила (solo §p. 1-2)',
+    fields: { seat: 'int', realm: 'string?', level: 'string?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'бота сажают в лобби' };
+        if (!(cmd.seat >= 0 && cmd.seat < state.opts.maxSeats)) {
+            return { ok: false, reason: 'нет такого места: ' + cmd.seat };
+        }
+        // A bot takes a place at the table, not a connection: a room of one host
+        // still has the other three places, and a bot sits in one of them.
+        let seat = EUState.seatOf(state, cmd.seat);
+        if (!seat) {
+            seat = { seat: cmd.seat, name: 'Бот ' + (cmd.seat + 1), realm: null, ready: false,
+                host: false, connected: true };
+            state.seats.push(seat);
+            state.seats.sort((a, b) => a.seat - b.seat);
+        }
+        const level = EUBot.level(cmd.level || EURulesData.BOT.DEFAULT_LEVEL);
+        if (!level) {
+            return { ok: false, reason: 'такой сложности буклет не печатает: ' + cmd.level };
+        }
+        if (cmd.realm) {
+            const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
+                .some(r => r.id === cmd.realm && r.setup);
+            if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
+            if (state.seats.some(s => s.seat !== seat.seat && s.realm === cmd.realm)) {
+                return { ok: false, reason: 'держава уже занята' };
+            }
+            seat.realm = cmd.realm;
+            state.realms[cmd.realm] = { seat: seat.seat };
+            seat.ready = true;
+        }
+        state.bots = state.bots || {};
+        state.bots[seat.seat] = { realm: seat.realm, level: level.level };
+        // A bot seated while the party is already under way (`start` has laid out
+        // the mats) gets its pieces at once. A bot seated in the lobby gets them
+        // from `start`, which is where a mat is created.
+        if (state.mats[seat.seat]) EURules.seatBots(state);
+        return { ok: true, log: { kind: 'bot', data: { seat: seat.seat, realm: seat.realm,
+            level: level.level } } };
+    },
+});
+
+/**
+ * One Tick of the bot: it looks at the board through `EUBot.move` and sends that
+ * one command. The host sends the Tick (the room's clock), and the command it
+ * produces is applied with the bot's own seat, so every rule of the table holds.
+ *   {}
+ */
+EURules.add('botTurn', {
+    hint: 'один шаг бота по напечатанной схеме (solo §p. 7-9)',
+    fields: {},
+    roles: ['host'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play' || state.turn.phase !== 'action') {
+            return { ok: false, reason: 'шаги бота — в фазе действий' };
+        }
+        const seat = state.turn.seat;
+        const mat = state.mats[seat];
+        if (!mat || !mat.bot) return { ok: false, reason: 'сейчас ход не бота' };
+        const step = EUBot.move(state, seat);
+        if (!step) return { ok: false, reason: 'бот не нашёл законного хода: ' + JSON.stringify(EUBot.plan(state, seat)) };
+        const res = EURules.apply(state, step.cmd, { seat, now: ctx && ctx.now });
+        if (!res.ok) return { ok: false, reason: step.action + ': ' + res.reason };
+        return { ok: true, log: { kind: 'bot', data: { seat, action: step.action, why: step.why,
+            cmd: step.cmd.t } } };
+    },
+});
+
+/**
+ * The end of a Round for every bot (solo §p. 3, "Bot Power" and "Reshuffle Bot
+ * Deck"): the Spent pile goes back to Supply in Phase 4, the difficulty row pays
+ * the new Bot Power, and used cards return to the deck — Events and Ideas always,
+ * half (round up) of the rest. A card set aside by Focus is not reshuffled; this
+ * slice has no Focus chart yet, so no card is set aside and the whole rest comes
+ * back, which the journal says out loud.
+ * @returns {any} what the Round did to each bot, for the report of the Cleanup
+ */
+EURules.endRoundBots = function endRoundBots(state) {
+    const out = {};
+    for (const [key, mat] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat || !mat.bot) continue;
+        const level = EUBot.level(mat.botLevel) || EUBot.level(EURulesData.BOT.DEFAULT_LEVEL);
+        const spent = Math.max(0, mat.botSpent || 0);
+        // "All cubes in Spent [Bot Power] are discarded in Phase 4", then the
+        // difficulty row is gained at the end of the Round.
+        const gained = level ? level.power : 0;
+        // Spent cubes go back to Supply, not to the bot: only what it did not spend
+        // stays Available, and the row of its difficulty is added on top.
+        const keep = Math.max(0, (mat.botPower || 0) - spent);
+        mat.botSpent = 0;
+        mat.botPower = keep + gained;
+        // The deck of the Realm, put together again: every card it started the Age
+        // with, minus the ones not yet played.
+        const full = EUBot.deck().map(c => c.id);
+        const inDeck = (mat.botDeck || []).slice();
+        const used = full.filter(id => !inDeck.includes(id));
+        const always = used.filter(id => {
+            const card = EUBot.deck().find(c => c.id === id);
+            const key = card ? EUBot.actionKey(card.first) : '';
+            return key === 'Event' || key === 'Idea';
+        });
+        const rest = used.filter(id => !always.includes(id));
+        const half = rest.slice(0, Math.ceil(rest.length * EURulesData.BOT.RESHUFFLE_HALF));
+        const back = always.concat(half);
+        mat.botDeck = full.filter(id => !used.includes(id) || back.includes(id));
+        // "Manpower is calculated as normal … except that Bots always have a minimum
+        // of 3": the floor is re-stated after the Reserve's own refresh.
+        mat.manpowerAvailable = Math.max(EURulesData.BOT.MIN_MANPOWER, mat.manpowerAvailable || 0);
+        out[key] = { power: mat.botPower, gained, spent, reshuffled: back.length,
+            setAside: used.length - back.length, deck: mat.botDeck.length };
+    }
+    return out;
+};
+
+/**
+ * Put a bot's own pieces in place when the party starts: the deck, the difficulty
+ * row, the starting Power, and the printed minimum Manpower. Called by `start`.
+ * @returns {number} how many bots were given their pieces
+ */
+EURules.seatBots = function seatBots(state) {
+    const sheet = EUBot.facts();
+    for (const [key, book] of Object.entries(state.bots || {})) {
+        const mat = state.mats[key];
+        if (!mat) continue;
+        const level = EUBot.level(book.level) || EUBot.level(EURulesData.BOT.DEFAULT_LEVEL);
+        mat.bot = true;
+        mat.botLevel = level ? level.level : null;
+        // "Bots gain [Bot Power] according to the chosen difficulty level at the
+        // end of a Round" — the first Round starts with that same Power.
+        mat.botPower = level ? level.power : 0;
+        mat.botSpent = 0;
+        // "…the same 24 cards": the deck is the booklet's, minus the cards this
+        // Realm's targeting charts remove — that list is not transcribed yet, so
+        // the deck starts complete and the plan says so.
+        mat.botDeck = EUBot.deck().map(c => c.id);
+        mat.manpowerAvailable = Math.max(EURulesData.BOT.MIN_MANPOWER, mat.manpowerAvailable || 0);
+    }
+    return Object.keys(state.bots || {}).length;
+};
+
 EURules.add('pass', {
     hint: 'спасовать: получить дукаты за порядок паса и закончить ходы в раунде',
     fields: {},

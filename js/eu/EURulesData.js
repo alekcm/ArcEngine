@@ -29,6 +29,50 @@ const EURulesData = {
     },
 
     /**
+     * M8 — the bot of the Solo & Bot booklet (rules/solo-bot-*). Its numbers are
+     * the printed ones; the deck and the difficulty rows are data (EU_DATA.bots).
+     */
+    BOT: {
+        // "Bots always have a minimum of 3 [Manpower]", and the board keeps the
+        // same three for a Realm whose Towns went away.
+        MIN_MANPOWER: 3,
+        // "If a Bot Passes first, it gains 2 [Bot Power], and if it Passes second
+        // it gains 1" — the bot's own passing ladder, not the Ducats table.
+        PASS_FIRST: 2,
+        PASS_SECOND: 1,
+        // "+1 [Bot Power] if they have 20+ Small [Towns] or 8 Large [Towns]".
+        SMALL_TOWNS: 20,
+        LARGE_TOWNS: 8,
+        // "Bots may suffer a maximum of 1 NPR Invasion" (Peace & Rebels, step B).
+        MAX_NPR_INVASIONS: 1,
+        // "Bots gain a maximum of 1 [Unrest]" in Religious Dissent, and "2 [Unrest]
+        // for being at War" in Gain/Remove Unrest.
+        MAX_RELIGIOUS_UNREST: 1,
+        WAR_UNREST: 2,
+        // The printed levels, in the order the booklet prints them. A level is a
+        // row of EU_DATA.bots.levels; this list is only the names, so a save that
+        // names a level this build does not print is refused in the open.
+        LEVELS: ['Easy', 'Normal', 'Hard', 'Very Hard'],
+        DEFAULT_LEVEL: 'Easy',
+        // The pages the charts are printed on, so a plan can say where its answer
+        // comes from without a number of its own.
+        PAGE: { TURN: 7, DEFEND: 8, EVENT: 9 },
+        // The thresholds the Main Turn Structure asks about, in its own words:
+        // "Has 3+ [Bot Power] left" (Colonize), "At War, and has 4+ left",
+        // "Has 2+ [Bot Power] left" (recruit in Defend).
+        ASK: { COLONIZE_POWER: 3, WAR_POWER: 4, RECRUIT_POWER: 2, COLONIZE_COST: 2 },
+        // "Spend 2 [Bot Power] to recruit 7/9/11 Units" (Defend, node 4).
+        DEFEND_POWER: 2,
+        // "Reshuffle half of the remaining used Bot Cards (round up)."
+        RESHUFFLE_HALF: 0.5,
+        // The card named on a Bot Card is a Bot Action; the chart of each one is
+        // the page of the booklet. "Focus (Eco.)" and its three sisters share the
+        // Focus chart, so the four spellings fold into one action.
+        ACTIONS: ['Event', 'Military', 'Diplomacy', 'Naval', 'Explore', 'Colonize',
+            'Unrest', 'Spy', 'Papal Curia', 'Convert', 'Focus', 'Idea'],
+    },
+
+    /**
      * §20.2: the 2-player game without bots is played with the deck of a
      * 4-player one — two Realms' Events plus B-Events in their place.
      */
@@ -620,6 +664,7 @@ const EURulesData = {
         ROUND: 'rules/04-sequence-page-08.md',
         PASS: 'rules/04-sequence-page-08.md (Passing), rules/20-21-two-players-elimination.md §20.2',
         ELIMINATION: 'rules/20-21-two-players-elimination.md §21',
+        BOT: 'rules/solo-bot-01-03-setup-sequence-choices.md, rules/solo-bot-07-09-turn-defend-siege-colonize-event.md, cards/bot-deck.md',
         TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
         CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',

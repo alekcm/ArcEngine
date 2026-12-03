@@ -27,7 +27,9 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria', 'retire'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
+            'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
+            'botDefend', 'botAction', 'botPass'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -38,7 +40,9 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria', 'retire'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
+            'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
+            'botDefend', 'botAction', 'botPass'],
         spectator: [],
     },
 
@@ -212,6 +216,56 @@ const EUView = {
                     firstPass: variant ? EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS : null,
                     extraTurns: variant && info ? info.extraTurns : {},
                     said: variant ? '' : 'обычная партия: событие одно, пас по печатной лестнице',
+                };
+            })(),
+            // The bots of the Solo & Bot booklet (M8): who sits at the table as a
+            // bot, its printed difficulty row, its Power for this Round and the
+            // cards still in its deck. The chart itself is read from EUBot, so the
+            // panel shows what the bot will do next without deciding it.
+            bots: (() => {
+                const seats = Object.keys(state.bots || {}).map(Number).sort((a, b) => a - b);
+                const rows = seats.map(key => {
+                    const mat = state.mats[key] || null;
+                    const book = (state.bots || {})[key] || {};
+                    const sheet = mat ? EUBot.sheet(state, mat) : null;
+                    let plan = null;
+                    try { plan = mat && mat.bot ? EUBot.move(state, key) : null; } catch { plan = null; }
+                    return {
+                        seat: key,
+                        realm: book.realm || (mat && mat.id) || null,
+                        level: (sheet && sheet.level) || book.level || null,
+                        power: sheet ? sheet.power : 0,
+                        spent: sheet ? sheet.spent : 0,
+                        left: sheet ? sheet.power - sheet.spent : 0,
+                        focus: sheet ? sheet.focus : null,
+                        units: sheet ? sheet.units : null,
+                        minPower: sheet ? sheet.minPower : null,
+                        deck: mat ? (mat.botDeck || []).length : 0,
+                        deckSize: EUBot.deck().length,
+                        next: plan ? { action: plan.action, why: plan.why } : null,
+                        mine: key === seat,
+                    };
+                });
+                const levels = EUBot.levels().map(l => ({ level: l.level, power: l.power,
+                    focus: l.focus, minPower: l.minPower, units: l.units }));
+                return {
+                    on: seats.length > 0,
+                    rows,
+                    levels,
+                    facts: EUBot.facts(),
+                    passPower: { first: EURulesData.BOT.PASS_FIRST, second: EURulesData.BOT.PASS_SECOND },
+                    defendPower: EURulesData.BOT.DEFEND_POWER,
+                    minManpower: EURulesData.BOT.MIN_MANPOWER,
+                    actions: EURulesData.BOT.ACTIONS.slice(),
+                    // Why a step is skipped, in the booklet's terms: a chart not yet
+                    // ported is one answer, a missing piece of data is another.
+                    later: EUBot.CHART_LATER,
+                    limits: EUBot.NOT_IN_BUILD,
+                    defaultLevel: EURulesData.BOT.DEFAULT_LEVEL,
+                    canSeat: state.phase === 'lobby',
+                    canStep: state.phase === 'play' && state.turn.phase === 'action'
+                        && !!state.mats[state.turn.seat] && !!state.mats[state.turn.seat].bot,
+                    said: seats.length ? '' : 'за столом нет ботов: их сажают в лобби',
                 };
             })(),
             retired: (state.retired || []).map(r => ({
@@ -530,5 +584,5 @@ const EUView = {
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots'],
 };
