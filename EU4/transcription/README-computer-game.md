@@ -176,6 +176,53 @@ Expansion — зелёный, фиолетовый; Character Mortality — кв
   направо, Roma и контролёр с пометкой «без спора»; если сценарий назван, есть кнопка
   «Разложить курию сценария» (иначе честно сказано, что стартовая курия не напечатана).
 
+## V41 — Анатолия/Эгей: «(beyliks)» разобрана по кропу, `DEBT-PROV-1`/`DEBT-PROV-2`/`DEBT-AREA-1` закрыты (сделано)
+
+**Почему этот ломоть.** `DEBT-PROV-1` с V37 просил разбить строку «(beyliks)» (e4) — она печатает
+ДВА ярлыка Area в одной ячейке («RUM label», «NORTHERN ANATOLIA label») поверх 4 провинций
+(Kastamonu, Trebizond, Konya+Karaman, Adana) — и строку AEGEAN ARCHIPELAGO (Sea Zone + 5
+островов). `DEBT-AREA-1` держал те же 4 имени Capital Area (N. Anatolia, Karaman, Aegean Arch.,
+Rum) неразрешёнными. Вместе они оставляли 6 держав без земли (`DEBT-PROV-2`).
+
+- **Доп. кропы `Карта мира.jpg`** (партия 9.2xx, 2026-12-02) разметили границы по месту:
+  Kastamonu → **NORTHERN ANATOLIA**; Trebizond → **RUM** (ярлык прямо над ним); Konya/Karaman/
+  Adana → **KARAMAN** (прибрежная полоса; Adana подтверждена отдельным кропом e7f-2 ещё в прошлой
+  партии); Naxos/Rhodes/Creta → **AEGEAN ARCHIPELAGO** (внутри серо-голубого пунктира, тот же
+  приём, что CORSICA & SARDINIA/MACARONESIA); Athina/Morea — ВНЕ пунктира, уехали в **GREECE**
+  (e2-ee-1444.md), не в Aegean Archipelago, вопреки первому предположению в e2-флаге 12.
+- **`tools/eu-extract.mjs`: `isSeaArea()` больше не бракует «AEGEAN ARCHIPELAGO».** Это
+  единственное имя на всём поле, что одновременно ярлык Sea Zone (в море) и Area (серо-голубой
+  пунктир вокруг тех же островов) — общий keyword-фильтр («…ARCHIPELAGO…») резал его из таблицы
+  Areas вместе с настоящими морями. Точечное исключение по имени, с комментарием почему.
+- Обновлены `e4-middle-east-africa-1444.md` (три новых Area-строки вместо «(beyliks)», AEGEAN
+  ARCHIPELAGO сужена до 3 островов) и `e2-ee-1444.md` (GREECE получила Athina/Morea).
+- `tests/eu-npr.test.mjs`: landless-фильтр и его `unresolved`-ветка сверены заново — планка
+  12 → 1 (единственный законный пустой случай остался Mazovia, её единственная провинция уже
+  занята Польшей по карте настройки).
+
+**Итог:** области 90→97, 4 бывших проблемных Capital Area разрешаются. Держав без земли
+**1 вместо 6** (Mazovia — не долг, см. выше); Candar/Karaman/Ramazan/Naxos/Trebizond получили
+землю. `DEBT-PROV-1`, `DEBT-PROV-2`, `DEBT-AREA-1` закрыты и удалены из `DEBTS.json`. 440/440
+тестов, `tools/eu-data-check.mjs` — 0 ошибок, `tools/eu-guard.mjs` гейт `debts` чист.
+
+## V40 — Croatia & Bosnia / Dalmatia / N. Sahara / Tripolitania транскрибированы (сделано)
+
+**Почему этот ломоть.** `DEBT-AREA-1` держал семь имён Capital Area без данных; три из них
+(Cro. & Bosn., N. Sahara, Tripolitania) и соседняя неоднозначность Qafsah (флаг #7 доски e1f)
+решались тем же приёмом — доп. кроп `Карта мира.jpg`, не гадание.
+
+- Доп. кропы подтвердили: Qafsah — **NORTH SAHARA**, не TUNISIA (Muslim watermark сам остаётся в
+  TUNISIA, у Sousse); Kabylia добавлена в TUNISIA; Tripoli получил свою **TRIPOLITANIA**; Rijeka —
+  **DALMATIA** (не Croatia & Bosnia); новая Area **CROATIA & BOSNIA** (Zagreb/Bosnia/Hum).
+- Обновлены `e1d-we-1444-central-italy-med.md` и `e1f-we-1444-italy-africa-edge.md`
+  (флаги #3/#7 e1f закрыты); `areas.json`/`EUData.js` перестроены через извлекатель — первая
+  попытка править `areas.json` руками была замечена `tests/eu-data.test.mjs` как дрейф и отменена.
+- `DEBT-AREA-1` сужен с 7 до 4 оставшихся имён (Анатолия/Эгей — закрыты в V41 выше);
+  `DEBT-PROV-2` сверен (25 → 6).
+
+**Итог:** 3 из 7 имён Capital Area закрыты, Bosnia/Croatia/Djerid/Tripoli получили землю.
+440/440 тестов, `tools/eu-data-check.mjs` и гейт `debts` чисты.
+
 ## V39 — Prefer Opponent (стр. 10, узлы 1, 2, 4); Bot Power сверен (сделано)
 
 **Почему этот ломоть.** `DEBT-BOT-1` стоял с V35: узлы 1, 2, 3, 4 военной схемы печатают

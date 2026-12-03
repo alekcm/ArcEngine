@@ -15,8 +15,8 @@
   "noteTokens": 67,
   "actionCards": 108,
   "actionGroups": 27,
-  "areas": 93,
-  "areaProvinces": 278,
+  "areas": 97,
+  "areaProvinces": 288,
   "areaConflicts": 8,
   "areaUnnamed": [
     "**Шов с чёрными треугольниками** (1)",
@@ -28,12 +28,10 @@
     "Stettin (1)",
     "Silesia (1)",
     "(island) (1)",
-    "(кромка) (2)",
-    "(beyliks) (6)",
-    "AEGEAN ARCHIPELAGO (Sea Zone + острова) (5)"
+    "(кромка) (2)"
   ],
-  "capitals": 37,
-  "faiths": 38,
+  "capitals": 38,
+  "faiths": 40,
   "tradeCards": 44,
   "tradeGoods": 26,
   "tradeNodes": 27,

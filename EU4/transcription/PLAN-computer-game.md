@@ -451,11 +451,24 @@ Diplomacy называлась «стр. 12» вместо 11, Naval 13 вмес
   Monarch Power на ход бота, не утечку в счёт игрока; единственная мутация `monarch.*` в файле
   (`monarch.mil += WIN_POWER`) — внутри игрового (не бот-) пути победы в войне. Бага нет, долг
   закрыт без изменения кода. Оба долга удалены из реестра.
+- **V40 (сделано):** доп. кроп `Карта мира.jpg` закрыл три из семи имён `DEBT-AREA-1`: Qafsah
+  → **NORTH SAHARA** (не Tunisia — Muslim watermark остаётся у Sousse), Tripoli → новая
+  **TRIPOLITANIA**, Rijeka → **DALMATIA**, Zagreb/Bosnia/Hum → новая **CROATIA & BOSNIA**.
+  Обновлены `e1d`/`e1f`; `areas.json`/`EUData.js` перестроены извлекателем (ручная правка JSON
+  была замечена `eu-data.test.mjs` как дрейф и отменена). `DEBT-AREA-1` сужен 7→4, `DEBT-PROV-2`
+  сверен (25→6).
+- **V41 (сделано):** доп. кропы разобрали строку «(beyliks)» (e4) по месту — Kastamonu →
+  **NORTHERN ANATOLIA**, Trebizond → **RUM**, Konya/Karaman/Adana → **KARAMAN** — и сузили
+  AEGEAN ARCHIPELAGO до трёх островов (Naxos/Rhodes/Creta), отдав Athina/Morea в **GREECE**
+  (e2). Исправлен `isSeaArea()` в `tools/eu-extract.mjs`: единственное имя на поле, что
+  одновременно ярлык Sea Zone и Area (как CORSICA & SARDINIA/MACARONESIA), общий
+  keyword-фильтр резал его из таблицы Areas вместе с настоящими морями — точечное исключение.
+  Области 90→97, держав без земли **1 вместо 6** (Mazovia — законный, не долг). `DEBT-PROV-1`,
+  `DEBT-PROV-2`, `DEBT-AREA-1` закрыты и удалены из реестра.
 - **Долги данных больше не живут здесь: `EU4/transcription/DEBTS.json`** (V35). Реестр
   машинно проверяется гейтом `debts` в `tools/eu-guard.mjs`: у каждой записи есть свидетель —
   имя провинции/области, которого нет в данных, пока долг открыт. Данные пришли → гейт красный
-  → запись удаляется. Открыто 7: `PROV-1` ((beyliks) печатает два ярлыка области в одной
-  ячейке), `PROV-2` (25 держав без земли), `PORT-1` (порт → Sea Zone),
+  → запись удаляется. Открыто 5: `PORT-1` (порт → Sea Zone),
   `DC-1` (Distant Continents не в данных), `DC-2` (претензия → Territory), `MAP-1`
   (`adjacency.json` — огрызок на 9 областей), `BOT-4` (издание Deluxe/1618).
 - Targeting Charts сценариев (таблицы целей) — отдельная транскрипция из сценарных книг.

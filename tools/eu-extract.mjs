@@ -1158,9 +1158,18 @@ function parseProvinceCell(cell) {
     return { sure, uncertain };
 }
 
-/** Is this Area a sea zone rather than a land Area? */
+/**
+ * Is this Area a sea zone rather than a land Area? "AEGEAN ARCHIPELAGO" is the
+ * one printed name that is BOTH — the board prints the label inside the island
+ * group as a Sea Zone AND draws a grey-dashed Area border around the same
+ * islands (Naxos, Rhodes, Creta), exactly like CORSICA & SARDINIA or
+ * MACARONESIA elsewhere on the map (boards/e1f-we-1444-italy-africa-edge.md
+ * §1, §2). So it is excluded from the sea-only keyword match here — the
+ * table row that names it is read as a land Area like any other.
+ */
 function isSeaArea(name) {
-    return /SEA\b|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY|ARCHIPELAGO|STRAIT|SOUND/.test(name);
+    return /SEA\b|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY|STRAIT|SOUND/.test(name)
+        && name !== 'AEGEAN ARCHIPELAGO';
 }
 
 /**

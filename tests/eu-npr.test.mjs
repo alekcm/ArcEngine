@@ -445,11 +445,10 @@ test('NPR: земля делится по печатным фактам, и пе
     const landless = P.Npr.realms()
         .filter(r => !r.setup && Number(r.tax1444) > 0)
         .filter(r => P.Npr.provinces(state, r.id).length === 0);
-    // The only exception is a Realm whose Area no board printed a Province list
-    // for (KARAMAN…): a gap of the transcription.
     // An Area is no promise of free land: a board may print it with a single
     // Province, and that one may already stand on a seat's mat (Kraków is a Town
-    // of Poland, so MAZOVIA & MALOPOLSKA has nothing left to share).
+    // of Poland, so MAZOVIA & MALOPOLSKA has nothing left to share — Mazovia the
+    // Realm is the one standing exception this leaves landless).
     const emptyArea = r => {
         const area = P.Npr.resolveArea(r.capitalArea);
         if (!area) return true;
@@ -465,7 +464,7 @@ test('NPR: земля делится по печатным фактам, и пе
     // the test's own.)
     assert.equal(known.map(r => r.id + ' (' + r.capitalArea + ')').join(', '), '',
         'область с печатной землёй, а земель нет');
-    assert.ok(unresolved.length <= 12, 'слишком много неразрешённых областей: ' + unresolved.length);
+    assert.ok(unresolved.length <= 1, 'слишком много неразрешённых областей: ' + unresolved.length);
     // The printed Base Tax answers for the whole Realm even where the boards list
     // fewer Provinces than the aid prints (Novgorod: C 7 over one printed Province).
     for (const realm of P.Npr.realms().filter(r => !r.setup && Number(r.tax1444) > 0)) {

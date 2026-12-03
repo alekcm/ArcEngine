@@ -21824,14 +21824,17 @@ const EU_DATA = {
         {
           "name": "GREECE",
           "provinces": [
-            "Vanya"
+            "Vanya",
+            "Athina",
+            "Morea"
           ],
           "uncertain": [],
           "boards": [
-            "e2-ee-1444.md"
+            "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
-          "religion": null
+          "religion": "orthodox"
         },
         {
           "name": "OTTOMAN CORE",
@@ -21915,6 +21918,44 @@ const EU_DATA = {
           "uncertain": [],
           "boards": [
             "e2-ee-1444.md",
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "NORTHERN ANATOLIA",
+          "provinces": [
+            "Kastamonu"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "RUM",
+          "provinces": [
+            "Trebizond"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
+          "name": "KARAMAN",
+          "provinces": [
+            "Konya",
+            "Karaman",
+            "Adana"
+          ],
+          "uncertain": [],
+          "boards": [
             "e4-middle-east-africa-1444.md"
           ],
           "owners": [],
@@ -22043,6 +22084,20 @@ const EU_DATA = {
           ],
           "owners": [],
           "religion": null
+        },
+        {
+          "name": "AEGEAN ARCHIPELAGO",
+          "provinces": [
+            "Naxos",
+            "Rhodes",
+            "Creta"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e4-middle-east-africa-1444.md"
+          ],
+          "owners": [],
+          "religion": "orthodox"
         },
         {
           "name": "LOWER SAXONY",
@@ -22314,6 +22369,8 @@ const EU_DATA = {
         "Albania": "SERBIA & ALBANIA",
         "Selanik": "MACEDONIA & THRACE",
         "Vanya": "GREECE",
+        "Athina": "GREECE",
+        "Morea": "GREECE",
         "Edirne": "OTTOMAN CORE",
         "Constantinople": "OTTOMAN CORE",
         "Hüdavendigar": "OTTOMAN CORE",
@@ -22336,6 +22393,11 @@ const EU_DATA = {
         "Shirvan": "CAUCASUS",
         "Tblisi": "TRANSCAUCASIA",
         "Yerevan": "TRANSCAUCASIA",
+        "Kastamonu": "NORTHERN ANATOLIA",
+        "Trebizond": "RUM",
+        "Konya": "KARAMAN",
+        "Karaman": "KARAMAN",
+        "Adana": "KARAMAN",
         "Bangazi": "CYRENAICA",
         "Erzurum": "ARTUQID/DULKADIR",
         "Mush": "KURDISTAN",
@@ -22357,6 +22419,9 @@ const EU_DATA = {
         "Dumyat": "EGYPT",
         "Iskandariyya": "EGYPT",
         "Cyprus": "CYPRUS",
+        "Naxos": "AEGEAN ARCHIPELAGO",
+        "Rhodes": "AEGEAN ARCHIPELAGO",
+        "Creta": "AEGEAN ARCHIPELAGO",
         "Hamburg": "LOWER SAXONY",
         "Hannover": "LOWER SAXONY",
         "Braunschweig": "LOWER SAXONY",
@@ -22440,6 +22505,11 @@ const EU_DATA = {
         }
       ],
       "capitals": [
+        {
+          "province": "Athina",
+          "realm": "athens",
+          "source": "boards/e2-ee-1444.md"
+        },
         {
           "province": "Berlin",
           "realm": "brandenburg",
@@ -22627,6 +22697,7 @@ const EU_DATA = {
         }
       ],
       "faiths": {
+        "AEGEAN ARCHIPELAGO": "orthodox",
         "ALGIERS": "muslim",
         "ANDALUCIA": "diverse",
         "AQUITAINE": "catholic",
@@ -22642,6 +22713,7 @@ const EU_DATA = {
         "EGYPT": "muslim",
         "ESTONIA & LIVONIA": "catholic",
         "FINLAND": "catholic",
+        "GREECE": "orthodox",
         "IRAQ": "muslim",
         "KARELIA": "orthodox",
         "KURDISTAN": "muslim",

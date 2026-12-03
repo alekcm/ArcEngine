@@ -1082,14 +1082,17 @@
     {
       "name": "GREECE",
       "provinces": [
-        "Vanya"
+        "Vanya",
+        "Athina",
+        "Morea"
       ],
       "uncertain": [],
       "boards": [
-        "e2-ee-1444.md"
+        "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
       ],
       "owners": [],
-      "religion": null
+      "religion": "orthodox"
     },
     {
       "name": "OTTOMAN CORE",
@@ -1173,6 +1176,44 @@
       "uncertain": [],
       "boards": [
         "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NORTHERN ANATOLIA",
+      "provinces": [
+        "Kastamonu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "RUM",
+      "provinces": [
+        "Trebizond"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KARAMAN",
+      "provinces": [
+        "Konya",
+        "Karaman",
+        "Adana"
+      ],
+      "uncertain": [],
+      "boards": [
         "e4-middle-east-africa-1444.md"
       ],
       "owners": [],
@@ -1301,6 +1342,20 @@
       ],
       "owners": [],
       "religion": null
+    },
+    {
+      "name": "AEGEAN ARCHIPELAGO",
+      "provinces": [
+        "Naxos",
+        "Rhodes",
+        "Creta"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
     },
     {
       "name": "LOWER SAXONY",
@@ -1572,6 +1627,8 @@
     "Albania": "SERBIA & ALBANIA",
     "Selanik": "MACEDONIA & THRACE",
     "Vanya": "GREECE",
+    "Athina": "GREECE",
+    "Morea": "GREECE",
     "Edirne": "OTTOMAN CORE",
     "Constantinople": "OTTOMAN CORE",
     "Hüdavendigar": "OTTOMAN CORE",
@@ -1594,6 +1651,11 @@
     "Shirvan": "CAUCASUS",
     "Tblisi": "TRANSCAUCASIA",
     "Yerevan": "TRANSCAUCASIA",
+    "Kastamonu": "NORTHERN ANATOLIA",
+    "Trebizond": "RUM",
+    "Konya": "KARAMAN",
+    "Karaman": "KARAMAN",
+    "Adana": "KARAMAN",
     "Bangazi": "CYRENAICA",
     "Erzurum": "ARTUQID/DULKADIR",
     "Mush": "KURDISTAN",
@@ -1615,6 +1677,9 @@
     "Dumyat": "EGYPT",
     "Iskandariyya": "EGYPT",
     "Cyprus": "CYPRUS",
+    "Naxos": "AEGEAN ARCHIPELAGO",
+    "Rhodes": "AEGEAN ARCHIPELAGO",
+    "Creta": "AEGEAN ARCHIPELAGO",
     "Hamburg": "LOWER SAXONY",
     "Hannover": "LOWER SAXONY",
     "Braunschweig": "LOWER SAXONY",
@@ -1698,6 +1763,11 @@
     }
   ],
   "capitals": [
+    {
+      "province": "Athina",
+      "realm": "athens",
+      "source": "boards/e2-ee-1444.md"
+    },
     {
       "province": "Berlin",
       "realm": "brandenburg",
@@ -1885,6 +1955,7 @@
     }
   ],
   "faiths": {
+    "AEGEAN ARCHIPELAGO": "orthodox",
     "ALGIERS": "muslim",
     "ANDALUCIA": "diverse",
     "AQUITAINE": "catholic",
@@ -1900,6 +1971,7 @@
     "EGYPT": "muslim",
     "ESTONIA & LIVONIA": "catholic",
     "FINLAND": "catholic",
+    "GREECE": "orthodox",
     "IRAQ": "muslim",
     "KARELIA": "orthodox",
     "KURDISTAN": "muslim",

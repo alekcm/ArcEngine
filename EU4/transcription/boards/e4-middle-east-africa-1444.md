@@ -18,7 +18,9 @@
 | Area | Provinces | Примечания |
 |---|---|---|
 | (Ottoman core) | **Edirne ✓ [gold-картуш]**, **Constantinople ✓** (золото-белый щит, кресты; синий якорь), Hüdavendigär ✓? [gold], Ankara ✓ [gold], Amasya [gold], Sivas [gold], Kütahya, Aydin, Teke, Menteşe | Muslim watermark; gold-рамки = Major Power ›Ottomans ✓ (player aid M 53); рамка Kütahya/Aydin/Teke/Menteşe — флаг |
-| (beyliks) | **Kastamonu ✓** (красный щит, белая звезда+полумесяц?; [gold]?), **Trebizond ✓** (серебряно-серые полосы; якорь), **Konya + Karaman ✓** (**белый щит с шестиконечной звездой** — один герб на две Prov; Karaman столица?), **Adana ✓** (белый, красно-вертикальные полосы; якорь), **RUM** label, **NORTHERN ANATOLIA** label | Adana/Kastamonu геральдика и столицы — флаг |
+| NORTHERN ANATOLIA | **Kastamonu ✓** (красный щит, белая звезда+полумесяц?; [gold]?) | label «NORTHERN ANATOLIA» печатается на самой карте, западнее Ankara/Kastamonu — подтверждено доп. кропом (2026-12-02, `Карта мира.jpg` (5300,2900)+1500x600 @150%); player aid «Candar \| N. Anatolia \| M 1» ✓ |
+| RUM | **Trebizond ✓** (серебряно-серые полосы; якорь) | label «RUM» печатается прямо над Trebizond, тем же доп. кропом; player aid «Trebizond \| Rum \| M 1» ✓ |
+| KARAMAN | **Konya ✓**, **Karaman ✓** (якорь) (**белый щит с шестиконечной звездой** — один герб на обе Prov), **Adana ✓** (белый, красно-вертикальные полосы; якорь) | label «KARAMAN» печатается над Konya тем же доп. кропом; Adana — на той же прибрежной полосе Area (подтверждено отдельным кропом e7f2_adana, партия 9.204); player aid «Karaman \| Karaman \| M 2», «Ramazan \| Karaman \| M 1» ✓ (два Realm делят одну Area, как Bosnia/Croatia на CROATIA & BOSNIA) |
 | CYRENAICA | **Bangazi** (tan щит, белый полумесяц; синий якорь) | Muslim watermark |
 
 ### Кавказ
@@ -50,7 +52,8 @@
 
 | Area | Provinces | Примечания |
 |---|---|---|
-| AEGEAN ARCHIPELAGO (Sea Zone + острова) | **Athina ✓** (серый щит, золотой крест?), **Naxos ✓** (серебряно-серые полосы; синий якорь), **Morea ✓** (золотой щит, красный крест + углы; якорь), **Rhodes** (белый щит, красный мальтийский крест — орден; якорь), **Creta** (сине-золотой щит, жёлтый лев — Venice?; якорь) | **Orthodox** watermark ×3 (Morea/Athina/Creta); подчёркивания = столицы Realms |
+| AEGEAN ARCHIPELAGO | **Naxos ✓** (серебряно-серые полосы; синий якорь), **Rhodes** (белый щит, красный мальтийский крест — орден; якорь), **Creta** (сине-золотой щит, жёлтый лев — Venice; якорь) | то же имя — **и Sea Zone-ярлык (в море), и Area** (серо-голубой пунктир вокруг островов, как CORSICA & SARDINIA/MACARONESIA — E1d/E1f); подтверждено доп. кропами (2026-12-02, `Карта мира.jpg` (4409,3350)+950x700 @150% и (4700,3550)+1100x500 @200%): пунктир охватывает Naxos/Rhodes/Creta, но **не** Athina/Morea (те — на материке/полуострове, вне пунктира); Orthodox watermark у Creta; player aid «Naxos \| Aegean Arch. \| M 1» ✓ |
+| GREECE (доп.) | **Athina ✓** (серый щит, золотой крест?), **Morea ✓** (золотой щит, красный крест + углы; якорь) | вне пунктира AEGEAN ARCHIPELAGO — отнесены к GREECE (E2, player aid «Athens \| Greece \| M 1»); Orthodox watermark ×2 (Athina/Morea); полная строка GREECE (Vanya + Athina + Morea) — e2-ee-1444.md |
 | (Balkans кромка, E2) | Yanya?/«Ianya»? (Greece), Selanik ✓? | написание — флаг |
 
 ## 3. Соединения с другими картами
