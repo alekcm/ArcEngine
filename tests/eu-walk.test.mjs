@@ -620,6 +620,30 @@ test('обход: четыре раунда всеми командами, ка�
     botTurn({ t: 'botDefend' });
     botTurn({ t: 'botSiege' }, 2, { reached: true });
     botTurn({ t: 'botAction', action: 'Colonize' }, 2, { reached: true });
+    // V28 (solo-bot §p. 10): the Military chart's own steps. The Area is read off
+    // the walk's own map, not invented: a neighbour of England's land, and the
+    // Army the bot really keeps.
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'military';
+    const england = [...new Set(state.mats[2].towns.map(t => t.area))];
+    // A neighbour of England's land, and a Realm there that is neither England
+    // itself nor its Ally (a War on an Ally is refused by the same page, p. 6).
+    const allied = new Set(state.mats[2].alliances || []);
+    const nextArea = england.flatMap(a => state.adjacency[a] || []).find(a => !england.includes(a));
+    const foe = Object.values(state.mats).find(m => m.id !== state.mats[2].id
+        && !allied.has(m.id) && nextArea && [...new Set(m.towns.map(t => t.area))].includes(nextArea));
+    act(2, { t: 'botClaim', area: nextArea || england[0] }, { must: false });
+    act(2, { t: 'botRecruit', count: 1, cost: 1 }, { must: false });
+    // The March is placed, not walked: the Army is not on the map yet, and the
+    // booklet lets a Military Action place it in any of its own Areas (p. 5).
+    const marching = state.mats[2].armies.find(a => String(a.where) !== england[0])
+        || state.mats[2].armies[0];
+    act(2, { t: 'botMarch', from: marching.where, to: england[0], place: true }, { must: false });
+    act(2, { t: 'botEndChart' }, { must: false, reached: true });
+    botTurn({ t: 'botDeclareWar', realm: foe ? foe.id : 'france', cost: 1 });
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
     // its Wars are resolved. The walk gives the third seat's Realm the leave; its

@@ -4367,6 +4367,17 @@ EURules.add('botCard', {
             }
             return res;
         }
+        // A chart this slice DOES carry is played now, inside the card's own Turn:
+        // the card is paid above, and the chart's steps follow as their own
+        // commands (the Military card is the first of them, p. 10).
+        if (EUBot.actionKey(next.action) === 'Military') {
+            // The chart is played inside the card's own Turn: it stays "open" on
+            // the mat until one of its Questions answers END TURN, and every step
+            // of it is a command of the table (`botClaim`, `botRecruit`, …).
+            mat.botChart = 'military';
+            return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
+                action: 'Military', page: next.page, why: next.why, chart: 'military' } } };
+        }
         // Every printed Bot Action chart ends in END TURN, and a card is one Turn.
         // A chart this slice does not carry yet is named, never faked: the card is
         // paid and spent, the Turn ends, and the journal says which page is missing.
@@ -4407,7 +4418,7 @@ EURules.add('botAction', {
  *   {}
  */
 EURules.add('botSiege', {
-    hint: 'бот осаждает вражескую провинцию: 1 сила за 1 налог (solo §p. 8)',
+    hint: 'бот осаждает по печатной схеме: до 3 налога, 1 сила за налог (solo §p. 8)',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -4418,16 +4429,90 @@ EURules.add('botSiege', {
         if (!found) return { ok: false, reason: 'армия стоит не там, где есть что осаждать' };
         const left = (mat.botPower || 0) - (mat.botSpent || 0);
         if (left < 1) return { ok: false, reason: 'у бота нет свободной силы на осаду' };
-        const province = found.provinces[0];
-        mat.botSpent = (mat.botSpent || 0) + 1;
+        // The chart's preference, in its own order: the bot's own Core Province
+        // held by an Enemy, then any Opponent's Town, then an NPR's Province.
+        const rows = found.provinces.slice().sort((a, b) => siegeRank(state, mat, a) - siegeRank(state, mat, b));
+        // "Siege Hostile Provinces of up to 3 Tax Value … Spend 1 [Bot Power] per
+        // Tax Value sieged. Bot ignores Siege Strength."
+        const picked = [];
+        let tax = 0;
+        let power = 0;
+        for (const row of rows) {
+            const value = EUSiege.taxValue(row);
+            // "If Bot only has 1 [Bot Power] and no Small Provinces to Siege, it
+            // Sieges a Large Province" — one point of Power still buys the big one.
+            const price = Math.max(1, Math.min(value, left - power));
+            if (power >= left) break;
+            if (tax + value > EURulesData.BOT.SIEGE_TAX) break;
+            picked.push(row);
+            tax += value;
+            power += price;
+        }
+        if (!picked.length) return { ok: false, reason: 'в этой области нечего осаждать за ' + left + ' силы' };
+        mat.botSpent = (mat.botSpent || 0) + power;
+        const taken = [];
+        for (const row of picked) {
+            const got = occupyProvince(state, mat, ctx.seat, row);
+            if (got) taken.push({ name: row.name, owner: row.owner, size: row.size, tax: EUSiege.taxValue(row) });
+        }
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
+        // "At War, or has [Towns] with [Unrest] … in this Area? Yes → END TURN;
+        // No → Remove Army from map." The mat's Army list is the map here, so an
+        // Area with nothing left to besiege takes the miniature off.
+        const stillHostile = EUSiege.provinces(state).some(p => String(p.area).toUpperCase()
+            === String(found.where).toUpperCase() && p.owner !== mat.id
+            && (p.owner === 'npr' ? warBetween(state, mat.id, p.npr) : warBetween(state, mat.id, p.owner)));
+        const unrestHere = (mat.towns || []).some(t => String(t.area || t.name).toUpperCase()
+            === String(found.where).toUpperCase() && t.unrest);
+        // "At War, or has [Towns] with [Unrest] on them in this Area? Yes → END
+        // TURN; No → Remove Army from map." The mat keeps its Armies, so standing
+        // down is written on the Army itself (`onMap: false`), not deleted.
+        const standDown = !stillHostile && !unrestHere && !atWarEverywhere(state, mat);
+        const army = (mat.armies || []).find(a => String(a.where).toUpperCase() === String(found.where).toUpperCase());
+        if (army) army.onMap = !standDown;
+        const stoodDown = !!standDown;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'Siege', area: found.where,
-            province: province.name, power: 1,
+            provinces: taken, tax, power, stoodDown,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
+
+/** Is this Realm at War with anybody at all? (The Siege chart's second question.) */
+function atWarEverywhere(state, mat) {
+    return (state.wars || []).some(w => w.attacker === mat.id || w.defender === mat.id);
+}
+
+/** The printed order of the Siege chart: own Core, then an Opponent, then an NPR. */
+function siegeRank(state, mat, row) {
+    const ownCore = (mat.cores || []).some(a => String(a).toUpperCase() === String(row.area).toUpperCase());
+    if (ownCore) return 0;
+    if (row.owner === 'npr') return 2;
+    void state;
+    return 1;
+}
+
+/**
+ * Lay this Realm's occupation token on one Province — the same token the `siege`
+ * command lays, so a bot's Siege and a player's Siege cannot disagree.
+ * @returns {boolean} whether anything was taken
+ */
+function occupyProvince(state, mat, seat, row) {
+    if (!Array.isArray(mat.occupied)) mat.occupied = [];
+    if (mat.occupied.some(o => String(o.name).toLowerCase() === String(row.name).toLowerCase())) return false;
+    if (row.owner === 'npr') {
+        mat.occupied.push({ name: row.name, owner: 'npr', npr: row.npr, size: row.size });
+        return true;
+    }
+    const owner = ownerOfProvince(state, row.name);
+    const town = owner && townOf(owner, row.name);
+    if (!town) return false;
+    town.occupiedBy = { seat, realm: mat.id, size: town.size };
+    town.unrest = true;
+    mat.occupied.push({ name: town.name, owner: owner.id, size: town.size });
+    return true;
+}
 
 /**
  * The Defend Action (p. 8) at its first printed branch the table can take: the
@@ -4436,7 +4521,7 @@ EURules.add('botSiege', {
  *   {}
  */
 EURules.add('botDefend', {
-    hint: 'бот защищается: нанимает отряд по своей сложности за 2 силы (solo §p. 8)',
+    hint: 'бот защищается по схеме: наём за 2 силы и бой в своей области (solo §p. 8)',
     fields: {},
     roles: ['player'],
     apply(state, cmd, ctx) {
@@ -4445,29 +4530,266 @@ EURules.add('botDefend', {
         const mat = gate.mat;
         const sheet = EUBot.sheet(state, mat);
         const left = (mat.botPower || 0) - (mat.botSpent || 0);
-        // "Bots always have a minimum of 3 [Manpower]": the array is never empty,
-        // so the floor is set before it is read.
+        // "Bots always have a minimum of 3 [Manpower]", and they never exhaust it.
         mat.manpowerAvailable = Math.max(EURulesData.BOT.MIN_MANPOWER, mat.manpowerAvailable || 0);
-        if (left < EURulesData.BOT.DEFEND_POWER) {
-            // Node 5: without the Power to recruit, the Army fights with what it has.
-            mat.hasTakenTurn = true;
-            if (state.turn.final) mat.hasPassed = true;
-            const moved = advanceTurn(state, ctx.seat);
-            return { ok: true, log: { kind: 'bot', data: { action: 'Defend', recruited: 0,
-                why: 'силы на наём нет: армия дерётся тем, что есть',
-                next: moved.data.seat === undefined ? null : moved.data.seat } } };
-        }
-        mat.botSpent = (mat.botSpent || 0) + EURulesData.BOT.DEFEND_POWER;
-        const units = Math.max(0, sheet.units || 0);
-        for (let i = 0; i < units; i++) {
-            addUnits(mat, state.turn.area || (mat.armies[0] && mat.armies[0].where) || 'HOME',
-                'infantry', 1, false);
+        const invaders = EUBot.underAttack(state, mat);
+        const mine = landUnits(mat);
+        // Node 3: "Army ≥ 2x any Invading force?" — the largest force decides.
+        const largest = invaders.reduce((n, x) => Math.max(n, x.force || 0), 0);
+        let recruited = 0;
+        let why = 'врагов нет: ход кончен';
+        if (invaders.length && mine < largest * EURulesData.BOT.ARMY_RATIO
+            && left >= EURulesData.BOT.DEFEND_POWER && (mat.manpowerAvailable || 0) > 0) {
+            // Node 4: "Spend 2 [Bot Power] to recruit 7/9/11 Units" — the row of
+            // the difficulty, taken from Manpower, in the Area they defend.
+            const want = Math.min(sheet.units || 0, mat.manpowerAvailable);
+            const where = defenseArea(mat, invaders);
+            mat.botSpent = (mat.botSpent || 0) + EURulesData.BOT.DEFEND_POWER;
+            mat.manpowerAvailable -= want;
+            if (where) addUnits(mat, where, 'infantry', want, false);
+            recruited = want;
+            why = 'армия слабее врага вдвое: наём за ' + EURulesData.BOT.DEFEND_POWER + ' силы';
+        } else {
+            // Nodes 5-7 and 13: the Army stands where the Invaders are and takes
+            // the Battle; the Battle itself is the table's own `fight`.
+            const spot = invaders.find(x => x.kind === 'realm' && x.force > 0) || invaders[0] || null;
+            const army = landArmy(mat);
+            if (spot && army && String(army.where).toUpperCase() !== String(spot.area).toUpperCase()) {
+                // "The DEFEND Action allows the Bot's Army to 'teleport' inside its
+                // own Realm if necessary" (p. 5) — into its own Area, and into the
+                // one the Invaders stand in.
+                army.where = spot.area;
+                army.onMap = true;
+            }
+            why = invaders.length ? 'армия стоит там, где враг: бой за столом' : why;
         }
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
+        mat.botChart = null;
+        const fighters = (state.battles || []).filter(b => b.open).length;
         const moved = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'bot', data: { action: 'Defend', recruited: units,
-            level: sheet.level, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        return { ok: true, log: { kind: 'bot', data: { action: 'Defend', recruited,
+            level: sheet.level, invaders: invaders.length, battles: fighters, why,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Area the Defend chart recruits into and fights in: where the Invaders
+ * stand, or — with no Invader on the map — the Town of its own that is Occupied,
+ * then its Capital Area ("Prefer Area with the highest Tax Value of own [Towns]
+ * that are Occupied by Enemies/Rebels, then own Capital Area", node 10).
+ */
+function defenseArea(mat, invaders) {
+    const spot = (invaders || []).find(x => x.area) || null;
+    if (spot) return String(spot.area).toUpperCase();
+    const held = (mat.towns || []).find(t => t.occupiedBy) || null;
+    const area = held ? (held.area || held.name) : (mat.towns || []).map(t => t.area || t.name)[0];
+    return String(area || '').toUpperCase();
+}
+
+/** The Army of a mat that carries Land Units — the one a chart moves. */
+function landArmy(mat) {
+    return (mat.armies || []).find(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)
+        && (u.count || 0) > 0)) || (mat.armies || [])[0] || null;
+}
+
+/** The Land Units of a mat, wherever its Armies stand. */
+function landUnits(mat) {
+    return (mat.armies || []).reduce((n, a) => n + (a.units || [])
+        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+        .reduce((k, u) => k + (u.count || 0), 0), 0);
+}
+
+/**
+ * Declare War as a bot does it (p. 10, node 9): the Claim is the Casus Belli, the
+ * War costs Bot Power and not Monarch Power (a bot has none), and the Turn goes on
+ * to the Army the chart then walks — so the War itself does not end the Turn.
+ *   { realm: id, cost?: Bot Power }
+ */
+EURules.add('botDeclareWar', {
+    hint: 'бот объявляет войну по щиту за силу (solo §p. 10, узел 9)',
+    fields: { realm: 'string', cost: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const other = matOf(state, cmd.realm);
+        const npr = !other && EUNpr.isNpr(state, cmd.realm) ? cmd.realm : null;
+        if (!other && !npr) return { ok: false, reason: 'такой державы нет: ' + cmd.realm };
+        const id = cmd.realm;
+        if (id === mat.id) return { ok: false, reason: 'себе войну не объявляют' };
+        if ((mat.alliances || []).includes(id)) return { ok: false, reason: 'на союзника войну не объявляют' };
+        if (truceBetween(state, state.turn.round, mat.id, id)) {
+            return { ok: false, reason: 'перемирие ещё держится' };
+        }
+        if (warBetween(state, mat.id, id)) return { ok: false, reason: 'война уже идёт' };
+        const cost = Math.max(0, cmd.cost | 0);
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        if (cost > left) return { ok: false, reason: `нужно ${cost} силы, а свободно ${left}` };
+        mat.botSpent = (mat.botSpent || 0) + cost;
+        state.wars = (state.wars || []).concat([{
+            id: 'war-' + ((state.warSeq || 0) + 1),
+            attacker: mat.id, defender: id,
+            since: { age: state.turn.age, round: state.turn.round },
+            casus: true,
+            npr: npr || undefined,
+        }]);
+        state.warSeq = (state.warSeq || 0) + 1;
+        // "DoW on a Bot": a targeted bot gains Power up to its printed minimum and
+        // recruits at once (p. 5). A War on a human player is the table's own.
+        const defenders = Object.entries(state.mats || {}).filter(([, m]) => m && m.id === id);
+        const notes = [];
+        for (const [key, target] of defenders) {
+            if (!target.bot) continue;
+            const level = EUBot.level(target.botLevel);
+            const floor = level ? level.minPower : 0;
+            if ((target.botPower || 0) < floor) {
+                notes.push({ seat: Number(key), power: floor - (target.botPower || 0) });
+                target.botPower = floor;
+            }
+        }
+        return { ok: true, log: { kind: 'bot', data: { action: 'War', realm: id, cost,
+            npr: !!npr, ai: notes } } };
+    },
+});
+
+/**
+ * Close the chart a card opened (p. 10, "END TURN"): the Question the chart ended
+ * on is printed in the journal, the mat is cleaned, and the Turn goes on.
+ *   {}
+ */
+EURules.add('botEndChart', {
+    hint: 'бот закончил схему карты: её последний шаг назван, ход передан',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const chart = mat.botChart || null;
+        if (!chart) return { ok: false, reason: 'у бота нет открытой схемы' };
+        const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat) : null;
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'EndChart', chart,
+            why: step ? step.why : '', answered: step ? step.step : null,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * A [Claim] on an Area, as the Military chart of the booklet places it (p. 10
+ * node 3, and the footnote of p. 6 for the substitute target). The token is the
+ * table's own: one Claim per Area, and the Area has to be next to the bot's land.
+ *   { area: 'AQUITAINE', realm?: id }
+ */
+EURules.add('botClaim', {
+    hint: 'бот кладёт щит на соседнюю область (solo §p. 10, стр. 6)',
+    fields: { area: 'string', realm: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const area = String(cmd.area || '').toUpperCase();
+        if (!area) return { ok: false, reason: 'не указана область' };
+        mat.claims = mat.claims || [];
+        if (mat.claims.includes(area)) return { ok: false, reason: 'щит в этой области уже стоит' };
+        if (cmd.realm) {
+            const other = matOf(state, cmd.realm);
+            if (other && (mat.alliances || []).includes(cmd.realm)) {
+                return { ok: false, reason: 'на союзника щит не кладут' };
+            }
+        }
+        mat.claims.push(area);
+        // A Claim is not an Action of the Turn: the chart's node 3 places one, and
+        // the Turn goes on to the War the claim justifies.
+        return { ok: true, log: { kind: 'bot', data: { action: 'Claim', area, realm: cmd.realm || null } } };
+    },
+});
+
+/**
+ * The recruits of the Military chart (p. 10, nodes 9 and 12): "spend 1 [Bot
+ * Power] to recruit 7/9/11 Units" and "spend 2 [Bot Power] to recruit 7/9/11
+ * Units" — the row of the bot's difficulty, paid in Bot Power, not in Ducats,
+ * and taken from Available Manpower, which the booklet never exhausts.
+ *   { count?: n, cost?: Bot Power, where?: Area }
+ */
+EURules.add('botRecruit', {
+    hint: 'бот набирает отряды за силу по своей сложности (solo §p. 10)',
+    fields: { count: 'int?', cost: 'int?', where: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const sheet = EUBot.sheet(state, mat);
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        const cost = Math.max(0, cmd.cost | 0);
+        if (cost > left) return { ok: false, reason: `нужно ${cost} силы, а свободно ${left}` };
+        const want = Math.max(0, cmd.count | 0) || (sheet.units || 0);
+        // "If [Manpower] is lower than the number of Units they have paid to
+        // recruit, the Bot still spends the [Bot Power] in full but only gets the
+        // number of Units that remain in [Manpower]" (p. 5).
+        const men = Math.max(0, mat.manpowerAvailable || 0);
+        const taken = Math.min(want, men);
+        if (!taken) return { ok: false, reason: 'в резерве нет людей: набирать некого' };
+        const where = String(cmd.where || (mat.capital || (mat.towns[0] || {}).area || '')).toUpperCase();
+        if (!where) return { ok: false, reason: 'некуда ставить отряды: у державы нет области' };
+        mat.botSpent = (mat.botSpent || 0) + cost;
+        mat.manpowerAvailable = men - taken;
+        addUnits(mat, where, 'infantry', taken, false);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Recruit', units: taken,
+            asked: want, cost, where, manpower: mat.manpowerAvailable } } };
+    },
+});
+
+/**
+ * The march of the Military chart (p. 10, nodes 13-16): the Army goes to the Area
+ * the chart names, and the table's own Battle follows from the map — one Move is
+ * one command, and this one costs the bot no Monarch Power (it has none).
+ *   { from: Area, to: Area }
+ */
+EURules.add('botMarch', {
+    hint: 'бот ведёт армию в названную схемой область (solo §p. 10)',
+    fields: { from: 'string', to: 'string', place: 'bool?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const from = String(cmd.from || '').toUpperCase();
+        const to = String(cmd.to || '').toUpperCase();
+        if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
+        if (from === to) return { ok: false, reason: 'армия уже там' };
+        const army = armyAt(mat, from);
+        if (!army) return { ok: false, reason: 'в этой области нет армии бота' };
+        // "For the MILITARY Action, the Army can be placed in any of the Bot's Areas
+        // on the map, if it is not already on the map" (p. 5) — that placement is
+        // no walk, so adjacency is asked only of a march.
+        if (cmd.place) {
+            const own = [...new Set((mat.towns || []).map(t => String(t.area || t.name).toUpperCase()))];
+            if (army.onMap === true) return { ok: false, reason: 'армия уже на карте: её ведут, а не ставят' };
+            if (!own.includes(to)) return { ok: false, reason: 'ставить армию можно только в своей области' };
+        } else if (!areAdjacent(state, from, to)) {
+            return { ok: false, reason: 'области не соседние' };
+        }
+        if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
+        const moved = moveArmy(mat, from, to);
+        army.onMap = true;
+        mat.hasTakenTurn = true;
+        const battle = startBattle(state, to, ctx.seat, from);
+        if (battle) {
+            return { ok: true, battle, log: { kind: 'bot', data: { action: 'March', from, to,
+                units: moved, battle: true, strength: battle.strength } } };
+        }
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'March', from, to, units: moved,
+            battle: false, next: turned.data.seat === undefined ? null : turned.data.seat } } };
     },
 });
 

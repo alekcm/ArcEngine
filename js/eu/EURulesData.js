@@ -56,7 +56,7 @@ const EURulesData = {
         DEFAULT_LEVEL: 'Easy',
         // The pages the charts are printed on, so a plan can say where its answer
         // comes from without a number of its own.
-        PAGE: { TURN: 7, DEFEND: 8, EVENT: 9 },
+        PAGE: { TURN: 7, DEFEND: 8, SIEGE: 8, EVENT: 9, MILITARY: 10 },
         // The thresholds the Main Turn Structure asks about, in its own words:
         // "Has 3+ [Bot Power] left" (Colonize), "At War, and has 4+ left",
         // "Has 2+ [Bot Power] left" (recruit in Defend).
@@ -65,6 +65,18 @@ const EURulesData = {
         DEFEND_POWER: 2,
         // "Reshuffle half of the remaining used Bot Cards (round up)."
         RESHUFFLE_HALF: 0.5,
+        // --- page 10, the Military Action ------------------------------------
+        // "If Army < 3 Units: Increase Army size to 3 Units" (node 10), and the
+        // "Army ≥ 2x target's strength" of node 11.
+        ARMY_FLOOR: 3,
+        ARMY_RATIO: 2,
+        // "Has 4+ [Bot Power] left and more [Manpower]?" — 4 to spare and 2 to pay.
+        MIL_POWER_LEFT: 4,
+        MIL_RECRUIT_POWER: 2,
+        // "[Influence] < target's Base Tax", and the DoW's own price of 1 Power.
+        DOW_POWER: 1,
+        // "Siege Hostile Provinces of up to 3 Tax Value" (p. 8, node 1).
+        SIEGE_TAX: 3,
         // The card named on a Bot Card is a Bot Action; the chart of each one is
         // the page of the booklet. "Focus (Eco.)" and its three sisters share the
         // Focus chart, so the four spellings fold into one action.

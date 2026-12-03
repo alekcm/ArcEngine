@@ -5,6 +5,7 @@
 // the end of a Round, spent by cards, paid for a Pass), the Main Turn Structure of
 // p. 7, and one bot Turn driven by `botTurn`.
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { test } from 'node:test';
 
 import { page as fakePage } from './eu-page.mjs';
@@ -121,11 +122,14 @@ test('Боты: карта платит силу по колоде и закан
     assert.equal(first.paid, 1);
     assert.equal(state.mats[2].botSpent, 1);
     assert.equal(state.mats[2].botDeck.includes('03'), false, 'карта ушла из колоды');
-    assert.notEqual(state.turn.seat, before, 'карта — это ход, его конец передаёт слово');
-    // 03 is Military: the chart of that page is not in this slice, and the journal
-    // says so instead of pretending the Action happened.
+    // 03 is Military (p. 10): the card opens the chart on the mat, and the chart
+    // itself closes the Turn on the Question that says END TURN.
     assert.equal(first.action, 'Military');
-    assert.match(String(first.chart), /стр\. 10/);
+    assert.equal(first.chart, 'military');
+    assert.equal(state.mats[2].botChart, 'military');
+    assert.equal(state.turn.seat, before, 'схема ещё идёт: ход не передан');
+    assert.equal(P.R.apply(state, { t: 'botEndChart' }, { seat: 2 }).ok, true);
+    assert.notEqual(state.turn.seat, before, 'схема закрыта — слово передано');
 });
 
 test('Боты: карта без силы платит остаток, а не отказывает (сноска буклета)', () => {
@@ -228,10 +232,12 @@ test('Боты: «чего нет в сборке» названо причин�
     assert.match(colonize.reason, /Colonize: .*колонист/);
     // Two kinds of answer are kept apart: a chart not ported yet, and a piece of
     // data this build does not have.
-    assert.ok(P.Bot.CHART_LATER.Military);
+    // A chart that IS carried is not on that list any more (V28: Military is in).
+    assert.equal(P.Bot.CHART_LATER.Military, undefined);
+    assert.ok(P.Bot.CHART_LATER.Diplomacy);
     assert.ok(P.Bot.NOT_IN_BUILD.Explore);
     assert.equal(P.Bot.CHART_LATER.Colonize, undefined);
-    const later = P.R.apply(state, { t: 'botAction', action: 'Military' }, { seat: 2 });
+    const later = P.R.apply(state, { t: 'botAction', action: 'Diplomacy' }, { seat: 2 });
     assert.equal(later.ok, false);
     assert.match(later.reason, /следующая веха/);
 });
@@ -262,4 +268,121 @@ test('Боты: вкладка «Боты» рисует стол, сложно�
     assert.equal(host.rows[0].level, 'Very Hard');
     assert.equal(host.rows[0].left, host.rows[0].power - host.rows[0].spent);
     assert.equal(P.View.build(state, 3).bots.rows[0].mine, false);
+});
+
+// --- V28: the Military chart (p. 10) and the printed Siege/Defend -----------
+
+/**
+ * A table where the bot of England stands at War with France, its Army already in
+ * AQUITAINE (the Area of the map that faces England's own land) — the state the
+ * chart of p. 10 walks after the War.
+ */
+function atWarState(P) {
+    const state = party(P, 'Hard');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    const mat = state.mats[2];
+    mat.claims = ['AQUITAINE'];
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    const war = P.R.apply(state, { t: 'botDeclareWar', realm: 'france', cost: 1 }, { seat: 2 });
+    assert.equal(war.ok, true, war.reason);
+    return state;
+}
+
+const MAP = JSON.parse(fs.readFileSync(new URL('../data/adjacency.json', import.meta.url), 'utf8'));
+
+test('Боты: военная схема ведёт от щита до войны и набора (стр. 10)', () => {
+    const P = page();
+    const state = party(P, 'Hard');
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    // No War yet and no Claim: the chart's 5-7 places a Claim on the nearest own
+    // neighbour it may lawfully name (the Targeting Chart is not transcribed).
+    const claim = P.Bot.militaryPlan(state, 2);
+    assert.equal(claim.step, 'claim');
+    assert.equal(claim.page, P.Data.BOT.PAGE.MILITARY);
+    assert.ok(claim.target);
+    assert.equal(P.R.apply(state, { t: 'botClaim', area: claim.target, realm: claim.realm }, { seat: 2 }).ok, true);
+    assert.equal(state.mats[2].claims.includes(claim.target), true);
+    // A Claim is like a Casus Belli: the next step is the War.
+    const war = P.Bot.militaryPlan(state, 2);
+    assert.equal(war.step, 'declareWar');
+    assert.equal(war.realm, claim.realm);
+    const declared = P.R.apply(state, { t: 'botDeclareWar', realm: war.realm, cost: war.cost }, { seat: 2 });
+    assert.equal(declared.ok, true, declared.reason);
+    assert.equal(state.wars.length, 1);
+    assert.equal(state.mats[2].botSpent, P.Data.BOT.DOW_POWER, 'война стоит силы бота');
+    // 10: \"If Army < 3 Units: Increase Army size to 3 Units.\"
+    assert.equal(P.Bot.militaryPlan(state, 2).step, 'recruitArmy');
+});
+
+test('Боты: набор по схеме берёт людей и силу, не дукаты', () => {
+    const P = page();
+    const state = atWarState(P);
+    const mat = state.mats[2];
+    const before = { men: mat.manpowerAvailable, power: mat.botPower, ducats: mat.ducats };
+    const res = log(P.R.apply(state, { t: 'botRecruit', count: 3, cost: 2 }, { seat: 2 }));
+    assert.equal(res.units, 3);
+    assert.equal(mat.manpowerAvailable, before.men - 3);
+    assert.equal(mat.botSpent, P.Data.BOT.DOW_POWER + 2);
+    assert.equal(mat.ducats, before.ducats, 'бот не платит дукатами');
+    assert.equal(mat.botPower, before.power);
+    // \"If [Manpower] is lower than the number of Units they have paid to recruit,
+    // the Bot still spends the [Bot Power] in full but only gets what remains.\"
+    mat.manpowerAvailable = 1;
+    const short = log(P.R.apply(state, { t: 'botRecruit', count: 9, cost: 0 }, { seat: 2 }));
+    assert.equal(short.units, 1);
+    assert.equal(mat.manpowerAvailable, 0);
+});
+
+test('Боты: осада по печатной схеме платит силу за налог (стр. 8)', () => {
+    const P = page();
+    const state = atWarState(P);
+    const mat = state.mats[2];
+    const army = mat.armies.find(a => a.units.some(u => u.type === 'infantry'));
+    army.where = 'AQUITAINE';
+    army.onMap = true;
+    state.turn.seat = 2;
+    const got = log(P.R.apply(state, { t: 'botSiege' }, { seat: 2 }));
+    assert.equal(got.action, 'Siege');
+    assert.equal(got.area, 'AQUITAINE');
+    assert.ok(got.provinces.length > 0, 'провинция занята');
+    assert.ok(got.tax <= P.Data.BOT.SIEGE_TAX, 'не больше напечатанного предела налога');
+    assert.equal(mat.occupied.length, got.provinces.length);
+    // The price is Bot Power, one per point of Tax.
+    assert.equal(mat.botSpent, P.Data.BOT.DOW_POWER + got.power);
+});
+
+test('Боты: защита по схеме нанимает в область врага и не трогает флот', () => {
+    const P = page();
+    const state = atWarState(P);
+    const mat = state.mats[2];
+    // France marches into the bot's land: the Invaders the chart's node 3 counts.
+    const france = Object.values(state.mats).find(m => m.id === 'france');
+    france.armies = [{ id: 'france-1', where: 'AQUITAINE', units: [{ type: 'infantry', count: 4 }] }];
+    mat.manpowerAvailable = 5;
+    state.turn.seat = 2;
+    const got = log(P.R.apply(state, { t: 'botDefend' }, { seat: 2 }));
+    assert.equal(got.action, 'Defend');
+    assert.equal(got.invaders, 1);
+    assert.ok(got.recruited > 0, 'наём состоялся');
+    // The recruits go to the Area under attack, not to a Sea Zone of the Navy.
+    const there = mat.armies.find(a => a.where === 'AQUITAINE'
+        && a.units.some(u => u.type === 'infantry' && u.count > got.recruited - 1));
+    assert.ok(there, 'отряды стоят в области вторжения');
+    assert.equal(got.recruited, Math.min(P.Bot.sheet(state, mat).units, 5),
+        'наём — по строке сложности, но не больше людей в резерве');
+});
+
+test('Боты: военная схема закрывается своим концом хода', () => {
+    const P = page();
+    const state = atWarState(P);
+    state.mats[2].botChart = 'military';
+    const got = log(P.R.apply(state, { t: 'botEndChart' }, { seat: 2 }));
+    assert.equal(got.action, 'EndChart');
+    assert.equal(got.chart, 'military');
+    assert.ok(String(got.why).length > 0, 'схема называет вопрос, на котором кончилась');
+    assert.equal(state.mats[2].botChart, null);
+    assert.notEqual(state.turn.seat, 2);
 });

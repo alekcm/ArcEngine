@@ -69,6 +69,18 @@ const EUBot = {
 //  page of this file, and a reader can put the two side by side.
 // ---------------------------------------------------------------------------
 
+/** The page of the booklet each chart is printed on (the plan names it). */
+const PAGE = EURulesData.BOT.PAGE;
+
+/**
+ * The printed thresholds a chart asks about, in the numbers its own page prints:
+ * the Main Turn Structure's power questions, and the Military chart's army floor
+ * and its "2x" ratio.
+ */
+const ASK = { ...EURulesData.BOT.ASK, ARMY_FLOOR: EURulesData.BOT.ARMY_FLOOR,
+    ARMY_RATIO: EURulesData.BOT.ARMY_RATIO, MIL_POWER_LEFT: EURulesData.BOT.MIL_POWER_LEFT,
+    MIL_RECRUIT_POWER: EURulesData.BOT.MIL_RECRUIT_POWER, DOW_POWER: EURulesData.BOT.DOW_POWER };
+
 /** Is the Realm a bot? `state.bots` names the seats; the mat carries the level. */
 function isBot(state, seat) {
     return !!state.bots && !!state.bots[seat];
@@ -84,9 +96,13 @@ function underAttack(state, mat) {
             || (w.defender === mat.id && w.attacker === other.id));
         if (!atWar) continue;
         for (const army of other.armies || []) {
-            if (own.has(String(army.where || '').toUpperCase())) {
-                enemies.push({ kind: 'realm', realm: other.id, area: army.where,
-                    force: (army.units || []).reduce((n, u) => n + (u.count || 1), 0) });
+            // Only Land Units can be Invaders: a fleet in a Sea Zone is not one,
+            // and an Area is the bot's own only where its Towns stand.
+            const force = (army.units || [])
+                .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+                .reduce((n, u) => n + (u.count || 1), 0);
+            if (force > 0 && own.has(String(army.where || '').toUpperCase())) {
+                enemies.push({ kind: 'realm', realm: other.id, area: army.where, force });
             }
         }
     }
@@ -225,11 +241,233 @@ EUBot.pickedEvent = pickedEvent;
 /** The commonest legal command of the end of a Turn: the bot ends it there. */
 const END = { t: 'endTurn', done: true };
 
-/** The page of the booklet each chart is printed on (the plan names it). */
-const PAGE = EURulesData.BOT.PAGE;
+/**
+ * Is this Realm on either side of any War right now?
+ * The booklet asks "At War?" in four charts, so the answer is written once.
+ */
+function atWarWith(state, mat) {
+    if (!mat) return [];
+    return (state.wars || []).filter(w => w.attacker === mat.id || w.defender === mat.id);
+}
 
-/** The printed thresholds a chart asks about, named where the page prints them. */
-const ASK = EURulesData.BOT.ASK;
+/** The other side of a War, by Realm id. */
+function enemyOf(war, id) {
+    return war.attacker === id ? war.defender : war.attacker;
+}
+
+/** The Army of a mat that carries Land Units — the piece a chart walks. */
+function landArmy(mat) {
+    return (mat.armies || []).find(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)
+        && (u.count || 0) > 0)) || (mat.armies || [])[0] || null;
+}
+
+/** Land Units of a mat on the table, and of one Army. */
+function landCount(mat) {
+    return (mat && mat.armies || []).reduce((n, a) => n + (a.units || [])
+        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+        .reduce((k, u) => k + (u.count || 0), 0), 0);
+}
+
+/**
+ * What stands against a bot in a War: the Land Units of an enemy seat, or the
+ * strength of an NPR (§13.4, and footnote 2 of p. 10 for a PR's Manpower).
+ */
+function enemyStrength(state, id) {
+    if (EUNpr.isNpr(state, id)) return EUNpr.strength(state, id);
+    const found = Object.values(state.mats || {}).find(m => m && m.id === id);
+    if (!found) return 0;
+    return landCount(found) + Math.max(0, found.manpowerAvailable || 0);
+}
+
+/**
+ * The Areas of a Realm's Towns — where its own land is. The mat prints the Area of
+ * each Town (`{ name, area }`), and a Town without one is named after the Area it
+ * stands in, so both spellings are read here.
+ */
+function ownAreas(mat) {
+    return [...new Set((mat.towns || []).map(t => String(t.area || t.name || '').toUpperCase())
+        .filter(Boolean))];
+}
+
+/** The Areas of another Realm: a seat's Towns, an NPR's Provinces. */
+function areasOf(state, id) {
+    const found = Object.values(state.mats || {}).find(m => m && m.id === id);
+    if (found) return ownAreas(found);
+    return EUNpr.areaNames(state, id).map(a => String(a).toUpperCase());
+}
+
+/**
+ * Is this Realm a lawful Military target for a bot ("Invalid Military Targets",
+ * p. 6)? A truce, an Alliance and a Realm already at War are all named there; so
+ * is an Opponent who has Passed, which a bot never attacks.
+ * @returns {{ok:boolean, why:string}}
+ */
+function targetValid(state, mat, id) {
+    if (!id || id === mat.id) return { ok: false, why: 'сама себя' };
+    if ((mat.alliances || []).includes(id)) return { ok: false, why: 'союзник' };
+    if ((state.truces || []).some(t => ((t.a === mat.id && t.b === id) || (t.a === id && t.b === mat.id))
+        && t.untilRound >= state.turn.round)) return { ok: false, why: 'перемирие' };
+    const other = Object.values(state.mats || {}).find(m => m && m.id === id);
+    if (other && other.hasPassed) return { ok: false, why: 'противник уже спасовал' };
+    // A Realm that owns no land of its own is no target at all.
+    if (!areasOf(state, id).length) return { ok: false, why: 'у державы нет своих областей' };
+    return { ok: true, why: '' };
+}
+
+/**
+ * The Military Action (p. 10) of a bot, one Question at a time, the way the
+ * booklet prints it. The Answer is a step of `EUBot.move`; the chart is read
+ * here and moves nothing itself — every number it moves is moved by a command.
+ * @returns {{step:string, page:number|string, why:string, [key:string]:any}}
+ */
+EUBot.militaryPlan = function militaryPlan(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat) return { step: 'none', page: PAGE.MILITARY, why: 'у места нет планшета' };
+    const wars = atWarWith(state, mat);
+    const power = (mat.botPower || 0) - (mat.botSpent || 0);
+    const mine = landCount(mat);
+    // The Army a chart moves is the one that carries Land Units: a bot's Navy
+    // stands in a Sea Zone and is not the piece a Military Action walks.
+    const army = landArmy(mat);
+    const myAreas = ownAreas(mat);
+
+    // 1. "MILITARY → At War? Yes → Select Enemy Realm with greatest strength."
+    const target = wars.map(w => enemyOf(w, mat.id))
+        .sort((a, b) => enemyStrength(state, b) - enemyStrength(state, a))[0] || null;
+
+    if (!target) {
+        // 2-4: a Claim already on the table is the Casus Belli the page needs, so
+        // a bot with a Claim goes to the War (nodes 7-9) instead of claiming again.
+        // The bot's Claims are Areas on its mat (§16.3).
+        const claimed = (mat.claims || []).map(a => String(a).toUpperCase())[0] || null;
+        if (claimed) {
+            const realm = realmOfArea(state, claimed);
+            if (realm && targetValid(state, mat, realm).ok) {
+                return { step: 'declareWar', page: PAGE.MILITARY, realm, area: claimed,
+                    cost: ASK.DOW_POWER, why: 'щит на ' + claimed + ' — повод для войны: ' + realm };
+            }
+        }
+        // 5-7 (the Targeting Chart) is not transcribed: the nearest lawful
+        // neighbour is the substitute the page prints for an invalid roll.
+        const near = nearestTarget(state, mat, myAreas);
+        if (near) return { step: 'claim', page: PAGE.MILITARY, target: near.area, realm: near.realm,
+            why: 'соседняя область без нашего щита: целей на карте нет' };
+        return { step: 'end', page: PAGE.MILITARY,
+            why: claimed ? 'щит есть, но воевать с его владельцем нельзя: ход кончен'
+                : 'целей рядом нет: ход кончен' };
+    }
+
+    const targetAreas = areasOf(state, target);
+
+    // The War is already on: the page walks 9-16, an army against that enemy.
+    // 10. "If Army < 3 Units: Increase Army size to 3 Units."
+    if (mine < ASK.ARMY_FLOOR) {
+        const want = ASK.ARMY_FLOOR - mine;
+        if ((mat.manpowerAvailable || 0) > 0 && mat.ducats >= 0) {
+            return { step: 'recruitArmy', page: PAGE.MILITARY, count: want,
+                why: 'армия меньше ' + ASK.ARMY_FLOOR + ' отрядов: доукомплектовать' };
+        }
+        return { step: 'end', page: PAGE.MILITARY, why: 'набрать нечем: нет людей или денег' };
+    }
+
+    const theirStrength = enemyStrength(state, target);
+    // 11-12. "Army ≥ 2x target's strength? No → 4+ Power and more Manpower?
+    //        Yes → spend 2 [Bot Power] to recruit 7/9/11 Units."
+    if (theirStrength && mine < theirStrength * ASK.ARMY_RATIO
+        && power >= ASK.MIL_POWER_LEFT && (mat.manpowerAvailable || 0) > 0) {
+        return { step: 'recruitArmy', page: PAGE.MILITARY,
+            count: Math.min(EUBot.sheet(state, mat).units || 0, mat.manpowerAvailable),
+            cost: ASK.MIL_RECRUIT_POWER,
+            why: 'армия слабее цели вдвое: наём за ' + ASK.MIL_RECRUIT_POWER + ' силы' };
+    }
+
+    // 13-16. The Army goes where the Enemy is: first to an Area of its own that
+    // touches the Enemy, then into the Enemy's land by the map's own adjacency.
+    const there = army && targetAreas.includes(String(army.where).toUpperCase());
+    if (!there) {
+        const step = marchToward(state, mat, army, targetAreas, myAreas);
+        if (step) return { step: 'move', page: PAGE.MILITARY, ...step,
+            why: 'армия идёт к врагу: ' + step.to };
+        // "For the MILITARY Action, the Army can be placed in any of the Bot's Areas
+        // on the map, if it is not already on the map" (p. 5): an Army that has
+        // never stood on the board is placed in the own Area that faces the Enemy.
+        if (army && army.onMap !== true) {
+            const spot = myAreas.find(a => (state.adjacency && state.adjacency[a] || [])
+                .map(x => String(x).toUpperCase()).some(x => targetAreas.includes(x)));
+            if (spot) return { step: 'move', page: PAGE.MILITARY, from: army.where, to: spot,
+                place: true, why: 'армия выходит на карту: ' + spot };
+        }
+        return { step: 'end', page: PAGE.MILITARY, why: 'дороги к врагу нет: ход кончен' };
+    }
+    // 14. "Can Siege in current Area? Yes → SIEGE."
+    const siege = armyToSiege(state, mat);
+    if (siege) return { step: 'siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
+    // "END TURN: Gain 1 [Bot Power] if won a Battle this Turn" — a Battle is the
+    // table's own command (`fight`), so the bot's Army waits for its die.
+    return { step: 'end', page: PAGE.MILITARY, why: 'армия на месте: ждём боя' };
+};
+
+/** Who holds an Area: a seat at the table, else the NPR the boards print. */
+function realmOfArea(state, area) {
+    const seat = Object.entries(state.mats || {}).find(([, m]) => m
+        && ownAreas(m).includes(String(area).toUpperCase()));
+    if (seat) return seat[1].id;
+    return EUNpr.areaOwner(String(area).toUpperCase()) || null;
+}
+
+/** The nearest Area of another Realm that touches one of the bot's own. */
+function nearestTarget(state, mat, myAreas) {
+    const neighbours = a => [a].concat(state.adjacency && state.adjacency[a] ? state.adjacency[a] : [])
+        .map(x => String(x).toUpperCase());
+    for (const area of myAreas) {
+        for (const near of neighbours(area)) {
+            const owner = EUNpr.areaOwner(near) || null;
+            const seat = Object.entries(state.mats || {}).find(([, m]) => m
+                && ownAreas(m).includes(near));
+            const realm = seat ? seat[1].id : owner;
+            if (!realm || realm === mat.id) continue;
+            if (!targetValid(state, mat, realm).ok) continue;
+            return { area: near, realm };
+        }
+    }
+    return null;
+}
+
+/**
+ * One step of the Army toward the Enemy: the next Area on the shortest walk over
+ * the bot's own land. The page says "Move Army to Enemy Area in range" and lets
+ * the Army stand in any of its own Areas (p. 5), so a walk of several Areas is
+ * several steps of the same chart — each one a `botMarch`.
+ * @returns {{from:string, to:string, steps:number}|null}
+ */
+function marchToward(state, mat, army, targetAreas, myAreas) {
+    if (!army) return null;
+    const here = String(army.where).toUpperCase();
+    const near = a => [].concat(state.adjacency && state.adjacency[a] ? state.adjacency[a] : [])
+        .map(x => String(x).toUpperCase());
+    const target = new Set(targetAreas);
+    const own = new Set(myAreas);
+    // Breadth-first from the Army's Area, over the enemy's Areas and the bot's own
+    // — never through land of a third party: an Army crosses its own land first.
+    const seen = new Set([here]);
+    const queue = [[here]];
+    while (queue.length) {
+        const path = queue.shift();
+        const at = path[path.length - 1];
+        if (target.has(at) && at !== here) {
+            const to = path[1];
+            return to ? { from: army.where, to, steps: path.length - 1 } : null;
+        }
+        for (const next of near(at)) {
+            if (seen.has(next)) continue;
+            if (next === here) continue;
+            if (!own.has(next) && !target.has(next)) continue;
+            seen.add(next);
+            queue.push(path.concat([next]));
+        }
+    }
+    return null;
+}
 
 /**
  * One step of the bot's Turn, as a command the table accepts.
@@ -247,6 +485,15 @@ EUBot.move = function move(state, seat) {
     const left = (mat.botPower || 0) - (mat.botSpent || 0);
     if (pickedEvent(state, mat) && left <= 0 && !state.turn.final) {
         return { cmd: { t: 'botPass' }, action: 'Pass', why: 'сила кончилась, событие взято' };
+    }
+    // A chart a card opened is finished first: its remaining Questions come
+    // before any new card, and its own END TURN closes it.
+    if (mat.botChart) {
+        const step = mat.botChart === 'military' ? this.militaryPlan(state, seat) : { step: 'end' };
+        if (step.step === 'end') return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
+        const cmd = this.militaryMove(state, seat, step);
+        if (cmd) return cmd;
+        return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
     }
     let plan;
     try { plan = this.plan(state, seat); } catch { return null; }
@@ -268,8 +515,46 @@ EUBot.move = function move(state, seat) {
             return { cmd: { t: 'botAction', action: 'Colonize' }, action: plan.action, why: plan.why };
         case 'Card': {
             const next = this.cardAction(state, seat, plan.card);
+            // A chart this slice has is played as the card's own Action: the card
+            // is paid first (it is one Turn), then the Action inside the Turn —
+            // which is why `move` answers with two commands in a row for it.
             return { cmd: { t: 'botCard', id: plan.id }, action: next.action, why: next.why };
         }
+        // The Military chart (p. 10). Every step of it is a command of the table:
+        // a Claim, a War, a recruit, a march, a Siege.
+        case 'Military':
+            return this.militaryMove(state, seat, plan);
+        default:
+            return null;
+    }
+};
+
+/**
+ * Turn one step of the Military chart into the command the table accepts. The
+ * chart's own numbers are paid from data, and a step the table refuses is not a
+ * step: `move` returns null and `botTurn` writes the refusal into the journal.
+ * @returns {{cmd:any, action:string, why:string}|null}
+ */
+EUBot.militaryMove = function militaryMove(state, seat, plan) {
+    const mat = state.mats[seat];
+    if (!mat) return null;
+    const step = plan || this.militaryPlan(state, seat);
+    switch (step.step) {
+        case 'declareWar':
+            return { cmd: { t: 'botDeclareWar', realm: step.realm, cost: step.cost },
+                action: 'Military', why: step.why };
+        case 'claim':
+            // "Place a [Claim] in the Area" — a token step of the table's own.
+            return { cmd: { t: 'botClaim', area: step.target, realm: step.realm },
+                action: 'Military', why: step.why };
+        case 'recruitArmy':
+            return { cmd: { t: 'botRecruit', count: step.count, cost: step.cost || 0, where: mat.capital },
+                action: 'Military', why: step.why };
+        case 'move':
+            return { cmd: { t: 'botMarch', from: step.from, to: step.to, place: !!step.place },
+                action: 'Military', why: step.why };
+        case 'siege':
+            return { cmd: { t: 'botSiege' }, action: 'Siege', why: step.why };
         default:
             return null;
     }
@@ -284,7 +569,6 @@ EUBot.move = function move(state, seat) {
  *   NOT_IN_BUILD — the piece the chart itself needs is not in this build's data.
  */
 EUBot.CHART_LATER = {
-    Military: 'схема Military (стр. 10) — следующая веха порта; карта оплачена, ход закончен',
     Diplomacy: 'схема Diplomacy (стр. 12) — следующая веха порта; карта оплачена, ход закончен',
     Naval: 'схема Naval (стр. 13) — следующая веха порта; карта оплачена, ход закончен',
     Unrest: 'схема Unrest (стр. 14) — следующая веха порта; карта оплачена, ход закончен',

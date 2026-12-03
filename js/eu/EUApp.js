@@ -1754,6 +1754,8 @@ const EUApp = {
                 <div class="eu-card-foot">
                     <span>следующий шаг по схеме: <b>${row.next ? esc(row.next.action) : '—'}</b></span>
                     ${row.next ? `<span class="eu-hint">${esc(row.next.why)}</span>` : ''}
+                    ${row.chart ? `<span class="eu-hint">открыта схема: <b>${esc(row.chart)}</b> (стр. 10)</span>` : ''}
+                    ${(row.claims || []).length ? `<span class="eu-hint">щиты: ${esc(row.claims.join(', '))}</span>` : ''}
                 </div>`;
             list.appendChild(card);
         }

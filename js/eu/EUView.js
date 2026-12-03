@@ -29,7 +29,7 @@ const EUView = {
             'warOnNpr', 'defendNpr', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
-            'botDefend', 'botAction', 'botPass'],
+            'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -42,7 +42,7 @@ const EUView = {
             'warOnNpr', 'defendNpr', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
-            'botDefend', 'botAction', 'botPass'],
+            'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar'],
         spectator: [],
     },
 
@@ -241,6 +241,10 @@ const EUView = {
                         units: sheet ? sheet.units : null,
                         minPower: sheet ? sheet.minPower : null,
                         deck: mat ? (mat.botDeck || []).length : 0,
+                        // The chart a card opened stays on the mat until its own
+                        // END TURN, so the panel can say which page is being walked.
+                        chart: mat ? (mat.botChart || null) : null,
+                        claims: mat ? (mat.claims || []).slice() : [],
                         deckSize: EUBot.deck().length,
                         next: plan ? { action: plan.action, why: plan.why } : null,
                         mine: key === seat,
