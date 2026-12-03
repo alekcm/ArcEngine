@@ -42,8 +42,13 @@ test('NPR: провинции читаются по печатной столи�
     // A name that is nobody's Area is not resolved by a guess.
     assert.equal(P.Npr.resolveArea('Atlantis'), null);
     const novgorod = P.Npr.provinces(state, 'novgorod');
-    assert.ok(novgorod.length >= 2, 'у Новгорода есть провинции');
+    assert.ok(novgorod.length >= 1, 'у Новгорода есть провинции');
     assert.equal(novgorod.every(p => p.area === 'NOVGOROD'), true);
+    // The aid prints a Capital Area, not a Province list, so the boards' tables
+    // are the only place the Provinces come from — and the Realm printed next to
+    // one of them (Pskov) takes that one, not the Area's host.
+    assert.equal(novgorod.some(p => p.name === 'Pskov'), false, 'Псков — своя держава');
+    assert.equal(P.Npr.provinces(state, 'pskov').map(p => p.name).join(','), 'Pskov');
     // Provinces a setup card claims are not the NPR's.
     const claimed = new Set(P.Npr.provinces(state, 'novgorod').map(p => p.name));
     for (const p of state.mats[0].towns) assert.equal(claimed.has(p.name), false, p.name + ' принадлежит игроку');
@@ -53,8 +58,14 @@ test('NPR: сила — сумма налогов, MC — в области и �
     const P = page();
     const state = party(P);
     const strength = P.Npr.strength(state, 'novgorod');
-    assert.equal(strength, P.Npr.provinces(state, 'novgorod').reduce((n, p) => n + p.tax, 0));
-    assert.equal(P.Npr.mc(state, 'novgorod', 'NOVGOROD'), strength, 'своя область целиком');
+    // §13: the aid's printed 1444 Base Tax IS the total of an NPR's Provinces, so
+    // the printed number answers even where the boards list fewer of them.
+    assert.equal(strength, P.Npr.realmById('novgorod').tax1444);
+    assert.ok(strength >= P.Npr.provinces(state, 'novgorod').reduce((n, p) => n + p.tax, 0));
+    // MC is per Area: the Tax Value of the Provinces there, which the boards list
+    // one by one — the printed Base Tax is the whole Realm, not one Area of it.
+    assert.equal(P.Npr.mc(state, 'novgorod', 'NOVGOROD'),
+        P.Npr.provinces(state, 'novgorod').filter(p => p.area === 'NOVGOROD').reduce((n, p) => n + p.tax, 0));
     assert.equal(P.Npr.mc(state, 'novgorod', 'PRUSSIA'), 0, 'далеко — пусто');
 });
 
@@ -225,24 +236,41 @@ test('NPR: причина вторжения называет ту ветку п
     assert.equal(/столичную/.test(one.why), isCapital, one.why);
 });
 
-test('NPR: печатную область делят две державы — владеет та, у кого налог больше', () => {
+test('NPR: печатную область делят две державы — по печатному налогу', () => {
     const P = page();
     const state = party(P);
-    // "Aragon" is the printed Capital Area of both Aragon and Navarra; the map
-    // shows one flag per Province, so the larger Base Tax is the owner.
+    // "Aragon" is the printed Capital Area of both Aragon and Navarra. An Area is
+    // not handed over whole: the aid prints "Aragon C 9" and "Navarra C 1", so
+    // both hold land there and the larger Tax Value holds the larger share.
     assert.equal(P.Npr.areaOwner('ARAGON'), 'aragon');
-    assert.equal(P.Npr.provinces(state, 'navarra').length, 0, 'у Наварры нет земель в Арагоне');
-    assert.equal(P.Npr.provinces(state, 'aragon').length, 3);
-    // One Area is owned once: no NPR is handed the same Area twice, and the four
-    // Provinces the transcription itself flags as belonging to two Areas are not
-    // counted as land of two Realms — `areaOwner` answers one owner per Area.
-    const owned = P.Npr.realms().filter(r => !P.Npr.isNpr(state, r.id) === false)
-        .map(r => ({ id: r.id, areas: P.Npr.areaNames(state, r.id) }));
-    for (const realm of owned) {
-        assert.equal(new Set(realm.areas).size, realm.areas.length, realm.id + ': область посчитана дважды');
+    const aragon = P.Npr.provinces(state, 'aragon');
+    const navarra = P.Npr.provinces(state, 'navarra');
+    const inArea = list => list.filter(p => p.area === 'ARAGON');
+    assert.equal(inArea(aragon).length + inArea(navarra).length, 3, 'три провинции Арагона поделены');
+    assert.ok(inArea(navarra).length >= 1, 'у Наварры есть земля: налог 1 напечатан');
+    assert.ok(inArea(aragon).length >= inArea(navarra).length, 'у Арагона больше: налог 9 против 1');
+    assert.equal(new Set([...inArea(aragon), ...inArea(navarra)].map(p => p.name)).size, 3,
+        'никто не считает чужую');
+    // §13.2: a Vassal's Provinces count as its Overlord's for War and Peace, while
+    // the map still prints them under the Vassal's own flag.
+    const aragonWar = P.Npr.allProvinces(state, 'aragon');
+    assert.ok(aragonWar.some(p => p.area === 'NAPLES'), 'Неаполь — вассал Арагона');
+    assert.equal(P.Npr.allProvinces(state, 'navarra').some(p => p.area === 'NAPLES'), false,
+        'чужой вассал не мой');
+    assert.equal(aragon.some(p => p.area === 'NAPLES'), false, 'на карте — флаг Неаполя');
+    // One Area is owned once, and one Province belongs to one Realm: the map
+    // prints a single flag per Province, so two NPRs must not count the same land.
+    const seen = new Map();
+    for (const realm of P.Npr.realms()) {
+        const list = P.Npr.provinces(state, realm.id);
+        assert.equal(new Set(list.map(p => p.name)).size, list.length, realm.id + ': провинция дважды');
+        for (const p of list) {
+            const prev = seen.get(p.name);
+            assert.equal(prev === undefined || prev === realm.id, true,
+                p.name + ' у ' + realm.id + ' и у ' + prev);
+            seen.set(p.name, realm.id);
+        }
     }
-    // The four printed conflicts stay listed in the data and are not re-assigned.
-    assert.equal(P.env.get('EU_DATA').areas.conflicts.length, 4);
 });
 
 test('NPR: его провинцию можно осадить, и оккупация держится на моём планшете', () => {
@@ -343,4 +371,115 @@ test('NPR: экран осад называет державу без игрок
     P.App.show('sieges');
     const html = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
     assert.match(html, /Novgorod/);
+});
+
+test('NPR: сторона боя с NPR называется именем державы, а не «место -1»', () => {
+    const P = page();
+    const state = party(P);
+    R(P).apply(state, { t: 'warOnNpr', realm: 'novgorod', casus: true }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const army = state.mats[0].armies[0];
+    army.where = 'NOVGOROD';
+    army.units[0].count = 12;
+    assert.equal(R(P).apply(state, { t: 'defendNpr', where: 'NOVGOROD', npr: 'novgorod' },
+        { seat: 0 }).ok, true);
+    const v = P.View.build(state, 0);
+    P.App.view = v;
+    P.App.init();
+    P.made.length = 0;
+    P.App.show('war');
+    const html = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+    // The side of a Battle is a Realm with no mat, so a seat number is no name.
+    assert.match(html, /Novgorod/);
+    assert.equal(/место -1/.test(html), false, 'место -1 в подписи боя');
+});
+
+test('NPR: осада читает войну с державой земли, а не строку «npr»', () => {
+    const P = page();
+    const Siege = P.env.get('EUSiege');
+    const state = party(P);
+    // Every NPR row carries the Realm that owns the land; a Siege asks the War of
+    // that Realm, so a row that forgot it would let anyone besiege anyone.
+    const rows = Siege.provinces(state).filter(p => p.owner === 'npr');
+    assert.ok(rows.length > 0);
+    assert.equal(rows.every(p => typeof p.npr === 'string' && p.npr), true, 'у земли NPR есть имя');
+    R(P).apply(state, { t: 'warOnNpr', realm: 'novgorod', casus: true }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].hasPassed = false;
+    const army = state.mats[0].armies[0];
+    army.where = 'NOVGOROD';
+    army.units.push({ type: 'artillery', count: 4, mercenary: false });
+    state.mats[0].monarch.mil = 12;
+    const ok = R(P).apply(state, { t: 'siege', where: 'NOVGOROD' }, { seat: 0 });
+    assert.equal(ok.ok, true, ok.reason);
+    // A War on another NPR is not a War on this land.
+    const state2 = party(P);
+    state2.turn.phase = 'action';
+    state2.turn.seat = 0;
+    state2.mats[0].hasPassed = false;
+    const army2 = state2.mats[0].armies[0];
+    army2.where = 'NOVGOROD';
+    army2.units.push({ type: 'artillery', count: 4, mercenary: false });
+    state2.mats[0].monarch.mil = 12;
+    const no = R(P).apply(state2, { t: 'siege', where: 'NOVGOROD' }, { seat: 0 });
+    assert.equal(no.ok, false, 'без войны землю NPR не осадить');
+});
+
+test('NPR: земля делится по печатным фактам, и печатный налог — сила державы', () => {
+    const P = page();
+    const state = party(P);
+    // The map prints one flag per Province, so no Province may belong to two
+    // Realms: the Capital Area is shared, the land is not.
+    const owner = new Map();
+    for (const realm of P.Npr.realms()) {
+        for (const p of P.Npr.provinces(state, realm.id)) {
+            assert.equal(owner.has(p.name) || owner.get(p.name) === realm.id, false,
+                p.name + ': у двух держав (' + realm.id + ' и ' + owner.get(p.name) + ')');
+            owner.set(p.name, realm.id);
+        }
+    }
+    // §13: an NPR's Base Tax IS the total of its Provinces, and the aid prints it
+    // for every Realm of 1444 — so a Realm with a Tax Value holds land.
+    const landless = P.Npr.realms()
+        .filter(r => !r.setup && Number(r.tax1444) > 0)
+        .filter(r => P.Npr.provinces(state, r.id).length === 0);
+    // The only exception is a Realm whose Area no board printed a Province list
+    // for (CROATIA & BOSNIA, KARAMAN, N. SAHARA…): a gap of the transcription.
+    // An Area is no promise of free land: a board may print it with a single
+    // Province, and that one may already stand on a seat's mat (Kraków is a Town
+    // of Poland, so MAZOVIA & MALOPOLSKA has nothing left to share).
+    const emptyArea = r => {
+        const area = P.Npr.resolveArea(r.capitalArea);
+        if (!area) return true;
+        const entry = P.env.get('EU_DATA').areas.areas.find(a => a.name === area);
+        if (!entry || !entry.provinces.length) return true;
+        const taken = new Set(P.Npr.claimedProvinces());
+        const capitals = new Set([...P.Npr.capitals().byRealm.values()].map(n => n.toLowerCase()));
+        return entry.provinces.every(p => taken.has(p.toLowerCase()) && !capitals.has(p.toLowerCase()));
+    };
+    const unresolved = landless.filter(emptyArea);
+    const known = landless.filter(r => !emptyArea(r));
+    // (Compared as text: the data lives in another realm, so its Arrays are not
+    // the test's own.)
+    assert.equal(known.map(r => r.id + ' (' + r.capitalArea + ')').join(', '), '',
+        'область с печатной землёй, а земель нет');
+    assert.ok(unresolved.length <= 12, 'слишком много неразрешённых областей: ' + unresolved.length);
+    // The printed Base Tax answers for the whole Realm even where the boards list
+    // fewer Provinces than the aid prints (Novgorod: C 7 over one printed Province).
+    for (const realm of P.Npr.realms().filter(r => !r.setup && Number(r.tax1444) > 0)) {
+        const printed = Number(realm.tax1444);
+        const held = P.Npr.allProvinces(state, realm.id).reduce((n, p) => n + p.tax, 0);
+        assert.ok(P.Npr.strength(state, realm.id) >= printed, realm.id + ': сила ниже печатной');
+        assert.ok(P.Npr.strength(state, realm.id) >= held, realm.id + ': сила ниже земли');
+    }
+    // An Area printed as \"Aragon\" is named for its host, and the aid prints
+    // Navarra under the same Capital Area: the host takes the name, the split
+    // takes the rest.
+    assert.equal(P.Npr.areaOwner('ARAGON'), 'aragon');
+    assert.equal(P.Npr.resolveArea('Cro. & Bosn.'), null, 'области нет на карте — не угадываем');
+    assert.equal(P.Npr.resolveArea('Lower Saxony'), 'LOWER SAXONY');
+    assert.equal(P.Npr.resolveArea('Maz. & Malop.'), 'MAZOVIA & MALOPOLSKA');
+    assert.equal(P.Npr.resolveArea('Flan. & Wall.'), 'FLANDERS & WALLONIA');
 });

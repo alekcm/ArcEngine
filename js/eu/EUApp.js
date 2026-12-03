@@ -518,10 +518,10 @@ const EUApp = {
                     const open = b.open;
                     const d = b.dice;
                     const roll = d ? `<div class="eu-dice">
-                        <div class="eu-dice-side"><b>${this.seatName(v, b.attacker)}</b>
+                        <div class="eu-dice-side"><b>${this.sideName(v, b, b.attacker)}</b>
                             ${d.attacker.rolls.map(r => `<i class="eu-die ${r}">${DIENAME[r] || ''}</i>`).join('')}
                             <span>${d.atkHits} поп.</span></div>
-                        <div class="eu-dice-side"><b>${this.seatName(v, b.defender)}</b>
+                        <div class="eu-dice-side"><b>${this.sideName(v, b, b.defender)}</b>
                             ${d.defender.rolls.map(r => `<i class="eu-die ${r}">${DIENAME[r] || ''}</i>`).join('')}
                             <span>${d.defHits} поп.</span></div>
                     </div>` : '';
@@ -529,11 +529,11 @@ const EUApp = {
                         ${b.attacker === seat ? `<button type="button" class="eu-btn primary" data-fight="${esc(b.where)}">Бросить кубики</button>` : ''}
                         ${b.attacker === seat || b.defender === seat
                             ? `<button type="button" class="eu-btn" data-retreat="${esc(b.where)}">Отступить · −${war.retreatLoss}</button>` : ''}
-                    </div>` : `<p class="eu-hint">Итог: ${b.winner == null ? 'ничья — на поле не осталось войск' : 'победа ' + this.seatName(v, b.winner)}
+                    </div>` : `<p class="eu-hint">Итог: ${b.winner == null ? 'ничья — на поле не осталось войск' : 'победа ' + this.sideName(v, b, b.winner)}
                         · осталось ${b.left ? Object.entries(b.left).map(([s, n]) => this.seatName(v, Number(s)) + ' ' + n).join(', ') : ''}</p>`;
                     return `<article class="eu-battle${open ? ' open' : ' done'}">
                         <header><b>${esc(b.where)}</b>
-                            <span>${this.seatName(v, b.attacker)} против ${this.seatName(v, b.defender)}${open ? ' · раунд ' + b.round : ''}</span></header>
+                            <span>${this.sideName(v, b, b.attacker)} против ${this.sideName(v, b, b.defender)}${open ? ' · раунд ' + b.round : ''}</span></header>
                         ${roll}${acts}</article>`;
                 }).join('') : '<p class="eu-lede">Сражений нет.</p>'}
             </section>
@@ -1429,10 +1429,28 @@ const EUApp = {
         return box;
     },
 
+    /**
+     * The name of a side of a Battle: a seat is its player, and a side of -1 is a
+     * Realm with no mat (§13.4), which has a name of its own and no seat at all.
+     */
     seatName(v, seat) {
         if (seat == null) return '—';
+        if (seat < 0) return 'держава без игрока';
         const s = v.seats.find(x => x.seat === seat);
         return s ? (s.you ? 'вы' : s.name) : 'место ' + seat;
+    },
+
+    /** The name of a Battle's side, reading the NPR the Battle names when it has one. */
+    sideName(v, battle, seat) {
+        if (battle && seat < 0 && battle.npr) {
+            const found = ((v.npr && v.npr.enemies) || []).find(e => e.id === battle.npr);
+            const realm = found && found.name;
+            if (realm) return realm;
+            const others = (v.npr && v.npr.others) || [];
+            const other = others.find(o => o.id === battle.npr);
+            return (other && other.name) || battle.npr;
+        }
+        return this.seatName(v, seat);
     },
 
     /** The lower-right corner of a Milestone face, in the words of the mat. */

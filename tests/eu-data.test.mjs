@@ -81,3 +81,19 @@ test('иконки: svg и canvas-рисование не бросают, неи
     assert.ok(calls.some(c => c[0] === 'fill'), 'paint ничего не нарисовал');
     assert.match(Icons.svg('нет-такой-иконки'), /<text[^>]*>[^<]/);
 });
+
+test('извлечение: столицы читаются из печатных пометок досок, а не из порядка строк', () => {
+    const areas = build()['areas.json'];
+    assert.ok(Array.isArray(areas.capitals) && areas.capitals.length > 20, 'пометки столиц не прочитаны');
+    const byProvince = new Map(areas.capitals.map(c => [c.province.toLowerCase(), c]));
+    // \"London — столица\", \"Paris — столица\", \"Salamanca — картуш столицы\".
+    for (const name of ['London', 'Paris', 'Salamanca', 'Stockholm', 'Wien']) {
+        assert.ok(byProvince.has(name.toLowerCase()), name + ': картуш не прочитан');
+    }
+    // \"Dresden (… = столица ›Saxony)\" names its Realm outright.
+    assert.equal((byProvince.get('dresden') || {}).realm, 'saxony');
+    // A flagged reading is not a fact: Sevilla has a cartouche the reader doubted.
+    assert.equal(byProvince.has('sevilla'), false, 'сомнение записано как факт');
+    // \"Lyon без подчёркивания (не столица)\" denies the marker in words.
+    assert.equal(byProvince.has('lyon'), false, 'отрицание записано как столица');
+});

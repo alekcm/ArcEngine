@@ -108,19 +108,23 @@ const EUPlayers = {
     },
 
     /**
-     * Towns: the capital is large, anything printed "(L)" is large, the rest small.
-     * The Area of a Province is printed on the boards (data/areas.json), so a Town
+     * Towns: anything printed "(L)" is large, the rest small; the Capital marker is
+     * the Province the boards print a cartouche on (EUNpr.capitalProvince). The
+     * Area of a Province is printed on the boards (data/areas.json), so a Town
      * carries it: that is what a Siege (§9.8), the Capital Area of §10 and the
      * connection of a Trade node (§12.2) all ask about.
      */
     towns(realm) {
         const s = realm.setup || {};
         const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.province) || {};
-        const list = (s.provinces || []).map((p, i) => ({
+        const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
+        const list = (s.provinces || []).map(p => ({
             name: p.name,
             area: book[p.name] || p.area || null,
             size: p.large ? 'large' : 'small',
-            capital: i === 0,
+            // No marker on the board is no Capital: a guess here named the wrong Town
+            // in half a dozen Peaces, so the printed marker decides alone.
+            capital: !!cap && String(cap).toLowerCase() === String(p.name).toLowerCase(),
             unrest: false,
         }));
         return list;

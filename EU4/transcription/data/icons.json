@@ -433,7 +433,7 @@
   "aliases": [
     {
       "raw": "Military Power",
-      "count": 453,
+      "count": 454,
       "kind": "icon",
       "icon": "mil-power",
       "files": [
@@ -455,7 +455,7 @@
     },
     {
       "raw": "Claim",
-      "count": 315,
+      "count": 316,
       "kind": "icon",
       "icon": "claim",
       "files": [
@@ -521,7 +521,7 @@
     },
     {
       "raw": "Alliance",
-      "count": 282,
+      "count": 283,
       "kind": "icon",
       "icon": "alliance",
       "files": [
@@ -1416,6 +1416,16 @@
       ]
     },
     {
+      "raw": "Blockade token",
+      "count": 2,
+      "kind": "icon",
+      "icon": "blockade",
+      "files": [
+        "cards/dd-events-age-1-lithuania-tunis.md",
+        "README-computer-game.md"
+      ]
+    },
+    {
       "raw": "blue 1",
       "count": 2,
       "kind": "note",
@@ -1768,15 +1778,6 @@
       ]
     },
     {
-      "raw": "Blockade token",
-      "count": 1,
-      "kind": "icon",
-      "icon": "blockade",
-      "files": [
-        "cards/dd-events-age-1-lithuania-tunis.md"
-      ]
-    },
-    {
       "raw": "Cavalry",
       "count": 1,
       "kind": "icon",
@@ -1947,6 +1948,15 @@
       "icon": "religion",
       "files": [
         "cards/dd-events-age-2-persia-savoy-saxony.md"
+      ]
+    },
+    {
+      "raw": "province",
+      "count": 1,
+      "kind": "icon",
+      "icon": "province",
+      "files": [
+        "README-computer-game.md"
       ]
     },
     {

@@ -83,7 +83,14 @@ function tableRows(text) {
 
 // Printed abbreviations of the aid -> the id of the Realm's setup card.
 const REALM_ALIAS = {
-    'papal-st': 'papal-states', 'bran-prussia': 'brandenburg-prussia',
+    // The boards print the Province "Pfalz" and the aid prints the Realm
+    // "The Palatinate": the same Realm, under two names.
+    'pfalz': 'the-palatinate',
+    // The aid abbreviates two Realms that other boards print in full: "Papal
+    // St." is the "Papal States" of the map, "Bran.-Prussia" the "Brandenburg-
+    // Prussia" of 1618. One Realm, one id, whatever the page calls it.
+    'papal-st': 'papal-states', 'papal-states': 'papal-states',
+    'bran-prussia': 'brandenburg-prussia', 'brandenburg-prussia': 'brandenburg-prussia',
     'polish-lith-c': 'polish-lithuania', 'teutonic-o': 'teutonic-order',
     'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
 };
@@ -565,6 +572,8 @@ function realmIdOfName(name) {
     const realms = book.realms || [];
     const exact = realms.find(r => r.id === slug);
     if (exact) return exact.id;
+    const named = REALM_ALIAS[slug];
+    if (named && realms.some(r => r.id === named)) return named;
     const byName = realms.find(r => slugFold(String(r.name).replace('*', '')) === slug);
     if (byName) return byName.id;
     // "Teutonic Order" is the card's name; the aid abbreviates it ("Teutonic
@@ -775,6 +784,90 @@ function isSeaArea(name) {
     return /SEA\b|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY|ARCHIPELAGO|STRAIT|SOUND/.test(name);
 }
 
+/**
+ * Capital markers of the boards: "London — столица", "Dresden (подчёркнута =
+ * столица ›Saxony)", "Salamanca — картуш столицы". The marker sits on ONE
+ * Province and names the Realm whose capital it is — the only printed fact that
+ * ties a Realm to a single Province (a setup card lists them alphabetically).
+ * A marker the reader flagged ("флаг", "?", "★") is NOT read: a doubt is not
+ * a fact, and the row it sits in already says so.
+ * @param {Array<{file:string, line:string}>} rows
+ * @returns {Array<{realm:string, province:string, source:string}>}
+ */
+function parseCapitals(rows, provinceOf) {
+    const out = new Map();              // Province (lower case) -> the marker
+    const NAMES = /[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\-]{2,24}/g;
+    const known = name => Object.keys(provinceOf).some(p => p.toLowerCase() === String(name).toLowerCase());
+    // A name the boards print for a Realm must be a Realm: "Papal States" is one,
+    // a run of prose is not, and a marker with no Realm is read from its Province.
+    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8')).realms || [];
+    /**
+     * The Realm id a printed name stands for, or null. `realmIdOfName` folds a name
+     * to a slug without joining its words ("Papal States" -> "papal states"), so
+     * the boards' own spellings are matched on the slug the realm ids use.
+     * @returns {string|null}
+     */
+    const resolveRealm = name => {
+        const key = slug(name);
+        const alias = REALM_ALIAS[key] || (book.some(r => r.id === key) ? key : null);
+        if (alias && book.some(r => r.id === alias)) return alias;
+        const byName = book.find(r => slug(String(r.name).replace('*', '')) === key);
+        return byName ? byName.id : null;
+    };
+    for (const { file, line } of rows) {
+        // The boards print a marker in the Area tables and in their prose
+        // ("- **Milano ✓** = столица ›Milan (подчёркнута, кроп U)"): both are
+        // the transcription's word on the same thing, so both are read.
+        if (!line.startsWith('|') && !line.startsWith('- ')) continue;
+        for (const mark of line.matchAll(/столиц[а-яё]*/g)) {
+            // One note of the board, not the whole row: ";" and "|" separate them,
+            // so a doubt printed about another Province cannot silence this one.
+            const from = Math.max(-1, line.lastIndexOf(';', mark.index),
+                line.lastIndexOf('|', mark.index), line.lastIndexOf('; ', mark.index));
+            const stop = [line.indexOf(';', mark.index), line.indexOf('|', mark.index)]
+                .filter(i => i > 0).sort((a, b) => a - b)[0];
+            const note = line.slice(from >= 0 ? from : 0, stop > 0 ? stop : line.length);
+            // A flagged reading is not a fact ("Sevilla — картуш (флаг: столица
+            // ›Castile — Madrid или Sevilla?)"), and a word that denies the marker
+            // says the opposite ("Lyon без подчёркивания (не столица)").
+            if (/флаг|\?|★/.test(note)) continue;
+            const start = from >= 0 ? from + 1 : 0;
+            const before = line.slice(start, mark.index).replace(/\*+/g, '');
+            if (/(^|[\s(])не\s*$/.test(before)) continue;
+            // "по Player Aid столица-Holstein = Area Jutland" reads "the capital of
+            // Holstein is the Area Jutland": a hyphen after the word names the
+            // owner of the capital, not the Province that carries it.
+            if (/^\s*столиц[а-яё]*\s*[-–—]/.test(note.slice(mark.index - start))) continue;
+            const names = [...before.matchAll(NAMES)].map(m => ({ name: m[0], at: m.index }))
+                .filter(n => !/^(player|aid|area|кроп|см|это|не|без|и)$/i.test(n.name));
+            const last = names.length ? names[names.length - 1] : null;
+            const province = last ? last.name : null;
+            // The marker follows the Province it marks ("Milano ✓ = столица"); a
+            // keyword far down a paragraph of prose marks nothing there.
+            if (last && before.length - (last.at + province.length) > 40) continue;
+            // A capital is a Province of the map: anything else before the word
+            // ("Austria-style", "Major", "сундук") is a note of the board.
+            if (!province || !known(province)) continue;
+            const after = line.slice(mark.index, stop > 0 ? stop : line.length);
+            const named = /столиц[а-яё]*[^›]{0,20}›\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'’\- ]{1,28})/.exec(after);
+            let realm = named ? named[1].replace(/\s+(per|player|aid|кроп|см)\b.*$/i, '')
+                .replace(/\s*[,(;].*$/, '').replace(/[*_]+/g, '').trim() : '';
+            // A name the boards print for a Realm is resolved to its id here
+            // ("Papal States" -> "papal-states"); a run of prose is no Realm, and
+            // the marker is then read from its Province instead.
+            if (realm) realm = resolveRealm(realm) || '';
+            const key = province.toLowerCase();
+            // Two rows may mark one Province; the row that also names its Realm
+            // says more, so it wins over a bare marker of the same Province.
+            if (out.has(key) && (out.get(key).realm || !realm)) continue;
+            // The board names the Realm only sometimes ("London — столица" names
+            // none); the Province is the fact, the Realm is read from it later.
+            out.set(key, { province, realm: realm || null, source: file });
+        }
+    }
+    return [...out.values()].sort((a, b) => a.province.localeCompare(b.province));
+}
+
 function parseAreas() {
     const dir = 'boards';
     // Every board that prints "| Area | Provinces |": Western Europe (e1a-e1f),
@@ -834,6 +927,60 @@ function parseAreas() {
             }
         }
     }
+    // Some boards print a table whose first column IS the Province and name the
+    // Area in the heading above it: "### Lower Saxony" over "| Province |
+    // Подчёркивание | …". The heading is the only word on the Area there, so it is
+    // read and the rows below it are that Area's Provinces. A heading the reader
+    // put in brackets or split with "/" names a doubt or two things at once, and
+    // is skipped.
+    for (const name of list) {
+        const rel = dir + '/' + name;
+        let section = null;
+        let firstColumn = false;
+        const lines = read(rel).split('\n');
+        for (const [at, line] of lines.entries()) {
+            const head = /^###\s+(.+)$/.exec(line);
+            if (head) {
+                // "### WIELKOPOLSKA / восточная кромка" names one Area and the part
+                // of the map it sits on: the first word before the slash is the
+                // Area, the rest is where the reader cropped the board.
+                const label = head[1].split(/\s*\(/)[0].split(/\s*\//)[0].trim();
+                section = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ &.,'’\-]{2,}$/.test(label)
+                    ? label.toUpperCase() : null;
+                firstColumn = false;
+                continue;
+            }
+            if (!line.startsWith('|')) { firstColumn = false; continue; }
+            const cells = line.split('|').slice(1, -1).map(c => c.trim());
+            if (/^(Province|Провинция)$/i.test(cells[0] || '')) { firstColumn = true; continue; }
+            if (!firstColumn || !section) continue;
+            if (!/^[-: ]+$/.test(cells[0] || '')) {
+                const province = String(cells[0] || '').replace(/[*✓★?]/g, '').trim();
+                if (/^[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\- ]{2,24}$/.test(province) && !isSeaArea(province.toUpperCase())) {
+                    if (!areas.has(section)) {
+                        areas.set(section, { name: section, provinces: [], uncertain: [], boards: [], owners: [] });
+                    }
+                    // A Province an Area table already placed keeps that Area: the
+                    // heading pass only adds land the tables did not name.
+                    const held = seen.get(province);
+                    const entry = areas.get(section);
+                    if (!entry.boards.includes(name)) entry.boards.push(name);
+                    if (held && held !== section) {
+                        // Two boards print one Province in two Areas (Bremen is in
+                        // WESTPHALIA on E1b and under "Lower Saxony" on E1e). The
+                        // first reading keeps it, and the doubt is printed instead
+                        // of being resolved in silence.
+                        if (!conflicts.some(c => c.province === province && c.a === held && c.b === section)) {
+                            conflicts.push({ province, a: held, b: section });
+                        }
+                    } else if (!held) {
+                        if (!entry.provinces.includes(province)) entry.provinces.push(province);
+                        seen.set(province, section);
+                    }
+                }
+            }
+        }
+    }
     const provinceOf = {};
     for (const area of areas.values()) for (const p of area.provinces) provinceOf[p] = area.name;
     // A name read with a "?" gets its Area above, and is named here as a doubt:
@@ -845,7 +992,15 @@ function parseAreas() {
             if (!uncertain[p]) uncertain[p] = { area: area.name, why: '?' };
         }
     }
-    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts };
+    // The capital markers are printed in the same tables, so they are read in the
+    // same pass: one walk over the boards, and the Province of a Realm's capital
+    // cannot disagree with the Area table it came from.
+    const rows = [];
+    for (const name of list) {
+        for (const line of read(dir + '/' + name).split('\n')) rows.push({ file: dir + '/' + name, line });
+    }
+    const capitals = parseCapitals(rows, provinceOf);
+    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts, capitals };
 }
 
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
@@ -1193,6 +1348,7 @@ export function build() {
         areas: areaBook.areas.length,
         areaProvinces: Object.keys(areaBook.province).length,
         areaConflicts: areaBook.conflicts.length,
+        capitals: areaBook.capitals.length,
         tradeCards: tradeCards.length,
         tradeGoods: [...new Set(tradeCards.map(c => c.good))].length,
         tradeNodes: [...new Set(tradeCards.flatMap(c => c.nodes.map(n => n.id)))]
@@ -1220,7 +1376,8 @@ export function build() {
         'areas.json': { version: 1,
             source: 'boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)',
             areas: areaBook.areas, province: areaBook.province,
-            uncertain: areaBook.uncertain, conflicts: areaBook.conflicts },
+            uncertain: areaBook.uncertain, conflicts: areaBook.conflicts,
+            capitals: areaBook.capitals },
         'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
             cards: parseEvents() },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',

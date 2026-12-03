@@ -653,7 +653,8 @@ EURules.add('warOnNpr', {
 
 /** Is this Province Occupied by anyone, read from the mats (the one record). */
 function occupiedByAnyone(state, name) {
-    return EUSiege.provinces(state).some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
+    return EUSiege.provinces(state).some(p => p.seat >= 0
+        && String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
 }
 
 /** Take one of my Occupation tokens off an NPR's Province (§9.8 undo). */
@@ -840,8 +841,8 @@ function nprInvasion(state, id, atWar) {
     if (!own.length) return { ok: false, reason: 'у державы нет провинций на карте' };
     // Criterion 2: it must hold 1+ Areas where no Provinces are Hostile to it —
     // that is, where no Realm at War with the NPR Occupies or Summons its land.
-    const hostile = area => EUSiege.provinces(state).some(p => p.area === area
-        && p.occupiedBy && warBetween(state, p.occupiedBy.realm, id));
+    const hostile = area => EUSiege.provinces(state).some(p => p.seat >= 0
+        && p.area === area && p.occupiedBy && warBetween(state, p.occupiedBy.realm, id));
     if (own.every(hostile)) return { ok: false, reason: 'во всех его областях стоят вражеские войска' };
     // Criterion 3: an eligible target Area — adjacent to the NPR's land, holding
     // a Town of a Realm at War with it, and with no Units of a Realm at peace.
@@ -852,9 +853,11 @@ function nprInvasion(state, id, atWar) {
         const near = [area].concat(state.adjacency[area] || []);
         for (const target of near) {
             if (targets.includes(target)) continue;
-            const towns = EUSiege.provinces(state).filter(p => p.area === target && !p.occupiedBy);
-            // A Town of a Realm at War with the NPR — a player's as much as another
-            // NPR's, which is why the War is read and not the NPR list.
+            const towns = EUSiege.provinces(state)
+                .filter(p => p.seat >= 0 && p.area === target && !p.occupiedBy);
+            // Step 1 speaks of "an Area containing a Town of a Realm at War": a Town is
+            // a printed token on a mat, so an NPR's Province is not one of them — it
+            // has no Town token to invade and to put Unrest on.
             const enemyTowns = towns.filter(p => warBetween(state, p.owner, id));
             if (!enemyTowns.length) continue;
             // Units of a Realm at peace with the NPR forbid the Invasion. Seats that
@@ -881,7 +884,7 @@ function nprInvasion(state, id, atWar) {
         : 'вторжение идёт в область с наибольшим числом его провинций';
     // Step 2: Unrest on 2 Towns of the players at War with it, alphabetically.
     const towns = EUSiege.provinces(state)
-        .filter(p => p.area === chosen && warBetween(state, p.owner, id) && !p.occupiedBy)
+        .filter(p => p.seat >= 0 && p.area === chosen && warBetween(state, p.owner, id) && !p.occupiedBy)
         .sort((a, b) => String(a.name).localeCompare(String(b.name)));
     const unrest = [];
     for (const town of towns) {
@@ -894,10 +897,17 @@ function nprInvasion(state, id, atWar) {
     // Step 3: Units equal to ½ of the NPR Strength, ignoring Areas with Hostile
     // Units; step 5: they behave as Rebel Units from now on — so they stand on
     // the mat of the Realm whose land they came into, where a Siege reads them.
-    const strength = mine.filter(p => !hostile(p.area)).reduce((n, p) => n + p.tax, 0);
+    // "½ of the NPR Strength, ignoring Areas with Hostile Units": the printed
+    // Base Tax is the Strength of a Realm (§13), and the boards' tables give fewer
+    // Provinces than the aid prints — so a Realm standing unharassed fights with
+    // what the aid says it is worth, not with what the tables happened to list.
+    const held = mine.filter(p => !hostile(p.area)).reduce((n, p) => n + p.tax, 0);
+    const strength = held === mine.reduce((n, p) => n + p.tax, 0)
+        ? EUNpr.strength(state, id) : held;
     const units = Math.floor(strength * EURulesData.NPR.INVASION_HALF);
     if (!units) return { ok: false, reason: 'сила державы слишком мала для вторжения' };
-    const invaded = EUSiege.provinces(state).find(p => p.area === chosen && warBetween(state, p.owner, id));
+    const invaded = EUSiege.provinces(state)
+        .find(p => p.seat >= 0 && p.area === chosen && warBetween(state, p.owner, id));
     const holder = invaded ? matOf(state, invaded.owner)
         : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
     if (holder) applyRebelUnits(holder, chosen, units);

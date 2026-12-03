@@ -17,6 +17,11 @@
 // enters, and nothing else changes.
 //
 // Pure: nothing is written here.
+/** The words of an Area's printed name, lower case: "CROATIA & BOSNIA" -> croatia, bosnia. */
+function wordsOf(name) {
+    return String(name || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2);
+}
+
 /** @satisfies {Record<string, any>} */
 const EUNpr = {
     /** The Province -> Area table of the map, built once. */
@@ -41,10 +46,36 @@ const EUNpr = {
         if (!want) return null;
         const exact = book.find(a => norm(a.name) === want);
         if (exact) return exact.name;
-        const words = want.replace(/\./g, '').split(' ').filter(Boolean);
+        // The aid abbreviates freely — "Cro. & Bosn." is CROATIA & BOSNIA, "Maz. &
+        // Malop." is MAZOVIA & MALOPOLSKA, "Lower Saxony" is LOWER SAXONY — so the
+        // name is matched word by word: every word of the short form must begin a
+        // word of the Area, and every word of the Area must be covered by one of
+        // the short form's words (an abbreviation may stand for two: "Cro." =
+        // CROATIA). One fit is the answer; two are a doubt, never a guess.
+        const words = want.replace(/\./g, '').split(' ').filter(w => w && w !== 'AND' && w !== '&');
         const fits = book.filter(a => {
-            const full = norm(a.name).replace(/\./g, '').split(' ').filter(Boolean);
-            return full.length === words.length && words.every((w, i) => full[i].startsWith(w));
+            const full = norm(a.name).replace(/[&]/g, ' ').replace(/\./g, '')
+                .replace(/\s+/g, ' ').trim().split(' ').filter(w => w && w !== 'AND');
+            const covered = full.map((_, i) => false);
+            const used = full.map(() => false);
+            const open = words.slice();
+            // A word of the short form covers the longest run of Area words it is a
+            // beginning of ("maz" -> "MAZOVIA", "malop" -> "MALOPOLSKA").
+            for (const word of open) {
+                const at = full.findIndex((f, i) => !used[i] && f.startsWith(word));
+                if (at < 0) {
+                    // "CROATIA" printed as "Cro.": the short word is a beginning of
+                    // the Area's word, never the other way round — a long form that
+                    // merely starts with the short one is the same Area under a
+                    // fuller name ("Lombardy" for LOMBARDI).
+                    const loose = full.findIndex((f, i) => !used[i] && word.startsWith(f));
+                    if (loose < 0) return false;
+                    used[loose] = true; covered[loose] = true;
+                    continue;
+                }
+                used[at] = true; covered[at] = true;
+            }
+            return covered.every(Boolean);
         });
         return fits.length === 1 ? fits[0].name : null;
     },
@@ -53,9 +84,8 @@ const EUNpr = {
     areaName(province) {
         const table = this.areaOf();
         if (!province) return null;
-        const hit = table[province]
-            || Object.keys(table).find(k => String(k).toLowerCase() === String(province).toLowerCase());
-        return hit ? table[hit] : null;
+        const key = Object.keys(table).find(k => String(k).toLowerCase() === String(province).toLowerCase());
+        return key ? table[key] : null;
     },
 
     /** Every Realm record of the transcription: playable (a setup card) or NPR. */
@@ -92,13 +122,32 @@ const EUNpr = {
     },
 
     /**
-     * The Realm an Area belongs to when 2+ Realms print the same Capital Area
-     * ("Aragon" is the Capital Area of both Aragon and Navarra, "Moscow & R." of
-     * Muscovy, Tver, Ryazan and Odoyev). The map shows one flag per Province and
-     * the transcription records Areas, not flags, so the only reading the two
-     * printed tables allow is: the Area goes to the Realm with the largest printed
-     * Base Tax — the one whose host the Area is named after. A Realm printed with
-     * no Tax for 1444 (a 1618-only entry) owns none of it.
+     * The printed Capital Area -> the Realms that print it as theirs. One Area may
+     * be the Capital Area of several Realms ("Aragon" of both Aragon and Navarra;
+     * "Moscow & R." of Muscovy, Tver, Ryazan and Odoyev).
+     * @returns {Map<string, Array<any>>}
+     */
+    areaClaims() {
+        if (this._claims) return this._claims;
+        const out = new Map();
+        for (const realm of this.realms()) {
+            const capital = this.resolveArea(realm.capitalArea);
+            if (!capital) continue;
+            const key = String(capital).toUpperCase();
+            if (!out.has(key)) out.set(key, []);
+            out.get(key).push(realm);
+        }
+        this._claims = out;
+        return out;
+    },
+
+    /**
+     * The Realm an Area belongs to when 2+ Realms print the same Capital Area. The
+     * map shows one flag per Province and the transcription records Areas, not
+     * flags, so a Realm named in the Area's own name answers first ("Saxony" in
+     * SAXONY, "Croatia" in CROATIA & BOSNIA): the Area is named after its host.
+     * Otherwise the largest printed Base Tax answers. A Realm printed with no Tax
+     * for 1444 (a 1618-only entry) owns none of it.
      * @returns {string|null} the Realm id, or null when the Area is unknown
      */
     areaOwner(name) {
@@ -106,23 +155,141 @@ const EUNpr = {
         if (!want) return null;
         this._owner = this._owner || new Map();
         if (this._owner.has(want)) return this._owner.get(want);
-        const mine = this.realms().filter(r => {
-            const capital = this.resolveArea(r.capitalArea);
-            return capital && String(capital).toUpperCase() === want;
-        });
+        const mine = this.areaClaims().get(want) || [];
         if (!mine.length) return null;
         const tax = r => (r.tax1444 === null || r.tax1444 === undefined ? -1 : Number(r.tax1444));
-        const owner = mine.slice().sort((a, b) => (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id)))[0].id;
+        // The host the Area is named after, when the name prints one of them —
+        // and only when that Realm is not a 1618-only entry.
+        const words = want.toLowerCase().split(/[^a-z]+/).filter(w => w.length > 2);
+        const named = mine.filter(r => tax(r) >= 0
+            && (r.setup ? (r.setup.provinces || []).length : true)
+            && words.includes(String(r.id).toLowerCase().split('-')[0]));
+        const pool = named.length ? named : mine;
+        const owner = pool.slice().sort((a, b) => (tax(b) - tax(a))
+            || String(a.id).localeCompare(String(b.id)))[0].id;
         this._owner.set(want, owner);
         return owner;
     },
 
     /**
-     * The Provinces an NPR Owns: the unclaimed Provinces of the Areas its capital
-     * and its Vassals are printed in (§13 "Each NPR ... Owns all Provinces bearing
-     * its flag"). The reading used here is declared above — Capital Area, minus
-     * what a setup card claims, and only the Area's one owner — and `said` on the
-     * screen carries that sentence to the player.
+     * Who Owns each Province of an Area, one row per Province, when an Area is
+     * shared: its Capital Area is printed by 2+ Realms.
+     *
+     * The printed facts are two and they disagree in size — an Area, a Base Tax
+     * per Realm — so the reading is stated rather than guessed away:
+     *  1. the Province the boards mark with a Realm's capital cartouche is that
+     *     Realm's (`capitalProvince`);
+     *  2. the rest of the Area goes to the Realm whose printed Base Tax is the
+     *     largest, in the order `areaOwner` sorts them, until each Realm has as
+     *     many Provinces as it has Tax Value to hold (its Tax Value counts the
+     *     Towns of its setup card too, which are on their own mats).
+     * A Province nobody can hold stays with the first in that order. Nothing is
+     * invented: every Province lands on a Realm that prints this Area.
+     * @returns {Map<string, string>} Province (as the map prints it) -> Realm id
+     */
+    areaHolders(name) {
+        const want = String(name || '').toUpperCase();
+        this._holders = this._holders || new Map();
+        if (this._holders.has(want)) return this._holders.get(want);
+        const out = new Map();
+        const mine = this.areaClaims().get(want) || [];
+        const entry = ((typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.areas) || [])
+            .find(a => String(a.name).toUpperCase() === want);
+        if (!mine.length || !entry) {
+            this._holders.set(want, out);
+            return out;
+        }
+        const tax = r => (r.tax1444 === null || r.tax1444 === undefined ? -1 : Number(r.tax1444));
+        // An Area whose printed name the map does not carry has no Province table,
+        // so nothing can be shared: a Realm that prints "Naples" must not be given
+        // land of an Area it does not print. (The vote of the name is read here too,
+        // so a 1618-only entry never takes a 1444 Province.)
+        const here = wordsOf(want);
+        const order = mine.filter(r => tax(r) >= 0).slice().sort((a, b) => {
+            const host = x => here.includes(String(x.id).toLowerCase().split('-')[0]) ? 1 : 0;
+            return (host(b) - host(a)) || (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id));
+        });
+        if (!order.length) {
+            this._holders.set(want, out);
+            return out;
+        }
+        // How many Provinces a Realm wants: its printed Tax Value, less the Towns
+        // its setup card already puts on its own mat. This is the printed rule of
+        // §13 — an NPR's Base Tax equals the total Tax Value of its Provinces.
+        const want_ = new Map(order.map(r => [r.id,
+            Math.max(0, tax(r) - ((r.setup && r.setup.provinces) || []).length)]));
+        const got = new Map(order.map(r => [r.id, 0]));
+        const free = [];
+        for (const province of entry.provinces || []) {
+            if (this.claimedProvinces().has(String(province).toLowerCase())) continue;
+            // A Province the boards print in two Areas (Köln, Nürnberg, Bremen,
+            // Rudohori) belongs to the one the map's own table gives it, so two
+            // Areas never hand the same Province to two Realms.
+            // A Province the boards print in two Areas (Köln, Nürnberg, Bremen,
+            // Rudohori, Trier, Frankfurt) belongs to the one the map's own table
+            // gives it. Two Areas must never hand the same Province to two Realms.
+            const given = this.areaName(province);
+            if (given && String(given).toUpperCase() !== want) continue;
+            const key = String(province).toLowerCase();
+            // Two printed facts name a Province's owner outright: the Realm whose
+            // capital cartouche stands on it, and the Realm that carries its name
+            // (the Province of Bitlis is the Realm of Bitlis).
+            const byMark = order.find(r => String(this.capitalProvince(r.id) || '').toLowerCase() === key);
+            const byName = byMark ? null : order.filter(r => String(r.id).toLowerCase() === key
+                || String(r.name).toLowerCase() === key)[0];
+            const fixed = byMark || byName;
+            if (fixed) {
+                out.set(province, fixed.id);
+                got.set(fixed.id, got.get(fixed.id) + 1);
+            } else {
+                free.push(province);
+            }
+        }
+        // A Province that names a Realm of this Area is that Realm's (the Province
+        // of Sandomierz names no Realm, but the Province of Mazovia would), and
+        // when every Province is claimed that way nobody is left a share.
+        // The rest is shared in the proportion the aid prints: one Province at a
+        // time to the Realm furthest from its printed Tax Value ("Aragon C 9",
+        // "Navarra C 1"), so a shared Area is split, not handed over whole. A
+        // Realm whose Tax Value never reaches the Provinces printed keeps what the
+        // cartouche gave it (Navarra's capital Area, Aragon, prints no Navarrese
+        // Province at all): the printed facts do not reach further than this, and
+        // a Province invented for it would be worse than a small Realm.
+        while (free.length) {
+            // A Realm the aid prints with land but which the Area's split left
+            // empty is not a reading of the printed tables: the aid's Tax Value
+            // says it holds Provinces of this very Area (Mazovia, whose single
+            // Province of Tax is in MAZOVIA & MALOPOLSKA). It answers first.
+            const bare = order.filter(r => got.get(r.id) === 0 && want_.get(r.id) > 0);
+            if (bare.length) {
+                const next = bare.sort((a, b) => (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id)))[0];
+                out.set(free.splice(0, 1)[0], next.id);
+                got.set(next.id, got.get(next.id) + 1);
+                continue;
+            }
+            const next = order.slice().sort((a, b) => {
+                const room = x => want_.get(x.id) - got.get(x.id);
+                const host = x => here.includes(String(x.id).toLowerCase().split('-')[0]) ? 1 : 0;
+                // A Realm with no Province at all answers before any arithmetic:
+                // the aid prints its Tax Value, so it holds land.
+                const bare = x => (got.get(x.id) === 0 && want_.get(x.id) > 0) ? 1 : 0;
+                return (bare(b) - bare(a)) || (room(b) - room(a)) || (host(b) - host(a))
+                    || (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id));
+            })[0];
+            const province = free.splice(0, 1)[0];
+            out.set(province, next.id);
+            got.set(next.id, got.get(next.id) + 1);
+        }
+        this._holders.set(want, out);
+        return out;
+    },
+
+    /**
+     * The Provinces a Realm Owns on the map: its capital Area — shared by a
+     * distribution of Provinces (`areaHolders`) when 2+ Realms print it — minus
+     * what a setup card claims, plus the Provinces of its Vassals' Areas (§13
+     * "Each NPR ... Owns all Provinces bearing its flag"). `said` on the screen
+     * carries that sentence to the player.
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
     provinces(state, id) {
@@ -133,25 +300,118 @@ const EUNpr = {
         if (this._prov.has(id)) return this._prov.get(id).slice();
         const realm = this.realmById(id);
         if (!realm) return [];
-        const areas = new Set();
-        const capital = this.resolveArea(realm.capitalArea);
-        if (capital) areas.add(capital);
         const claimed = this.claimedProvinces();
         const sizes = this.sizes();
         const out = [];
-        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas.areas : []) || [];
-        for (const area of areas) {
-            if (this.areaOwner(area) !== id) continue;      // one Area, one owner
-            const entry = book.find(a => String(a.name).toUpperCase() === area);
-            if (!entry) continue;
-            for (const name of entry.provinces || []) {
-                if (claimed.has(String(name).toLowerCase())) continue;
-                out.push({ name, area: entry.name, size: sizes[String(name).toLowerCase()] || 'small',
-                    tax: sizes[String(name).toLowerCase()] === 'large' ? 2 : 1 });
+        const areas = new Set();
+        const capital = this.resolveArea(realm.capitalArea);
+        if (capital) areas.add(capital);
+        // §13.2: the Provinces of an NPR's Vassals count as its own, and a Vassal
+        // keeps its own land too — the Areas of both sides are read, so an Overlord
+        // does not take the single Province of its Vassal (Novgorod and Pskov).
+        for (const realm2 of this.realms()) {
+            if (!realm2.overlordId1444 || realm2.overlordId1444 !== id) continue;
+            const over = this.resolveArea(realm && realm.capitalArea);
+            const vassalArea = this.resolveArea(realm2.capitalArea);
+            if (vassalArea) areas.add(vassalArea);
+            if (over) areas.add(over);
+        }
+        // The Province a Realm's capital cartouche stands on is its own, whatever
+        // the boards' Area tables say about the Area around it (the cartouche on
+        // Bremen's Town is Bremen's Realm, even where two boards disagree about
+        // whether that Town sits in WESTPHALIA or in LOWER SAXONY).
+        const own = this.capitalProvince(id);
+        const seenOwn = new Set();
+        if (own && !claimed.has(String(own).toLowerCase())) {
+            const area = this.areaName(own) || this.resolveArea(realm.capitalArea);
+            if (area) {
+                out.push({ name: own, area, size: sizes[String(own).toLowerCase()] || 'small',
+                    tax: sizes[String(own).toLowerCase()] === 'large' ? 2 : 1 });
+                seenOwn.add(String(own).toLowerCase());
             }
+        }
+        // The Realm's own land. A Vassal's Provinces are read in `allProvinces`
+        // instead: they count for War and Peace (§13.2) but the map prints them
+        // under the Vassal's flag, and one Province belongs to one Realm.
+        const share = new Map();
+        for (const area of areas) {
+            for (const [name, owner] of this.areaHolders(area)) {
+                if (!share.has(name)) share.set(name, { area, owner });
+            }
+        }
+        // A Province the boards mark with another Realm's capital cartouche is
+        // that Realm's, whatever the Area's split says (Frankfurt's cartouche is
+        // Frankfurt's Realm, not the neighbour the split happened to reach).
+        const capitals = this.capitals().byRealm;
+        const marked = new Map([...capitals].map(([who, province]) => [String(province).toLowerCase(), who]));
+        for (const [name, own] of share) {
+            if (own.owner !== id) continue;
+            if (claimed.has(String(name).toLowerCase())) continue;
+            if (seenOwn.has(String(name).toLowerCase())) continue;
+            const mark = marked.get(String(name).toLowerCase());
+            if (mark && mark !== id) continue;
+            out.push({ name, area: own.area, size: sizes[String(name).toLowerCase()] || 'small',
+                tax: sizes[String(name).toLowerCase()] === 'large' ? 2 : 1 });
         }
         this._prov.set(id, out);
         return out.slice();
+    },
+
+    /**
+     * The Province that carries a Realm's capital marker. The boards print the
+     * marker on ONE Province (London for England, Paris for France), and a setup
+     * card lists its Provinces alphabetically, so "the first Town is the capital"
+     * was a guess that named Bourges and Badajoz. The markers are read from the
+     * boards by the extractor (`areas.json`): the board names the Realm when it
+     * prints that ("Dresden … столица ›Saxony"), and when it does not ("London —
+     * столица") the marker belongs to the Realm whose Capital Area prints it and
+     * that holds the Province. No marker promises nothing: a Realm without one has
+     * no Capital here, and a Peace term that must Occupy a Capital says so instead
+     * of naming a wrong Town.
+     * @param {string} id Realm id
+     * @returns {string|null}
+     */
+    capitalProvince(id) {
+        if (!this._capById) this.capitals();
+        return this._capById.get(String(id || '')) || null;
+    },
+
+    /**
+     * Every Capital marker the boards print, read once: `{ realm, province }` per
+     * Realm, and the Provinces whose marker names no Realm.
+     * @returns {{ byRealm: Map<string,string>, unnamed: Array<{province:string, area:string|null}> }}
+     */
+    capitals() {
+        if (this._capById) return { byRealm: this._capById, unnamed: this._capOrphans };
+        /** @type {Map<string,string>} */
+        const byRealm = new Map();
+        const pool = [];                    // markers that name no Realm
+        for (const mark of (EU_DATA.areas && EU_DATA.areas.capitals) || []) {
+            const province = mark && mark.province;
+            if (!province) continue;
+            if (mark.realm) {
+                if (!byRealm.has(mark.realm)) byRealm.set(mark.realm, province);
+            } else {
+                pool.push(province);
+            }
+        }
+        const orphans = [];
+        for (const province of pool) {
+            const area = this.areaName(province);
+            // A marker the board did not name goes to the Realm whose Capital Area
+            // prints it and that holds the Province ("London" -> England).
+            const here = this.realms().filter(r => r.setup
+                && (r.setup.provinces || []).some(p => p && String(p.name).toLowerCase() === province.toLowerCase())
+                && this.resolveArea(r.capitalArea) === area);
+            // 2+ claimants of one Province is a doubt, not a fact: the marker is
+            // left unread rather than handed to the louder Realm, and the screen
+            // says which Provinces the boards mark without naming a Realm.
+            if (here.length !== 1 || byRealm.has(here[0].id)) orphans.push({ province, area });
+            else byRealm.set(here[0].id, province);
+        }
+        this._capById = byRealm;
+        this._capOrphans = orphans;
+        return { byRealm, unnamed: orphans };
     },
 
     /** Province -> printed size (the setup cards mark a Large Province). */
@@ -185,15 +445,50 @@ const EUNpr = {
     mc(state, id, area, occupied) {
         const near = new Set([String(area).toUpperCase()]
             .concat(((state.adjacency && state.adjacency[area]) || []).map(a => String(a).toUpperCase())));
-        return this.provinces(state, id)
+        return this.allProvinces(state, id)
             .filter(p => near.has(String(p.area).toUpperCase()))
             .filter(p => !(occupied && occupied(p.name)))
             .reduce((n, p) => n + p.tax, 0);
     },
 
-    /** §§13.4, 13 "NPR Strength": the Tax Value of all its Provinces and Vassals'. */
+    /**
+     * The Provinces that count for an NPR in War and Peace: its own and its
+     * Vassals' (§13.2 "An NPR's Vassal Provinces count as part of their Overlord's
+     * Realm for all purposes during War and Peace Resolution").
+     * @returns {Array<{name:string, area:string, size:string, tax:number}>}
+     */
+    allProvinces(state, id) {
+        this._all = this._all || new Map();
+        if (this._all.has(id)) return this._all.get(id).slice();
+        const out = this.provinces(state, id).slice();
+        const seen = new Set(out.map(p => String(p.name).toLowerCase()));
+        for (const realm of this.realms()) {
+            if (realm.overlordId1444 !== id) continue;
+            for (const province of this.provinces(state, realm.id)) {
+                if (seen.has(String(province.name).toLowerCase())) continue;
+                seen.add(String(province.name).toLowerCase());
+                out.push(province);
+            }
+        }
+        this._all.set(id, out);
+        return out.slice();
+    },
+
+    /**
+     * §§13.4, 13 "NPR Strength": the Tax Value of all its Provinces and Vassals'.
+     * The aid prints the Realm's 1444 Base Tax, and §13 makes that the total of
+     * its Provinces, so the printed number answers whenever the boards' tables
+     * give fewer Provinces than it ("Novgorod C 7" over one printed Province):
+     * the tables are incomplete, the aid is not. A Realm with no printed Tax for
+     * this year is read from its Provinces alone.
+     * @returns {number}
+     */
     strength(state, id) {
-        return this.provinces(state, id).reduce((n, p) => n + p.tax, 0);
+        const realm = this.realmById(id);
+        const printed = realm && realm.tax1444 !== null && realm.tax1444 !== undefined
+            ? Number(realm.tax1444) : null;
+        const held = this.allProvinces(state, id).reduce((n, p) => n + p.tax, 0);
+        return printed === null ? held : Math.max(printed, held);
     },
 
     /**

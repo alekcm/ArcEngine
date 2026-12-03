@@ -194,7 +194,7 @@ const EUView = {
                     allyHalf: EURulesData.NPR.ALLY_HALF,
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
-                    said: 'провинции NPR читаются по печатной столичной области; если её печатают две державы, область принадлежит той, у кого налог больше',
+                    said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
                 };
             })(),
             // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's

@@ -5000,7 +5000,7 @@ const EU_DATA = {
       "aliases": [
         {
           "raw": "Military Power",
-          "count": 453,
+          "count": 454,
           "kind": "icon",
           "icon": "mil-power",
           "files": [
@@ -5022,7 +5022,7 @@ const EU_DATA = {
         },
         {
           "raw": "Claim",
-          "count": 315,
+          "count": 316,
           "kind": "icon",
           "icon": "claim",
           "files": [
@@ -5088,7 +5088,7 @@ const EU_DATA = {
         },
         {
           "raw": "Alliance",
-          "count": 282,
+          "count": 283,
           "kind": "icon",
           "icon": "alliance",
           "files": [
@@ -5983,6 +5983,16 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Blockade token",
+          "count": 2,
+          "kind": "icon",
+          "icon": "blockade",
+          "files": [
+            "cards/dd-events-age-1-lithuania-tunis.md",
+            "README-computer-game.md"
+          ]
+        },
+        {
           "raw": "blue 1",
           "count": 2,
           "kind": "note",
@@ -6335,15 +6345,6 @@ const EU_DATA = {
           ]
         },
         {
-          "raw": "Blockade token",
-          "count": 1,
-          "kind": "icon",
-          "icon": "blockade",
-          "files": [
-            "cards/dd-events-age-1-lithuania-tunis.md"
-          ]
-        },
-        {
           "raw": "Cavalry",
           "count": 1,
           "kind": "icon",
@@ -6514,6 +6515,15 @@ const EU_DATA = {
           "icon": "religion",
           "files": [
             "cards/dd-events-age-2-persia-savoy-saxony.md"
+          ]
+        },
+        {
+          "raw": "province",
+          "count": 1,
+          "kind": "icon",
+          "icon": "province",
+          "files": [
+            "README-computer-game.md"
           ]
         },
         {
@@ -21184,11 +21194,13 @@ const EU_DATA = {
           "name": "BOHEMIA",
           "provinces": [
             "Praha",
-            "Budejovice"
+            "Budejovice",
+            "Olomouc"
           ],
           "uncertain": [],
           "boards": [
-            "e1d-we-1444-central-italy-med.md"
+            "e1d-we-1444-central-italy-med.md",
+            "e1e-we-1444-north-east.md"
           ],
           "owners": []
         },
@@ -21867,6 +21879,49 @@ const EU_DATA = {
             "e4-middle-east-africa-1444.md"
           ],
           "owners": []
+        },
+        {
+          "name": "LOWER SAXONY",
+          "provinces": [
+            "Hamburg",
+            "Hannover",
+            "Braunschweig",
+            "Magdeburg"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1e-we-1444-north-east.md"
+          ],
+          "owners": []
+        },
+        {
+          "name": "POMERANIA",
+          "provinces": [
+            "Lübeck",
+            "Mecklenburg",
+            "Stralsund",
+            "Stettin"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1e-we-1444-north-east.md"
+          ],
+          "owners": []
+        },
+        {
+          "name": "WIELKOPOLSKA",
+          "provinces": [
+            "Kalisz",
+            "Sieradz",
+            "Silesia",
+            "Danzig",
+            "Kulm"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1e-we-1444-north-east.md"
+          ],
+          "owners": []
         }
       ],
       "province": {
@@ -21980,6 +22035,7 @@ const EU_DATA = {
         "Nürnberg": "BAVARIA & SWABIA",
         "Praha": "BOHEMIA",
         "Budejovice": "BOHEMIA",
+        "Olomouc": "BOHEMIA",
         "Regensburg": "BAVARIA & SWABIA",
         "Landshut": "BAVARIA & SWABIA",
         "München": "BAVARIA & SWABIA",
@@ -22112,7 +22168,20 @@ const EU_DATA = {
         "Fayyum": "EGYPT",
         "Dumyat": "EGYPT",
         "Iskandariyya": "EGYPT",
-        "Cyprus": "CYPRUS"
+        "Cyprus": "CYPRUS",
+        "Hamburg": "LOWER SAXONY",
+        "Hannover": "LOWER SAXONY",
+        "Braunschweig": "LOWER SAXONY",
+        "Magdeburg": "LOWER SAXONY",
+        "Lübeck": "POMERANIA",
+        "Mecklenburg": "POMERANIA",
+        "Stralsund": "POMERANIA",
+        "Stettin": "POMERANIA",
+        "Kalisz": "WIELKOPOLSKA",
+        "Sieradz": "WIELKOPOLSKA",
+        "Silesia": "WIELKOPOLSKA",
+        "Danzig": "WIELKOPOLSKA",
+        "Kulm": "WIELKOPOLSKA"
       },
       "uncertain": {
         "Arkhangelsk": {
@@ -22172,6 +22241,188 @@ const EU_DATA = {
           "province": "Nürnberg",
           "a": "BAVARIA & SWABIA",
           "b": "SAXONY"
+        },
+        {
+          "province": "Bremen",
+          "a": "WESTPHALIA",
+          "b": "LOWER SAXONY"
+        },
+        {
+          "province": "Rudohori",
+          "a": "SAXONY",
+          "b": "BOHEMIA"
+        }
+      ],
+      "capitals": [
+        {
+          "province": "Berlin",
+          "realm": "brandenburg",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Bern",
+          "realm": "switzerland",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Bourgogne",
+          "realm": "burgundy",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Dresden",
+          "realm": "saxony",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Firenze",
+          "realm": "florence",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Frankfurt",
+          "realm": "frankfurt",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Genova",
+          "realm": "genoa",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Granada",
+          "realm": "granada",
+          "source": "boards/e1f-we-1444-italy-africa-edge.md"
+        },
+        {
+          "province": "København",
+          "realm": null,
+          "source": "boards/e1b-we-1444-northeast.md"
+        },
+        {
+          "province": "London",
+          "realm": null,
+          "source": "boards/e1a-we-1444-britain.md"
+        },
+        {
+          "province": "Lorraine",
+          "realm": "lorraine",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Madrid",
+          "realm": null,
+          "source": "boards/e1c-we-1444-south.md"
+        },
+        {
+          "province": "Mainz",
+          "realm": "mainz",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Mantova",
+          "realm": "mantua",
+          "source": "boards/e1f-we-1444-italy-africa-edge.md"
+        },
+        {
+          "province": "Marienburg",
+          "realm": "teutonic-order",
+          "source": "boards/e2-ee-1444.md"
+        },
+        {
+          "province": "Milano",
+          "realm": "milan",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "München",
+          "realm": "bavaria",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Münster",
+          "realm": "munster",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Napoli",
+          "realm": "naples",
+          "source": "boards/e1f-we-1444-italy-africa-edge.md"
+        },
+        {
+          "province": "Novgorod",
+          "realm": "novgorod",
+          "source": "boards/e2-ee-1444.md"
+        },
+        {
+          "province": "Paris",
+          "realm": null,
+          "source": "boards/e1b-we-1444-northeast.md"
+        },
+        {
+          "province": "Pfalz",
+          "realm": "the-palatinate",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Praha",
+          "realm": "bohemia",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Roma",
+          "realm": "papal-states",
+          "source": "boards/e1f-we-1444-italy-africa-edge.md"
+        },
+        {
+          "province": "Salamanca",
+          "realm": null,
+          "source": "boards/e1c-we-1444-south.md"
+        },
+        {
+          "province": "Salzburg",
+          "realm": "salzburg",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Savoie",
+          "realm": "savoy",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Siena",
+          "realm": "siena",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Stockholm",
+          "realm": null,
+          "source": "boards/e1b-we-1444-northeast.md"
+        },
+        {
+          "province": "Tlemcen",
+          "realm": "tlemcen",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Trier",
+          "realm": "trier",
+          "source": "boards/e1e-we-1444-north-east.md"
+        },
+        {
+          "province": "Ulm",
+          "realm": "ulm",
+          "source": "boards/e1d-we-1444-central-italy-med.md"
+        },
+        {
+          "province": "Venezia",
+          "realm": "venice",
+          "source": "boards/e1f-we-1444-italy-africa-edge.md"
+        },
+        {
+          "province": "Wien",
+          "realm": null,
+          "source": "boards/e1d-we-1444-central-italy-med.md"
         }
       ]
     },
