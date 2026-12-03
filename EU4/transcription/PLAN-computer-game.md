@@ -560,6 +560,7 @@ M8 (боты). Первая точка, где игру можно потрог�
 | V22 вера областей · **готово** | `convertArea`, `stateReligion`, `EURules.dissent`/`faithOf`, `parseFaiths` | «Планшет»: вера, разномыслие, области без веры | 15.1–15.3, 05 Convert Area / Change State Religion, 4.3 G |
 | V23 нижняя кромка события · **готово** | `EURules.secondary` (11 значков), `parseSecondary` | «События»: значки карты до и после взятия | 16.5, 14.2, 12.4, 19.1 |
 | V24 Папская курия · **готово** | `parseCuria`, `EURules.seatCuria/curiaController/papalAction/scorePrestige`, скидки в `EUBudget` | «Империя и курия»: трек, Roma, контролёр | 19.1–19.3, 4.4 B/D/E |
+| V25 партия вдвоём и выбывание · **готово** | `twoPlayerVariant`, `pass`/`dealEvents` варианта, `retire`, `dropRetiredEvents`/`resolveUnpicked` | планшет: числа варианта, список выбывших | 20.2, 21 |
 
 Порядок изменён по факту: пас вынесен из бюджета в отдельный ломоть, потому что без
 единственного решателя очереди (`EURules.advanceTurn`) любая следующая логика — карты,

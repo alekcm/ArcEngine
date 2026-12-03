@@ -27,7 +27,7 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria', 'retire'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -38,7 +38,7 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria', 'retire'],
         spectator: [],
     },
 
@@ -199,6 +199,27 @@ const EUView = {
                     said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
                 };
             })(),
+            // §20.2 and §21 (V25): a table that plays without bots says so with
+            // its own two numbers, and a Realm whose player left is named in the
+            // open — its Towns stay on the map as an NPR, which is a fact, not a
+            // gap in this build.
+            twoPlayers: (() => {
+                const variant = EURules.twoPlayerVariant(state);
+                const info = EURules.actionInfo(state);
+                return {
+                    on: variant,
+                    events: variant ? EURulesData.TWO_PLAYERS.EVENT_ACTIONS : EURulesData.TURN.EVENT_PER_ROUND,
+                    firstPass: variant ? EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS : null,
+                    extraTurns: variant && info ? info.extraTurns : {},
+                    said: variant ? '' : 'обычная партия: событие одно, пас по печатной лестнице',
+                };
+            })(),
+            retired: (state.retired || []).map(r => ({
+                realm: r.realm, name: r.name, round: r.round,
+                towns: r.towns.length, vassals: r.vassals.length,
+                said: 'города и вассалы остались на карте без игрока; союзы расторгнуты',
+            })),
+            unpicked: state.unpickedResolved || null,
             // The Papal Curia itself (V24, §19.1-19.3): the track of Cardinal
             // slots, the Roma slot, who controls it and whether without dispute.
             curia: (() => {
@@ -508,5 +529,6 @@ const EUView = {
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
-        'curia', 'excommunicated', 'prestigeScoredRound'],
+        'curia', 'excommunicated', 'prestigeScoredRound',
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved'],
 };

@@ -29,6 +29,24 @@ const EURulesData = {
     },
 
     /**
+     * §20.2: the 2-player game without bots is played with the deck of a
+     * 4-player one — two Realms' Events plus B-Events in their place.
+     */
+    TWO_PLAYERS: {
+        DECK_AS_PLAYERS: 4,
+        // "Each player must take 2 Event Actions each Action Phase before they
+        // may Pass" — the one printed number of the variant.
+        EVENT_ACTIONS: 2,
+        // "The first player to Pass collects 3 Ducats" — the printed variant
+        // overrides the 4-player ladder, which would pay 5.
+        FIRST_PASS_DUCATS: 3,
+        // "the remaining player may take 2 Turns before they must Pass"
+        SECOND_TURNS: 2,
+        // §21: the leaving Realm's Towns and Vassals stay as one NPR.
+        ELIMINATED: { ALLIABLE: false },
+    },
+
+    /**
      * Action Cards — rules/06-action-cards.md.
      * The cards themselves are data (cards.json); only the rules about them live here.
      */
@@ -600,7 +618,8 @@ const EURulesData = {
 
     SRC: {
         ROUND: 'rules/04-sequence-page-08.md',
-        PASS: 'rules/04-sequence-page-08.md (Passing)',
+        PASS: 'rules/04-sequence-page-08.md (Passing), rules/20-21-two-players-elimination.md §20.2',
+        ELIMINATION: 'rules/20-21-two-players-elimination.md §21',
         TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
         CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',

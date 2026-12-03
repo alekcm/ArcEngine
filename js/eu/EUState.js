@@ -79,11 +79,21 @@ const EUState = {
         excommunicated: 'public',
         // V24: which Round's Prestige (Phase 4, Step E) was already scored.
         prestigeScoredRound: 'public',
+        // V25 (§21): the Realms whose player left the game — their Towns and
+        // Vassals stay on the map as one NPR each, and no new Alliance goes to them.
+        retired: 'public',
+        // V25 (§21): the journal of who left and when.
+        eliminated: 'public',
+        // V25 (§20.2): the two-player variant's own counters, readable at the table.
+        twoPlayers: 'public',
+        // V25 (§21): the bottom edge of the additional Unpicked Event, resolved
+        // for the Round because a Realm left the table.
+        unpickedResolved: 'public',
     },
 
     /**
      * A fresh lobby.
-     * @param {{seed?:number, maxSeats?:number, scenario?:string}} [opts]
+     * @param {{seed?:number, maxSeats?:number, scenario?:string, twoPlayers?:boolean}} [opts]
      */
     create(opts = {}) {
         const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
@@ -96,7 +106,9 @@ const EUState = {
             // §19.1 and the Scenario books: `scenario` names the printed setup
             // (S1-01 …), whose Papal Curia is a fact of the page, not a shuffle.
             opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)),
-                scenario: typeof opts.scenario === 'string' ? opts.scenario : '' },
+                scenario: typeof opts.scenario === 'string' ? opts.scenario : '',
+                // §20.2: the two-player game without bots is a named variant.
+                twoPlayers: !!opts.twoPlayers },
             realms: {},
             // The mats of the seated Realms: towns, ducats, monarch power, units.
             mats: {},
@@ -149,6 +161,12 @@ const EUState = {
             curia: { track: [], roma: null, actions: 0, round: '', crusade: null },
             excommunicated: null,
             prestigeScoredRound: '',
+            retired: [],
+            eliminated: [],
+            // §20.2 is named on the lobby (`opts.twoPlayers`); the copy here is
+            // what the panel reads without knowing about the lobby.
+            twoPlayers: false,
+            unpickedResolved: null,
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

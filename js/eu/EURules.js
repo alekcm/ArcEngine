@@ -114,6 +114,22 @@ const EURules = {
      */
     landOf: null,
     /**
+     * §21: the Realm-Event of a Realm that left the game comes off the Event
+     * display and the next card of the pile takes its place.
+     * @type {(state:any)=>string[]}
+     */
+    dropRetiredEvents: null,
+    /**
+     * §21: the bottom edge of the Event nobody picked, resolved for the table.
+     * @type {(state:any, seat?:number|null)=>any}
+     */
+    resolveUnpicked: null,
+    /**
+     * §20.2: is this table the two-player game without bots?
+     * @type {(state:any)=>boolean}
+     */
+    twoPlayerVariant: null,
+    /**
      * §19.1: the Curia's printed opening position of a Scenario, or null.
      * @type {(state:any)=>{track:Array<string>, roma:string|null, id:string}|null}
      */
@@ -330,6 +346,8 @@ EURules.add('start', {
         if (seated.length < 2) return { ok: false, reason: 'нужно хотя бы два игрока с державами' };
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
         state.phase = 'play';
+        // §20.2: the variant is a fact of this table once the game has begun.
+        state.twoPlayers = !!state.opts.twoPlayers;
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
@@ -609,6 +627,7 @@ EURules.add('nextPhase', {
             mat.hasPassed = false;
             mat.eventsTaken = 0;
             mat.hasTakenTurn = false;
+            mat.extraTurns = 0;
         }
         // The First Player token is decided by the order of passing (§4.2, §4.5 B6).
         state.turn.first = nextFirstPlayer(state);
@@ -619,8 +638,15 @@ EURules.add('nextPhase', {
         state.turn.seat = state.turn.first;
         // §16.2: the new Round's Events are dealt in this Draw Phase.
         EURules.dealEvents(state);
+        // §21: "in those Rounds where none of that PR's Events show up, auto-resolve
+        // any symbols on the additional Unpicked Event" — only once a Realm has left
+        // the table, since that is the rule that asks for it.
+        if ((state.retired || []).length) {
+            state.unpickedResolved = EURules.resolveUnpicked(state, state.turn.first);
+        }
         state.pending = { kind: 'phase', seat: null, phase: 'draw' };
-        return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round } } };
+        return { ok: true, log: { kind: 'round', data: { age: state.turn.age, round: state.turn.round,
+            retired: (state.retired || []).map(r => r.realm) } } };
     },
 });
 
@@ -643,6 +669,13 @@ EURules.actionInfo = function actionInfo(state) {
         // The last wave of Turns: the ladder is spent, so a Turn is the last one.
         final: !!state.turn.final,
         paidPlaces: paidPlaces(state),
+        // §20.2: the table that plays without bots says so here, with its own two
+        // numbers — Events per Action Phase and the Ducats of the first Pass.
+        twoPlayers: twoPlayerVariant(state) ? {
+            events: eventsNeeded(state),
+            firstPassDucats: EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS,
+            extraTurns: Object.fromEntries(seated.map(s => [s, extraTurnsFor(state, s)])),
+        } : null,
     };
 };
 
@@ -1046,6 +1079,126 @@ EURules.add('raiseAuthority', {
             before: moved.before, after: moved.after, next: next.data.seat === undefined ? null : next.data.seat } } };
     },
 });
+
+// ---------------------------------------------------------------------------
+//  V25 — §21: PR Elimination (rules/20-21-two-players-elimination.md).
+//  The game has no elimination by default; this is the rule for a player who
+//  leaves before the end, and it runs at the end of a Round, after that PR's
+//  Wars are resolved.
+// ---------------------------------------------------------------------------
+
+/**
+ * §21, first (and printed) solution: the Towns and Vassals of the leaving Realm
+ * stay on the boards as one NPR. Its Unrest is cleared, every other piece and
+ * token of the Realm leaves the game, and all Alliances with it end. The new NPR
+ * "cannot be Allied or Vassalized", so it is put on the list the table's rules
+ * already ask about (`state.retired`) and the Alliance rule refuses it there.
+ * @param {any} state
+ * @param {any} mat the mat of the Realm that leaves
+ * @returns {{realm:string, towns:string[], vassals:string[], unrest:number,
+ *   alliances:string[], cardinals:number, endedWars:string[], round:string}}
+ */
+function retireRealm(state, mat) {
+    const realm = mat.id;
+    const towns = (mat.towns || []).map(t => t.name);
+    const vassals = (mat.vassals || []).map(v => v.name);
+    let unrest = 0;
+    for (const town of mat.towns || []) {
+        if (town.unrest) unrest += 1;
+        // \"Remove any Unrest from those Towns/Vassals\": the board keeps the Town.
+        town.unrest = false;
+        town.unrestTokens = 0;
+    }
+    for (const vassal of mat.vassals || []) vassal.unrest = false;
+    // \"Terminate all Alliances with that PR\" — both sides lose the token.
+    const alliances = (mat.alliances || []).slice();
+    for (const ally of alliances) {
+        const other = matOf(state, ally);
+        if (other) other.alliances = (other.alliances || []).filter(a => a !== realm);
+    }
+    mat.alliances = [];
+    state.retired = (state.retired || []).concat([{
+        realm,
+        name: mat.name || realm,
+        towns, vassals,
+        // \"as if all of these belonged to an NPR\": the Realm is on the map, not
+        // at the table, which is exactly what EUNpr.isNpr reads (`state.retired`).
+        allied: EURulesData.TWO_PLAYERS.ELIMINATED.ALLIABLE,
+        vassalized: false,
+        round: state.turn.age + '.' + state.turn.round,
+    }]);
+    // \"remove all other pieces and tokens of that PR from the game\" — the mats,
+    // the hand, the seat's Realm, the Cardinals of the track (Roma stays).
+    const curia = curiaOf(state);
+    const cardinals = curia.track.filter(x => x === realm).length;
+    curia.track = curia.track.map(x => (x === realm ? null : x));
+    if (curia.roma === realm) curia.roma = null;
+    if (state.excommunicated === realm) state.excommunicated = null;
+    if (curia.crusade && curia.crusade.by === realm) curia.crusade = null;
+    const seat = state.seats.find(x => x.realm === realm);
+    if (seat) {
+        seat.realm = null;
+        seat.retired = realm;
+    }
+    for (const key of Object.keys(state.hands || {})) {
+        if (Number(key) === Number(seat && seat.seat)) state.hands[key] = [];
+    }
+    // Its Wars end with it: the journal keeps what was fought, the table drops
+    // the War, which is what \"after resolving all of that PR's Wars\" leaves.
+    const endedWars = [];
+    state.wars = (state.wars || []).filter(w => {
+        if (w.attacker !== realm && w.defender !== realm) return true;
+        const other = w.attacker === realm ? w.defender : w.attacker;
+        endedWars.push(other);
+        const otherMat = matOf(state, other);
+        if (otherMat) otherMat.atWar = (otherMat.atWar || []).filter(x => x !== realm);
+        return false;
+    });
+    delete state.mats[seat ? seat.seat : realm];
+    state.eliminated = (state.eliminated || []).concat([{ realm, round: state.turn.age + '.' + state.turn.round }]);
+    return { realm, towns, vassals, unrest, alliances, cardinals, endedWars,
+        round: state.turn.age + '.' + state.turn.round };
+}
+
+/**
+ * §21: a Realm leaves the table. Allowed only at the end of a Round — the
+ * Cleanup Phase — and only after that Realm's Wars are resolved, which the
+ * printed rule asks of the table before it starts.
+ *   { realm: id }
+ */
+EURules.add('retire', {
+    hint: 'держава выходит из партии: города уходят без игрока, остальное — со стола (§21)',
+    fields: { realm: 'string?' },
+    roles: ['host'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'cleanup') {
+            return { ok: false, reason: 'выбывание — в конце раунда, в фазе «Уборка» (§21)' };
+        }
+        const target = cmd.realm ? matOf(state, cmd.realm)
+            : (ctx.seat >= 0 && state.mats[ctx.seat] ? state.mats[ctx.seat] : null);
+        if (!target) return { ok: false, reason: 'нет такой державы за столом: ' + (cmd.realm || '') };
+        const report = retireRealm(state, target);
+        return { ok: true, log: { kind: 'retire', data: report } };
+    },
+});
+
+/**
+ * §21: \"Whenever one of that PR's Events are revealed, simply remove it from the
+ * Event display.\" A Realm-Event of a Realm no longer at the table is discarded
+ * and the next card is drawn, so the row never shows a dead Realm's Event.
+ * Called by the Draw Phase; returns the cards dropped.
+ * @returns {string[]}
+ */
+EURules.dropRetiredEvents = null;
+
+/**
+ * §21: \"In those Rounds where none of that PR's Events show up, auto-resolve any
+ * symbols on the additional Unpicked Event.\" The extra card of the row — the one
+ * nobody takes — has its bottom edge resolved for the seats still at the table.
+ * @returns {any}
+ */
+EURules.resolveUnpicked = null;
 
 // ---------------------------------------------------------------------------
 //  V24 — The Papal Curia (rules/19 §19.1-19.3): the track of Cardinal slots, the
@@ -2401,10 +2554,90 @@ function allPassed(state) {
     return seated.every(s => state.mats[s] && state.mats[s].hasPassed);
 }
 
+EURules.dropRetiredEvents = function dropRetiredEvents(state) {
+    const row = state.eventDisplay || [];
+    const gone = new Set((state.retired || []).map(r => r.realm));
+    if (!gone.size) return [];
+    const dropped = [];
+    const kept = [];
+    for (const slot of row) {
+        const card = eventById(slot.id);
+        // Only a REVEALED Realm-Event can be seen to belong to a dead Realm: a
+        // face-down card is turned over by taking the one before it (§16.2).
+        if (slot.faceUp && card && card.realm && gone.has(card.realm)) {
+            dropped.push(slot.id);
+            continue;
+        }
+        kept.push(slot);
+    }
+    if (!dropped.length) return [];
+    const pile = state.eventDeck;
+    // \"simply remove it\": the next card of the pile takes the empty place, face
+    // up, so the row keeps the width the printed game gives it.
+    while (kept.length < row.length && pile && pile.draw.length) {
+        kept.push({ id: pile.draw.shift(), faceUp: true, ducats: 0 });
+    }
+    state.eventDisplay = kept;
+    return dropped;
+};
+
+EURules.resolveUnpicked = function resolveUnpicked(state, seat) {
+    const row = state.eventDisplay || [];
+    const extras = row.filter(s => s.extra);
+    const done = [];
+    for (const slot of extras) {
+        const card = eventById(slot.id);
+        if (!card) continue;
+        // The bottom edge of the card nobody picks (§16.5) is resolved against
+        // the Active Player of the Round, so its \"acting person\" is a real seat.
+        const run = EURules.secondary(state, card,
+            seat === undefined || seat === null ? state.turn.first : seat, {});
+        done.push(Object.assign({ id: slot.id, title: card.title || '' }, run));
+    }
+    return { cards: done, resolved: done.length > 0 };
+};
+
+/**
+ * §20.2: is this table the two-player game without bots?
+ * The variant is named on the state (`opts.twoPlayers`) and needs exactly two
+ * seated Realms; with anybody else the standard ladder is the one that applies.
+ */
+EURules.twoPlayerVariant = twoPlayerVariant;
+function twoPlayerVariant(state) {
+    const named = !!state.twoPlayers || !!(state.opts && state.opts.twoPlayers);
+    return named && state.seats.filter(s => s.realm).length === 2;
+}
+
 /** Ducats a pass pays, by the printed table and the order of passing. */
 function passReward(state, orderIndex) {
     const players = state.seats.filter(s => s.realm).length;
+    // §20.2 prints its own first place: three Ducats, not the ladder's five.
+    if (twoPlayerVariant(state) && orderIndex === 0) {
+        return EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS;
+    }
     return EUBudget.passDucats(players, orderIndex);
+}
+
+/**
+ * §20.2: "Each player must take 2 Event Actions each Action Phase before they may
+ * Pass" — one Action Card plus one Event, where the standard game takes one.
+ */
+function eventsNeeded(state) {
+    return twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.EVENT_ACTIONS
+        : EURulesData.TURN.EVENT_PER_ROUND;
+}
+
+/**
+ * §20.2: "the remaining player may take 2 Turns before they must Pass".
+ * The seat that stays after the first pass gets a second Turn before its Pass is
+ * due; the counter lives on the mat (`extraTurns`) so a save keeps it.
+ */
+function extraTurnsFor(state, seat) {
+    if (!twoPlayerVariant(state)) return 0;
+    const order = state.turn.order || [];
+    if (order.length !== 1 || order[0] === seat) return 0;
+    const mat = state.mats[seat];
+    return mat ? Math.max(0, mat.extraTurns || 0) : 0;
 }
 
 /**
@@ -2414,6 +2647,9 @@ function passReward(state, orderIndex) {
  */
 function paidPlaces(state) {
     const players = state.seats.filter(s => s.realm).length;
+    // §20.2 replaces the ladder with its own rule: the first pass pays, the second
+    // pays nothing, and the last Turns are closed by an Action, not by a price.
+    if (twoPlayerVariant(state)) return Number.MAX_SAFE_INTEGER;
     const ladder = EURulesData.PASS[players];
     return ladder ? ladder.length : 0;
 }
@@ -3907,6 +4143,7 @@ function beginActionPhase(state) {
     for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats))) {
         mat.hasPassed = false;
         mat.hasTakenTurn = false;
+        mat.extraTurns = 0;
     }
     state.turn.final = false;
     state.turn.seat = state.turn.first;
@@ -3929,6 +4166,10 @@ function advanceTurn(state, fromSeat) {
         return { kind: 'phase', data: { phase: 'peace' } };
     }
     const next = nextAfter(state, fromSeat);
+    // §20.2: a Turn that has just been taken is one of the two the remaining
+    // player owes before it must Pass. The credit is set by the first Pass.
+    const done = state.mats[fromSeat];
+    if (done && done.extraTurns > 0) done.extraTurns -= 1;
     state.turn.seat = next;
     state.pending = { kind: 'turn', seat: next };
     return { kind: 'turn', data: { seat: next } };
@@ -3942,6 +4183,10 @@ function advanceTurn(state, fromSeat) {
 function nextFirstPlayer(state) {
     const order = state.turn.order || [];
     if (!order.length) return state.turn.first;
+    // §20.2: "The First Player is allowed to retain the First Player token by
+    // Passing first" — in the two-player variant the token is never taken from
+    // the seat that passed first, which the standard rule does give away.
+    if (twoPlayerVariant(state)) return order[0];
     if (order[0] !== state.turn.first) return order[0];
     return order.length > 1 ? order[1] : order[0];
 }
@@ -3964,8 +4209,18 @@ EURules.add('pass', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat;
-        if (mat.eventsTaken < EURulesData.TURN.EVENT_PER_ROUND) {
-            return { ok: false, reason: 'сначала возьмите событие: без него пасовать нельзя' };
+        if (mat.eventsTaken < eventsNeeded(state)) {
+            const need = eventsNeeded(state);
+            return { ok: false, reason: need > 1
+                ? `сначала возьмите события: за ход их ${need}, без них пасовать нельзя`
+                : 'сначала возьмите событие: без него пасовать нельзя' };
+        }
+        // §20.2: the second player to Pass takes no Ducats, and in this variant it
+        // may only Pass once its two Turns are spent.
+        if (twoPlayerVariant(state) && (state.turn.order || []).length === 1
+            && extraTurnsFor(state, ctx.seat) > 0) {
+            return { ok: false, reason: 'после первого паса у вас ещё ' + extraTurnsFor(state, ctx.seat)
+                + ' ход(а) до паса (§20.2)' };
         }
         if (state.turn.final) {
             return { ok: false, reason: 'платные места кончились: последний ход закрывается действием' };
@@ -3973,6 +4228,14 @@ EURules.add('pass', {
         const order = state.turn.order || [];
         const reward = passReward(state, order.length);
         state.turn.order = order.concat([ctx.seat]);
+        // §20.2: "the remaining player may take 2 Turns before they must Pass" —
+        // the credit is put on its mat here, where the first Pass happens.
+        if (twoPlayerVariant(state) && state.turn.order.length === 1) {
+            for (const other of state.seats.filter(x => x.realm).map(x => x.seat)) {
+                if (other === ctx.seat || !state.mats[other]) continue;
+                state.mats[other].extraTurns = EURulesData.TWO_PLAYERS.SECOND_TURNS;
+            }
+        }
         mat.hasPassed = true;
         mat.ducats = round1(mat.ducats + reward);
         // The token itself moves at the end of the Round; the order of passing is
@@ -4019,13 +4282,20 @@ function eventById(id) {
  */
 EURules.eventDeck = function eventDeck(state, age) {
     const seated = new Set(state.seats.filter(s => s.realm).map(s => s.realm));
+    // §20.2: without bots the decks are organized as for 4 players — the two
+    // Realms keep their own Events, B-Events stand in for the third and fourth,
+    // and no Realm-Event of an absent Realm is ever dealt. The `seated` set above
+    // is what does the last part, in both variants.
     return EUState.shuffle(state, eventCards()
         .filter(c => c.age === age)
         .filter(c => {
             // §16.1: "an A in the ID indicates an A-Event" — the letter of the ID
             // is the fact, not the field the parser wrote next to it.
             const letter = /A/.test(c.id) ? 'A' : (/B/.test(c.id) ? 'B' : 'REALM');
-            if (letter === 'REALM') return c.realm && seated.has(c.realm);
+            // A Realm-Event of a Realm not at this table is never dealt: in the
+            // 2-player variant the B-Events of the pile take its place, which the
+            // `letter` above already includes (§20.2).
+            if (letter === 'REALM') return !!(c.realm && seated.has(c.realm));
             return EURulesData.EVENT.DECK[letter] === true;
         })
         .map(c => c.id));
@@ -4038,7 +4308,9 @@ EURules.eventDeck = function eventDeck(state, age) {
  */
 EURules.dealEvents = function dealEvents(state) {
     const seated = state.seats.filter(s => s.realm).length;
-    const size = seated + EURulesData.EVENT.DISPLAY_EXTRA;
+    // §20.2: "reveal Events as in a 4-player game" — five cards, not three.
+    const size = (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
+        + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
     const pile = state.eventDeck && state.eventDeck.age === age
         ? state.eventDeck
@@ -4051,10 +4323,16 @@ EURules.dealEvents = function dealEvents(state) {
             // §16.2: "The first 3 Events (from the left) are placed face-up".
             faceUp: i < EURulesData.EVENT.FACE_UP,
             ducats: 0,
+            // The card at the far right is the additional Unpicked Event: nobody
+            // takes it, so its bottom edge is auto-resolved (§16.2, §21).
+            extra: i === size - 1,
         });
     }
     state.eventDisplay = row;
-    return row;
+    // §21: a Realm no longer at the table has no Events in the display — the next
+    // card of the pile takes the place of each one removed.
+    EURules.dropRetiredEvents(state);
+    return state.eventDisplay;
 };
 
 /**
@@ -4433,6 +4711,15 @@ function applyTokenStep(state, mat, step) {
         // and a War with it does not erase it.
         const npr = typeof EUNpr !== 'undefined' ? EUNpr.realmById(String(step.realm || '')) : null;
         if (npr) {
+            // §21: the Realm that left the game "cannot be Allied or Vassalized".
+            // Its Towns still stand on the map under its flag, but no new Alliance
+            // token goes to it; an existing one was already terminated.
+            const retired = (state.retired || []).some(r => r.realm === npr.id);
+            if (retired && step.field === 'alliance' && step.amount > 0) {
+                return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
+                    printed: step.printed, clamped: false,
+                    refused: 'выбывшая держава «' + npr.id + '» не может быть союзником (§21)' };
+            }
             const list = step.field === 'alliance' ? 'alliances' : 'marriages';
             const mine = mat[list] = mat[list] || [];
             const before = mine.includes(npr.id);

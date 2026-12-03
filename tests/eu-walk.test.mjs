@@ -577,6 +577,13 @@ test('обход: четыре раунда всеми командами, ка�
     state.mats[0].prestige = Math.max(state.mats[0].prestige, 4);
     act(0, { t: 'stateReligion', religion: 'protestant' }, { must: false });
 
+    // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
+    // its Wars are resolved. The walk gives the third seat's Realm the leave; its
+    // Towns stay on the map as an NPR, which is the shape of the rule itself.
+    put('cleanup');
+    act(0, { t: 'retire', realm: state.mats[2].id }, { must: false });
+    assert.ok(Array.isArray(state.retired));
+
     // Table commands, outside the clock; undo is last, because the server, not
     // the rule, is what turns it back.
     act(2, { t: 'say', text: 'обход закончен' });
