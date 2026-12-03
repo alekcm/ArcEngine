@@ -359,7 +359,7 @@ test('обход: четыре раунда всеми командами, ка�
             }
         }
         if (round === 1) {
-            assert.ok(state.wars.length === 0, 'война закончилась миром');
+            assert.ok(state.wars.filter(w => !w.npr).length === 0, 'война закончилась миром');
             assert.ok((state.battles || []).length > 0, 'бой состоялся');
         }
 
@@ -405,6 +405,85 @@ test('обход: четыре раунда всеми командами, ка�
         assert.equal(state.rounds.length, round, 'уборка пишет отчёт каждый раунд');
     }
 
+    // V18 (§13.4-13.5): a War on a Realm without a seat, its defence, and an
+    // Invasion of step B. Which NPR can be fought and which one can invade is the
+    // rule's own answer, so the walk asks and reads the refusal: a Battle needs a
+    // Land Army in the Area, and an Invasion needs a neighbour it may enter.
+    const Npr = P.env.get('EUNpr');
+    const seated = new Set(Object.values(state.mats).map(m => m.id));
+    const homelands = [...new Set((state.mats[0].towns || []).map(t => t.area || t.name))];
+    const near = (area) => [area].concat(state.adjacency[area] || []);
+    /** Settle every open Battle: a march out of a fighting Area is refused. */
+    const clearBattles = () => {
+        for (let guard = 0; guard < 8; guard++) {
+            const open = (state.battles || []).find(b => b.open);
+            if (!open) return;
+            act(0, { t: 'fight', where: open.where }, { must: false });
+            const still = (state.battles || []).find(b => b.open && b.where === open.where);
+            if (still) act(0, { t: 'retreat', where: still.where }, { must: false });
+        }
+    };
+    /** The settled state a step is read in: a Turn of a seat, or the peace phase. */
+    const put = (what, who = 0) => {
+        state.turn.phase = what;
+        if (what === 'peace') return;
+        state.turn.seat = who;
+        state.mats[who].hasPassed = false;
+        state.mats[who].monarch.mil = Math.max(state.mats[who].monarch.mil, 9);
+        state.mats[who].monarch.adm = Math.max(state.mats[who].monarch.adm, 9);
+    };
+    const land = (where) => (state.mats[0].armies || []).find(a => a.where === where
+        && (a.units || []).some(u => Data.ARMY.LAND.includes(u.type) && u.count > 0));
+    const was = { phase: state.turn.phase, seat: state.turn.seat };
+    const mark = refused.length;
+    clearBattles();
+    // Every Realm without a seat whose land touches mine: the walk declares War on
+    // them one by one, because only a Realm at War can defend or invade.
+    const nprs = Npr.realms()
+        .filter(r => !seated.has(r.id))
+        .map(r => ({ id: r.id, areas: Npr.areaNames(state, r.id) }))
+        .filter(x => x.areas.length && x.areas.some(a => near(a).some(y => homelands.includes(y))));
+    let fought = false;
+    for (const npr of nprs) {
+        put('action');
+        if (!act(0, { t: 'warOnNpr', realm: npr.id, casus: true }, { must: false })) continue;
+        // An NPR invades an Area only where no Army of a Realm at peace with it
+        // stands (§13.5 step 1), so the whole table declares: one War, three seats.
+        for (const seat of seats.slice(1)) {
+            put('action', seat);
+            act(seat, { t: 'warOnNpr', realm: npr.id, casus: true }, { must: false });
+        }
+        // The Battle: a Land Army has to stand where the NPR defends its land. The
+        // walk buys it in an Area of its own Towns and marches it if it must.
+        for (const area of npr.areas) {
+            if (fought) break;
+            if (!land(area)) {
+                put('action');
+                state.mats[0].ducats = Math.max(state.mats[0].ducats, 30);
+                const spot = near(area).find(x => homelands.includes(x));
+                if (!spot) continue;
+                act(0, { t: 'recruit', lines: [{ where: spot, type: 'infantry', count: 2 }] }, { must: false });
+                if (spot !== area) {
+                    put('action');
+                    act(0, { t: 'move', from: spot, to: area }, { must: false });
+                }
+            }
+            put('action');
+            if (act(0, { t: 'defendNpr', where: area, npr: npr.id }, { must: false })) fought = true;
+            clearBattles();
+        }
+        // The Invasion, Phase 3 step B: the rule names the Area or says why not.
+        put('peace');
+        act(0, { t: 'nprInvade', npr: npr.id }, { must: false });
+        state.turn.phase = 'action';
+        clearBattles();
+    }
+    // Round 1 opens in the card phase: the walk gives the clock back as it found
+    // it, so the Rounds that follow run their own script.
+    state.turn.phase = was.phase;
+    state.turn.seat = was.seat;
+    state.mats[0].hasPassed = false;
+
     // V17 (§18.1, §19.1): the Empire and the Curia. The Emperor raises his own
     // Authority by an Action (the walk gives him a Turn to do it); the rest are
     // Matters of the table, so the host moves them outside the clock.
@@ -429,7 +508,7 @@ test('обход: четыре раунда всеми командами, ка�
 
     // --- what the walk was for: every command was really reached -------------
     const missed = Object.keys(R.INTENTS).filter(name => !used.has(name) && name !== 'undo');
-    assert.equal(missed.length, 0, 'обход не выполнил: ' + missed.join(', '));
+    assert.equal(missed.length, 0, 'обход не выполнил: ' + missed.join(', ') + ' | ' + refused.slice(mark).join(' | '));
     for (const [tab] of P.App.TABS) {
         if (tab === 'icons') continue;
         assert.ok(used.has(tab), `вкладка «${tab}» ни разу не собрана`);

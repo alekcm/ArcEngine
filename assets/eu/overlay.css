@@ -1109,3 +1109,13 @@
 .eu-rebel-card li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
 .eu-rebel-card li b { font-weight: 600; }
 .eu-rebel-card li span { color: var(--eu-dim); }
+
+/* V18 (§13.4): Non-Player Realms at War — their Strength and the defence they
+   put up in the Areas of my Armies. */
+.eu-npr { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.eu-npr h3 { margin: 0; font: 600 13px/1.2 var(--eu-serif); }
+.eu-npr-row { background: var(--eu-panel); border: 1px solid var(--eu-line); border-radius: 6px; padding: 8px 10px; }
+.eu-npr-row header { display: flex; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-npr-row ul, .eu-npr-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eu-npr-row li, .eu-npr-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-npr-row li span, .eu-npr-list li span { color: var(--eu-dim); }

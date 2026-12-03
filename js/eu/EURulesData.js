@@ -243,6 +243,28 @@ const EURulesData = {
     },
 
     /**
+     * Non-Player Realms — rules/13-non-player-realms.md §13.4-13.5. An NPR defends
+     * an Area with Infantry equal to its MC there, halves that when it is a PR's
+     * Active Ally, and in Phase 3 may invade (§13.5).
+     */
+    NPR: {
+        // §13.4 "If an NPR is the Active Ally of a PR, they defend with only half
+        // their MC."
+        ALLY_HALF: 0.5,
+        // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
+        // with the NPR".
+        INVASION_UNREST: 2,
+        // §13.5 step 3: "Place NPR Units there equal to ½ of the current NPR
+        // Strength, ignoring Provinces in Areas with Units Hostile to the NPR."
+        INVASION_HALF: 0.5,
+        // §13.4 "Beyond the first Round of Battle": an NPR Retreats while it has
+        // fewer Units than its Enemy, unless it defends its Capital Area.
+        RETREAT_WHEN_FEWER: true,
+        // §13.4 "NPR behavior in Battle": a force of 3+ Units may have a Leader.
+        LEADER_MIN_UNITS: 3,
+    },
+
+    /**
      * The Holy Roman Empire — rules/18-holy-roman-empire.md §18.1, and the
      * Elector Areas of §18.3. Imperial Authority is 0..+6, the 1444 Emperor starts
      * at +3, and the printed bonus table is read from these numbers.
@@ -470,6 +492,7 @@ const EURulesData = {
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
         REBELS: 'rules/14-rebels.md §14.1-14.4, rules/04-phases-03-05-and-scoring.md §4.3 G-I, C',
         HRE: 'rules/18-holy-roman-empire.md §18.1, §18.3',
+        NPR: 'rules/13-non-player-realms.md §13.4-13.5, rules/09a-war-capacities-units.md (MC)',
         UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
         STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',

@@ -25,7 +25,8 @@ const EUView = {
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
-            'imperialAuthority', 'raiseAuthority', 'cardinal'],
+            'imperialAuthority', 'raiseAuthority', 'cardinal',
+            'warOnNpr', 'defendNpr', 'nprInvade'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -34,7 +35,8 @@ const EUView = {
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
-            'imperialAuthority', 'raiseAuthority', 'cardinal'],
+            'imperialAuthority', 'raiseAuthority', 'cardinal',
+            'warOnNpr', 'defendNpr', 'nprInvade'],
         spectator: [],
     },
 
@@ -149,6 +151,48 @@ const EUView = {
                                 .filter(u => EURulesData.ARMY.LAND.includes(u.type))
                                 .reduce((n, u) => n + (u.count || 0), 0)) }))),
                     strengthOf: EURulesData.SIEGE.STRENGTH,
+                };
+            })(),
+            // Non-Player Realms at War (V18, §13.4): who has no seat at the table
+            // but owns land next to mine, and how many Units would meet my Army
+            // there. Every number comes from EUNpr and EURulesData.NPR.
+            npr: (() => {
+                const mat = state.mats[seat] || {};
+                const enemies = EUNpr.enemiesOf(state, mat.id);
+                const mine = (mat.armies || []).map(a => a.where);
+                const rows = enemies.map(id => ({
+                    id,
+                    name: (EUNpr.realmById(id) || {}).name || id,
+                    strength: EUNpr.strength(state, id),
+                    areas: EUNpr.areaNames(state, id),
+                    provinces: EUNpr.provinces(state, id).length,
+                    defence: mine.map(where => ({ where, ...(() => {
+                        const realm = EUNpr.realmById(id) || {};
+                        const ally = (mat.alliances || []).includes(id);
+                        const d = EUNpr.defenders(state, id, where, {
+                            ally, occupied: name => EUSiege.provinces(state)
+                                .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
+                        });
+                        return { units: d.units, mc: d.mc, ally: d.ally,
+                            capitalArea: String(realm.capitalArea || '').toUpperCase() === String(where).toUpperCase() };
+                    })() })),
+                }));
+                // The NPRs a PR may still declare War on: every other Realm without
+                // a seat that has Provinces on the map.
+                const seats = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+                const others = EUNpr.realms()
+                    .filter(r => !seats.has(r.id))
+                    .filter(r => EUNpr.areaNames(state, r.id).length)
+                    .map(r => ({ id: r.id, name: r.name.replace('*', ''), tax: Number(r.tax1444) || 0 }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                return {
+                    enemies: rows,
+                    others: others.slice(0, 40),
+                    othersTotal: others.length,
+                    allyHalf: EURulesData.NPR.ALLY_HALF,
+                    invasionUnrest: EURulesData.NPR.INVASION_UNREST,
+                    canInvade: state.turn.phase === 'peace',
+                    said: 'провинции NPR читаются по печатной столичной области: карта даёт области, карточки — державы',
                 };
             })(),
             // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's

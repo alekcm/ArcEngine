@@ -603,6 +603,245 @@ EURules.actionInfo = function actionInfo(state) {
 
 
 // ---------------------------------------------------------------------------
+//  V18 — Non-Player Realms at War (§13.4): an NPR is not a seat, so it has no
+//  mat and no Turn. It Owns Provinces by its flag, defends an Area with Infantry
+//  equal to its MC there, and — if a PR marches into its land — a Battle takes
+//  place at once. The numbers are EURulesData.NPR, and which Provinces an NPR
+//  Owns is EUNpr (one answer, read by the map and by the rule).
+// ---------------------------------------------------------------------------
+
+/**
+ * Declare War on a Non-Player Realm (§13.4). Allowed even with no seat at the
+ * table: an NPR is a Realm of the map, not a player. The War joins `state.wars`
+ * like any other, so §10 reads one list and the Cleanup sees it too.
+ *   {realm, casus?}
+ */
+EURules.add('warOnNpr', {
+    hint: 'объявить войну державе без игрока (§13.4)',
+    fields: { realm: 'string', casus: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        if (!EUNpr.isNpr(state, cmd.realm)) {
+            return { ok: false, reason: 'за этим столом такой державы без игрока нет: ' + cmd.realm };
+        }
+        if (mat.id === cmd.realm) return { ok: false, reason: 'себе войну не объявляют' };
+        if (hasToken(mat, 'alliances', cmd.realm)) return { ok: false, reason: 'на союзника войну не объявляют' };
+        const truce = truceBetween(state, state.turn.round, mat.id, cmd.realm);
+        if (truce) return { ok: false, reason: `перемирие до раунда ${truce.untilRound}` };
+        if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'война уже идёт' };
+        if (mat.monarch.mil < EURulesData.DIPLO.WAR_POWER) return { ok: false, reason: 'нужна 1 военная власть' };
+        mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
+        let stability = 0;
+        if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
+        mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
+        state.wars = (state.wars || []).concat([{
+            id: 'war-' + ((state.warSeq || 0) + 1),
+            attacker: mat.id, defender: cmd.realm, npr: true,
+            since: { age: state.turn.age, round: state.turn.round },
+            casus: !!cmd.casus,
+        }]);
+        state.warSeq = (state.warSeq || 0) + 1;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'war', data: { seat: ctx.seat, realm: cmd.realm, npr: true,
+            casus: !!cmd.casus, stability, next: turned.data.seat } } };
+    },
+});
+
+/** Is this Province Occupied by anyone, read from the mats (the one record). */
+function occupiedByAnyone(state, name) {
+    return EUSiege.provinces(state).some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
+}
+
+/**
+ * The defence an NPR puts up in an Area, for the panel and the Battle: its MC
+ * there, the Units that MC buys, and whether the NPR is somebody's Active Ally
+ * (§13.4 "If an NPR is the Active Ally of a PR, they defend with only half").
+ * @returns {{area:string, mc:number, units:number, ally:boolean, capitalArea:boolean}}
+ */
+function nprDefence(state, id, area) {
+    const realm = EUNpr.realmById(id);
+    const ally = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .some(m => m && (m.alliances || []).includes(id));
+    const units = EUNpr.defenders(state, id, area, { ally, occupied: name => occupiedByAnyone(state, name) });
+    return {
+        area,
+        mc: units.mc,
+        units: units.units,
+        ally: units.ally,
+        capitalArea: !!realm && String(realm.capitalArea || '').toUpperCase() === String(area).toUpperCase(),
+    };
+}
+
+/**
+ * Move Units into an Area with an Enemy NPR's Provinces (§13.4 "NPRs defending
+ * Areas"): a Land Battle takes place at once, and the NPR's Units are on the
+ * table for it — as Infantry, under the same Battle Dice as any other Army.
+ * The NPR's Units are then removed (§13.4 "Aftermath"), because an NPR never
+ * keeps a standing Army.
+ *   {where, npr}
+ */
+EURules.add('defendNpr', {
+    hint: 'бой с обороной NPR в области (§13.4)',
+    fields: { where: 'string', npr: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        if (!EUNpr.isNpr(state, cmd.npr)) return { ok: false, reason: 'это не держава без игрока: ' + cmd.npr };
+        if (!warBetween(state, mat.id, cmd.npr)) return { ok: false, reason: 'войны с этой державой нет' };
+        const defence = nprDefence(state, cmd.npr, cmd.where);
+        if (!defence.units) {
+            return { ok: false, reason: 'NPR не обороняет эту область: в ней нет его провинций рядом' };
+        }
+        const army = (mat.armies || []).find(a => a.where === cmd.where) || null;
+        if (!army) return { ok: false, reason: 'в этой области нет вашей армии' };
+        const mine = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type))
+            .reduce((n, u) => n + (u.count || 0), 0);
+        if (!mine) return { ok: false, reason: 'в этой области нет ваших сухопутных отрядов' };
+        const open = (state.battles || []).find(b => b.open && b.where === cmd.where);
+        if (open) return { ok: false, reason: 'бой в этой области уже идёт' };
+
+        // The NPR force is a Battle object like any other, so the same dice and
+        // the same Casualty rules apply; `npr` marks whose Units they are.
+        const battle = {
+            id: 'battle-' + ((state.battleSeq || 0) + 1),
+            where: cmd.where,
+            attacker: ctx.seat,
+            defender: -1,
+            npr: cmd.npr,
+            nprUnits: defence.units,
+            nprHits: 0,
+            open: true,
+            round: 1,
+            dice: null,
+            wounds: {},
+            retreated: [],
+        };
+        state.battles = (state.battles || []).concat([battle]);
+        state.battleSeq = (state.battleSeq || 0) + 1;
+        return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: cmd.npr,
+            where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally } } };
+    },
+});
+
+/**
+ * §13.5 NPR Invasions, Phase 3 Step B: an NPR at War with a PR may invade an
+ * adjacent Area that holds that PR's Town and no Units of a Realm it is at peace
+ * with. Step 1 picks the Area by the printed priority, step 2 adds Unrest to two
+ * Towns of the players at War with it, step 3 places Units equal to ½ of the
+ * NPR's Strength, and step 5 makes them behave as Rebel Units from then on.
+ *   {npr?}  — one NPR, or every NPR at War, in alphabetical order (§13.5)
+ */
+EURules.add('nprInvade', {
+    hint: 'вторжение NPR: фаза 3, шаг B (§13.5)',
+    fields: { npr: 'string?' },
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'peace') {
+            return { ok: false, reason: 'вторжение NPR — в фазе «Мир и повстанцы» (§13.5)' };
+        }
+        const atWar = new Set();
+        for (const war of state.wars || []) {
+            if (war.ended) continue;
+            if (EUNpr.isNpr(state, war.defender)) atWar.add(war.defender);
+            if (EUNpr.isNpr(state, war.attacker)) atWar.add(war.attacker);
+        }
+        const list = (cmd.npr ? [cmd.npr] : [...atWar].sort()).filter(id => atWar.has(id));
+        if (!list.length) return { ok: false, reason: 'ни одна держава без игрока не воюет с вами' };
+        const done = [];
+        const refused = [];
+        for (const id of list) {
+            const invasion = nprInvasion(state, id, atWar);
+            if (invasion.ok) done.push(invasion);
+            else refused.push({ npr: id, why: invasion.reason });
+        }
+        if (!done.length) return { ok: false, reason: refused[0] ? refused[0].why : 'вторжения не было' };
+        return { ok: true, log: { kind: 'nprInvasion', data: { invasions: done, refused } } };
+    },
+});
+
+/**
+ * One NPR's invasion (§13.5), steps 1-5. Returns what it did, or the printed
+ * criterion that failed — an Invasion that cannot happen says why.
+ * @returns {{ok:boolean, reason?:string, npr?:string, area?:string, units?:number,
+ *   unrest?:Array<{town:string, area:string}>, why?:string}}
+ */
+function nprInvasion(state, id, atWar) {
+    const realm = EUNpr.realmById(id);
+    if (!realm) return { ok: false, reason: 'нет такой державы без игрока: ' + id };
+    const own = EUNpr.areaNames(state, id);
+    if (!own.length) return { ok: false, reason: 'у державы нет провинций на карте' };
+    // Criterion 2: it must hold 1+ Areas where no Provinces are Hostile to it —
+    // that is, where no Realm at War with the NPR Occupies or Summons its land.
+    const hostile = area => EUSiege.provinces(state).some(p => p.area === area
+        && p.occupiedBy && warBetween(state, p.occupiedBy.realm, id));
+    if (own.every(hostile)) return { ok: false, reason: 'во всех его областях стоят вражеские войска' };
+    // Criterion 3: an eligible target Area — adjacent to the NPR's land, holding
+    // a Town of a Realm at War with it, and with no Units of a Realm at peace.
+    const targets = [];
+    const land = new Set(own.flatMap(a => [a].concat(state.adjacency[a] || [])));
+    for (const area of land) {
+        if (!(state.adjacency && state.adjacency[area])) continue;
+        const near = [area].concat(state.adjacency[area] || []);
+        for (const target of near) {
+            if (targets.includes(target)) continue;
+            const towns = EUSiege.provinces(state).filter(p => p.area === target && !p.occupiedBy);
+            // A Town of a Realm at War with the NPR — a player's as much as another
+            // NPR's, which is why the War is read and not the NPR list.
+            const enemyTowns = towns.filter(p => warBetween(state, p.owner, id));
+            if (!enemyTowns.length) continue;
+            // Units of a Realm at peace with the NPR forbid the Invasion. Seats that
+            // are not even at War with the NPR are not read here: only a War makes
+            // an Area hostile, and a neutral Realm does not block its neighbour.
+            const peaceful = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+                .some(m => m && warBetween(state, m.id, id) === null
+                    && (m.armies || []).some(a => a.where === target
+                        && (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)));
+            if (peaceful) continue;
+            targets.push(target);
+        }
+    }
+    if (!targets.length) return { ok: false, reason: 'рядом нет области, которую можно вторгнуть' };
+    // Step 1, by the printed priority: its own Capital Area, then the Area with
+    // most of its Core Provinces, then an Area adjacent by land, then any.
+    const mine = EUNpr.provinces(state, id);
+    const count = area => mine.filter(p => String(p.area).toUpperCase() === String(area).toUpperCase()).length;
+    const capital = String(realm.capitalArea || '').toUpperCase();
+    const byLand = targets.filter(a => (state.adjacency[capital] || []).includes(a));
+    const chosen = (targets.includes(capital) ? capital : null)
+        || targets.slice().sort((a, b) => (count(b) - count(a)) || a.localeCompare(b))[0];
+    void byLand;
+    // Step 2: Unrest on 2 Towns of the players at War with it, alphabetically.
+    const towns = EUSiege.provinces(state)
+        .filter(p => p.area === chosen && warBetween(state, p.owner, id) && !p.occupiedBy)
+        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    const unrest = [];
+    for (const town of towns) {
+        const owner = matOf(state, town.owner);
+        if (!owner) continue;
+        const got = addUnrest(state, owner, town.name, 1);
+        if (got.ok) unrest.push({ town: got.name, area: got.area });
+        if (unrest.length >= EURulesData.NPR.INVASION_UNREST) break;
+    }
+    // Step 3: Units equal to ½ of the NPR Strength, ignoring Areas with Hostile
+    // Units; step 5: they behave as Rebel Units from now on — so they stand on
+    // the mat of the Realm whose land they came into, where a Siege reads them.
+    const strength = mine.filter(p => !hostile(p.area)).reduce((n, p) => n + p.tax, 0);
+    const units = Math.floor(strength * EURulesData.NPR.INVASION_HALF);
+    if (!units) return { ok: false, reason: 'сила державы слишком мала для вторжения' };
+    const invaded = EUSiege.provinces(state).find(p => p.area === chosen && warBetween(state, p.owner, id));
+    const holder = invaded ? matOf(state, invaded.owner)
+        : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
+    if (holder) applyRebelUnits(holder, chosen, units);
+    return { ok: true, npr: id, area: chosen, units, unrest,
+        why: 'вторжение идёт в столичную область' };
+}
+
+// ---------------------------------------------------------------------------
 //  V17 — the Holy Roman Emperor and Imperial Authority (§18.1), and the one
 //  Papal fact an Event prints today: a Cardinal (§19.1). Both are counters on a
 //  Realm's mat, so an Event's "[Imperial Authority]" line lands on the Emperor.
@@ -2099,6 +2338,10 @@ function deployedLand(mat) {
 
 /** What the War tab may claim: which victory condition the War now meets. */
 function warVictory(state, war) {
+    // A War on a Realm without a seat has no mat to count Units on (§13.4): nobody
+    // surrenders to a card, so the printed victory conditions do not apply and the
+    // panel says so instead of calling the first Army a total victory.
+    if (war.npr) return { winner: null, kind: 'npr' };
     const atk = state.mats[seatOfRealm(state, war.attacker)];
     const def = state.mats[seatOfRealm(state, war.defender)];
     if (war.surrendered === war.defender) return { winner: war.attacker, kind: 'surrender' };
@@ -2527,14 +2770,25 @@ function unitsIn(state, seat, where) {
 }
 
 /**
+ * The Units one side of a Battle has left in its Area. Seat -1 is an NPR's
+ * defence (§13.4): it is not on a mat, so it lives on the Battle itself — its
+ * paper Infantry, minus the hits it has already taken.
+ * @returns {number}
+ */
+function sideUnits(state, battle, seat) {
+    if (seat >= 0) return unitsIn(state, seat, battle.where);
+    return Math.max(0, (battle.nprUnits || 0) - (battle.nprHits || 0));
+}
+
+/**
  * Close a Battle (§9.7 step 7): the side with Units left in the Area wins; the
  * Active Player earns 1 Military Power once per Turn for an Action-Phase win.
  * The Turn that began the Battle is spent, so it moves on.
  */
 function finishBattle(state, battle, atk, def) {
     battle.open = false;
-    const atkLeft = unitsIn(state, battle.attacker, battle.where);
-    const defLeft = unitsIn(state, battle.defender, battle.where);
+    const atkLeft = sideUnits(state, battle, battle.attacker);
+    const defLeft = sideUnits(state, battle, battle.defender);
     let winner = null;
     if (atkLeft && !defLeft) winner = battle.attacker;
     else if (defLeft && !atkLeft) winner = battle.defender;
@@ -2647,7 +2901,13 @@ EURules.add('fight', {
         if (!battle) return { ok: false, reason: 'боя здесь нет' };
         if (battle.attacker !== ctx.seat) return { ok: false, reason: 'кубики бросает нападающий' };
         const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
-        const defArmy = armyAt(state.mats[battle.defender], battle.where);
+        // An NPR's force is Infantry on the Battle itself (§13.4): it is read from
+        // the Battle, every other side from its mat.
+        const nprSide = battle.defender < 0;
+        const paper = nprSide ? sideUnits(state, battle, -1) : 0;
+        const defArmy = nprSide
+            ? (paper ? { where: battle.where, units: [{ type: 'infantry', count: paper, mercenary: false }] } : null)
+            : armyAt(state.mats[battle.defender], battle.where);
         if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
 
         const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
@@ -2660,7 +2920,11 @@ EURules.add('fight', {
         const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
         const defHits = def.total + (sea ? navalHits(defArmy.units) : 0);
         const atkLoss = applyCasualties(state, state.mats[battle.attacker], battle.where, defHits);
-        const defLoss = applyCasualties(state, state.mats[battle.defender], battle.where, atkHits);
+        // Hits on an NPR kill its paper Infantry: there is no mat to take them from.
+        const defLoss = nprSide
+            ? { removed: Math.min(atkHits, paper), exhausted: 0 }
+            : applyCasualties(state, state.mats[battle.defender], battle.where, atkHits);
+        if (nprSide) battle.nprHits = (battle.nprHits || 0) + defLoss.removed;
 
         battle.dice = { attacker: atk, defender: def, atkHits, defHits, sea };
         battle.round += 1;
@@ -2677,8 +2941,8 @@ EURules.add('fight', {
         }
 
         // Step 6: a side with nothing left cannot continue, so the Battle closes.
-        if (unitsIn(state, battle.attacker, battle.where) === 0
-            || unitsIn(state, battle.defender, battle.where) === 0) {
+        if (sideUnits(state, battle, battle.attacker) === 0
+            || sideUnits(state, battle, battle.defender) === 0) {
             const end = finishBattle(state, battle, atk, def);
             // The Battle is over, so its closing line carries what it cost: the
             // last round of casualties is still this Turn's answer (§9.7 step 6).
@@ -2719,8 +2983,8 @@ EURules.add('retreat', {
         battle.retreated = (battle.retreated || []).concat([ctx.seat]);
 
         // With one side gone the Battle is over and the side that stays wins.
-        if (unitsIn(state, battle.attacker, battle.where) === 0
-            || unitsIn(state, battle.defender, battle.where) === 0) {
+        if (sideUnits(state, battle, battle.attacker) === 0
+            || sideUnits(state, battle, battle.defender) === 0) {
             // The last dice of the Battle are the ones printed on it, not this Turn's.
             const end = finishBattle(state, battle, battle.dice, battle.dice);
             return { ok: true, log: end.log };

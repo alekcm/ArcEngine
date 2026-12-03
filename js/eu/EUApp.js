@@ -536,7 +536,31 @@ const EUApp = {
                             <span>${this.seatName(v, b.attacker)} против ${this.seatName(v, b.defender)}${open ? ' · раунд ' + b.round : ''}</span></header>
                         ${roll}${acts}</article>`;
                 }).join('') : '<p class="eu-lede">Сражений нет.</p>'}
+            </section>
+            <section class="eu-npr">
+                <h3>Державы без игрока (§13.4)</h3>
+                <p class="eu-hint">${esc(v.npr.said)}</p>
+                ${v.npr.enemies.length ? v.npr.enemies.map(e => `<article class="eu-npr-row">
+                    <header><b>${esc(e.name)}</b><span>сила ${e.strength} · областей ${e.areas.length} · провинций ${e.provinces}</span></header>
+                    <ul>${e.defence.map(d => `<li>${esc(d.where)}: оборона ${d.units} (MC ${d.mc}${d.ally ? ', союзник — вдвое меньше' : ''})${d.capitalArea ? ' · столичная область' : ''}
+                        <button type="button" class="eu-mini" data-npr-defend="${esc(e.id)}" data-where="${esc(d.where)}">Бой с обороной</button></li>`).join('')}</ul>
+                </article>`).join('') : '<p class="eu-lede">Войн с державами без игрока нет.</p>'}
+                <details class="eu-npr-list">
+                    <summary>Объявить войну державе без игрока (${v.npr.othersTotal})</summary>
+                    <ul>${v.npr.others.map(o => `<li><b>${esc(o.name)}</b><span>налог ${o.tax}</span>
+                        <button type="button" class="eu-mini" data-npr-war="${esc(o.id)}">Война</button></li>`).join('')}</ul>
+                </details>
+                ${v.npr.canInvade ? '<button type="button" class="eu-btn" data-npr-invade>Вторжение NPR (шаг B)</button>'
+                    : '<p class="eu-hint">Вторжение NPR — в фазе «Мир и повстанцы».</p>'}
             </section>`;
+        for (const btn of this.all(wrap, '[data-npr-war]')) {
+            btn.addEventListener('click', () => this.cmd('warOnNpr', { realm: btn.dataset.nprWar }));
+        }
+        for (const btn of this.all(wrap, '[data-npr-defend]')) {
+            btn.addEventListener('click', () => this.cmd('defendNpr', { where: btn.dataset.where, npr: btn.dataset.nprDefend }));
+        }
+        const invade = this.all(wrap, '[data-npr-invade]')[0];
+        if (invade) invade.addEventListener('click', () => this.cmd('nprInvade', {}));
         // A march is one command: 1 Military Power and the Turn.
         for (const btn of this.all(wrap, '[data-to]')) {
             btn.addEventListener('click', () => this.cmd('move', { from: btn.dataset.from, to: btn.dataset.to }));
@@ -572,7 +596,8 @@ const EUApp = {
             const seatOf = found ? Number(Object.keys(v.mats).find(k => v.mats[k] === found)) : null;
             return found ? this.seatName(v, seatOf) + ' (' + found.name + ')' : realm;
         };
-        const victoryLabel = { total: 'полная победа', partial: 'частичная победа', surrender: 'сдача', inconclusive: 'без перевеса' };
+        const victoryLabel = { total: 'полная победа', partial: 'частичная победа', surrender: 'сдача',
+            inconclusive: 'без перевеса', npr: 'держава без игрока: победа по областям (§13.4)' };
         const wrap = document.createElement('div');
         wrap.className = 'eu-diplo';
         const influence = (mat.influence || []);

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUSiege.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
