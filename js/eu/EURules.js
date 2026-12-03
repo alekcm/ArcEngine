@@ -656,6 +656,16 @@ function occupiedByAnyone(state, name) {
     return EUSiege.provinces(state).some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy);
 }
 
+/** Take one of my Occupation tokens off an NPR's Province (§9.8 undo). */
+function giveBackNpr(state, mat, name) {
+    if (!mat || !Array.isArray(mat.occupied)) return false;
+    const key = String(name).toLowerCase();
+    const token = mat.occupied.find(o => o && o.owner === 'npr' && String(o.name).toLowerCase() === key);
+    if (!token) return false;
+    mat.occupied = mat.occupied.filter(o => o !== token);
+    return true;
+}
+
 /**
  * The defence an NPR puts up in an Area, for the panel and the Battle: its MC
  * there, the Units that MC buys, and whether the NPR is somebody's Active Ally
@@ -674,6 +684,52 @@ function nprDefence(state, id, area) {
         ally: units.ally,
         capitalArea: !!realm && String(realm.capitalArea || '').toUpperCase() === String(area).toUpperCase(),
     };
+}
+
+/**
+ * The Leader an NPR force gets for one Battle (§13.4 "NPR behavior in Battle"):
+ * a card from the top of the Military deck, kept only if it carries a Leader, and
+ * discarded when the Battle ends. The deck is the table's own, so the draw and
+ * the discard go through the same `state.decks` every seat draws from.
+ * @returns {{name:string, dice:string, id:string}|null}
+ */
+function nprLeader(state) {
+    const pile = state.decks && state.decks.MIL;
+    if (!pile) return null;
+    const id = drawOne(state, 'MIL', []);
+    if (!id) return null;
+    const card = cardById(id);
+    const ch = card && card.character;
+    if (!ch || ch.kind !== 'leader' || !ch.dice) {
+        // No Leader on the card: it goes back to the bottom of the discard pile.
+        pile.discard.push(id);
+        return null;
+    }
+    return { name: ch.name || (card && card.title) || 'вождь', dice: ch.dice, id };
+}
+
+/**
+ * §13.4 "Beyond the first Round of Battle": an NPR Retreats whenever it has fewer
+ * Units than its Enemy after a Round, unless it defends its Capital Area or the
+ * last Area where it still holds Provinces — there it fights to the last Unit.
+ * A Retreat removes every one of its Units: an NPR never keeps a standing Army.
+ * @returns {{retreat:boolean, why:string}}
+ */
+function nprRetreats(state, battle) {
+    if (!EURulesData.NPR.RETREAT_WHEN_FEWER) return { retreat: false, why: 'правило отступления выключено' };
+    const mine = sideUnits(state, battle, -1);
+    const theirs = sideUnits(state, battle, battle.attacker);
+    if (mine >= theirs) return { retreat: false, why: 'у него не меньше отрядов, чем у врага' };
+    const realm = EUNpr.realmById(battle.npr);
+    const capital = EUNpr.resolveArea(realm && realm.capitalArea);
+    const held = EUNpr.areaNames(state, battle.npr);
+    if (capital && String(battle.where).toUpperCase() === String(capital).toUpperCase()) {
+        return { retreat: false, why: 'он защищает столичную область' };
+    }
+    if (held.length === 1 && String(held[0]).toUpperCase() === String(battle.where).toUpperCase()) {
+        return { retreat: false, why: 'это последняя его область на карте' };
+    }
+    return { retreat: true, why: 'у него меньше отрядов, чем у врага' };
 }
 
 /**
@@ -705,6 +761,11 @@ EURules.add('defendNpr', {
         const open = (state.battles || []).find(b => b.open && b.where === cmd.where);
         if (open) return { ok: false, reason: 'бой в этой области уже идёт' };
 
+        // §13.4 "NPR behavior in Battle": a force of 3+ Units draws a Military
+        // card — a Leader on it adds his Battle Dice, and the card is discarded
+        // when the Battle ends. The draw is from the shared deck, so it is the
+        // same shuffle the seats draw from.
+        const leader = defence.units >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null;
         // The NPR force is a Battle object like any other, so the same dice and
         // the same Casualty rules apply; `npr` marks whose Units they are.
         const battle = {
@@ -715,6 +776,7 @@ EURules.add('defendNpr', {
             npr: cmd.npr,
             nprUnits: defence.units,
             nprHits: 0,
+            nprLeader: leader,
             open: true,
             round: 1,
             dice: null,
@@ -724,7 +786,8 @@ EURules.add('defendNpr', {
         state.battles = (state.battles || []).concat([battle]);
         state.battleSeq = (state.battleSeq || 0) + 1;
         return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: cmd.npr,
-            where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally } } };
+            where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally,
+            leader: leader ? { name: leader.name, dice: leader.dice } : null } } };
     },
 });
 
@@ -2510,6 +2573,14 @@ EURules.add('peace', {
         if (returnAll) {
             for (const row of EUSiege.provinces(state)) {
                 if (row.occupiedBy && (row.occupiedBy.realm === mat.id || row.occupiedBy.realm === cmd.realm)) {
+                    // An NPR's land has no mat to hand it back to: the token on my
+                    // mat is taken off, and that is the whole of the return.
+                    if (row.owner === 'npr') {
+                        if (giveBackNpr(state, mat, row.name) || giveBackNpr(state, other, row.name)) {
+                            detail.returned.push(row.name);
+                        }
+                        continue;
+                    }
                     if (row.owner === mat.id || row.owner === cmd.realm) {
                         if (giveBack(row.name)) detail.returned.push(row.name);
                     }
@@ -2785,21 +2856,33 @@ function sideUnits(state, battle, seat) {
  * Active Player earns 1 Military Power once per Turn for an Action-Phase win.
  * The Turn that began the Battle is spent, so it moves on.
  */
-function finishBattle(state, battle, atk, def) {
+function finishBattle(state, battle, atk, def, opts = {}) {
     battle.open = false;
     const atkLeft = sideUnits(state, battle, battle.attacker);
-    const defLeft = sideUnits(state, battle, battle.defender);
+    const defLeft = opts.retreated ? 0 : sideUnits(state, battle, battle.defender);
     let winner = null;
     if (atkLeft && !defLeft) winner = battle.attacker;
-    else if (defLeft && !atkLeft) winner = battle.defender;
+    // An NPR never takes a Turn at this table, so `-1` can never be the winner
+    // that earns Military Power and passes the clock: its win is no one's win.
+    else if (defLeft && !atkLeft) winner = battle.defender < 0 ? null : battle.defender;
+    if (opts.retreated) winner = atkLeft ? battle.attacker : null;
     battle.winner = winner;
+    battle.retreatedBy = opts.retreated ? -1 : null;
     battle.left = { [battle.attacker]: atkLeft, [battle.defender]: defLeft };
     let power = 0;
-    if (winner !== null && state.turn.phase === 'action' && state.turn.seat === winner) {
+    if (winner !== null && winner >= 0 && state.turn.phase === 'action' && state.turn.seat === winner) {
         const mat = state.mats[winner];
         mat.monarch.mil += EURulesData.WAR.WIN_POWER;
         mat.tookWinPower = true;
         power = EURulesData.WAR.WIN_POWER;
+    }
+    // The Military card an NPR drew for a Leader is discarded with the Battle
+    // (§13.4), so the next draw does not promise a Leader that already fought.
+    if (battle.nprLeader && battle.nprLeader.id) {
+        const pile = state.decks && state.decks.MIL;
+        if (pile) pile.discard.push(battle.nprLeader.id);
+        battle.nprLeaderSpent = battle.nprLeader.id;
+        battle.nprLeader = { ...battle.nprLeader, id: null };
     }
     let next = null;
     if (state.turn.phase === 'action' && state.turn.seat === battle.attacker) {
@@ -2900,10 +2983,10 @@ EURules.add('fight', {
         const battle = battleAt(state, cmd.where || null);
         if (!battle) return { ok: false, reason: 'боя здесь нет' };
         if (battle.attacker !== ctx.seat) return { ok: false, reason: 'кубики бросает нападающий' };
-        const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
         // An NPR's force is Infantry on the Battle itself (§13.4): it is read from
         // the Battle, every other side from its mat.
         const nprSide = battle.defender < 0;
+        const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
         const paper = nprSide ? sideUnits(state, battle, -1) : 0;
         const defArmy = nprSide
             ? (paper ? { where: battle.where, units: [{ type: 'infantry', count: paper, mercenary: false }] } : null)
@@ -2914,7 +2997,10 @@ EURules.add('fight', {
         // §09a: a General with Battle Dice on its banner adds them, one Leader per
         // side. A Battle Action's own dice come on top, capped by the printed limit.
         const atkExtra = Math.max(0, cmd.dice | 0) + leaderDice(state.mats[battle.attacker], sea);
-        const defExtra = leaderDice(state.mats[battle.defender], sea);
+        // An NPR's Leader comes from the Military deck (§13.4), not from a mat.
+        const defExtra = nprSide
+            ? (battle.nprLeader ? leaderDice({ general: battle.nprLeader }, sea) : 0)
+            : leaderDice(state.mats[battle.defender], sea);
         const atk = rollSide(state, atkArmy.units, atkExtra);
         const def = rollSide(state, defArmy.units, defExtra);
         const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
@@ -2937,6 +3023,22 @@ EURules.add('fight', {
             if (tokens && leader && loss > 0) {
                 leader.illHealth = (leader.illHealth || 0) + tokens;
                 battle.wounds[seat] = leader.illHealth;
+            }
+        }
+
+        // §13.4 "Beyond the first Round of Battle": an NPR with fewer Units than
+        // its Enemy Retreats, and every one of its Units leaves the board. The
+        // Battle is then closed as a Retreat, not as a victory by elimination.
+        if (nprSide && battle.npr && sideUnits(state, battle, -1) > 0 && sideUnits(state, battle, battle.attacker) > 0) {
+            const step = nprRetreats(state, battle);
+            if (step.retreat) {
+                const end = finishBattle(state, battle, atk, def, { retreated: true });
+                end.log.data.nprRetreat = step.why;
+                end.log.data.atkHits = atkHits;
+                end.log.data.defHits = defHits;
+                end.log.data.atkLoss = atkLoss.removed;
+                end.log.data.defLoss = defLoss.removed;
+                return { ok: true, dice: battle.dice, log: end.log };
             }
         }
 
@@ -4152,11 +4254,13 @@ EURules.add('siege', {
                     && (b.attacker === Number(key) || b.defender === Number(key)));
             if (atWar) return { ok: false, reason: 'в области стоят вражеские войска: сначала бой' };
         }
-        // Enemy Provinces of the Area: Owned by a Realm I am at War with, and not
-        // already Occupied by me.
+        // Enemy Provinces of the Area: Owned by a Realm I am at War with — a seat's
+        // as much as an NPR's (§9.8 "Owned by an Enemy"), and not already mine.
         const rows = EUSiege.provinces(state)
             .filter(p => p.area === where && p.owner !== mat.id && p.occupiedBy !== ctx.seat)
-            .filter(p => warBetween(state, mat.id, p.owner));
+            .filter(p => p.owner === 'npr'
+                ? warBetween(state, mat.id, p.npr)          // an NPR's land: War on it
+                : warBetween(state, mat.id, p.owner));
         const named = Array.isArray(cmd.provinces) && cmd.provinces.length
             ? rows.filter(p => cmd.provinces.some(n => String(n).toLowerCase() === String(p.name).toLowerCase()))
             : rows;
@@ -4177,6 +4281,16 @@ EURules.add('siege', {
         mat.monarch.mil -= power;
         const taken = [];
         for (const row of named) {
+            // An NPR Province is not on a mat: taking it is a token of mine laid on
+            // it, and from then on my mat is where a Peace and the panel read it.
+            if (row.owner === 'npr') {
+                const entry = { name: row.name, owner: 'npr', npr: row.npr, size: row.size };
+                if (!Array.isArray(mat.occupied)) mat.occupied = [];
+                if (mat.occupied.some(o => String(o.name).toLowerCase() === String(row.name).toLowerCase())) continue;
+                mat.occupied.push(entry);
+                taken.push({ name: row.name, owner: 'npr', npr: row.npr, size: row.size });
+                continue;
+            }
             const owner = ownerOfProvince(state, row.name);
             const town = owner && townOf(owner, row.name);
             if (!town) continue;
@@ -4192,6 +4306,7 @@ EURules.add('siege', {
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,
+            npr: taken.filter(t => t.owner === 'npr').length,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });

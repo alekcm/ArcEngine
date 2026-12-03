@@ -42,10 +42,14 @@ const EUSiege = {
      * (the mat it sits on) and who Occupies it now (§9.8 "Occupied Provinces").
      * One list, built from the mats, so a screen and a command read the same rows.
      * @returns {Array<{name:string, area:string|null, owner:string, seat:number, size:string,
-     *                  capital:boolean, occupiedBy:{seat:number, realm:string, size:string}|null}>}
+     *                  capital:boolean, occupiedBy:{seat:number, realm:string, size:string}|null,
+     *                  npr?:string}>}  `npr` is set on the land of a Realm with no seat.
      */
     provinces(state) {
         const out = [];
+        // NPR Provinces (§13): they stand for no mat, so they are read from the
+        // NPR's Owned land, and an Occupation is the token on a PR's mat.
+        out.push(...this.nprRows(state));
         for (const [seat, mat] of Object.entries(state.mats || {})) {
             if (!mat) continue;
             for (const town of mat.towns || []) {
@@ -59,6 +63,46 @@ const EUSiege = {
                     // An Occupied Town stands on top of the owner's Town; the token
                     // below stays on the board, so the owner is never lost.
                     occupiedBy: town.occupiedBy || null,
+                });
+            }
+        }
+        return out;
+    },
+
+    /**
+     * The Provinces of the Realms without a seat, and who Occupies each of them.
+     * An NPR owns land by its printed Capital Area (§13.4, `EUNpr.provinces`), and
+     * a PR that has taken it carries a token of that name on its own mat — one
+     * record, read here, so a Siege and a Peace cannot disagree about who holds it.
+     * @returns {Array<{name:string, area:string, owner:string, seat:number, npr:string,
+     *   size:string, capital:boolean, occupiedBy:null|{seat:number, realm:string, size:string}}>}
+     */
+    nprRows(state) {
+        if (typeof EUNpr === 'undefined') return [];
+        const out = [];
+        const seated = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+        const holders = new Map();          // Province (lower case) -> the token on a mat
+        for (const [key, mat] of Object.entries(state.mats || {})) {
+            if (!mat) continue;
+            for (const token of mat.occupied || []) {
+                if (token && token.owner === 'npr') {
+                    holders.set(String(token.name).toLowerCase(), { seat: Number(key), realm: mat.id, token });
+                }
+            }
+        }
+        for (const realm of EUNpr.realms()) {
+            if (seated.has(realm.id)) continue;
+            for (const province of EUNpr.provinces(state, realm.id)) {
+                const holder = holders.get(String(province.name).toLowerCase());
+                out.push({
+                    name: province.name,
+                    area: province.area,
+                    owner: 'npr',
+                    npr: realm.id,
+                    seat: -1,
+                    size: province.size,
+                    capital: false,
+                    occupiedBy: holder ? { seat: holder.seat, realm: holder.realm, size: province.size } : null,
                 });
             }
         }

@@ -795,7 +795,7 @@ const EUApp = {
                     <span>${list.length} пров.${army ? ' · моя армия' : ''}</span></header>
                 <ul>${list.map(p => `<li class="${p.capital ? 'cap' : ''}">
                     <span class="eu-prov">${esc(p.name)}</span>
-                    <span class="eu-prov-owner">${esc(p.owner)}</span>
+                    <span class="eu-prov-owner">${p.npr ? esc((v.npr.others.find(o => o.id === p.npr) || {}).name || p.npr) : esc(p.owner)}</span>
                     ${p.occupiedBy ? `<span class="eu-prov-occ">занято: ${esc(p.occupiedBy)}</span>` : ''}
                 </li>`).join('')}</ul>
                 ${army ? `<p class="eu-hint">Сила осады ${army.strength} · цена ${army.power} ВВ</p>` : ''}

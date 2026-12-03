@@ -135,8 +135,10 @@ const EUView = {
                 const areas = [...new Set(rows.map(p => p.area).filter(Boolean))].sort();
                 return {
                     provinces: rows.map(p => ({ name: p.name, area: p.area, owner: p.owner,
+                        npr: p.npr || null,
                         size: p.size, capital: p.capital,
                         occupiedBy: p.occupiedBy ? p.occupiedBy.realm : null,
+                        occupiedByMe: !!(p.occupiedBy && p.occupiedBy.realm === mat.id),
                         mine: p.owner === mat.id })),
                     areas,
                     // Every Army of the table, not only mine: the panel asks "can I
@@ -192,7 +194,7 @@ const EUView = {
                     allyHalf: EURulesData.NPR.ALLY_HALF,
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
-                    said: 'провинции NPR читаются по печатной столичной области: карта даёт области, карточки — державы',
+                    said: 'провинции NPR читаются по печатной столичной области; если её печатают две державы, область принадлежит той, у кого налог больше',
                 };
             })(),
             // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's

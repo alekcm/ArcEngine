@@ -92,13 +92,45 @@ const EUNpr = {
     },
 
     /**
+     * The Realm an Area belongs to when 2+ Realms print the same Capital Area
+     * ("Aragon" is the Capital Area of both Aragon and Navarra, "Moscow & R." of
+     * Muscovy, Tver, Ryazan and Odoyev). The map shows one flag per Province and
+     * the transcription records Areas, not flags, so the only reading the two
+     * printed tables allow is: the Area goes to the Realm with the largest printed
+     * Base Tax — the one whose host the Area is named after. A Realm printed with
+     * no Tax for 1444 (a 1618-only entry) owns none of it.
+     * @returns {string|null} the Realm id, or null when the Area is unknown
+     */
+    areaOwner(name) {
+        const want = String(name || '').toUpperCase();
+        if (!want) return null;
+        this._owner = this._owner || new Map();
+        if (this._owner.has(want)) return this._owner.get(want);
+        const mine = this.realms().filter(r => {
+            const capital = this.resolveArea(r.capitalArea);
+            return capital && String(capital).toUpperCase() === want;
+        });
+        if (!mine.length) return null;
+        const tax = r => (r.tax1444 === null || r.tax1444 === undefined ? -1 : Number(r.tax1444));
+        const owner = mine.slice().sort((a, b) => (tax(b) - tax(a)) || String(a.id).localeCompare(String(b.id)))[0].id;
+        this._owner.set(want, owner);
+        return owner;
+    },
+
+    /**
      * The Provinces an NPR Owns: the unclaimed Provinces of the Areas its capital
      * and its Vassals are printed in (§13 "Each NPR ... Owns all Provinces bearing
      * its flag"). The reading used here is declared above — Capital Area, minus
-     * what a setup card claims — and `said` carries that sentence to the screen.
+     * what a setup card claims, and only the Area's one owner — and `said` on the
+     * screen carries that sentence to the player.
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
     provinces(state, id) {
+        // The answer is the same for the whole game (it reads printed tables, not
+        // the board), and every Siege row asks it for every NPR: one cache, and a
+        // copy out so a caller cannot edit the shared list.
+        this._prov = this._prov || new Map();
+        if (this._prov.has(id)) return this._prov.get(id).slice();
         const realm = this.realmById(id);
         if (!realm) return [];
         const areas = new Set();
@@ -109,6 +141,7 @@ const EUNpr = {
         const out = [];
         const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas.areas : []) || [];
         for (const area of areas) {
+            if (this.areaOwner(area) !== id) continue;      // one Area, one owner
             const entry = book.find(a => String(a.name).toUpperCase() === area);
             if (!entry) continue;
             for (const name of entry.provinces || []) {
@@ -117,7 +150,8 @@ const EUNpr = {
                     tax: sizes[String(name).toLowerCase()] === 'large' ? 2 : 1 });
             }
         }
-        return out;
+        this._prov.set(id, out);
+        return out.slice();
     },
 
     /** Province -> printed size (the setup cards mark a Large Province). */
