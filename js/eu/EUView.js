@@ -24,7 +24,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege'],
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -32,7 +32,7 @@ const EUView = {
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
-            'appoint', 'fireCharacter', 'siege'],
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels'],
         spectator: [],
     },
 
@@ -147,6 +147,34 @@ const EUView = {
                                 .filter(u => EURulesData.ARMY.LAND.includes(u.type))
                                 .reduce((n, u) => n + (u.count || 0), 0)) }))),
                     strengthOf: EURulesData.SIEGE.STRENGTH,
+                };
+            })(),
+            // Rebels (V16, §14): every Province with its Unrest, the Areas where a
+            // Rebel Die is owed, and the Rebel Towns standing on the table. The
+            // numbers are EURulesData.REBELS and EURebels, never the panel's.
+            rebels: (() => {
+                const mat = state.mats[seat] || {};
+                const rows = EURebels.provinces(mat);
+                const areas = EURebels.unrestAreas(mat);
+                const anyRebel = Object.values(state.mats || {}).some(m => m && (m.rebels || []).length);
+                return {
+                    provinces: rows.map(p => ({ ...p, mine: true })),
+                    areas: areas.map(a => ({ ...a, rolled: false })),
+                    // §4.3: which step of «Peace & Rebels» the table is on, so the
+                    // panel offers the one button the phase is waiting for.
+                    step: state.turn.phase === 'peace' ? (state.turn.step || 'G') : null,
+                    done: Object.assign({ G: false, H: false, I: false }, state.peace || {}),
+                    bankruptcies: state.bankruptcies || 0,
+                    // What a roll would do to this Realm, printed before it happens.
+                    dice: rows.filter(p => p.counted).length,
+                    rebelUnits: (mat.rebelUnits || []).reduce((n, u) => n + (u.count || 0), 0),
+                    rebels: (mat.rebels || []).slice(),
+                    table: anyRebel ? Object.values(state.mats || {}).filter(m => m && (m.rebels || []).length)
+                        .map(m => ({ realm: m.id, rebels: (m.rebels || []).slice() })) : [],
+                    faces: EURulesData.REBELS.DIE_FACES.slice(),
+                    ducats: EURulesData.REBELS.DUCATS,
+                    substitute: EURulesData.REBELS.SUBSTITUTE_DUCATS,
+                    stability: { bad: EURulesData.REBELS.H_BAD_STABILITY, good: EURulesData.REBELS.H_GOOD_STABILITY },
                 };
             })(),
             // Characters (V11): who serves this Realm and what appointing a face
@@ -353,5 +381,5 @@ const EUView = {
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
-        'eventDeck', 'eventDisplay'],
+        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace'],
 };

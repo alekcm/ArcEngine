@@ -48,7 +48,7 @@ function page() {
         return bySelector.get(sel);
     };
     const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUIcons.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js',
-        'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EUSiege.js', 'js/eu/EUState.js', 'js/eu/EURules.js',
+        'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUSiege.js', 'js/eu/EUState.js', 'js/eu/EURules.js',
         'js/eu/EUView.js', 'js/eu/EUNet.js', 'js/eu/EUApp.js'], {
         document: { createElement: tag => { const el = new FakeEl(tag); made.push(el); return el; }, body, addEventListener() {} },
         location: { search: '', protocol: 'http:', host: '127.0.0.1:8090' },

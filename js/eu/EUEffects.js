@@ -32,6 +32,11 @@ const EUEffects = {
         'Claim': { field: 'claim', kind: 'area' },
         'Alliance': { field: 'alliance', kind: 'realm' },
         'Royal Marriage': { field: 'marriage', kind: 'realm' },
+        // V16 (§14): Unrest sits on a Town of the printed Area, and Rebel Units
+        // stand in it. Both need an Area, and a sentence that names none is
+        // refused — the same rule as Influence.
+        'Unrest': { field: 'unrest', kind: 'area' },
+        'Rebel Units': { field: 'rebelUnits', kind: 'area' },
     },
 
     /**
@@ -40,13 +45,13 @@ const EUEffects = {
      * made-up Area would be a guess. It is refused with this reason, in the open.
      */
     EXCLUDED: {
-        'Unrest': 'беспокойство ставится в провинцию, а предложение её не называет',
-        'Rebel Units': 'повстанцы ставятся в область, а предложение её не называет',
+        'Cardinal': 'кардинал ставится в курию, а не на планшет державы',
     },
 
     /** Verbs of a sentence that this reader knows, and the sign they carry. */
     VERBS: {
         gain: 1, gains: 1, gaining: 1,
+        add: 1, adds: 1, adding: 1,
         pay: -1, pays: -1,
         lose: -1, loses: -1, losing: -1,
         remove: -1, removes: -1,
@@ -141,8 +146,10 @@ const EUEffects = {
         const steps = [];
         // "You gain 2 [Diplomatic Power]", "lose 1 [Stability]", "pay 5 [Ducats]".
         // "any" / "all" in front of a symbol is still one token: there is one
-        // Alliance with a Realm, and losing it means losing that one.
-        const re = /\b(gain|gains|gaining|pay|pays|lose|loses|losing|remove|removes)\s+(?:(\d+|a|an|one|any|all)\s+)?\[([^\]]+)\]/gi;
+        // Alliance with a Realm, and losing it means losing that one. "Add" is a
+        // verb without a subject ("Add 2 Unrest in LEON"), so it carries the same
+        // sign as "gain" (§14.1: the token goes face-up).
+        const re = /\b(gain|gains|gaining|add|adds|adding|pay|pays|lose|loses|losing|remove|removes)\s+(?:(\d+|a|an|one|any|all)\s+)?\[([^\]]+)\]/gi;
         let m;
         while ((m = re.exec(text))) {
             const resource = EUEffects.resourceOf(m[3]);
@@ -187,14 +194,22 @@ const EUEffects = {
                 steps.push(step);
                 let next = re.lastIndex;
                 while (next < text.length) {
-                    const more = /\[(Influence|Claim|Alliances?|Royal Marriages?)\]\s*(?:in|on|to|into|with)\s+(?:a\s+|an\s+|the\s+)?(?:›)?([A-Z][A-Za-zÀ-Þ .&’'-]{1,40})/.exec(text.slice(next));
+                    const more = /\[(Influence|Claims?|Alliances?|Royal Marriages?|Unrest|Rebel Units)\]\s*(?:in|on|to|into|with)\s+(?:a\s+|an\s+|the\s+)?(?:›)?([A-Z][A-Za-zÀ-Þ .&’'-]{1,40})/.exec(text.slice(next));
                     if (!more) break;
                     const field = EUEffects.resourceOf(more[1]);
                     const place = more[2].replace(/\s+(and|or|but|with|then)\b.*$/, '').replace(/[.,;:]$/, '').trim();
+                    // The second symbol of a list carries its own count when the card
+                    // prints one ("Add 2 [Unrest] and 3 [Rebel Units] in LEON").
+                    const counted = /(\d+)\s+$/.exec(text.slice(0, next + more.index));
                     const extra = { who: actor.who, field: field.field, resource: field.name, kind: field.kind,
-                        amount: (step.amount > 0 ? 1 : -1), printed: more[0] };
-                    if (field.kind === 'area') extra.area = place;
-                    else extra.realm = place.replace(/^›/, '');
+                        amount: (step.amount > 0 ? 1 : -1) * (counted ? Number(counted[1]) : 1),
+                        printed: more[0] };
+                    if (field.kind === 'area') {
+                        // The Area is printed once, at the end of the list: read it
+                        // from the sentence, the same way the first symbol did.
+                        extra.area = place.match(/^[A-ZÀ-Þ][A-ZÀ-Þ0-9 .&’'-]*[A-ZÀ-Þ0-9]/)
+                            ? place : EUEffects.areaAfter(text, next + more.index + more[0].length) || place;
+                    } else extra.realm = place.replace(/^›/, '');
                     steps.push(extra);
                     next = next + more.index + more[0].length;
                     re.lastIndex = next;
@@ -231,7 +246,15 @@ const EUEffects = {
         // "in NAPLES or C. ITALY", "in a ›Hungarian Area", "in LOMBARDY." — a printed
         // Area name is in capitals, so the first capitalised run is the Area; a
         // lowercase one ("Hungarian Area") is a description, a refusal.
-        const m = /^\s*(?:in|on|to|into)\s+(?:a\s+|an\s+|the\s+|any\s+|one\s+)?(?<area>[A-ZÀ-Þ][A-ZÀ-Þ0-9 .&’-]*[A-ZÀ-Þ0-9]|[A-ZÀ-Þ])/.exec(rest);
+        const head = /^\s*(?:in|on|to|into)\s+(?:a\s+|an\s+|the\s+|any\s+|one\s+)?(?<area>[A-ZÀ-Þ][A-ZÀ-Þ0-9 .&’-]*[A-ZÀ-Þ0-9]|[A-ZÀ-Þ])/;
+        let m = head.exec(rest);
+        if (!m) {
+            // "Add 2 [Unrest] and 3 [Rebel Units] in LEON": the Area stands after the
+            // whole list, not right after the first symbol. Look for it once, in the
+            // same sentence, and only in capitals — a lower-case "in an Area" is a
+            // description, and stays a refusal.
+            m = /\s(?:in|on|to|into)\s+(?:a\s+|an\s+|the\s+)?(?<area>[A-ZÀ-Þ][A-ZÀ-Þ0-9 .&’-]*[A-ZÀ-Þ0-9]|[A-ZÀ-Þ])/.exec(rest);
+        }
         if (!m) return null;
         const area = m.groups.area.trim().replace(/\s+/g, ' ').replace(/[.,;:]$/, '');
         return area.length > 1 ? area : null;
@@ -240,7 +263,7 @@ const EUEffects = {
     /** The Realm a token goes with: "an [Alliance] with ›Castile" -> "Castile". */
     realmAfter(text, from) {
         const rest = String(text).slice(from);
-        const m = /^\s*(?:with|to)\s+(?:a\s+|an\s+|the\s+)?(?:›)?(?<realm>[A-Z][A-Za-z’'-]+(?:\s+[A-Z][A-Za-z’'-]+){0,2})/.exec(rest);
+        const m = /^\s*(?:with|to|and|of)\s+(?:a\s+|an\s+|the\s+)?(?:›)?(?<realm>[A-Z][A-Za-z’'-]+(?:\s+[A-Z][A-Za-z’'-]+)?(?:\s+[A-Z][A-Za-z’'-]+)?)/.exec(rest);
         return m ? m.groups.realm.trim() : null;
     },
 

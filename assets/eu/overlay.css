@@ -1097,3 +1097,15 @@
 .eu-event-fx li.up { color: #2f6b3a; }
 .eu-event-fx li.down { color: var(--eu-blood); }
 .eu-event-fx li.no { color: var(--eu-dim); font-style: italic; }
+
+/* V16 (§14): the Rebels tab — Unrest, the Areas a Rebel Die is owed for, and
+   the Rebel Towns standing on the table. */
+.eu-rebels { display: flex; flex-direction: column; gap: 12px; }
+.eu-rebels-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-rebel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.eu-rebel-card { background: var(--eu-panel); border: 1px solid var(--eu-line); border-radius: 6px; padding: 8px 10px; }
+.eu-rebel-card h3 { margin: 0 0 6px; font: 600 13px/1.2 var(--eu-serif); }
+.eu-rebel-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eu-rebel-card li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-rebel-card li b { font-weight: 600; }
+.eu-rebel-card li span { color: var(--eu-dim); }

@@ -365,6 +365,22 @@ test('обход: четыре раунда всеми командами, ка�
 
         // Phases 3-5: peace, income (with the money commands), cleanup.
         for (let guard = 0; guard < 8 && state.turn.phase !== 'cleanup' && state.phase === 'play'; guard++) {
+            // §14/§4.3: Unrest before the phase, then the three steps of «Peace &
+            // Rebels» as the table walks them, then the Rebels sieging.
+            if (state.turn.phase === 'peace') {
+                const mat = state.mats[0];
+                const open = (P.env.get('EURebels').provinces(mat) || []).find(p => !p.unrest && !p.rebel && !p.occupied);
+                if (open) act(0, { t: 'unrest', province: open.name }, { must: false });
+                // Rebel Units come from the printed cards; the walk puts one in a
+                // seeded Area so the Siege step of C has somebody to move.
+                const seeded = (state.mats[0].rebelUnits || [])[0];
+                act(0, { t: 'placeRebels', area: seeded ? seeded.where : 'LEON', count: 2 }, { must: false });
+                act(0, { t: 'rollRebels' }, { must: false });
+                act(0, { t: 'rebelSiege' }, { must: false });
+                for (let step = 0; step < 4 && state.turn.phase === 'peace'; step++) {
+                    act(0, { t: 'peaceStep' }, { must: false });
+                }
+            }
             if (state.turn.phase === 'income') {
                 for (const seat of seats) act(seat, { t: 'collect' }, { must: false });
                 act(2, { t: 'takeLoan' }, { must: false });

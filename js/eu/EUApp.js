@@ -27,6 +27,7 @@ const EUApp = {
         ['trade', 'Торговля'],
         ['events', 'События'],
         ['sieges', 'Осады'],
+        ['rebels', 'Мятежи'],
         ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
         ['realms', 'Державы'],
@@ -160,6 +161,7 @@ const EUApp = {
         else if (this.tab === 'trade') this.renderTrade();
         else if (this.tab === 'events') this.renderEvents();
         else if (this.tab === 'sieges') this.renderSieges();
+        else if (this.tab === 'rebels') this.renderRebels();
         else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
         else if (this.tab === 'realms') this.renderRealms();
@@ -786,6 +788,87 @@ const EUApp = {
         for (const b of this.all(wrap, '[data-siege]')) {
             b.addEventListener('click', () => this.cmd('siege', { where: b.dataset.siege }));
         }
+        this.body.appendChild(wrap);
+    },
+
+    /**
+     * The Rebels tab (§14): every Province of this Realm with its Unrest, the
+     * Areas where a Rebel Die is owed, the Rebel Towns standing on it, and the
+     * three steps of Phase 3 the printed sequence asks for. Every number on the
+     * screen comes from `view.rebels` — the panel counts nothing.
+     */
+    renderRebels() {
+        const v = this.view;
+        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
+            this.body.innerHTML = '<p class="eu-lede">Мятежи видны за столом: сядьте за него и выберите державу.</p>';
+            return;
+        }
+        const r = v.rebels;
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-rebels';
+        const unrest = r.provinces.filter(p => p.unrest);
+        const clean = r.provinces.filter(p => !p.unrest);
+        const face = { rebellion: 'восстание', power: '−1 власть', manpower: '−1 резерв',
+            ducats: '−2 дуката', unrest: '−1 беспокойство', nothing: 'ничего' };
+        const areas = r.areas.length
+            ? r.areas.map(a => `<li><b>${esc(a.area)}</b>
+                <span>${a.unrest} пров. · кубиков ${a.dice}${a.rebelUnits ? ' · повстанцев ' + a.rebelUnits : ''}</span>
+                <button type="button" class="eu-mini" data-roll="${esc(a.area)}">Бросить</button></li>`).join('')
+            : '<li class="eu-none">беспокойства нет — кубики бросать не за что</li>';
+        const rebels = r.rebels.length
+            ? r.rebels.map(t => `<li><b>${esc(t.name)}</b><span>${esc(t.area || '—')} · ${t.size === 'large' ? 'крупная' : 'мелкая'}</span></li>`).join('')
+            : '<li class="eu-none">повстанческих городов нет</li>';
+        const table = r.table.length
+            ? r.table.map(t => `<li><b>${esc(t.realm)}</b><span>${t.rebels.map(x => esc(x.name)).join(', ')}</span></li>`).join('')
+            : '<li class="eu-none">на столе нет повстанческих городов</li>';
+        wrap.innerHTML = `
+            <header class="eu-rebels-head">
+                <h2>Мятежи</h2>
+                <span class="eu-hint">Кубик повстанцев — за каждую провинцию с беспокойством, по областям
+                    (§14.2). Лица кубика: ${r.faces.map(f => face[f] || f).join(' · ')}.</span>
+            </header>
+            <section class="eu-rebel-grid">
+                <article class="eu-rebel-card">
+                    <h3>Беспокойство (${unrest.length})</h3>
+                    <ul>${unrest.length ? unrest.map(p => `<li><b>${esc(p.name)}</b>
+                        <span>${esc(p.area || '—')}${p.counted ? '' : ' · не считается'}</span></li>`).join('')
+                        : '<li class="eu-none">беспокойства нет</li>'}</ul>
+                    ${clean.length ? `<p class="eu-hint">Свободны: ${clean.slice(0, 6).map(p => esc(p.name)).join(', ')}
+                        <button type="button" class="eu-mini" data-unrest="${esc(clean[0].name)}">+ беспокойство</button></p>` : ''}
+                </article>
+                <article class="eu-rebel-card">
+                    <h3>Кубики по областям</h3>
+                    <ul class="eu-rebel-areas">${areas}</ul>
+                    ${r.areas.length ? '<button type="button" class="eu-btn" data-roll-all>Бросить за все области</button>' : ''}
+                </article>
+                <article class="eu-rebel-card">
+                    <h3>Повстанческие города (${r.rebels.length})</h3>
+                    <ul>${rebels}</ul>
+                </article>
+            </section>
+            <section class="eu-rebel-card">
+                <h3>Фаза «Мир и повстанцы» (§4.3)</h3>
+                <p class="eu-hint">Шаг: ${r.step ? esc(r.step) : 'фаза ещё не открыта'} ·
+                    G ${r.done.G ? 'сделан' : 'ждёт'} · H ${r.done.H ? 'сделан' : 'ждёт'} · I ${r.done.I ? 'сделан' : 'ждёт'}</p>
+                <button type="button" class="eu-btn" data-peace-step
+                    ${r.step ? '' : 'disabled'}>Следующий шаг</button>
+                <button type="button" class="eu-btn" data-rebel-siege>Повстанцы осаждают</button>
+            </section>
+            <section class="eu-rebel-card">
+                <h3>Чужие мятежи</h3>
+                <ul>${table}</ul>
+            </section>`;
+        for (const b of this.all(wrap, '[data-roll]')) {
+            b.addEventListener('click', () => this.cmd('rollRebels', { area: b.dataset.roll }));
+        }
+        const all = this.all(wrap, '[data-roll-all]')[0];
+        if (all) all.addEventListener('click', () => this.cmd('rollRebels', {}));
+        const one = this.all(wrap, '[data-unrest]')[0];
+        if (one) one.addEventListener('click', () => this.cmd('unrest', { province: one.dataset.unrest }));
+        const step = this.all(wrap, '[data-peace-step]')[0];
+        if (step) step.addEventListener('click', () => this.cmd('peaceStep', {}));
+        const siege = this.all(wrap, '[data-rebel-siege]')[0];
+        if (siege) siege.addEventListener('click', () => this.cmd('rebelSiege', {}));
         this.body.appendChild(wrap);
     },
 

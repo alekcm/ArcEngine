@@ -5011,7 +5011,7 @@ const EU_DATA = {
         },
         {
           "raw": "Unrest",
-          "count": 342,
+          "count": 344,
           "kind": "icon",
           "icon": "unrest",
           "files": [
@@ -5187,7 +5187,7 @@ const EU_DATA = {
         },
         {
           "raw": "Rebel Units",
-          "count": 104,
+          "count": 106,
           "kind": "icon",
           "icon": "rebel-unit",
           "files": [

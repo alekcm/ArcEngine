@@ -77,9 +77,13 @@ test('эффекты: что игра не умеет — названо, а н�
     assert.match(E.steps('Gain 1 [Ducats] for each [Town].', actor).error, /условие/);
     // A token the game places in a named Area is not moved by a number here.
     assert.match(E.steps('Gain 2 [Influence].', actor).error, /област/);
-    assert.match(E.steps('Gain 2 [Unrest].', actor).error, /провинци/);
+    // V16 (§14.1): Unrest is a token in a named Area — with no Area it is refused,
+    // and with one it is a step (V16 shows the token on the board).
+    assert.match(E.steps('Gain 2 [Unrest].', actor).error, /област/);
+    assert.equal(E.steps('Gain 2 [Unrest] in LEON.', actor).steps.map(s => s.field + ':' + s.amount).join(','),
+        'unrest:2');
     // An unknown symbol is refused by its printed name.
-    assert.match(E.steps('Gain 1 [Cardinal].', actor).error, /Cardinal/);
+    assert.match(E.steps('Gain 1 [Cardinal].', actor).error, /кардинал/i);
     // A sentence without a verb that moves numbers does nothing and says so.
     assert.match(E.steps('Flip all [Royal Marriage tokens].', actor).error, /ни одного числа|не читается/);
 });

@@ -60,6 +60,13 @@ const EUState = {
         eventDisplay: 'public',
         tradeSeq: 'secret',
         trade: 'public',
+        // V16: how many times a Realm went Bankrupt (§14.2 "Inability to pay"):
+        // a printed count on the table, not a flag.
+        bankruptcies: 'public',
+        // V16: which steps of Phase 3 «Peace & Rebels» (G, H, I) are done this
+        // Round — the phase is walked once per Round, so the marks are cleared
+        // when the next Round opens.
+        peace: 'public',
     },
 
     /**
@@ -116,6 +123,10 @@ const EUState = {
             tradeDeck: { draw: [], discard: [] },
             tradeSeq: 0,
             trade: null,
+            // V16: Bankruptcies of the table (§7.4, §14.2).
+            bankruptcies: 0,
+            // V16: the steps of Phase 3 already done this Round (`{G,H,I}`).
+            peace: { G: false, H: false, I: false },
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

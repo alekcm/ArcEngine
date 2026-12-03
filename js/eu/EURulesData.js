@@ -243,6 +243,50 @@ const EURulesData = {
     },
 
     /**
+     * Rebels — rules/14-rebels.md §14.1-14.4 and rules/04 §4.3 (steps G-I) and
+     * §4.3 step C (Rebels Siege or Move). Unrest sits on a Town or a Vassal, a
+     * Rebel Die is rolled per Area, and a Rebel Unit sieges one Small Province or
+     * half of a Large one.
+     */
+    REBELS: {
+        // §4.3 G: "must add Unrest to 1 of their Towns in each affected Area".
+        G_UNREST_PER_AREA: 1,
+        // §4.3 H1: "Players still at War must add Unrest to 2 of their Towns."
+        H_WAR_UNREST: 2,
+        // §4.3 H2/H3: the Stability that adds and the Stability that removes.
+        H_BAD_STABILITY: -2,
+        H_GOOD_STABILITY: 2,
+        // §14.2: a Rebel Die is one die per Town/Vassal with Unrest, and the
+        // printed table has six results. The corpus prints the RESULT table but
+        // never says which face is which result, so the die shape is an engine
+        // decision, declared here once (as the Battle Die is): 6 faces, one per
+        // printed result, and the "Rebellion" face is the only one that is not
+        // paid in Ducats or Power.
+        DIE_FACES: [
+            'rebellion',             // Rebels Siege (or a Unit is lost) — §14.2
+            'power',                 // Lose 1 Monarch Power
+            'manpower',              // Exhaust 1 Manpower
+            'ducats',                // Lose 2 Ducats
+            'unrest',                // Remove 1 Unrest
+            'nothing',               // No effect
+        ],
+        // The price of the payed results, printed in the table of §14.2.
+        DUCATS: 2,
+        POWER: 1,
+        MANPOWER: 1,
+        // §14.2 "Inability to pay the Cost of a roll": 2 Ducats instead of Power or
+        // Manpower; with 5+ Interest tokens and no Ducats the Realm goes Bankrupt.
+        SUBSTITUTE_DUCATS: 2,
+        // §14.3: the Siege Strength of a Rebel Unit, and the size of a Province in
+        // those Units: Small = 1, Large = 2.
+        UNIT_STRENGTH: 1,
+        LARGE_COST: 2,
+        SMALL_COST: 1,
+        // §14.3 "Rebel Units Sieging" ties: pick Provinces alphabetically.
+        PICK_ALPHABETICAL: true,
+    },
+
+    /**
      * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
@@ -401,6 +445,7 @@ const EURulesData = {
         TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
         CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
         ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
+        REBELS: 'rules/14-rebels.md §14.1-14.4, rules/04-phases-03-05-and-scoring.md §4.3 G-I, C',
         UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
         MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
         STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',

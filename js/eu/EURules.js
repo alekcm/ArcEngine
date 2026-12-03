@@ -34,6 +34,12 @@ const EURules = {
      */
     warVictory: null,
 
+    /**
+     * Roll Rebel Dice for one Area of one Realm (§14.2); assigned with the rule
+     * below, declared here so the type of the singleton is complete.
+     * @type {(state:any, mat:any, area:string)=>any}
+     */
+    rollRebelArea: null,
     /** The Idea display of the table, filled on first use (§08-ideas). */
     ideaDisplay: null,
     /** The same display read without writing it — what the panel draws. */
@@ -522,6 +528,11 @@ EURules.add('nextPhase', {
             // Entering the Action Phase hands the first Turn to the First Player.
             state.turn.phase = next;
             state.turn.step = next === 'income' ? 'open' : '';
+            // §4.3: Phase 3 is walked once per Round, so its marks start clean.
+            if (next === 'peace') {
+                state.turn.step = 'G';
+                state.peace = { G: false, H: false, I: false };
+            }
             if (next === 'action') {
                 beginActionPhase(state);
                 return { ok: true, log: { kind: 'phase', data: { phase: next, seat: state.turn.seat } } };
@@ -590,6 +601,539 @@ EURules.actionInfo = function actionInfo(state) {
 };
 
 
+
+// ---------------------------------------------------------------------------
+//  V16 — Unrest, Rebel Dice and Rebels (§14, and steps G-I of §4.3).
+//  Unrest sits on a Town or a Vassal of one Province; a Rebel Die is rolled per
+//  AREA, not per Province; a Rebel Unit sieges one Small Province or half of a
+//  Large one. The printed numbers are EURulesData.REBELS, and which Province can
+//  take Unrest at all is EURebels — one answer, read by the rule and the panel.
+// ---------------------------------------------------------------------------
+
+/**
+ * One Province of a Realm that can take Unrest, by printed name. A Province
+ * Occupied by someone else or already held by Rebels cannot (§14.1: Unrest that
+ * is covered by a Rebel Town or an Occupant's Town does not count).
+ * @returns {{town:any, row:any}|null}
+ */
+function unrestSeat(mat, name) {
+    for (const list of ['towns', 'vassals']) {
+        const town = (mat[list] || []).find(t => String(t.name).toLowerCase() === String(name || '').toLowerCase());
+        if (!town) continue;
+        return { town, row: EURebels.row(town) };
+    }
+    return null;
+}
+
+/**
+ * Put Unrest on one Town/Vassal of a Realm: the printed token, face up (§14.1).
+ * @returns {{ok:boolean, name?:string, area?:string|null, reason?:string}}
+ */
+function addUnrest(state, mat, name, count) {
+    const seat = unrestSeat(mat, name);
+    if (!seat) return { ok: false, reason: 'у державы нет провинции «' + name + '»' };
+    if (seat.row.rebel) return { ok: false, reason: 'провинция уже под повстанцами' };
+    if (seat.row.occupied) return { ok: false, reason: 'провинция занята: беспокойство в ней не считается' };
+    if (seat.town.unrest) return { ok: false, reason: 'в провинции уже есть беспокойство' };
+    seat.town.unrest = true;
+    void count;
+    return { ok: true, name: seat.town.name, area: seat.town.area || null };
+}
+
+/** Take Unrest off one Town/Vassal of a Realm (§14.2 "Remove 1 Unrest"). */
+function removeUnrest(mat, name) {
+    const seat = unrestSeat(mat, name);
+    if (!seat || !seat.town.unrest) return null;
+    seat.town.unrest = false;
+    return { name: seat.town.name, area: seat.town.area || null };
+}
+
+/**
+ * The Rebel Die of one roll: one face of the printed result table (§14.2).
+ * The table prints six results; the corpus does not print which face is which,
+ * so the shape lives in EURulesData.REBELS.DIE_FACES and is declared as an
+ * engine decision, exactly like the Battle Die.
+ * @returns {string} one of REBELS.DIE_FACES
+ */
+function rollRebelDie(state) {
+    const faces = EURulesData.REBELS.DIE_FACES;
+    return faces[EUState.pick(state, faces.length)];
+}
+
+/**
+ * Pay one Rebel Die result (§14.2), with the printed substitution: when Power or
+ * Manpower cannot be paid, it is 2 Ducats instead, and a Realm that cannot pay
+ * that either takes a Loan (or goes Bankrupt at 5+ Interest tokens).
+ * @returns {{result:string, paid:string, amount:number, note?:string}}
+ */
+function payRebelResult(state, mat, result) {
+    const R = EURulesData.REBELS;
+    const payDucats = (amount) => {
+        let left = amount;
+        if (mat.ducats >= left) { mat.ducats = round1(mat.ducats - left); return { paid: 'ducats', amount: left }; }
+        const have = Math.max(0, mat.ducats);
+        left = round1(left - have);
+        mat.ducats = 0;
+        // §7.4 and §14.2: a Loan is 5 Ducats and one Interest token; at the printed
+        // limit of Interest tokens the Realm goes Bankrupt instead.
+        while (left > 0) {
+            if ((mat.interest || []).length >= EURulesData.ECONOMY.LOAN_LIMIT) {
+                bankrupt(state, mat);
+                return { paid: 'bankrupt', amount: left };
+            }
+            mat.interest.push({ from: state.turn.round, reason: 'rebel' });
+            mat.ducats = round1(mat.ducats + EURulesData.ECONOMY.LOAN_DUCATS);
+            const take = Math.min(left, mat.ducats);
+            mat.ducats = round1(mat.ducats - take);
+            left = round1(left - take);
+        }
+        return { paid: 'loan', amount: amount };
+    };
+    if (result === 'power') {
+        const pool = ['adm', 'dip', 'mil'].filter(f => (mat.monarch || {})[f] > 0)
+            .sort((a, b) => (mat.monarch[b] - mat.monarch[a]) || a.localeCompare(b))[0];
+        if (pool) { mat.monarch[pool] -= R.POWER; return { result, paid: pool, amount: R.POWER }; }
+        const sub = payDucats(R.SUBSTITUTE_DUCATS);
+        return { result, paid: sub.paid, amount: sub.amount, note: 'власти нет — заплачено дукатами' };
+    }
+    if (result === 'manpower') {
+        const available = EUBudget.reserve(mat).available;
+        if (available > 0) {
+            mat.manpowerAvailable = available - R.MANPOWER;
+            mat.manpowerExhausted = (mat.manpowerExhausted || 0) + R.MANPOWER;
+            return { result, paid: 'manpower', amount: R.MANPOWER };
+        }
+        const sub = payDucats(R.SUBSTITUTE_DUCATS);
+        return { result, paid: sub.paid, amount: sub.amount, note: 'людских резервов нет — заплачено дукатами' };
+    }
+    if (result === 'ducats') {
+        const sub = payDucats(R.DUCATS);
+        return { result, paid: sub.paid, amount: sub.amount };
+    }
+    return { result, paid: 'nothing', amount: 0 };
+}
+
+/**
+ * Roll the Rebel Dice of one Area of one Realm (§14.2, "Roll Rebel Dice Area by
+ * Area"): one die per Town/Vassal with Unrest there, resolved in the printed
+ * order of the table. This is the heart of the slice: an ordinary Event can now
+ * end in a lost Unit, a lost Power or a Rebel Town standing on a Province.
+ * @returns {{ok:boolean, reason?:string, area?:string, seats?:string[], rolls?:Array<any>,
+ *            removed?:string[], taken?:string[], rebel?:number}}
+ */
+function rollRebelArea(state, mat, area) {
+    const rows = EURebels.provinces(mat).filter(p => p.counted && p.area
+        && String(p.area).toUpperCase() === String(area || '').toUpperCase());
+    if (!rows.length) return { ok: false, reason: 'в этой области нет беспокойства' };
+    const rebel = EURebels.rebelUnits(mat, area);
+    let units = (mat.armies || []).find(a => String(a.where).toUpperCase() === String(area).toUpperCase());
+    let landLeft = units ? (units.units || [])
+        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+        .reduce((n, u) => n + (u.count || 0), 0) : 0;
+    const rolls = [];
+    const removed = [];
+    const taken = [];
+    for (const row of rows) {
+        const result = rollRebelDie(state);
+        rolls.push({ province: row.name, result });
+        if (result === 'rebellion') {
+            // §14.2 "Rebellion": Units first — one Casualty for each result.
+            if (landLeft > 0) {
+                landLeft -= 1;
+                removeUnit(units, 1);
+                rolls[rolls.length - 1].lost = 'unit';
+                removed.push(row.name);
+            } else {
+                // No Units: Rebels Siege the Province (a Core Province gets a Rebel
+                // Town on top, a non-Core one or an Occupied one is Liberated).
+                const outcome = rebelTake(state, mat, row.name, 1);
+                rolls[rolls.length - 1].lost = outcome.what;
+                if (outcome.what === 'rebel-town') taken.push(row.name);
+            }
+            continue;
+        }
+        if (result === 'unrest') {
+            const gone = removeUnrest(mat, row.name);
+            if (gone) rolls[rolls.length - 1].removed = gone.name;
+            else {
+                const other = EURebels.provinces(mat).filter(p => p.counted && p.name !== row.name)[0];
+                const back = other ? removeUnrest(mat, other.name) : null;
+                rolls[rolls.length - 1].removed = back ? back.name : null;
+            }
+            continue;
+        }
+        rolls[rolls.length - 1].pay = payRebelResult(state, mat, result);
+    }
+    return { ok: true, area: rows[0].area, seats: rows.map(r => r.name), rolls,
+        removed: removed.length ? removed : undefined, taken: taken.length ? taken : undefined,
+        rebel: rebel };
+}
+
+/**
+ * Put Rebel Units into an Area of a Realm (§14.3) — the one writer of that list.
+ * @returns {{area:string, before:number, after:number, refused?:string}}
+ */
+function applyRebelUnits(mat, area, amount) {
+    const name = areaNameOf(area);
+    if (!name) return { area: String(area || ''), before: 0, after: 0, refused: 'на карте нет области «' + area + '»' };
+    mat.rebelUnits = mat.rebelUnits || [];
+    const slot = mat.rebelUnits.find(u => String(u.where).toUpperCase() === name.toUpperCase());
+    const before = slot ? slot.count : 0;
+    const after = Math.max(0, before + amount);
+    if (slot) slot.count = after;
+    else if (after > 0) mat.rebelUnits.push({ where: name, count: after });
+    mat.rebelUnits = mat.rebelUnits.filter(u => (u.count || 0) > 0);
+    return { area: name, before, after };
+}
+
+/**
+ * A step of §14: Unrest lands on the Towns of the named Area, Rebel Units stand
+ * in that Area. An Area the map does not print, or a Realm with no Town there,
+ * is a refusal with its reason — the card says it, nothing is written.
+ * @returns {{field:string, who:string, amount:number, before:number, after:number,
+ *   printed:string, clamped:boolean, area?:string, refused?:string}}
+ */
+function applyRebelStep(state, mat, step) {
+    const area = areaNameOf(step.area);
+    if (!area) {
+        return { field: step.field, who: mat.id, amount: 0, before: 0, after: 0,
+            printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
+    }
+    if (step.field === 'rebelUnits') {
+        const moved = applyRebelUnits(mat, area, step.amount);
+        return { field: 'rebelUnits', who: mat.id, area, amount: step.amount,
+            before: moved.before, after: moved.after, printed: step.printed,
+            clamped: false, refused: moved.refused };
+    }
+    // §14.1: the token goes on a Town/Vassal of this Realm in that Area; a Province
+    // that cannot take it (Occupied, already rebel, already in Unrest) is skipped,
+    // and the count that really landed is returned.
+    const rows = EURebels.provinces(mat).filter(p => p.area
+        && String(p.area).toUpperCase() === area.toUpperCase() && !p.unrest && !p.rebel && !p.occupied);
+    const before = EURebels.provinces(mat).filter(p => p.area
+        && String(p.area).toUpperCase() === area.toUpperCase() && p.counted).length;
+    let added = 0;
+    if (step.amount > 0) {
+        for (const row of rows.slice(0, step.amount)) {
+            const got = addUnrest(state, mat, row.name, 1);
+            if (got.ok) added += 1;
+        }
+    } else {
+        for (const row of EURebels.provinces(mat).filter(p => p.counted
+            && String(p.area).toUpperCase() === area.toUpperCase()).slice(0, -step.amount)) {
+            if (removeUnrest(mat, row.name)) added -= 1;
+        }
+    }
+    if (!added) {
+        return { field: 'unrest', who: mat.id, area, amount: step.amount, before, after: before,
+            printed: step.printed, clamped: false,
+            refused: 'в области «' + area + '» некуда ставить беспокойство' };
+    }
+    return { field: 'unrest', who: mat.id, area, amount: step.amount, before, after: before + added,
+        printed: step.printed, clamped: added !== step.amount };
+}
+
+/** One Area of one Realm rolled, for a panel that offers the button. */
+EURules.rollRebelArea = function (state, mat, area) {
+    return rollRebelArea(state, mat, area);
+};
+
+/** Take one Unit off an Army of the board (§14.2 "Rebellion"). */
+function removeUnit(army, count) {
+    if (!army) return 0;
+    let left = count;
+    for (const unit of army.units || []) {
+        if (!EURulesData.ARMY.LAND.includes(unit.type)) continue;
+        const take = Math.min(left, unit.count || 0);
+        unit.count -= take;
+        left -= take;
+        if (left <= 0) break;
+    }
+    army.units = (army.units || []).filter(u => (u.count || 0) > 0);
+    return count - left;
+}
+
+/**
+ * §14.3 "Rebel Units Sieging" / §14.2 "Rebellion": the Rebels take one Province.
+ * A Core Province of its Owner gets a Rebel Town on top of the Owner's Town; the
+ * Province is Liberated when it is Occupied or is not that Owner's Core Province.
+ * Liberation (§14.3 a-c) — the Owner returns the token to its mat and places a CB
+ * token on the new Owner's Capital; a Territory becomes a DNPR token.
+ * @returns {{what:'rebel-town'|'liberated'|'nothing', province:string, area?:string|null}}
+ */
+function rebelTake(state, mat, name, units) {
+    const seat = unrestSeat(mat, name);
+    if (!seat) return { what: 'nothing', province: name };
+    const town = seat.town;
+    // §14.1: NPR Provinces can never have Unrest, and a Realm's own Town not
+    // Occupied and shielded by this Realm is its Core Province — "Core tokens and
+    // DNPR tokens supersede flags" (§02), and the corpus prints no Core tokens on
+    // the setup cards, so the Owner's own Town is taken as Core here, one rule,
+    // stated once.
+    if (town.occupiedBy) {
+        // §14.3 a: an Enemy Occupant's Town goes back to their mat.
+        const other = matOf(state, town.occupiedBy.realm);
+        if (other) other.occupied = (other.occupied || []).filter(o => String(o.name).toLowerCase() !== String(name).toLowerCase());
+        town.occupiedBy = null;
+        town.unrest = false;
+        return { what: 'liberated', province: name, area: town.area || null };
+    }
+    town.rebel = { size: town.size || 'small', since: state.turn.round, units: Math.max(1, units | 0) };
+    if (!Array.isArray(mat.rebels)) mat.rebels = [];
+    if (!mat.rebels.some(r => String(r.name).toLowerCase() === String(name).toLowerCase())) {
+        mat.rebels.push({ name: town.name, area: town.area || null, size: town.size || 'small' });
+    }
+    return { what: 'rebel-town', province: town.name, area: town.area || null };
+}
+
+/** Going Bankrupt (§7.4, §14.2): the printed penalties, once. */
+function bankrupt(state, mat) {
+    const E = EURulesData.ECONOMY;
+    mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) + E.BANKRUPTCY_STABILITY);
+    mat.prestige = Math.max(0, (mat.prestige || 0) + E.BANKRUPTCY_PRESTIGE);
+    mat.interest = (mat.interest || []).slice(Math.min(E.BANKRUPTCY_DISCARD_INTEREST, (mat.interest || []).length));
+    mat.bankrupt = (mat.bankrupt || 0) + 1;
+    state.bankruptcies = (state.bankruptcies || 0) + 1;
+}
+
+/**
+ * Unrest — a Matter of the table, not of a Turn: an Event (§16.3) and Phase 3
+ * steps G/H both add it, and a Rebel Die may remove it.
+ *   { realm: 'self'|id, province: name, count?: n }
+ */
+EURules.add('unrest', {
+    hint: 'беспокойство: перевернуть жетон провинции лицом «беспокойство»',
+    fields: { realm: 'string?', province: 'string?', count: 'int?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mine = gate.mat;
+        const target = !cmd.realm || cmd.realm === 'self' || cmd.realm === mine.id
+            ? mine : matOf(state, cmd.realm);
+        if (!target) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
+        if (target.id !== mine.id) {
+            // Another Realm's Unrest is an Event's business, not a rival's: only the
+            // card may write it, and the card goes through this same rule.
+            return { ok: false, reason: 'беспокойство ставит событие, а не соперник' };
+        }
+        const rows = EURebels.provinces(mine).filter(p => !p.counted && !p.unrest && !p.rebel && !p.occupied);
+        if (!cmd.province) {
+            // Without a named Province the rule picks the first one that can take
+            // it, so a caller can never leave the Realm half-served.
+            if (!rows.length) return { ok: false, reason: 'все провинции уже под беспокойством' };
+            cmd = Object.assign({}, cmd, { province: rows[0].name });
+        }
+        const count = Math.max(1, cmd.count | 0 || 1);
+        const done = [];
+        const left = rows.filter(p => String(p.name).toLowerCase() !== String(cmd.province).toLowerCase());
+        const first = addUnrest(state, mine, cmd.province, count);
+        if (!first.ok) return { ok: false, reason: first.reason };
+        done.push(first);
+        for (const row of left) {
+            if (done.length >= count) break;
+            const more = addUnrest(state, mine, row.name, 1);
+            if (more.ok) done.push(more);
+        }
+        return { ok: true, log: { kind: 'unrest', data: { seat: ctx.seat, added: done } } };
+    },
+});
+
+/**
+ * Roll Rebel Dice — §14.2. One roll per Area of the Realm, in the printed order
+ * of the map (a Realm whose Areas are rolled one by one stays readable on screen).
+ *   { area?: name }  — one Area, or every Area with Unrest.
+ * The Turn is NOT spent: §14.2 has Events and Phase 3 roll these dice, not a
+ * player's Action, so the command is a Matter of the table like Unrest itself.
+ */
+EURules.add('rollRebels', {
+    hint: 'бросить кубики повстанцев за области с беспокойством (§14.2)',
+    fields: { area: 'string?', realm: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mine = gate.mat;
+        const target = !cmd.realm || cmd.realm === mine.id ? mine : matOf(state, cmd.realm);
+        if (!target) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
+        if (target.id !== mine.id) return { ok: false, reason: 'кубики повстанцев бросает сама держава' };
+        const areas = EURebels.unrestAreas(mine);
+        if (!areas.length) return { ok: false, reason: 'беспокойства нет: кубики не за что бросать' };
+        const wanted = cmd.area ? areas.filter(a => String(a.area).toUpperCase() === String(cmd.area).toUpperCase()) : areas;
+        if (!wanted.length) return { ok: false, reason: 'в этой области нет беспокойства' };
+        const done = [];
+        const refused = [];
+        for (const row of wanted) {
+            const rolled = rollRebelArea(state, mine, row.area);
+            if (rolled.ok) done.push(rolled);
+            else refused.push({ area: row.area, why: rolled.reason });
+        }
+        if (!done.length) return { ok: false, reason: refused[0] ? refused[0].why : 'кубики не брошены' };
+        return { ok: true, log: { kind: 'rebels', data: { seat: ctx.seat, areas: done, refused } } };
+    },
+});
+
+// ---------------------------------------------------------------------------
+//  V16 — Phase 3 «Peace & Rebels», steps G, H and I (§4.3), and the Rebel Units
+//  of step C sieging (§14.3). One command, one step of the printed sequence, so
+//  the table can walk the phase without a screen deciding the order.
+// ---------------------------------------------------------------------------
+
+/** Realms still at War, by realm id (§4.3 H1 reads `state.wars`). */
+function realmsAtWar(state) {
+    const out = new Set();
+    for (const war of state.wars || []) {
+        if (war.ended) continue;
+        out.add(war.attacker);
+        out.add(war.defender);
+    }
+    return out;
+}
+
+/**
+ * Phase 3, steps G-I (§4.3), one printed step at a time:
+ *   G. Religious Dissent — the corpus prints the Religion token on the map, and
+ *      this table has no Religion tokens yet, so the step says so instead of
+ *      guessing which Areas are in Dissent.
+ *   H. Gain/Remove Unrest — 2 Towns for a Realm at War, 1 at −2 Stability, and
+ *      1 removed at +2.
+ *   I. Roll Rebel Dice — one die per Town/Vassal with Unrest, per Area.
+ * The step is the host's: it moves the clock of the phase, not a player's Turn.
+ *   { }
+ */
+EURules.add('peaceStep', {
+    hint: 'шаг фазы «Мир и повстанцы» (G — религия, H — беспокойство, I — кубики)',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'peace') {
+            return { ok: false, reason: 'это шаг фазы «Мир и повстанцы», а сейчас «' + state.turn.phase + '»' };
+        }
+        const step = !state.turn.step ? 'G' : state.turn.step;
+        const served = state.peace || (state.peace = { G: false, H: false, I: false });
+        if (served[step]) {
+            const next = { G: 'H', H: 'I', I: null }[step];
+            if (!next) return { ok: false, reason: 'все шаги фазы уже сделаны' };
+            state.turn.step = next;
+            return { ok: true, log: { kind: 'peaceStep', data: { step: next, done: [] } } };
+        }
+        const done = [];
+        const said = [];
+        if (step === 'G') {
+            // The map's Religion slots are not in this build: one flag, said aloud.
+            said.push('религиозное разномыслие: значки религий на карте этой сборке ещё не переданы');
+            for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+                if (!mat) continue;
+                const vassals = (mat.vassals || []).length;
+                if (!vassals) continue;
+                said.push(mat.id + ': вассалы в областях другой веры — шаг ждёт значков религий');
+            }
+        }
+        if (step === 'H') {
+            const atWar = realmsAtWar(state);
+            for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+                if (!mat) continue;
+                let count = 0;
+                if (atWar.has(mat.id)) count += EURulesData.REBELS.H_WAR_UNREST;
+                if ((mat.stability || 0) <= EURulesData.REBELS.H_BAD_STABILITY) count += 1;
+                if (count) {
+                    const got = addUnrestSomewhere(state, mat, count);
+                    done.push({ realm: mat.id, added: got.added, why: got.why });
+                }
+                if ((mat.stability || 0) >= EURulesData.REBELS.H_GOOD_STABILITY) {
+                    const row = EURebels.provinces(mat).find(p => p.counted);
+                    if (row) {
+                        removeUnrest(mat, row.name);
+                        done.push({ realm: mat.id, removed: row.name });
+                    }
+                }
+            }
+            if (!done.length) said.push('беспокойство добавлять некому: войн нет и стабильность в норме');
+        }
+        if (step === 'I') {
+            for (const [key, mat] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
+                if (!mat) continue;
+                for (const area of EURebels.unrestAreas(mat)) {
+                    const rolled = rollRebelArea(state, mat, area.area);
+                    if (rolled.ok) done.push({ seat: Number(key), realm: mat.id, ...rolled });
+                }
+            }
+            if (!done.length) said.push('кубики повстанцев бросать не за что: беспокойства нет');
+        }
+        served[step] = true;
+        const next = { G: 'H', H: 'I', I: null }[step];
+        if (next) state.turn.step = next;
+        return { ok: true, log: { kind: 'peaceStep', data: { step, done, said, next } } };
+    },
+});
+
+/**
+ * Rebel Units on the map (§14.3): the black Units that only Events and Religious
+ * Dissent bring in. The host places them, because the printed instruction ("Add 3
+ * Rebel Units in LEON") is on the card, not on a player's Turn — and this command
+ * writes them through the same helper the Event step uses, so there is one door.
+ *   { area: name, count?: n, realm?: id }
+ */
+EURules.add('placeRebels', {
+    hint: 'поставить повстанцев в область (так велит напечатанная карта, §14.3)',
+    fields: { area: 'string', count: 'int?', realm: 'string?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const target = cmd.realm ? matOf(state, cmd.realm)
+            : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
+        if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
+        const count = Math.max(1, cmd.count | 0 || 1);
+        const applied = applyRebelUnits(target, cmd.area, count);
+        if (applied.refused) return { ok: false, reason: applied.refused };
+        return { ok: true, log: { kind: 'rebels', data: { realm: target.id, placed: applied } } };
+    },
+});
+
+/** Add Unrest to the first `count` Provinces of a Realm that can take it (§4.3 H). */
+function addUnrestSomewhere(state, mat, count) {
+    const rows = EURebels.provinces(mat).filter(p => !p.unrest && !p.rebel && !p.occupied);
+    const added = [];
+    for (const row of rows.slice(0, Math.max(0, count))) {
+        const got = addUnrest(state, mat, row.name, 1);
+        if (got.ok) added.push(got.name);
+    }
+    return { added, why: added.length < count ? 'свободных провинций меньше, чем требует шаг' : '' };
+}
+
+/**
+ * §4.3 step C: Rebel Units siege the Provinces with Unrest they can take.
+ * One command for the whole map — the Rebels are nobody's Turn, and their order
+ * is printed (most Rebel Units first, ties alphabetically).
+ *   { }
+ */
+EURules.add('rebelSiege', {
+    hint: 'повстанцы осаждают провинции с беспокойством (§4.3 C, §14.3)',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'peace') {
+            return { ok: false, reason: 'повстанцы осаждают в фазе «Мир и повстанцы»' };
+        }
+        const areas = [];
+        for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+            if (!mat) continue;
+            for (const area of EURebels.unrestAreas(mat)) areas.push({ mat, area });
+        }
+        areas.sort((a, b) => (b.area.rebelUnits - a.area.rebelUnits) || a.area.area.localeCompare(b.area.area));
+        const taken = [];
+        for (const { mat, area } of areas) {
+            if (!area.rebelUnits) continue;
+            const rows = EURebels.provinces(mat).filter(p => p.counted && p.area === area.area);
+            for (const name of EURebels.siegeTargets(rows, area.rebelUnits)) {
+                const outcome = rebelTake(state, mat, name, 1);
+                taken.push({ realm: mat.id, province: name, what: outcome.what });
+            }
+        }
+        if (!taken.length) return { ok: false, reason: 'повстанцам нечего осаждать: в областях с беспокойством их нет' };
+        return { ok: true, log: { kind: 'rebelSiege', data: { taken } } };
+    },
+});
 
 // ---------------------------------------------------------------------------
 //  V4 — the Army: recruiting and disbanding. Moving and fighting are V5.
@@ -2421,6 +2965,11 @@ function applyEventStep(state, step) {
     // Alliance and a Royal Marriage. Those are placed, not counted.
     if (field === 'influence' || field === 'claim' || field === 'alliance' || field === 'marriage') {
         return applyTokenStep(state, target, step);
+    }
+    // V16 (§14.1): Unrest goes onto a Town of the printed Area, one Province at a
+    // time, and Rebel Units stand in that Area.
+    if (field === 'unrest' || field === 'rebelUnits') {
+        return applyRebelStep(state, target, step);
     }
     // The three Monarch Powers are one pool object on the mat, not three fields.
     const where = field === 'adm' || field === 'dip' || field === 'mil' ? (target.monarch || {})[field] : undefined;

@@ -444,7 +444,7 @@
     },
     {
       "raw": "Unrest",
-      "count": 342,
+      "count": 344,
       "kind": "icon",
       "icon": "unrest",
       "files": [
@@ -620,7 +620,7 @@
     },
     {
       "raw": "Rebel Units",
-      "count": 104,
+      "count": 106,
       "kind": "icon",
       "icon": "rebel-unit",
       "files": [
