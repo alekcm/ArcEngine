@@ -266,6 +266,47 @@ const EURulesData = {
     },
 
     /**
+     * The Papal Curia — rules/19-papal-curia.md §19.1-19.3.
+     */
+    CURIA: {
+        // §19.1: "a minimum of 2 Cardinals" for Uncontested Control, and the track
+        // numbers its regular slots 1-6.
+        UNCONTESTED_MIN: 2,
+        SLOTS: 6,
+        // "always 1 more than the number of Catholic PRs currently active"
+        SLOTS_OVER_CATHOLICS: 1,
+        // §19.2: the Papal Controller's +1 Diplomatic Power, the 1 Administrative
+        // Power off every Increase Stability Action, and the Ducat off each Advisor.
+        STABILITY_DISCOUNT: 1,
+        ADVISOR_DISCOUNT: 1,
+        // §19.2 "Uncontested Papal Controller": Prestige = Catholic PRs - 1, max 3.
+        UNCONTESTED_PRESTIGE_MAX: 3,
+        // §19.3: 1 Papal Action per Round in Ages I and II, at 2 Diplomatic Power.
+        ACTIONS_PER_ROUND: 2,
+        EXCOMMUNICATE_POWER: 2,
+        CRUSADE_POWER: 2,
+        AGES: [1, 2],
+        // §19.3 "Excommunicate Ruler": the Ruler's Realm loses 1 Prestige and 1
+        // Cardinal, and discards 4 Influence from Catholic Areas.
+        EXCOMMUNICATE_PRESTIGE: 1,
+        EXCOMMUNICATE_CARDINALS: 1,
+        EXCOMMUNICATE_INFLUENCE: 4,
+        // "Call Crusade": the target Area needs 2 Provinces owned by Muslim Realms;
+        // the free Declare War gives 1 Prestige and 2 Mercenary Infantry.
+        CRUSADE_MUSLIM_PROVINCES: 2,
+        CRUSADE_PRESTIGE: 1,
+        CRUSADE_MERCENARIES: 2,
+        // §19.3 "Crusade Scoring": 2 Prestige to each Realm Committed to Crusade,
+        // and -2 if the Area still holds a Muslim Province (or nobody committed).
+        CRUSADE_SCORE: 2,
+        CRUSADE_FAIL: 2,
+        // §19.1 "Capturing Roma": holding Roma means the Roma Cardinal is the only
+        // one the Realm may keep.
+        ROMA_SLOT: 'roma',
+        CATHOLIC: ['catholic', 'counter-reformed'],
+    },
+
+    /**
      * Sieges and Occupation — rules/09c-battles-sieges.md §9.8 and
      * rules/09a-war-capacities-units.md (Siege Strength of a Unit).
      */
@@ -580,6 +621,7 @@ const EURulesData = {
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
         CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
         SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
+        CURIA: 'rules/19-papal-curia.md §19.1-19.3, rules/04-phases-03-05-and-scoring.md §4.4 B/D/E',
         EVENT: 'rules/16a-event-decks-and-guidelines.md §16.1-16.3, rules/16b-event-secondary-effects.md §16.5, rules/05-basic-actions.md (Event Action)',
         TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },

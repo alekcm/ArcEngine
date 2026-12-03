@@ -517,7 +517,58 @@ test('обход: четыре раунда всеми командами, ка�
     state.turn.seat = seatOfEmpire;
     state.mats[seatOfEmpire].hasPassed = false;
     act(seatOfEmpire, { t: 'raiseAuthority' }, { must: false });
+    // §19.1: a Cardinal is a Catholic cube. The real Realm religion seeds the walk
+    // (Castile is Catholic at 1444); the printed track must reach the top only
+    // through a Catholic at this table.
+    // The walk's own history may have changed the State Religion by now, so the
+    // cube is laid under the Catholic faith and the previous faith is put back.
+    const faithBefore = state.mats[0].religion;
+    state.mats[0].religion = 'catholic';
     act(0, { t: 'cardinal', realm: state.mats[0].id, count: 1 });
+    state.mats[0].religion = faithBefore;
+    // V24 (§19.1): the Scenario's printed opening Curia, then the two Papal
+    // Actions and the Prestige of Step E. All of them are matters of the table,
+    // so the host moves them outside the clock — the walk's own turn order has
+    // already passed the Action Phase where a player would send them.
+    state.opts.scenario = 'S1-01';   // a printed Curia, so the page can be seated
+    act(0, { t: 'seatCuria' }, { must: false });
+    // Without a printed opening, the track is filled by hand, the way the Status
+    // Mat is: the Catholic cube of seat 0 and one for the neighbour who shares it.
+    if (!state.curia.track.some(x => x)) {
+        const keep = [state.mats[0].religion, state.mats[1].religion];
+        state.mats[0].religion = 'catholic';
+        state.mats[1].religion = 'catholic';
+        act(0, { t: 'cardinal', realm: state.mats[0].id, count: 2 });
+        state.mats[0].religion = keep[0];
+        state.mats[1].religion = keep[1];
+    }
+    // The Papal Actions of Ages I and II are the Controller's; the walk gives the
+    // Controller the Diplomatic Power the card prints and the Round's two uses.
+    const controller = R.curiaController(state);
+    const cSeat = Object.keys(state.mats).find(k => state.mats[k].id === controller.realm);
+    if (cSeat !== undefined && Number(state.turn.age) <= 2) {
+        state.curia.actions = 0;
+        state.curia.round = state.turn.age + '.' + state.turn.round;
+        state.mats[cSeat].monarch.dip = Math.max(state.mats[cSeat].monarch.dip, 6);
+        // A Catholic Realm other than the Controller, for the Excommunication.
+        const other = Object.keys(state.mats).find(k => k !== cSeat && state.mats[k].religion === 'catholic');
+        const keepFaith = other === undefined ? null : state.mats[other].religion;
+        if (other !== undefined) state.mats[other].religion = 'catholic';
+        act(Number(cSeat), { t: 'papalAction', action: 'excommunicate', realm: state.mats[other !== undefined ? other : cSeat].id }, { must: false });
+        if (other !== undefined) state.mats[other].religion = keepFaith;
+        // ANDALUCIA is the printed Area whose Provinces are Muslim at 1444.
+        act(Number(cSeat), { t: 'papalAction', action: 'crusade', area: 'ANDALUCIA' }, { must: false });
+    }
+    // Step E is scored once a Round, in the Income Phase: the walk opens the phase
+    // with the mat the seat already has.
+    const phaseBefore = state.turn.phase;
+    const roundBefore = state.prestigeScoredRound;
+    state.turn.phase = 'income';
+    state.mats[0].papalController = true;
+    act(0, { t: 'scorePrestige' }, { must: false });
+    state.turn.phase = phaseBefore;
+    void roundBefore;
+
     // §15.2 «Change State Religion» (V22): the fourth Cleanup closed Age I, so the
     // printed "from Age II onwards" now holds. The walk gives the seat a Turn of
     // the Action Phase to take it, and reads the printed price afterwards.

@@ -641,6 +641,76 @@ function parseSecondary(line) {
     return { keys, mortality, colours };
 }
 
+/**
+ * §19.1 with the Scenario books: the Papal Curia's opening position. Every Scenario
+ * prints one line, "›Castile controls [Cardinal] #1, ›Austria [Cardinal] #2, …", and
+ * the Roma slot is printed separately ("›Papal States controls the Roma [Cardinal]"
+ * in S1-02). Those lines are facts of the setup, so they are read, not invented: a
+ * Realm the aid names is matched by the Realm names of the realms file.
+ * @returns {{scenarios: Array<any>}}
+ */
+function parseCuria() {
+    const dir = 'scenarios';
+    const out = [];
+    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
+    const all = book.realms || [];
+    // The aid abbreviates ("Papal St.", "Spain*"), the Scenario prints the name in
+    // full ("Papal States", "Spain I"): both are the same Realm, read word by word.
+    const known = new Map();
+    for (const r of all) {
+        const full = String(r.name).replace(/\*/g, '').toUpperCase();
+        known.set(full, r.id);
+        const head = full.replace(/\.$/, '');
+        if (!known.has(head)) known.set(head, r.id);
+    }
+    /** The id of a name the Scenario prints, or "" — never a guess by position. */
+    const named = raw => {
+        // "Spain I" carries the Scenario's roman numeral; it is the same Realm.
+        const want = String(raw || '').toUpperCase().replace(/\s+[IVX]+$/, '').trim();
+        if (known.has(want)) return known.get(want);
+        const words = want.replace(/\./g, '').split(/\s+/).filter(Boolean);
+        // The Scenario prints the name in full, the aid abbreviates it ("Papal
+        // St."): the same number of words, each one a beginning of the other.
+        const fits = all.filter(r => {
+            const parts = String(r.name).replace(/\*/g, '').toUpperCase().replace(/\./g, '')
+                .split(/\s+/).filter(Boolean);
+            if (parts.length !== words.length) return false;
+            return words.every((w, i) => parts[i].startsWith(w) || w.startsWith(parts[i]));
+        });
+        return fits.length === 1 ? fits[0].id : '';
+    };
+    for (const name of fs.readdirSync(files(dir)).filter(n => /^scenarios-i-s1-\d+\.md$/.test(n)).sort()) {
+        const rel = dir + '/' + name;
+        const text = read(rel);
+        const head = /^#\s+(S1-\d+):\s*(.+)$/m.exec(text);
+        if (!head) continue;
+        const part = /###\s*Papal Curia\s*\n+([^\n]+)/.exec(text);
+        if (!part) continue;
+        const line = part[1].trim();
+        const cards = [];
+        for (const m of line.matchAll(/›([^[,\n]+?)\s*(?:controls\s*)?\[Cardinal\]\s*#(\d+)/g)) {
+            const printed = m[1].trim();
+            const id = named(printed);
+            cards.push({ realm: id, printed, slot: Number(m[2]) });
+        }
+        const roma = /›([^,\n]+?)\s+controls\s+the\s+Roma\s*\[Cardinal\]/i.exec(line);
+        // "This means that the Papal Curia is not in play" (S1-00) is a scenario
+        // where §19 is switched off; it has no line of its own and is not listed.
+        out.push({
+            id: head[1],
+            title: head[2].trim(),
+            source: rel,
+            cards,
+            roma: roma ? named(roma[1]) : '',
+            romaPrinted: roma ? roma[1].trim() : '',
+            // Slots a Scenario leaves empty are blocked off: §19.1 numbers the slots
+            // 1-6 and plays only those up to Catholic PRs + 1.
+            inPlay: cards.length + (roma ? 1 : 0),
+        });
+    }
+    return { scenarios: out };
+}
+
 function parseEvents() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir)).filter(n => /^dd-events-.*\.md$/.test(n)).sort();
@@ -1476,6 +1546,7 @@ export function build() {
     const actionCards = parseActionCards();
     const areaBook = parseAreas();
     const tradeCards = parseTradeCards();
+    const curia = parseCuria();
     const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
     const aliases = [];
@@ -1533,6 +1604,8 @@ export function build() {
         ideas: extra.ideas.length,
         missions: extra.missions.length,
         milestones: extra.milestones.length,
+        curiaScenarios: curia.scenarios.length,
+        curiaCards: curia.scenarios.reduce((n, s2) => n + s2.cards.length, 0),
         decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
     };
 
@@ -1558,6 +1631,9 @@ export function build() {
             faithsUncertain: areaBook.faithsUncertain },
         'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
             cards: parseEvents() },
+        'curia.json': { version: 1,
+            source: 'scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)',
+            scenarios: curia.scenarios },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,

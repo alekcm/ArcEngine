@@ -114,6 +114,21 @@ const EURules = {
      */
     landOf: null,
     /**
+     * §19.1: the Curia's printed opening position of a Scenario, or null.
+     * @type {(state:any)=>{track:Array<string>, roma:string|null, id:string}|null}
+     */
+    openingCuria: null,
+    /**
+     * §19.1: how many regular Cardinal slots are in play (Catholic PRs + 1).
+     * @type {(state:any)=>number}
+     */
+    curiaSlots: null,
+    /**
+     * §19.1-19.2: the Papal Controller, and whether the control is Uncontested.
+     * @type {(state:any)=>{realm:string|null, uncontested:boolean, most:number, tied:string[]}}
+     */
+    curiaController: null,
+    /**
      * Lay a Religion token on an Area of this table (`state.areaFaiths`).
      * @type {(state:any, area:string, faith:string|null)=>string|null}
      */
@@ -1032,15 +1047,127 @@ EURules.add('raiseAuthority', {
     },
 });
 
+// ---------------------------------------------------------------------------
+//  V24 — The Papal Curia (rules/19 §19.1-19.3): the track of Cardinal slots, the
+//  Papal Controller, the Uncontested Controller's Prestige, and the two Papal
+//  Actions of Ages I and II. The track is `state.curia.track` — one entry per
+//  slot, left to right, exactly as the Status Mat prints it.
+// ---------------------------------------------------------------------------
+
+/** The Curia of this table, made once; the opening position is the Scenario's. */
+function curiaOf(state) {
+    if (!state.curia) state.curia = { track: [], roma: null, actions: 0, round: '', crusade: null };
+    if (!Array.isArray(state.curia.track)) state.curia.track = [];
+    return state.curia;
+}
+
 /**
- * A Cardinal (§19.1): a cube on the Papal Curia track. The track itself — slots,
- * sliding and the Roma slot — needs the Status Mat, which this build does not
- * print yet, so the counter lives on the mat and the screen says what is missing.
- *   { realm?: id, count?: ±n }
+ * The printed opening Curia of a Scenario (`data/curia.json`): the Roma slot and
+ * the numbered slots left to right. A Scenario this build cannot name is empty,
+ * and the panel says so instead of inventing cubes.
+ * @returns {{track: Array<string>, roma: string|null, id: string}|null}
+ */
+EURules.openingCuria = function openingCuria(state) {
+    const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : {});
+    const book = data.curia ? data.curia : { scenarios: [] };
+    const list = book.scenarios || [];
+    if (!list.length) return null;
+    const want = state.opts && state.opts.scenario ? String(state.opts.scenario) : '';
+    const hit = list.find(s => s.id === want) || null;
+    if (!hit) return null;
+    const track = [];
+    for (const card of hit.cards.slice().sort((a, b) => a.slot - b.slot)) track.push(card.realm || null);
+    return { id: hit.id, roma: hit.roma || null, track };
+};
+
+/** §19.2: the Realms whose State Religion is Catholic (Counter-Reformed counts). */
+function catholicRealms(state) {
+    const catholic = EURulesData.CURIA.CATHOLIC;
+    return Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .filter(m => m && catholic.includes(String(m.religion || '').toLowerCase()));
+}
+
+/**
+ * §19.1 \"Cardinals\": the number of regular slots in play is always 1 more than the
+ * number of Catholic PRs; the Roma slot comes in addition.
+ */
+EURules.curiaSlots = function curiaSlots(state) {
+    const cfg = EURulesData.CURIA;
+    const count = catholicRealms(state).length;
+    return Math.max(1, Math.min(cfg.SLOTS, count + cfg.SLOTS_OVER_CATHOLICS));
+};
+
+/**
+ * §19.1-19.2: who controls the Curia. Most Cardinals wins; on a tie, the leftmost
+ * Cardinal among the tied Realms wins, and the Prestige bonus is then withheld.
+ * @returns {{realm: string|null, uncontested: boolean, most: number,
+ *   leftmost: string|null, tied: string[]}}
+ */
+EURules.curiaController = function curiaController(state) {
+    const curia = curiaOf(state);
+    const seats = new Map();
+    curia.track.forEach((owner, at) => {
+        if (!owner) return;
+        if (!seats.has(owner)) seats.set(owner, { count: 0, leftmost: at });
+        seats.get(owner).count += 1;
+    });
+    const roma = curia.roma;
+    const rows = [...seats.entries()].map(([realm, info]) => ({ realm, ...info }));
+    if (roma) {
+        // The Roma Cardinal is the leftmost slot of the track, so it decides ties.
+        const row = rows.find(r => r.realm === roma);
+        if (row) row.leftmost = -1;
+        else rows.push({ realm: roma, count: 0, leftmost: -1 });
+    }
+    if (!rows.length) return { realm: null, uncontested: false, most: 0, leftmost: null, tied: [] };
+    const most = Math.max(...rows.map(r => r.count));
+    const tied = rows.filter(r => r.count === most)
+        .sort((a, b) => a.leftmost - b.leftmost || String(a.realm).localeCompare(String(b.realm)));
+    const winner = tied[0];
+    return {
+        realm: winner.realm,
+        // \"at least 2 Cardinals, and most Cardinals with no tie\"
+        uncontested: most >= EURulesData.CURIA.UNCONTESTED_MIN && tied.length === 1,
+        most,
+        leftmost: winner.realm,
+        tied: tied.map(t => t.realm),
+    };
+};
+
+/**
+ * §19.1: a new Cardinal goes into slot 1, every Cardinal already on the track is
+ * slid one place right, and the one in the rightmost slot of the track goes home
+ * to its owner. The Roma slot is not part of the slide.
+ * @returns {{realm: string, slot: number, slid: number, returned: string|null}}
+ */
+function gainCardinal(state, realm) {
+    const curia = curiaOf(state);
+    const slots = EURules.curiaSlots(state);
+    curia.track = curia.track.slice(0, slots);
+    while (curia.track.length < slots) curia.track.push(null);
+    const returned = curia.track[slots - 1] || null;
+    curia.track.pop();
+    curia.track.unshift(realm);
+    return { realm, slot: 1, slid: slots - 1, returned };
+}
+
+/** Put the printed opening Curia on the table (§19.1, the Scenario's setup). */
+function seatCuria(state, opening) {
+    const curia = curiaOf(state);
+    curia.track = opening.track.slice();
+    curia.roma = opening.roma;
+    return curia;
+}
+
+/**
+ * A Cardinal (§19.1): a cube on the Papal Curia track. Gaining one slides the
+ * track and may return the rightmost Cardinal to its owner; losing one (an
+ * Excommunication, a dying Cardinal) takes the card's own choice of cube.
+ *   { realm?: id, count?: ±n, slot?: number, roma?: bool }
  */
 EURules.add('cardinal', {
     hint: 'кардинал: кубик на трек курии (§19.1)',
-    fields: { realm: 'string?', count: 'int?' },
+    fields: { realm: 'string?', count: 'int?', slot: 'int?' },
     roles: ['host'],
     apply(state, cmd) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
@@ -1048,12 +1175,292 @@ EURules.add('cardinal', {
         if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
         const count = cmd.count === undefined ? 1 : cmd.count | 0;
         if (!count) return { ok: false, reason: 'сколько кардиналов: ±1' };
-        const before = Number(target.cardinals) || 0;
-        target.cardinals = Math.max(0, before + count);
-        return { ok: true, log: { kind: 'cardinal', data: { realm: target.id, before,
-            after: target.cardinals, said: 'трек курии на планшете статуса этой сборке ещё не передан' } } };
+        const catholic = EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase());
+        if (count > 0 && !catholic) {
+            // §19: \"Only PRs whose State Religion is Catholic may have Cardinals\".
+            return { ok: false, reason: 'кардиналы бывают только у католических держав' };
+        }
+        const curia = curiaOf(state);
+        const before = curia.track.filter(x => x === target.id).length + (curia.roma === target.id ? 1 : 0);
+        const log = [];
+        if (count > 0) {
+            for (let i = 0; i < count; i++) log.push(gainCardinal(state, target.id));
+        } else {
+            // Taking a Cardinal off: the card names the slot; without one, the
+            // rightmost cube of that Realm goes home (as \"Cardinal Dies\" prints).
+            let left = -count;
+            const named = cmd.slot === undefined ? null : Math.max(1, cmd.slot | 0) - 1;
+            while (left > 0) {
+                let at = -1;
+                if (named !== null && curia.track[named] === target.id) at = named;
+                for (let i = curia.track.length - 1; i >= 0 && at < 0; i--) {
+                    if (curia.track[i] === target.id) at = i;
+                }
+                if (at < 0) break;
+                curia.track[at] = null;
+                left -= 1;
+            }
+        }
+        target.cardinals = curia.track.filter(x => x === target.id).length
+            + (curia.roma === target.id ? 1 : 0);
+        const control = EURules.curiaController(state);
+        return { ok: true, log: { kind: 'cardinal', data: {
+            realm: target.id, before, after: target.cardinals,
+            track: curia.track.slice(), roma: curia.roma,
+            controller: control.realm, uncontested: control.uncontested,
+            returned: log.map(x => x.returned).filter(Boolean) } } };
     },
 });
+
+/**
+ * Put the Scenario's printed opening Curia on the table (§19.1, §19 of the
+ * Scenario book). The setup prints the cubes, so this is a reading of the page,
+ * never a shuffle: a Scenario this build does not print is refused in the open.
+ *   {}
+ */
+EURules.add('seatCuria', {
+    hint: 'разложить печатную стартовую курию сценария (§19.1)',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const opening = EURules.openingCuria(state);
+        if (!opening) {
+            return { ok: false, reason: 'стартовая курия этого сценария не напечатана: назовите сценарий' };
+        }
+        // The printed cards are for the Realms of that Scenario: a Realm not at
+        // this table has no cube to put down, and the log says which one.
+        const absent = [];
+        opening.track = opening.track.map(realm => {
+            if (realm && !matOf(state, realm)) { absent.push(realm); return null; }
+            return realm;
+        });
+        const curia = seatCuria(state, opening);
+        curia.actions = 0;
+        curia.round = state.turn.age + '.' + state.turn.round;
+        const control = EURules.curiaController(state);
+        return { ok: true, log: { kind: 'papal', data: {
+            scenario: opening.id, track: curia.track.slice(), roma: curia.roma, absent,
+            controller: control.realm, uncontested: control.uncontested } } };
+    },
+});
+
+/**
+ * §19.3 Papal Actions, 1 per Round in Ages I and II, at 2 Diplomatic Power each.
+ *   { action: 'excommunicate'|'crusade', realm?: id, area?: string }
+ */
+EURules.add('papalAction', {
+    hint: 'папское действие: отлучение или крестовый поход (§19.3)',
+    fields: { action: 'string', realm: 'string?', area: 'string?',
+        // For a Crusade, `realm` is the free Declare War target with Provinces there.
+        war: 'bool?' },
+    roles: ['host', 'player'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const cfg = EURulesData.CURIA;
+        if (!cfg.AGES.includes(state.turn.age)) {
+            return { ok: false, reason: 'папские действия — только в эпохах I и II' };
+        }
+        const curia = curiaOf(state);
+        const control = EURules.curiaController(state);
+        if (!control.realm) return { ok: false, reason: 'курия пуста: папских действий нет' };
+        // The Controller is the Active Player in a player's game, and the host
+        // sends it in a hot-seat one: the seat of the Controller is the check.
+        const controllerSeat = matsAtTable(state).find(x => x.mat.id === control.realm);
+        if (!controllerSeat) return { ok: false, reason: 'державы-контролёра нет за столом' };
+        if (ctx.seat >= 0 && ctx.seat !== controllerSeat.seat) {
+            return { ok: false, reason: 'папское действие делает контролёр курии' };
+        }
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (curia.round === mark && curia.actions >= cfg.ACTIONS_PER_ROUND) {
+            return { ok: false, reason: 'в этом раунде папские действия уже сделаны' };
+        }
+        const mat = controllerSeat.mat;
+        const power = cmd.action === 'excommunicate' ? cfg.EXCOMMUNICATE_POWER
+            : cmd.action === 'crusade' ? cfg.CRUSADE_POWER : 0;
+        if (!power) return { ok: false, reason: 'такого папского действия в §19.3 нет' };
+        if ((mat.monarch.dip || 0) < power) return { ok: false, reason: 'нужно ' + power + ' дипломатии' };
+
+        if (cmd.action === 'excommunicate') {
+            const target = cmd.realm ? matOf(state, cmd.realm) : null;
+            if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
+            if (!cfg.CATHOLIC.includes(String(target.religion || '').toLowerCase())) {
+                return { ok: false, reason: 'отлучить можно только католическую державу' };
+            }
+            if (target.id === mat.id) return { ok: false, reason: 'себя не отлучают' };
+            mat.monarch.dip -= power;
+            state.excommunicated = target.id;
+            // The Ruler's Realm: -1 Prestige, -1 Cardinal (never the Roma one), and
+            // 4 Influence out of Catholic Areas.
+            target.prestige = Math.max(0, (target.prestige || 0) - cfg.EXCOMMUNICATE_PRESTIGE);
+            let takenCardinal = false;
+            if (curia.roma !== target.id) {
+                const at = curia.track.lastIndexOf(target.id);
+                if (at >= 0) { curia.track[at] = null; takenCardinal = true; }
+            }
+            target.cardinals = curia.track.filter(x => x === target.id).length
+                + (curia.roma === target.id ? 1 : 0);
+            // Influence is taken out of Areas of the Catholic faith only.
+            const faiths = EURules.faiths(state);
+            const catholicAreas = new Set(Object.keys(faiths).filter(a => faiths[a] === 'catholic'
+                || faiths[a] === 'counter-reformed').map(a => a.toUpperCase()));
+            const gone = removeInfluence(state, target, cfg.EXCOMMUNICATE_INFLUENCE, catholicAreas);
+            curia.round = mark;
+            curia.actions += 1;
+            return { ok: true, log: { kind: 'papal', data: {
+                action: 'excommunicate', controller: mat.id, target: target.id, power,
+                prestige: target.prestige, cardinal: takenCardinal,
+                influence: gone.removed, roma: curia.roma } } };
+        }
+        // Call Crusade: an Area with at least 2 Provinces owned by Muslim Realms.
+        // The Muslim Realms include the NPRs, which are on the map and not at the
+        // table: the printed religion of the Realm is what counts, not the seat.
+        const area = areaNameOf(cmd.area);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        const muslim = (EU_DATA.realms.realms || [])
+            .filter(r => r && String(r.religion1444 || '').toLowerCase() === 'muslim')
+            .map(r => r.id);
+        let count = 0;
+        for (const nprId of muslim) {
+            count += EUNpr.allProvinces(state, nprId)
+                .filter(p => String(p.area || '').toUpperCase() === area).length;
+        }
+        if (count < cfg.CRUSADE_MUSLIM_PROVINCES) {
+            return { ok: false, reason: 'в области меньше ' + cfg.CRUSADE_MUSLIM_PROVINCES + ' провинций мусульманских держав' };
+        }
+        mat.monarch.dip -= power;
+        curia.crusade = { area, by: mat.id, round: mark, committed: [] };
+        curia.round = mark;
+        curia.actions += 1;
+        // §19.3: "You may immediately take a free Declare War Action targeting any
+        // Muslim Realm(s) with Provinces in the target Area" — 1 Prestige and 2
+        // Mercenary Infantry for free, and the Controller is tagged Committed.
+        let war = null;
+        if (cmd.realm) {
+            const foe = EU_DATA.realms.realms.find(r => r.id === cmd.realm) || null;
+            if (!foe || String(foe.religion1444 || '').toLowerCase() !== 'muslim') {
+                return { ok: false, reason: 'крестовый поход объявляют мусульманской державе' };
+            }
+            const inArea = typeof EUNpr !== 'undefined' && EUNpr
+                ? EUNpr.allProvinces(state, foe.id).filter(p => String(p.area || '').toUpperCase() === area)
+                : [];
+            if (!inArea.length) {
+                return { ok: false, reason: 'у этой державы нет провинций в области похода' };
+            }
+            if (warBetween(state, mat.id, foe.id)) {
+                return { ok: false, reason: 'война с этой державой уже идёт' };
+            }
+            war = { id: 'war-' + ((state.warSeq || 0) + 1), attacker: mat.id, defender: foe.id,
+                npr: !matOf(state, foe.id), since: { age: state.turn.age, round: state.turn.round },
+                casus: true, crusade: area };
+            state.warSeq = (state.warSeq || 0) + 1;
+            state.wars = (state.wars || []).concat([war]);
+            mat.prestige = (mat.prestige || 0) + cfg.CRUSADE_PRESTIGE;
+            for (let i = 0; i < cfg.CRUSADE_MERCENARIES; i++) {
+                addUnits(mat, area, 'infantry', 1, true);
+            }
+            curia.crusade.committed = [mat.id];
+        }
+        return { ok: true, log: { kind: 'papal', data: {
+            action: 'crusade', controller: mat.id, area, power, muslimProvinces: count,
+            war: war ? war.defender : null, mercenaries: war ? cfg.CRUSADE_MERCENARIES : 0,
+            committed: curia.crusade.committed.slice() } } };
+    },
+});
+
+/**
+ * §4.4 Step E — the Prestige of the Round, as the printed list gives it: the
+ * Uncontested Papal Controller, the Emperor at full Imperial Authority, the
+ * \"Absolute Monarchy\" Idea with positive Stability, and an active Crusade.
+ * The host sends it once per Round; every line is its own printed rule.
+ *   {}
+ */
+EURules.add('scorePrestige', {
+    hint: 'престиж фазы 4, шаг E: курия, император, Absolute Monarchy, крестовый поход',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        if (state.turn.phase !== 'income') {
+            return { ok: false, reason: 'шаг E — в фазе «Доход и содержание»' };
+        }
+        const cfg = EURulesData.CURIA;
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (state.prestigeScoredRound === mark) return { ok: false, reason: 'престиж этого раунда уже посчитан' };
+        const rows = [];
+        // 1. Uncontested Papal Controller: Catholic PRs - 1, max 3.
+        const catholics = catholicRealms(state).length;
+        const control = EURules.curiaController(state);
+        if (control.realm && control.uncontested) {
+            const amount = Math.min(cfg.UNCONTESTED_PRESTIGE_MAX, Math.max(0, catholics - 1));
+            const mat = matOf(state, control.realm);
+            if (mat && amount) {
+                mat.prestige = (mat.prestige || 0) + amount;
+                rows.push({ reason: 'курия без спора', realm: mat.id, prestige: amount });
+            }
+        }
+        // 2. The Emperor at Imperial Authority 6 scores 1.
+        for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+            if (!mat) continue;
+            if (mat.emperor && Number(mat.imperialAuthority) >= EURulesData.HRE.MAX) {
+                mat.prestige = (mat.prestige || 0) + 1;
+                rows.push({ reason: 'империя на пределе', realm: mat.id, prestige: 1 });
+            }
+            // 3. \"Absolute Monarchy\" with positive Stability scores 1.
+            const ideas = (mat.ideas || []).map(id => (ideaFace(id) || {}).title || '');
+            if ((mat.stability || 0) > 0 && ideas.some(t => /absolute monarchy/i.test(t))) {
+                mat.prestige = (mat.prestige || 0) + 1;
+                rows.push({ reason: 'Absolute Monarchy', realm: mat.id, prestige: 1 });
+            }
+        }
+        // 4. Crusade scoring, then the token comes off the board.
+        const curia = curiaOf(state);
+        if (curia.crusade) {
+            // §19.3: "no Provinces Owned by Muslim Realms left there" — the map's
+            // Muslim Realms, NPRs included, are the ones that own the Provinces.
+            const area = curia.crusade.area;
+            let muslimLeft = 0;
+            for (const realm of (EU_DATA.realms.realms || [])) {
+                if (!realm || String(realm.religion1444 || '').toLowerCase() !== 'muslim') continue;
+                if (typeof EUNpr === 'undefined' || !EUNpr) continue;
+                muslimLeft += EUNpr.allProvinces(state, realm.id)
+                    .filter(p => String(p.area || '').toUpperCase() === area).length;
+            }
+            const committed = curia.crusade.committed || [];
+            if (!committed.length) {
+                const mat = matOf(state, curia.crusade.by);
+                if (mat) {
+                    mat.prestige = Math.max(0, (mat.prestige || 0) - cfg.CRUSADE_FAIL);
+                    rows.push({ reason: 'крестовый поход без участников', realm: mat.id, prestige: -cfg.CRUSADE_FAIL });
+                }
+            } else {
+                for (const realm of committed) {
+                    const mat = matOf(state, realm);
+                    if (!mat) continue;
+                    // "any Units in the Crusade's target Area" is the Unit's `where`,
+                    // the same place the Battle rules read an Army from.
+                    const holds = (mat.units || []).some(u => String(u.where || '').toUpperCase() === area)
+                        || (mat.armies || []).some(a => String(a.where || '').toUpperCase() === area);
+                    const amount = muslimLeft === 0 && holds ? cfg.CRUSADE_SCORE : -cfg.CRUSADE_FAIL;
+                    mat.prestige = Math.max(0, (mat.prestige || 0) + amount);
+                    rows.push({ reason: amount > 0 ? 'крестовый поход удался' : 'крестовый поход провалился',
+                        realm: mat.id, prestige: amount });
+                }
+            }
+            curia.crusade = null;
+        }
+        // §4.4 E: \"remove the Crusade/Excommunicated token … in Step E\".
+        if (state.excommunicated) {
+            rows.push({ reason: 'отлучение снято', realm: state.excommunicated, prestige: 0 });
+            state.excommunicated = null;
+        }
+        state.prestigeScoredRound = mark;
+        return { ok: true, log: { kind: 'prestige', data: { round: mark, rows,
+            controller: control.realm, uncontested: control.uncontested, catholics } } };
+    },
+});
+
+
 
 // ---------------------------------------------------------------------------
 //  V16 — Unrest, Rebel Dice and Rebels (§14, and steps G-I of §4.3).
@@ -1244,7 +1651,8 @@ function applyRebelUnits(mat, area, amount) {
  * in that Area. An Area the map does not print, or a Realm with no Town there,
  * is a refusal with its reason — the card says it, nothing is written.
  * @returns {{field:string, who:string, amount:number, before:number, after:number,
- *   printed:string, clamped:boolean, area?:string, refused?:string}}
+ *   printed:string, clamped:boolean, area?:string, refused?:string,
+ *   returned?:string[]}}
  */
 function applyRebelStep(state, mat, step) {
     const area = areaNameOf(step.area);
@@ -3715,7 +4123,8 @@ function realmNamesOf(state) {
  * treasury or a pool below zero is clamped at the printed floor, not refused: the
  * card is already played and the Event Action taken (§05 "Event — mandatory").
  * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean,
- *   area?:string, with?:string, refused?:string, target?:string}|null}
+ *   area?:string, with?:string, refused?:string, target?:string,
+ *   returned?:string[]}|null}
  */
 function applyEventStep(state, step) {
     // A printed War between two Realms (§16.3): neither side may be a seat, so it is
@@ -3748,10 +4157,29 @@ function applyEventStep(state, step) {
             before: moved.before, after: moved.after, printed: step.printed, clamped: moved.clamped };
     }
     if (field === 'cardinal') {
-        const before = Number(target.cardinals) || 0;
-        target.cardinals = Math.max(0, before + step.amount);
+        // §19.1: a Cardinal is a cube on the shared track, so gaining one slides
+        // the track (and may send the rightmost cube home). Losing one is the
+        // card's own removal, handled by the same `cardinal` command.
+        const curia = curiaOf(state);
+        const before = curia.track.filter(x => x === target.id).length
+            + (curia.roma === target.id ? 1 : 0);
+        const moves = [];
+        if (step.amount > 0) {
+            for (let i = 0; i < step.amount; i++) moves.push(gainCardinal(state, target.id));
+        } else {
+            let left = -step.amount;
+            while (left > 0) {
+                const at = curia.track.lastIndexOf(target.id);
+                if (at < 0) break;
+                curia.track[at] = null;
+                left -= 1;
+            }
+        }
+        target.cardinals = curia.track.filter(x => x === target.id).length
+            + (curia.roma === target.id ? 1 : 0);
         return { field: 'cardinal', who: target.id, amount: step.amount, before,
-            after: target.cardinals, printed: step.printed, clamped: false };
+            after: target.cardinals, printed: step.printed, clamped: false,
+            returned: moves.map(m => m.returned).filter(Boolean) };
     }
     // The three Monarch Powers are one pool object on the mat, not three fields.
     const where = field === 'adm' || field === 'dip' || field === 'mil' ? (target.monarch || {})[field] : undefined;

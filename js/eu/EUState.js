@@ -71,11 +71,19 @@ const EUState = {
         // The printed faith stays in data/areas.json; this is the history on top.
         // It starts empty (a board with no tokens changed) — see `create`.
         areaFaiths: 'public',
+        // V24: the Papal Curia — the Cardinal track, the Roma slot, the Papal
+        // Actions of the Round and an active Crusade (§19.1-19.3). Printed cubes
+        // on the Status Mat, so the whole table sees them.
+        curia: 'public',
+        // V24: the Realm carrying the Excommunicated token, if any (§19.3).
+        excommunicated: 'public',
+        // V24: which Round's Prestige (Phase 4, Step E) was already scored.
+        prestigeScoredRound: 'public',
     },
 
     /**
      * A fresh lobby.
-     * @param {{seed?:number, maxSeats?:number}} [opts]
+     * @param {{seed?:number, maxSeats?:number, scenario?:string}} [opts]
      */
     create(opts = {}) {
         const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
@@ -85,7 +93,10 @@ const EUState = {
             phase: 'lobby',
             seats: [],
             log: [],
-            opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)) },
+            // §19.1 and the Scenario books: `scenario` names the printed setup
+            // (S1-01 …), whose Papal Curia is a fact of the page, not a shuffle.
+            opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)),
+                scenario: typeof opts.scenario === 'string' ? opts.scenario : '' },
             realms: {},
             // The mats of the seated Realms: towns, ducats, monarch power, units.
             mats: {},
@@ -134,6 +145,10 @@ const EUState = {
             // V23: Religion tokens laid on Areas by this table — `{ AREA: faith }`.
             // The boards' printed faiths stay in the data; this is only what changed.
             areaFaiths: {},
+            // V24: the Curia starts empty; a Scenario seats its printed opening.
+            curia: { track: [], roma: null, actions: 0, round: '', crusade: null },
+            excommunicated: null,
+            prestigeScoredRound: '',
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

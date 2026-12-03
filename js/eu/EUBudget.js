@@ -77,7 +77,10 @@ const EUBudget = {
             else if (unit.mercenary) mercenary += unit.count || 1;
             else regular += unit.count || 1;
         }
-        const advisors = (realm.advisors || []).reduce((n, a) => n + (a.upkeep || 0), 0);
+        // §19.2: the Papal Controller pays 1 Ducat fewer per Advisor.
+        const list = realm.advisors || [];
+        const advisors = list.reduce((n, a) => n + (a.upkeep || 0), 0)
+            - (realm.papalController ? list.length * EURulesData.CURIA.ADVISOR_DISCOUNT : 0);
         const total = regular * EURulesData.UNITS.infantry.upkeep
             + mercenary * EURulesData.UNITS.infantry.mercenaryUpkeep
             + ships * EURulesData.UNITS.lightShip.upkeep
@@ -216,9 +219,15 @@ const EUBudget = {
         return Math.max(0, count | 0) * EURulesData.CARDS.KEEP_COST;
     },
 
-    /** What it costs to raise Stability by one step from where it is now. */
-    stabilityCost(stability) {
-        return EURulesData.STABILITY.INCREASE_BASE + (stability || 0);
+    /**
+     * What it costs to raise Stability by one step from where it is now.
+     * §19.2: the Papal Controller pays 1 Administrative Power fewer.
+     * @param {number} stability
+     * @param {boolean} [controller] the Realm holds the Papal Curia
+     */
+    stabilityCost(stability, controller) {
+        return Math.max(0, EURulesData.STABILITY.INCREASE_BASE + (stability || 0)
+            - (controller ? EURulesData.CURIA.STABILITY_DISCOUNT : 0));
     },
 
     /** The price of recruiting one unit; null when the type does not exist. */

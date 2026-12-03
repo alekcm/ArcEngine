@@ -29172,4 +29172,175 @@ const EU_DATA = {
         }
       ]
     },
+    curia: {
+      "version": 1,
+      "source": "scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)",
+      "scenarios": [
+        {
+          "id": "S1-01",
+          "title": "Discovery and Reformation (4 players)",
+          "source": "scenarios/scenarios-i-s1-01.md",
+          "cards": [
+            {
+              "realm": "castile",
+              "printed": "Castile",
+              "slot": 1
+            },
+            {
+              "realm": "austria",
+              "printed": "Austria",
+              "slot": 2
+            },
+            {
+              "realm": "france",
+              "printed": "France",
+              "slot": 3
+            },
+            {
+              "realm": "england",
+              "printed": "England",
+              "slot": 4
+            }
+          ],
+          "roma": "",
+          "romaPrinted": "",
+          "inPlay": 4
+        },
+        {
+          "id": "S1-02",
+          "title": "Imperial Waltz (3 players + 1 Bot)",
+          "source": "scenarios/scenarios-i-s1-02.md",
+          "cards": [
+            {
+              "realm": "austria",
+              "printed": "Austria",
+              "slot": 1
+            },
+            {
+              "realm": "netherlands",
+              "printed": "Netherlands",
+              "slot": 2
+            },
+            {
+              "realm": "brandenburg",
+              "printed": "Brandenburg",
+              "slot": 3
+            }
+          ],
+          "roma": "papal-states",
+          "romaPrinted": "Papal States",
+          "inPlay": 4
+        },
+        {
+          "id": "S1-03",
+          "title": "Sea Route to India (4 players)",
+          "source": "scenarios/scenarios-i-s1-03.md",
+          "cards": [
+            {
+              "realm": "castile",
+              "printed": "Castile",
+              "slot": 1
+            },
+            {
+              "realm": "france",
+              "printed": "France",
+              "slot": 2
+            },
+            {
+              "realm": "portugal",
+              "printed": "Portugal",
+              "slot": 3
+            },
+            {
+              "realm": "england",
+              "printed": "England",
+              "slot": 4
+            }
+          ],
+          "roma": "",
+          "romaPrinted": "",
+          "inPlay": 4
+        },
+        {
+          "id": "S1-04",
+          "title": "The Wars of Religion (3–4 Players/Bots)",
+          "source": "scenarios/scenarios-i-s1-04.md",
+          "cards": [
+            {
+              "realm": "castile",
+              "printed": "Castile",
+              "slot": 1
+            },
+            {
+              "realm": "austria",
+              "printed": "Austria",
+              "slot": 2
+            },
+            {
+              "realm": "france",
+              "printed": "France",
+              "slot": 3
+            },
+            {
+              "realm": "england",
+              "printed": "England",
+              "slot": 4
+            }
+          ],
+          "roma": "",
+          "romaPrinted": "",
+          "inPlay": 4
+        },
+        {
+          "id": "S1-05",
+          "title": "The Bourbonic Plague (4 players)",
+          "source": "scenarios/scenarios-i-s1-05.md",
+          "cards": [
+            {
+              "realm": "spain",
+              "printed": "Spain I",
+              "slot": 1
+            },
+            {
+              "realm": "france",
+              "printed": "France",
+              "slot": 2
+            },
+            {
+              "realm": "austria",
+              "printed": "Austria",
+              "slot": 3
+            }
+          ],
+          "roma": "",
+          "romaPrinted": "",
+          "inPlay": 3
+        },
+        {
+          "id": "S1-06",
+          "title": "The Ambitious Margrave (Solo)",
+          "source": "scenarios/scenarios-i-s1-06.md",
+          "cards": [
+            {
+              "realm": "austria",
+              "printed": "Austria",
+              "slot": 1
+            },
+            {
+              "realm": "brandenburg",
+              "printed": "Brandenburg",
+              "slot": 2
+            },
+            {
+              "realm": "denmark",
+              "printed": "Denmark",
+              "slot": 3
+            }
+          ],
+          "roma": "",
+          "romaPrinted": "",
+          "inPlay": 3
+        }
+      ]
+    },
 };

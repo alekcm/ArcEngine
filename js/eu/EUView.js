@@ -27,7 +27,7 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -38,7 +38,7 @@ const EUView = {
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
             'warOnNpr', 'defendNpr', 'nprInvade',
-            'convertArea', 'stateReligion'],
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria'],
         spectator: [],
     },
 
@@ -197,6 +197,34 @@ const EUView = {
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
                     said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
+                };
+            })(),
+            // The Papal Curia itself (V24, §19.1-19.3): the track of Cardinal
+            // slots, the Roma slot, who controls it and whether without dispute.
+            curia: (() => {
+                const track = (state.curia && state.curia.track ? state.curia.track : []).slice();
+                const control = EURules.curiaController(state);
+                const roman = (state.curia && state.curia.roma) || null;
+                const opening = EURules.openingCuria(state);
+                return {
+                    slots: EURules.curiaSlots(state),
+                    track: track.map((owner, at) => ({ slot: at + 1, realm: owner || null })),
+                    roma: roman,
+                    controller: control.realm,
+                    uncontested: control.uncontested,
+                    most: control.most,
+                    catholics: Object.values(state.mats || {}).filter(m => m
+                        && EURulesData.CURIA.CATHOLIC.includes(String(m.religion || '').toLowerCase()))
+                        .map(m => m.id),
+                    actions: (state.curia && state.curia.actions) || 0,
+                    round: (state.curia && state.curia.round) || '',
+                    crusade: (state.curia && state.curia.crusade) || null,
+                    mine: !!(state.mats[seat] && control.realm === state.mats[seat].id),
+                    unit: 'cube',
+                    // What the printed Status Mat could not give: the Scenario's
+                    // opening position, which this build seats when it is named.
+                    opening: opening ? opening.id : null,
+                    said: opening ? '' : 'сценарий не назван: печатная стартовая курия не разложена',
                 };
             })(),
             // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's
@@ -479,5 +507,6 @@ const EUView = {
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
-        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths'],
+        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
+        'curia', 'excommunicated', 'prestigeScoredRound'],
 };

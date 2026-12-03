@@ -1315,6 +1315,10 @@ const EUApp = {
                         ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
                     ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
+                    <h3>Курия</h3>
+                    <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
+                    ${v.curia.opening && !v.curia.track.some(x => x.realm)
+                        ? '<button type="button" class="eu-mini eu-mat-seat-curia">Разложить курию сценария</button>' : ''}
                     <h3>Города и вассалы</h3>
                     <p class="eu-mat-small">${budget.tax.small} малых · ${budget.tax.large} крупных · вассалов ${budget.tax.vassals}</p>
                     <h3>Войска</h3>
@@ -1324,6 +1328,8 @@ const EUApp = {
             <div class="eu-mat-actions"></div>`;
         const authorityBtn = this.all(wrap, '.eu-mat-authority')[0];
         if (authorityBtn) authorityBtn.addEventListener('click', () => this.cmd('raiseAuthority', {}));
+        const seatCuriaBtn = this.all(wrap, '.eu-mat-seat-curia')[0];
+        if (seatCuriaBtn) seatCuriaBtn.addEventListener('click', () => this.cmd('seatCuria', {}));
         const actions = this.pick(wrap, '.eu-mat-actions');
         if (v.phase === 'play' && v.turn.phase === 'income') {
             actions.appendChild(this.matButton('Собрать доход', () => this.cmd('collect')));
@@ -1755,6 +1761,23 @@ function phaseLabel(phase) {
 function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, ch =>
         ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch] || ch);
+}
+
+/**
+ * §19.1-19.2 on the mat: the Cardinal track left to right, the Roma slot, and who
+ * controls the Curia — with the printed "Uncontested" qualification.
+ */
+function curiaLine(c) {
+    if (!c) return 'курия не заведена';
+    if (!c.track.some(x => x.realm) && !c.roma) {
+        return c.opening ? 'печатная стартовая курия сценария ' + esc(c.opening) + ' не разложена'
+            : esc(c.said || 'курия пуста');
+    }
+    const slots = c.track.map(x => x.realm ? esc(x.realm) : '—').join(' · ');
+    const control = c.controller
+        ? 'контролёр: ' + esc(c.controller) + (c.uncontested ? ' (без спора)' : '')
+        : 'контролёра нет';
+    return esc(slots) + (c.roma ? ' · Roma: ' + esc(c.roma) : '') + ' · ' + control;
 }
 
 /**
