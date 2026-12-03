@@ -24,6 +24,21 @@ const EUBudget = {
     },
 
     /**
+     * §18.1 "Increased Manpower and Income": "The Holy Roman Emperor's Imperial
+     * Authority value is added directly to their Manpower value [and,] during
+     * Phase 4, … directly to the Emperor's Tax Income. This additional Tax
+     * Income is not considered to be part of Base Tax Income, and it is not
+     * included when calculating Manpower" — one number, read off the mat, added
+     * to Manpower Capacity and (separately) to a Round's Tax Income, never
+     * folded into Base Tax Income itself.
+     * @param {any} realm
+     * @returns {number}
+     */
+    imperialBonus(realm) {
+        return realm.emperor ? Math.max(0, Number(realm.imperialAuthority) || 0) : 0;
+    },
+
+    /**
      * Manpower Capacity of the mat: the town track, position by position
      * (boards/status-and-player-mats.md). A Small Town gives 1 Manpower per two
      * positions of Base Tax, a Large Town 1 per position, a Vassal 1.
@@ -36,8 +51,11 @@ const EUBudget = {
         const small = EURulesData.MAT.smallManpower(tax.small);
         const large = EURulesData.MAT.largeManpower(tax.large);
         const vassals = tax.vassals;
-        // A mat never shows an empty Manpower Reserve: the printed floor is 3.
-        const units = Math.max(EURulesData.ARMY.REFRESH_MIN, small + large + vassals);
+        // A mat never shows an empty Manpower Reserve: the printed floor is 3,
+        // and only then does the Emperor's own Imperial Authority add on top —
+        // it is a bonus to the Realm's Manpower value, not part of the floor.
+        const units = Math.max(EURulesData.ARMY.REFRESH_MIN, small + large + vassals)
+            + this.imperialBonus(realm);
         return { small, large, vassals, units };
     },
 
@@ -99,8 +117,19 @@ const EUBudget = {
         const upkeep = this.upkeep(realm);
         const stability = realm.stability || 0;
         const rows = [];
-        rows.push({ id: 'tax', label: 'Налог с городов', value: tax.ducats });
-        rows.push({ id: 'vassalTax', label: 'Налог с вассалов', value: round1(tax.vassals * EURulesData.ECONOMY.VASSAL_TAX) });
+        // "Налог с городов" and "Налог с вассалов" are the two halves of one Base
+        // Tax Income (07-governing §7.5): `tax.ducats` already adds both, so the
+        // Town-only row here is `tax.ducats` minus the Vassal half printed right
+        // below it — two full-amount rows would count Vassals twice into `total`,
+        // which is what a Round actually pays into `mat.ducats`.
+        const vassalTax = round1(tax.vassals * EURulesData.ECONOMY.VASSAL_TAX);
+        rows.push({ id: 'tax', label: 'Налог с городов', value: round1(tax.ducats - vassalTax) });
+        rows.push({ id: 'vassalTax', label: 'Налог с вассалов', value: vassalTax });
+        // §18.1: the Emperor's Tax Income bonus — Imperial Authority added once,
+        // in Phase 4, "not considered to be part of Base Tax Income" (the two
+        // rows above), so it is its own row and its own addition to `income`.
+        const imperial = this.imperialBonus(realm);
+        if (imperial) rows.push({ id: 'imperial', label: 'Императорская власть', value: imperial });
         if (stability > 0) rows.push({ id: 'stability', label: 'Стабильность', value: EURulesData.ECONOMY.STABILITY_INCOME });
         if (stability < 0) rows.push({ id: 'stability', label: 'Стабильность', value: -EURulesData.ECONOMY.STABILITY_INCOME });
         rows.push({ id: 'advisors', label: 'Содержание советников', value: -upkeep.advisors });
@@ -115,7 +144,8 @@ const EUBudget = {
             tax,
             upkeep,
             interest,
-            income: round1(tax.ducats + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
+            imperial,
+            income: round1(tax.ducats + imperial + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
             costs: round1(upkeep.ducats + interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN),
             total,
         };

@@ -91,6 +91,45 @@ test('бюджет: стабильность меняет доход на 2 ду
     assert.equal(P.Budget.budget({ ...base, stability: 0, interest: [{}, {}] }).total, -1);
 });
 
+test('бюджет: налог с вассалов не удваивается в итоге раунда', () => {
+    const P = page();
+    // 07-governing §7.5: "Налог с городов" and "Налог с вассалов" are the two
+    // halves of one Base Tax Income — `taxIncome().ducats` already adds both, so
+    // a Round with 3 Vassals must pay exactly that once into `mat.ducats`, not
+    // the Vassal half a second time through its own display row.
+    const mat = { towns: [{ size: 'large' }], vassals: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
+        units: [], advisors: [], interest: [], stability: 0 };
+    const budget = P.Budget.budget(mat);
+    assert.equal(budget.tax.ducats, 3.5, '2 (город) + 1.5 (три вассала по ½)');
+    assert.equal(budget.income, 3.5);
+    assert.equal(budget.total, 3.5, 'итог раунда равен доходу — вассалы не считаются дважды');
+    assert.equal(budget.rows.find(r => r.id === 'tax').value, 2, 'строка — только налог с городов');
+    assert.equal(budget.rows.find(r => r.id === 'vassalTax').value, 1.5);
+});
+
+test('бюджет: §18.1 — Imperial Authority Императора добавляется к Манпауэру и Налогу', () => {
+    const P = page();
+    const base = { towns: [{ size: 'large' }], vassals: [], units: [], advisors: [], interest: [], stability: 0 };
+    // Not the Emperor: no bonus anywhere, by the printed condition alone.
+    assert.equal(P.Budget.imperialBonus(base), 0);
+    assert.equal(P.Budget.manpower(base).units >= P.Data.ARMY.REFRESH_MIN, true);
+    // S1-01/S2-01's own printed fact: the 1444 Emperor starts at +3 Imperial
+    // Authority ("+3 Manpower", "+3 Tax Income" on Austria's setup card) — the
+    // mechanic itself is checked here, on a minimal mat.
+    const emperor = { ...base, emperor: true, imperialAuthority: 3 };
+    assert.equal(P.Budget.imperialBonus(emperor), 3);
+    const noEmperorManpower = P.Budget.manpower(base).units;
+    assert.equal(P.Budget.manpower(emperor).units, noEmperorManpower + 3,
+        'Манпауэр Императора — обычный расчёт плюс Imperial Authority');
+    const budget = P.Budget.budget(emperor);
+    assert.equal(budget.rows.find(r => r.id === 'imperial').value, 3);
+    assert.equal(budget.imperial, 3);
+    assert.equal(budget.income, budget.tax.ducats + 3, 'налоговый бонус Императора не часть Base Tax Income');
+    assert.equal(budget.total, budget.income);
+    // A Realm not seated as Emperor never gets a row for it, printed or not.
+    assert.equal(P.Budget.budget(base).rows.some(r => r.id === 'imperial'), false);
+});
+
 test('бюджет: монаршая власть — навык правителя + советники + стабильность', () => {
     const P = page();
     const castile = matOf(P, 'castile');
