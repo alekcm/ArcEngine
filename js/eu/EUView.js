@@ -13,7 +13,7 @@ const EUView = {
      * State fields nobody outside the server needs.
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
-    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq'],
+    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
@@ -23,14 +23,14 @@ const EUView = {
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone'],
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay'],
         player: ['setName', 'pickRealm', 'setReady', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
             'influence', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone'],
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay'],
         spectator: [],
     },
 
@@ -147,6 +147,10 @@ const EUView = {
                 size: EURulesData.CARDS.MISSIONS,
                 milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,
             },
+            // Trade (§12): the three cards revealed to this seat, its Merchants,
+            // the node table of the card it is looking at, and the numbers the
+            // panel prints. No screen counts a row itself.
+            trade: this.tradeSheet(state, seat),
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
@@ -190,6 +194,60 @@ const EUView = {
         };
     },
 
+    /**
+     * The Trade tab of one seat: its pending reveal (if it holds one), where its
+     * Merchants stand, the faces it can read, and — for the node in question —
+     * the Trade Power table with rows and Ducats, straight from EUTrade.
+     */
+    tradeSheet(state, seat) {
+        const cards = EUTrade.deck();
+        const table = (state.trade && state.trade.merchants) || {};
+        const mine = seat >= 0 ? (table[seat] || []) : [];
+        const pending = state.trade && state.trade.seat === seat && (state.trade.cards || []).length
+            ? state.trade.cards.slice() : [];
+        const faces = pending.map(id => {
+            const card = cards.find(c => c.id === id);
+            if (!card) return null;
+            return {
+                id: card.id, good: card.good, continents: card.continents,
+                gold: card.gold, slaves: card.slaves, dagger: card.dagger, star: card.star,
+                rows: card.rows,
+                nodes: (card.nodes || []).map(n => ({
+                    id: n.id, name: n.name, maritime: n.maritime, secondary: !!n.secondary,
+                    requirement: n.requirement,
+                    provinces: n.provinces.map(p => ({ name: p.name, plus: p.plus })),
+                    secondaryNode: n.secondary ? { id: n.secondary.id, name: n.secondary.name, maritime: n.secondary.maritime } : null,
+                })),
+            };
+        }).filter(Boolean);
+        return {
+            pending: faces,
+            merchants: mine.map(m => ({ id: m.id, node: m.node || '', usedRound: m.usedRound || '' })),
+            // The node the panel is showing: the first node of the first revealed
+            // face, so the tab always has a table to draw; the panel may ask for
+            // another one and gets the same function.
+            sheets: faces.map(face => ({
+                card: face.id,
+                nodes: face.nodes.map(n => ({
+                    id: n.id,
+                    table: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
+                        { active: seat, expanded: false, primary: !n.secondary }).table,
+                    refused: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
+                        { active: seat, expanded: false, primary: !n.secondary }).refused || null,
+                })),
+            })),
+            deck: {
+                draw: (state.tradeDeck && state.tradeDeck.draw.length) || 0,
+                discard: (state.tradeDeck && state.tradeDeck.discard.length) || 0,
+            },
+            numbers: {
+                power: EURulesData.TRADE.ACTION_POWER, draw: EURulesData.TRADE.DRAW,
+                decline: EURulesData.TRADE.DECLINE_DUCATS, merchants: EURulesData.TRADE.MERCHANTS,
+            },
+            goods: [...new Set(cards.map(c => c.good))].sort(),
+        };
+    },
+
     /** A stable fingerprint the client can use to skip identical redraws. */
     key(view) {
         return String(view.seq) + ':' + (view.log.length ? view.log[view.log.length - 1].seq : 0) + ':' + view.seats.length;
@@ -197,5 +255,5 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds'],
+        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck'],
 };

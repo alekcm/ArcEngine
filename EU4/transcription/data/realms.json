@@ -1953,29 +1953,6 @@
       "overlordId1444": null
     },
     {
-      "id": "l-beck",
-      "name": "Lübeck",
-      "boards": [
-        "WE"
-      ],
-      "section": "HRE & Italy — Germany & Low Countries",
-      "capitalArea": "Pomerania",
-      "religion1444": "catholic",
-      "tax1444": 1,
-      "hasVassalToken": false,
-      "overlord1444": null,
-      "marker1444": "",
-      "religion1618": "protestant",
-      "tax1618": 1,
-      "printed": {
-        "y1444": "C 1",
-        "y1618": "P 1"
-      },
-      "setup": null,
-      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:67",
-      "overlordId1444": null
-    },
-    {
       "id": "leinster",
       "name": "Leinster",
       "boards": [
@@ -2091,26 +2068,26 @@
       "overlordId1444": null
     },
     {
-      "id": "m-nster",
-      "name": "Münster",
+      "id": "lubeck",
+      "name": "Lübeck",
       "boards": [
         "WE"
       ],
       "section": "HRE & Italy — Germany & Low Countries",
-      "capitalArea": "Westphalia",
+      "capitalArea": "Pomerania",
       "religion1444": "catholic",
       "tax1444": 1,
       "hasVassalToken": false,
       "overlord1444": null,
       "marker1444": "",
-      "religion1618": null,
-      "tax1618": null,
+      "religion1618": "protestant",
+      "tax1618": 1,
       "printed": {
         "y1444": "C 1",
-        "y1618": null
+        "y1618": "P 1"
       },
       "setup": null,
-      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:80",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:67",
       "overlordId1444": null
     },
     {
@@ -2433,6 +2410,29 @@
       },
       "setup": null,
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
+      "overlordId1444": null
+    },
+    {
+      "id": "munster",
+      "name": "Münster",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:80",
       "overlordId1444": null
     },
     {

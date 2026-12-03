@@ -33,7 +33,7 @@ const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json')
  * Age) is dropped rather than waited on.
  */
 const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'royalMarriage',
-    'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone', 'playCard'];
+    'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone', 'playCard', 'trade', 'tradePay'];
 
 test('обход: меню команд и движок согласны друг с другом', () => {
     const P = page();
@@ -181,6 +181,29 @@ test('обход: четыре раунда всеми командами, ка�
                 const card = (state.hands[seat] || []).find(c => c.paid);
                 return card ? { t: 'playCard', instance: card.instance } : null;
             }
+            // Trade (§12): reveal, then settle on the first revealed card whose
+            // first node this Realm can read — or decline when nothing fits.
+            case 'trade': {
+                if (state.trade && state.trade.seat === seat) return null;
+                if (!mat.monarch.dip) return null;
+                const free = (R.merchantTable(state)[seat] || []).filter(m => !m.usedRound);
+                return free.length ? { t: 'trade' } : null;
+            }
+            case 'tradePay': {
+                const pending = state.trade && state.trade.seat === seat ? state.trade : null;
+                if (!pending) return null;
+                for (const id of pending.cards || []) {
+                    const card = (P.env.get('EU_DATA').trade.cards || []).find(c => c.id === id);
+                    if (!card) continue;
+                    for (const node of card.nodes) {
+                        const sheet = R.tradeSheet(state, card, node.id, { seats, active: seat });
+                        if (!sheet.refused && sheet.paid.some(e => e.seat === seat)) {
+                            return { t: 'tradePay', card: id, node: node.id };
+                        }
+                    }
+                }
+                return { t: 'tradePay' };
+            }
             default: return null;
         }
     };
@@ -218,9 +241,13 @@ test('обход: четыре раунда всеми командами, ка�
             // France already stands in AQUITAINE from setup: reinforce that Area
             // (not the staging one) so the first roll cannot wipe the defender out
             // and Retreat has a Battle to be taken from.
-            { forSeat: () => 1, done: () => unitsAt(1, 'AQUITAINE') >= 3,
-                cmd: () => ({ t: 'recruit', lines: [{ where: 'AQUITAINE', type: 'infantry', count: 2 }] }),
-                possible: () => unitsAt(1, 'AQUITAINE') >= 1 },
+            // France needs more than three Units in the Area: one roll of three
+            // Battle Dice can take three of them, and a Battle wiped out in one
+            // roll gives Retreat nothing to retreat from.
+            { forSeat: () => 1, done: () => unitsAt(1, 'AQUITAINE') >= 4,
+                cmd: () => ({ t: 'recruit', lines: [{ where: 'AQUITAINE', type: 'infantry', count: 1 }] }),
+                possible: () => unitsAt(1, 'AQUITAINE') >= 1
+                    && P.env.get('EUBudget').reserve(state.mats[1]).available > 0 },
             // One roll of the dice with no extra Battle Dice: with four Units a
             // side the Battle is still open afterwards, which is what Retreat and
             // the Surrender below need. (The war test rolls the big dice.)

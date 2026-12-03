@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js',
     'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -191,7 +191,11 @@ test('бой: отступление стоит ещё одного отряда
 test('бой: победа даёт военную власть один раз и отдаёт ход дальше', () => {
     const P = page();
     const state = party(P, { seed: 3 });
-    // France holds a single Unit: one good roll wipes it out.
+    // France holds a single Unit and Castile six: whatever the dice of the first
+    // roll are (a Battle Die can come up blank), the side that stays on the field
+    // is Castile, so the test reads the rule and not one lucky seed.
+    state.mats[0].armies = [{ id: 'a', where: 'NAVARRE', units: [{ type: 'infantry', count: 6, mercenary: false }] }];
+    state.mats[0].units = [{ type: 'infantry', count: 6, mercenary: false, where: 'NAVARRE' }];
     state.mats[1].armies = [{ id: 'a', where: 'AQUITAINE', units: [{ type: 'infantry', count: 1, mercenary: false }] }];
     state.mats[1].units = [{ type: 'infantry', count: 1, mercenary: false, where: 'AQUITAINE' }];
     P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });

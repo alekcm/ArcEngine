@@ -120,6 +120,78 @@ for (const age of [1, 2, 3, 4]) {
 if ((ideas.milestones || []).length !== 64) fail(`в ideas.json ${(ideas.milestones || []).length} вех, а не 64`);
 if (report.milestones !== (ideas.milestones || []).length) fail(`отчёт говорит ${report.milestones} вех`);
 
+// --- 1d. Trade cards --------------------------------------------------------
+// §12.1-12.2: every face names 2-3 Trade Nodes, each with Key Provinces, and the
+// printed income table of three rows. A node the setup cards place a Merchant in
+// must be a node of the deck — otherwise a Merchant stands where no card can pay.
+const trade = read('trade.json');
+const tradeIds = new Set();
+const nodeIds = new Set();
+let nodeCount = 0;
+for (const c of trade.cards) {
+    if (tradeIds.has(c.id)) fail(`дубль id торговой карты: ${c.id}`);
+    tradeIds.add(c.id);
+    if (!c.good) fail(`${c.id}: нет названия товара`);
+    if (!c.nodes.length) fail(`${c.id}: нет ни одного торгового узла`);
+    for (const n of c.nodes) {
+        nodeCount += 1;
+        nodeIds.add(n.id);
+        if (n.secondary) nodeIds.add(n.secondary.id);
+        for (const p of n.provinces) if (!p.name) fail(`${c.id}: ключевая провинция без имени`);
+        if (!n.provinces.length) fail(`${c.id} / ${n.name}: узел без ключевых провинций`);
+    }
+    if (c.rows.length !== 3) fail(`${c.id}: строк дохода ${c.rows.length}, а на лице их 3`);
+    // The printed bands are the same on every card: 6+, 3-5, 1-2.
+    const bands = c.rows.map(r => `${r.power.min}-${r.power.max === null ? '+' : r.power.max}`).join(' ');
+    if (bands !== '6-+ 3-5 1-2') fail(`${c.id}: полосы дохода «${bands}»`);
+    // The income of a card never falls as Trade Power grows.
+    for (let i = 1; i < c.rows.length; i++) {
+        if (c.rows[i].regular >= c.rows[i - 1].regular) fail(`${c.id}: доход не убывает сверху вниз`);
+    }
+    const expanded = c.rows.filter(r => r.expanded !== null).length;
+    if (expanded !== 0 && expanded !== 3) fail(`${c.id}: расширенный столбец заполнен не целиком`);
+    if (c.gold && !c.oneColumn) fail(`${c.id}: на Gold-карте один столбец дохода (правила 12.1)`);
+    for (const continent of c.continents) {
+        if (!(continent >= 1 && continent <= 4)) fail(`${c.id}: континент ${continent}`);
+    }
+}
+if (tradeIds.size !== 44) fail(`в trade.json ${tradeIds.size} карт, а по листам их 44`);
+if (report.tradeCards !== tradeIds.size) fail(`отчёт извлечения говорит ${report.tradeCards} торговых карт`);
+if (report.tradeNodes !== [...nodeIds].filter(id => trade.cards.some(c => c.nodes.some(n => n.id === id))).length) {
+    fail(`отчёт извлечения говорит ${report.tradeNodes} основных узлов`);
+}
+// A Merchant of a setup card stands in a node the deck must print (§12.4). The
+// setup cards abbreviate ("Champ.", "Eng. Ch."), so the name is matched by its
+// first word, and only when one node answers it — the same reading as
+// EUTrade.nodeId, kept here as a check and not as a second rule.
+const nodeNames = [];
+for (const c of trade.cards) {
+    for (const n of c.nodes) {
+        nodeNames.push(n);
+        if (n.secondary) nodeNames.push(n.secondary);
+    }
+}
+const nodeOfName = raw => {
+    const text = String(raw || '').trim().toLowerCase();
+    if (!text) return null;
+    const alias = (trade.alias || {})[text];
+    if (alias) return nodeNames.find(n => n.id === alias) || null;
+    const exact = nodeNames.find(n => n.name.toLowerCase() === text || n.id === text);
+    if (exact) return exact;
+    const first = text.split(/[\s.&]+/)[0];
+    const byFirst = [...new Set(nodeNames
+        .filter(n => n.name.toLowerCase().split(/[\s.&]+/)[0] === first).map(n => n.id))];
+    return byFirst.length === 1 ? nodeNames.find(n => n.id === byFirst[0]) : null;
+};
+for (const [short, id] of Object.entries(trade.alias || {})) {
+    if (!nodeNames.some(n => n.id === id)) fail(`сокращение узла «${short}» ссылается на несуществующий ${id}`);
+}
+for (const r of realms) {
+    for (const merchant of (r.setup || {}).merchants || []) {
+        if (!nodeOfName(merchant)) fail(`купец «${merchant}» (${r.id}) стоит в узле, которого нет в колоде`, r.source);
+    }
+}
+
 // --- 2. Setup cards ---------------------------------------------------------
 const playable = realms.filter(r => r.setup);
 for (const r of playable) {
@@ -178,10 +250,13 @@ const coverage = [
     ['символы памятки: с иконкой/термином', icons.symbols.length, 50],
     ['карты действий', cards.cards.length, 108],
     ['группы карт (общий текст действий)', cards.groups.length, 27],
+    ['торговые карты', trade.cards.length, 44],
+    ['торговые узлы (упоминаний на картах)', nodeCount, 0],
 ];
 
 console.log('\n' + C.cyn + C.b + '  EU4 — данные' + C.r);
 console.log(C.dim + `  ${realms.length} держав, ${playable.length} играбельных, ${cards.cards.length} карт действий, ` +
+    `${trade.cards.length} торговых карт, ${[...nodeIds].length} узлов, ` +
     `${icons.symbols.length} символов памятки, ${icons.canonical.length} канонических иконок, ` +
     `${report.tokens} обозначений / ${report.tokensTotal} употреблений` + C.r + '\n');
 

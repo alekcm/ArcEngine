@@ -226,6 +226,37 @@ const EURulesData = {
     },
 
     /**
+     * Trade — rules/12-trade.md §12.1-12.5 and rules/05-basic-actions.md (Trade).
+     * The cards are data (data/trade.json); only the rules about them live here.
+     */
+    TRADE: {
+        // §05 "Trade (1 Diplomatic Power)": the Action costs 1, and draws 3 cards.
+        ACTION_POWER: 1,
+        DRAW: 3,
+        // §05 step 2: "discard them all, collect 2 Ducats, and skip the rest".
+        DECLINE_DUCATS: 2,
+        // §12.4: each Merchant is worth this much Trade Power.
+        POWER_MERCHANT: 1,
+        // §12.5: a Key Province Owned is worth this, and a printed "+" adds this
+        // much more; a Light Ship on a Trade Protection slot adds its own ship.
+        POWER_PROVINCE: 1,
+        POWER_PLUS: 1,
+        POWER_SHIP: 1,
+        // §12.4: the starting Merchants of a Realm when the setup card prints none.
+        MERCHANTS: 2,
+        // §12.5 "Gold and Inflation": income above 1/2 of Base Tax costs either
+        // 1 Administrative Power or 1 Interest token.
+        GOLD_DIVISOR: 2,
+        GOLD_AP: 1,
+        // §12.1 "Slaves": using the card in Age III or IV loses 1 Prestige.
+        SLAVES_AGE: 3,
+        SLAVES_PRESTIGE: 1,
+        // §12.5: how many players may collect from one node in one Action — one
+        // per printed Income row (three rows on every card of the deck).
+        INCOME_ROWS: 3,
+    },
+
+    /**
      * Ideas, Missions and Milestones — rules/08-ideas.md, rules/17-victory-and-prestige.md
      * §17.2-17.3. The faces themselves are data (data/ideas.json).
      */
@@ -299,5 +330,6 @@ const EURulesData = {
         CLEANUP: 'rules/04-phases-03-05-and-scoring.md §4.5-4.6 (Cleanup, End of Age)',
         MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
         DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
+        TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
     },
 };

@@ -38,9 +38,24 @@ const UAID = new Map([
     ['я', 'ya'],
 ]);
 
+// Letters that do not decompose under NFD: without them "Lübeck" collapses to
+// "l-beck" and "Münster" to "m-nster" — two different Realms sharing one id. A
+// printed accent is not a word break, so the few letters of the corpus that are
+// not precomposed are spelled out by hand.
+const LETTER = new Map([
+    ['ø', 'o'], ['æ', 'ae'], ['œ', 'oe'], ['ß', 'ss'], ['ł', 'l'], ['đ', 'd'],
+]);
+
+/** "Lübeck" -> "lubeck": lowercase, accents and the hand table above. */
+function slugFold(text) {
+    return String(text).toLowerCase()
+        .replace(/[øæœßłđ]/g, ch => LETTER.get(ch))
+        .normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 /** A stable id from a printed name: "Bavaria & Swa." -> "bavaria-swa". */
 function slug(name) {
-    return String(name).toLowerCase()
+    return slugFold(String(name))
         .replace(/[’'`]/g, '')
         .replace(/[^a-zа-яё0-9]+/g, '-')
         .replace(/^-+|-+$/g, '')
@@ -608,6 +623,158 @@ function parseActionCards() {
     return { cards, groups };
 }
 
+// A setup card prints a Trade Node short ("Champ.", "Eng. Ch.") and the deck
+// prints it in full. Both spellings are printed, so the pair is DATA, not a guess:
+// this table names every short token the setup cards of 1444 use, and the node of
+// the deck it stands for. A token that is not here is matched by its first word
+// and only when exactly one node answers it (see EUTrade.nodeId).
+const TRADE_NODE_ALIAS = {
+    'champ.': 'champagne',
+    'eng. ch.': 'english-channel',
+    'e. indies': 'east-indies',
+    'n. amer.': 'n-america',
+};
+
+// ---------------------------------------------------------------------------
+//  Trade cards: cards/trade-*.md
+//  Each face is "## r01c01 — T01-1 Chinaware†" followed by the Continent line
+//  (the numbers in it), the printed income rows, the requirement line of some
+//  nodes, and one table of Trade Node + Key Provinces.
+//
+//  Two printed shapes of the income line exist, and both are read as printed:
+//    "6+ → 16/19; 3–5 → 12/14; 1–2 → 7/8"   — the Power interval is spelled out
+//    "7/9; 5/7; 3/4"                         — the rows come in the printed order
+//  A Gold card prints ONE column ("22*; 16*; 10*"): `expanded` is then null, and
+//  that is a fact of the card, not a missing value.
+// ---------------------------------------------------------------------------
+/** One "a/b" or "a" cell of the income table -> [regular, expanded|null]. */
+function parseIncomeCell(text) {
+    const clean = String(text).replace(/\([^)]*\)/g, '').replace(/[*†]/g, '').trim();
+    const nums = [...clean.matchAll(/\d+/g)].map(m => Number(m[0]));
+    if (!nums.length) return null;
+    return [nums[0], nums.length > 1 ? nums[1] : null];
+}
+
+/** The three income rows of a face, in the printed order. */
+function parseIncomeRows(line) {
+    const raw = /Доход:\s*([^.]+(?:\.[^.]*)?)/.exec(line);
+    if (!raw) return { rows: [], oneColumn: false };
+    const text = raw[1];
+    const oneColumn = /один зелёный столбец|отдельного расширенного нет/.test(text);
+    const parts = text.split(';').map(s => s.trim()).filter(Boolean);
+    const rows = [];
+    for (const part of parts) {
+        const labelled = /^(6\+|3[–-]5|1[–-]2)\s*→\s*(.+)$/.exec(part);
+        // A labelled row states its own interval; an unlabelled row takes the
+        // printed order of the table (6+, 3–5, 1–2), which is what the sheet note
+        // at the top of every trade file says.
+        let order = rows.length;
+        if (labelled) {
+            order = labelled[1] === '6+' ? 0 : /^3/.test(labelled[1]) ? 1 : 2;
+        }
+        const cell = parseIncomeCell(labelled ? labelled[2] : part);
+        if (!cell) continue;
+        const band = order === 0 ? { min: 6, max: null } : order === 1 ? { min: 3, max: 5 } : { min: 1, max: 2 };
+        rows[order] = { power: band, regular: cell[0], expanded: cell[1] };
+    }
+    return { rows: rows.filter(Boolean), oneColumn };
+}
+
+/** One node cell of the table -> { name, id, maritime, secondary, requirement }. */
+function parseTradeNode(cell) {
+    let text = String(cell).trim();
+    const grey = /\[серый\]/.test(text);
+    text = text.replace(/\[серый\]/g, '').replace(/\[все названия серые\]/g, '').trim();
+    let requirement = null;
+    const colon = /:\s*(.+)$/.exec(text);
+    if (colon) {
+        requirement = colon[1].trim();
+        text = text.slice(0, colon.index).trim();
+    }
+    let secondary = null;
+    const paren = /\(([^)]+)\)\s*$/.exec(text);
+    if (paren) {
+        secondary = parseTradeNode(paren[1]);
+        secondary.secondary = true;
+        text = text.slice(0, paren.index).trim();
+    }
+    const maritime = /\sM$/.test(text);
+    const name = text.replace(/\sM$/, '').trim();
+    return { name, id: slug(name), maritime, grey, secondary, requirement };
+}
+
+function parseTradeCards() {
+    const dir = 'cards';
+    const files_ = fs.readdirSync(files(dir)).filter(f => /^trade-.*\.md$/.test(f)).sort();
+    const cards = [];
+    for (const name of files_) {
+        const rel = dir + '/' + name;
+        const text = read(rel);
+        for (const block of text.split(/\n## /).slice(1)) {
+            const lines = block.split('\n');
+            const head = /^(r\d+c\d+(?:[–-]r\d+c\d+)?)\s+—\s+(.+)$/.exec(lines[0].trim());
+            if (!head) continue;                       // the sheet's own headings
+            const position = head[1];
+            const tail = head[2].trim();
+            // "T11-2 и T11-3 Gold†" is ONE printed face with two card ids.
+            const ids = [...tail.matchAll(/T\d+-\d+/g)].map(m => m[0]);
+            const goodText = tail.split(/\s+/).filter(w => !/^T\d+-\d+$/.test(w) && w !== 'и').join(' ');
+            const good = goodText.replace(/[*†]/g, '').trim();
+            const body = lines.slice(1).join('\n');
+            const contLine = /Континенты:\s*([^.]+\.)/.exec(body);
+            const continents = contLine ? [...contLine[1].matchAll(/\b([1-4])\b/g)].map(m => Number(m[1])) : [];
+            const incomeLine = (body.split('\n').find(l => l.includes('Доход:')) || '');
+            const income = parseIncomeRows(incomeLine);
+            const requirementLine = /Для каждого из трёх узлов:[^\n]*/.exec(body);
+            const cardRequirement = requirementLine ? requirementLine[0].replace(/^Для каждого из трёх узлов:\s*/, '').replace(/\*\*/g, '').trim() : null;
+            const gold = /Gold/.test(good);
+            const slaves = /Slaves/.test(good);
+            // The node table: two cells, a header row and a separator row skipped.
+            const nodes = [];
+            for (const line of body.split('\n')) {
+                const t = line.trim();
+                if (!t.startsWith('|')) continue;
+                if (/^\|[\s:|-]+\|?$/.test(t)) continue;
+                const cells = t.replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+                if (cells.length < 2) continue;
+                if (/^(Trade Node|.*Key Provinces)/i.test(cells[0])) continue;
+                const node = parseTradeNode(cells[0]);
+                const greyProvinces = /\[все названия серые\]/.test(cells[1]);
+                const provinces = cells[1].replace(/\[все названия серые\]/g, '')
+                    .split(';').map(p => p.trim()).filter(Boolean)
+                    .map(p => {
+                        const plus = /\s*(\+\+|\+)\s*$/.exec(p);
+                        const plusCount = plus ? (plus[1] === '++' ? 2 : 1) : 0;
+                        const provName = p.replace(/\s*(\+\+|\+)\s*$/, '').trim();
+                        return { name: provName, id: slug(provName), plus: plusCount };
+                    });
+                node.provinces = provinces;
+                node.greyProvinces = greyProvinces || node.grey;
+                if (gold && cardRequirement) node.requirement = node.requirement || cardRequirement;
+                nodes.push(node);
+            }
+            for (const id of ids) {
+                cards.push({
+                    id,
+                    position,
+                    good,
+                    continents,
+                    dagger: /†/.test(tail),
+                    star: /\*/.test(tail) && !gold,
+                    gold,
+                    slaves,
+                    rows: income.rows.map(r => ({ ...r })),
+                    oneColumn: income.oneColumn,
+                    nodes,
+                    requirement: cardRequirement,
+                    source: rel + ' ' + position,
+                });
+            }
+        }
+    }
+    return cards;
+}
+
 export function build() {
     const aid = [
         ...parseAid('boards/realm-player-aid-western-europe.md', 'WE'),
@@ -672,6 +839,7 @@ export function build() {
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
     const actionCards = parseActionCards();
+    const tradeCards = parseTradeCards();
     const extra = parseIdeasAndMissions();
     const tokens = scanTokens();
     const aliases = [];
@@ -715,6 +883,10 @@ export function build() {
         noteTokens: aliases.filter(a => a.kind === 'note').length,
         actionCards: actionCards.cards.length,
         actionGroups: actionCards.groups.length,
+        tradeCards: tradeCards.length,
+        tradeGoods: [...new Set(tradeCards.map(c => c.good))].length,
+        tradeNodes: [...new Set(tradeCards.flatMap(c => c.nodes.map(n => n.id)))]
+            .length,
         ideas: extra.ideas.length,
         missions: extra.missions.length,
         milestones: extra.milestones.length,
@@ -734,6 +906,7 @@ export function build() {
             return { version: 1, symbols: symbols2, 'map-icons': MAP_ICONS, canonical, aliases };
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
+        'trade.json': { version: 1, source: 'cards/trade-*.md', alias: TRADE_NODE_ALIAS, cards: tradeCards },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
         'report-extract.json': report,
@@ -763,6 +936,7 @@ if (isMain) {
     const r = data['report-extract.json'];
     console.log(`realms ${r.realms} (playable ${r.playable}), symbols ${r.symbols}, ` +
         `tokens ${r.tokens} / ${r.tokensTotal} uses, unknown ${r.unknownTokens.length}`);
+    console.log(`trade ${r.tradeCards} cards, ${r.tradeGoods} goods, ${r.tradeNodes} primary nodes`);
     if (r.unknownTokens.length) console.log('  unknown: ' + r.unknownTokens.join(', '));
     if (check && changed.length) {
         console.log('drift: ' + changed.join(', '));

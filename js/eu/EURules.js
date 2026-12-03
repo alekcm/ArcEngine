@@ -44,6 +44,10 @@ const EURules = {
     missionHand: null,
     /** The four Milestones of the Age, dealt from the data (§17.3). */
     dealMilestones: null,
+    /** The Trade table of one node, read from the data (§12.5) — what the panel draws. */
+    tradeSheet: null,
+    /** Where each Merchant stands, made once and then only moved (§12.4). */
+    merchantTable: null,
 
     /**
      * Register one command.
@@ -239,6 +243,12 @@ EURules.add('start', {
         // The three decks are shuffled once, at setup: their sizes are public
         // from the first screen, their order never leaves the server.
         for (const kind of EURulesData.CARDS.DECKS) state.decks[kind] = newDeck(state, kind);
+        // §12.1: the Trade Deck is shuffled once, at setup. A scenario removes the
+        // * and † cards (rules/scenarios-i-s1-00); that is a scenario decision, so
+        // the full deck is dealt here and a scenario may narrow it later.
+        state.tradeDeck = newTradeDeck(state);
+        // §12.4: the Merchants stand where the setup cards print them, from Round one.
+        merchantTable(state, true);
         // The Round opens where the printed sequence opens: the Draw Phase.
         // V2 has no decks yet, so the host passes straight on to the Action Phase.
         state.turn = {
@@ -2081,3 +2091,270 @@ EURules.add('endTurn', {
         };
     },
 });
+
+// ---------------------------------------------------------------------------
+//  V10 — Trade: rules/12-trade.md §12.1-12.5 and rules/05-basic-actions (Trade).
+//  The cards are data (data/trade.json); this section owns the deck, the
+//  Merchants and the two commands of the Trade Action. The sums are EUTrade,
+//  the numbers are EURulesData.TRADE, and the panel draws EUView's sheet.
+// ---------------------------------------------------------------------------
+
+/** The Trade Deck of the table: every face of the data, shuffled once. */
+function newTradeDeck(state) {
+    const ids = EUTrade.deck().map(c => c.id);
+    return { draw: EUState.shuffle(state, ids), discard: [] };
+}
+
+/**
+ * Draw one Trade Card id, reshuffling the discard pile when the deck is empty —
+ * §05 step 1 says exactly that ("reshuffle the discard pile if the Trade Deck is
+ * empty"). The top RESHUFFLE_KEEP discards stay behind, as with the Action decks.
+ * @returns {string|null}
+ */
+function drawTrade(state) {
+    const pile = state.tradeDeck || (state.tradeDeck = { draw: [], discard: [] });
+    if (!pile.draw.length) {
+        if (!pile.discard.length) return null;
+        const keep = Math.min(pile.discard.length, EURulesData.CARDS.RESHUFFLE_KEEP);
+        const top = pile.discard.slice(-keep);
+        pile.draw = EUState.shuffle(state, pile.discard.slice(0, pile.discard.length - keep));
+        pile.discard = top;
+        if (!pile.draw.length) return null;
+    }
+    return pile.draw.pop() || null;
+}
+
+/**
+ * Where each Merchant stands: one table for the whole party, filled once at setup
+ * from the printed setup cards (§12.4) and afterwards only moved by the Trade
+ * Action. `create` is false on a read path (a screen must not write the state);
+ * the party fills the table when it starts.
+ */
+function merchantTable(state, create) {
+    const t = state.trade;
+    if (!t || !t.merchants) {
+        if (!create) return {};
+        if (!state.trade) state.trade = { seat: null, cards: [], merchants: {}, pirates: {} };
+        state.trade.merchants = state.trade.merchants || {};
+    }
+    const table = state.trade.merchants;
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat || table[key]) continue;
+        table[key] = (mat.merchants || []).map((node, i) => ({ id: 'm' + key + '-' + (i + 1), node: String(node) }));
+    }
+    return table;
+}
+
+/** The same table for a rule: it may take the table into being. */
+EURules.merchantTable = function (state) {
+    return merchantTable(state, true);
+};
+
+/**
+ * The id of a printed node name, or "" when the deck does not print it.
+ *
+ * A name arrives in two spellings: the deck's own ("Sevilla", "English Channel",
+ * "China & Japan") and the short token of a setup card ("Champ.", "Eng. Ch.",
+ * "E. Indies"). They are reconciled HERE and nowhere else — the Merchants keep the
+ * printed name they were dealt, the deck keeps its own, and both are read by id.
+ * The abbreviation is matched on its first word and only when exactly one node
+ * answers it, so "N. America" and "N. Amer." find one node and nothing guesses.
+ * @returns {string}
+ */
+function tradeNodeId(state, name) {
+    return EUTrade.nodeId(state, name);
+}
+
+/** The 3 revealed cards of the Trade Action of a seat, if it is holding one. */
+function tradePending(state, seat) {
+    const t = state.trade;
+    return t && t.seat === seat && Array.isArray(t.cards) && t.cards.length ? t : null;
+}
+
+/** Take the table into being before the first Trade Action of the party. */
+function tradeTable(state) {
+    if (!state.trade) state.trade = { seat: null, cards: [], merchants: {}, pirates: {} };
+    return state.trade;
+}
+
+/**
+ * The Trade Action in the printed sequence (§05 "Trade (1 Diplomatic Power)").
+ * Step 1 is its own command — `trade` reveals DRAW cards; steps 3-6 are `tradePay`;
+ * step 7 (discard the cards) is done by `tradePay` or by declining.
+ */
+EURules.add('trade', {
+    hint: 'торговля: 1 дипломатия — открыть 3 торговые карты (стоит хода)',
+    fields: {},
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        if (tradePending(state, ctx.seat)) return { ok: false, reason: 'сначала закончите начатую торговлю' };
+        const mat = gate.mat;
+        const cost = EURulesData.TRADE.ACTION_POWER;
+        if ((mat.monarch.dip || 0) < cost) return { ok: false, reason: `нужна ${cost} дипломатическая власть` };
+        // §12.4: a Trade Action needs an available Merchant — one still upright.
+        if (!(EURules.merchantTable(state)[ctx.seat] || []).length) {
+            return { ok: false, reason: 'нет свободного купца' };
+        }
+        const cards = [];
+        for (let i = 0; i < EURulesData.TRADE.DRAW; i++) {
+            const id = drawTrade(state);
+            if (id) cards.push(id);
+        }
+        if (!cards.length) return { ok: false, reason: 'в торговой колоде не осталось карт' };
+        mat.monarch.dip -= cost;
+        state.tradeSeq = (state.tradeSeq || 0) + 1;
+        const tableNow = tradeTable(state);
+        tableNow.seat = ctx.seat;
+        tableNow.seq = state.tradeSeq;
+        tableNow.cards = cards.slice();
+        // The reveal is not a spent Turn yet: the Action ends when its income is
+        // settled (or declined), so a seat may look at the cards first.
+        return { ok: true, log: { kind: 'tradeDraw', data: { seat: ctx.seat, cards, dip: cost } } };
+    },
+});
+
+/**
+ * Settle the Trade Action: take the income of a node, or decline it (§05 step 2).
+ * Everything the command computes comes back in the log, so the journal can
+ * explain the row it paid. Two printed pieces are deliberately NOT modelled here
+ * and are not pretended: the connection to the Capital Area (§12.2 needs the
+ * Area of every Town, which the data does not carry yet) and moving a Light Ship
+ * to a Sea Zone adjacent to the node (§05 step 3 needs the node-to-Zone table,
+ * which the board transcription does not print).
+ *   {}                 — decline: discard the 3 cards, collect DECLINE_DUCATS
+ *   {card, node}       — trade in that node of that card
+ */
+EURules.add('tradePay', {
+    hint: 'завершить торговлю: доход узла или отказ за 2 дуката',
+    fields: { card: 'string?', node: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const pending = tradePending(state, ctx.seat);
+        if (!pending) return { ok: false, reason: 'торговля не начата' };
+        const mat = gate.mat;
+
+        // §05 step 2: no card is used, the three are discarded, 2 Ducats are paid
+        // out, and the remaining steps are skipped.
+        if (!cmd.card) {
+            state.tradeDeck.discard.push(...pending.cards);
+            mat.ducats = round1(mat.ducats + EURulesData.TRADE.DECLINE_DUCATS);
+            const end = tradeEnd(state, ctx.seat, mat);
+            return { ok: true, log: { kind: 'tradeDecline', data: {
+                seat: ctx.seat, ducats: EURulesData.TRADE.DECLINE_DUCATS, next: end } } };
+        }
+
+        const card = EUTrade.card(cmd.card);
+        if (!card || !pending.cards.includes(card.id)) return { ok: false, reason: 'этой карты нет среди открытых' };
+        const node = EUTrade.node(card, cmd.node || '');
+        if (!node) return { ok: false, reason: 'на этой карте нет такого узла' };
+        const primary = !node.secondary;
+        const nodeId = node.id;
+
+        // §12.4: one Merchant per Realm per node, and a Merchant that was activated
+        // this Round cannot be activated again — so the Action needs a free one.
+        const mark = state.turn.age + '.' + state.turn.round;
+        const table = EURules.merchantTable(state);
+        const mine = table[ctx.seat] || [];
+        const at = mine.find(m => m.node && tradeNodeId(state, m.node) === nodeId) || null;
+        if (at && at.usedRound === mark) {
+            return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
+        }
+        const free = at || mine.find(m => m.usedRound !== mark) || null;
+        if (!free) return { ok: false, reason: 'нет свободного купца' };
+
+        // §05 step 5: the Merchant stands in the node. The chosen Merchant moves
+        // there first, so the Action counts its own presence (§12.5 needs one).
+        const from = free.node;
+        free.node = node.name;
+        free.usedRound = mark;
+
+        // §12.5: Trade Power of every Realm with an available Merchant in the node,
+        // the row each one ends on, and the Ducats of that row. All of it is EUTrade.
+        const seats = state.seats.filter(s => s.realm).map(s => s.seat).filter(s => state.mats[s]);
+        const pirates = (state.trade && state.trade.pirates && state.trade.pirates[nodeId]) || 0;
+        const sheet = EURules.tradeSheet(state, card, nodeId, {
+            seats, active: ctx.seat, expanded: !!node.expanded, pirates, primary,
+        });
+        if (sheet.refused) {
+            // The merchant goes back where it came from: a refused Action changes nothing.
+            free.node = from;
+            free.usedRound = '';
+            return { ok: false, reason: sheet.refused };
+        }
+        for (const entry of sheet.paid) {
+            const payer = state.mats[entry.seat];
+            if (payer) payer.ducats = round1(payer.ducats + entry.ducats);
+        }
+        // §12.1 "Gold and Inflation": trade income above 1/2 of Base Tax costs 1
+        // Administrative Power, or 1 Interest token when the power is short.
+        let gold = null;
+        const mineRow = sheet.paid.find(e => e.seat === ctx.seat) || null;
+        if (card.gold && mineRow) {
+            const tax = EUBudget.taxIncome(mat).ducats;
+            if (mineRow.ducats > tax / EURulesData.TRADE.GOLD_DIVISOR) {
+                const ap = EURulesData.TRADE.GOLD_AP;
+                if ((mat.monarch.adm || 0) >= ap) mat.monarch.adm -= ap;
+                else mat.interest.push({ reason: 'gold' });
+                gold = { ducats: mineRow.ducats, tax, ap };
+            }
+        }
+        // §12.1 "Slaves": the card in Age III or IV costs 1 Prestige.
+        let slaves = null;
+        if (card.slaves && state.turn.age >= EURulesData.TRADE.SLAVES_AGE) {
+            mat.prestige = (mat.prestige || 0) - EURulesData.TRADE.SLAVES_PRESTIGE;
+            slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
+        }
+
+        state.tradeDeck.discard.push(...pending.cards);
+        const end = tradeEnd(state, ctx.seat, mat);
+        return { ok: true, log: { kind: 'tradePay', data: {
+            seat: ctx.seat, card: card.id, good: card.good, node: node.name,
+            primary, rows: sheet.table, paid: sheet.paid, gold, slaves, next: end } } };
+    },
+});
+
+/** Close the Trade Action and hand the Turn on: one place, both endings use it. */
+function tradeEnd(state, seat, mat) {
+    const t = tradeTable(state);
+    t.seat = null;
+    t.cards = [];
+    mat.hasTakenTurn = true;
+    if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+    const moved = advanceTurn(state, seat);
+    return moved.data.seat === undefined ? null : moved.data.seat;
+}
+
+/**
+ * The Trade table of one node as the panel and the command read it: the same
+ * EUTrade.sheet, with the pieces of every Realm taken from the state here and
+ * not in a screen.
+ * @returns {any}
+ */
+EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
+    const node = EUTrade.node(card, nodeId);
+    if (!node) return { nodeId, table: [], paid: [], total: 0 };
+    const table = merchantTable(state, false);
+    const piecesOf = seat => {
+        const mat = state.mats[seat] || {};
+        return {
+            hasMerchant: id => (table[seat] || []).some(m => m.node && tradeNodeId(state, m.node) === id),
+            ownsProvince: name => (mat.towns || []).some(t => String(t.name).toLowerCase() === String(name).toLowerCase()),
+            // §12.3 counts Light Ships on Trade Protection slots. Ships are tokens
+            // of the mat, but the node-to-Sea-Zone table is not in the data yet, so
+            // no Ship can be shown standing on a slot and this stays 0.
+            shipsFor: () => (node.maritime
+                ? (mat.units || []).filter(u => u.type === 'lightShip' && u.protection).length : 0),
+        };
+    };
+    return EUTrade.sheet(card, nodeId, {
+        seats: (opts && opts.seats) || Object.keys(state.mats).map(Number),
+        active: (opts && opts.active) ?? -1,
+        expanded: !!(opts && opts.expanded),
+        pirates: (opts && opts.pirates) || 0,
+        primary: !(opts && opts.primary === false),
+        piecesOf,
+    });
+};

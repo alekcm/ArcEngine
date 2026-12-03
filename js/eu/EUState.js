@@ -51,6 +51,11 @@ const EUState = {
         milestones: 'public',
         // V8: what each finished Round did for the table, one line per Round.
         rounds: 'public',
+        // V10: the Trade deck and its discard pile. The cards left in it are a
+        // count on the table, the pile order is the shuffle — as secret as `decks`.
+        tradeDeck: 'secret',
+        tradeSeq: 'secret',
+        trade: 'public',
     },
 
     /**
@@ -101,6 +106,12 @@ const EUState = {
             // Round says what it did: `[{ round, age, refreshed: { seat: n },
             // hands: { seat: n }, alliancesDropped: [...], healed: [...], endedAge }]`.
             rounds: [],
+            // Trade (§12): the pile `{ draw: [cardId…], discard: [] }`, the counter
+            // behind a drawn copy, and the open table: the three cards revealed by
+            // the Trade Action plus where each Merchant stands (`{ seat: nodeId }`).
+            tradeDeck: { draw: [], discard: [] },
+            tradeSeq: 0,
+            trade: null,
         };
     },
 
