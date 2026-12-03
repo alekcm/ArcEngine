@@ -218,6 +218,8 @@ const EUView = {
                 influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
                 influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
                 influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,
+                // The printed Area names, so the panel never invents one.
+                areas: EURules.areaNames(),
                 warPower: EURulesData.DIPLO.WAR_POWER,
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,

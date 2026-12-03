@@ -413,6 +413,26 @@
       "owners": []
     },
     {
+      "name": "LOMBARDI",
+      "provinces": [
+        "Piemonte",
+        "Milano",
+        "Genoa",
+        "Brescia",
+        "Cremona",
+        "Mantova",
+        "Parma",
+        "Genova"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md",
+        "e1d-we-1444-central-italy-med.md",
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": []
+    },
+    {
       "name": "SAXONY",
       "provinces": [
         "Dresden",
@@ -1213,6 +1233,14 @@
     "Avignon": "LANGUEDOC",
     "Montpellier": "LANGUEDOC",
     "Provence": "LANGUEDOC",
+    "Piemonte": "LOMBARDI",
+    "Milano": "LOMBARDI",
+    "Genoa": "LOMBARDI",
+    "Brescia": "LOMBARDI",
+    "Cremona": "LOMBARDI",
+    "Mantova": "LOMBARDI",
+    "Parma": "LOMBARDI",
+    "Genova": "LOMBARDI",
     "Dresden": "SAXONY",
     "Rudohori": "SAXONY",
     "Wittenberg": "SAXONY",

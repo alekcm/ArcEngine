@@ -28,6 +28,10 @@ const EUEffects = {
         'Prestige': { field: 'prestige', kind: 'track' },
         'Stability': { field: 'stability', kind: 'track' },
         'Manpower': { field: 'manpower', kind: 'pool' },
+        'Influence': { field: 'influence', kind: 'area' },
+        'Claim': { field: 'claim', kind: 'area' },
+        'Alliance': { field: 'alliance', kind: 'realm' },
+        'Royal Marriage': { field: 'marriage', kind: 'realm' },
     },
 
     /**
@@ -36,7 +40,6 @@ const EUEffects = {
      * made-up Area would be a guess. It is refused with this reason, in the open.
      */
     EXCLUDED: {
-        'Influence': 'влияние ставится в напечатанную область, а предложение её не называет',
         'Unrest': 'беспокойство ставится в провинцию, а предложение её не называет',
         'Rebel Units': 'повстанцы ставятся в область, а предложение её не называет',
     },
@@ -50,13 +53,21 @@ const EUEffects = {
     },
 
     /** Words that make a sentence conditional, a choice or a repeat. */
-    NOT_SIMPLE: /\b(may|might|choose|either|instead|unless|for each|per |equal|all other|every|other PR|other PRs|the PR with|in order to|to research|to recruit|to develop|then)\b/i,
+    NOT_SIMPLE: /\b(may|might|choose|either|or|instead|unless|for each|per |equal|all other|every|other PR|other PRs|the PR with|in order to|to recruit|to develop|then)\b/i,
 
     /** The sentences of one Event, both its top text and the option it took. */
     sentences(text) {
-        const parts = String(text || '')
+        // A dot is not always the end of a sentence: "C. ITALY", "N. MOROCCO" and
+        // "St. Gallen" are printed with one. Those dots are protected before the
+        // split and restored after it, so a sentence keeps its Area's name.
+        const marks = [];
+        const guarded = String(text || '').replace(/\b([A-Z]|St|Mt|Ft)\.(?=\s[A-Z])/g, (all) => {
+            marks.push(all);
+            return '\u0000' + (marks.length - 1) + '\u0001';
+        });
+        const parts = guarded
             .split(/(?<=[.!?])\s+/)
-            .map(s => s.trim())
+            .map(s => s.replace(/\u0000(\d+)\u0001/g, (all, i) => marks[Number(i)]).trim())
             .filter(Boolean);
         // "… 2 [Influence] in NAPLES or C. ITALY." — a full stop inside a printed
         // Area name splits a sentence in two. A fragment in capitals with no verb is
@@ -129,7 +140,9 @@ const EUEffects = {
         if (conditional) return { steps: [], error: 'условие или выбор в предложении: «' + conditional[1].trim() + '»' };
         const steps = [];
         // "You gain 2 [Diplomatic Power]", "lose 1 [Stability]", "pay 5 [Ducats]".
-        const re = /\b(gain|gains|gaining|pay|pays|lose|loses|losing|remove|removes)\s+(?:(\d+|a|an|one)\s+)?\[([^\]]+)\]/gi;
+        // "any" / "all" in front of a symbol is still one token: there is one
+        // Alliance with a Realm, and losing it means losing that one.
+        const re = /\b(gain|gains|gaining|pay|pays|lose|loses|losing|remove|removes)\s+(?:(\d+|a|an|one|any|all)\s+)?\[([^\]]+)\]/gi;
         let m;
         while ((m = re.exec(text))) {
             const resource = EUEffects.resourceOf(m[3]);
@@ -139,11 +152,96 @@ const EUEffects = {
             if (!sign) return { steps: [], error: 'глагол «' + m[1] + '» не читается' };
             const amount = EUEffects.amountOf(m[2]);
             if (amount === null) return { steps: [], error: 'число не читается: «' + (m[2] || '') + '»' };
-            steps.push({ who: actor.who, field: resource.field, resource: resource.name,
-                kind: resource.kind, amount: sign * amount, printed: m[0] });
+            // A Claim is a token the event gives one of: "a [Claim]" is one Claim,
+            // whatever the symbol says it is worth to a neighbour.
+            if (resource.name === 'Claim' && m[2] === undefined) {
+                const area = EUEffects.areaAfter(text, m.index + m[0].length);
+                if (!area) return { steps: [], error: 'не сказано, в какую область' };
+                steps.push({ who: actor.who, field: 'claim', resource: 'Claim', kind: 'area',
+                    amount: sign * 1, printed: m[0], area });
+                continue;
+            }
+            const step = { who: actor.who, field: resource.field, resource: resource.name,
+                kind: resource.kind, amount: sign * amount, printed: m[0] };
+            // A token is placed somewhere the sentence names: an Area for Influence
+            // and a Claim, a Realm for an Alliance and a Royal Marriage. A sentence
+            // that names none of them is refused, not guessed.
+            if (resource.kind === 'area') {
+                const area = EUEffects.areaAfter(text, m.index + m[0].length);
+                if (!area) return { steps: [], error: 'не сказано, в какую область' };
+                step.area = area;
+            }
+            if (resource.kind === 'realm') {
+                // "an [Alliance] with ›France" names the partner right after the
+                // symbol; "an [Alliance] and a [Royal Marriage] with ›France" names
+                // it once, at the end, and the first token shares it.
+                const realm = EUEffects.realmAfter(text, m.index + m[0].length)
+                    || EUEffects.realmAfter(text, text.search(/\bwith\b/i));
+                if (!realm) return { steps: [], error: 'не сказано, с какой державой' };
+                step.realm = realm;
+            }
+            // One sentence may place several tokens ("… and a [Claim] in LOMBARD
+            // and an [Alliance] with ›France"). After the first, look for the next
+            // symbol of the same sentence and read its own place.
+            if (resource.kind === 'area' || resource.kind === 'realm') {
+                steps.push(step);
+                let next = re.lastIndex;
+                while (next < text.length) {
+                    const more = /\[(Influence|Claim|Alliances?|Royal Marriages?)\]\s*(?:in|on|to|into|with)\s+(?:a\s+|an\s+|the\s+)?(?:›)?([A-Z][A-Za-zÀ-Þ .&’'-]{1,40})/.exec(text.slice(next));
+                    if (!more) break;
+                    const field = EUEffects.resourceOf(more[1]);
+                    const place = more[2].replace(/\s+(and|or|but|with|then)\b.*$/, '').replace(/[.,;:]$/, '').trim();
+                    const extra = { who: actor.who, field: field.field, resource: field.name, kind: field.kind,
+                        amount: (step.amount > 0 ? 1 : -1), printed: more[0] };
+                    if (field.kind === 'area') extra.area = place;
+                    else extra.realm = place.replace(/^›/, '');
+                    steps.push(extra);
+                    next = next + more.index + more[0].length;
+                    re.lastIndex = next;
+                }
+                continue;
+            }
+            steps.push(step);
         }
         if (!steps.length) return { steps: [], error: 'предложение не двигает ни одного числа' };
+        // A token the sentence prints but the reader did not turn into a step is a
+        // hidden gap: the panel would promise a part of the sentence only. The
+        // verb may be one this reader does not know ("enters a [Royal Marriage]"),
+        // and that is said out loud, not dropped.
+        const token = /\[(Influence|Claims?|Alliances?|Royal Marriages?)\]/gi;
+        let t;
+        while ((t = token.exec(text))) {
+            const field = EUEffects.resourceOf(t[1]);
+            if (!field) continue;
+            if (!steps.some(s => s.field === field.field)) {
+                return { steps: [], error: 'не сказано, как двигать [' + t[1] + '] в этом предложении' };
+            }
+        }
         return { steps };
+    },
+
+    /**
+     * The Area a token goes to, right after the symbol: "… [Influence] in NAPLES
+     * or C. ITALY" -> "NAPLES". Only the first of a list is taken — "or" is a
+     * choice, and a choice is not read here.
+     * @returns {string|null} the Area as printed, without its note
+     */
+    areaAfter(text, from) {
+        const rest = String(text).slice(from);
+        // "in NAPLES or C. ITALY", "in a ›Hungarian Area", "in LOMBARDY." — a printed
+        // Area name is in capitals, so the first capitalised run is the Area; a
+        // lowercase one ("Hungarian Area") is a description, a refusal.
+        const m = /^\s*(?:in|on|to|into)\s+(?:a\s+|an\s+|the\s+|any\s+|one\s+)?(?<area>[A-ZÀ-Þ][A-ZÀ-Þ0-9 .&’-]*[A-ZÀ-Þ0-9]|[A-ZÀ-Þ])/.exec(rest);
+        if (!m) return null;
+        const area = m.groups.area.trim().replace(/\s+/g, ' ').replace(/[.,;:]$/, '');
+        return area.length > 1 ? area : null;
+    },
+
+    /** The Realm a token goes with: "an [Alliance] with ›Castile" -> "Castile". */
+    realmAfter(text, from) {
+        const rest = String(text).slice(from);
+        const m = /^\s*(?:with|to)\s+(?:a\s+|an\s+|the\s+)?(?:›)?(?<realm>[A-Z][A-Za-z’'-]+(?:\s+[A-Z][A-Za-z’'-]+){0,2})/.exec(rest);
+        return m ? m.groups.realm.trim() : null;
     },
 
     /** "Ducats" / "[Ducats]" / "Ducat" -> the resource record. */
@@ -165,6 +263,8 @@ const EUEffects = {
         const text = String(raw || '').trim().toLowerCase();
         if (!text) return 1;
         if (text === 'a' || text === 'an' || text === 'one') return 1;
+        // "lose any [Alliance] with ›France" — one token, the one there is.
+        if (text === 'any' || text === 'all') return 1;
         const n = Number(text);
         return Number.isFinite(n) ? n : null;
     },

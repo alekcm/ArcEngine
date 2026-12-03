@@ -792,8 +792,12 @@ function parseAreas() {
             if (!cells) continue;
             // "WALES & WESSEX (коричневая)" -> "WALES & WESSEX": the colour of the
             // mass is a note of the board, not part of the printed Area name.
-            const area = cells[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ');
-            if (!/^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’-]{2,}$/.test(area) || isSeaArea(area)) continue;
+            // "LOMBAR[DI]" — the transcription puts the letters it could not read
+            // with certainty in brackets; the Area itself is LOMBARDI, so the
+            // brackets are dropped and their letters kept, not invented.
+            const area = cells[1].trim().replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ')
+                .replace(/\[([A-Za-z]+)\]/g, '$1');
+            if (!/^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’\[\]-]{2,}$/.test(area) || isSeaArea(area)) continue;
             const cell = parseProvinceCell(cells[2]);
             if (!cell.sure.length && !cell.uncertain.length) continue;
             // An index table repeats a name with a colour ("BOHEMIA | золотой");

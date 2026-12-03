@@ -5022,7 +5022,7 @@ const EU_DATA = {
         },
         {
           "raw": "Claim",
-          "count": 314,
+          "count": 315,
           "kind": "icon",
           "icon": "claim",
           "files": [
@@ -5088,7 +5088,7 @@ const EU_DATA = {
         },
         {
           "raw": "Alliance",
-          "count": 280,
+          "count": 282,
           "kind": "icon",
           "icon": "alliance",
           "files": [
@@ -5142,6 +5142,17 @@ const EU_DATA = {
           ]
         },
         {
+          "raw": "Royal Marriage",
+          "count": 167,
+          "kind": "icon",
+          "icon": "royal-marriage",
+          "files": [
+            "BATCHES.md",
+            "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+            "boards/bot-targeting-novgorod-lithuania-bohemia.md"
+          ]
+        },
+        {
           "raw": "Bot Power",
           "count": 165,
           "kind": "icon",
@@ -5150,17 +5161,6 @@ const EU_DATA = {
             "BATCHES.md",
             "boards/status-and-player-mats.md",
             "cards/bot-deck.md"
-          ]
-        },
-        {
-          "raw": "Royal Marriage",
-          "count": 165,
-          "kind": "icon",
-          "icon": "royal-marriage",
-          "files": [
-            "BATCHES.md",
-            "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-            "boards/bot-targeting-novgorod-lithuania-bohemia.md"
           ]
         },
         {
@@ -21145,6 +21145,26 @@ const EU_DATA = {
           "owners": []
         },
         {
+          "name": "LOMBARDI",
+          "provinces": [
+            "Piemonte",
+            "Milano",
+            "Genoa",
+            "Brescia",
+            "Cremona",
+            "Mantova",
+            "Parma",
+            "Genova"
+          ],
+          "uncertain": [],
+          "boards": [
+            "e1c-we-1444-south.md",
+            "e1d-we-1444-central-italy-med.md",
+            "e1f-we-1444-italy-africa-edge.md"
+          ],
+          "owners": []
+        },
+        {
           "name": "SAXONY",
           "provinces": [
             "Dresden",
@@ -21945,6 +21965,14 @@ const EU_DATA = {
         "Avignon": "LANGUEDOC",
         "Montpellier": "LANGUEDOC",
         "Provence": "LANGUEDOC",
+        "Piemonte": "LOMBARDI",
+        "Milano": "LOMBARDI",
+        "Genoa": "LOMBARDI",
+        "Brescia": "LOMBARDI",
+        "Cremona": "LOMBARDI",
+        "Mantova": "LOMBARDI",
+        "Parma": "LOMBARDI",
+        "Genova": "LOMBARDI",
         "Dresden": "SAXONY",
         "Rudohori": "SAXONY",
         "Wittenberg": "SAXONY",

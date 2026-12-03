@@ -81,6 +81,13 @@ const EURules = {
      */
     eventPreview: null,
     /**
+     * Every Area name the boards print, in one list. The panel offers them as the
+     * choices of "influence here", so a typed "Aragon" cannot become an Area of
+     * its own next to the map's "ARAGON".
+     * @returns {string[]}
+     */
+    areaNames: null,
+    /**
      * Play the printed text of one Event (§16.3) on the table, for the Realm that
      * took it.
      * @type {(state:any, card:any, option:string, seat:number)=>any}
@@ -1236,7 +1243,11 @@ function capitalOf(mat) {
 
 /** Total Influence of a Realm, and what it holds in one Area. */
 function influenceIn(mat, area) {
-    return (mat.influence || []).filter(i => i.area === area).reduce((n, i) => n + i.value, 0);
+    // The setup cards print an Area in lower case ("languedoc"); the map prints it
+    // in capitals. One Area, so one comparison.
+    const key = String(area || '').toLowerCase();
+    return (mat.influence || []).filter(i => String(i.area).toLowerCase() === key)
+        .reduce((n, i) => n + i.value, 0);
 }
 
 /** Does this Realm have a token (marriage / alliance) with another Realm? */
@@ -1284,7 +1295,11 @@ EURules.add('influence', {
         if (mat.ducats < ducats) return { ok: false, reason: `нужно ${ducats} дукатов` };
         mat.monarch.dip -= inPower;
         mat.ducats = round1(mat.ducats - ducats);
-        mat.influence = (mat.influence || []).concat([{ area, value: count }]);
+        // One Area is one record, whatever case the caller used: the setup card
+        // prints "Aragon", the map prints "ARAGON", and both are the same token.
+        const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === String(area).toLowerCase());
+        if (same) same.value += count;
+        else mat.influence = (mat.influence || []).concat([{ area, value: count }]);
         mat.influencePaidTurn = state.turn.round + ':' + state.turn.age;
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
@@ -2394,16 +2409,19 @@ function realmNamesOf(state) {
  * One step of an Event, applied to the Realm it names. A step that would take the
  * treasury or a pool below zero is clamped at the printed floor, not refused: the
  * card is already played and the Event Action taken (§05 "Event — mandatory").
- * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean}}
+ * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean,
+ *   area?:string, with?:string, refused?:string}|null}
  */
 function applyEventStep(state, step) {
     const target = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
         .find(m => m && m.id === step.who);
     if (!target) return null;
     const field = step.field;
-    // Influence is a token in an Area the sentence does not name: refused by the
-    // reader already, so it can never reach here with a made-up Area.
-    if (field === 'influence') return null;
+    // A token goes somewhere: an Area for Influence and a Claim, a Realm for an
+    // Alliance and a Royal Marriage. Those are placed, not counted.
+    if (field === 'influence' || field === 'claim' || field === 'alliance' || field === 'marriage') {
+        return applyTokenStep(state, target, step);
+    }
     // The three Monarch Powers are one pool object on the mat, not three fields.
     const where = field === 'adm' || field === 'dip' || field === 'mil' ? (target.monarch || {})[field] : undefined;
     let before = field === 'ducats' ? target.ducats
@@ -2433,6 +2451,94 @@ function applyEventStep(state, step) {
     return { field, who: target.id, amount: step.amount, before, after, printed: step.printed, clamped };
 }
 
+EURules.areaNames = function areaNames() {
+    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+    return (book.areas || []).map(a => a.name).slice().sort();
+};
+
+/**
+ * The Area an Event's sentence names, matched against the Areas the boards print.
+ * "C. ITALY" is CENTRAL ITALY, "LOMBARD" is LOMBARDI: the card abbreviates, the map
+ * does not. A name that matches nothing is null — the step is then refused in the
+ * open, never placed in an Area of the reader's invention.
+ * @returns {string|null} the Area as the map prints it
+ */
+function areaNameOf(raw) {
+    const norm = s => String(s || '').toUpperCase().replace(/[.’']/g, '').replace(/\s+/g, ' ').trim();
+    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+    const names = (book.areas || []).map(a => a.name);
+    const want = norm(raw);
+    const exact = names.find(n => norm(n) === want);
+    if (exact) return exact;
+    // The card abbreviates, the map does not: "C. ITALY" is CENTRAL ITALY and
+    // "LOMBARD" is LOMBARDI. A printed name is the SAME number of words, each one a
+    // beginning of the map's word; anything else is not this Area.
+    const words = want.replace(/\./g, '').split(/\s+/).filter(Boolean);
+    const fits = names.filter(name => {
+        const full = norm(name).replace(/\./g, '').split(/\s+/).filter(Boolean);
+        if (full.length !== words.length) return false;
+        return words.every((w, i) => full[i].startsWith(w) && (w.length >= 1));
+    });
+    return fits.length === 1 ? fits[0] : null;
+}
+
+/** The Realm a token is placed on, by id or by printed name; null when not at the table. */
+function realmAtTable(state, raw) {
+    const norm = s => String(s || '').toLowerCase().replace(/[.’']/g, '').trim();
+    const mats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
+    return mats.find(m => m.id === norm(raw))
+        || mats.find(m => norm(m.name) === norm(raw)) || null;
+}
+
+/**
+ * A token step: Influence or a Claim in an Area, an Alliance or a Royal Marriage
+ * with a Realm. The printed limits hold (§11.1: 5 Influence per Area), and a step
+ * that cannot be placed is refused with the reason, not dropped.
+ * @returns {{field:string, who:string, amount:number, before:any, after:any, printed:string, clamped:boolean,
+ *   area?:string, with?:string, refused?:string}}
+ */
+function applyTokenStep(state, mat, step) {
+    if (step.field === 'influence' || step.field === 'claim') {
+        const area = areaNameOf(step.area);
+        if (!area) {
+            return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
+                printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
+        }
+        if (step.field === 'influence') {
+            const before = influenceIn(mat, area);
+            const after = Math.max(0, Math.min(EURulesData.DIPLO.INFLUENCE_MAX, before + step.amount));
+            if (after !== before) (mat.influence = mat.influence || []).push({ area, value: after - before });
+            return { field: 'influence', who: mat.id, area, amount: step.amount, before, after,
+                printed: step.printed, clamped: after !== before + step.amount };
+        }
+        // "You can only have 1 Claim in each Area" (§16.3).
+        mat.claims = mat.claims || [];
+        const before = mat.claims.filter(c => c === area).length;
+        if (step.amount > 0 && before === 0) mat.claims.push(area);
+        if (step.amount < 0) mat.claims = mat.claims.filter(c => c !== area);
+        const after = mat.claims.filter(c => c === area).length;
+        return { field: 'claim', who: mat.id, area, amount: step.amount, before, after,
+            printed: step.printed, clamped: false };
+    }
+    const other = realmAtTable(state, step.realm);
+    if (!other) {
+        return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
+            printed: step.printed, clamped: false, refused: 'державы «' + step.realm + '» нет за столом' };
+    }
+    const list = step.field === 'alliance' ? 'alliances' : 'marriages';
+    const mine = mat[list] = mat[list] || [];
+    const theirs = other[list] = other[list] || [];
+    const before = mine.includes(other.id);
+    if (step.amount > 0 && !before) { mine.push(other.id); theirs.push(mat.id); }
+    if (step.amount < 0 && before) {
+        mat[list] = mine.filter(a => a !== other.id);
+        other[list] = theirs.filter(a => a !== mat.id);
+    }
+    const after = (mat[list] || []).includes(other.id);
+    return { field: step.field, who: mat.id, with: other.id, amount: step.amount,
+        before, after, printed: step.printed, clamped: false };
+}
+
 /**
  * Play the printed text of one Event (§16.3): read it into steps (EUEffects), then
  * apply each step. "You" is the player who took the card. Everything the reader
@@ -2447,7 +2553,10 @@ EURules.eventPlay = function eventPlay(state, card, option, seat) {
     for (const step of read.steps) {
         const who = step.who === 'you' ? (state.mats[seat] && state.mats[seat].id) : step.who;
         const applied = applyEventStep(state, Object.assign({}, step, { who: who || step.who }));
-        if (applied) done.push(applied);
+        // A token that found no Area on the map or no Realm at the table is a
+        // refusal, not a step: the card says it, and nothing was written.
+        if (applied && applied.refused) refused.push({ sentence: step.printed, why: applied.refused });
+        else if (applied) done.push(applied);
         else refused.push({ sentence: step.printed, why: 'у этой державы нет такого запаса' });
     }
     return { steps: done, refused };
@@ -2463,7 +2572,10 @@ EURules.eventPreview = function eventPreview(state, id, option) {
     return {
         steps: read.steps.map(s => ({ who: s.who, field: s.field, amount: s.amount,
             resource: s.resource, printed: s.printed,
-            name: s.who === 'you' ? 'вы' : (named.get(s.who) || s.who) })),
+            name: s.who === 'you' ? 'вы' : (named.get(s.who) || s.who),
+            // Where a token goes, as the card prints it: the panel shows the card's
+            // own words, not the map's name, so the player can find them again.
+            where: s.area || s.realm || '' })),
         refused: read.refused,
     };
 };

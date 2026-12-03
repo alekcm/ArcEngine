@@ -616,8 +616,13 @@ const EUApp = {
             rows.appendChild(el);
             return el;
         };
+        // The Areas are the printed ones: a datalist turns the free text into the
+        // map's own names, so "Aragon" and "ARAGON" can no longer be two Areas.
+        const areaNames = (v.diplo && v.diplo.areas) || [];
         const pick = row('influence', 'Влияние',
-            `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния">
+            `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния"
+                 list="eu-area-names">
+             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a)}"></option>`).join('')}</datalist>
              <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
              <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
@@ -699,7 +704,7 @@ const EUApp = {
         const effects = (p) => {
             if (!p || (!p.steps.length && !p.refused.length)) return '';
             const done = p.steps.map(x => `<li class="${x.amount > 0 ? 'up' : 'down'}">${esc(x.name)}:
-                ${x.amount > 0 ? '+' : ''}${x.amount} · ${esc(x.resource)}</li>`).join('');
+                ${x.amount > 0 ? '+' : ''}${x.amount}${x.where ? ' · ' + esc(x.where) : ''} · ${esc(x.resource)}</li>`).join('');
             const no = p.refused.map(x => `<li class="no">не исполнится: ${esc(x.why)}</li>`).join('');
             return `<ul class="eu-event-fx">${done}${no}</ul>`;
         };

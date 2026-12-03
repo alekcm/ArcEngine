@@ -41,26 +41,35 @@ function party(P, opts = {}) {
 
 const turnBack = state => { state.turn.seat = 0; };
 
-test('дипломатия: влияние — первое за дипломатию, до 2 в области за ход', () => {
+test('дипломатия: влияние — первое за дипломатию, до 2 в область за ход', () => {
     const P = page();
     const state = party(P);
     const mat = state.mats[0];
+    // The setup card already prints Influence in ARAGON ("aragon", 2): the number
+    // below is what THIS Turn adds on top of it, never the whole pile.
+    const inAragon = () => mat.influence
+        .filter(i => String(i.area).toLowerCase() === 'aragon')
+        .reduce((n, i) => n + i.value, 0);
+    const start = inAragon();
     const dip = mat.monarch.dip;
     const res = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2 }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(mat.monarch.dip, dip - 2, 'оба очка влияния оплачены дипломатией');
     assert.equal(mat.ducats, 30, 'дукаты не тронуты');
-    // Same Turn, same Area: the printed limit of 2 per Turn.
+    assert.equal(inAragon(), start + 2, 'оба очка легли в ту же область');
+    // §11.1: "no Area holds more than 5 Influence, and a single Turn adds at most 2".
     turnBack(state);
     const more = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
     assert.equal(more.ok, true, more.reason);
-    assert.equal(mat.influence.filter(i => i.area === 'Aragon').reduce((n, i) => n + i.value, 0),
-        P.Data.DIPLO.INFLUENCE_PER_TURN + 1);
-    // The fifth token fills the Area (§11.1) and then it is full.
+    assert.equal(inAragon(), start + 3, 'одно очко — это одно очко');
+    // Fill the Area to its limit, then it refuses.
     turnBack(state);
-    const fill = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 2 }, { seat: 0 });
-    assert.equal(fill.ok, true, fill.reason);
-    turnBack(state);
+    while (inAragon() < P.Data.DIPLO.INFLUENCE_MAX) {
+        const fill = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
+        assert.equal(fill.ok, true, fill.reason);
+        turnBack(state);
+    }
+    assert.equal(inAragon(), P.Data.DIPLO.INFLUENCE_MAX);
     const over = P.Rules.apply(state, { t: 'influence', area: 'Aragon', count: 1 }, { seat: 0 });
     assert.equal(over.ok, false);
     assert.match(over.reason, /5|влияния/);
@@ -69,6 +78,7 @@ test('дипломатия: влияние — первое за диплома�
     assert.equal(far.ok, false);
     assert.match(far.reason, /досягаемост/);
 });
+
 
 test('дипломатия: влияние можно оплатить дукатами по 3 за жетон', () => {
     const P = page();

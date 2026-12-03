@@ -455,7 +455,7 @@
     },
     {
       "raw": "Claim",
-      "count": 314,
+      "count": 315,
       "kind": "icon",
       "icon": "claim",
       "files": [
@@ -521,7 +521,7 @@
     },
     {
       "raw": "Alliance",
-      "count": 280,
+      "count": 282,
       "kind": "icon",
       "icon": "alliance",
       "files": [
@@ -575,6 +575,17 @@
       ]
     },
     {
+      "raw": "Royal Marriage",
+      "count": 167,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
+      ]
+    },
+    {
       "raw": "Bot Power",
       "count": 165,
       "kind": "icon",
@@ -583,17 +594,6 @@
         "BATCHES.md",
         "boards/status-and-player-mats.md",
         "cards/bot-deck.md"
-      ]
-    },
-    {
-      "raw": "Royal Marriage",
-      "count": 165,
-      "kind": "icon",
-      "icon": "royal-marriage",
-      "files": [
-        "BATCHES.md",
-        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
       ]
     },
     {
