@@ -1328,10 +1328,12 @@
     {
       "port": "Stockholm",
       "zones": [
-        "BALTIC SEA"
+        "BALTIC SEA",
+        "GULF OF BOTHNIA"
       ],
       "confidence": "sure",
-      "crop": "r0c2"
+      "crop": "r0c2",
+      "note": "Линия от якоря Stockholm к узлу Baltic Sea: GULF OF BOTHNIA сверху, BALTIC SEA снизу. Порт на линии."
     },
     {
       "port": "Stralsund",
@@ -1552,6 +1554,16 @@
       ],
       "confidence": "sure",
       "crop": "r0c2"
+    },
+    {
+      "port": "Lund",
+      "zones": [
+        "SKAGERRAK",
+        "BALTIC SEA"
+      ],
+      "confidence": "sure",
+      "crop": "baltic_zoom",
+      "note": "Якорь Lund на линии Lund–Lübeck: SKAGERRAK слева, BALTIC SEA справа. Порт добавлен, в исходном списке отсутствовал."
     }
   ],
   "open": [
@@ -1563,9 +1575,9 @@
     "Nothing in the engine uses this file yet: Naval movement and Colonize over the sea are not wired. Data only."
   ],
   "counts": {
-    "ports": 188,
-    "sure": 112,
-    "uncertain": 72,
+    "ports": 189,
+    "sure": 114,
+    "uncertain": 71,
     "open": 4
   },
   "letter_links": [
@@ -1732,6 +1744,33 @@
       "line": "от узла English Channel к Amsterdam",
       "confidence": "sure",
       "note": "Линия вправо-вверх от English Channel к Amsterdam: NORTH SEA сверху, ENGLISH CHANNEL снизу."
+    },
+    {
+      "zones": [
+        "NORTH SEA",
+        "SKAGERRAK"
+      ],
+      "line": "от норвежского берега к Ютландии",
+      "confidence": "sure",
+      "note": "Линия от побережья Норвегии вниз к Ютландии: NORTH SEA слева, SKAGERRAK справа. Портов на линии нет."
+    },
+    {
+      "zones": [
+        "GULF OF BOTHNIA",
+        "BALTIC SEA"
+      ],
+      "line": "от Stockholm к узлу Baltic Sea",
+      "confidence": "sure",
+      "note": "Линия от Stockholm вправо к узлу Baltic Sea. Stockholm на линии."
+    },
+    {
+      "zones": [
+        "SKAGERRAK",
+        "BALTIC SEA"
+      ],
+      "line": "от Lund к узлу Lübeck",
+      "confidence": "sure",
+      "note": "Линия от Lund вниз к узлу Lübeck. Lund на линии."
     }
   ]
 }
