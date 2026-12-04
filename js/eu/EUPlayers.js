@@ -66,6 +66,10 @@ const EUPlayers = {
             // are tokens on the other Realm's Capital, so they live on the mat.
             marriages: [],
             alliances: [],
+            // Colonists in the Colonist Pool (rules/05 Colonize, 04 A5) and the
+            // Small Towns this Realm has set on Territories (`{area, type}`).
+            colonists: 0,
+            colonies: [],
             // V7: Idea faces this Realm has Researched, its Targets and the
             // Missions in its hand `[{ id, scored }]`.
             ideas: [],

@@ -44,7 +44,7 @@ const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json')
  * Age) is dropped rather than waited on.
  */
 const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'appoint', 'fireCharacter',
-    'royalMarriage', 'influence', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
+    'royalMarriage', 'influence', 'explore', 'colonize', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
     'playCard', 'trade', 'tradePay',
     // V22 (§15): the Convert Area Action comes last, because it moves the Unrest
     // of the walk's Towns and is refused where the boards printed no faith.
@@ -150,6 +150,15 @@ test('обход: четыре раунда всеми командами, ка�
                 return { t: 'disband', where: army.where, type: line.type, count: 1, mercenary: !!line.mercenary };
             }
             case 'royalMarriage': return { t: 'royalMarriage', realm: state.mats[others[0]].id };
+            // Explore (rules/05): a Territory of the number the die may show; the walk
+            // reaches the command, and the die decides whether the Claim lands.
+            case 'explore': return { t: 'explore', area: 'VIRGINIA', rerolls: 0 };
+            // Colonize (rules/05): the Colonial Claim the walk holds, if any.
+            case 'colonize': {
+                // The walk asks the colony rules for its own Colonial Claim, if it holds one.
+                const claim = P.env.get('EUColonies').colonialClaims(state, mat)[0];
+                return { t: 'colonize', area: claim || 'VIRGINIA' };
+            }
             case 'influence': {
                 const area = (mat.influence[0] || {}).area || (mat.towns[0] || {}).name;
                 return area ? { t: 'influence', area } : null;
@@ -378,7 +387,9 @@ test('обход: четыре раунда всеми командами, ка�
             let cmd = null;
             while (!cmd && queue[seat].length) cmd = want(seat, queue[seat].shift());
             if (cmd) {
-                act(seat, cmd, { must: false });
+                // Explore and Colonize answer with a printed refusal when the map or
+                // the chain does not allow them; the walk reached the command.
+                act(seat, cmd, { must: false, reached: cmd.t === 'explore' || cmd.t === 'colonize' });
                 continue;
             }
             if (state.turn.final) {

@@ -899,10 +899,18 @@ EUBot.move = function move(state, seat) {
             return { cmd: { t: 'botSiege' }, action: plan.action, why: plan.why };
         case 'Defend':
             return { cmd: { t: 'botDefend' }, action: plan.action, why: plan.why };
-        case 'Colonize':
-            // The Colonist Pool is not in this build's data: the form is here, and
-            // the command refuses with that reason, so the bot never pretends.
+        case 'Colonize': {
+            // Colonize (rules/05 p. 14): a connected Colonial Claim becomes a Small
+            // Town, paid with Colonists first and Administrative Power for the rest.
+            const mat = state.mats[seat];
+            const area = mat ? EUColonies.botColonyArea(state, mat) : null;
+            if (area) {
+                return { cmd: { t: 'colonize', area, colonists: Math.min(mat.colonists || 0, EURulesData.COLONIES.COLONIZE_COST) },
+                    action: plan.action, why: plan.why };
+            }
+            // No connected claim: the command refuses with the printed reason.
             return { cmd: { t: 'botAction', action: 'Colonize' }, action: plan.action, why: plan.why };
+        }
         case 'Card': {
             const next = this.cardAction(state, seat, plan.card);
             // A chart this slice has is played as the card's own Action: the card
@@ -1078,7 +1086,7 @@ EUBot.CHART_LATER = {
 };
 
 EUBot.NOT_IN_BUILD = {
-    Colonize: 'нет пула колонистов: карты Colonial Claims не транскрибированы',
+    Colonize: 'морские связи не на карте: бот колонизует только цепью городов по суше',
     Explore: 'нет морских зон и дальних территорий: карта мира размечена только по областям',
     Spy: 'нет жетонов шпионажа в разметке буклета',
 };

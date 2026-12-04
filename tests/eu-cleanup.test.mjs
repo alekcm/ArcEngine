@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
-    'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
+    'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
     const env = loadScripts(LAYER);

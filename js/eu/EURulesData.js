@@ -755,6 +755,26 @@ const EURulesData = {
      * The Cleanup Phase — rules/04-phases-03-05-and-scoring.md §4.5 and §4.6.
      * Everything a Round hands out for free at its end lives here.
      */
+    COLONIES: {
+        // Colonists a PR may add to the Pool in one Cleanup, at most (rules/04 A5).
+        CLEANUP_MAX: 4,
+        // Colonize costs 4 Administrative Power, or Colonists, or a mix (rules/05 p. 14).
+        COLONIZE_COST: 4,
+        // Explore: 1 Diplomatic and 1 Military Power for the Action (rules/05 p. 12).
+        EXPLORE_DIP: 1,
+        EXPLORE_MIL: 1,
+        // Each re-roll costs 1 Diplomatic Power, at most 2 re-rolls (rules/05).
+        REROLL_DIP: 1,
+        REROLLS_MAX: 2,
+        // A hazard face costs 1 more Diplomatic Power, and allows vacant Territories only.
+        HAZARD_DIP: 1,
+        // Faces of the Exploration Die: see EUColonies for the reading of the two charts.
+        DIE_FACES: [
+            { n: 1, hazard: false }, { n: 2, hazard: false }, { n: 2, hazard: true },
+            { n: 3, hazard: true }, { n: 1, hazard: false }, { n: 2, hazard: false },
+        ],
+    },
+
     CLEANUP: {
         // §4.5 A1: Allied Units leave the Armies and go back to Available Manpower.
         // (Allied Units arrive with an Active Ally, which is not modelled yet — V6

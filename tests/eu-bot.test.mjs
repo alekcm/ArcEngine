@@ -246,7 +246,8 @@ test('Боты: «чего нет в сборке» названо причин�
     state.turn.seat = 2;
     const colonize = P.R.apply(state, { t: 'botAction', action: 'Colonize' }, { seat: 2 });
     assert.equal(colonize.ok, false);
-    assert.match(colonize.reason, /Colonize: .*колонист/);
+    // The Colonist Pool is on the mat now; what is not on the map is the sea link.
+    assert.match(colonize.reason, /Colonize: .*морск/);
     // Two kinds of answer are kept apart: a chart not ported yet, and a piece of
     // data this build does not have.
     // A chart that IS carried is not on that list any more (V28: Military is in).

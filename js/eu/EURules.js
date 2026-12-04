@@ -3267,6 +3267,112 @@ EURules.add('influence', {
 });
 
 /**
+ * Explore (rules/05 p. 12): 1 Diplomatic Power and 1 Military Power. The Exploration
+ * Die is rolled; a re-roll costs 1 Diplomatic Power, at most twice, and the last roll
+ * counts. A roll that matches a Territory next to the Realm places a Claim on it. A
+ * hazard face costs 1 more Diplomatic Power and allows only a vacant Territory.
+ * Light Ship exploration (QftNW) and Distant NPR Areas are not modelled here.
+ * The rng is restored when the Action is refused, so a refusal leaves no trace.
+ *   { t: 'explore', area: name, rerolls?: 0..2 }
+ */
+EURules.add('explore', {
+    hint: 'исследовать территорию дальнего континента (Explore, rules/05 p. 12)',
+    fields: { area: 'string', rerolls: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const K = EUColonies;
+        const wanted = Math.max(0, Math.min(K.C.REROLLS_MAX, cmd.rerolls | 0));
+        const rngBefore = state.rng;
+        const refuse = reason => { state.rng = rngBefore; return { ok: false, reason }; };
+
+        // Roll, then re-roll as asked. Each re-roll is paid when it is made, so the
+        // last roll is the one that counts (rules/05 step 2).
+        let rolls = 1;
+        let face = K.DIE_FACES[EUState.pick(state, K.DIE_FACES.length)];
+        let dipSpent = K.C.EXPLORE_DIP;
+        if (mat.monarch.mil < K.C.EXPLORE_MIL) return refuse(`нужно ${K.C.EXPLORE_MIL} военной власти`);
+        if (mat.monarch.dip < dipSpent) return refuse(`нужно ${dipSpent} дипломатии`);
+        for (let i = 0; i < wanted; i++) {
+            if (mat.monarch.dip < dipSpent + K.C.REROLL_DIP) break;
+            dipSpent += K.C.REROLL_DIP;
+            rolls += 1;
+            face = K.DIE_FACES[EUState.pick(state, K.DIE_FACES.length)];
+        }
+        if (face.hazard) {
+            if (mat.monarch.dip < dipSpent + K.C.HAZARD_DIP) {
+                return refuse(`при опасности нужно ещё ${K.C.HAZARD_DIP} дипломатии`);
+            }
+            dipSpent += K.C.HAZARD_DIP;
+        }
+        const area = K.upper(cmd.area);
+        if (!area) return refuse('не указана территория');
+        if (K.territoryNumber(area) === null) return refuse('это не территория (Territory с кружком)');
+        if (K.territoryNumber(area) !== face.n) {
+            return refuse(`выпало ${face.n}: открыть можно территорию с этим числом`);
+        }
+        if (EURules.isOffLimits(state, area)) return refuse('область вне игры по сценарию');
+        if (!K.discoverable(state, mat, face.n, face.hazard).includes(area)) {
+            return refuse(face.hazard
+                ? 'при опасности открыть можно только свободную территорию рядом с вашей державой'
+                : 'территория не рядом с вашей державой или уже ваша');
+        }
+
+        mat.monarch.mil -= K.C.EXPLORE_MIL;
+        mat.monarch.dip -= dipSpent;
+        mat.claims = (mat.claims || []).concat([area]);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'explore', data: {
+            seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
+            dip: dipSpent, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Colonize (rules/05 p. 14): 4 Administrative Power, or 4 Colonists from the Pool, or
+ * any mix totaling 4. Replaces one of the Realm's Colonial Claims with a Small Town,
+ * and that Claim must connect to the capital through Areas with the Realm's Towns.
+ *   { t: 'colonize', area: name, colonists?: 0..4 }
+ */
+EURules.add('colonize', {
+    hint: 'колонизовать вакантную территорию Малым городом (Colonize, rules/05 p. 14)',
+    fields: { area: 'string', colonists: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const K = EUColonies;
+        const area = K.upper(cmd.area);
+        const claim = K.colonialClaims(state, mat).find(c => K.upper(c) === area);
+        if (!claim) return { ok: false, reason: 'у вас нет колониального щита на вакантной территории' };
+        if (!K.connected(state, mat, area)) {
+            return { ok: false, reason: 'щит не связан с столицей цепью ваших городов (морские связи пока не на карте)' };
+        }
+        const pool = mat.colonists || 0;
+        const useColonists = Math.max(0, Math.min(pool, K.C.COLONIZE_COST, cmd.colonists | 0));
+        const useAdmin = K.C.COLONIZE_COST - useColonists;
+        if ((mat.monarch.adm || 0) < useAdmin) {
+            return { ok: false, reason: `нужно ${useAdmin} административной власти (или больше колонистов)` };
+        }
+        mat.monarch.adm -= useAdmin;
+        mat.colonists = pool - useColonists;
+        const at = mat.claims.findIndex(c => K.upper(c) === area);
+        mat.claims.splice(at, 1);
+        mat.colonies = (mat.colonies || []).concat([{ area: claim, type: 'small' }]);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'colonize', data: {
+            seat: ctx.seat, area: claim, adm: useAdmin, colonists: useColonists, next: turned.data.seat } } };
+    },
+});
+
+/**
  * Convert Area (§15.3, 05-basic-actions «Convert Area»): 2 Administrative Power and
  * 3 Ducats turn an Area's faith to the State Religion of the Realm. The Realm must Own
  * every Province of the Area, or all the others must be Owned by Realms of the
@@ -4334,10 +4440,19 @@ function runCleanup(state) {
         }
     }
     const endedAge = state.turn.round >= EURulesData.ROUND.ROUNDS_PER_AGE;
+    // §4.5 A5: Colonists for the Colonial Claims on the board, at most 4 a PR.
+    const colonistsAdded = {};
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat) continue;
+        const gain = EUColonies.colonistGain(state, mat);
+        mat.colonists = (mat.colonists || 0) + gain;
+        if (gain) colonistsAdded[mat.id] = gain;
+    }
     const report = {
         round: state.turn.round,
         age: state.turn.age,
         refreshed,
+        colonists: colonistsAdded,
         hands: Object.fromEntries(Object.entries(state.hands || {}).map(([seat, hand]) => [seat, hand.length])),
         // What the board gave up in step B: Alliances that outgrew their Base Tax
         // and the Generals relieved of Ill Health.
@@ -6306,17 +6421,19 @@ function applyAttrition(state, activeSeat) {
 
 /**
  * §16.5 Native Uprising: every player loses 1 Colonist from the Pool and gains
- * Unrest in a Distant Town. This build has neither a Colonist Pool on the mat nor
- * the Distant Towns of the boards, and says so instead of taking a token it cannot
- * see. The printed choice to ignore one of the two effects is carried by `ignore`.
+ * Unrest in a Distant Town. The Colonist is taken here; the Unrest in a Distant Town
+ * is not modelled (the Distant Towns are Colonies, which carry no Unrest yet). The
+ * choice to ignore one of the two effects is carried by `ignore`.
  */
 function applyNative(state, activeSeat) {
-    const note = 'колонистов и далёких городов на этой карте ещё нет: символ назван, но не исполнен';
     const said = [];
     for (const { seat, mat } of matsAtTable(state)) {
-        said.push({ realm: mat.id, colonist: false, unrest: false,
+        const lost = (mat.colonists || 0) > 0 ? 1 : 0;
+        mat.colonists = (mat.colonists || 0) - lost;
+        said.push({ realm: mat.id, colonist: !!lost, unrest: false,
             active: seat === activeSeat });
     }
+    const note = 'колонист снят из пула; Unrest в дальнем городе ещё не моделируется';
     return { said, note };
 }
 

@@ -16,6 +16,7 @@ test('настоящий репозиторий проходит все гейт
 test('гейт single-source ловит запись состояния в обход EURules', () => {
     const report = runGuards({
         'js/eu/EUState.js': 'const EUState = { SHAPE: {} };',
+        'js/eu/EUColonies.js': '',
         'js/eu/EURules.js': 'const EURules = {};',
         'js/eu/EUBad.js': 'function giveMoney(state) { state.ducats += 10; }',
     });
@@ -26,6 +27,7 @@ test('гейт single-source ловит запись состояния в об�
 test('гейт single-source ловит функцию-двойника правила', () => {
     const report = runGuards({
         'js/eu/EUState.js': '',
+        'js/eu/EUColonies.js': '',
         'js/eu/EURules.js': '',
         'js/eu/EUShips.js': 'function buildShip() {}\nfunction buildShipInPort() {}',
     });
@@ -56,6 +58,7 @@ test('гейт view-leak ловит поле состояния без реше�
 
 test('гейт intents ловит команду без схемы и команду без роли', () => {
     const report = runGuards({
+        'js/eu/EUColonies.js': '',
         'js/eu/EURules.js': "EURules.add('good', { hint: 'x', fields: { a: 'int' }, apply(s) {} });\n" +
             "EURules.add('bare', { apply(s) {} });",
         'js/eu/EUView.js': "const EUView = { ACTIONS: { host: ['good'], player: [], spectator: [] } };",
@@ -69,6 +72,7 @@ test('гейт intents ловит команду без схемы и коман
 test('гейт numbers ловит цену правила в файле правил', () => {
     const report = runGuards({
         'js/eu/EURulesData.js': 'const EURulesData = { UNITS: { infantry: { recruit: 2 } } };',
+        'js/eu/EUColonies.js': '',
         'js/eu/EURules.js': 'function price() { return 6 + 2; }',
     });
     assert.ok(report.numbers.some(p => p.includes('EURules.js')), 'число вне EURulesData найдено');
@@ -82,6 +86,7 @@ test('гейт numbers ловит цену правила в файле прав
 
 test('гейт intents ловит роль, которой разрешена несуществующая команда', () => {
     const report = runGuards({
+        'js/eu/EUColonies.js': '',
         'js/eu/EURules.js': "EURules.add('good', { hint: 'x', fields: {}, apply(s) {} });",
         'js/eu/EUView.js': "const EUView = { ACTIONS: { host: ['good', 'ghost'], player: [], spectator: [] } };",
     });
