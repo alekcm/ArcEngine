@@ -247,10 +247,12 @@
     {
       "port": "Bergenhus",
       "zones": [
-        "NORWEGIAN SEA"
+        "NORWEGIAN SEA",
+        "NORTH SEA"
       ],
       "confidence": "sure",
-      "crop": "r0c1"
+      "crop": "r0c1",
+      "note": "Линия граница между NORTH SEA (юг) и NORWEGIAN SEA (север) идёт от узла North Sea до якоря Bergenhus. Порт в конце границы, смежен с обеими зонами. Подтверждено разметкой пользователя."
     },
     {
       "port": "Bizerte",
@@ -1661,5 +1663,6 @@
       "confidence": "uncertain",
       "note": "Адриатика открыта на юго-восток к берегу Греции (Yanya). Линия границы не прорисована."
     }
-  ]
+  ],
+  "sea_boundary_rule": "Тонкая тёмная линия от торгового узла морской зоны до якоря порта разделяет две морские зоны. Порт в конце линии смежен с обеими. Подтверждено пользователем на примере North Sea / Norwegian Sea / Bergenhus."
 }
