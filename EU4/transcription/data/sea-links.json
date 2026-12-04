@@ -1685,7 +1685,6 @@
   ],
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
-    "Genoa: третья морская зона не определена. Кандидат GULF OF LION.",
     "Corsica и Sardenya: порты области CORSICA & SARDINIA, морские зоны у берега не определены.",
     "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports."
   ],
@@ -1812,12 +1811,12 @@
     {
       "node": "Genoa",
       "zones": [
+        "GULF OF LION",
         "WESTERN MEDITERRANEAN",
         "CENTRAL MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
-      "note": "Торговый узел. Граничит по линии вниз к африканскому берегу: WESTERN MEDITERRANEAN | CENTRAL MEDITERRANEAN. Линия к Корсике ведёт к Area, не к морю. Третья зона не определена.",
-      "third_zone": "не определена (кандидат GULF OF LION, нужно подтверждение)"
+      "confidence": "sure",
+      "note": "Торговый узел, не морская зона. Три морские зоны подтверждены пользователем: GULF OF LION, WESTERN MEDITERRANEAN, CENTRAL MEDITERRANEAN."
     }
   ]
 }
