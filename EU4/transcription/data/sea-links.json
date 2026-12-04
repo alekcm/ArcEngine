@@ -1301,10 +1301,12 @@
     {
       "port": "Valencia",
       "zones": [
+        "GULF OF LION",
         "WESTERN MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c0"
+      "crop": "r3c0",
+      "note": "Линия от узла Genoa через Baleares до якоря València: GULF OF LION сверху, WESTERN MEDITERRANEAN снизу. Порт на линии."
     },
     {
       "port": "Venezia",
@@ -1650,6 +1652,15 @@
       "line": "от узла Genoa вправо к Корсике",
       "confidence": "uncertain",
       "note": "Линия от Genoa к Корсике делит воду: GULF OF LION с севера, CENTRAL MEDITERRANEAN с юга. Конец линии на Area Corsica, не влияет на границу. Южная зона по соседству, подтверждение нужно."
+    },
+    {
+      "zones": [
+        "GULF OF LION",
+        "WESTERN MEDITERRANEAN"
+      ],
+      "line": "от Genoa через Baleares до València",
+      "confidence": "sure",
+      "note": "Западная часть той же границы. València на конце линии."
     }
   ],
   "trade_nodes_adjacency": [
