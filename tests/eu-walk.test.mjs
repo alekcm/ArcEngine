@@ -292,8 +292,14 @@ test('обход: четыре раунда всеми командами, ка�
                 cmd: () => ({ t: 'recruit', lines: [{ where: 'CASTILE', type: 'infantry', count: 2 }] }),
                 // The Reserve may refuse the second batch: the march goes anyway.
                 possible: () => unitsAt(0, 'CASTILE') >= 2 },
+            // CASTILE and AQUITAINE are not themselves adjacent — Navarra's own
+            // Area sits between them (DEBT-MAP-1's board crop: they touch at a
+            // single coastal point, not along a line) — so the March is two
+            // Moves, one Area at a time, the way the printed board requires.
+            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'NAVARRA'),
+                cmd: () => march(0, 'CASTILE', 'NAVARRA') },
             { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'AQUITAINE'),
-                cmd: () => march(0, 'CASTILE', 'AQUITAINE') },
+                cmd: () => march(0, 'NAVARRA', 'AQUITAINE') },
             // France already stands in AQUITAINE from setup: reinforce that Area
             // (not the staging one) so the first roll cannot wipe the defender out
             // and Retreat has a Battle to be taken from.
