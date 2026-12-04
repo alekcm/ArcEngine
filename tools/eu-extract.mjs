@@ -1497,6 +1497,13 @@ function parseFaiths(rows, areas) {
  * the rules match a Discover roll against, 05:68-79); `emptyArea()`-style
  * NPR logic already treats a Province-less Area as "nobody's land", so this
  * costs the ownership tests nothing while it still answers DEBT-DC-2.
+ *
+ * 'Kazakhstan' (Northern & Central Asia) was missing from this table even
+ * though the board prints it as an ordinary underlined Province shield
+ * between Nogai and Chagatai — the same board doc (e3-distant-continents.md
+ * §5), the realm player aid (capital "Kazakh"), and the scenario map notes
+ * all independently name it. Found and added while reading that inset's
+ * adjacency for DEBT-MAP-1; areas.json grew from 195 to 196 areas.
  */
 const DISTANT_PROVINCES = {
     'AMERICA (green «1»)': ['Mexico', 'Central America', 'Quito', 'Cuzco', 'Charcas', 'Chile'],
@@ -1507,8 +1514,8 @@ const DISTANT_PROVINCES = {
         'Bengal', 'Goa', 'Coromandel', 'Yemen'],
     'FAR EAST (green «4»)': ['Beijing', "Xi'an", 'Chengdu', 'Hangzhou', 'Canton', 'Korea',
         'Honshu', 'Kyushu', 'Siam', 'Burma', 'Aceh', 'Malacca', 'Brunei', 'Java'],
-    'NORTHERN & CENTRAL ASIA': ['Volga', 'Tyumen', 'Oirat', 'Nogai', 'Chagatai', 'Mongolia',
-        'Manchu', 'Furdan'],
+    'NORTHERN & CENTRAL ASIA': ['Volga', 'Tyumen', 'Oirat', 'Nogai', 'Kazakhstan', 'Chagatai',
+        'Mongolia', 'Manchu', 'Furdan'],
 };
 /** name -> circle number (05:68-79's Discover roll target). */
 const DISTANT_TERRITORIES = {

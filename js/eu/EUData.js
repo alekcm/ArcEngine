@@ -24431,6 +24431,18 @@ const EU_DATA = {
           "religion": null
         },
         {
+          "name": "KAZAKHSTAN",
+          "provinces": [
+            "Kazakhstan"
+          ],
+          "uncertain": [],
+          "boards": [
+            "boards/e3-distant-continents.md"
+          ],
+          "owners": [],
+          "religion": null
+        },
+        {
           "name": "CHAGATAI",
           "provinces": [
             "Chagatai"
@@ -25221,6 +25233,7 @@ const EU_DATA = {
         "Tyumen": "TYUMEN",
         "Oirat": "OIRAT",
         "Nogai": "NOGAI",
+        "Kazakhstan": "KAZAKHSTAN",
         "Chagatai": "CHAGATAI",
         "Mongolia": "MONGOLIA",
         "Manchu": "MANCHU",
