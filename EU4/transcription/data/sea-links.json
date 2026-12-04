@@ -1805,6 +1805,15 @@
       "line": "от узла Genoa вниз к африканскому берегу",
       "confidence": "sure",
       "note": "Линия от Genoa вниз к африканскому берегу. WESTERN MEDITERRANEAN слева, CENTRAL MEDITERRANEAN справа."
+    },
+    {
+      "zones": [
+        "BLACK SEA",
+        "AEGEAN SEA"
+      ],
+      "line": "от узла Black Sea к Constantinople",
+      "confidence": "uncertain",
+      "note": "Вторая зона — безымянная вода Мраморного моря, отнесена к AEGEAN SEA по соседству. Нужно подтверждение."
     }
   ],
   "trade_nodes_adjacency": [
