@@ -1426,6 +1426,15 @@
       "confidence": "sure",
       "crop": "user",
       "note": "По указанию пользователя: на границе AEGEAN и EASTERN MEDITERRANEAN."
+    },
+    {
+      "port": "Malta",
+      "zones": [
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "confidence": "uncertain",
+      "crop": "cm_east",
+      "note": "Островной порт Мальты (синий якорь), открыт к CENTRAL MEDITERRANEAN. Линий границы рядом нет, нужно подтверждение."
     }
   ],
   "open": [
@@ -1437,9 +1446,9 @@
     "Nothing in the engine uses this file yet: Naval movement and Colonize over the sea are not wired. Data only."
   ],
   "counts": {
-    "ports": 168,
+    "ports": 169,
     "sure": 115,
-    "uncertain": 51,
+    "uncertain": 52,
     "open": 2
   },
   "letter_links": [
