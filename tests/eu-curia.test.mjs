@@ -14,6 +14,16 @@ function page() {
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
 
+/** A Scenario that prints \"pick two Missions\" (S1-01 …): each seat takes its first two. */
+function chooseMissions(P, state) {
+    for (const s of state.seats) {
+        const choice = s.realm ? P.R.missionChoiceOf(state, s.seat) : null;
+        if (!choice) continue;
+        const res = P.R.apply(state, { t: 'pickMissions', ids: choice.options.slice(0, choice.picks).map(o => o.id) }, { seat: s.seat });
+        if (!res.ok) throw new Error('pickMissions: ' + res.reason);
+    }
+}
+
 /** S1-01's four Realms: France, Castile, England and Austria, all Catholic. */
 function party(P, scenario = 'S1-01') {
     const state = P.State.create({ seed: 11, scenario });
@@ -24,6 +34,7 @@ function party(P, scenario = 'S1-01') {
         assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     state.turn.phase = 'action';
     state.turn.seat = 0;
@@ -70,7 +81,9 @@ test('Печатная стартовая курия сценариев проч
 test('Курия: кардинал в слот 1, трек сдвигается, крайний уходит домой', () => {
     const P = page();
     const state = party(P);
-    assert.equal(P.R.apply(state, { t: 'seatCuria' }, { seat: 0 }).ok, true);
+    // The start has already put the printed Curia on the track (§19.1), so a second
+    // laying-out is refused and the track is the printed one.
+    assert.equal(P.R.apply(state, { t: 'seatCuria' }, { seat: 0 }).ok, false);
     assert.equal(state.curia.track.join(', '), 'castile, austria, france, england');
     // §19.1: \"slots = Catholic PRs + 1\" — four Catholics here.
     assert.equal(P.R.curiaSlots(state), 5);

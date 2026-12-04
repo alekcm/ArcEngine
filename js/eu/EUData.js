@@ -39652,7 +39652,7 @@ const EU_DATA = {
           "source": "scenarios/scenarios-i-s1-05.md",
           "cards": [
             {
-              "realm": "spain",
+              "realm": "castile",
               "printed": "Spain I",
               "slot": 1
             },
@@ -40087,7 +40087,7 @@ const EU_DATA = {
           "source": "scenarios/scenarios-iii-s3-08.md",
           "cards": [
             {
-              "realm": "spain",
+              "realm": "aragon",
               "printed": "Spain II",
               "slot": 1
             },
@@ -40137,7 +40137,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-01",
@@ -40166,7 +40168,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-02",
@@ -40195,7 +40199,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-03",
@@ -40224,7 +40230,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-04",
@@ -40250,7 +40258,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-05",
@@ -40265,7 +40275,10 @@ const EU_DATA = {
             "France"
           ],
           "unresolved": [
-            "Spain I"
+            "Austria",
+            "Spain I",
+            "Netherlands",
+            "France"
           ],
           "edition": "1618",
           "tradeDeck": null,
@@ -40273,7 +40286,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S1-06",
@@ -40300,7 +40315,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-01",
@@ -40361,7 +40378,150 @@ const EU_DATA = {
                 "add": "SECONDARY-REALMS-r01c03"
               }
             ]
-          }
+          },
+          "firstPlayer": "ottomans",
+          "eventDecks": [
+            {
+              "age": 1,
+              "first": [
+                "11A-1",
+                "12A-1",
+                "13A-1",
+                "14A-1",
+                "156B",
+                "157B",
+                "158B",
+                "160B",
+                "101-1",
+                "102-1",
+                "103-1",
+                "104-1",
+                "106-1",
+                "107-1"
+              ],
+              "second": [
+                "11A-2",
+                "12A-2",
+                "13A-2",
+                "14A-2",
+                "154B",
+                "155B",
+                "159B",
+                "162B",
+                "101-2",
+                "102-2",
+                "103-2",
+                "104-2",
+                "106-2",
+                "107-2"
+              ]
+            },
+            {
+              "age": 2,
+              "first": [
+                "21A-1",
+                "22A-1",
+                "23A-1",
+                "24A-1",
+                "251B",
+                "253B",
+                "260B",
+                "264B",
+                "201-1",
+                "202-1",
+                "203-1",
+                "204-1",
+                "206-1",
+                "207-1"
+              ],
+              "second": [
+                "21A-2",
+                "22A-2",
+                "23A-2",
+                "24A-2",
+                "252B",
+                "254B",
+                "259B",
+                "262B",
+                "201-2",
+                "202-2",
+                "203-2",
+                "204-2",
+                "206-2",
+                "207-2"
+              ]
+            },
+            {
+              "age": 3,
+              "first": [
+                "31A-1",
+                "32A-1",
+                "33A-1",
+                "34A-1",
+                "352B",
+                "353B",
+                "358B",
+                "360B",
+                "301-1",
+                "302-1",
+                "303-1",
+                "304-1",
+                "306-1",
+                "307-1"
+              ],
+              "second": [
+                "31A-2",
+                "32A-2",
+                "33A-2",
+                "34A-2",
+                "351B",
+                "354B",
+                "362B",
+                "364B",
+                "301-2",
+                "302-2",
+                "303-2",
+                "304-2",
+                "306-2",
+                "307-2"
+              ]
+            },
+            {
+              "age": 4,
+              "first": [
+                "41A-1",
+                "42A-1",
+                "43A-1",
+                "44A-1",
+                "451B",
+                "453B",
+                "454B",
+                "455B",
+                "401-1",
+                "402-1",
+                "403-1",
+                "404-1",
+                "406-1",
+                "407-1"
+              ],
+              "second": [
+                "41A-2",
+                "42A-2",
+                "43A-2",
+                "44A-2",
+                "452B",
+                "456B",
+                "457B",
+                "458B",
+                "401-2",
+                "402-2",
+                "403-2",
+                "404-2",
+                "406-2",
+                "407-2"
+              ]
+            }
+          ]
         },
         {
           "id": "S2-02",
@@ -40390,7 +40550,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-03",
@@ -40412,7 +40574,7 @@ const EU_DATA = {
             "Castile"
           ],
           "unresolved": [],
-          "edition": "1618",
+          "edition": "1444",
           "tradeDeck": {
             "dagger": true,
             "star": false
@@ -40421,7 +40583,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-04",
@@ -40440,8 +40604,10 @@ const EU_DATA = {
           "unresolved": [
             "Prussia",
             "Russia",
+            "France",
             "Spain",
-            "Great Britain"
+            "Great Britain",
+            "Austria"
           ],
           "edition": "1618",
           "tradeDeck": null,
@@ -40449,7 +40615,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-05",
@@ -40478,7 +40646,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-06",
@@ -40505,7 +40675,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S2-07",
@@ -40530,7 +40702,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-01",
@@ -40556,7 +40730,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-02",
@@ -40573,13 +40749,15 @@ const EU_DATA = {
           "unresolved": [
             "Spain"
           ],
-          "edition": null,
+          "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-03",
@@ -40594,17 +40772,20 @@ const EU_DATA = {
             "P.-L. Commonwealth"
           ],
           "unresolved": [
+            "Austria",
             "Prussia",
             "Russia",
             "P.-L. Commonwealth"
           ],
-          "edition": null,
+          "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-04",
@@ -40634,7 +40815,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-05",
@@ -40657,7 +40840,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-06",
@@ -40681,7 +40866,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-07",
@@ -40707,7 +40894,9 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         },
         {
           "id": "S3-08",
@@ -40724,7 +40913,12 @@ const EU_DATA = {
             "France"
           ],
           "unresolved": [
-            "Spain II"
+            "Netherlands",
+            "Denmark",
+            "Sweden",
+            "Austria",
+            "Spain II",
+            "France"
           ],
           "edition": "1618",
           "tradeDeck": null,
@@ -40732,7 +40926,9 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": []
-          }
+          },
+          "firstPlayer": null,
+          "eventDecks": null
         }
       ]
     },

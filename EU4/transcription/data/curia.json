@@ -123,7 +123,7 @@
       "source": "scenarios/scenarios-i-s1-05.md",
       "cards": [
         {
-          "realm": "spain",
+          "realm": "castile",
           "printed": "Spain I",
           "slot": 1
         },
@@ -558,7 +558,7 @@
       "source": "scenarios/scenarios-iii-s3-08.md",
       "cards": [
         {
-          "realm": "spain",
+          "realm": "aragon",
           "printed": "Spain II",
           "slot": 1
         },

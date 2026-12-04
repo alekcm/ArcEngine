@@ -21,6 +21,16 @@ function page() {
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
 
+/** A Scenario that prints \"pick two Missions\" (S1-01 …): each seat takes its first two. */
+function chooseMissions(P, state) {
+    for (const s of state.seats) {
+        const choice = s.realm ? P.R.missionChoiceOf(state, s.seat) : null;
+        if (!choice) continue;
+        const res = P.R.apply(state, { t: 'pickMissions', ids: choice.options.slice(0, choice.picks).map(o => o.id) }, { seat: s.seat });
+        if (!res.ok) throw new Error('pickMissions: ' + res.reason);
+    }
+}
+
 /** A started party of four, with the third place given to a bot. */
 function party(P, level = 'Normal') {
     const state = P.State.create({ seed: 21, scenario: 'S1-01' });
@@ -33,6 +43,7 @@ function party(P, level = 'Normal') {
     }
     const seated = P.R.apply(state, { t: 'botSeat', seat: 2, level }, { seat: 0 });
     assert.equal(seated.ok, true, seated.reason);
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     return state;
 }
@@ -368,16 +379,21 @@ test('Дипломатия: союз и брак по схеме платят н
     state.turn.seat = 2;
     const mat = state.mats[2];
     const power = mat.botPower;
-    const ally = P.R.apply(state, { t: 'botAlliance', realm: 'portugal' }, { seat: 2 });
+    // England starts Allied and married to Portugal (printed), so the Alliance
+    // goes to another Realm here.
+    const ally = P.R.apply(state, { t: 'botAlliance', realm: 'holland' }, { seat: 2 });
     assert.equal(ally.ok, true, ally.reason);
-    assert.equal(mat.alliances.includes('portugal'), true);
+    assert.equal(mat.alliances.includes('holland'), true);
     assert.equal(mat.botPower, power, 'союз по схеме не тратит Bot Power');
-    const wed = P.R.apply(state, { t: 'botMarriage', realm: 'portugal' }, { seat: 2 });
+    // Portugal is England's printed Royal Marriage already: a second one with it
+    // is refused, and the new ones go to other Realms.
+    const again = P.R.apply(state, { t: 'botMarriage', realm: 'portugal' }, { seat: 2 });
+    assert.equal(again.ok, false);
+    const wed = P.R.apply(state, { t: 'botMarriage', realm: 'burgundy' }, { seat: 2 });
     assert.equal(wed.ok, true, wed.reason);
-    assert.equal(mat.marriages.includes('portugal'), true);
-    // The printed limits still bite: 3 marriages, 3 alliances.
+    assert.equal(mat.marriages.includes('burgundy'), true);
+    // The printed limits still bite: 3 marriages (Portugal is the first).
     P.R.apply(state, { t: 'botMarriage', realm: 'scotland' }, { seat: 2 });
-    P.R.apply(state, { t: 'botMarriage', realm: 'holland' }, { seat: 2 });
     state.turn.seat = 2;
     const fourth = P.R.apply(state, { t: 'botMarriage', realm: 'france' }, { seat: 2 });
     assert.equal(fourth.ok, false);
@@ -832,12 +848,14 @@ test('Война: без повода узел 22 ставит щит, с пов
 
 test('Война: узел 22 — папский контролёр без повода зовёт крестовый поход на мусульманскую цель', () => {
     const P = page();
-    // Seed 3 rolls Castile's own printed Military Target Chart onto Granada
-    // (Realm in Andalucia), a Muslim NPR with no Casus Belli against it yet —
-    // exactly the Question node 22 asks. Castile sits as the Bot here (not seat
-    // 2's England, whose chart never reaches a Muslim Realm) so the printed
-    // chain is read as it comes off the booklet, not forced.
-    const state = P.State.create({ seed: 3, scenario: 'S1-01' });
+    // Seed 2 rolls Castile's own printed Military Target Chart onto Granada
+    // (Realm in Andalucia), a Muslim NPR — exactly the Question node 22 asks.
+    // Castile's printed Claim on Andalucia would be a Casus Belli (node 6) and
+    // send the roll to a War instead, so the Claim is taken off the table after
+    // the start to reach node 22. Castile sits as the Bot here (not seat 2's
+    // England, whose chart never reaches a Muslim Realm) so the printed chain is
+    // read as it comes off the booklet, not forced.
+    const state = P.State.create({ seed: 2, scenario: 'S1-01' });
     for (let i = 0; i < 4; i++) {
         state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
     }
@@ -846,10 +864,12 @@ test('Война: узел 22 — папский контролёр без по�
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
     assert.equal(P.R.apply(state, { t: 'botSeat', seat: 0, level: 'Normal' }, { seat: 0 }).ok, true);
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     state.turn.phase = 'action';
     state.turn.seat = 0;
     state.mats[0].botChart = 'military';
+    state.mats[0].claims = [];
     // Castile is made the (uncontested or not — node 22 prints no such word)
     // Papal Controller directly, the way `curiaController` reads the track.
     state.curia = { track: [], roma: 'castile' };
@@ -880,10 +900,10 @@ test('Война: узел 22 — папский контролёр без по�
 
 test('Война: узел 22 без папской власти или без повода у мусульман ставит обычный щит', () => {
     const P = page();
-    // Same roll (seed 3, Castile → Granada), but Castile does not control the
-    // Curia: node 22's first condition ("Is Papal Controller") answers No, and
-    // the printed fallback is the plain Claim already covered above.
-    const state = P.State.create({ seed: 3, scenario: 'S1-01' });
+    // Same roll (seed 2, Castile → Granada) and the same Claim taken off, but
+    // Castile does not control the Curia: node 22's first condition ("Is Papal
+    // Controller") answers No, and the printed fallback is the plain Claim.
+    const state = P.State.create({ seed: 2, scenario: 'S1-01' });
     for (let i = 0; i < 4; i++) {
         state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
     }
@@ -892,11 +912,15 @@ test('Война: узел 22 без папской власти или без �
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
     assert.equal(P.R.apply(state, { t: 'botSeat', seat: 0, level: 'Normal' }, { seat: 0 }).ok, true);
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     state.turn.phase = 'action';
     state.turn.seat = 0;
     state.mats[0].botChart = 'military';
-    // Nobody controls the Curia at all (`state.curia` left unset).
+    state.mats[0].claims = [];
+    // Nobody controls the Curia at all: the printed track would make Castile
+    // the first Controller, so the track is emptied for this case.
+    state.curia = { track: [], roma: null };
     const plan = P.Bot.militaryPlan(state, 0);
     assert.equal(plan.step, 'claim', plan.why);
     assert.equal(plan.node, P.Data.BOT.NODE.MILITARY.CRUSADE, 'узел 22');
@@ -1044,7 +1068,9 @@ test('Курия: схема отвечает по узлам 1–5 и чита�
     assert.equal(moved.cmd.t, 'cardinal');
     const done = P.R.apply(state, moved.cmd, { seat: 2 });
     assert.equal(done.ok, true, done.reason);
-    assert.equal(state.curia.track.filter(x => x === 'england').length, 1);
+    // England already holds the printed Cardinal of the opening track; node 2's
+    // "No" places one more in slot 1, so its count goes up by one.
+    assert.equal(state.curia.track.filter(x => x === 'england').length, 2);
 });
 
 test('Курия: «второе действие карты» — напечатанный выход, а не шаг схемы', () => {
@@ -1150,6 +1176,7 @@ function militaryParty(P, seed) {
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
     assert.equal(P.R.apply(state, { t: 'botSeat', seat: 2, level: 'Normal' }, { seat: 0 }).ok, true);
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     state.turn.phase = 'action';
     state.turn.seat = 2;

@@ -17,7 +17,7 @@ const EUView = {
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
-        host: ['setName', 'pickRealm', 'setReady', 'start', 'say', 'undo',
+        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
@@ -32,7 +32,7 @@ const EUView = {
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
             'botSpendInfluence', 'cardinal', 'papalAction'],
-        player: ['setName', 'pickRealm', 'setReady', 'say',
+        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
@@ -64,6 +64,9 @@ const EUView = {
             seq: state.seq,
             phase: state.phase,
             opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '' },
+            // The starting Missions this seat chooses from before the start (S2-01):
+            // only the owner sees the candidates and the picks made so far.
+            missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
             seats: state.seats.map(s => ({
                 seat: s.seat,
                 name: s.name,
@@ -597,5 +600,5 @@ const EUView = {
         'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks'],
 };

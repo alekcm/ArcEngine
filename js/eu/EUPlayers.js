@@ -86,6 +86,20 @@ const EUPlayers = {
             if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count;
         }
         mat0.manpowerAvailable = Math.max(0, capacity - deployed);
+        // The printed diplomacy of the setup card: Claims are shields on Areas,
+        // Alliances and Royal Marriages are tokens on the other Realm's Capital
+        // (they live on this mat, and `start` mirrors them on the other mat when
+        // that Realm sits at the table). A name no Realm carries is not guessed.
+        const rel = this.relations(realm);
+        mat0.claims = rel.claims.slice();
+        mat0.alliances = rel.alliances.map(n => this.realmIdOf(n)).filter(Boolean);
+        mat0.marriages = rel.marriages.map(n => this.realmIdOf(n)).filter(Boolean);
+        // The Holy Roman Emperor's Imperial Influence (rules §18.2): ordinary
+        // Influence cubes in HRE Areas, printed on the setup card and counted as
+        // Influence everywhere else.
+        for (const i of s.imperialInfluence || []) {
+            mat0.influence.push({ area: i.area.toLowerCase(), value: i.value, imperial: true });
+        }
         // The starting Armies stand in the Areas the setup card prints (§3).
         for (const unit of mat0.units) {
             const where = unit.where;
@@ -128,6 +142,53 @@ const EUPlayers = {
             unrest: false,
         }));
         return list;
+    },
+
+    /**
+     * The printed diplomacy of a setup card ("[Alliance]: ›Scotland, ›Provence,
+     * [Claim]: AQUITAINE, BRIT. & NORMANDY"), read into its three kinds of token.
+     * Names are kept as printed (without the ›) and resolved by `realmIdOf`; a
+     * label-less lead-in such as the Emperor's note is not a token and is skipped.
+     * @returns {{claims: string[], alliances: string[], marriages: string[]}}
+     */
+    relations(realm) {
+        const out = { claims: [], alliances: [], marriages: [] };
+        const text = String((realm.setup || {}).relations || '');
+        const parts = text.split(/\[(Alliance|Royal Marriage|Claim)\]/);
+        let pending = [];
+        for (let i = 1; i < parts.length; i += 2) {
+            // Labels joined by "+" ("[Alliance] + [Royal Marriage]: ›Portugal")
+            // share the list that follows them.
+            const label = parts[i];
+            const list = parts[i + 1] || '';
+            const names = list.replace(/^\s*\+\s*/, '');
+            if (/^\s*\+\s*$/.test(list)) { pending.push(label); continue; }
+            const kinds = pending.concat([label]);
+            pending = [];
+            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')').split(',');
+            for (const raw of body) {
+                const name = raw.replace(/^\s*[,:]?\s*/, '').replace(/[›»]/g, '').trim();
+                if (!name) continue;
+                for (const kind of kinds) {
+                    if (kind === 'Claim') out.claims.push(name.toUpperCase());
+                    else if (kind === 'Alliance') out.alliances.push(name);
+                    else out.marriages.push(name);
+                }
+            }
+        }
+        return out;
+    },
+
+    /**
+     * The playable or NPR Realm a printed name stands for ("Hungary", "Scotland"),
+     * or null when no Realm of the book carries that name. The match is on the
+     * printed name, never on position.
+     */
+    realmIdOf(name) {
+        const want = String(name || '').replace(/\*/g, '').trim().toLowerCase();
+        if (!want) return null;
+        const hit = (EU_DATA.realms.realms || []).find(r => String(r.name).replace(/\*/g, '').trim().toLowerCase() === want);
+        return hit ? hit.id : null;
     },
 
     /** Vassals as separate mats tokens. */

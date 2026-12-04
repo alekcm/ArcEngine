@@ -100,6 +100,14 @@ const REALM_ALIAS = {
     'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
 };
 
+// A numbered Spain is not the generic Realm `spain`: the book's own setup text
+// identifies Spain I as Castile and Spain II as Aragon. Keep those identities
+// scoped to the Scenario whose Player Realms / Curia line prints them.
+const SCENARIO_REALM_ALIAS = {
+    'S1-05': { 'spain-i': 'castile' },
+    'S3-08': { 'spain-ii': 'aragon' },
+};
+
 // ---------------------------------------------------------------------------
 //  1. Realms from the Realm Player Aid
 // ---------------------------------------------------------------------------
@@ -685,9 +693,10 @@ function parseSecondary(line) {
  * @returns {(raw: string) => string} the id of a name the page prints, or "" —
  *   never a guess by position
  */
-function realmNamer(all) {
+function realmNamer(all, scenarioId = '') {
     // The aid abbreviates ("Papal St.", "Spain*"), the Scenario prints the name in
-    // full ("Papal States", "Spain I"): both are the same Realm, read word by word.
+    // full ("Papal States", "Spain I"): both are matched word by word unless that
+    // Scenario explicitly names a distinct historical Realm (see the aliases above).
     const known = new Map();
     for (const r of all) {
         const full = String(r.name).replace(/\*/g, '').toUpperCase();
@@ -696,7 +705,10 @@ function realmNamer(all) {
         if (!known.has(head)) known.set(head, r.id);
     }
     return raw => {
-        // "Spain I" carries the Scenario's roman numeral; it is the same Realm.
+        const contextual = SCENARIO_REALM_ALIAS[scenarioId] && SCENARIO_REALM_ALIAS[scenarioId][slug(raw)];
+        if (contextual && all.some(r => r.id === contextual)) return contextual;
+        // Roman numerals are normally a version label, but never assume that for
+        // Spain: in these Scenarios they distinguish Castile from Aragon above.
         const want = String(raw || '').toUpperCase().replace(/\s+[IVX]+$/, '').trim();
         if (known.has(want)) return known.get(want);
         const words = want.replace(/\./g, '').split(/\s+/).filter(Boolean);
@@ -738,13 +750,13 @@ function parseCuria() {
     const out = [];
     const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
     const all = book.realms || [];
-    const named = realmNamer(all);
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
         const rel = dir + '/' + name;
         const text = read(rel);
         const head = /^#\s+(S[123]-\d+):\s*(.+)$/m.exec(text);
         if (!head) continue;
+        const named = realmNamer(all, head[1]);
         // "### Papal Curia", "### Papal Curia setup", "### Papal Curia (see …)" —
         // one heading per Scenario (a second "Papal Curia" mention in the body, as
         // prose, is not this heading and is never matched by the leading "###").
@@ -819,6 +831,24 @@ const SCENARIO_OVERRIDES = {
                 { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
             ],
         },
+        // "1st Player Round 1: ›Ottomans" (Key Information) — the first seat of the
+        // clockwise order Player Realms are printed in.
+        firstPlayer: 'ottomans',
+        // The Event decks table ("Event Decks", per Age, 1st and 2nd half). Each
+        // half is shuffled on its own and used for two Rounds of its Age. The
+        // printed `44-1` of Age IV, 1st half, is the A-Event `44A-1` (every half
+        // holds four A-Events, and 44A-1 "Soaring Bread Prices" is the card the
+        // event transcription prints under that number).
+        eventDecks: [
+            { age: 1, first: ['11A-1', '12A-1', '13A-1', '14A-1', '156B', '157B', '158B', '160B', '101-1', '102-1', '103-1', '104-1', '106-1', '107-1'],
+              second: ['11A-2', '12A-2', '13A-2', '14A-2', '154B', '155B', '159B', '162B', '101-2', '102-2', '103-2', '104-2', '106-2', '107-2'] },
+            { age: 2, first: ['21A-1', '22A-1', '23A-1', '24A-1', '251B', '253B', '260B', '264B', '201-1', '202-1', '203-1', '204-1', '206-1', '207-1'],
+              second: ['21A-2', '22A-2', '23A-2', '24A-2', '252B', '254B', '259B', '262B', '201-2', '202-2', '203-2', '204-2', '206-2', '207-2'] },
+            { age: 3, first: ['31A-1', '32A-1', '33A-1', '34A-1', '352B', '353B', '358B', '360B', '301-1', '302-1', '303-1', '304-1', '306-1', '307-1'],
+              second: ['31A-2', '32A-2', '33A-2', '34A-2', '351B', '354B', '362B', '364B', '301-2', '302-2', '303-2', '304-2', '306-2', '307-2'] },
+            { age: 4, first: ['41A-1', '42A-1', '43A-1', '44A-1', '451B', '453B', '454B', '455B', '401-1', '402-1', '403-1', '404-1', '406-1', '407-1'],
+              second: ['41A-2', '42A-2', '43A-2', '44A-2', '452B', '456B', '457B', '458B', '401-2', '402-2', '403-2', '404-2', '406-2', '407-2'] },
+        ],
     },
 };
 
@@ -831,19 +861,31 @@ const SCENARIO_OVERRIDES = {
  * Only the facts a Scenario page prints as a clean, single-line fact are read
  * here (Number of Players, Player Realms, the Area-board edition, which Trade
  * Card marks are set aside): a Realm name this build cannot match to a *playable*
- * 1444 setup card (no 1618 card is transcribed yet — DEBT-BOT-4 — and some
- * Scenario books name a merged faction like "Protestant League" that is not a
- * Realm of the 1444 roster at all) leaves `realms` null, so pickRealm keeps
- * today's unrestricted behaviour there instead of enforcing a list this build
- * cannot fill. Everything a page prints in prose instead of a table (an exact
+ * setup for the Scenario's board edition (1618 setup cards are not transcribed —
+ * DEBT-BOT-4 — and some Scenario books name a merged faction like "Protestant
+ * League" that is not a Realm of the 1444 roster at all) leaves `realms` null, so
+ * pickRealm keeps today's unrestricted behaviour there instead of enforcing a
+ * list this build cannot fill. Everything a page prints in prose instead of a table (an exact
  * Milestone list, an Idea/Action Card removal list, a per-Realm starting Mission
  * table) is deliberately left out: `SCENARIO_OVERRIDES` is where a verified
  * reading of those paragraphs belongs, one Scenario at a time.
  * @param {Array<any>} realms realms.json's own `realms` array (already enriched)
  * @returns {{scenarios: Array<any>}}
  */
+function scenarioBoardEdition(text) {
+    // Read the primary `### Boards…` setup paragraph only. Later variant prose
+    // can name the other side (S2-03 and S3-06), and must not change the base
+    // Scenario's edition.
+    const start = /^###\s+Boards[^\n]*\n/im.exec(text);
+    if (!start) return null;
+    const rest = text.slice(start.index + start[0].length);
+    const nextHeading = /^#{1,6}\s/m.exec(rest);
+    const boardSection = nextHeading ? rest.slice(0, nextHeading.index) : rest;
+    const match = /\b(1444|1618)\s+(?:setup\s+)?side\b/i.exec(boardSection);
+    return match ? match[1] : null;
+}
+
 function parseScenarios(realms) {
-    const named = realmNamer(realms);
     const playableIds = new Set(realms.filter(r => r.setup && r.set !== '1618').map(r => r.id));
     const dir = 'scenarios';
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
@@ -853,6 +895,8 @@ function parseScenarios(realms) {
         const text = read(rel);
         const head = /^#\s+(S[123]-\d+):\s*(.+)$/m.exec(text);
         if (!head) continue;
+        const named = realmNamer(realms, head[1]);
+        const edition = scenarioBoardEdition(text);
         const lines = text.split('\n');
 
         const playersLine = lines.find(l => /Number of Players/.test(l)) || '';
@@ -890,12 +934,12 @@ function parseScenarios(realms) {
                 .filter(Boolean);
         }
         const resolved = realmsRaw.map(printed => ({ printed, id: named(printed) }));
-        const unresolved = resolved.filter(r => !r.id || !playableIds.has(r.id)).map(r => r.printed);
+        // This build has only 1444 Realm starts. Even a name that maps to a
+        // 1444 Realm must not make a 1618 Scenario look playable with the wrong
+        // setup; keep that Scenario's roster unenforced until 1618 setups exist.
+        const unresolved = resolved.filter(r => edition === '1618' || !r.id || !playableIds.has(r.id))
+            .map(r => r.printed);
         const realmIds = unresolved.length ? null : resolved.map(r => r.id);
-
-        // "Use the 1444/1618 setup side of the … map boards" — the edition this
-        // Scenario starts from (03-game-setup.md's own two-sided boards).
-        const edition = /1618 setup side/.test(text) ? '1618' : (/1444 setup side/.test(text) ? '1444' : null);
 
         // "### Trade Deck" + "Take out all cards that are marked with a †[...]"
         const tradeSection = /###\s*Trade Deck\s*\n+([^\n]+(?:\n[^\n#][^\n]*)*)/.exec(text);
@@ -924,6 +968,8 @@ function parseScenarios(realms) {
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
             missions: { picks, substitutions: (overrides.missions && overrides.missions.substitutions) || [] },
+            firstPlayer: overrides.firstPlayer || null,
+            eventDecks: overrides.eventDecks || null,
         });
     }
     return { scenarios: out };

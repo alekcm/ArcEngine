@@ -126,6 +126,9 @@ test('обход: четыре раунда всеми командами, ка�
         act(seat, { t: 'pickRealm', realm });
         act(seat, { t: 'setReady', ready: true });
     }
+    // An unnamed table prints no starting Missions to pick: the refusal is the
+    // answer, and the walk reaches the command that way.
+    act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
     act(0, { t: 'start' });
     const seats = [0, 1, 2];
 
@@ -541,7 +544,9 @@ test('обход: четыре раунда всеми командами, ка�
     // so the host moves them outside the clock — the walk's own turn order has
     // already passed the Action Phase where a player would send them.
     state.opts.scenario = 'S1-01';   // a printed Curia, so the page can be seated
-    act(0, { t: 'seatCuria' }, { must: false });
+    // The cardinals above already stand on the track, so a second laying-out is
+    // refused (§19.1 guard): the refusal is the answer the walk reaches here.
+    act(0, { t: 'seatCuria' }, { must: false, reached: true });
     // Without a printed opening, the track is filled by hand, the way the Status
     // Mat is: the Catholic cube of seat 0 and one for the neighbour who shares it.
     if (!state.curia.track.some(x => x)) {

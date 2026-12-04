@@ -12,7 +12,8 @@ import { page as fakePage } from './eu-page.mjs';
 function page() {
     const fake = fakePage();
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
-        All: fake.env.get('EU_DATA') };
+        All: fake.env.get('EU_DATA'), State: fake.env.get('EUState'), View: fake.env.get('EUView'),
+        Budget: fake.env.get('EUBudget') };
 }
 
 /** Seat four or more empty places, ready to pickRealm. */
@@ -44,6 +45,30 @@ test('сценарии: data/scenarios.json несёт S2-01 с 6 держава
     ]);
 });
 
+test('edition сценария: читается из основного раздела Boards, а не из варианта', () => {
+    const P = page();
+    const scenarios = P.All.scenarios.scenarios;
+    const edition = id => scenarios.find(s => s.id === id)?.edition;
+    assert.equal(edition('S2-03'), '1444', '1618 упоминается только в варианте');
+    assert.equal(edition('S3-02'), '1444', 'формулировка в буклете — «1444 side» без слова setup');
+    assert.equal(edition('S3-03'), '1618', 'формулировка в буклете — «1618 side» без слова setup');
+    assert.equal(edition('S3-06'), '1444', '1618 side встречается лишь в альтернативном старте');
+    for (const id of ['S1-05', 'S2-04', 'S3-03', 'S3-08']) {
+        const scenario = scenarios.find(s => s.id === id);
+        assert.equal(scenario.realms, null, `${id} нельзя ограничивать 1444 ростером`);
+        assert.ok(scenario.unresolved.length > 0, `${id} пока не имеет применимого 1618 setup`);
+    }
+});
+
+test('Curia resolves numbered Spanish Realms by Scenario identity, not generic Spain', () => {
+    const P = page();
+    const curia = P.All.curia.scenarios;
+    const first = id => curia.find(s => s.id === id).cards[0].realm;
+    assert.equal(first('S1-05'), 'castile', 'Spain I is explicitly identified as Castile');
+    assert.equal(first('S3-08'), 'aragon', 'Spain II is explicitly identified as Aragon');
+    assert.equal(first('S2-04'), 'spain', 'plain Spain in the 1618 roster stays Spain');
+});
+
 test('pickRealm: сценарий S2-01 разыгрывают только 6 печатных держав', () => {
     const P = page();
     const state = lobby(P, 'S2-01', 6);
@@ -66,23 +91,38 @@ test('pickRealm: без сценария (или со сценарием без 
     assert.equal(P.R.apply(unresolved, { t: 'pickRealm', realm: 'venice' }, { seat: 0 }).ok, true);
 });
 
-/** Start a party under a named Scenario with the given Realms, seat 0 first. */
+/**
+ * Start a party under a named Scenario with the given Realms, seat i holding the
+ * i-th Realm. A Scenario that lets players pick Missions gets each seat's first
+ * candidates, exactly as a player would click them.
+ */
 function started(P, scenario, realms) {
     const state = lobby(P, scenario, realms.length);
     for (const [seat, realm] of realms.entries()) {
         assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
+        pickFirstMissions(P, state, seat);
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
-    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true, P.R.apply(state, { t: 'start' }, { seat: 0 }).reason);
     return state;
 }
+
+/** The lobby's own choice for a seat: the first `picks` candidates, if it asks. */
+function pickFirstMissions(P, state, seat) {
+    const choice = P.R.missionChoiceOf(state, seat);
+    if (!choice) return;
+    const res = P.R.apply(state, { t: 'pickMissions', ids: choice.options.slice(0, choice.picks).map(o => o.id) }, { seat });
+    assert.equal(res.ok, true, res.reason);
+}
+
+const S2_REALMS = ['ottomans', 'france', 'castile', 'england', 'austria', 'poland'];
 
 test('Торговая колода: S2-01 убирает † (но не *), S1-01 убирает и †, и *', () => {
     const P = page();
     const allCards = P.All.trade.cards;
     const byId = new Map(allCards.map(c => [c.id, c]));
 
-    const s2 = started(P, 'S2-01', ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    const s2 = started(P, 'S2-01', S2_REALMS);
     assert.equal(s2.tradeDeck.draw.length, allCards.filter(c => !c.dagger).length);
     assert.ok(s2.tradeDeck.draw.every(id => !byId.get(id).dagger));
     assert.ok(s2.tradeDeck.draw.some(id => byId.get(id).star), 'S2-01 не трогает *');
@@ -96,38 +136,93 @@ test('Торговая колода: S2-01 убирает † (но не *), S1-
     assert.equal(open.tradeDeck.draw.length, allCards.length);
 });
 
-test('Миссии: Польша в S2-01 получает generic 2F вместо родной 3A', () => {
+test('Миссии: Польша в S2-01 получает generic 2F вместо родной 3A (в колоде, не в стартовой тройке)', () => {
     const P = page();
-    const state = started(P, 'S2-01', ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    const state = started(P, 'S2-01', S2_REALMS);
     const poland = Object.values(state.mats).find(m => m.id === 'poland');
     assert.ok(poland, 'держава Польша должна быть на столе');
+    assert.equal(P.R.missionChoiceOf(state, state.seats.find(s => s.realm === 'poland').seat), null, 'после старта выбор закрыт');
     const ids = poland.missions.map(m => m.id);
     assert.ok(!ids.includes('POLAND-r01c07'), '3A «Break the Rus» не раздаётся в S2-01');
-    // The substitute only shows up once the native deck would have reached it
-    // (1A, 1B come first); scoring both starting Missions advances the hand
-    // far enough to prove the substitute is actually in Poland's own pool.
     assert.equal(ids.length, 2);
-    for (let i = 0; i < 10 && !poland.missions.some(m => m.id === 'SECONDARY-REALMS-r01c03'); i++) {
+    // Scoring the hand is the real way the deck moves on: each completed Mission
+    // is replaced from Poland's own deck, until the substitute comes up.
+    const seat = state.seats.find(s => s.realm === 'poland').seat;
+    state.turn.phase = 'action';
+    for (let i = 0; i < 12 && !poland.missions.some(m => m.id === 'SECONDARY-REALMS-r01c03'); i++) {
         const held = poland.missions[0];
-        poland.missionsDone = (poland.missionsDone || []).concat([held.id]);
-        poland.missions = poland.missions.filter(m => m.id !== held.id);
-        P.R.apply(state, { t: 'say', text: 'x' }, { seat: 0 }); // no-op, keeps state shape stable
-        // Re-fill through the same path `start` used (missionHand is not exported,
-        // so draw one more by scoring down to the printed hand size by hand here).
-        const all = P.All.ideas.missions;
-        const own = all.filter(m => m.realm === 'poland')
-            .map(m => (m.id === 'POLAND-r01c07' ? all.find(x => x.id === 'SECONDARY-REALMS-r01c03') : m));
-        const done = poland.missionsDone || [];
-        const next = own.find(m => !done.includes(m.id) && !poland.missions.some(x => x.id === m.id));
-        if (next) poland.missions.push({ id: next.id, scored: false });
+        const res = P.R.apply(state, { t: 'scoreMission', id: held.id }, { seat });
+        assert.equal(res.ok, true, res.reason);
     }
     assert.ok(poland.missions.some(m => m.id === 'SECONDARY-REALMS-r01c03'),
         'generic 2F («Baltic Ports») должна быть достижима из колоды Польши');
 });
 
+test('Миссии: выбор двух из зелёных стартовых миссий, до старта и тайно', () => {
+    const P = page();
+    const state = lobby(P, 'S2-01', 6);
+    for (const [seat, realm] of S2_REALMS.entries()) {
+        assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true);
+    }
+    const ottomans = state.seats.find(s => s.realm === 'ottomans').seat;
+    const choice = P.R.missionChoiceOf(state, ottomans);
+    assert.equal(choice.picks, 2);
+    assert.deepEqual(JSON.parse(JSON.stringify(choice.options.map(o => o.id))), ['OTTOMANS-r01c01', 'OTTOMANS-r01c02', 'OTTOMANS-r01c03'],
+        'зелёные стартовые — миссии с номером 1 (1A, 1B, 1C)');
+    // Only two of the three; never a Mission of another Realm, never a repeat.
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01'] }, { seat: ottomans }).ok, false);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01', 'OTTOMANS-r01c01'] }, { seat: ottomans }).ok, false);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['POLAND-r01c01', 'OTTOMANS-r01c02'] }, { seat: ottomans }).ok, false);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01', 'OTTOMANS-r01c03'] }, { seat: ottomans }).ok, true);
+    // The choice is secret: the seat's own view shows it, another seat's view does not.
+    const mine = P.View.build(state, ottomans);
+    assert.deepEqual(JSON.parse(JSON.stringify(mine.missionChoice.chosen)), ['OTTOMANS-r01c01', 'OTTOMANS-r01c03']);
+    const other = state.seats.find(s => s.realm === 'france').seat;
+    assert.equal(P.View.build(state, other).missionChoice.chosen.length, 0);
+    assert.equal(JSON.stringify(P.View.build(state, other)).includes('OTTOMANS-r01c03'), false, 'чужой выбор не виден');
+    // Venice is a Realm of the book, but not of this Scenario: refused.
+    assert.equal(P.R.apply(state, { t: 'pickRealm', realm: 'venice' }, { seat: ottomans }).ok, false, 'Венеция не в S2-01');
+    // A seat that changes its Realm forgets the choice made for the old one.
+    const fresh = lobby(P, 'S2-01', 6);
+    P.R.apply(fresh, { t: 'pickRealm', realm: 'france' }, { seat: 0 });
+    assert.equal(P.R.apply(fresh, { t: 'pickMissions', ids: ['FRANCE-r01c01', 'FRANCE-r01c02'] }, { seat: 0 }).ok, true);
+    assert.equal(P.R.apply(fresh, { t: 'pickRealm', realm: 'castile' }, { seat: 0 }).ok, true);
+    assert.equal(P.R.missionChoiceOf(fresh, 0).chosen.length, 0, 'выбор Франции забыт');
+});
+
+test('Миссии: старт без выбора двух миссий у каждой державы отказан', () => {
+    const P = page();
+    const state = lobby(P, 'S2-01', 6);
+    S2_REALMS.forEach((realm, seat) => {
+        P.R.apply(state, { t: 'pickRealm', realm }, { seat });
+        P.R.apply(state, { t: 'setReady', ready: true }, { seat });
+    });
+    const refused = P.R.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, /миссии/);
+    assert.equal(state.phase, 'lobby');
+});
+
+test('Миссии: S1-01 тоже печатает выбор двух миссий; без такого выбора колода — прежняя', () => {
+    const P = page();
+    const sc = P.All.scenarios.scenarios.find(s => s.id === 'S1-01');
+    assert.equal(sc.missions.picks, 2);
+    const state = started(P, 'S1-01', ['france', 'castile', 'england', 'austria']);
+    for (const mat of Object.values(state.mats)) {
+        assert.equal(mat.missions.length, 2, mat.id);
+        assert.equal(mat.missionsAside.length, 1, 'третья зелёная миссия отложена');
+    }
+    // A Scenario that prints no pick (the unnamed table) deals its first two, as always.
+    const open = lobby(P, '', 4);
+    P.R.apply(open, { t: 'pickRealm', realm: 'france' }, { seat: 0 });
+    const pick = P.R.apply(open, { t: 'pickMissions', ids: [] }, { seat: 0 });
+    assert.equal(pick.ok, false);
+    assert.match(pick.reason, /без выбора/);
+});
+
 test('Области вне игры: S2-01 запрещает Influence и переход войска в Россию/Северную Азию', () => {
     const P = page();
-    const state = started(P, 'S2-01', ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    const state = started(P, 'S2-01', S2_REALMS);
     state.turn.phase = 'action';
     const ottomans = state.seats.find(s => s.realm === 'ottomans').seat;
     state.turn.seat = ottomans;
@@ -147,12 +242,165 @@ test('Области вне игры: S2-01 запрещает Influence и пе
     assert.ok(!/вне игры/.test(free.reason || ''));
 });
 
-test('Папская курия: сценарий больше не садится сам при start (только по команде seatCuria)', () => {
+test('Области вне игры: набор войска, военный бот и восстание тоже не ставят в них', () => {
     const P = page();
-    const state = started(P, 'S2-01', ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
-    assert.equal(state.curia.track.length, 0);
+    const state = started(P, 'S2-01', S2_REALMS);
+    state.turn.phase = 'action';
+    const ottomans = state.seats.find(s => s.realm === 'ottomans').seat;
+    state.turn.seat = ottomans;
+    const recruit = P.R.apply(state, { t: 'recruit', lines: [{ type: 'infantry', count: 1, where: 'VOLGA' }] }, { seat: ottomans });
+    assert.equal(recruit.ok, false);
+    assert.match(recruit.reason, /вне игры/);
+    const rebels = P.R.apply(state, { t: 'placeRebels', area: 'URAL', count: 1 }, { seat: 0 });
+    assert.equal(rebels.ok, false);
+    assert.match(rebels.reason, /вне игры/);
+});
+
+test('Папская курия: S2-01 раскладывает свою стартовую курию при старте', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    // Castile C #1, Austria C #2, France C #3, England C #4, Poland C #5.
+    assert.deepEqual(JSON.parse(JSON.stringify(state.curia.track)), ['castile', 'austria', 'france', 'england', 'poland']);
     assert.equal(state.curia.roma, null);
-    const seated = P.R.apply(state, { t: 'seatCuria' }, { seat: state.seats.find(s => s.host).seat });
-    assert.equal(seated.ok, true, seated.reason);
-    assert.equal(state.curia.track[0], 'castile');
+    // Laying it out a second time would move cubes already on the track.
+    const again = P.R.apply(state, { t: 'seatCuria' }, { seat: state.seats.find(s => s.host).seat });
+    assert.equal(again.ok, false);
+    assert.match(again.reason, /уже разложена/);
+});
+
+test('Папская курия: без сценария и без напечатанной курии трек пуст', () => {
+    const P = page();
+    const state = started(P, '', ['france', 'castile', 'england', 'austria']);
+    assert.equal(state.curia.track.length, 0);
+    const refused = P.R.apply(state, { t: 'seatCuria' }, { seat: 0 });
+    assert.equal(refused.ok, false);
+});
+
+test('Стол S2-01: шесть мест, порядок игры по сценарию и Ottoman — первый игрок', () => {
+    const P = page();
+    const made = P.State.create({ seed: 5, scenario: 'S2-01' });
+    assert.equal(made.opts.maxSeats, 6, 'комната S2-01 — на шесть игроков');
+    assert.equal(P.State.create({ seed: 5, scenario: '' }).opts.maxSeats, 4, 'без сценария — прежние четыре места');
+    assert.equal(P.State.create({ seed: 5, scenario: 'S1-01' }).opts.maxSeats, 4);
+
+    // Players sit down in the reverse of the printed order: the Ottomans come
+    // last, and still open the game and are first in the clockwise order.
+    const reversed = [...S2_REALMS].reverse();
+    const state = lobby(P, 'S2-01', 6);
+    reversed.forEach((realm, seat) => {
+        assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true);
+        pickFirstMissions(P, state, seat);
+        assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
+    });
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    const realmOf = seat => state.seats.find(s => s.seat === seat).realm;
+    assert.equal(realmOf(state.turn.first), 'ottomans', 'первый игрок Раунда 1 — Ottomans');
+    assert.equal(state.turn.seat, state.turn.first);
+    assert.deepEqual(JSON.parse(JSON.stringify(state.turn.seating.map(realmOf))), S2_REALMS, 'порядок игры — по часовой из Key Information');
+    // The Turn passes clockwise: from the Ottomans the next Realm is France.
+    state.turn.phase = 'action';
+    // Passing needs the Round's Event first; take it the way the table does.
+    state.mats[state.turn.seat].eventsTaken = P.Data.TURN.EVENT_PER_ROUND;
+    const pass = P.R.apply(state, { t: 'pass' }, { seat: state.turn.seat });
+    assert.equal(pass.ok, true, pass.reason);
+    assert.equal(realmOf(state.turn.seat), 'france');
+});
+
+test('Старт S2-01: нельзя начать с пятью державами, и каждая держава — своя', () => {
+    const P = page();
+    const state = lobby(P, 'S2-01', 6);
+    S2_REALMS.slice(0, 5).forEach((realm, seat) => {
+        P.R.apply(state, { t: 'pickRealm', realm }, { seat });
+        pickFirstMissions(P, state, seat);
+        P.R.apply(state, { t: 'setReady', ready: true }, { seat });
+    });
+    state.seats.push({ seat: 5, name: 'Игрок 5', realm: null, ready: false, host: false, connected: true });
+    const refused = P.R.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(refused.ok, false);
+    assert.match(refused.reason, /Poland/);
+    assert.equal(state.phase, 'lobby');
+});
+
+test('Стартовые маркеры: союзы, браки, претензии и Imperial Influence Австрии', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    const mat = id => Object.values(state.mats).find(m => m.id === id);
+    const plain = v => JSON.parse(JSON.stringify(v));
+    assert.deepEqual(plain(mat('france').alliances).sort(), ['provence', 'scotland']);
+    assert.deepEqual(plain(mat('england').alliances), ['portugal'], 'Alliance England–Portugal');
+    assert.deepEqual(plain(mat('england').marriages), ['portugal'], 'Royal Marriage England–Portugal');
+    assert.deepEqual(plain(mat('austria').marriages), ['hungary']);
+    assert.deepEqual(plain(mat('poland').marriages), ['lithuania']);
+    assert.deepEqual(plain(mat('ottomans').claims), ['MACEDONIA & THRACE']);
+    assert.deepEqual(plain(mat('castile').claims), ['ANDALUCIA']);
+    assert.deepEqual(plain(mat('france').claims), ['AQUITAINE', 'BRIT. & NORMANDY']);
+    // Austria: the Emperor at +3 Imperial Authority, with 3 Imperial Influence cubes
+    // in the HRE Areas its setup card prints, and +3 Manpower from the authority.
+    const austria = mat('austria');
+    assert.equal(austria.emperor, true);
+    assert.equal(austria.imperialAuthority, 3);
+    const imperial = austria.influence.filter(i => i.imperial).map(i => i.area).sort();
+    assert.deepEqual(JSON.parse(JSON.stringify(imperial)), ['rhineland', 'saxony', 'westphalia']);
+    assert.equal(P.Budget.manpower(austria).units - P.Budget.manpower({ ...austria, imperialAuthority: 0, emperor: false }).units, 3);
+    // Poland starts without a Ruler (an Interregnum).
+    assert.equal(mat('poland').interregnum, true);
+});
+
+test('Стартовые маркеры: союзы и браки с НПР тоже записаны только на держве', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    // Hungary, Lithuania, Scotland, Provence and Portugal are not seated: their
+    // tokens stand on the one Capital that is at the table, and nothing else.
+    for (const m of Object.values(state.mats)) {
+        for (const id of [...m.alliances, ...m.marriages]) {
+            const other = Object.values(state.mats).find(x => x.id === id);
+            if (other) assert.ok(other.alliances.includes(m.id) || other.marriages.includes(m.id), `${m.id}↔${id}`);
+        }
+    }
+});
+
+test('События S2-01: колоды по эпохам и половинам, два Раунда на половину', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    const sc = P.All.scenarios.scenarios.find(s => s.id === 'S2-01');
+    const first = sc.eventDecks.find(d => d.age === 1).first;
+    const second = sc.eventDecks.find(d => d.age === 1).second;
+    // Round 1: the display is 6 players + 1 extra = 7 cards, all from the 1st half.
+    assert.equal(state.eventDisplay.length, 7);
+    assert.equal(state.eventDeck.half, 1);
+    assert.ok(state.eventDisplay.every(e => first.includes(e.id)), 'Раунд 1 берёт из первой половины');
+    assert.equal(state.eventDeck.draw.length + state.eventDisplay.length, first.length, 'вся первая половина — 14 карт');
+    // Round 3 is the 2nd half of Age I.
+    state.turn.round = 3;
+    P.R.dealEvents && P.R.dealEvents(state);
+    assert.equal(state.eventDeck.half, 2);
+    assert.ok(state.eventDisplay.every(e => second.includes(e.id)), 'Раунд 3 берёт из второй половины');
+    // Every Age's both halves hold 14 cards, four A-Events among them, and every
+    // Realm-Event belongs to a Realm of the table.
+    for (const d of sc.eventDecks) {
+        for (const half of [d.first, d.second]) {
+            assert.equal(half.length, 14, `Эпоха ${d.age}`);
+            assert.equal(half.filter(id => /^\d\dA-/.test(id)).length, 4, `четыре A-Event в половине, эпоха ${d.age}`);
+        }
+    }
+    const age4 = sc.eventDecks.find(d => d.age === 4);
+    assert.ok(age4.first.includes('44A-1'), '44-1 в первой половине Эпохи IV — это 44A-1');
+});
+
+test('События S2-01: игра не берёт Realm-Events держав вне стола', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    const cards = P.All.events.cards;
+    for (const id of [...state.eventDisplay.map(e => e.id), ...state.eventDeck.draw]) {
+        const card = cards.find(c => c.id === id);
+        assert.ok(card, id);
+        if (card.kind === 'realm') assert.ok(S2_REALMS.includes(card.realm), `${id} — ${card.realm}`);
+    }
+});
+
+test('Без сценария: колода событий одна на эпоху, половин нет', () => {
+    const P = page();
+    const open = started(P, '', ['france', 'castile', 'england', 'austria']);
+    assert.equal(open.eventDeck.half, 0, 'без сценария половин нет');
+    assert.equal(open.eventDisplay.length, 5);
 });

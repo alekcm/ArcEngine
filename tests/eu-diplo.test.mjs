@@ -118,7 +118,9 @@ test('дипломатия: союз — 1 дипломатия, в войне �
     const state = party(P);
     const res = P.Rules.apply(state, { t: 'alliance', realm: 'france' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    assert.equal(state.mats[1].alliances.join(','), 'castile');
+    // The printed Alliances of France (Scotland, Provence) stand from the start;
+    // the new one joins them.
+    assert.ok(state.mats[1].alliances.includes('castile'), state.mats[1].alliances.join(','));
     // At War the rules forbid a new Alliance (§11.3).
     turnBack(state);
     state.wars = [{ id: 'war-1', attacker: 'castile', defender: 'france' }];

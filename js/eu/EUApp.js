@@ -265,6 +265,7 @@ const EUApp = {
                 bar.appendChild(start);
             }
             wrap.appendChild(bar);
+            if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
         }
 
         if (v.phase === 'play') {
@@ -1441,8 +1442,37 @@ const EUApp = {
     lobbyHint(v) {
         const seated = v.seats.filter(s => s.realm);
         if (seated.length < 2) return 'Выберите державы: в партии нужно хотя бы два игрока.';
+        if (v.missionChoice && v.missionChoice.chosen.length < v.missionChoice.picks) {
+            return `Выберите стартовые миссии: ${v.missionChoice.chosen.length} из ${v.missionChoice.picks}.`;
+        }
         if (seated.some(s => !s.ready)) return 'Ждём готовности всех за столом.';
         return v.you.role === 'host' ? 'Все готовы — можно начинать.' : 'Все готовы. Партию начинает хозяин стола.';
+    },
+
+    /**
+     * The starting Missions of this seat (a Scenario that lets players pick them):
+     * the candidates with their printed text, and the picks made so far. A click
+     * toggles a candidate; the server keeps the picks secret and checks the count.
+     */
+    missionPick(mc) {
+        const box = document.createElement('section');
+        box.className = 'eu-mission-pick';
+        box.innerHTML = `<h3>Стартовые миссии · ${mc.chosen.length} из ${mc.picks}</h3>
+            <p class="eu-hint">Выберите ${mc.picks} из зелёных стартовых миссий державы. Выбор тайный, до начала партии.</p>
+            <div class="eu-mission-options">${mc.options.map(o => `<button type="button" class="eu-mission-option${mc.chosen.includes(o.id) ? ' on' : ''}" data-pick="${esc(o.id)}">
+                <b>${esc(o.title)}</b><span>+${o.prestige}</span>
+                <small>${esc(CardText(o.requirement))}</small></button>`).join('')}</div>`;
+        for (const btn of this.all(box, '[data-pick]')) {
+            btn.addEventListener('click', () => {
+                const id = btn.dataset.pick;
+                let ids = mc.chosen.slice();
+                if (ids.includes(id)) ids = ids.filter(x => x !== id);
+                else if (ids.length < mc.picks) ids.push(id);
+                else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
+                this.cmd('pickMissions', { ids });
+            });
+        }
+        return box;
     },
 
     /** One seat: name, Realm, readiness, and the Realm picker when free. */

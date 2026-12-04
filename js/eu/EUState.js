@@ -92,6 +92,9 @@ const EUState = {
         // V27 (§solo-bot): the seats run by a bot — `{ seat: { realm, level } }`.
         // A bot is a player at this table, so its place and level are open.
         bots: 'public',
+        // V28 (S2-01): the starting Missions each seat chose in the lobby, `{ seat: [id…] }`.
+        // Each seat's choice is secret until the table starts.
+        missionPicks: 'secret',
     },
 
     /**
@@ -100,6 +103,12 @@ const EUState = {
      */
     create(opts = {}) {
         const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
+        // A named Scenario fixes its own number of players (S2-01: six). Without a
+        // Scenario the table keeps its four seats, as it always has.
+        const named = typeof opts.scenario === 'string' && opts.scenario
+            && typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
+            ? (EU_DATA.scenarios.scenarios || []).find(s => s.id === opts.scenario) : null;
+        const seatsWanted = opts.maxSeats | 0 || (named && named.players) || 4;
         return {
             v: EUState.VERSION,
             seq: 0,
@@ -108,7 +117,7 @@ const EUState = {
             log: [],
             // §19.1 and the Scenario books: `scenario` names the printed setup
             // (S1-01 …), whose Papal Curia is a fact of the page, not a shuffle.
-            opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, opts.maxSeats | 0 || 4)),
+            opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, seatsWanted)),
                 scenario: typeof opts.scenario === 'string' ? opts.scenario : '',
                 // §20.2: the two-player game without bots is a named variant.
                 twoPlayers: !!opts.twoPlayers },
@@ -171,6 +180,7 @@ const EUState = {
             twoPlayers: false,
             unpickedResolved: null,
             bots: {},
+            missionPicks: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

@@ -342,6 +342,7 @@ EURules.add('pickRealm', {
         const old = seat.realm;
         seat.realm = cmd.realm;
         seat.ready = false;
+        if (old !== cmd.realm && state.missionPicks) delete state.missionPicks[ctx.seat];
         // A free Realm goes back to the pool: sealed in the state, nothing else.
         if (old && old !== cmd.realm) delete state.realms[old];
         state.realms[cmd.realm] = { seat: ctx.seat };
@@ -362,27 +363,88 @@ EURules.add('setReady', {
     },
 });
 
-/** The host starts the party: all seats ready, at least two seats. */
+/** The printed name of a Realm id, for a refusal that has to say which Realm. */
+function realmTitle(id) {
+    const hit = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : []).find(r => r.id === id);
+    return hit ? String(hit.name).replace(/\*/g, '') : String(id);
+}
+
+/**
+ * The host starts the party: all seats ready, at least two seats. A named
+ * Scenario with a printed Player Realms list (S2-01) starts only with exactly
+ * those Realms at the table; its first player, the order of play and its
+ * starting Missions come from the same record, and its printed opening Curia
+ * is seated here (§19.1 — it is part of setting the table up, not a later step).
+ */
 EURules.add('start', {
     hint: 'начать партию',
     fields: {},
     roles: ['host'],
     apply(state) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'уже начато' };
+        const sc = scenarioOf(state);
         const seated = state.seats.filter(s => s.realm);
+        // The printed roster is the table, unless the two-player variant (§20.2)
+        // is on: that variant is a way of playing a Scenario with fewer seats.
+        if (sc && sc.realms && !state.opts.twoPlayers) {
+            const have = seated.map(s => s.realm);
+            const missing = sc.realms.filter(r => !have.includes(r));
+            if (seated.length !== sc.realms.length || missing.length) {
+                const list = missing.map(realmTitle).join(', ');
+                return { ok: false, reason: `сценарий ${sc.id} разыгрывают ${sc.realms.length} держав`
+                    + (list ? `: не хватает ${list}` : ' — каждое место должно выбрать державу') };
+            }
+        }
         if (seated.length < 2) return { ok: false, reason: 'нужно хотя бы два игрока с державами' };
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
+        const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
+        if (picks) {
+            const lacking = seated.filter(s => ((state.missionPicks || {})[s.seat] || []).length !== picks);
+            if (lacking.length) {
+                return { ok: false, reason: `выберите по ${picks} стартовые миссии: ${lacking.map(s => realmTitle(s.realm)).join(', ')}` };
+            }
+        }
         state.phase = 'play';
         // §20.2: the variant is a fact of this table once the game has begun.
         state.twoPlayers = !!state.opts.twoPlayers;
+        // The order of play is the printed clockwise order of the Scenario, and
+        // its first player holds the First Player token in Round 1.
+        const order = seated.slice();
+        if (sc && sc.realms) order.sort((a, b) => sc.realms.indexOf(a.realm) - sc.realms.indexOf(b.realm));
+        const first = (sc && sc.firstPlayer && order.find(s => s.realm === sc.firstPlayer)) || order[0];
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
             if (realm) state.mats[s.seat] = EUPlayers.mat(realm);
-            // §17.2: the Realm opens with its starting Missions in hand, so a
-            // player never has to ask the table to deal them.
             const mat = state.mats[s.seat];
-            if (mat) missionHand(state, mat);
+            if (!mat) continue;
+            if (picks) {
+                // The Missions this Realm chose from its green starting Missions;
+                // the other starting Missions are set aside for later Rounds.
+                const chosen = (state.missionPicks || {})[s.seat] || [];
+                const pool = startingMissions(state, s.realm).map(m => m.id);
+                mat.missions = chosen.map(id => ({ id, scored: false }));
+                mat.missionsAside = pool.filter(id => !chosen.includes(id));
+            } else {
+                // §17.2: the Realm opens with its starting Missions in hand, so a
+                // player never has to ask the table to deal them.
+                missionHand(state, mat);
+            }
+        }
+        // Mirror the printed Alliances and Royal Marriages on the other Realm's
+        // mat, when that Realm sits at this table (rules §11.2-11.3: a token is
+        // on both Capitals).
+        for (const s of seated) {
+            const mat = state.mats[s.seat];
+            if (!mat) continue;
+            for (const other of [...(mat.alliances || []), ...(mat.marriages || [])]) {
+                const theirs = Object.values(state.mats).find(m => m && m.id === other);
+                if (!theirs) continue;
+                if (!theirs.alliances) theirs.alliances = [];
+                if (!theirs.marriages) theirs.marriages = [];
+                if ((mat.alliances || []).includes(other) && !theirs.alliances.includes(mat.id)) theirs.alliances.push(mat.id);
+                if ((mat.marriages || []).includes(other) && !theirs.marriages.includes(mat.id)) theirs.marriages.push(mat.id);
+            }
         }
         // §08-ideas: the display of three Ideas per type is laid out at setup.
         ideaDisplay(state);
@@ -402,18 +464,16 @@ EURules.add('start', {
         // §12.4: the Merchants stand where the setup cards print them, from Round one.
         merchantTable(state, true);
         // The Round opens where the printed sequence opens: the Draw Phase.
-        // V2 has no decks yet, so the host passes straight on to the Action Phase.
         state.turn = {
-            age: 1, round: 1, phase: 'draw', seat: seated[0].seat, step: '',
-            first: seated[0].seat,        // who holds the First Player token
+            age: 1, round: 1, phase: 'draw', seat: first.seat, step: '',
+            first: first.seat,            // who holds the First Player token
             order: [],                    // seats in pass order, filled while passing
+            seating: order.map(s => s.seat), // the clockwise order of play
         };
-        // §19.1: the printed opening Curia is NOT laid out here — the table
-        // opens with an empty track (no Realm is Papal Controller yet), as it
-        // always has, until the host presses "seatCuria" (a button on the Papal
-        // Curia mat, `EURules.openingCuria` reads the same Scenario record this
-        // rule could). Doing it here instead would make naming a Scenario that
-        // prints a Curia silently change who starts the game as its Controller.
+        // §19.1: the printed opening Curia of a named Scenario is laid out with the
+        // table (S2-01: Castile C #1, Austria C #2, France C #3, England C #4,
+        // Poland C #5). A Scenario that prints none leaves the track empty.
+        seatOpeningCuria(state);
         // §16.2: the first Round opens with its Events already on display.
         EURules.dealEvents(state);
         // M8: a bot's own pieces — its deck, its difficulty row and its Power.
@@ -1374,6 +1434,26 @@ function gainCardinal(state, realm) {
     return { realm, slot: 1, slid: slots - 1, returned };
 }
 
+/**
+ * §19.1 at the start: the printed opening Curia of the Scenario in play goes on
+ * the track, Realms absent from the table are dropped from it (their cube has
+ * no owner here). Returns what was laid out, or null for a Scenario that prints
+ * no Curia.
+ */
+function seatOpeningCuria(state) {
+    const opening = EURules.openingCuria(state);
+    if (!opening) return null;
+    const absent = [];
+    opening.track = opening.track.map(realm => {
+        if (realm && !matOf(state, realm)) { absent.push(realm); return null; }
+        return realm;
+    });
+    const curia = seatCuria(state, opening);
+    curia.actions = 0;
+    curia.round = state.turn.age + '.' + state.turn.round;
+    return { id: opening.id, track: curia.track.slice(), roma: curia.roma, absent };
+}
+
 /** Put the printed opening Curia on the table (§19.1, the Scenario's setup). */
 function seatCuria(state, opening) {
     const curia = curiaOf(state);
@@ -1453,19 +1533,15 @@ EURules.add('seatCuria', {
         if (!opening) {
             return { ok: false, reason: 'стартовая курия этого сценария не напечатана: назовите сценарий' };
         }
-        // The printed cards are for the Realms of that Scenario: a Realm not at
-        // this table has no cube to put down, and the log says which one.
-        const absent = [];
-        opening.track = opening.track.map(realm => {
-            if (realm && !matOf(state, realm)) { absent.push(realm); return null; }
-            return realm;
-        });
-        const curia = seatCuria(state, opening);
-        curia.actions = 0;
-        curia.round = state.turn.age + '.' + state.turn.round;
+        // The start already lays the printed Curia out (§19.1); a second laying
+        // would move cubes that have been played since.
+        if (curiaOf(state).track.some(Boolean)) {
+            return { ok: false, reason: 'курия уже разложена' };
+        }
+        const laid = seatOpeningCuria(state);
         const control = EURules.curiaController(state);
         return { ok: true, log: { kind: 'papal', data: {
-            scenario: opening.id, track: curia.track.slice(), roma: curia.roma, absent,
+            scenario: laid.id, track: laid.track, roma: laid.roma, absent: laid.absent,
             controller: control.realm, uncontested: control.uncontested } } };
     },
 });
@@ -2197,6 +2273,7 @@ EURules.add('placeRebels', {
         const target = cmd.realm ? matOf(state, cmd.realm)
             : Object.values(/** @type {Record<string, any>} */ (state.mats || {})).find(Boolean);
         if (!target) return { ok: false, reason: 'нет такой державы: ' + (cmd.realm || '') };
+        if (EURules.isOffLimits(state, cmd.area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const count = Math.max(1, cmd.count | 0 || 1);
         const applied = applyRebelUnits(target, cmd.area, count);
         if (applied.refused) return { ok: false, reason: applied.refused };
@@ -2349,6 +2426,7 @@ EURules.add('recruit', {
             if (!land && !sea) return { ok: false, reason: 'такого отряда нет' };
             if (line.mercenary && !land) return { ok: false, reason: 'наёмников из кораблей не бывает' };
             if (typeof line.where !== 'string' || !line.where) return { ok: false, reason: 'не указана область' };
+            if (EURules.isOffLimits(state, line.where)) return { ok: false, reason: 'область вне игры по сценарию' };
             const count = Math.max(1, line.count | 0);
             if (sea) {
                 if (count > EURulesData.ARMY.SHIPS_PER_PORT) {
@@ -2602,7 +2680,12 @@ EURules.add('keepCard', {
 
 /** Seats in play, in turn order, starting from the First Player. */
 function playOrder(state) {
-    const seated = state.seats.filter(s => s.realm).map(s => s.seat).sort((a, b) => a - b);
+    const live = seat => state.seats.some(x => x.seat === seat && x.realm);
+    // A named Scenario fixes the clockwise order of play at the start (S2-01);
+    // without one the seats play in seat order, as always.
+    const printed = Array.isArray(state.turn.seating) ? state.turn.seating.filter(live) : [];
+    const seated = printed.length ? printed
+        : state.seats.filter(s => s.realm).map(s => s.seat).sort((a, b) => a - b);
     const first = state.turn.first;
     const at = seated.indexOf(first);
     return at < 0 ? seated : seated.slice(at).concat(seated.slice(0, at));
@@ -2908,6 +2991,77 @@ EURules.add('research', {
     },
 });
 
+/**
+ * The green starting Missions of a Realm (rules/17 §17.2): the Missions whose own
+ * printed Mission number starts with 1 (\"Chain: **1A** → 2A\"). The Scenario's
+ * substitutions are applied first, so a swapped Mission is the one offered.
+ * @returns {Array<any>} the Mission faces of EU_DATA
+ */
+function startingMissions(state, realmId) {
+    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    let own = all.filter(m => m.realm === realmId);
+    const sc = scenarioOf(state);
+    for (const sub of (sc && sc.missions && sc.missions.substitutions) || []) {
+        if (sub.realm !== realmId) continue;
+        const replacement = all.find(m => m.id === sub.add);
+        if (replacement) own = own.map(m => (m.id === sub.remove ? replacement : m));
+    }
+    const pool = own.length ? own : all.filter(m => m.realm === 'generic');
+    return pool.filter(m => {
+        const label = /\*\*(\d[A-Z])\*\*/.exec(String(m.chain || ''));
+        return !!label && label[1].startsWith('1');
+    });
+}
+
+/**
+ * Choose the starting Missions of a Scenario that lets players pick them
+ * (S2-01: \"All players may pick two Missions from their green starting
+ * Missions\"). Lobby only, secret: the choice sits in `state.missionPicks` and
+ * reaches the table with `start`.
+ *   { ids: [missionId…] }
+ */
+EURules.add('pickMissions', {
+    hint: 'выбрать стартовые миссии (тайно, до старта)',
+    fields: { ids: 'array' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
+        const seat = EUState.seatOf(state, ctx.seat);
+        if (!seat) return { ok: false, reason: 'вы не за столом' };
+        if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
+        const sc = scenarioOf(state);
+        const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
+        if (!picks) return { ok: false, reason: 'в этом сценарии стартовые миссии раздаются без выбора' };
+        const ids = (Array.isArray(cmd.ids) ? cmd.ids : []).map(String);
+        if (new Set(ids).size !== ids.length) return { ok: false, reason: 'миссия выбрана дважды' };
+        if (ids.length !== picks) return { ok: false, reason: `выберите ровно ${picks} миссии` };
+        const pool = startingMissions(state, seat.realm).map(m => m.id);
+        const foreign = ids.filter(id => !pool.includes(id));
+        if (foreign.length) return { ok: false, reason: 'такой стартовой миссии у державы нет: ' + foreign[0] };
+        state.missionPicks = state.missionPicks || {};
+        state.missionPicks[ctx.seat] = ids;
+        return { ok: true };
+    },
+});
+
+/**
+ * What the lobby shows a seat about its starting Missions: how many it must pick,
+ * the candidates (printed title, prestige, requirement) and its picks so far.
+ * Null when the table's Scenario does not let players pick.
+ */
+EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
+    const sc = scenarioOf(state);
+    const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
+    const me = EUState.seatOf(state, seat);
+    if (!picks || !me || !me.realm || state.phase !== 'lobby') return null;
+    return {
+        picks,
+        chosen: ((state.missionPicks || {})[seat] || []).slice(),
+        options: startingMissions(state, me.realm).map(m => ({
+            id: m.id, title: m.title, prestige: m.prestige, requirement: m.requirement || '',
+        })),
+    };
+};
+
 /** The Mission hand of a Realm, filled to the printed size when it is empty. */
 function missionHand(state, mat) {
     if (!Array.isArray(mat.missions)) mat.missions = [];
@@ -2927,8 +3081,9 @@ function missionHand(state, mat) {
     const pool = own.length ? own : all.filter(m => m.realm === 'generic');
     // A completed Mission is done for good: it never comes back to the hand.
     const done = mat.missionsDone || [];
+    const aside = mat.missionsAside || [];
     while (pool.length && mat.missions.length < EURulesData.CARDS.MISSIONS) {
-        const next = pool.find(m => !done.includes(m.id) && !mat.missions.some(x => x.id === m.id));
+        const next = pool.find(m => !done.includes(m.id) && !aside.includes(m.id) && !mat.missions.some(x => x.id === m.id));
         if (!next) break;
         mat.missions.push({ id: next.id, scored: false });
     }
@@ -4824,6 +4979,7 @@ EURules.add('botRecruit', {
         const gate = botMat(state, ctx);
         if (!gate.mat) return { ok: false, reason: gate.error };
         const mat = gate.mat;
+        if (cmd.where && EURules.isOffLimits(state, cmd.where)) return { ok: false, reason: 'область вне игры по сценарию' };
         const sheet = EUBot.sheet(state, mat);
         const left = (mat.botPower || 0) - (mat.botSpent || 0);
         const cost = Math.max(0, cmd.cost | 0);
@@ -4863,6 +5019,7 @@ EURules.add('botMarch', {
         const to = String(cmd.to || '').toUpperCase();
         if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
         if (from === to) return { ok: false, reason: 'армия уже там' };
+        if (EURules.isOffLimits(state, to)) return { ok: false, reason: 'область вне игры по сценарию' };
         const army = armyAt(mat, from);
         if (!army) return { ok: false, reason: 'в этой области нет армии бота' };
         // "For the MILITARY Action, the Army can be placed in any of the Bot's Areas
@@ -5095,6 +5252,7 @@ EURules.add('botInfluence', {
         const mat = gate.mat;
         const area = String(cmd.area || '');
         if (!area) return { ok: false, reason: 'не указана область' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const want = Math.max(1, Math.min(cmd.count | 0 || EURulesData.BOT.DIPLO_INFLUENCE_ADD,
             EURulesData.DIPLO.INFLUENCE_PER_TURN));
         // "Bot ignores limit of placing max. 2 [Influence] in the same Area" only
@@ -5205,6 +5363,7 @@ EURules.add('botAnnex', {
         if (!id) return { ok: false, reason: 'не указана держава' };
         if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'аннексируют только державу без игрока' };
         const areas = EUNpr.areaNames(state, id).map(a => String(a).toUpperCase());
+        if (areas.some(a => EURules.isOffLimits(state, a))) return { ok: false, reason: 'область вне игры по сценарию' };
         const cubes = (mat.influence || []);
         const mine = areas.reduce((n, a) => n + cubes.filter(i => String(i.area).toUpperCase() === a)
             .reduce((x, i) => x + (i.value || 0), 0), 0);
@@ -5253,6 +5412,7 @@ EURules.add('botCovert', {
         const area = String(cmd.area || '');
         const target = String(cmd.target || '');
         if (!area || !target) return { ok: false, reason: 'нужна цель и её область' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         if (!EUBotDiplo.enemies(state, mat).includes(target)) {
             return { ok: false, reason: 'тайное действие только против противника по войне' };
         }
@@ -5393,8 +5553,21 @@ function eventById(id) {
  * cards are the ones whose printed ID starts with the Age's digit.
  * @returns {string[]} card ids, in deck order for this table's shuffle
  */
-EURules.eventDeck = function eventDeck(state, age) {
+EURules.eventDeck = function eventDeck(state, age, half) {
     const seated = new Set(state.seats.filter(s => s.realm).map(s => s.realm));
+    // A named Scenario that prints its own Event decks (S2-01) deals each half of
+    // the Age from its printed list, shuffled on its own (§16.1 and the book).
+    const sc = scenarioOf(state);
+    const printed = sc && sc.eventDecks ? sc.eventDecks.find(d => d.age === age) : null;
+    if (printed && half) {
+        const ids = (half === 2 ? printed.second : printed.first) || [];
+        return EUState.shuffle(state, ids.filter(id => {
+            const card = eventById(id);
+            if (!card) return false;
+            // A Realm-Event of a Realm not at this table is never dealt (§16.1).
+            return !(card.kind === 'realm' && card.realm && !seated.has(card.realm));
+        }));
+    }
     // §20.2: without bots the decks are organized as for 4 players — the two
     // Realms keep their own Events, B-Events stand in for the third and fourth,
     // and no Realm-Event of an absent Realm is ever dealt. The `seated` set above
@@ -5425,9 +5598,12 @@ EURules.dealEvents = function dealEvents(state) {
     const size = (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
         + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
-    const pile = state.eventDeck && state.eventDeck.age === age
+    // Two Rounds per half of an Age where the Scenario prints its halves.
+    const sc = scenarioOf(state);
+    const half = sc && sc.eventDecks ? (state.turn.round <= 2 ? 1 : 2) : 0;
+    const pile = state.eventDeck && state.eventDeck.age === age && (state.eventDeck.half || 0) === half
         ? state.eventDeck
-        : { age, draw: EURules.eventDeck(state, age), discard: [] };
+        : { age, half, draw: EURules.eventDeck(state, age, half), discard: [] };
     state.eventDeck = pile;
     const row = [];
     for (let i = 0; i < size && pile.draw.length; i++) {

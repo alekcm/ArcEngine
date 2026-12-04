@@ -9,12 +9,17 @@ import { page } from './eu-page.mjs';
 function party(base) {
     const R = base.env.get('EURules');
     const state = base.State.create({ seed: 99, scenario: 'S1-01' });
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 4; i++) {
         state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
     }
-    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england'], [3, 'austria']]) {
         R.apply(state, { t: 'pickRealm', realm }, { seat });
         R.apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    // S1-01 prints \"pick two Missions\": each seat takes its first two first.
+    for (const seat of state.seats) {
+        const choice = R.missionChoiceOf(state, seat.seat);
+        R.apply(state, { t: 'pickMissions', ids: choice.options.slice(0, choice.picks).map(o => o.id) }, { seat: seat.seat });
     }
     R.apply(state, { t: 'start' }, { seat: 0 });
     return state;
@@ -30,7 +35,7 @@ test('сохранение — это состояние стола целико
     assert.equal(book.savedAt, 1700000000000);
     assert.equal(book.hash, P.State.hash(state));
     assert.equal(book.state.turn.age, 1);
-    assert.equal(book.state.seats.length, 3);
+    assert.equal(book.state.seats.length, 4);
     assert.equal(book.state.mats[0].id, 'castile');
 });
 
@@ -43,7 +48,7 @@ test('сохранение читается обратно без потерь',
     // The same table, field for field: the hash is the whole state's fingerprint.
     assert.equal(P.State.hash(read.state), P.State.hash(state));
     assert.equal(read.state.phase, 'play');
-    assert.equal(read.state.seats.map(s => s.realm).join(','), 'castile,france,england');
+    assert.equal(read.state.seats.map(s => s.realm).join(','), 'castile,france,england,austria');
 });
 
 test('чужой или испорченный файл отклоняется с причиной', () => {

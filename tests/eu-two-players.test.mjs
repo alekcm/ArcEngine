@@ -13,6 +13,16 @@ function page() {
 
 const log = res => (res && res.result && res.result.log && res.result.log.data) || null;
 
+/** A Scenario that prints \"pick two Missions\" (S1-01 …): each seat takes its first two. */
+function chooseMissions(P, state) {
+    for (const s of state.seats) {
+        const choice = s.realm ? P.R.missionChoiceOf(state, s.seat) : null;
+        if (!choice) continue;
+        const res = P.R.apply(state, { t: 'pickMissions', ids: choice.options.slice(0, choice.picks).map(o => o.id) }, { seat: s.seat });
+        if (!res.ok) throw new Error('pickMissions: ' + res.reason);
+    }
+}
+
 function party(P, opts = { twoPlayers: true }) {
     const state = P.State.create(Object.assign({ seed: 7, scenario: 'S1-01' }, opts));
     for (let i = 0; i < 2; i++) {
@@ -22,6 +32,7 @@ function party(P, opts = { twoPlayers: true }) {
         assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
+    chooseMissions(P, state);
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
     return state;
 }
@@ -33,7 +44,7 @@ test('§20.2: партия вдвоём называется в состояни
     assert.equal(P.R.twoPlayerVariant(state), true);
     assert.equal(state.opts.twoPlayers, true);
     // The ordinary table is not the variant, even with two Realms.
-    const plain = party(P, {});
+    const plain = party(P, { twoPlayers: false, scenario: '' });
     assert.equal(plain.twoPlayers, false);
     assert.equal(P.R.twoPlayerVariant(plain), false);
 });
