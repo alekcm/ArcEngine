@@ -4051,29 +4051,45 @@ function applyCasualties(state, mat, where, count) {
     return { removed: count - left, exhausted };
 }
 
-/** One face of a battle die: which units it hits. */
-function rollDie(state) {
-    const W = EURulesData.WAR;
+/** The kinds of Battle Die, and the name each printed face of a die hits by. */
+const DIE_FACE_NAMES = {
+    infantry: 'infantry',
+    infantryDouble: 'infantry-double',
+    cavalry: 'cavalry',
+    artillery: 'artillery',
+    blank: 'blank',
+};
+
+/** The six faces of a Battle Die of one kind (Infantry if the kind is unknown). */
+function dieFaces(kind) {
+    const table = EURulesData.WAR.DIE[kind] || EURulesData.WAR.DIE.infantry;
     const faces = [];
-    for (let i = 0; i < W.DIE_INFANTRY; i++) faces.push('infantry');
-    for (let i = 0; i < W.DIE_INFANTRY_DOUBLE; i++) faces.push('infantry-double');
-    for (let i = 0; i < W.DIE_CAVALRY; i++) faces.push('cavalry');
-    for (let i = 0; i < W.DIE_ARTILLERY; i++) faces.push('artillery');
-    for (let i = 0; i < W.DIE_BLANK; i++) faces.push('blank');
+    for (const key of Object.keys(DIE_FACE_NAMES)) {
+        for (let i = 0; i < (table[key] || 0); i++) faces.push(DIE_FACE_NAMES[key]);
+    }
+    return faces;
+}
+
+/** One face of a Battle Die of a kind: which units it hits. */
+function rollDie(state, kind) {
+    const faces = dieFaces(kind);
     return faces[EUState.pick(state, faces.length)];
 }
 
 /**
- * Roll the dice of one side: the base infantry dice plus any extra dice of a
- * Battle Action or a General. A hit only counts when there is a Unit of that
- * kind on the side — Infantry symbols do nothing to an army of Cavalry alone.
+ * Roll the dice of one side: the base Infantry dice plus the extra Battle Dice
+ * of a Battle Action or a General, each of the kind it names (`extraKinds`).
+ * A hit only counts when there is a Unit of that kind on the side — Infantry
+ * symbols do nothing to an army of Cavalry alone.
  */
-function rollSide(state, units, extra) {
+function rollSide(state, units, extraKinds) {
     const W = EURulesData.WAR;
     const land = units.filter(u => EURulesData.ARMY.LAND.includes(u.type));
     const has = type => land.some(u => u.type === type && u.count > 0);
-    const rolls = [];
-    for (let i = 0; i < W.BASE_DICE + (extra || 0); i++) rolls.push(rollDie(state));
+    const kinds = [];
+    for (let i = 0; i < W.BASE_DICE; i++) kinds.push('infantry');
+    for (const k of extraKinds || []) kinds.push(k);
+    const rolls = kinds.map(k => rollDie(state, k));
     const hits = { infantry: 0, cavalry: 0, artillery: 0 };
     for (const r of rolls) {
         if (r === 'infantry' || r === 'infantry-double') hits.infantry++;
@@ -4108,6 +4124,35 @@ function leaderDice(mat, sea) {
     if (sea && /infantry|cavalry|artillery/.test(kind)) return 0;
     if (!sea && /naval/.test(kind)) return 0;
     return Number(m[1]);
+}
+
+/**
+ * The kind of the Battle Dice a General's banner prints ("2 cavalry" is a
+ * cavalry die). Plain "Battle Dice" are rolled as Infantry dice, the base die.
+ * @returns {'infantry'|'cavalry'|'artillery'}
+ */
+function leaderDieKind(mat) {
+    const g = mat && mat.general;
+    const m = g && g.dice ? /^(\d+)\s+(.*)$/.exec(String(g.dice)) : null;
+    const kind = m ? m[2].toLowerCase() : '';
+    if (/cavalry/.test(kind)) return 'cavalry';
+    if (/artillery/.test(kind)) return 'artillery';
+    return 'infantry';
+}
+
+/**
+ * The kinds of the extra Battle Dice one side rolls: the dice of its Battle
+ * Action (of the kind the card names, Infantry when it names none), then the
+ * dice its General's banner adds in this Battle (§09a).
+ */
+function extraDieKinds(actionDice, actionKind, mat, sea) {
+    const kinds = [];
+    const action = Math.max(0, actionDice | 0);
+    for (let i = 0; i < action; i++) kinds.push(actionKind || 'infantry');
+    const leader = leaderDice(mat, sea);
+    const kind = leaderDieKind(mat);
+    for (let i = 0; i < leader; i++) kinds.push(kind);
+    return kinds;
 }
 
 /** Heavy Ships add an automatic hit every time their side rolls (§9a). */
@@ -4255,11 +4300,12 @@ function startBattle(state, where, attackerSeat, from) {
 /**
  * Fight — one Round of Battle (§9.6 steps 2-4): both sides roll at once, then
  * casualties come off. The attacker rolls; the dice of both sides are public.
- *   {where, dice} — `dice` adds Battle Dice of a Battle Action or a General.
+ *   {where, dice, dieKind} — `dice` adds Battle Dice of a Battle Action or a
+ *   General; `dieKind` is the kind of those dice (infantry, cavalry, artillery).
  */
 EURules.add('fight', {
     hint: 'бросить кубики боя: попадания за обе стороны',
-    fields: { where: 'string?', dice: 'int?' },
+    fields: { where: 'string?', dice: 'int?', dieKind: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -4279,11 +4325,13 @@ EURules.add('fight', {
         const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
         // §09a: a General with Battle Dice on its banner adds them, one Leader per
         // side. A Battle Action's own dice come on top, capped by the printed limit.
-        const atkExtra = Math.max(0, cmd.dice | 0) + leaderDice(state.mats[battle.attacker], sea);
+        if (cmd.dieKind && !Object.prototype.hasOwnProperty.call(EURulesData.WAR.DIE, cmd.dieKind)) {
+            return { ok: false, reason: 'такого вида кубов нет' };
+        }
+        const atkExtra = extraDieKinds(cmd.dice, cmd.dieKind, state.mats[battle.attacker], sea);
         // An NPR's Leader comes from the Military deck (§13.4), not from a mat.
-        const defExtra = nprSide
-            ? (battle.nprLeader ? leaderDice({ general: battle.nprLeader }, sea) : 0)
-            : leaderDice(state.mats[battle.defender], sea);
+        const defMat = nprSide ? (battle.nprLeader ? { general: battle.nprLeader } : null) : state.mats[battle.defender];
+        const defExtra = extraDieKinds(0, null, defMat, sea);
         const atk = rollSide(state, atkArmy.units, atkExtra);
         const def = rollSide(state, defArmy.units, defExtra);
         const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);

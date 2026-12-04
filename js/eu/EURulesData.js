@@ -58,7 +58,7 @@ const EURulesData = {
         // malformed page stops instead of looping, not a rule of the game.
         CHART_STEPS: 64,
         // "roll a standard die" ("Bot Realms", p. 6) — the die the charts are read
-        // with. The Battle Die is a different die (ARMY.DIE_FACES) with faces of
+        // with. The Battle Dice are a different die (WAR.DIE) with faces of
         // its own; this one has numbers 1–6.
         CHART_DIE: 6,
         // "Bot has 4+ [Influence] in NPR target's Areas" — an Invalid Military
@@ -330,10 +330,12 @@ const EURulesData = {
     /**
      * Movement and Battle — rules/09b-movement-battle-sequence.md §9.5,
      * rules/09c-battles-sieges.md §9.6-9.7, rules/09a-war-capacities-units.md.
-     * The corpus never numbers the faces of the Battle Dice, so the die shape is
-     * an engine decision (not a rule): 6 faces, 2 of them infantry hits, 1 cavalry
-     * hit, 1 artillery hit, 1 blank — the remaining face is the outlined icon that
-     * only Infantry counts. Every rule number below IS printed.
+     * The Battle Dice are three six-face dice, read from the printed die sheets
+     * (EU4/Токены, жетоны и модели/*Battle-Die.png): the Infantry die (white), the
+     * Cavalry die (orange) and the Artillery die (cyan). A face hits a Unit of its
+     * kind; the outlined Infantry icon counts as a second Infantry hit only with
+     * the Tercios/Janissaries or Line Infantry Military Ideas (§9.7 step 3).
+     * Every rule number below IS printed.
      */
     WAR: {
         // Land Activation: one Army moves up to this many Areas, and stops on the
@@ -344,13 +346,15 @@ const EURulesData = {
         MOUNTAIN_UNITS: 3,
         // "Each side rolls 3 Infantry Dice (white)" (§9.7 step 3).
         BASE_DICE: 3,
-        // Dice faces: how many faces of each kind a Battle Die carries.
-        DIE_FACES: 6,
-        DIE_INFANTRY: 2,               // [single Infantry]: one filled icon — a hit
-        DIE_INFANTRY_DOUBLE: 1,        // [double Infantry]: hit + an outlined icon
-        DIE_CAVALRY: 1,
-        DIE_ARTILLERY: 1,
-        DIE_BLANK: 1,
+        // The six faces of each Battle Die, by kind (read from the die sheets).
+        // infantry: one filled Infantry icon (a hit); infantryDouble: a filled
+        // Infantry icon with an outlined one; cavalry: a horse; artillery: a cannon.
+        // Every row sums to 6, the faces of one die.
+        DIE: {
+            infantry:  { infantry: 2, infantryDouble: 1, cavalry: 1, artillery: 1, blank: 1 },
+            cavalry:   { infantry: 2, infantryDouble: 1, cavalry: 3, artillery: 0, blank: 0 },
+            artillery: { infantry: 2, infantryDouble: 1, cavalry: 0, artillery: 3, blank: 0 },
+        },
         // A Retreating side loses 1 more Unit as a Casualty (§9.6, §9.7 step 6).
         RETREAT_LOSS: 1,
         // "any once per Turn gain 1 Military Power for a Battle won" (§9.6 step 7).
@@ -555,12 +559,12 @@ const EURulesData = {
         // §4.3 H2/H3: the Stability that adds and the Stability that removes.
         H_BAD_STABILITY: -2,
         H_GOOD_STABILITY: 2,
-        // §14.2: a Rebel Die is one die per Town/Vassal with Unrest, and the
-        // printed table has six results. The corpus prints the RESULT table but
-        // never says which face is which result, so the die shape is an engine
-        // decision, declared here once (as the Battle Die is): 6 faces, one per
-        // printed result, and the "Rebellion" face is the only one that is not
-        // paid in Ducats or Power.
+        // §14.2: a Rebel Die is one die per Town/Vassal with Unrest. The printed
+        // table has six results, and the Rebellion die sheet (EU4/Токены, жетоны и
+        // модели/Rebellion-Die.png) draws six faces: a flag (Rebellion), a "2"
+        // (Lose 2 D), a cube (Lose 1 d), a manpower icon (Exhaust 1 m), a crossed
+        // fork (Remove 1 u) and a blank (No effect). The "Rebellion" face is the
+        // only one that is not paid in Ducats or Power.
         DIE_FACES: [
             'rebellion',             // Rebels Siege (or a Unit is lost) — §14.2
             'power',                 // Lose 1 Monarch Power
