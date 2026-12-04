@@ -1541,10 +1541,11 @@
   }
  ],
  "open": [
-  "Zone-to-zone links (matching letters A–I on the Distant Continents boards, and Main Map zone borders) are NOT recorded yet. Only port → zone is recorded.",
-  "Ports marked open: Hangzhou (no labeled zone beside it), Eastern Australia (no zone label in the crop), Okhotsk and Furdan (label cut off in the crop, recheck).",
-  "Ports marked uncertain (Irish Sea and Bristol Channel are unlabeled; Persian Gulf and Red Sea are not zones on the board; Straits of Gibraltar, Marmara, Azov, Caspian are not labeled).",
-  "The Lübeck, Genoa, Bordeaux, Sevilla, Adriatic Sea, Black Sea, Indian Ocean, Caribbean Sea, and other trade-node circles are NOT sea zones by themselves; links were read from the printed zone labels only.",
+  "Zone-to-zone links on the Main Map itself (which zone borders which, e.g. Baltic Sea – Skagerrak – North Sea) are NOT recorded. Only letter links and port → zone are.",
+  "Letter F on the Far East board is not matched to a Main Map letter; America C is not matched with certainty.",
+  "Ports marked open: Hangzhou (no labeled zone beside it), Eastern Australia (no zone label in the crop), Okhotsk and Furdan (zone label cut off in the crop, recheck).",
+  "Ports marked uncertain: Irish Sea and Bristol Channel are unlabeled; Persian Gulf and Red Sea are not zones on the board; Straits of Gibraltar, Marmara, Azov, Caspian are not labeled.",
+  "Trade-node circles (Lübeck, Genoa, Bordeaux, Sevilla, Adriatic Sea, Black Sea, Indian Ocean, Caribbean Sea, and others) are not sea zones by themselves; links were read from the printed zone labels only.",
   "Nothing in the engine uses this file yet: Naval movement and Colonize over the sea are not wired. Data only."
  ],
  "counts": {
@@ -1552,5 +1553,97 @@
   "sure": 112,
   "uncertain": 72,
   "open": 4
- }
+ },
+ "letter_links": [
+  {
+   "letter": "A",
+   "from_board": "main map (left edge)",
+   "from_zone": "NORTHEASTERN ATLANTIC",
+   "to_board": "America",
+   "to_zone": "NORTHWESTERN ATLANTIC",
+   "confidence": "uncertain",
+   "note": "A is printed on the left edge of the Main Map beside the Northeastern Atlantic label and on America beside the Northwestern Atlantic label"
+  },
+  {
+   "letter": "B",
+   "from_board": "main map (left edge)",
+   "from_zone": "EASTERN ATLANTIC",
+   "to_board": "America",
+   "to_zone": "NORTHWESTERN ATLANTIC",
+   "confidence": "uncertain",
+   "note": "B on the left edge of the Main Map beside Eastern Atlantic; B is printed twice on America (top right and beside the North America node)"
+  },
+  {
+   "letter": "C",
+   "from_board": "main map (left edge)",
+   "from_zone": "CENTRAL ATLANTIC",
+   "to_board": "Africa",
+   "to_zone": "SOUTHEASTERN ATLANTIC",
+   "confidence": "uncertain",
+   "note": "C on the left edge of the Main Map beside Central Atlantic; C on Africa at the left edge beside Southeastern Atlantic"
+  },
+  {
+   "letter": "C",
+   "from_board": "America",
+   "from_zone": "CARIBBEAN SEA",
+   "to_board": "Africa",
+   "to_zone": "SOUTHEASTERN ATLANTIC",
+   "confidence": "open",
+   "note": "America C is printed at the right of the Caribbean Sea; not matched to a zone on Africa with certainty"
+  },
+  {
+   "letter": "D",
+   "from_board": "Africa",
+   "from_zone": "INDIAN OCEAN",
+   "to_board": "India & Arabia",
+   "to_zone": "INDIAN OCEAN",
+   "confidence": "sure",
+   "note": "D printed on both boards at the Indian Ocean"
+  },
+  {
+   "letter": "E",
+   "from_board": "India & Arabia",
+   "from_zone": "INDIAN OCEAN",
+   "to_board": "Far East",
+   "to_zone": "EAST INDIES",
+   "confidence": "uncertain",
+   "note": "E on India & Arabia right of the Indian Ocean node; E on Far East at the left beside East Indies"
+  },
+  {
+   "letter": "F",
+   "from_board": "Far East",
+   "from_zone": "SEA OF JAPAN",
+   "to_board": "Main Map",
+   "to_zone": "open",
+   "confidence": "open",
+   "note": "F printed at the top right of the Far East board; the matching letter on the Main Map is not located"
+  },
+  {
+   "letter": "G",
+   "from_board": "America",
+   "from_zone": "EASTERN PACIFIC",
+   "to_board": "Far East",
+   "to_zone": "SEA OF JAPAN",
+   "confidence": "sure",
+   "note": "G on America beside Eastern Pacific; G on Far East beside Sea of Japan. The rules text names G, H and I as the America–Far East crossings"
+  },
+  {
+   "letter": "H",
+   "from_board": "America",
+   "from_zone": "SOUTHEASTERN PACIFIC",
+   "to_board": "Far East",
+   "to_zone": "EAST INDIES",
+   "confidence": "sure",
+   "note": "H on America beside Southeastern Pacific; H on Far East beside East Indies. The rules name H as an America–Far East crossing"
+  },
+  {
+   "letter": "I",
+   "from_board": "America",
+   "from_zone": "SOUTHEASTERN PACIFIC",
+   "to_board": "Far East",
+   "to_zone": "EASTERN AUSTRALIA",
+   "confidence": "sure",
+   "note": "I on America beside Southeastern Pacific; I on Far East beside Eastern Australia. The rules name I as an America–Far East crossing"
+  }
+ ]
 }
