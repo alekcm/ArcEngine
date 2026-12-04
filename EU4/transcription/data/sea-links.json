@@ -1810,5 +1810,17 @@
       "confidence": "sure",
       "note": "Линия от Genoa вниз к африканскому берегу. WESTERN MEDITERRANEAN слева, CENTRAL MEDITERRANEAN справа."
     }
+  ],
+  "trade_nodes_adjacency": [
+    {
+      "node": "Genoa",
+      "zones": [
+        "WESTERN MEDITERRANEAN",
+        "CENTRAL MEDITERRANEAN",
+        "CORSICA & SARDINIA"
+      ],
+      "confidence": "uncertain",
+      "note": "Торговый узел, не морская зона. Граничит с тремя зонами по двум линиям: вниз к африканскому берегу (WESTERN | CENTRAL) и к Корсике (CORSICA & SARDINIA). Названия по подписям, подтверждение пользователя ожидается."
+    }
   ]
 }
