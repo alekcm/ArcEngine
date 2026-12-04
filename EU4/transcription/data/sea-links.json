@@ -1641,6 +1641,15 @@
       "line": "от узла Genoa влево к левому краю",
       "confidence": "sure",
       "note": "Граница Gulf of Lion (сверху) и Western Med (снизу). Baleares на линии."
+    },
+    {
+      "zones": [
+        "GULF OF LION",
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "line": "от узла Genoa вправо к Корсике",
+      "confidence": "uncertain",
+      "note": "Линия от Genoa к Корсике делит воду: GULF OF LION с севера, CENTRAL MEDITERRANEAN с юга. Конец линии на Area Corsica, не влияет на границу. Южная зона по соседству, подтверждение нужно."
     }
   ],
   "trade_nodes_adjacency": [

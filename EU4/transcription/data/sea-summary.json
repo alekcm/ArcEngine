@@ -138,6 +138,7 @@
       "neighbors": [
         "ADRIATIC SEA",
         "EASTERN MEDITERRANEAN",
+        "GULF OF LION",
         "WESTERN MEDITERRANEAN"
       ],
       "trade_nodes": [
@@ -305,6 +306,7 @@
     },
     "GULF OF LION": {
       "neighbors": [
+        "CENTRAL MEDITERRANEAN",
         "WESTERN MEDITERRANEAN"
       ],
       "trade_nodes": [
