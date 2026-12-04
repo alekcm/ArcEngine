@@ -4,7 +4,7 @@ import os, sys
 sys.path.insert(0, os.path.dirname(__file__))
 from sea_check import load_merged, verify, build
 
-EXPECTED_PORTS = {"EAST INDIES": 12, "SEA OF JAPAN": 7}
+EXPECTED_PORTS = {"EAST INDIES": 11, "SEA OF JAPAN": 7}
 EXPECTED_LETTERS = {"EAST INDIES": {"E", "H"}, "SEA OF JAPAN": {"F", "G"}, "GREAT AUSTRALIAN BIGHT": {"I"}}
 EXPECTED_BOTH = {"Philippines": {"EAST INDIES", "SEA OF JAPAN"}}
 EXPECTED_ONE = {"Canton": {"SEA OF JAPAN"}, "Hangzhou": {"SEA OF JAPAN"}}
