@@ -153,8 +153,9 @@
       "zones": [
         "BLACK SEA"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c3"
+      "confidence": "sure",
+      "crop": "r2c3",
+      "note": "По указанию пользователя: относится к BLACK SEA."
     },
     {
       "port": "Bahia",
@@ -394,10 +395,12 @@
     {
       "port": "Constantinopel",
       "zones": [
-        "BLACK SEA"
+        "BLACK SEA",
+        "AEGEAN SEA"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c2"
+      "confidence": "sure",
+      "crop": "r2c2",
+      "note": "По указанию пользователя: относится к двум морям, BLACK SEA и AEGEAN SEA."
     },
     {
       "port": "Coromandel",
@@ -417,10 +420,12 @@
     {
       "port": "Creta",
       "zones": [
+        "AEGEAN SEA",
         "EASTERN MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c2"
+      "crop": "r3c2",
+      "note": "По указанию пользователя: на границе AEGEAN и EASTERN MEDITERRANEAN."
     },
     {
       "port": "Crimea",
@@ -965,10 +970,12 @@
     {
       "port": "Morea",
       "zones": [
+        "AEGEAN SEA",
         "EASTERN MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
-      "crop": "r3c2"
+      "confidence": "sure",
+      "crop": "r3c2",
+      "note": "По указанию пользователя: на границе AEGEAN и EASTERN MEDITERRANEAN."
     },
     {
       "port": "Murcia",
@@ -1174,10 +1181,12 @@
     {
       "port": "Rhodes",
       "zones": [
+        "AEGEAN SEA",
         "EASTERN MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c2"
+      "crop": "r3c2",
+      "note": "По указанию пользователя: на границе AEGEAN и EASTERN MEDITERRANEAN."
     },
     {
       "port": "Rijeka",
@@ -1497,14 +1506,6 @@
       "note": "Линия от узла Adriatic Sea к якорю Yanya: ADRIATIC SEA сверху, EASTERN MEDITERRANEAN снизу. Порт на линии."
     },
     {
-      "port": "Yedi Shkul",
-      "zones": [
-        "BLACK SEA"
-      ],
-      "confidence": "uncertain",
-      "crop": "r2c3"
-    },
-    {
       "port": "Yemen",
       "zones": [
         "INDIAN OCEAN"
@@ -1553,6 +1554,16 @@
       "confidence": "sure",
       "crop": "baltic_zoom",
       "note": "Якорь Lund на линии Lund–Lübeck: SKAGERRAK слева, BALTIC SEA справа. Порт добавлен, в исходном списке отсутствовал."
+    },
+    {
+      "port": "Menteşe",
+      "zones": [
+        "AEGEAN SEA",
+        "EASTERN MEDITERRANEAN"
+      ],
+      "confidence": "sure",
+      "crop": "user",
+      "note": "По указанию пользователя: на границе AEGEAN и EASTERN MEDITERRANEAN."
     }
   ],
   "open": [
@@ -1565,8 +1576,8 @@
   ],
   "counts": {
     "ports": 188,
-    "sure": 114,
-    "uncertain": 68,
+    "sure": 118,
+    "uncertain": 64,
     "open": 6
   },
   "letter_links": [
@@ -1656,9 +1667,9 @@
       "from_board": "America",
       "from_zone": "SOUTHEASTERN PACIFIC",
       "to_board": "Far East",
-      "to_zone": "EASTERN AUSTRALIA",
-      "confidence": "sure",
-      "note": "I on America beside Southeastern Pacific; I on Far East beside Eastern Australia. The rules name I as an America–Far East crossing"
+      "to_zone": "GREAT AUSTRALIAN BIGHT",
+      "confidence": "uncertain",
+      "note": "Буква I у правого края Far East, у Eastern Australia. Соединение с GREAT AUSTRALIAN BIGHT — предположение, пользователь подтвердит."
     }
   ],
   "sea_adjacency": [
@@ -1673,13 +1684,18 @@
       "b": "EASTERN MEDITERRANEAN",
       "confidence": "uncertain",
       "note": "Адриатика открыта на юго-восток к берегу Греции (Yanya). Линия границы не прорисована."
+    },
+    {
+      "a": "AEGEAN SEA",
+      "b": "EASTERN MEDITERRANEAN",
+      "confidence": "sure",
+      "note": "По указанию пользователя."
     }
   ],
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
     "Corsica и Sardenya: порты области CORSICA & SARDINIA, морские зоны у берега не определены.",
-    "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports.",
-    "Вода между Сиамом, Филиппинами и узлом China & Japan — не имеет подписи на карте. Какая это зона, не определено."
+    "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports."
   ],
   "sea_boundaries": [
     {
@@ -1825,6 +1841,15 @@
       "line": "от левого нижнего угла к узлу East Indies",
       "confidence": "sure",
       "note": "Линия под узлом East Indies: EAST INDIES сверху, GREAT AUSTRALIAN BIGHT снизу."
+    },
+    {
+      "zones": [
+        "EAST INDIES",
+        "SEA OF JAPAN"
+      ],
+      "line": "по указанию пользователя",
+      "confidence": "sure",
+      "note": "Граница EAST INDIES и SEA OF JAPAN."
     }
   ],
   "trade_nodes_adjacency": [
@@ -1917,12 +1942,22 @@
       "note": "Узел на границе EAST INDIES | GREAT AUSTRALIAN BIGHT."
     },
     {
-      "node": "China & Japan",
+      "node": "Alexandria",
       "zones": [
-        "EAST INDIES"
+        "AEGEAN SEA",
+        "EASTERN MEDITERRANEAN"
       ],
       "confidence": "uncertain",
-      "note": "Узел на линии, которая отделяет EAST INDIES от безымянной воды на севере (между Сиамом, Филиппинами и Кореей). Север не определён."
+      "note": "По указанию пользователя: узел Alexandria связывает AEGEAN SEA. Вторая зона EASTERN MEDITERRANEAN — предположение, не подтверждено."
+    },
+    {
+      "node": "China & Japan",
+      "zones": [
+        "EAST INDIES",
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure",
+      "note": "По указанию пользователя: узел граничит с EAST INDIES и SEA OF JAPAN."
     }
   ],
   "counting_method": [
