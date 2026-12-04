@@ -1160,10 +1160,12 @@
     {
       "port": "Rennes",
       "zones": [
-        "ENGLISH CHANNEL"
+        "ENGLISH CHANNEL",
+        "EASTERN ATLANTIC"
       ],
-      "confidence": "uncertain",
-      "crop": "r1c0"
+      "confidence": "sure",
+      "crop": "r1c0",
+      "note": "Конец той же границы Wessex–Rennes: ENGLISH CHANNEL и EASTERN ATLANTIC. Разметка пользователя."
     },
     {
       "port": "Reval",
@@ -1472,10 +1474,12 @@
     {
       "port": "Wessex",
       "zones": [
-        "ENGLISH CHANNEL"
+        "ENGLISH CHANNEL",
+        "EASTERN ATLANTIC"
       ],
       "confidence": "sure",
-      "crop": "r1c0"
+      "crop": "r1c0",
+      "note": "Граница ENGLISH CHANNEL (восток) и EASTERN ATLANTIC (запад) идёт от якоря Wessex до якоря Rennes. Порт на конце линии, смежен с обеими. Разметка пользователя."
     },
     {
       "port": "Western Australia",
@@ -1664,5 +1668,8 @@
       "note": "Адриатика открыта на юго-восток к берегу Греции (Yanya). Линия границы не прорисована."
     }
   ],
-  "sea_boundary_rule": "Тонкая тёмная линия от торгового узла морской зоны до якоря порта разделяет две морские зоны. Порт в конце линии смежен с обеими. Подтверждено пользователем на примере North Sea / Norwegian Sea / Bergenhus."
+  "sea_boundary_rule": "Тонкая тёмная линия между двумя морскими зонами. Она идёт от узла морской зоны до якоря порта, или от якоря порта до якоря порта (например Wessex–Rennes). Порт в конце линии смежен с обеими зонами по обе стороны. Подтверждено пользователем: North Sea / Norwegian Sea / Bergenhus; ENGLISH CHANNEL / EASTERN ATLANTIC / Wessex–Rennes.",
+  "sea_open_questions": [
+    "Линия от узла Bordeaux поднимается к границе Wessex–Rennes. Нужно уточнить, граница это или торговый маршрут."
+  ]
 }
