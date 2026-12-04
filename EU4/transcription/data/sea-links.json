@@ -249,7 +249,8 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c1"
+      "crop": "r3c1",
+      "note": "Северное побережье Туниса, омывается CENTRAL MEDITERRANEAN, линий границы нет."
     },
     {
       "port": "Borgarsysla",
@@ -838,7 +839,8 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c2"
+      "crop": "r3c2",
+      "note": "Восточное побережье Сицилии, CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Mexico",
@@ -911,8 +913,9 @@
       "zones": [
         "CENTRAL MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c2"
+      "confidence": "sure",
+      "crop": "r2c2",
+      "note": "Побережье Неаполя, CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Natal",
@@ -999,7 +1002,8 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c1"
+      "crop": "r3c1",
+      "note": "Северное побережье Сицилии, CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Pernambuco",
@@ -1125,14 +1129,17 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c2"
+      "crop": "r3c2",
+      "note": "Побережье Салерно, CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Sardenya",
-      "zones": [],
-      "confidence": "open",
+      "zones": [
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "confidence": "uncertain",
       "crop": "r3c1",
-      "note": "CORSICA & SARDINIA — область (Area), не морская зона. Какие морские зоны у её берега, не определено."
+      "note": "Островной порт Sardinia, восточный берег. Линий границы не видно, отнесён к CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Selanik",
@@ -1279,7 +1286,8 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c1"
+      "crop": "r3c1",
+      "note": "Порт в заливе Туниса, открыт к CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Ulaidh",
@@ -1430,9 +1438,9 @@
   ],
   "counts": {
     "ports": 168,
-    "sure": 114,
+    "sure": 115,
     "uncertain": 51,
-    "open": 3
+    "open": 2
   },
   "letter_links": [
     {
