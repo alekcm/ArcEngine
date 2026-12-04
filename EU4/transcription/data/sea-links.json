@@ -11,7 +11,6 @@
     "CARIBBEAN SEA",
     "CENTRAL ATLANTIC",
     "CENTRAL MEDITERRANEAN",
-    "CORSICA & SARDINIA",
     "EAST AFRICAN COAST",
     "EAST INDIES",
     "EASTERN ATLANTIC",
@@ -418,11 +417,10 @@
     },
     {
       "port": "Corsica",
-      "zones": [
-        "CORSICA & SARDINIA"
-      ],
-      "confidence": "uncertain",
-      "crop": "r2c1"
+      "zones": [],
+      "confidence": "open",
+      "crop": "r2c1",
+      "note": "CORSICA & SARDINIA — область (Area), не морская зона. Какие морские зоны у её берега, не определено."
     },
     {
       "port": "Creta",
@@ -1231,11 +1229,10 @@
     },
     {
       "port": "Sardenya",
-      "zones": [
-        "CORSICA & SARDINIA"
-      ],
-      "confidence": "uncertain",
-      "crop": "r3c1"
+      "zones": [],
+      "confidence": "open",
+      "crop": "r3c1",
+      "note": "CORSICA & SARDINIA — область (Area), не морская зона. Какие морские зоны у её берега, не определено."
     },
     {
       "port": "Selanik",
@@ -1577,8 +1574,8 @@
   "counts": {
     "ports": 189,
     "sure": 115,
-    "uncertain": 70,
-    "open": 4
+    "uncertain": 68,
+    "open": 6
   },
   "letter_links": [
     {
@@ -1688,9 +1685,9 @@
   ],
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
-    "Линия от Genoa к Корсике: соединяет узел с островом, какие зоны разделяет — не определено.",
-    "Bordeaux и Galicia: см. sea_boundaries.",
-    "Adriatic–Central Med и Adriatic–Eastern Med в sea_adjacency остаются, но теперь подтверждены линиями; запись uncertain в sea_adjacency надо заменить."
+    "Genoa: третья морская зона не определена. Кандидат GULF OF LION.",
+    "Corsica и Sardenya: порты области CORSICA & SARDINIA, морские зоны у берега не определены.",
+    "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports."
   ],
   "sea_boundaries": [
     {
@@ -1816,11 +1813,11 @@
       "node": "Genoa",
       "zones": [
         "WESTERN MEDITERRANEAN",
-        "CENTRAL MEDITERRANEAN",
-        "CORSICA & SARDINIA"
+        "CENTRAL MEDITERRANEAN"
       ],
       "confidence": "uncertain",
-      "note": "Торговый узел, не морская зона. Граничит с тремя зонами по двум линиям: вниз к африканскому берегу (WESTERN | CENTRAL) и к Корсике (CORSICA & SARDINIA). Названия по подписям, подтверждение пользователя ожидается."
+      "note": "Торговый узел. Граничит по линии вниз к африканскому берегу: WESTERN MEDITERRANEAN | CENTRAL MEDITERRANEAN. Линия к Корсике ведёт к Area, не к морю. Третья зона не определена.",
+      "third_zone": "не определена (кандидат GULF OF LION, нужно подтверждение)"
     }
   ]
 }
