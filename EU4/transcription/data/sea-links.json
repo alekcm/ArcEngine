@@ -1503,9 +1503,9 @@
         "ADRIATIC SEA",
         "EASTERN MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
+      "confidence": "sure",
       "crop": "r3c2",
-      "note": "Порт на стыке Адриатики и Восточного Средиземноморья (берег Греции ниже Адриатики). Граница на карте не прорисована, решение по видимому стыку зон."
+      "note": "Линия от узла Adriatic Sea к якорю Yanya: ADRIATIC SEA сверху, EASTERN MEDITERRANEAN снизу. Порт на линии."
     },
     {
       "port": "Yedi Shkul",
@@ -1576,8 +1576,8 @@
   ],
   "counts": {
     "ports": 189,
-    "sure": 114,
-    "uncertain": 71,
+    "sure": 115,
+    "uncertain": 70,
     "open": 4
   },
   "letter_links": [
@@ -1688,7 +1688,9 @@
   ],
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
-    "Линия от узла Bordeaux к границе Wessex–Rennes — тоже граница. Нужно определить две зоны по обе стороны."
+    "Линия от Genoa к Корсике: соединяет узел с островом, какие зоны разделяет — не определено.",
+    "Bordeaux и Galicia: см. sea_boundaries.",
+    "Adriatic–Central Med и Adriatic–Eastern Med в sea_adjacency остаются, но теперь подтверждены линиями; запись uncertain в sea_adjacency надо заменить."
   ],
   "sea_boundaries": [
     {
@@ -1771,6 +1773,42 @@
       "line": "от Lund к узлу Lübeck",
       "confidence": "sure",
       "note": "Линия от Lund вниз к узлу Lübeck. Lund на линии."
+    },
+    {
+      "zones": [
+        "ADRIATIC SEA",
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "line": "от узла Adriatic Sea к берегу каблука Италии",
+      "confidence": "sure",
+      "note": "Линия влево-вверх от Adriatic Sea к Puglia. ADRIATIC справа, CENTRAL MEDITERRANEAN слева."
+    },
+    {
+      "zones": [
+        "ADRIATIC SEA",
+        "EASTERN MEDITERRANEAN"
+      ],
+      "line": "от узла Adriatic Sea к Yanya",
+      "confidence": "sure",
+      "note": "Линия вправо от Adriatic Sea к Yanya. Yanya на линии."
+    },
+    {
+      "zones": [
+        "CENTRAL MEDITERRANEAN",
+        "EASTERN MEDITERRANEAN"
+      ],
+      "line": "от узла Adriatic Sea вниз",
+      "confidence": "sure",
+      "note": "Линия вниз от Adriatic Sea. CENTRAL MEDITERRANEAN слева, EASTERN MEDITERRANEAN справа."
+    },
+    {
+      "zones": [
+        "WESTERN MEDITERRANEAN",
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "line": "от узла Genoa вниз к африканскому берегу",
+      "confidence": "sure",
+      "note": "Линия от Genoa вниз к африканскому берегу. WESTERN MEDITERRANEAN слева, CENTRAL MEDITERRANEAN справа."
     }
   ]
 }
