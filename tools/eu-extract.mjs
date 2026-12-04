@@ -677,25 +677,15 @@ function parseSecondary(line) {
 }
 
 /**
- * §19.1 with the Scenario books: the Papal Curia's opening position. Every Scenario
- * prints one line, "›Castile controls [Cardinal] #1, ›Austria [Cardinal] #2, …", and
- * the Roma slot is printed separately ("›Papal States controls the Roma [Cardinal]"
- * in S1-02). Those lines are facts of the setup, so they are read, not invented: a
- * Realm the aid names is matched by the Realm names of the realms file.
- *
- * The three Scenario books do not all spell the Token the same way: Scenarios I and
- * III print "[Cardinal] #N" in full, Scenarios II abbreviates it to "C #N" (and once,
- * S2-05, writes "the Rome C." where every other book writes "the Roma [Cardinal]") —
- * both are the same printed Token, read either way. A Realm given two slots without
- * repeating its own name ("›Venice controls C #1 and C #2") is read by splitting the
- * line at each "›Name", not by assuming one slot per mention.
- * @returns {{scenarios: Array<any>}}
+ * A Realm name as a Scenario book prints it ("Spain I", "Papal St.", "Prussia")
+ * resolved to the id of `realms.json` — one matcher shared by every reader of a
+ * printed Realm name (the Papal Curia line, the Player Realms line), so "Papal
+ * States" and "Papal St." are never two different answers in two different places.
+ * @param {Array<any>} all realms.json's own `realms` array
+ * @returns {(raw: string) => string} the id of a name the page prints, or "" —
+ *   never a guess by position
  */
-function parseCuria() {
-    const dir = 'scenarios';
-    const out = [];
-    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
-    const all = book.realms || [];
+function realmNamer(all) {
     // The aid abbreviates ("Papal St.", "Spain*"), the Scenario prints the name in
     // full ("Papal States", "Spain I"): both are the same Realm, read word by word.
     const known = new Map();
@@ -705,8 +695,7 @@ function parseCuria() {
         const head = full.replace(/\.$/, '');
         if (!known.has(head)) known.set(head, r.id);
     }
-    /** The id of a name the Scenario prints, or "" — never a guess by position. */
-    const named = raw => {
+    return raw => {
         // "Spain I" carries the Scenario's roman numeral; it is the same Realm.
         const want = String(raw || '').toUpperCase().replace(/\s+[IVX]+$/, '').trim();
         if (known.has(want)) return known.get(want);
@@ -727,6 +716,29 @@ function parseCuria() {
         const alias = REALM_ALIAS[slug(raw)];
         return alias && all.some(r => r.id === alias) ? alias : '';
     };
+}
+
+/**
+ * §19.1 with the Scenario books: the Papal Curia's opening position. Every Scenario
+ * prints one line, "›Castile controls [Cardinal] #1, ›Austria [Cardinal] #2, …", and
+ * the Roma slot is printed separately ("›Papal States controls the Roma [Cardinal]"
+ * in S1-02). Those lines are facts of the setup, so they are read, not invented: a
+ * Realm the aid names is matched by the Realm names of the realms file.
+ *
+ * The three Scenario books do not all spell the Token the same way: Scenarios I and
+ * III print "[Cardinal] #N" in full, Scenarios II abbreviates it to "C #N" (and once,
+ * S2-05, writes "the Rome C." where every other book writes "the Roma [Cardinal]") —
+ * both are the same printed Token, read either way. A Realm given two slots without
+ * repeating its own name ("›Venice controls C #1 and C #2") is read by splitting the
+ * line at each "›Name", not by assuming one slot per mention.
+ * @returns {{scenarios: Array<any>}}
+ */
+function parseCuria() {
+    const dir = 'scenarios';
+    const out = [];
+    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
+    const all = book.realms || [];
+    const named = realmNamer(all);
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
         const rel = dir + '/' + name;
@@ -770,6 +782,148 @@ function parseCuria() {
             // Slots a Scenario leaves empty are blocked off: §19.1 numbers the slots
             // 1-6 and plays only those up to Catholic PRs + 1.
             inPlay: cards.length + (roma ? 1 : 0),
+        });
+    }
+    return { scenarios: out };
+}
+
+/**
+ * Hand-maintained facts the "Key Information"/"Setup Instructions" prose of a
+ * Scenario does not print as a clean table row, so a generic parser would have to
+ * guess them (an Area named in the body of a paragraph, a single Mission swapped
+ * for another). Keyed by Scenario id; a Scenario not listed here gets `null` for
+ * the field, which the engine reads as "no override — play the generic setup".
+ *
+ * `offLimitsAreas` is sourced from the board's own section headers, not invented:
+ * S2-01 excludes "Russia and North Asia" — the Eastern Europe board's own "Россия
+ * (E2b)" section (boards/e2-ee-1444.md) names NOVGOROD, MOSCOW & RYAZAN, CENTRAL
+ * RUSSIA, VOLOGDA, PERM, KAZAN, SARATOV, ASTRAKHAN, and the Distant Continents'
+ * "Northern & Central Asia" inset (boards/e3-distant-continents.md §5) names URAL,
+ * WEST SIBERIA, EAST SIBERIA, OKHOTSK, VOLGA, TYUMEN, OIRAT, NOGAI, KAZAKHSTAN,
+ * CHAGATAI, MONGOLIA, MANCHU, FURDAN — 21 Areas, matching the scenario's own note
+ * that the Astrakhan and Novgorod NPRs stay in play even though their Areas do not.
+ */
+const SCENARIO_OVERRIDES = {
+    'S2-01': {
+        offLimitsAreas: [
+            'NOVGOROD', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
+            'URAL', 'WEST SIBERIA', 'EAST SIBERIA', 'OKHOTSK', 'VOLGA', 'TYUMEN', 'OIRAT', 'NOGAI',
+            'KAZAKHSTAN', 'CHAGATAI', 'MONGOLIA', 'MANCHU', 'FURDAN',
+        ],
+        missions: {
+            // "›Poland, instead of their native Mission 3A, has the generic Mission
+            // 2F" — 3A is POLAND-r01c07 ("Break the Rus", requiring Provinces
+            // adjacent to MOSCOW & RYAZAN, off-limits above), 2F is the pooled
+            // Secondary-Realms deck's SECONDARY-REALMS-r01c03 ("Baltic Ports").
+            substitutions: [
+                { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
+            ],
+        },
+    },
+};
+
+/**
+ * The "Key Information" and a handful of "Setup Instructions" facts of every
+ * Scenario book (rules/03-game-setup.md is the generic 1444 setup; a Scenario
+ * amends it), read once so the engine can set a table up for the Scenario a host
+ * names instead of always dealing the same four Realms.
+ *
+ * Only the facts a Scenario page prints as a clean, single-line fact are read
+ * here (Number of Players, Player Realms, the Area-board edition, which Trade
+ * Card marks are set aside): a Realm name this build cannot match to a *playable*
+ * 1444 setup card (no 1618 card is transcribed yet — DEBT-BOT-4 — and some
+ * Scenario books name a merged faction like "Protestant League" that is not a
+ * Realm of the 1444 roster at all) leaves `realms` null, so pickRealm keeps
+ * today's unrestricted behaviour there instead of enforcing a list this build
+ * cannot fill. Everything a page prints in prose instead of a table (an exact
+ * Milestone list, an Idea/Action Card removal list, a per-Realm starting Mission
+ * table) is deliberately left out: `SCENARIO_OVERRIDES` is where a verified
+ * reading of those paragraphs belongs, one Scenario at a time.
+ * @param {Array<any>} realms realms.json's own `realms` array (already enriched)
+ * @returns {{scenarios: Array<any>}}
+ */
+function parseScenarios(realms) {
+    const named = realmNamer(realms);
+    const playableIds = new Set(realms.filter(r => r.setup && r.set !== '1618').map(r => r.id));
+    const dir = 'scenarios';
+    const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
+    const out = [];
+    for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
+        const rel = dir + '/' + name;
+        const text = read(rel);
+        const head = /^#\s+(S[123]-\d+):\s*(.+)$/m.exec(text);
+        if (!head) continue;
+        const lines = text.split('\n');
+
+        const playersLine = lines.find(l => /Number of Players/.test(l)) || '';
+        const playersMatch = /(\d+)/.exec(playersLine.split(/Number of Players/)[1] || '');
+        const players = playersMatch ? Number(playersMatch[1]) : null;
+
+        const realmsLine = lines.find(l => /Player Realms/.test(l)) || '';
+        let realmsRaw = [];
+        if (realmsLine) {
+            let after = realmsLine.slice(realmsLine.indexOf('Player Realms') + 'Player Realms'.length);
+            after = after.replace(/\(in clockwise order\)/i, '').replace(/\*\*/g, '');
+            const colon = after.indexOf(':');
+            const namesPart = colon >= 0 ? after.slice(colon + 1) : after;
+            // A comma inside "France (blue, First Player in Round 1)" is not a
+            // separator between Realms, so the split only cuts at paren-depth 0.
+            const parts = [];
+            let depth = 0, cur = '';
+            for (const ch of namesPart) {
+                if (ch === '(') depth++;
+                if (ch === ')') depth = Math.max(0, depth - 1);
+                if (ch === ',' && depth === 0) { parts.push(cur); cur = ''; continue; }
+                cur += ch;
+            }
+            if (cur.trim()) parts.push(cur);
+            realmsRaw = parts.map(t => t
+                // Boilerplate connectors a list prints before a name ("and
+                // ›Austria", "and two Bots: ›Denmark", "and either ›France").
+                .replace(/^\s*(?:and|or|either)\b\s*/i, '')
+                .replace(/^\s*(?:\d+|one|two|three|four)\s+Bots?:\s*/i, '')
+                .replace(/^-+\s*/, '')
+                .replace(/›/g, '')
+                .replace(/\s*\([^)]*\)\s*/g, ' ')
+                .replace(/Bot$/, '')
+                .trim())
+                .filter(Boolean);
+        }
+        const resolved = realmsRaw.map(printed => ({ printed, id: named(printed) }));
+        const unresolved = resolved.filter(r => !r.id || !playableIds.has(r.id)).map(r => r.printed);
+        const realmIds = unresolved.length ? null : resolved.map(r => r.id);
+
+        // "Use the 1444/1618 setup side of the … map boards" — the edition this
+        // Scenario starts from (03-game-setup.md's own two-sided boards).
+        const edition = /1618 setup side/.test(text) ? '1618' : (/1444 setup side/.test(text) ? '1444' : null);
+
+        // "### Trade Deck" + "Take out all cards that are marked with a †[...]"
+        const tradeSection = /###\s*Trade Deck\s*\n+([^\n]+(?:\n[^\n#][^\n]*)*)/.exec(text);
+        const tradeText = tradeSection ? tradeSection[1] : '';
+        const tradeDeck = /marked with a/i.test(tradeText)
+            ? { dagger: /†/.test(tradeText), star: /\*/.test(tradeText) }
+            : null;
+
+        // "All players may pick two Missions from their green starting Missions."
+        const missionSection = /###\s*Missions\s*\n+([^\n]+(?:\n[^\n#][^\n]*)*)/.exec(text);
+        const missionText = missionSection ? missionSection[1] : '';
+        const picksMatch = /pick (\w+) Missions/i.exec(missionText);
+        const WORD_NUM = { one: 1, two: 2, three: 3, four: 4 };
+        const picks = picksMatch ? (WORD_NUM[picksMatch[1].toLowerCase()] || Number(picksMatch[1]) || null) : null;
+
+        const overrides = SCENARIO_OVERRIDES[head[1]] || {};
+        out.push({
+            id: head[1],
+            title: head[2].trim(),
+            source: rel,
+            players,
+            realms: realmIds,
+            realmsRaw,
+            unresolved,
+            edition,
+            tradeDeck,
+            offLimitsAreas: overrides.offLimitsAreas || [],
+            missions: { picks, substitutions: (overrides.missions && overrides.missions.substitutions) || [] },
         });
     }
     return { scenarios: out };
@@ -2085,6 +2239,7 @@ export function build() {
     };
     const tradeCards = parseTradeCards();
     const curia = parseCuria();
+    const scenarios = parseScenarios(realms);
     const bots = parseBots();
     const targeting = parseTargeting();
     const extra = parseIdeasAndMissions();
@@ -2150,6 +2305,8 @@ export function build() {
         botLevels: bots.levels.map(l => l.level),
         curiaCards: curia.scenarios.reduce((n, s2) => n + s2.cards.length, 0),
         decks: [...new Set(actionCards.cards.map(c => c.deck))].sort(),
+        scenarios: scenarios.scenarios.length,
+        scenariosReady: scenarios.scenarios.filter(s2 => s2.realms).map(s2 => s2.id),
     };
 
     return {
@@ -2177,6 +2334,9 @@ export function build() {
         'curia.json': { version: 1,
             source: 'scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)',
             scenarios: curia.scenarios },
+        'scenarios.json': { version: 1,
+            source: 'scenarios/scenarios-{i-s1,ii-s2,iii-s3}-*.md (Key Information + Setup Instructions)',
+            scenarios: scenarios.scenarios },
         'bots.json': { version: 1,
             source: 'cards/bot-deck.md, rules/solo-bot-01-03-setup-sequence-choices.md',
             deck: bots.deck, levels: bots.levels, facts: bots.facts },
@@ -2213,6 +2373,7 @@ if (isMain) {
     console.log(`realms ${r.realms} (playable ${r.playable}), symbols ${r.symbols}, ` +
         `tokens ${r.tokens} / ${r.tokensTotal} uses, unknown ${r.unknownTokens.length}`);
     console.log(`trade ${r.tradeCards} cards, ${r.tradeGoods} goods, ${r.tradeNodes} primary nodes`);
+    console.log(`scenarios ${r.scenarios}, realm list ready: ${r.scenariosReady.join(', ') || '(none)'}`);
     if (r.unknownTokens.length) console.log('  unknown: ' + r.unknownTokens.join(', '));
     if (check && changed.length) {
         console.log('drift: ' + changed.join(', '));

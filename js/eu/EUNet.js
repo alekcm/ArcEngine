@@ -93,7 +93,7 @@ const EUNet = {
     },
 
     /** Everything a panel needs: create a party, join one, or act at the table. */
-    create(name) { this.raw({ t: 'create', name }); return this; },
+    create(name, scenario) { this.raw({ t: 'create', name, scenario: scenario || '' }); return this; },
     join(code, name) { this.raw({ t: 'join', code: String(code || '').toUpperCase(), name }); return this; },
     leave() { this.raw({ t: 'leave' }); this.code = null; this.seat = null; this.token = null; return this; },
 

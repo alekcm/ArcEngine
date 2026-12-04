@@ -218,8 +218,12 @@ const EUApp = {
 
         const head = document.createElement('div');
         head.className = 'eu-table-head';
+        const scenario = v.opts && v.opts.scenario
+            ? (((EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || []).find(s => s.id === v.opts.scenario) || null)
+            : null;
         head.innerHTML = `<div><span class="eu-table-code">${esc(EUNet.code)}</span>
-                <span class="eu-table-phase">${esc(phaseLabel(v.phase))}</span></div>
+                <span class="eu-table-phase">${esc(phaseLabel(v.phase))}</span>
+                ${scenario ? `<span class="eu-table-scenario">${esc(scenario.id)}: ${esc(scenario.title)}</span>` : ''}</div>
             <div class="eu-table-tools"><button type="button" data-act="leave">Выйти из-за стола</button></div>`;
         this.pick(head, '[data-act="leave"]').addEventListener('click', () => {
             EUNet.leave();
@@ -1468,7 +1472,7 @@ const EUApp = {
             mine.value = '';
             mine.textContent = '— выбрать державу —';
             picker.appendChild(mine);
-            for (const r of playableRealms()) {
+            for (const r of playableRealms(v.opts && v.opts.scenario)) {
                 if (taken.has(r.id)) continue;
                 const o = document.createElement('option');
                 o.value = r.id;
@@ -1598,6 +1602,24 @@ const EUApp = {
         }
     },
 
+    /**
+     * `<option>`s of every Scenario this build has read (`data/scenarios.json`),
+     * the empty option first — the generic 1444 setup this engine has always
+     * dealt, unrestricted to any Realm list. A Scenario whose Player Realms this
+     * build could not resolve to a playable 1444 Realm (1618-only, or a merged
+     * faction no setup card names) is still offered: naming it only narrows what
+     * `pickRealm` already enforced before, through the same `r.setup` gate —
+     * a host sees the printed title and decides, this build never hides one.
+     */
+    scenarioOptions_() {
+        const list = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || [];
+        const opts = ['<option value="">— обычная партия (без сценария) —</option>'];
+        for (const s of list) {
+            opts.push(`<option value="${esc(s.id)}">${esc(s.id)}: ${esc(s.title)}</option>`);
+        }
+        return opts.join('');
+    },
+
     /** No seat yet: create a party or join one by code. */
     renderDoor() {
         const wrap = document.createElement('div');
@@ -1614,15 +1636,19 @@ const EUApp = {
                 <button type="button" class="eu-btn" data-join>Войти за стол</button>
             </div>
             <div class="eu-door-row">
+                <label>Сценарий <select data-scenario>${this.scenarioOptions_()}</select></label>
+            </div>
+            <div class="eu-door-row">
                 <button type="button" class="eu-btn primary" data-create>Создать партию</button>
                 <span class="eu-hint" data-hint>${EUNet.state === 'lost' ? 'нет связи с сервером' : ''}</span>
             </div>`;
         const input = this.pick(wrap, '[data-name]');
         const code = this.pick(wrap, '[data-code]');
+        const scenario = this.pick(wrap, '[data-scenario]');
         const remember = () => { if (typeof Store !== 'undefined') Store.set('euName', input.value.trim()); };
         this.pick(wrap, '[data-create]').addEventListener('click', () => {
             remember();
-            EUNet.create(input.value.trim());
+            EUNet.create(input.value.trim(), scenario.value);
             this.toast_('создаём партию…');
         });
         this.pick(wrap, '[data-join]').addEventListener('click', () => {
@@ -1916,8 +1942,15 @@ const EUApp = {
 };
 
 /** Every playable Realm of the 1444 side, in the order of the setup cards. */
-function playableRealms() {
-    return (EU_DATA.realms.realms || []).filter(r => r.setup);
+function playableRealms(scenarioId) {
+    const all = (EU_DATA.realms.realms || []).filter(r => r.setup);
+    const list = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || [];
+    const sc = scenarioId ? list.find(s => s.id === scenarioId) : null;
+    // A Scenario with a resolved Player Realms list only offers those Realms in
+    // the picker — the same list `pickRealm` enforces on the server (§2 of the
+    // Scenario's Key Information); a Scenario this build could not resolve
+    // (realms: null) offers every playable Realm, exactly as an unnamed table does.
+    return sc && sc.realms ? all.filter(r => sc.realms.includes(r.id)) : all;
 }
 
 /** One Realm record by id (or null). */

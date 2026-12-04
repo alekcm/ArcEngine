@@ -1,0 +1,628 @@
+{
+  "version": 1,
+  "source": "scenarios/scenarios-{i-s1,ii-s2,iii-s3}-*.md (Key Information + Setup Instructions)",
+  "scenarios": [
+    {
+      "id": "S1-00",
+      "title": "Introductory Scenario (3 players)",
+      "source": "scenarios/scenarios-i-s1-00.md",
+      "players": 3,
+      "realms": [
+        "france",
+        "castile",
+        "england"
+      ],
+      "realmsRaw": [
+        "France",
+        "Castile",
+        "England"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": true
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-01",
+      "title": "Discovery and Reformation (4 players)",
+      "source": "scenarios/scenarios-i-s1-01.md",
+      "players": 4,
+      "realms": [
+        "france",
+        "castile",
+        "england",
+        "austria"
+      ],
+      "realmsRaw": [
+        "France",
+        "Castile",
+        "England",
+        "Austria"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": true
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-02",
+      "title": "Imperial Waltz (3 players + 1 Bot)",
+      "source": "scenarios/scenarios-i-s1-02.md",
+      "players": 3,
+      "realms": [
+        "papal-states",
+        "netherlands",
+        "brandenburg",
+        "austria"
+      ],
+      "realmsRaw": [
+        "Papal States",
+        "Netherlands",
+        "Brandenburg",
+        "AustriaBot"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": true
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-03",
+      "title": "Sea Route to India (4 players)",
+      "source": "scenarios/scenarios-i-s1-03.md",
+      "players": 4,
+      "realms": [
+        "portugal",
+        "castile",
+        "england",
+        "france"
+      ],
+      "realmsRaw": [
+        "Portugal",
+        "Castile",
+        "England",
+        "France"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": true
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-04",
+      "title": "The Wars of Religion (3–4 Players/Bots)",
+      "source": "scenarios/scenarios-i-s1-04.md",
+      "players": 3,
+      "realms": [
+        "austria",
+        "france",
+        "castile",
+        "england"
+      ],
+      "realmsRaw": [
+        "Austria",
+        "France",
+        "Castile",
+        "England"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-05",
+      "title": "The Bourbonic Plague (4 players)",
+      "source": "scenarios/scenarios-i-s1-05.md",
+      "players": 4,
+      "realms": null,
+      "realmsRaw": [
+        "Austria",
+        "Spain I",
+        "Netherlands",
+        "France"
+      ],
+      "unresolved": [
+        "Spain I"
+      ],
+      "edition": "1618",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S1-06",
+      "title": "The Ambitious Margrave (Solo)",
+      "source": "scenarios/scenarios-i-s1-06.md",
+      "players": 1,
+      "realms": [
+        "brandenburg",
+        "austria",
+        "denmark"
+      ],
+      "realmsRaw": [
+        "Brandenburg",
+        "Austria",
+        "Denmark"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": true
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-01",
+      "title": "The Grand Campaign (6 players)",
+      "source": "scenarios/scenarios-ii-s2-01.md",
+      "players": 6,
+      "realms": [
+        "ottomans",
+        "france",
+        "castile",
+        "england",
+        "austria",
+        "poland"
+      ],
+      "realmsRaw": [
+        "Ottomans",
+        "France",
+        "Castile",
+        "England",
+        "Austria",
+        "Poland"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [
+        "NOVGOROD",
+        "MOSCOW & RYAZAN",
+        "CENTRAL RUSSIA",
+        "VOLOGDA",
+        "PERM",
+        "KAZAN",
+        "SARATOV",
+        "ASTRAKHAN",
+        "URAL",
+        "WEST SIBERIA",
+        "EAST SIBERIA",
+        "OKHOTSK",
+        "VOLGA",
+        "TYUMEN",
+        "OIRAT",
+        "NOGAI",
+        "KAZAKHSTAN",
+        "CHAGATAI",
+        "MONGOLIA",
+        "MANCHU",
+        "FURDAN"
+      ],
+      "missions": {
+        "picks": 2,
+        "substitutions": [
+          {
+            "realm": "poland",
+            "remove": "POLAND-r01c07",
+            "add": "SECONDARY-REALMS-r01c03"
+          }
+        ]
+      }
+    },
+    {
+      "id": "S2-02",
+      "title": "The Enemy at the Gates (4 players)",
+      "source": "scenarios/scenarios-ii-s2-02.md",
+      "players": 4,
+      "realms": [
+        "ottomans",
+        "austria",
+        "poland",
+        "muscovy"
+      ],
+      "realmsRaw": [
+        "Ottomans",
+        "Austria",
+        "Poland",
+        "Muscovy"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-03",
+      "title": "Mediterranean Dominance (5 players)",
+      "source": "scenarios/scenarios-ii-s2-03.md",
+      "players": 5,
+      "realms": [
+        "venice",
+        "ottomans",
+        "mamluks",
+        "france",
+        "castile"
+      ],
+      "realmsRaw": [
+        "Venice",
+        "Ottomans",
+        "Mamluks",
+        "France",
+        "Castile"
+      ],
+      "unresolved": [],
+      "edition": "1618",
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-04",
+      "title": "Napoleon Rising (6 players)",
+      "source": "scenarios/scenarios-ii-s2-04.md",
+      "players": 6,
+      "realms": null,
+      "realmsRaw": [
+        "Prussia",
+        "Russia",
+        "France",
+        "Spain",
+        "Great Britain",
+        "Austria"
+      ],
+      "unresolved": [
+        "Prussia",
+        "Russia",
+        "Spain",
+        "Great Britain"
+      ],
+      "edition": "1618",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-05",
+      "title": "Here I Stand Once More (6 Players)",
+      "source": "scenarios/scenarios-ii-s2-05.md",
+      "players": 6,
+      "realms": null,
+      "realmsRaw": [
+        "England",
+        "France",
+        "Habsburgs",
+        "Papal States",
+        "Ottomans",
+        "Protestant League"
+      ],
+      "unresolved": [
+        "Habsburgs",
+        "Protestant League"
+      ],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-06",
+      "title": "The Rise of the Purple Phoenix (solo)",
+      "source": "scenarios/scenarios-ii-s2-06.md",
+      "players": 1,
+      "realms": [
+        "byzantium",
+        "ottomans",
+        "venice"
+      ],
+      "realmsRaw": [
+        "Byzantium",
+        "Ottomans",
+        "Venice"
+      ],
+      "unresolved": [],
+      "edition": null,
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S2-07",
+      "title": "Glory for Ulm (solo)",
+      "source": "scenarios/scenarios-ii-s2-07.md",
+      "players": 1,
+      "realms": null,
+      "realmsRaw": [
+        "Ulm",
+        "Austria",
+        "either France or Venice"
+      ],
+      "unresolved": [
+        "either France or Venice"
+      ],
+      "edition": "1444",
+      "tradeDeck": {
+        "dagger": true,
+        "star": false
+      },
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-01",
+      "title": "Old and New Pretenders (4 players)",
+      "source": "scenarios/scenarios-iii-s3-01.md",
+      "players": 4,
+      "realms": [
+        "netherlands",
+        "sweden",
+        "venice",
+        "portugal"
+      ],
+      "realmsRaw": [
+        "Netherlands",
+        "Sweden",
+        "Venice",
+        "Portugal"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-02",
+      "title": "The Italian Job (2 players + 2 Bots)",
+      "source": "scenarios/scenarios-iii-s3-02.md",
+      "players": 2,
+      "realms": null,
+      "realmsRaw": [
+        "France",
+        "Papal States",
+        "Venice",
+        "Spain"
+      ],
+      "unresolved": [
+        "Spain"
+      ],
+      "edition": null,
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-03",
+      "title": "Same Sejm, But Different (3 players + 1 Bot)",
+      "source": "scenarios/scenarios-iii-s3-03.md",
+      "players": 3,
+      "realms": null,
+      "realmsRaw": [
+        "Austria",
+        "Prussia",
+        "Russia",
+        "P.-L. Commonwealth"
+      ],
+      "unresolved": [
+        "Prussia",
+        "Russia",
+        "P.-L. Commonwealth"
+      ],
+      "edition": null,
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-04",
+      "title": "Turning the Table (6 players)",
+      "source": "scenarios/scenarios-iii-s3-04.md",
+      "players": 6,
+      "realms": [
+        "england",
+        "denmark",
+        "poland",
+        "ottomans",
+        "france",
+        "portugal"
+      ],
+      "realmsRaw": [
+        "England",
+        "Denmark",
+        "Poland",
+        "Ottomans",
+        "France",
+        "Portugal"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-05",
+      "title": "The Sun God Awakens (4 players / Solo)",
+      "source": "scenarios/scenarios-iii-s3-05.md",
+      "players": 4,
+      "realms": null,
+      "realmsRaw": [
+        "France",
+        "Castile",
+        "England",
+        "Cusco/Inca"
+      ],
+      "unresolved": [
+        "Cusco/Inca"
+      ],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-06",
+      "title": "Baltic Hegemony (3 players / Solo)",
+      "source": "scenarios/scenarios-iii-s3-06.md",
+      "players": 3,
+      "realms": [
+        "sweden",
+        "muscovy",
+        "poland"
+      ],
+      "realmsRaw": [
+        "Sweden",
+        "Muscovy",
+        "Poland"
+      ],
+      "unresolved": [],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-07",
+      "title": "Turmoil in Western Europe (6 players)",
+      "source": "scenarios/scenarios-iii-s3-07.md",
+      "players": 6,
+      "realms": null,
+      "realmsRaw": [
+        "Portugal",
+        "France",
+        "Castile",
+        "England",
+        "Burgundy",
+        "Aragon"
+      ],
+      "unresolved": [
+        "Burgundy",
+        "Aragon"
+      ],
+      "edition": "1444",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": 2,
+        "substitutions": []
+      }
+    },
+    {
+      "id": "S3-08",
+      "title": "The 30 Years' War (6 players)",
+      "source": "scenarios/scenarios-iii-s3-08.md",
+      "players": 6,
+      "realms": null,
+      "realmsRaw": [
+        "Netherlands",
+        "Denmark",
+        "Sweden",
+        "Austria",
+        "Spain II",
+        "France"
+      ],
+      "unresolved": [
+        "Spain II"
+      ],
+      "edition": "1618",
+      "tradeDeck": null,
+      "offLimitsAreas": [],
+      "missions": {
+        "picks": null,
+        "substitutions": []
+      }
+    }
+  ]
+}

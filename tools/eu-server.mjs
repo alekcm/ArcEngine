@@ -107,9 +107,15 @@ function roomCode() {
     }
 }
 
-function newRoom(hostName) {
+function newRoom(hostName, scenario) {
     const code = roomCode();
-    const state = State.create({ seed: (Date.now() ^ (nextRoom * 2654435761)) >>> 0 });
+    const state = State.create({
+        seed: (Date.now() ^ (nextRoom * 2654435761)) >>> 0,
+        // An unknown id is harmless: EURules reads `state.opts.scenario` only
+        // through `scenarioOf`, which falls back to the unrestricted generic
+        // setup for any id its own data does not list.
+        scenario: typeof scenario === 'string' ? scenario : '',
+    });
     // The map's Area connections. The corpus prints them on the board, but this
     // repository has no machine copy of the map yet, so an operator may hand one
     // over. The rules only read `state.adjacency`; nothing else lives here.
@@ -153,7 +159,7 @@ function handle(clientId, socket, intent) {
         return;
     }
     if (t === 'create') {
-        const room = newRoom();
+        const room = newRoom(null, typeof intent.scenario === 'string' ? intent.scenario : '');
         rooms.get(room.code).players.length = 0;
         join(clientId, socket, room);
         if (typeof intent.name === 'string') applyIntent(clientId, room, { t: 'setName', name: intent.name });

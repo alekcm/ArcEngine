@@ -327,9 +327,15 @@ EURules.add('pickRealm', {
         // The `r.set !== '1618'` check makes that exclusion a named rule instead
         // of a coincidence, so a future setup-card addition for the 1618 map
         // cannot silently leak a 1618-only Realm into a 1444 lobby.
-        const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
+        const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
             .some(r => r.id === cmd.realm && r.setup && r.set !== '1618');
-        if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
+        if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
+        // A named Scenario with a resolved Player Realms list (`data/scenarios.json`)
+        // only seats the Realms it prints — S2-01 is 6 named Realms, not any 17.
+        const sc = scenarioOf(state);
+        if (sc && sc.realms && !sc.realms.includes(cmd.realm)) {
+            return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${cmd.realm}` };
+        }
         if (state.seats.some(s => s.seat !== ctx.seat && s.realm === cmd.realm)) {
             return { ok: false, reason: 'держава уже занята' };
         }
@@ -388,9 +394,10 @@ EURules.add('start', {
         // The three decks are shuffled once, at setup: their sizes are public
         // from the first screen, their order never leaves the server.
         for (const kind of EURulesData.CARDS.DECKS) state.decks[kind] = newDeck(state, kind);
-        // §12.1: the Trade Deck is shuffled once, at setup. A scenario removes the
-        // * and † cards (rules/scenarios-i-s1-00); that is a scenario decision, so
-        // the full deck is dealt here and a scenario may narrow it later.
+        // §12.1: the Trade Deck is shuffled once, at setup. A named Scenario may
+        // set the † and/or * cards aside first (rules/scenarios-i-s1-00) —
+        // `newTradeDeck` reads that from `data/scenarios.json`, nothing is
+        // narrowed here that the Scenario itself did not print.
         state.tradeDeck = newTradeDeck(state);
         // §12.4: the Merchants stand where the setup cards print them, from Round one.
         merchantTable(state, true);
@@ -401,6 +408,12 @@ EURules.add('start', {
             first: seated[0].seat,        // who holds the First Player token
             order: [],                    // seats in pass order, filled while passing
         };
+        // §19.1: the printed opening Curia is NOT laid out here — the table
+        // opens with an empty track (no Realm is Papal Controller yet), as it
+        // always has, until the host presses "seatCuria" (a button on the Papal
+        // Curia mat, `EURules.openingCuria` reads the same Scenario record this
+        // rule could). Doing it here instead would make naming a Scenario that
+        // prints a Curia silently change who starts the game as its Controller.
         // §16.2: the first Round opens with its Events already on display.
         EURules.dealEvents(state);
         // M8: a bot's own pieces — its deck, its difficulty row and its Power.
@@ -1233,6 +1246,36 @@ EURules.resolveUnpicked = null;
 //  Actions of Ages I and II. The track is `state.curia.track` — one entry per
 //  slot, left to right, exactly as the Status Mat prints it.
 // ---------------------------------------------------------------------------
+
+/**
+ * The Scenario a host has named (`data/scenarios.json`), or null — for an empty
+ * `state.opts.scenario`, one this build's data does not list, or one whose own
+ * entry carries no override. Every restriction fed by this record is opt-in: a
+ * table with no Scenario named plays exactly as it always has.
+ * @returns {{id: string, realms: string[]|null, offLimitsAreas: string[],
+ *   tradeDeck: {dagger: boolean, star: boolean}|null,
+ *   missions: {picks: number|null, substitutions: Array<{realm:string,remove:string,add:string}>}}|null}
+ */
+function scenarioOf(state) {
+    const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : null);
+    const list = data && data.scenarios ? data.scenarios.scenarios : null;
+    const want = state && state.opts && state.opts.scenario ? String(state.opts.scenario) : '';
+    if (!list || !want) return null;
+    return list.find(s2 => s2.id === want) || null;
+}
+EURules.scenarioOf = scenarioOf;
+
+/**
+ * Is this Area off-limits for the Scenario in play (§2 "Boards and Areas in
+ * play" of a Scenario book — S2-01 shades out Russia and North Asia)? Matched
+ * without case, because a mat and a board do not always agree on it.
+ */
+EURules.isOffLimits = function isOffLimits(state, area) {
+    const sc = scenarioOf(state);
+    if (!sc || !sc.offLimitsAreas || !sc.offLimitsAreas.length) return false;
+    const here = String(area || '').toLowerCase();
+    return sc.offLimitsAreas.some(a => String(a).toLowerCase() === here);
+};
 
 /** The Curia of this table, made once; the opening position is the Scenario's. */
 function curiaOf(state) {
@@ -2871,7 +2914,16 @@ function missionHand(state, mat) {
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
     // A Realm plays the deck of its own sheet; without one it plays the generic
     // Missions, which the rules provide exactly for that (17.2).
-    const own = all.filter(m => m.realm === mat.id);
+    let own = all.filter(m => m.realm === mat.id);
+    // A named Scenario may swap one printed Mission for another in the same slot
+    // (S2-01: "›Poland, instead of their native Mission 3A, has the generic
+    // Mission 2F") — read from `data/scenarios.json`, never guessed here.
+    const sc = scenarioOf(state);
+    for (const sub of (sc && sc.missions && sc.missions.substitutions) || []) {
+        if (sub.realm !== mat.id) continue;
+        const replacement = all.find(m => m.id === sub.add);
+        if (replacement) own = own.map(m => (m.id === sub.remove ? replacement : m));
+    }
     const pool = own.length ? own : all.filter(m => m.realm === 'generic');
     // A completed Mission is done for good: it never comes back to the hand.
     const done = mat.missionsDone || [];
@@ -3021,6 +3073,7 @@ EURules.add('influence', {
         const mat = gate.mat;
         const area = cmd.area;
         if (!area) return { ok: false, reason: 'не указана область' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const count = Math.max(1, Math.min(cmd.count | 0 || EURulesData.DIPLO.INFLUENCE_PER_TURN, EURulesData.DIPLO.INFLUENCE_PER_TURN));
         if (influenceIn(mat, area) + count > EURulesData.DIPLO.INFLUENCE_MAX) {
             return { ok: false, reason: `в области уже ${influenceIn(mat, area)} из ${EURulesData.DIPLO.INFLUENCE_MAX} влияния` };
@@ -3079,6 +3132,7 @@ EURules.add('convertArea', {
         const mat = gate.mat;
         const area = areaNameOf(cmd.area);
         if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const target = EURules.faithOf(area, state);
         if (!target) return { ok: false, reason: 'вера области «' + area + '» на досках не напечатана' };
         if (target === 'diverse') {
@@ -3879,6 +3933,7 @@ EURules.add('move', {
         const to = cmd.to;
         if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
         if (from === to) return { ok: false, reason: 'войско уже там' };
+        if (EURules.isOffLimits(state, to)) return { ok: false, reason: 'область вне игры по сценарию' };
         const army = armyAt(mat, from);
         if (!army) return { ok: false, reason: 'в этой области нет вашего войска' };
         if (battleAt(state, from)) return { ok: false, reason: 'сначала закончите бой в этой области' };
@@ -6434,10 +6489,27 @@ EURules.add('endTurn', {
 //  the numbers are EURulesData.TRADE, and the panel draws EUView's sheet.
 // ---------------------------------------------------------------------------
 
-/** The Trade Deck of the table: every face of the data, shuffled once. */
+/**
+ * The Trade Deck of the table: every face of the data, shuffled once — unless a
+ * named Scenario sets some marks aside at setup ("Take out all cards marked
+ * with a †…", rules/scenarios-i-s1-00). §12.6 "adds them later"; this build has
+ * no deck-growing mechanic yet, so a set-aside card simply never joins the deck.
+ */
 function newTradeDeck(state) {
-    const ids = EUTrade.deck().map(c => c.id);
-    return { draw: EUState.shuffle(state, ids), discard: [] };
+    const sc = scenarioOf(state);
+    const marks = sc && sc.tradeDeck;
+    const cards = EUTrade.deck();
+    // Shuffle the full deck first and only then set a Scenario's marked cards
+    // aside: the RNG draws a shuffle spends depend only on how many Trade Cards
+    // exist, never on which Scenario is in play, so every later draw of the
+    // Round (Events, the Action decks) lands on the same card with or without
+    // one — the Scenario narrows what was dealt, it does not reseed the table.
+    const order = EUState.shuffle(state, cards.map(c => c.id));
+    const byId = new Map(cards.map(c => [c.id, c]));
+    const ids = marks
+        ? order.filter(id => { const c = byId.get(id); return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star))); })
+        : order;
+    return { draw: ids, discard: [] };
 }
 
 /**

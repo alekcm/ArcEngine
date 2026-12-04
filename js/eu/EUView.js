@@ -63,7 +63,7 @@ const EUView = {
         return {
             seq: state.seq,
             phase: state.phase,
-            opts: { maxSeats: state.opts.maxSeats },
+            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '' },
             seats: state.seats.map(s => ({
                 seat: s.seat,
                 name: s.name,
