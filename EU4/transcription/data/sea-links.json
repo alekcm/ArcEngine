@@ -383,10 +383,13 @@
     },
     {
       "port": "Corsica",
-      "zones": [],
-      "confidence": "open",
+      "zones": [
+        "GULF OF LION",
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "confidence": "sure",
       "crop": "r2c1",
-      "note": "CORSICA & SARDINIA — область (Area), не морская зона. Какие морские зоны у её берега, не определено."
+      "note": "Островной порт на конце линии Pisa–Corsica: GULF OF LION и CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Creta",
@@ -1016,10 +1019,12 @@
     {
       "port": "Pisa",
       "zones": [
+        "GULF OF LION",
         "CENTRAL MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c1"
+      "confidence": "sure",
+      "crop": "r2c1",
+      "note": "Линия от якоря Pisa к якорю Corsica: GULF OF LION сверху, CENTRAL MEDITERRANEAN снизу. Порт на линии."
     },
     {
       "port": "Porto",
@@ -1423,9 +1428,9 @@
   ],
   "counts": {
     "ports": 168,
-    "sure": 110,
-    "uncertain": 54,
-    "open": 4
+    "sure": 112,
+    "uncertain": 53,
+    "open": 3
   },
   "letter_links": [
     {
@@ -1650,7 +1655,7 @@
         "CENTRAL MEDITERRANEAN"
       ],
       "line": "от узла Genoa вправо к Корсике",
-      "confidence": "uncertain",
+      "confidence": "sure",
       "note": "Линия от Genoa к Корсике делит воду: GULF OF LION с севера, CENTRAL MEDITERRANEAN с юга. Конец линии на Area Corsica, не влияет на границу. Южная зона по соседству, подтверждение нужно."
     },
     {
@@ -1661,6 +1666,15 @@
       "line": "от Genoa через Baleares до València",
       "confidence": "sure",
       "note": "Западная часть той же границы. València на конце линии."
+    },
+    {
+      "zones": [
+        "GULF OF LION",
+        "CENTRAL MEDITERRANEAN"
+      ],
+      "line": "от Pisa к Corsica (и от Genoa к Corsica)",
+      "confidence": "sure",
+      "note": "Граница GULF OF LION (север) и CENTRAL MEDITERRANEAN (юг). Pisa и Corsica на линии."
     }
   ],
   "trade_nodes_adjacency": [

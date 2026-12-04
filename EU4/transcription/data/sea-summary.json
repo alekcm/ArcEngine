@@ -147,10 +147,11 @@
       ],
       "ports": [
         "Bizerte",
+        "Corsica",
         "Mesina",
         "Napoli?",
         "Palermo",
-        "Pisa?",
+        "Pisa",
         "Roma",
         "Salerno",
         "Siena?",
@@ -315,8 +316,10 @@
       "ports": [
         "Baleares",
         "Barcelona",
+        "Corsica",
         "Genova?",
         "Montpellier",
+        "Pisa",
         "Provence",
         "Valencia"
       ]

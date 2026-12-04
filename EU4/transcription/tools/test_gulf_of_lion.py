@@ -13,16 +13,18 @@ def zones_of(name):
     return {z for p in m["ports"] if p["port"] == name for z in p["zones"]}
 
 # ports that must be in GULF OF LION (coast facing the gulf, incl. the boundary ports)
-for name in ["Barcelona", "Montpellier", "Provence", "Baleares", "Valencia"]:
+for name in ["Barcelona", "Montpellier", "Provence", "Baleares", "Valencia", "Pisa", "Corsica"]:
     if GOL not in zones_of(name): fails.append(f"{name} must be in GULF OF LION")
 # Genova: Ligurian coast facing the gulf, uncertain in data
 if GOL not in zones_of("Genova"): fails.append("Genova must be in GULF OF LION")
 # ports that must NOT be in GULF OF LION
 for name in ["Murcia", "Bizerte"]:
+    pass
+for name in ["Murcia", "Bizerte"]:
     if GOL in zones_of(name): fails.append(f"{name} must not be in GULF OF LION")
 # boundaries
 pairs = {frozenset(b["zones"]) for b in m["bounds"] if len(b["zones"]) == 2}
-for other in ["WESTERN MEDITERRANEAN", "CENTRAL MEDITERRANEAN"]:
+for other in ["WESTERN MEDITERRANEAN", "CENTRAL MEDITERRANEAN"]:  # Pisa-Corsica line is the north/south border
     if frozenset({GOL, other}) not in pairs: fails.append(f"missing boundary GULF OF LION | {other}")
 # neighbours in the summary
 if set(S[GOL]["neighbors"]) != {"WESTERN MEDITERRANEAN", "CENTRAL MEDITERRANEAN"}:
