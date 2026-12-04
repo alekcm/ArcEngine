@@ -13,7 +13,7 @@ function page() {
     const fake = fakePage();
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
         All: fake.env.get('EU_DATA'), State: fake.env.get('EUState'), View: fake.env.get('EUView'),
-        Budget: fake.env.get('EUBudget') };
+        Budget: fake.env.get('EUBudget'), Npr: fake.env.get('EUNpr') };
 }
 
 /** Seat four or more empty places, ready to pickRealm. */
@@ -254,6 +254,20 @@ test('Области вне игры: набор войска, военный б
     const rebels = P.R.apply(state, { t: 'placeRebels', area: 'URAL', count: 1 }, { seat: 0 });
     assert.equal(rebels.ok, false);
     assert.match(rebels.reason, /вне игры/);
+});
+
+test('Области вне игры: NPR Novgorod и Astrakhan N остаются в игре, их области — нет', () => {
+    // "The Astrakhan N and Novgorod N are in play, even if their Areas are not."
+    // The NPRs keep their Provinces on the board; only placements in the Areas
+    // are refused (the test above). Nogai's Area is off-limits, its NPR is not.
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    for (const id of ['novgorod', 'nogai']) {
+        assert.equal(P.Npr.isNpr(state, id), true, id + ' — NPR в игре');
+        assert.ok(P.Npr.allProvinces(state, id).length > 0, id + ' держит провинции на доске');
+    }
+    assert.equal(P.R.isOffLimits(state, 'NOVGOROD'), true);
+    assert.equal(P.R.isOffLimits(state, 'NOGAI'), true);
 });
 
 test('Папская курия: S2-01 раскладывает свою стартовую курию при старте', () => {
