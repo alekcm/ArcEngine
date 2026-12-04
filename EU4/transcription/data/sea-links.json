@@ -94,10 +94,12 @@
     {
       "port": "Amsterdam",
       "zones": [
-        "NORTH SEA"
+        "NORTH SEA",
+        "ENGLISH CHANNEL"
       ],
       "confidence": "sure",
-      "crop": "r1c1"
+      "crop": "r1c1",
+      "note": "Линия от узла English Channel к якорю Amsterdam: NORTH SEA сверху, ENGLISH CHANNEL снизу. Порт на конце линии."
     },
     {
       "port": "Ancona",
@@ -488,10 +490,12 @@
     {
       "port": "Essex",
       "zones": [
-        "NORTH SEA"
+        "NORTH SEA",
+        "ENGLISH CHANNEL"
       ],
       "confidence": "sure",
-      "crop": "r1c0"
+      "crop": "r1c0",
+      "note": "Линия от узла English Channel к якорю Essex: NORTH SEA сверху, ENGLISH CHANNEL снизу. Порт на конце линии."
     },
     {
       "port": "Fars",
@@ -1701,6 +1705,33 @@
       "line": "от Bordeaux к якорю Galicia",
       "confidence": "uncertain",
       "note": "Короткая линия Bordeaux–Galicia. Порт Galicia на ней. Зона слева — Central Atlantic (по линии влево из Bordeaux)."
+    },
+    {
+      "zones": [
+        "DOGGERBANK",
+        "NORTH SEA"
+      ],
+      "line": "от узла North Sea к узлу English Channel",
+      "confidence": "sure",
+      "note": "Линия идёт вниз от North Sea к English Channel; DOGGERBANK слева, NORTH SEA справа."
+    },
+    {
+      "zones": [
+        "NORTH SEA",
+        "ENGLISH CHANNEL"
+      ],
+      "line": "от узла English Channel к Essex",
+      "confidence": "sure",
+      "note": "Линия влево от English Channel к Essex: NORTH SEA сверху, ENGLISH CHANNEL снизу."
+    },
+    {
+      "zones": [
+        "NORTH SEA",
+        "ENGLISH CHANNEL"
+      ],
+      "line": "от узла English Channel к Amsterdam",
+      "confidence": "sure",
+      "note": "Линия вправо-вверх от English Channel к Amsterdam: NORTH SEA сверху, ENGLISH CHANNEL снизу."
     }
   ]
 }
