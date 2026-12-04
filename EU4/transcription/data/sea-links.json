@@ -522,8 +522,9 @@
       "zones": [
         "GULF OF LION"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c1"
+      "confidence": "sure",
+      "crop": "r2c1",
+      "note": "По указанию пользователя: Genova в GULF OF LION."
     },
     {
       "port": "Gent",
@@ -1154,8 +1155,9 @@
       "zones": [
         "CENTRAL MEDITERRANEAN"
       ],
-      "confidence": "uncertain",
-      "crop": "r2c1"
+      "confidence": "sure",
+      "crop": "r2c1",
+      "note": "По указанию пользователя: Siena только в CENTRAL MEDITERRANEAN."
     },
     {
       "port": "Silistre",
@@ -1428,8 +1430,8 @@
   ],
   "counts": {
     "ports": 168,
-    "sure": 112,
-    "uncertain": 53,
+    "sure": 114,
+    "uncertain": 51,
     "open": 3
   },
   "letter_links": [
