@@ -1678,7 +1678,8 @@
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
     "Corsica и Sardenya: порты области CORSICA & SARDINIA, морские зоны у берега не определены.",
-    "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports."
+    "Bordeaux–Galicia и Lisboa/Porto: см. sea_boundaries и ports.",
+    "Вода между Сиамом, Филиппинами и узлом China & Japan — не имеет подписи на карте. Какая это зона, не определено."
   ],
   "sea_boundaries": [
     {
@@ -1815,6 +1816,15 @@
       "line": "от узла North Sea к Bergenhus",
       "confidence": "sure",
       "note": "Подтверждено пользователем."
+    },
+    {
+      "zones": [
+        "EAST INDIES",
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "line": "от левого нижнего угла к узлу East Indies",
+      "confidence": "sure",
+      "note": "Линия под узлом East Indies: EAST INDIES сверху, GREAT AUSTRALIAN BIGHT снизу."
     }
   ],
   "trade_nodes_adjacency": [
@@ -1896,6 +1906,23 @@
       ],
       "confidence": "uncertain",
       "note": "Линия к Constantinople; вторая зона — вода Мраморного моря, отнесена к AEGEAN SEA."
+    },
+    {
+      "node": "East Indies",
+      "zones": [
+        "EAST INDIES",
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "confidence": "sure",
+      "note": "Узел на границе EAST INDIES | GREAT AUSTRALIAN BIGHT."
+    },
+    {
+      "node": "China & Japan",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain",
+      "note": "Узел на линии, которая отделяет EAST INDIES от безымянной воды на севере (между Сиамом, Филиппинами и Кореей). Север не определён."
     }
   ],
   "counting_method": [
