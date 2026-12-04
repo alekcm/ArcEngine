@@ -1,7 +1,7 @@
 {
     "_note": "Area connections of the map. The corpus prints them as white lines on the board (rules/02-map-board.md:37); DEBT-MAP-1 tracks how much of the full WE/EE/DC graph is read from the boards versus still a hand-made placeholder. Replace placeholder entries with extracted ones as the E-series work continues.",
     "_verified": {
-        "source": "EU4/Карта мира.jpg crops (Britain: x 1225-2825, y 0-2052; Iberia/South France/Switzerland/Lombardy: x 1000-4650, y 1400-3850; Low Countries/HRE/Alps/Balkans: x 2650-4400, y 850-3000; Scandinavia: x 2500-4500, y 0-1500; Poland/Bohemia-Hungary border: x 3600-4800, y 900-2550), cross-checked against boards/e1a-we-1444-britain.md, e1b-we-1444-northeast.md, e1c-we-1444-south.md, e1d-we-1444-central-italy-med.md, e1e-we-1444-north-east.md",
+        "source": "EU4/Карта мира.jpg crops (Britain: x 1225-2825, y 0-2052; Iberia/South France/Switzerland/Lombardy: x 1000-4650, y 1400-3850; Low Countries/HRE/Alps/Balkans: x 2650-4400, y 850-3000; Scandinavia: x 2500-4500, y 0-1500; Poland/Bohemia-Hungary border: x 3600-4800, y 900-2550; Corsica/Sardinia/Sicily/Central Mediterranean: x 2900-4700, y 2800-4300; Morocco/Algiers/Tunisia/North Sahara: x 1300-4600, y 3500-4700), cross-checked against boards/e1a-we-1444-britain.md, e1b-we-1444-northeast.md, e1c-we-1444-south.md, e1d-we-1444-central-italy-med.md, e1e-we-1444-north-east.md, e1f-we-1444-italy-africa-edge.md",
         "areas": ["SCOTLAND", "IRELAND", "NORTHUMBRIA", "WALES & WESSEX", "EAST ANGLIA",
             "PORTUGAL", "LEON", "CASTILE", "ANDALUCIA", "NAVARRA", "ARAGON", "AQUITAINE",
             "LOIRE", "BURGUNDY", "LANGUEDOC", "SWITZERLAND", "LOMBARDY",
@@ -9,8 +9,10 @@
             "AUSTRIA", "BOHEMIA",
             "TRØNDELAG", "VESTLANDET", "ØSTLANDET", "NORRLAND", "SVEALAND",
             "GÖTALAND & SKÅNE", "JUTLAND", "SJÆLLAND & FYN",
-            "WIELKOPOLSKA"],
-        "note": "Land (white-line) adjacency read directly off the printed board crops. Ireland is an island with no land neighbour (its connections are by Sea Zone, DEBT-PORT-1's own open question, not this one). Sea Zone edges are intentionally left out of this file for now — a Port's facing Sea Zone is a separate, still-open question (DEBT-PORT-1). The old hand-made placeholder (Iberia/France, 8 areas) has been replaced wholesale: it misspelled NAVARRA as 'NAVARRE', wrongly linked CASTILE directly to AQUITAINE (Navarra sits between them — they only share a single coastal point, not a line, so they are NOT adjacent), and mixed three Sea Zones into what should be a land-only graph. Köln's province sits visually inside WESTPHALIA's colour on the board crop, though areas.json lists it under both WESTPHALIA and RHINELAND (a pre-existing transcription duplicate, not an adjacency question — noted, not fixed here). rules/02-map-board.md's own legend (item 5) confirms the black-triangle pattern used around Norway/Sweden and Switzerland/Tirol is simply the 'Mountain border' convention (crossing one costs extra Military Power per 05-basic-actions.md's Castile→Andalucia example) — it is still ordinary Area adjacency, not a special HRE-boundary marking as an earlier e1b-board note had guessed; that earlier open flag is resolved by this. SJÆLLAND & FYN is an island with no land neighbour, like Ireland — its København/Slesvig cluster is fully surrounded by water on this crop.",
+            "WIELKOPOLSKA",
+            "SICILY", "MACARONESIA", "NORTHERN MOROCCO", "SOUTHERN MOROCCO", "ALGIERS",
+            "TUNISIA", "NORTH SAHARA", "TRIPOLITANIA"],
+        "note": "Land (white-line) adjacency read directly off the printed board crops. Ireland is an island with no land neighbour (its connections are by Sea Zone, DEBT-PORT-1's own open question, not this one). Sea Zone edges are intentionally left out of this file for now — a Port's facing Sea Zone is a separate, still-open question (DEBT-PORT-1). The old hand-made placeholder (Iberia/France, 8 areas) has been replaced wholesale: it misspelled NAVARRA as 'NAVARRE', wrongly linked CASTILE directly to AQUITAINE (Navarra sits between them — they only share a single coastal point, not a line, so they are NOT adjacent), and mixed three Sea Zones into what should be a land-only graph. Köln's province sits visually inside WESTPHALIA's colour on the board crop, though areas.json lists it under both WESTPHALIA and RHINELAND (a pre-existing transcription duplicate, not an adjacency question — noted, not fixed here). rules/02-map-board.md's own legend (item 5) confirms the black-triangle pattern used around Norway/Sweden and Switzerland/Tirol is simply the 'Mountain border' convention (crossing one costs extra Military Power per 05-basic-actions.md's Castile→Andalucia example) — it is still ordinary Area adjacency, not a special HRE-boundary marking as an earlier e1b-board note had guessed; that earlier open flag is resolved by this. SJÆLLAND & FYN is an island with no land neighbour, like Ireland — its København/Slesvig cluster is fully surrounded by water on this crop. SICILY and CORSICA & SARDINIA are likewise islands with no land neighbour; MACARONESIA (Madeira, Canarias) is two separate Atlantic island groups, also landless on this graph. CORSICA & SARDINIA is a printed Area name on the crop but — like ROYAL HUNGARY — has no row at all in areas.json; recorded as a stub for the same reason. Also noted in passing (not fixed here, a transcription gap like Picardie/Artois): Oran and Mitidja are printed provinces next to Tlemcen on the Algiers/Tunisia crop, but areas.json's ALGIERS entry lists only Tlemcen.",
         "partial": {
             "SEINE": "only its AQUITAINE-cluster-facing neighbours (BRITTANY & NORMANDY, LOIRE, BURGUNDY) are confirmed; its own board (e1b, Low Countries side) is unread, including whether it reaches FLANDERS & WALLONIA via Picardie/Artois — areas.json has no Area entry for either of those two provinces at all, so that corner can't yet be named even visually.",
             "BRITTANY & NORMANDY": "only its southern/eastern neighbours (SEINE, LOIRE, AQUITAINE) are confirmed; its northern tip (Picardie/Artois, same unidentified-Area gap as above) is unread.",
@@ -27,7 +29,7 @@
             "POMERANIA": "its LOWER SAXONY, BRANDENBURG and WIELKOPOLSKA edges are confirmed; its Baltic-side edges further east are unread.",
             "CROATIA & BOSNIA": "only its VENETIA, AUSTRIA and DALMATIA edges are confirmed; HUNGARIAN PLAIN and SERBIA & ALBANIA are unread.",
             "DALMATIA": "only its CROATIA & BOSNIA and VENETIA edges are confirmed; further south (Serbia & Albania side) is unread.",
-            "NAPLES": "only its CENTRAL ITALY edge is confirmed; SICILY (across the strait — if even a land edge at all) and the Adriatic side are unread.",
+            "NAPLES": "its CENTRAL ITALY edge is confirmed as its only land edge — the Corsica/Sardinia/Sicily/Central Mediterranean crop shows Naples as a peninsula ringed by sea on every other side, with SICILY a separate island with no land connection to it; no further edges expected.",
             "ROYAL HUNGARY": "its AUSTRIA, BOHEMIA, MAZOVIA & MALOPOLSKA and HUNGARIAN PLAIN edges are confirmed. Its own Area is not in areas.json at all — unlike Picardie/Artois this is a named Area used throughout the corpus (bot-targeting-*.md charts reference 'Realm in Royal Hungary' repeatedly, and its Sopron/Pozsony/Szepes provinces are visible on the board crop), so the name is trustworthy, but e2-ee-1444.md's own table transcription (areas.json) is missing the row — a gap for a future DEBT, not this one.",
             "NORRLAND": "its TRØNDELAG and SVEALAND edges are confirmed; its northern/eastern edge (towards Finland/Eastern Europe board, e2) is unread.",
             "GÖTALAND & SKÅNE": "only its SVEALAND edge is confirmed; it is a peninsula tip otherwise ringed by Sea Zones on this crop, so it may simply have no further land edges, but that is not yet certain without reading the full board.",
@@ -35,7 +37,11 @@
             "MAZOVIA & MALOPOLSKA": "an e2 Area read incidentally; only its WIELKOPOLSKA and ROYAL HUNGARY edges (the latter a mountain border, Carpathians) are confirmed. Its Lithuania/Red Ruthenia-side edges are unread.",
             "HUNGARIAN PLAIN": "an e2 Area read incidentally; only its ROYAL HUNGARY and TRANSYLVANIA edges (the latter a mountain border) are confirmed. Its Croatia & Bosnia/Serbia & Albania-side edges are unread.",
             "LITHUANIA": "an e2 Area read incidentally; only its PRUSSIA edge is confirmed. Its Estonia & Livonia/Red Ruthenia-side edges are unread.",
-            "TRANSYLVANIA": "an e2 Area read incidentally; only its HUNGARIAN PLAIN edge (a mountain border) is confirmed."
+            "TRANSYLVANIA": "an e2 Area read incidentally; only its HUNGARIAN PLAIN edge (a mountain border) is confirmed.",
+            "TUNISIA": "its ALGIERS and NORTH SAHARA edges are confirmed; whether it also touches TRIPOLITANIA directly along the coast (bypassing North Sahara) is ambiguous on this crop and not claimed.",
+            "NORTH SAHARA": "its TUNISIA, ALGIERS and TRIPOLITANIA edges are confirmed; it is printed as part of the 'impassable deserts' band (rules/02-map-board.md Map Oddities), but unlike the unnamed desert Areas it does have its own name/Area entry, so ordinary adjacency is recorded for it.",
+            "TRIPOLITANIA": "its NORTH SAHARA edge is confirmed; its CYRENAICA edge crosses from board e1d onto board e4 (Middle East/Africa) with no break in the printed coastline or any 'overland connection' arrow — read as ordinary adjacency, not the distant-connection convention from rules/02-map-board.md (Overland connections to other maps are each explicitly named with an arrow, as seen near Tunisia's 'To Timbuktu' marks; no such marker appears here).",
+            "ALGIERS": "its NORTHERN MOROCCO, SOUTHERN MOROCCO, TUNISIA and NORTH SAHARA edges are confirmed; areas.json's ALGIERS row lists only Tlemcen as a province, but Oran and Mitidja are also printed inside its coloured region on the crop — a transcription gap, not an adjacency question."
         }
     },
 
@@ -92,5 +98,16 @@
     "SVEALAND": ["NORRLAND", "ØSTLANDET", "GÖTALAND & SKÅNE"],
     "GÖTALAND & SKÅNE": ["SVEALAND"],
     "JUTLAND": ["LOWER SAXONY"],
-    "SJÆLLAND & FYN": []
+    "SJÆLLAND & FYN": [],
+
+    "SICILY": [],
+    "MACARONESIA": [],
+    "CORSICA & SARDINIA": [],
+    "NORTHERN MOROCCO": ["SOUTHERN MOROCCO", "ALGIERS"],
+    "SOUTHERN MOROCCO": ["NORTHERN MOROCCO", "ALGIERS"],
+    "ALGIERS": ["NORTHERN MOROCCO", "SOUTHERN MOROCCO", "TUNISIA", "NORTH SAHARA"],
+    "TUNISIA": ["ALGIERS", "NORTH SAHARA"],
+    "NORTH SAHARA": ["ALGIERS", "TUNISIA", "TRIPOLITANIA"],
+    "TRIPOLITANIA": ["NORTH SAHARA", "CYRENAICA"],
+    "CYRENAICA": ["TRIPOLITANIA"]
 }
