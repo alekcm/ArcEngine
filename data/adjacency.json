@@ -1,13 +1,15 @@
 {
     "_note": "Area connections of the map. The corpus prints them as white lines on the board (rules/02-map-board.md:37); DEBT-MAP-1 tracks how much of the full WE/EE/DC graph is read from the boards versus still a hand-made placeholder. Replace placeholder entries with extracted ones as the E-series work continues.",
     "_verified": {
-        "source": "EU4/Карта мира.jpg crops (Britain: x 1225-2825, y 0-2052; Iberia/South France/Switzerland/Lombardy: x 1000-4650, y 1400-3850; Low Countries/HRE/Alps/Balkans: x 2650-4400, y 850-3000), cross-checked against boards/e1a-we-1444-britain.md, e1c-we-1444-south.md, e1d-we-1444-central-italy-med.md, e1e-we-1444-north-east.md",
+        "source": "EU4/Карта мира.jpg crops (Britain: x 1225-2825, y 0-2052; Iberia/South France/Switzerland/Lombardy: x 1000-4650, y 1400-3850; Low Countries/HRE/Alps/Balkans: x 2650-4400, y 850-3000; Scandinavia: x 2500-4500, y 0-1500), cross-checked against boards/e1a-we-1444-britain.md, e1b-we-1444-northeast.md, e1c-we-1444-south.md, e1d-we-1444-central-italy-med.md, e1e-we-1444-north-east.md",
         "areas": ["SCOTLAND", "IRELAND", "NORTHUMBRIA", "WALES & WESSEX", "EAST ANGLIA",
             "PORTUGAL", "LEON", "CASTILE", "ANDALUCIA", "NAVARRA", "ARAGON", "AQUITAINE",
             "LOIRE", "BURGUNDY", "LANGUEDOC", "SWITZERLAND", "LOMBARDY",
             "NETHERLANDS", "FLANDERS & WALLONIA", "WESTPHALIA", "BAVARIA & SWABIA", "TIROL",
-            "AUSTRIA", "BOHEMIA"],
-        "note": "Land (white-line) adjacency read directly off the printed board crops. Ireland is an island with no land neighbour (its connections are by Sea Zone, DEBT-PORT-1's own open question, not this one). Sea Zone edges are intentionally left out of this file for now — a Port's facing Sea Zone is a separate, still-open question (DEBT-PORT-1). The old hand-made placeholder (Iberia/France, 8 areas) has been replaced wholesale: it misspelled NAVARRA as 'NAVARRE', wrongly linked CASTILE directly to AQUITAINE (Navarra sits between them — they only share a single coastal point, not a line, so they are NOT adjacent), and mixed three Sea Zones into what should be a land-only graph. Köln's province sits visually inside WESTPHALIA's colour on the board crop, though areas.json lists it under both WESTPHALIA and RHINELAND (a pre-existing transcription duplicate, not an adjacency question — noted, not fixed here).",
+            "AUSTRIA", "BOHEMIA",
+            "TRØNDELAG", "VESTLANDET", "ØSTLANDET", "NORRLAND", "SVEALAND",
+            "GÖTALAND & SKÅNE", "JUTLAND", "SJÆLLAND & FYN"],
+        "note": "Land (white-line) adjacency read directly off the printed board crops. Ireland is an island with no land neighbour (its connections are by Sea Zone, DEBT-PORT-1's own open question, not this one). Sea Zone edges are intentionally left out of this file for now — a Port's facing Sea Zone is a separate, still-open question (DEBT-PORT-1). The old hand-made placeholder (Iberia/France, 8 areas) has been replaced wholesale: it misspelled NAVARRA as 'NAVARRE', wrongly linked CASTILE directly to AQUITAINE (Navarra sits between them — they only share a single coastal point, not a line, so they are NOT adjacent), and mixed three Sea Zones into what should be a land-only graph. Köln's province sits visually inside WESTPHALIA's colour on the board crop, though areas.json lists it under both WESTPHALIA and RHINELAND (a pre-existing transcription duplicate, not an adjacency question — noted, not fixed here). rules/02-map-board.md's own legend (item 5) confirms the black-triangle pattern used around Norway/Sweden and Switzerland/Tirol is simply the 'Mountain border' convention (crossing one costs extra Military Power per 05-basic-actions.md's Castile→Andalucia example) — it is still ordinary Area adjacency, not a special HRE-boundary marking as an earlier e1b-board note had guessed; that earlier open flag is resolved by this. SJÆLLAND & FYN is an island with no land neighbour, like Ireland — its København/Slesvig cluster is fully surrounded by water on this crop.",
         "partial": {
             "SEINE": "only its AQUITAINE-cluster-facing neighbours (BRITTANY & NORMANDY, LOIRE, BURGUNDY) are confirmed; its own board (e1b, Low Countries side) is unread, including whether it reaches FLANDERS & WALLONIA via Picardie/Artois — areas.json has no Area entry for either of those two provinces at all, so that corner can't yet be named even visually.",
             "BRITTANY & NORMANDY": "only its southern/eastern neighbours (SEINE, LOIRE, AQUITAINE) are confirmed; its northern tip (Picardie/Artois, same unidentified-Area gap as above) is unread.",
@@ -19,13 +21,15 @@
             "AUSTRIA": "its TIROL, BOHEMIA, ROYAL HUNGARY and CROATIA & BOSNIA edges are confirmed; HUNGARIAN PLAIN is unread.",
             "BOHEMIA": "its BAVARIA & SWABIA, AUSTRIA and SAXONY edges are confirmed; its Poland-facing edges (Silesia, Olomouc's own neighbours) are unread.",
             "SAXONY": "only its BOHEMIA, LOWER SAXONY and BRANDENBURG edges are confirmed; its western edge (Rhineland? Bavaria & Swabia?) is unread.",
-            "LOWER SAXONY": "only its WESTPHALIA, SAXONY, POMERANIA and BRANDENBURG edges are confirmed; Jutland/the Danish side is unread.",
+            "LOWER SAXONY": "its WESTPHALIA, SAXONY, POMERANIA, BRANDENBURG and JUTLAND edges are confirmed; no further edges expected (it is bounded by sea to the north).",
             "BRANDENBURG": "only its SAXONY, LOWER SAXONY and POMERANIA edges are confirmed; its Polish-side edges (Wielkopolska) are unread.",
             "POMERANIA": "only its LOWER SAXONY and BRANDENBURG edges are confirmed; its Baltic/Polish-side edges are unread.",
             "CROATIA & BOSNIA": "only its VENETIA, AUSTRIA and DALMATIA edges are confirmed; HUNGARIAN PLAIN and SERBIA & ALBANIA are unread.",
             "DALMATIA": "only its CROATIA & BOSNIA and VENETIA edges are confirmed; further south (Serbia & Albania side) is unread.",
             "NAPLES": "only its CENTRAL ITALY edge is confirmed; SICILY (across the strait — if even a land edge at all) and the Adriatic side are unread.",
-            "ROYAL HUNGARY": "only its AUSTRIA edge is confirmed. Its own Area is not in areas.json at all — unlike Picardie/Artois this is a named Area used throughout the corpus (bot-targeting-*.md charts reference 'Realm in Royal Hungary' repeatedly, and its Sopron/Pozsony/Szepes provinces are visible on the board crop), so the name is trustworthy, but e2-ee-1444.md's own table transcription (areas.json) is missing the row — a gap for a future DEBT, not this one."
+            "ROYAL HUNGARY": "only its AUSTRIA edge is confirmed. Its own Area is not in areas.json at all — unlike Picardie/Artois this is a named Area used throughout the corpus (bot-targeting-*.md charts reference 'Realm in Royal Hungary' repeatedly, and its Sopron/Pozsony/Szepes provinces are visible on the board crop), so the name is trustworthy, but e2-ee-1444.md's own table transcription (areas.json) is missing the row — a gap for a future DEBT, not this one.",
+            "NORRLAND": "its TRØNDELAG and SVEALAND edges are confirmed; its northern/eastern edge (towards Finland/Eastern Europe board, e2) is unread.",
+            "GÖTALAND & SKÅNE": "only its SVEALAND edge is confirmed; it is a peninsula tip otherwise ringed by Sea Zones on this crop, so it may simply have no further land edges, but that is not yet certain without reading the full board."
         }
     },
 
@@ -61,11 +65,20 @@
     "AUSTRIA": ["TIROL", "BOHEMIA", "ROYAL HUNGARY", "CROATIA & BOSNIA"],
     "BOHEMIA": ["BAVARIA & SWABIA", "AUSTRIA", "SAXONY"],
     "SAXONY": ["BOHEMIA", "LOWER SAXONY", "BRANDENBURG"],
-    "LOWER SAXONY": ["WESTPHALIA", "SAXONY", "POMERANIA", "BRANDENBURG"],
+    "LOWER SAXONY": ["WESTPHALIA", "SAXONY", "POMERANIA", "BRANDENBURG", "JUTLAND"],
     "BRANDENBURG": ["SAXONY", "LOWER SAXONY", "POMERANIA"],
     "POMERANIA": ["LOWER SAXONY", "BRANDENBURG"],
     "ROYAL HUNGARY": ["AUSTRIA"],
     "CROATIA & BOSNIA": ["VENETIA", "AUSTRIA", "DALMATIA"],
     "DALMATIA": ["CROATIA & BOSNIA", "VENETIA"],
-    "NAPLES": ["CENTRAL ITALY"]
+    "NAPLES": ["CENTRAL ITALY"],
+
+    "TRØNDELAG": ["VESTLANDET", "ØSTLANDET", "NORRLAND"],
+    "VESTLANDET": ["TRØNDELAG", "ØSTLANDET"],
+    "ØSTLANDET": ["VESTLANDET", "TRØNDELAG", "SVEALAND"],
+    "NORRLAND": ["TRØNDELAG", "SVEALAND"],
+    "SVEALAND": ["NORRLAND", "ØSTLANDET", "GÖTALAND & SKÅNE"],
+    "GÖTALAND & SKÅNE": ["SVEALAND"],
+    "JUTLAND": ["LOWER SAXONY"],
+    "SJÆLLAND & FYN": []
 }
