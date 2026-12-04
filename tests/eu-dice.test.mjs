@@ -139,3 +139,15 @@ test('кубы боя: неизвестный вид кубов отклоняе
     assert.match(res.reason, /кубов/);
     assert.equal(JSON.stringify(state.mats[0]), before);
 });
+
+// The Exploration Die, read from its die sheet (EU4/Токены, жетоны и модели/Без названия.jpg):
+// three faces of 1, one of 2, and two hazard faces (a 2 and a 3 with the skull).
+test('кубик разведки: грани совпадают с листом (три 1, одна 2, опасные 2 и 3)', () => {
+    const P = page();
+    const faces = P.Data.COLONIES.DIE_FACES;
+    assert.equal(faces.length, 6);
+    const key = f => (f.hazard ? 'skull' : 'plain') + f.n;
+    const counts = {};
+    for (const f of faces) counts[key(f)] = (counts[key(f)] || 0) + 1;
+    assert.equal(JSON.stringify(counts), JSON.stringify({ plain1: 3, plain2: 1, skull2: 1, skull3: 1 }));
+});

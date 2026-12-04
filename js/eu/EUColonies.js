@@ -11,17 +11,17 @@
 // Known limits, stated where they bite and not hidden:
 //   * Sea connections (Light Ships, Sea Zones, port → Sea Zone links) are not on
 //     the corpus as data (DEBT-PORT-1). Colonize chains are read over land only.
-//   * The Exploration Die faces are not printed as text; see DIE_FACES below.
+//   * The Exploration Die faces are read from its die sheet, not from the text;
+//     see DIE_FACES below.
 
 const EUColonies = {
     /** The printed numbers of the Colonies rules live in EURulesData.COLONIES. */
     C: EURulesData.COLONIES,
 
     /**
-     * Faces of the Exploration Die as the two charts allow. The text names the hazard
-     * branch as "2 [skull] or 3 [skull]" and the ordinary branch as "1 or 2" (solo
-     * chart, node 5), so the faces are: 1 and 2 ordinary, 2 and 3 with hazard. The
-     * number of each face is not printed in the text. Check against a physical die.
+     * Faces of the Exploration Die, read from the die sheet (Без названия.jpg): 1 three
+     * times, 2 once ordinary, and 2 and 3 each with the skull hazard. The text names
+     * the hazard branch as "2 [skull] or 3 [skull]" and agrees with the sheet.
      */
     /** The faces of the Exploration Die, read from EURulesData.COLONIES. */
     DIE_FACES: EURulesData.COLONIES.DIE_FACES,

@@ -772,10 +772,12 @@ const EURulesData = {
         REROLLS_MAX: 2,
         // A hazard face costs 1 more Diplomatic Power, and allows vacant Territories only.
         HAZARD_DIP: 1,
-        // Faces of the Exploration Die: see EUColonies for the reading of the two charts.
+        // Faces of the Exploration Die, read from its die sheet (EU4/Токены, жетоны и
+        // модели/Без названия.jpg): three faces show 1, one shows 2, and two carry the
+        // skull hazard — a 2 and a 3. The text names the same two hazard faces.
         DIE_FACES: [
-            { n: 1, hazard: false }, { n: 2, hazard: false }, { n: 2, hazard: true },
-            { n: 3, hazard: true }, { n: 1, hazard: false }, { n: 2, hazard: false },
+            { n: 1, hazard: false }, { n: 1, hazard: false }, { n: 1, hazard: false },
+            { n: 2, hazard: false }, { n: 2, hazard: true }, { n: 3, hazard: true },
         ],
     },
 
