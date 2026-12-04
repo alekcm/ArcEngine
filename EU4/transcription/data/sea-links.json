@@ -536,10 +536,12 @@
     {
       "port": "Galicia",
       "zones": [
-        "BAY OF BISCAY"
+        "BAY OF BISCAY",
+        "CENTRAL ATLANTIC"
       ],
       "confidence": "uncertain",
-      "crop": "r2c0"
+      "crop": "r2c0",
+      "note": "Короткая линия Bordeaux–Galicia: Bay of Biscay справа, Central Atlantic слева. Граница к Central Atlantic проверена по линии из Bordeaux влево."
     },
     {
       "port": "Gazzah",
@@ -1671,5 +1673,34 @@
   "sea_boundary_rule": "Любая тёмная линия в открытой воде между двумя морскими зонами — граница. Её концы не важны: линия может идти от узла к узлу, от узла к порту, от порта к порту или просто обрываться. Порт, который касается линии (стоит в её конце или на ней), смежен с обеими зонами по обе стороны линии. Подтверждено пользователем: North Sea / Norwegian Sea (линия от North Sea до Bergenhus); ENGLISH CHANNEL / EASTERN ATLANTIC (линия Wessex–Rennes).",
   "sea_open_questions": [
     "Линия от узла Bordeaux к границе Wessex–Rennes — тоже граница. Нужно определить две зоны по обе стороны."
+  ],
+  "sea_boundaries": [
+    {
+      "zones": [
+        "EASTERN ATLANTIC",
+        "BAY OF BISCAY"
+      ],
+      "line": "от узла Bordeaux вверх",
+      "confidence": "sure",
+      "note": "Линия из Bordeaux вверх-вправо, Eastern Atlantic слева, Bay of Biscay справа."
+    },
+    {
+      "zones": [
+        "EASTERN ATLANTIC",
+        "CENTRAL ATLANTIC"
+      ],
+      "line": "от узла Bordeaux влево",
+      "confidence": "sure",
+      "note": "Линия из Bordeaux влево, Eastern Atlantic сверху, Central Atlantic снизу (по подписи)."
+    },
+    {
+      "zones": [
+        "BAY OF BISCAY",
+        "CENTRAL ATLANTIC"
+      ],
+      "line": "от Bordeaux к якорю Galicia",
+      "confidence": "uncertain",
+      "note": "Короткая линия Bordeaux–Galicia. Порт Galicia на ней. Зона слева — Central Atlantic (по линии влево из Bordeaux)."
+    }
   ]
 }
