@@ -1,0 +1,35 @@
+{
+  "status": "partial",
+  "source": "EU4/Карта мира.jpg (1444 SETUP, Western Europe). Crops read at 1:1: British Isles (x 1000–2000, y 200–1000) and Ireland/Wales/Channel (x 1000–2000, y 900–1700).",
+  "method": "A port anchor (якорь) is linked to the named Sea Zone on the water side of its coast. Sea Zone borders are not drawn on the board, so each link is a reading: 'sure' means the port is on a coast with only one named zone next to it; 'uncertain' means the water beside it is unlabeled or the zone boundary is not visible.",
+  "zones_seen": [
+    "NORTH SEA", "DOGGERBANK", "NORTHEASTERN ATLANTIC", "ENGLISH CHANNEL", "EASTERN ATLANTIC",
+    "NORWEGIAN SEA", "BALTIC SEA", "GULF OF BOTHNIA", "BAY OF BISCAY", "GULF OF LION",
+    "WESTERN MEDITERRANEAN", "CENTRAL MEDITERRANEAN", "ADRIATIC SEA", "AEGEAN SEA",
+    "BLACK SEA", "EASTERN MEDITERRANEAN", "CENTRAL ATLANTIC"
+  ],
+  "ports": [
+    { "port": "Aberdeen", "zones": ["NORTH SEA"], "confidence": "sure" },
+    { "port": "Lothian", "zones": ["NORTH SEA"], "confidence": "sure" },
+    { "port": "Northumberland", "zones": ["NORTH SEA"], "confidence": "sure" },
+    { "port": "Essex", "zones": ["NORTH SEA"], "confidence": "sure" },
+    { "port": "London", "zones": ["NORTH SEA", "ENGLISH CHANNEL"], "confidence": "uncertain" },
+    { "port": "Wessex", "zones": ["ENGLISH CHANNEL"], "confidence": "sure" },
+    { "port": "Caux", "zones": ["ENGLISH CHANNEL"], "confidence": "sure" },
+    { "port": "Normandie", "zones": ["ENGLISH CHANNEL"], "confidence": "sure" },
+    { "port": "Ayrshire", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Ulaith", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Pale", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Laighin", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Mhumhain", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Lancashire", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Wales", "zones": ["NORTHEASTERN ATLANTIC"], "confidence": "uncertain" },
+    { "port": "Rennes", "zones": ["ENGLISH CHANNEL"], "confidence": "uncertain" },
+    { "port": "Nantes", "zones": ["BAY OF BISCAY"], "confidence": "uncertain" }
+  ],
+  "open": [
+    "Sea Zone borders are not drawn on the board; the thin lines between port anchors (Wessex–Rennes, Laighin–Wales) and to the trade nodes are not explained in the text. Their meaning must be confirmed before any link is taken from them.",
+    "Northeastern Atlantic / Irish Sea / Eastern Atlantic boundary is not labeled.",
+    "Western Europe continent (France, Iberia, Italy, Balkans, Scandinavia, Baltic, Mediterranean), Eastern Europe, Distant Continents (letters A–I) — not read yet."
+  ]
+}
