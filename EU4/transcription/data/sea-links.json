@@ -161,10 +161,12 @@
     {
       "port": "Baleares",
       "zones": [
+        "GULF OF LION",
         "WESTERN MEDITERRANEAN"
       ],
       "confidence": "sure",
-      "crop": "r3c1"
+      "crop": "r3c1",
+      "note": "Линия от узла Genoa влево проходит через якорь Baleares: GULF OF LION сверху, WESTERN MEDITERRANEAN снизу. Порт на линии."
     },
     {
       "port": "Baluchistan",
@@ -1630,6 +1632,15 @@
       "line": "от узла North Sea к Bergenhus",
       "confidence": "sure",
       "note": "Подтверждено пользователем."
+    },
+    {
+      "zones": [
+        "GULF OF LION",
+        "WESTERN MEDITERRANEAN"
+      ],
+      "line": "от узла Genoa влево к левому краю",
+      "confidence": "sure",
+      "note": "Граница Gulf of Lion (сверху) и Western Med (снизу). Baleares на линии."
     }
   ],
   "trade_nodes_adjacency": [

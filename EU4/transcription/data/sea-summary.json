@@ -304,11 +304,14 @@
       ]
     },
     "GULF OF LION": {
-      "neighbors": [],
+      "neighbors": [
+        "WESTERN MEDITERRANEAN"
+      ],
       "trade_nodes": [
         "Genoa"
       ],
       "ports": [
+        "Baleares",
         "Barcelona",
         "Genova?",
         "Montpellier",
@@ -476,7 +479,8 @@
     },
     "WESTERN MEDITERRANEAN": {
       "neighbors": [
-        "CENTRAL MEDITERRANEAN"
+        "CENTRAL MEDITERRANEAN",
+        "GULF OF LION"
       ],
       "trade_nodes": [
         "Genoa"
