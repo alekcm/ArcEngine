@@ -11,6 +11,7 @@
     "CARIBBEAN SEA",
     "CENTRAL ATLANTIC",
     "CENTRAL MEDITERRANEAN",
+    "DOGGERBANK",
     "EAST AFRICAN COAST",
     "EAST INDIES",
     "EASTERN ATLANTIC",
@@ -1980,7 +1981,7 @@
         "Adriatic Sea"
       ],
       "ports": [
-        "Albania",
+        "Albania?",
         "Ancona",
         "Bari",
         "Ferrara",
@@ -1993,17 +1994,24 @@
     },
     "AEGEAN SEA": {
       "neighbors": [
-        "BLACK SEA"
+        "BLACK SEA",
+        "EASTERN MEDITERRANEAN"
       ],
       "trade_nodes": [
+        "Alexandria",
         "Black Sea"
       ],
       "ports": [
-        "Athina",
-        "Edirne",
-        "Hüdavendigar",
+        "Athina?",
+        "Constantinopel",
+        "Creta",
+        "Edirne?",
+        "Hüdavendigar?",
         "Izmir",
+        "Menteşe",
+        "Morea",
         "Naxos",
+        "Rhodes",
         "Selanik"
       ]
     },
@@ -2019,20 +2027,20 @@
       "ports": [
         "Danzig",
         "Gotland",
-        "Holstein",
+        "Holstein?",
         "Königsberg",
-        "København",
+        "København?",
         "Livland",
         "Lund",
-        "Lübeck",
-        "Marienburg",
+        "Lübeck?",
+        "Marienburg?",
         "Mecklenburg",
         "Nyland",
         "Reval",
         "Stettin",
         "Stockholm",
         "Stralsund",
-        "Åbo",
+        "Åbo?",
         "Östergötland"
       ]
     },
@@ -2045,8 +2053,8 @@
         "Bordeaux"
       ],
       "ports": [
-        "Galicia",
-        "Nantes",
+        "Galicia?",
+        "Nantes?",
         "Navarra",
         "Saintonge"
       ]
@@ -2070,8 +2078,7 @@
         "Kastamonu",
         "Silistre",
         "Sinope",
-        "Trebizond",
-        "Yedi Shkul"
+        "Trebizond"
       ]
     },
     "CARIBBEAN SEA": {
@@ -2079,23 +2086,24 @@
       "trade_nodes": [],
       "ports": [
         "Antilles",
-        "Central America",
-        "Florida",
-        "Mississippi"
+        "Central America?",
+        "Florida?",
+        "Mississippi?"
       ]
     },
     "CENTRAL ATLANTIC": {
       "neighbors": [
         "BAY OF BISCAY",
-        "EASTERN ATLANTIC"
+        "EASTERN ATLANTIC",
+        "SOUTHEASTERN ATLANTIC"
       ],
       "trade_nodes": [
         "Bordeaux"
       ],
       "ports": [
-        "Canarias",
-        "Galicia",
-        "Madeira"
+        "Canarias?",
+        "Galicia?",
+        "Madeira?"
       ]
     },
     "CENTRAL MEDITERRANEAN": {
@@ -2111,73 +2119,94 @@
       "ports": [
         "Bizerte",
         "Mesina",
-        "Napoli",
+        "Napoli?",
         "Palermo",
-        "Pisa",
+        "Pisa?",
         "Roma",
         "Salerno",
-        "Siena",
+        "Siena?",
         "Sousse",
         "Tripoli",
         "Tunis"
       ]
     },
+    "DOGGERBANK": {
+      "neighbors": [
+        "NORTH SEA"
+      ],
+      "trade_nodes": [
+        "English Channel",
+        "North Sea"
+      ],
+      "ports": []
+    },
     "EAST AFRICAN COAST": {
       "neighbors": [],
       "trade_nodes": [],
       "ports": [
-        "Ajuuraan",
-        "Kilwa",
+        "Ajuuraan?",
+        "Kilwa?",
         "Natal"
       ]
     },
     "EAST INDIES": {
-      "neighbors": [],
-      "trade_nodes": [],
+      "neighbors": [
+        "GREAT AUSTRALIAN BIGHT",
+        "INDIAN OCEAN",
+        "SEA OF JAPAN",
+        "SOUTHEASTERN PACIFIC"
+      ],
+      "trade_nodes": [
+        "China & Japan",
+        "East Indies"
+      ],
       "ports": [
-        "Aceh",
+        "Aceh?",
         "Brunei",
-        "Canton",
+        "Canton?",
         "Java",
-        "Malacca",
+        "Malacca?",
         "Moluccas",
-        "Papua",
-        "Philippines",
-        "Siam",
-        "South Sumatra",
+        "Papua?",
+        "Philippines?",
+        "Siam?",
+        "South Sumatra?",
         "Timor",
-        "Vogelkop"
+        "Vogelkop?"
       ]
     },
     "EASTERN ATLANTIC": {
       "neighbors": [
         "BAY OF BISCAY",
-        "CENTRAL ATLANTIC"
+        "CENTRAL ATLANTIC",
+        "NORTHWESTERN ATLANTIC"
       ],
       "trade_nodes": [
         "Bordeaux"
       ],
       "ports": [
         "Gharb",
-        "Lisboa",
-        "Mhumhain",
-        "Porto",
+        "Lisboa?",
+        "Mhumhain?",
+        "Porto?",
         "Rennes",
-        "Sevilla",
-        "Tangiers",
+        "Sevilla?",
+        "Tangiers?",
         "Wessex"
       ]
     },
     "EASTERN MEDITERRANEAN": {
       "neighbors": [
         "ADRIATIC SEA",
+        "AEGEAN SEA",
         "CENTRAL MEDITERRANEAN"
       ],
       "trade_nodes": [
-        "Adriatic Sea"
+        "Adriatic Sea",
+        "Alexandria"
       ],
       "ports": [
-        "Adana",
+        "Adana?",
         "Bangazi",
         "Creta",
         "Cyprus",
@@ -2185,7 +2214,8 @@
         "Gazzah",
         "Iskandariyya",
         "Jaffa",
-        "Karaman",
+        "Karaman?",
+        "Menteşe",
         "Morea",
         "Rhodes",
         "Tarabulus",
@@ -2194,11 +2224,13 @@
       ]
     },
     "EASTERN PACIFIC": {
-      "neighbors": [],
+      "neighbors": [
+        "SEA OF JAPAN"
+      ],
       "trade_nodes": [],
       "ports": [
         "California",
-        "Mexico"
+        "Mexico?"
       ]
     },
     "ENGLISH CHANNEL": {
@@ -2214,16 +2246,21 @@
         "Caux",
         "Essex",
         "Normandie",
-        "Picardie",
+        "Picardie?",
         "Rennes",
         "Wessex"
       ]
     },
     "GREAT AUSTRALIAN BIGHT": {
-      "neighbors": [],
-      "trade_nodes": [],
+      "neighbors": [
+        "EAST INDIES",
+        "SOUTHEASTERN PACIFIC"
+      ],
+      "trade_nodes": [
+        "East Indies"
+      ],
       "ports": [
-        "Southern Australia",
+        "Southern Australia?",
         "Western Australia"
       ]
     },
@@ -2246,27 +2283,29 @@
       ],
       "ports": [
         "Barcelona",
-        "Genova",
+        "Genova?",
         "Montpellier",
         "Provence"
       ]
     },
     "INDIAN OCEAN": {
-      "neighbors": [],
+      "neighbors": [
+        "EAST INDIES"
+      ],
       "trade_nodes": [],
       "ports": [
         "Adal",
         "Baluchistan",
-        "Basra",
+        "Basra?",
         "Bengal",
-        "Burma",
+        "Burma?",
         "Coromandel",
-        "Fars",
+        "Fars?",
         "Goa",
         "Gujarat",
-        "Hejaz",
+        "Hejaz?",
         "Hormuz",
-        "Madagascar",
+        "Madagascar?",
         "Upper Egypt",
         "Yemen"
       ]
@@ -2285,42 +2324,47 @@
       "ports": [
         "Aberdeen",
         "Amsterdam",
-        "Antwerpen",
+        "Antwerpen?",
         "Bergenhus",
         "Bremen",
         "Brugge",
         "Essex",
         "Friesland",
-        "Gent",
-        "Hamburg",
+        "Gent?",
+        "Hamburg?",
         "London",
         "Lothian",
         "Northumberland",
-        "Slesvig",
+        "Slesvig?",
         "Zeeland"
       ]
     },
     "NORTHEASTERN ATLANTIC": {
-      "neighbors": [],
+      "neighbors": [
+        "NORTHWESTERN ATLANTIC"
+      ],
       "trade_nodes": [],
       "ports": [
-        "Ayrshire",
-        "Laighin",
-        "Lancashire",
-        "Pale",
-        "Ulaidh",
-        "Ulaith",
-        "Wales"
+        "Ayrshire?",
+        "Laighin?",
+        "Lancashire?",
+        "Pale?",
+        "Ulaidh?",
+        "Ulaith?",
+        "Wales?"
       ]
     },
     "NORTHWESTERN ATLANTIC": {
-      "neighbors": [],
+      "neighbors": [
+        "EASTERN ATLANTIC",
+        "NORTHEASTERN ATLANTIC"
+      ],
       "trade_nodes": [],
       "ports": [
         "Canada",
         "Hudson Bay",
         "New England",
-        "Virginia"
+        "Virginia?"
       ]
     },
     "NORWEGIAN SEA": {
@@ -2336,10 +2380,15 @@
       ]
     },
     "SEA OF JAPAN": {
-      "neighbors": [],
-      "trade_nodes": [],
+      "neighbors": [
+        "EAST INDIES",
+        "EASTERN PACIFIC"
+      ],
+      "trade_nodes": [
+        "China & Japan"
+      ],
       "ports": [
-        "Beijing",
+        "Beijing?",
         "Honshu",
         "Korea",
         "Kyushu"
@@ -2355,25 +2404,30 @@
         "Lübeck"
       ],
       "ports": [
-        "Akershus",
-        "Borgarsysla",
+        "Akershus?",
+        "Borgarsysla?",
         "Lund"
       ]
     },
     "SOUTHEASTERN ATLANTIC": {
-      "neighbors": [],
+      "neighbors": [
+        "CENTRAL ATLANTIC"
+      ],
       "trade_nodes": [],
       "ports": [
         "Angola",
         "Benin",
-        "Cape of Good Hope",
+        "Cape of Good Hope?",
         "Gold Coast",
         "Kongo",
-        "Mali"
+        "Mali?"
       ]
     },
     "SOUTHEASTERN PACIFIC": {
-      "neighbors": [],
+      "neighbors": [
+        "EAST INDIES",
+        "GREAT AUSTRALIAN BIGHT"
+      ],
       "trade_nodes": [],
       "ports": [
         "Chile",
@@ -2386,7 +2440,7 @@
       "ports": [
         "Bahia",
         "La Plata",
-        "Pernambuco",
+        "Pernambuco?",
         "Rio de Janeiro"
       ]
     },
@@ -2400,7 +2454,7 @@
       "ports": [
         "Baleares",
         "Ceuta",
-        "Gibraltar",
+        "Gibraltar?",
         "Kabylia",
         "Mitidja",
         "Murcia",
