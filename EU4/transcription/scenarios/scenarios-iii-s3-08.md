@@ -36,7 +36,7 @@ Use the 1618 setup side of the Western Europe map board. Some Areas are off limi
 - **8 жёлтых кругов, Thirty Years' War:** FLANDERS & WALLONIA, WESTPHALIA, RHINELAND, SAXONY, BRANDENBURG, BOHEMIA, BAVARIA & SWABIA, POMERANIA.
 - **8 оранжевых кругов, Great Northern War и Italian Wars:** JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY.
 
-Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Отдельная схема — `EU4/Карты/S3-08.PNG` (880 × 815).
+Область может присутствовать в обоих цветовых списках. Эта цветовая легенда не применяется к кругам S3-03 или портовым точкам S3-06. Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Отдельная схема — `EU4/Карты/S3-08.PNG` (880 × 815).
 
 ### Trade deck
 
