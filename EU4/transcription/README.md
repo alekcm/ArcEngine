@@ -1,8 +1,18 @@
-> **Состояние на 2026-12-02:** актуальный план оставшихся работ — `PLAN-2026-12-02.md` (он заменяет очередь `PLAN-2026-12-01.md`). Из иллюстраций Scenarios I полностью перенесены и проверены Western Europe (страницы 1, 6, 8, 14) и Distant Continents (обе стороны, партия 9.149); остаток по книге — приложение со схемами целей ботов (физические страницы 10–12, шаг A2). Подробность — в `scenarios/scenarios-i-map-illustrations.md` и `PLAN-2026-12-02.md`.
-
 # Перенос Europa Universalis: The Price of Power в текст
 
 Цель — сохранить правила и данные компонентов так, чтобы ими можно было пользоваться без обращения к исходным изображениям и PDF. Это каталог рабочей транскрипции, а не реализация правил в движке.
+
+## География — 2026-12-05
+
+- Области и провинции — `../review/areas.md`: 194 области, размеры, столицы, религии и различия между годами.
+- Соседство областей — `../review/adjacency.md`: 336 взаимных связей, включая горные границы и переходы между картами.
+- Граница СРИ — `../review/hre-boundary.md`: отдельный файл для проверки.
+- Моря и океаны — `Моря и океаны.txt`: морские зоны, порты, торговые слоты и соединения.
+
+В файлах областей значения через `/` относятся к 1444/1618; без слеша — к обоим годам.
+Старые географические расшифровки E1–E4/E7, их отчёт F1, таблицы карты из Scenarios I и прежние `areas.json`/`adjacency.json` удалены, а не оставлены параллельными источниками. Оригинальные изображения, правила, карты держав и сценарные условия сохранены. `realms.md` этой проверкой не изменялся.
+
+**Игровой импорт пока не перенесён на эти файлы.** `tools/eu-extract.mjs`, `tools/eu-import.mjs`, `tools/eu-server.mjs`, проверки и встроенная копия в `js/eu/EUData.js` ещё относятся к старому формату. Не восстанавливать удалённые таблицы из этой копии и не запускать старую генерацию для обновления географии. Извлекатель по-прежнему содержит отдельные таблицы Distant Continents; их перенос относится к следующему изменению кода. Удаление источников не означает, что игра уже использует исправленную карту.
 
 ## Содержимое
 
@@ -14,7 +24,7 @@
 - `rules/` — транскрипция основной книги, включая справочные страницы.
 - `cards/` — отдельные транскрипции карт.
 - `boards/status-and-player-mats.md` — подписи и шкалы планшета статуса и изображений планшетов игрока и бота.
-- `boards/e0-board-identification.md` … `boards/e7d-2-1618-deluxe-cjk-copyright.md` — транскрипции игрового поля (сторона 1444: WE/EE/ME/AFRICA/DC/N&CA; сторона 1618: обзор Deluxe-скана) и верификации E7 (подчёркивания/картуши, атрибуции Areas, player aid, столицы, вассалы/колонии, Trade Nodes, соединения, HRE-пунктир, копирайт). Свод поля и backlog — `boards/e7-summary-and-verification-backlog.md`.
+- `boards/e0-board-identification.md` — изображения, компоновка и общие элементы поля; `boards/e5-base-1444-duplicate.md` — сравнение изображений; `boards/e6a`–`e6g` — сценарные маски и состав используемых частей поля. География находится в файлах, перечисленных выше.
 - `BATCHES.md` — очередь и журнал партий; диапазон и результат записывать в журнал.
 - `REPORT-F2.md` — итоговый отчёт покрытия: 83 файла реестра → статус → где перенесено → остаточные пробелы (партия 9.202).
 - `PLAN-2026-12-01.md` — прежний обзор охвата и поэтапный план; очередь заменена `PLAN-2026-12-02.md`, промежуточные записи сохранены как история.
@@ -33,6 +43,8 @@ PDF основной книги — 48 физических страниц, solo
 Количество позиций на PNG оценено автоматически и сопоставлено с перечнем компонентов в `INVENTORY.md`. Принадлежность каждой карты к изданию, её ID, полнота карточного содержания, версий поля и материалов из TXT пока **не установлены**. Имена файлов и размеры не доказывают состав компонентов. Отсутствующие материалы можно подтверждать только после сверки с перечнями компонентов и самими источниками. Реестр не означает, что содержимое уже транскрибировано.
 
 ## Приоритет источников
+
+Для географии используются исправленные файлы из раздела «География» выше; прежние трактовки удалены. Следующее правило относится к остальным материалам.
 
 Сначала сохраняем текст именно данного источника и его версию, включая ошибки и расхождения. Существующие TXT — заготовка для сверки, не доказанный эталон. При противоречиях не перезаписываем одно другим: записываем оба варианта и источник каждого. Какой из них применять в игре, решается отдельно после проверки версий и возможных официальных исправлений.
 
@@ -71,7 +83,7 @@ Military Deck 2023: `cards/actions-military-rows01-02.md` и `cards/actions-mili
 
 События Age IV: `cards/events-age-4-row01.md`, `cards/events-age-4-row02.md`, `cards/events-age-4-row03.md`, `cards/events-age-4-row04.md`, `cards/events-age-4-row05.md` — все 50 позиций листа.
 
-Планшеты: `boards/status-and-player-mats.md` — Status Mat и видимые части Player Mat и Bot Mat. Игровое поле перенесено полностью (шаг E, партии 9.173–9.196): сторона 1444 — `boards/e0-board-identification.md`, `e1a…e1f` (Western Europe), `e2-ee-1444.md` (Eastern Europe + N&CA-врезка), `e3-distant-continents.md` (DC-колонка), `e4-me-1444.md` (Middle East/Africa); сторона 1618 — обзор Deluxe-скана `boards/e7d-2-1618-deluxe-cjk-copyright.md` (полный перенос 1618-зонов не выполнялся); верификации — `e5…e7d-2` (дубль-композит, маски сценарных изображений, подчёркивания/картуши, player aid, столицы, вассалы/колонии, Trade Nodes, соединения, HRE-пунктир, копирайт).
+Планшеты: `boards/status-and-player-mats.md` — Status Mat и видимые части Player Mat и Bot Mat. Общие элементы поля — `boards/e0-board-identification.md`; сценарные маски — `boards/e6a`–`e6g`. Области и связи — в разделе «География» выше.
 
 Solo & Bot Rules: `rules/solo-bot-01-03-setup-sequence-choices.md`, `rules/solo-bot-04-06-limitations-warfare-targeting.md`, `rules/solo-bot-07-09-turn-defend-siege-colonize-event.md`, `rules/solo-bot-10-13-military-diplomacy-naval-explore.md` и `rules/solo-bot-14-16-actions-peace-battles.md` — все 16 страниц книги. Колода: `cards/bot-deck.md` — все 24 карты. Таблицы целей: `boards/bot-targeting-novgorod-lithuania-bohemia.md` — Novgorod, Lithuania, Bohemia; `boards/bot-targeting-hungary-burgundy-brandenburg.md` — Hungary, Burgundy, Brandenburg/Prussia; `boards/bot-targeting-denmark-sweden-kalmar.md` — Denmark, Sweden, Kalmar; `boards/bot-targeting-aragon-portugal-castile.md` — Aragon, Portugal, Castile/Spain; `boards/bot-targeting-mamluk-venice-ottoman.md` — Mamluk, Venice, Ottoman; `boards/bot-targeting-netherlands-poland-muscovy.md` — Netherlands, Poland, Muscovy/Russia; `boards/bot-targeting-austria-england-france.md` — Austria, England, France. Все 21 комплекта имеющихся отдельных таблиц перенесены.
 
@@ -93,4 +105,4 @@ Defying Destiny, эпоха III: `cards/dd-events-age-3-a-events.md` — все 
 
 Базовые Setup Cards 1444: `cards/setup-1444-001-005.md` и `cards/setup-1444-006-010.md` содержат десять карт верхнего ряда листа `Стартовые условия 1444.png`; `cards/setup-1444-011-015.md` — первые пять карт второго ряда; `cards/setup-1444-016-017.md` — Byzantium и Ulm. Все 17 позиций листа перенесены, ID сверены.
 
-Сценарии: `Scenarios I`: введение и правила на печатных страницах 1–4 — `scenarios/scenarios-i-01-introduction.md`, `scenarios/scenarios-i-02-solo-and-scenario-creation.md`, `scenarios/scenarios-i-02-03-picking-and-event-decks.md`, `scenarios/scenarios-i-04-mission-decks.md`; миниатюра примера на странице 1 изображает S1-01 и сверена с его переносом (подтверждено как карта S1-01, сторона 1444, без маски); Сценарии S1-00, S1-01 и S1-02 (печатные страницы 5–9) — `scenarios/scenarios-i-s1-00.md`, `scenarios/scenarios-i-s1-01.md`, `scenarios/scenarios-i-s1-02.md`. Индекс начальных страниц — `scenarios/scenarios-i-index.md`. S1-03 и S1-04 (печатные страницы 10–13) — `scenarios/scenarios-i-s1-03.md` и `scenarios/scenarios-i-s1-04.md`. S1-05 и S1-06 (печатные страницы 14–17) — `scenarios/scenarios-i-s1-05.md` и `scenarios/scenarios-i-s1-06.md`. Изображения карт страниц 6, 8 и 14 (Western Europe) перенесены полностью; Distant Continents — в `scenarios-i-maps-distant-continents.md` (перенос и проверка обеих сторон завершены 2026-12-02). Следующие диапазоны — приложение Scenarios I (физические страницы 10–12) и хвост Scenarios II (физические страницы 9–13); см. `PLAN-2026-12-02.md`, шаги A–B. `Scenarios II`: введение и S2-01…S2-07 (физические страницы 1–8, печатные 1–15) перенесены в `scenarios/scenarios-ii-01-introduction.md` и `scenarios-ii-s2-01.md`…`scenarios-ii-s2-07.md`; не перенесены Targeting Charts ботов (стр. 9–12) и перепечатка Realm Player Aid (стр. 13). `Scenarios book 3.pdf` и `Книга сценариев 3.txt`/`Допчик/Книга сценариев 4.txt` — не начаты (шаги C–D плана).
+Сценарии: `Scenarios I`: введение и правила на печатных страницах 1–4 — `scenarios/scenarios-i-01-introduction.md`, `scenarios/scenarios-i-02-solo-and-scenario-creation.md`, `scenarios/scenarios-i-02-03-picking-and-event-decks.md`, `scenarios/scenarios-i-04-mission-decks.md`; миниатюра примера на странице 1 изображает S1-01 и сверена с его переносом (подтверждено как карта S1-01, сторона 1444, без маски); Сценарии S1-00, S1-01 и S1-02 (печатные страницы 5–9) — `scenarios/scenarios-i-s1-00.md`, `scenarios/scenarios-i-s1-01.md`, `scenarios/scenarios-i-s1-02.md`. Индекс начальных страниц — `scenarios/scenarios-i-index.md`. S1-03 и S1-04 (печатные страницы 10–13) — `scenarios/scenarios-i-s1-03.md` и `scenarios/scenarios-i-s1-04.md`. S1-05 и S1-06 (печатные страницы 14–17) — `scenarios/scenarios-i-s1-05.md` и `scenarios/scenarios-i-s1-06.md`. Состав полей и маски изображений страниц 1, 6, 8 и 14 — в `scenarios/scenarios-i-map-illustrations.md`; география — в файлах раздела «География» выше. Следующие диапазоны — приложение Scenarios I (физические страницы 10–12) и хвост Scenarios II (физические страницы 9–13); см. `PLAN-2026-12-02.md`, шаги A–B. `Scenarios II`: введение и S2-01…S2-07 (физические страницы 1–8, печатные 1–15) перенесены в `scenarios/scenarios-ii-01-introduction.md` и `scenarios-ii-s2-01.md`…`scenarios-ii-s2-07.md`; не перенесены Targeting Charts ботов (стр. 9–12) и перепечатка Realm Player Aid (стр. 13). `Scenarios book 3.pdf` и `Книга сценариев 3.txt`/`Допчик/Книга сценариев 4.txt` — не начаты (шаги C–D плана).
