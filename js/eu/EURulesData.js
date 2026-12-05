@@ -300,8 +300,12 @@ const EURulesData = {
         RECRUIT_MP: 1,
         // Mercenary Units are capped per Turn and do not use Manpower Capacity.
         MERCENARY_PER_TURN: 3,
-        // One Ship may be built in each Port you own, per Turn.
+        // One Ship may be built in each Port you own, per Turn (2 in a Large Port).
         SHIPS_PER_PORT: 1,
+        SHIPS_PER_LARGE_PORT: 2,
+        // rules/09b Ships in Port: a Port holds 2 Ships, a Large Port 6 (one Fleet).
+        PORT_SHIPS: 2,
+        PORT_SHIPS_LARGE: 6,
         // Replenish Manpower: 1 Military Power refreshes 3 Exhausted Units.
         REFRESH_PER_POWER: 3,
         // Cleanup: move ½ of Exhausted Manpower back, but at least 3 and at most 6.
@@ -311,6 +315,20 @@ const EURulesData = {
         // The Unit types that live on land and on water.
         LAND: ['infantry', 'cavalry', 'artillery'],
         SEA: ['lightShip', 'heavyShip', 'galley'],
+    },
+
+    /**
+     * Naval movement — rules/05-basic-actions.md (Activate Units: Naval
+     * Activation, Undock, Naval Transport) and rules/09b (Naval Movement,
+     * Naval Transport of Land Units). One Naval Activation costs 1 Military
+     * Power and moves Ships up to RANGE spaces (a Sea Zone or a Port each).
+     */
+    NAVAL: {
+        ACTIVATION_MP: 1,
+        RANGE: 2,
+        // Each Ship in a Naval Bridge carries this many Land Units across its Sea Zone.
+        BRIDGE_PER_SHIP: 3,
+        // §12.3 / §12.5: the Ships a Realm has on Trade Protection slots are counted in Trade.
     },
 
     /** Manpower mat — boards/status-and-player-mats.md (Town Track tables). */
@@ -710,9 +728,9 @@ const EURulesData = {
         // §05 step 3 / §12.3: a Light Ship moved by a Trade Action must enter a Sea
         // Zone adjacent to the chosen node, and each such Ship adds 1 Trade Power.
         // Port/Sea Zone/Trade Node links now come from the geography importer.
-        // Slot placement, capacity checks and movement are still unimplemented;
-        // importing the map must not enable this action by itself (DEBT-NAVAL-1).
-        SHIP_MOVE: false,
+        // Slot placement, capacity checks and movement are implemented in the
+        // Naval Activation (EURules `naval`), which is what turns this on.
+        SHIP_MOVE: true,
     },
 
     /**

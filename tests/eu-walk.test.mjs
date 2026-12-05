@@ -497,6 +497,16 @@ test('обход: четыре раунда всеми командами, ка�
                     act(0, { t: 'move', from: spot, to: area }, { must: false });
                 }
             }
+            // The sea (V-Naval, 09b): a Light Ship is built in a Port the Realm owns,
+            // then sails out of it — Undock is the same Naval Activation.
+            const harbour = (state.mats[0].towns || []).map(t => P.env.get('EUGeography').port(t.name, state))
+                .find(p => p && p.seas.length);
+            if (harbour) {
+                put('action');
+                act(0, { t: 'recruit', lines: [{ where: harbour.province, type: 'lightShip', count: 1, mercenary: false }] }, { must: false });
+                put('action');
+                act(0, { t: 'naval', to: harbour.seas[0], lines: [{ from: 'port:' + harbour.province, type: 'lightShip', count: 1 }] }, { must: false });
+            }
             put('action');
             if (act(0, { t: 'defendNpr', where: area, npr: npr.id }, { must: false })) fought = true;
             clearBattles();

@@ -207,20 +207,30 @@ EUBot.plan = function plan(state, seat) {
         }
         // 8. "Has any Bot cards left?" — the deck of the mat; without one the bot
         //    spends 1 Power for 1 Prestige and ends its Turn.
-        const hand = (mat.botDeck || []).slice();
-        if (!hand.length) {
-            return { action: 'Score', page: PAGE.TURN, why: 'карты бота кончились: 1 сила за 1 престиж', cost: 1 };
-        }
-        const id = hand[0];
-        const card = this.deck().find(c => c.id === id) || null;
-        return { action: 'Card', page: PAGE.TURN, why: 'карта бота ' + id, card, id };
+        return actionStep(this, mat);
     }
+    // The last Turn of the Round closes with an Action, never with a Pass (§20.2
+    // \"one last Action\"): after the Event, the bot plays its card or scores.
+    if (state.turn.final && pickedEvent(state, mat)) return actionStep(this, mat);
     return this._eventStep(state, mat, seat);
 };
+
+/** Node 8 of the chart: the next Bot card, or the Score when the deck is spent. */
+function actionStep(bot, mat) {
+    const hand = (mat.botDeck || []).slice();
+    if (!hand.length) {
+        return { action: 'Score', page: PAGE.TURN, why: 'карты бота кончились: 1 сила за 1 престиж', cost: 1 };
+    }
+    const id = hand[0];
+    const card = bot.deck().find(c => c.id === id) || null;
+    return { action: 'Card', page: PAGE.TURN, why: 'карта бота ' + id, card, id };
+}
 
 /** Node 2 of the chart: the Event Action, or the Pass once it is taken. */
 EUBot._eventStep = function _eventStep(state, mat, seat) {
     if (pickedEvent(state, mat)) {
+        // The last Turn of the Round closes with an Action (§20.2), never a Pass.
+        if (state.turn.final) return actionStep(this, mat);
         return { action: 'Pass', page: PAGE.TURN, why: 'событие раунда взято: пас' };
     }
     return { action: 'Event', page: PAGE.EVENT, why: 'событие раунда ещё не взято' };
@@ -602,7 +612,14 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     // 15. "Hostile Units or Area 1–2 spaces away? Yes → Move Army to Enemy Area in
     //     range … No → 16. 16. … No → Move Army up to 4 spaces to non-Hostile Area
     //     closest to Enemy → END TURN."
-    const walk = marchToward(state, mat, army, targetAreas, myAreas);
+    // The chart asks Siege (14) before the walk (15): an Army in an Enemy Area that
+    // can Siege here sieges; one that stands in an Enemy Area and cannot, waits.
+    // Without this, the walk takes it to the next Enemy Area and back, forever.
+    const standing = !!(here && targetAreas.includes(here));
+    const spare = (mat.botPower || 0) - (mat.botSpent || 0);
+    const sieged = standing && spare >= 1 ? armyToSiege(state, mat) : null;
+    if (sieged) return { step: 'siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege: sieged };
+    const walk = standing ? null : marchToward(state, mat, army, targetAreas, myAreas);
     if (walk) {
         return { step: 'move', page: PAGE.MILITARY, ...walk,
             why: 'армия идёт к врагу: ' + walk.to };
@@ -613,7 +630,8 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     }
 
     // 14. "Can Siege in current Area? Yes → SIEGE."
-    const siege = armyToSiege(state, mat);
+    // A Siege costs at least 1 Bot Power (§9.8): without it the Army only waits.
+    const siege = (mat.botPower || 0) - (mat.botSpent || 0) >= 1 ? armyToSiege(state, mat) : null;
     if (siege) return { step: 'siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
     // "END TURN: Gain 1 [Bot Power] if won a Battle this Turn" — a Battle is the
     // table's own command (`fight`), so the bot's Army waits for its die.
@@ -864,11 +882,12 @@ EUBot.move = function move(state, seat) {
     const mat = state.mats[seat];
     if (!mat) return null;
     // Passing is a Turn too, and the chart asks for it once the Event is taken and
-    // the Power is gone. The table's own `pass` already knows the printed answers,
+    // the Power is gone. On the last Turn of the Round a Pass is refused by the
+    // table; botPass closes that Turn itself (no reward, the printed ducats stay). The table's own `pass` already knows the printed answers,
     // and the last Turn of the Round is closed by an Action, never by a Pass — so
     // a bot with no Power left on that Turn scores instead (§4.2, node 8).
     const left = (mat.botPower || 0) - (mat.botSpent || 0);
-    if (pickedEvent(state, mat) && left <= 0 && !state.turn.final) {
+    if (pickedEvent(state, mat) && left <= 0) {
         return { cmd: { t: 'botPass' }, action: 'Pass', why: 'сила кончилась, событие взято' };
     }
     // A chart a card opened is finished first: its remaining Questions come

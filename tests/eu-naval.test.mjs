@@ -1,0 +1,339 @@
+// EU4: the sea — rules/05 (Naval Activation, Undock, Naval Transport), 09b
+// (Ships in Port, Naval Bridge, Trade Protection slots), 09c §9.9 (Naval Battle),
+// 04 §4.7 (Final Scoring). Every number here is printed in the rules or the map.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { page as fakePage } from './eu-page.mjs';
+
+function page() {
+    const fake = fakePage();
+    return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
+        Geo: fake.env.get('EUGeography'), State: fake.env.get('EUState'),
+        Trade: fake.env.get('EUTrade') };
+}
+
+/** A started party in the Action Phase: Castile (seat 0) and France (seat 1). */
+function party(P) {
+    const state = P.State.create({ seed: 41 });
+    for (let i = 0; i < 2; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france']]) {
+        P.R.apply(state, { t: 'pickRealm', realm }, { seat });
+        P.R.apply(state, { t: 'setReady', ready: true }, { seat });
+    }
+    P.R.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].ducats = 60;
+    state.mats[0].monarch = { adm: 5, dip: 5, mil: 5 };
+    state.mats[1].ducats = 60;
+    state.mats[1].monarch = { adm: 5, dip: 5, mil: 5 };
+    // The starting fleets are cleared here, so each test places the Ships it reads.
+    for (const mat of [state.mats[0], state.mats[1]]) {
+        mat.armies = mat.armies.map(a => ({ ...a, units: a.units.filter(u => !P.Data.ARMY.SEA.includes(u.type)) }))
+            .filter(a => a.units.length);
+        mat.units = mat.units.filter(u => !P.Data.ARMY.SEA.includes(u.type));
+    }
+    return state;
+}
+
+/** Put Ships of a Realm straight onto the board (the setup of a test, not a rule). */
+function place(state, seat, where, type, count) {
+    const mat = state.mats[seat];
+    let army = mat.armies.find(a => a.where === where);
+    if (!army) {
+        army = { id: 'army-t' + (mat.armies.length + 1), where, units: [] };
+        mat.armies.push(army);
+    }
+    const slot = army.units.find(u => u.type === type && !u.mercenary);
+    if (slot) slot.count += count;
+    else army.units.push({ type, count, mercenary: false });
+    const flat = mat.units.find(u => u.type === type && !u.mercenary);
+    if (flat) flat.count += count;
+    else mat.units.push({ type, count, mercenary: false, where });
+}
+
+/** Ships of a Realm in one space. */
+function ships(state, seat, where, type) {
+    const army = state.mats[seat].armies.find(a => a.where === where);
+    if (!army) return 0;
+    return army.units.filter(u => (type ? u.type === type : ['lightShip', 'heavyShip', 'galley'].includes(u.type)))
+        .reduce((n, u) => n + u.count, 0);
+}
+
+/** A Port of this Realm, by its Province, with its sea. */
+function ownPort(P, state, seat) {
+    const mat = state.mats[seat];
+    return mat.towns.map(t => P.Geo.port(t.name, state)).find(p => p && p.seas.length) || null;
+}
+
+test('море: порты и соседство зон читаются из импорта, а не из таблиц', () => {
+    const P = page();
+    const ulaidh = P.Geo.port('Ulaidh', 1444);
+    assert.ok(ulaidh, 'порт Ulaidh есть в импорте');
+    assert.deepEqual([...ulaidh.seas], ['NORTHEASTERN ATLANTIC']);
+    // Letter A links the Northeastern Atlantic with the Northwestern one (txt, line 2).
+    assert.ok(P.Geo.seaNeighbours('NORTHEASTERN ATLANTIC').includes('NORTHWESTERN ATLANTIC'));
+    assert.ok(P.Geo.seaNeighbours('NORTHEASTERN ATLANTIC').includes('NORWEGIAN SEA'));
+    // Txt line 21: «Смежные: Southeastern Pacific, буквы G и H» — three neighbours in all.
+    assert.equal(P.Geo.seaNeighbours('EASTERN PACIFIC').length, 3, 'сосед по морю и два по буквам G и H');
+    assert.equal(P.Data.TRADE.SHIP_MOVE, true);
+    assert.equal(P.Data.NAVAL.RANGE, 2);
+});
+
+test('морская активация: корабль выходит из порта в соседнее море за 1 военную власть', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    assert.ok(port, 'у Кастилии есть порт с морем');
+    place(state, 0, 'port:' + port.province, 'lightShip', 1);
+    const zone = port.seas[0];
+    const mil = state.mats[0].monarch.mil;
+    const r = P.R.apply(state, { t: 'naval', to: zone, lines: [{ from: 'port:' + port.province, type: 'lightShip', count: 1 }] }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(ships(state, 0, zone, 'lightShip'), 1, 'корабль в море');
+    assert.equal(ships(state, 0, 'port:' + port.province, 'lightShip'), 0, 'из порта ушёл');
+    assert.equal(state.mats[0].monarch.mil, mil - P.Data.NAVAL.ACTIVATION_MP);
+    assert.equal(state.turn.seat, 1, 'ход перешёл дальше');
+});
+
+test('морская активация: не дальше двух пространств и не через чужое море', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    place(state, 0, 'port:' + port.province, 'lightShip', 1);
+    // Three spaces away from the Port: the Port → a Sea Zone → a Sea Zone → the target.
+    const first = port.seas[0];
+    const second = P.Geo.seaNeighbours(first).find(z => !port.seas.includes(z));
+    const far = P.Geo.seaNeighbours(second).find(z => z !== first && !port.seas.includes(z)
+        && !P.Geo.seaNeighbours(first).includes(z));
+    assert.ok(far, 'есть море в трёх пространствах');
+    const r = P.R.apply(state, { t: 'naval', to: far, lines: [{ from: 'port:' + port.province, type: 'lightShip', count: 1 }] }, { seat: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /двух пространств|не найден/);
+    assert.equal(ships(state, 0, 'port:' + port.province, 'lightShip'), 1, 'при отказе корабль не сдвинулся');
+    assert.equal(state.turn.seat, 0, 'отказ не тратит ход');
+});
+
+test('порт: в каждом порту помещается два корабля, а в большом — шесть', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    const town = state.mats[0].towns.find(t => t.name === port.province);
+    const room = town.size === 'large' ? P.Data.ARMY.PORT_SHIPS_LARGE : P.Data.ARMY.PORT_SHIPS;
+    place(state, 0, 'port:' + port.province, 'lightShip', room);
+    const zone = port.seas[0];
+    place(state, 0, zone, 'lightShip', 1);
+    const r = P.R.apply(state, { t: 'naval', to: 'port:' + port.province, lines: [{ from: zone, type: 'lightShip', count: 1 }] }, { seat: 0 });
+    assert.equal(r.ok, false, 'в полном порту места нет');
+    assert.match(r.reason, /помещается/);
+});
+
+test('морской бой: флот противника в соседней зоне — бой, и он доходит до победителя', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    const zone = port.seas[0];
+    place(state, 0, 'port:' + port.province, 'lightShip', 2);
+    place(state, 1, zone, 'lightShip', 2);
+    const r = P.R.apply(state, { t: 'naval', to: zone, lines: [{ from: 'port:' + port.province, type: 'lightShip', count: 2 }] }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason);
+    // Hostile Ships in the zone: the Naval Battle opens at once, with the mover attacking.
+    assert.equal(state.battles.find(b => b.open).where, zone);
+    assert.equal(state.battles.find(b => b.open).attacker, 0);
+    // Fight Rounds until one side has no Ships left in the zone.
+    let guard = 0;
+    while (state.battles.find(b => b.open) && guard++ < 200) {
+        const open = state.battles.find(b => b.open);
+        const f = P.R.apply(state, { t: 'fight', where: open.where, dice: 0 }, { seat: open.attacker });
+        assert.equal(f.ok, true, f.reason);
+    }
+    const closed = state.battles.find(b => b.where === zone);
+    assert.equal(closed.open, false, 'бой закончился');
+    const left = [ships(state, 0, zone, 'lightShip'), ships(state, 1, zone, 'lightShip')];
+    assert.ok(left[0] === 0 || left[1] === 0, 'одна сторона без кораблей в зоне');
+});
+
+test('морской бой: попадания идут по кораблям, а не по сухопутным отрядам', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    const zone = port.seas[0];
+    place(state, 0, 'port:' + port.province, 'heavyShip', 2);
+    place(state, 1, zone, 'lightShip', 4);
+    const r = P.R.apply(state, { t: 'naval', to: zone, lines: [{ from: 'port:' + port.province, type: 'heavyShip', count: 2 }] }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason);
+    const open = state.battles.find(b => b.open);
+    const before = ships(state, 1, zone, 'lightShip');
+    for (let i = 0; i < 40 && state.battles.find(b => b.open); i++) {
+        const b = state.battles.find(b => b.open);
+        P.R.apply(state, { t: 'fight', where: b.where, dice: 0 }, { seat: b.attacker });
+        // Every heavy ship is hit at most twice before it sinks (§9c step 4).
+        const heavy = (state.mats[0].armies.find(a => a.where === zone) || { units: [] }).units
+            .find(u => u.type === 'heavyShip');
+        if (heavy) assert.ok((heavy.hurt || 0) <= heavy.count, 'повреждения не больше кораблей');
+    }
+    assert.ok(open, 'бой был');
+    assert.ok(ships(state, 1, zone, 'lightShip') <= before, 'у защиты корабли убывали');
+});
+
+test('торговый слот: лёгкий корабль занимает слот моря, уходит — и слот свободен', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    const zone = port.seas[0];
+    const slots = P.Geo.sea(zone).slots;
+    assert.ok(slots >= 1, 'у моря есть торговые слоты');
+    place(state, 0, 'port:' + port.province, 'lightShip', 1);
+    const r = P.R.apply(state, { t: 'naval', to: zone, slots: 1, lines: [{ from: 'port:' + port.province, type: 'lightShip', count: 1 }] }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(state.protection[zone][0], 1, 'корабль на слоте');
+    // The slots of the Sea Zone are the printed number, shared by everyone.
+    const tooMany = { ...state.protection };
+    assert.ok(tooMany[zone]);
+    // The Ship leaves the Sea Zone: its slot is free again (§9b).
+    const next = P.Geo.seaNeighbours(zone).find(z => P.Geo.sea(z));
+    state.turn.seat = 0; state.turn.phase = 'action';
+    state.mats[0].hasTakenTurn = false;
+    const out = P.R.apply(state, { t: 'naval', to: next, lines: [{ from: zone, type: 'lightShip', count: 1 }] }, { seat: 0 });
+    assert.equal(out.ok, true, out.reason);
+    assert.equal(state.protection[zone], undefined, 'слот освобождён');
+});
+
+test('торговый слот: на слот не встают тяжёлые корабли и не встают в порту', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    place(state, 0, 'port:' + port.province, 'heavyShip', 1);
+    const r = P.R.apply(state, { t: 'naval', to: port.seas[0], slots: 1, lines: [{ from: 'port:' + port.province, type: 'heavyShip', count: 1 }] }, { seat: 0 });
+    assert.equal(r.ok, false);
+    assert.match(r.reason, /лёгкие|только/);
+});
+
+test('морской мост: отряд переходит на другой берег по цепочке кораблей, не больше трёх на корабль', () => {
+    const P = page();
+    const state = party(P);
+    // A Sea Zone with ports of two different Areas: the Bridge joins them.
+    const areasOf = zone => P.Geo.snapshot(state) && Object.values(P.Geo.snapshot(state).ports)
+        .filter(p => p.seas.includes(zone)).map(p => p.area);
+    const zone = Object.keys(P.Geo.book().seas.adjacency).find(z => {
+        const a = [...new Set(areasOf(z))];
+        return a.length >= 2 && !a.some(x => state.adjacency[x] && a.some(y => state.adjacency[x].includes(y)));
+    });
+    assert.ok(zone, 'есть море с двумя берегами, не соседними по суше');
+    const [from, to] = [...new Set(areasOf(zone))].slice(0, 2);
+    place(state, 0, from, 'infantry', 4);
+    place(state, 0, zone, 'lightShip', 1);
+    const load = count => P.R.apply(state, { t: 'move', from, to, type: 'infantry', count }, { seat: 0 });
+    const over = load(4);
+    assert.equal(over.ok, false, 'один корабль несёт три отряда');
+    assert.match(over.reason, /мост/);
+    const fits = load(3);
+    assert.equal(fits.ok, true, fits.reason);
+    const dest = state.mats[0].armies.find(a => a.where === to);
+    assert.equal(dest.units.find(u => u.type === 'infantry').count, 3, 'три отряда перешли');
+});
+
+test('итог §4.7: побеждает больше престижа; при равенстве — силой монарха, потом дукатами', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[0].prestige = 10;
+    state.mats[1].prestige = 60;
+    const result = P.R.finish(state, 'ages');
+    assert.equal(state.phase, 'over', 'партия окончена');
+    assert.deepEqual([...result.winners], [1], 'больше престижа у Франции');
+    // Equal total Prestige (the list of §4.7 included): Monarch Power decides, then
+    // Ducats, then a shared victory. The track is set so that the totals match.
+    const level = (st, total) => {
+        const rows = P.R.standings(st);
+        for (const row of rows) st.mats[row.seat].prestige = total - (row.prestige - row.track);
+    };
+    const tie = party(P);
+    level(tie, 30);
+    tie.mats[0].monarch = { adm: 1, dip: 1, mil: 1 };
+    tie.mats[1].monarch = { adm: 4, dip: 4, mil: 4 };
+    assert.deepEqual([...P.R.finish(tie, 'ages').winners], [1]);
+    const shared = party(P);
+    level(shared, 30);
+    shared.mats[0].ducats = 7; shared.mats[1].ducats = 7;
+    shared.mats[0].monarch = { adm: 2, dip: 2, mil: 2 };
+    shared.mats[1].monarch = { adm: 2, dip: 2, mil: 2 };
+    assert.deepEqual([...P.R.finish(shared, 'ages').winners].sort(), [0, 1], 'полная ничья — победа общая');
+});
+
+test('итог §4.7: слагаемые — ядра, союзы, стабильность, долги, налог — по правилу', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    mat.prestige = 0;
+    mat.cores = ['Castile', 'Leon'];
+    mat.alliances = ['france'];
+    mat.stability = 2;
+    mat.interest = [{}];
+    const row = P.R.standings(state).find(r => r.seat === 0);
+    assert.equal(row.parts.cores, 2, 'ядро — один престиж');
+    assert.equal(row.parts.alliances, 2, 'союз — два престижа');
+    assert.equal(row.parts.stability, 4, 'стабильность — вдвое');
+    assert.equal(row.parts.interest, -1, 'проценты — минус один');
+    assert.equal(row.prestige, row.track + Object.values(row.parts).reduce((n, v) => n + v, 0), 'сумма — престиж плюс слагаемые');
+});
+
+test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
+    const P = page();
+    const state = party(P);
+    state.mats[0].prestige = 100;
+    state.mats[1].prestige = 79;
+    assert.equal(P.R.endReason(state), 'prestige');
+    state.mats[1].prestige = 81;
+    assert.equal(P.R.endReason(state), null, 'отрыв меньше 20');
+});
+
+test('интерфейс флота: кнопка шлёт команду naval со строками отряда; слот торговли — только лёгкими', () => {
+    const P = page();
+    const state = party(P);
+    const port = ownPort(P, state, 0);
+    const zone = port.seas[0];
+    place(state, 0, 'port:' + port.province, 'lightShip', 2);
+    place(state, 0, 'port:' + port.province, 'heavyShip', 1);
+    const view = P.View.build(state, 0);
+    // The list the table prints: each target says how many slots its Sea Zone has.
+    const target = view.naval.find(r => r.from === 'port:' + port.province && r.to === zone);
+    assert.ok(target, 'зона моря достижима из порта');
+    assert.equal(target.slots, P.Geo.sea(zone).slots || 0);
+    // The panel sends what the command reads: the Army's own lines, nothing invented.
+    const sent = [];
+    P.App.cmd = (name, payload) => sent.push({ name, payload });
+    P.App.sendNaval(view, 0, 'port:' + port.province, zone, false);
+    assert.equal(sent[0].name, 'naval');
+    assert.equal(sent[0].payload.to, zone);
+    assert.deepEqual(sent[0].payload.lines.map(l => [l.type, l.count]).sort(),
+        [['heavyShip', 1], ['lightShip', 2]]);
+    assert.equal(sent[0].payload.slots, undefined);
+    P.App.sendNaval(view, 0, 'port:' + port.province, zone, true);
+    assert.deepEqual(sent[1].payload.lines.map(l => [l.type, l.count]), [['lightShip', 2]]);
+    assert.equal(sent[1].payload.slots, 1);
+});
+
+test('итог: вкладка «Итог» печатает подсчёт §4.7 и победителя, до конца — пустой лист', () => {
+    const P = page();
+    const state = party(P);
+    P.App.view = P.View.build(state, 0);
+    P.App.init();
+    P.made.length = 0;
+    P.App.show('final');
+    const before = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+    assert.match(before, /Итог откроется/, 'пока партия идёт, вкладка объясняет, когда откроется');
+    state.mats[0].prestige = 10;
+    state.mats[1].prestige = 60;
+    P.R.finish(state, 'ages');
+    P.App.view = P.View.build(state, 0);
+    P.App.init();
+    P.made.length = 0;
+    P.App.show('final');
+    const after = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+    assert.match(after, /Итог партии/);
+    assert.match(after, /Победитель/);
+    assert.match(after, /Слагаемые §4\.7/);
+});

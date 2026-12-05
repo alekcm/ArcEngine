@@ -91,9 +91,16 @@ const EUBudget = {
         for (const unit of realm.units || []) {
             const k = EURulesData.UNITS[unit.type];
             if (!k) continue;
-            if (unit.type === 'lightShip' || unit.type === 'heavyShip' || unit.type === 'galley') ships += unit.count || 1;
+            if (unit.type === 'lightShip' || unit.type === 'heavyShip' || unit.type === 'galley') continue;
             else if (unit.mercenary) mercenary += unit.count || 1;
             else regular += unit.count || 1;
+        }
+        // Only Ships at sea cost upkeep; a Ship in a Port is not paid for (§4.4 B).
+        for (const army of realm.armies || []) {
+            if (String(army.where).indexOf('port:') === 0) continue;
+            for (const unit of army.units || []) {
+                if (EURulesData.ARMY.SEA.includes(unit.type)) ships += unit.count || 0;
+            }
         }
         // §19.2: the Papal Controller pays 1 Ducat fewer per Advisor.
         const list = realm.advisors || [];

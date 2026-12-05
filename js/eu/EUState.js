@@ -40,6 +40,10 @@ const EUState = {
         // Scenario exclusions are applied by the rules, not by deleting map facts.
         battles: 'public',
         battleSeq: 'secret',
+        // Ships on Trade Protection slots: `{ zone: { seat: count } }`, printed on the map.
+        protection: 'public',
+        // The Final Scoring of the game, once it has ended (§4.7).
+        final: 'public',
         adjacency: 'public',
         // V6: wars and truces, all of them printed tokens on the board.
         wars: 'public',
@@ -142,6 +146,10 @@ const EUState = {
             // Open battles: `{ id, where, attacker, defender, open, round, dice }`.
             battles: [],
             battleSeq: 0,
+            // Light Ships on Trade Protection slots: `{ zone: { seat: count } }`.
+            protection: {},
+            // §4.7 result, set when the game ends.
+            final: null,
             // Both client and server start from the same approved land graph.
             adjacency: EUGeography.adjacency(),
             // Wars: `{ id, attacker, defender, since: {round}, note }`.

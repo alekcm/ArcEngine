@@ -21,7 +21,7 @@ const EUView = {
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -36,7 +36,7 @@ const EUView = {
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -435,6 +435,12 @@ const EUView = {
             // being fought. Dice and casualties are public, as on a real table.
             battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8),
             adjacency: state.adjacency || {},
+            // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
+            // the game has ended (§4.7). Ships themselves are in `mats` armies.
+            protection: state.protection || {},
+            final: state.final || null,
+            // The Sea spaces this Realm's Ships reach this turn (the rule's own list).
+            naval: Number.isInteger(seat) ? EURules.navalTargets(state, seat) : [],
             // Movement and Battle numbers, so the panel prints instead of guessing.
             war: {
                 move: EURulesData.WAR.LAND_MOVE,
@@ -597,7 +603,7 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
+        'battles', 'adjacency', 'protection', 'final', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         'curia', 'excommunicated', 'prestigeScoredRound',
         'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks'],

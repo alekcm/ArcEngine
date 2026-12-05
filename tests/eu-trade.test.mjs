@@ -89,17 +89,17 @@ test('торговля: могущество — купец, ключевые п
     assert.ok(wien.provinces.every(p => p.plus === 1), 'у Вены все провинции с «+»');
     assert.equal(P.Trade.power(wien, { hasMerchant: () => true, ownsProvince: n => n === 'Wien', shipsFor: () => 0 }),
         1 + P.Data.TRADE.POWER_PROVINCE + 1);
-    // The geography pairing exists, but protection-slot placement/movement does
-    // not: imported Sea Zones must not silently enable the unimplemented action.
+    // The geography pairing exists; the Ships on Trade Protection slots count
+    // (§12.3), placed by the Naval Activation.
     const inland = P.Trade.node(P.Trade.card('T13-1'), 'wien');
     const coastal = P.Trade.node(P.Trade.card('T08-1'), 'sevilla');
     const withShips = { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 3 };
     assert.equal(P.Trade.power(inland, withShips), 1, 'внутренний узел кораблей не считает');
     assert.ok(P.Trade.SHIP_ZONES.sevilla.includes('CENTRAL ATLANTIC'));
-    assert.equal(P.Trade.power(coastal, withShips), 1, 'данные не включают незавершённую механику');
-    // The panel and the command agree: §12.3 remains unavailable until its
-    // mechanics are implemented, even though the node-to-Zone data is imported.
-    assert.equal(P.Data.TRADE.SHIP_MOVE, false, '§12.3 выключена одним флагом');
+    assert.equal(P.Trade.power(coastal, withShips), 1 + 3, 'три корабля на слотах соседнего моря — три Trade Power');
+    // The panel and the command agree: §12.3 is on, and the Ships reach it only
+    // through the Naval Activation that places them on the slots.
+    assert.equal(P.Data.TRADE.SHIP_MOVE, true, '§12.3 включена: корабли ставятся командой naval');
 });
 
 test('торговля: строки дохода — по полосам могущества, расширенный столбец по Expanded', () => {

@@ -71,8 +71,11 @@ test('бюджет: содержание войск — 1 за регуляр, 2
             { type: 'infantry', count: 3 },
             { type: 'cavalry', count: 1 },
             { type: 'infantry', count: 2, mercenary: true },
-            { type: 'lightShip', count: 2 },
-            { type: 'galley', count: 1 },
+        ],
+        // rules/04 §4.4 B: ½ Ducat for each Ship at sea; a Ship in a Port is not paid for.
+        armies: [
+            { where: 'AEGEAN SEA', units: [{ type: 'lightShip', count: 2 }, { type: 'galley', count: 1 }] },
+            { where: 'port:Venezia', units: [{ type: 'lightShip', count: 5 }] },
         ],
     };
     const upkeep = P.Budget.upkeep(mat);

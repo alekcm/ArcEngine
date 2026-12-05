@@ -107,6 +107,12 @@ const EUGeography = {
         return this.book().seas.edges.find(e => (e.from === a && e.to === b) || (e.from === b && e.to === a)) || null;
     },
 
+    /** Sea Zones next to a Sea Zone (letters A–I included), a fresh list. */
+    seaNeighbours(raw) {
+        const name = this.seaName(raw);
+        return name ? (this.book().seas.adjacency[name] || []).slice() : [];
+    },
+
     port(raw, stateOrYear) {
         const key = this.provinceName(raw, stateOrYear) || this.areaName(raw, stateOrYear);
         return key ? this.snapshot(stateOrYear).ports[key] || null : null;

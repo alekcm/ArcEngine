@@ -664,6 +664,16 @@ EURules.add('collect', {
  * Move to the next phase of the Round. The host drives the clock; the steps of
  * each phase are its own commands, so this only opens and closes them.
  */
+/** The income of every bot seat of this Round, collected as its own Collect (§4.4). */
+function collectForBots(state) {
+    const done = state.round.filter(r => r.age === state.turn.age && r.round === state.turn.round).map(r => r.seat);
+    for (const seat of state.seats.filter(x => x.realm).map(x => x.seat)) {
+        const mat = state.mats[seat];
+        if (!mat || !mat.bot || done.includes(seat)) continue;
+        EURules.apply(state, { t: 'collect' }, { seat });
+    }
+}
+
 EURules.add('nextPhase', {
     hint: 'следующая фаза раунда',
     fields: {},
@@ -673,6 +683,11 @@ EURules.add('nextPhase', {
         const order = EURulesData.ROUND.PHASES;
         const at = order.indexOf(state.turn.phase);
         if (at < 0) return { ok: false, reason: 'неизвестная фаза' };
+        // A bot has no hand to press Collect with: the host collects for each bot
+        // seat that has not yet, through the same command a player uses (§4.4).
+        if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
+            collectForBots(state);
+        }
         if (state.turn.phase === 'income' && state.turn.step !== 'collected') {
             return { ok: false, reason: 'не все места собрали доход' };
         }
@@ -717,6 +732,12 @@ EURules.add('nextPhase', {
         // deals its deck again, so the report names both.
         const bots = EURules.endRoundBots(state);
         if (Object.keys(bots).length) report.bots = bots;
+        // §4.7: the game may end after this Round's Phase 5.
+        const reason = finalReason(state);
+        if (reason) {
+            const result = finishGame(state, reason);
+            return { ok: true, log: { kind: 'over', data: { age: state.turn.age, cleanup: report, final: result } } };
+        }
         // Cleanup is the last phase: the Round ends and the next one begins.
         state.turn.round++;
         if (state.turn.round > EURulesData.ROUND.ROUNDS_PER_AGE) {
@@ -724,9 +745,8 @@ EURules.add('nextPhase', {
             state.turn.age++;
         }
         if (state.turn.age > EURulesData.ROUND.AGES) {
-            state.phase = 'over';
-            state.pending = { kind: 'over', seat: null };
-            return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1, cleanup: report } } };
+            const result = finishGame(state, 'ages');
+            return { ok: true, log: { kind: 'over', data: { age: state.turn.age - 1, cleanup: report, final: result } } };
         }
         // §4.6 "End of Age Routine": new Milestones and new Ideas for the new Age.
         const ageEnd = state.turn.round === 1 && report && report.endedAge;
@@ -2436,21 +2456,35 @@ EURules.add('recruit', {
             if (!land && !sea) return { ok: false, reason: 'такого отряда нет' };
             if (line.mercenary && !land) return { ok: false, reason: 'наёмников из кораблей не бывает' };
             if (typeof line.where !== 'string' || !line.where) return { ok: false, reason: 'не указана область' };
-            if (EURules.isOffLimits(state, line.where)) return { ok: false, reason: 'область вне игры по сценарию' };
+            let where = line.where;
             const count = Math.max(1, line.count | 0);
             if (sea) {
-                if (count > EURulesData.ARMY.SHIPS_PER_PORT) {
-                    return { ok: false, reason: `в каждом порту строят не больше ${EURulesData.ARMY.SHIPS_PER_PORT} корабля` };
+                // A Ship comes from your Supply into a Port you own (rules/09b).
+                const port = isPortKey(where) ? portOfKey(state, where) : EUGeography.port(where, state);
+                if (!port || !friendlyPort(state, mat, port)) {
+                    return { ok: false, reason: 'корабль строят в своём порту' };
                 }
-                if (ports.has(line.where)) return { ok: false, reason: 'в этом порту корабль уже заложен в этом ходу' };
-                ports.add(line.where);
+                where = portKeyOf(port);
+                const large = townOf(mat, port.province).size === 'large';
+                const perTurn = large ? EURulesData.ARMY.SHIPS_PER_LARGE_PORT : EURulesData.ARMY.SHIPS_PER_PORT;
+                const already = planned.filter(p => p.where === where && EURulesData.ARMY.SEA.includes(p.type))
+                    .reduce((n, p) => n + p.count, 0);
+                if (count + already > perTurn) {
+                    return { ok: false, reason: `в каждом порту строят не больше ${perTurn} кораблей за ход` };
+                }
+                if (shipCount(mat, where, null) + count + already > portRoom(mat, port)) {
+                    return { ok: false, reason: `в порту помещается ${portRoom(mat, port)} кораблей` };
+                }
+                ports.add(where);
+            } else if (EURules.isOffLimits(state, where)) {
+                return { ok: false, reason: 'область вне игры по сценарию' };
             }
             if (line.mercenary) mercenaries += count;
             else if (land) men += count;
             const price = EUBudget.unitPrice(type, line.mercenary ? 'mercenary' : 'regular');
             if (price === null) return { ok: false, reason: 'у этого отряда нет цены' };
             total = round1(total + price * count);
-            planned.push({ where: line.where, type, count, mercenary: !!line.mercenary });
+            planned.push({ where, type, count, mercenary: !!line.mercenary });
         }
         if (mercenaries > EURulesData.ARMY.MERCENARY_PER_TURN) {
             return { ok: false, reason: `наёмников набирают не больше ${EURulesData.ARMY.MERCENARY_PER_TURN} за ход` };
@@ -4014,6 +4048,8 @@ function takeUnits(mat, where, type, count, mercenary) {
     if (!slot) return 0;
     const gone = Math.min(count, slot.count);
     slot.count -= gone;
+    // A damaged Heavy Ship cannot outnumber the Ships that remain (§9c step 4).
+    if (slot.hurt) slot.hurt = Math.min(slot.hurt, Math.max(0, slot.count));
     if (slot.count <= 0) army.units.splice(army.units.indexOf(slot), 1);
     const flat = (mat.units || []).find(u => u.type === type && !!u.mercenary === !!mercenary);
     if (flat) {
@@ -4030,7 +4066,13 @@ function moveArmy(mat, from, to) {
     if (!army) return 0;
     const parts = army.units.map(u => ({ ...u }));
     mat.armies.splice(mat.armies.indexOf(army), 1);
-    for (const p of parts) addUnits(mat, to, p.type, p.count, p.mercenary);
+    for (const p of parts) {
+        addUnits(mat, to, p.type, p.count, p.mercenary);
+        if (p.hurt) {
+            const slot = armyAt(mat, to).units.find(u => u.type === p.type && !!u.mercenary === !!p.mercenary);
+            if (slot) slot.hurt = (slot.hurt || 0) + p.hurt;
+        }
+    }
     return countUnits(parts);
 }
 
@@ -4092,12 +4134,15 @@ function rollDie(state, kind) {
  * A hit only counts when there is a Unit of that kind on the side — Infantry
  * symbols do nothing to an army of Cavalry alone.
  */
-function rollSide(state, units, extraKinds) {
+function rollSide(state, units, extraKinds, sea) {
     const W = EURulesData.WAR;
-    const land = units.filter(u => EURulesData.ARMY.LAND.includes(u.type));
-    const has = type => land.some(u => u.type === type && u.count > 0);
+    // §9c step 3: a Naval Battle rolls Artillery dice; each Ship is hit by an
+    // Artillery result. Infantry and Cavalry symbols do nothing at sea.
+    const fleet = units.filter(u => (sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND).includes(u.type));
+    const has = type => (sea ? type === 'artillery' && fleet.length > 0
+        : fleet.some(u => u.type === type && u.count > 0));
     const kinds = [];
-    for (let i = 0; i < W.BASE_DICE; i++) kinds.push('infantry');
+    for (let i = 0; i < W.BASE_DICE; i++) kinds.push(sea ? 'artillery' : 'infantry');
     for (const k of extraKinds || []) kinds.push(k);
     const rolls = kinds.map(k => rollDie(state, k));
     const hits = { infantry: 0, cavalry: 0, artillery: 0 };
@@ -4253,10 +4298,21 @@ EURules.add('move', {
         const army = armyAt(mat, from);
         if (!army) return { ok: false, reason: 'в этой области нет вашего войска' };
         if (battleAt(state, from)) return { ok: false, reason: 'сначала закончите бой в этой области' };
-        if (!areAdjacent(state, from, to)) return { ok: false, reason: 'области не соседние' };
+        // Land Units may cross the Sea on a Naval Bridge of Friendly Ships (§9b).
+        const bridge = areAdjacent(state, from, to) ? null : navalBridge(state, ctx.seat, mat, from, to);
+        if (!areAdjacent(state, from, to) && !bridge) return { ok: false, reason: 'области не соседние' };
         if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
         const cost = EURulesData.ARMY.RECRUIT_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
+        if (bridge) {
+            const slotNow = cmd.type ? army.units.find(u => u.type === cmd.type) : null;
+            const load = cmd.type
+                ? Math.min(Math.max(1, (cmd.count | 0) || 1), slotNow ? slotNow.count : 0)
+                : countUnits(army.units);
+            if (load > bridge.capacity) {
+                return { ok: false, reason: `мост через море несёт ${bridge.capacity} отрядов, а не ${load}` };
+            }
+        }
 
         let moved;
         if (cmd.type) {
@@ -4293,6 +4349,8 @@ function startBattle(state, where, attackerSeat, from) {
         .filter(s => s !== attackerSeat && unitsIn(state, s, where) > 0)
         .sort((a, b) => unitsIn(state, b, where) - unitsIn(state, a, where));
     if (!rivals.length) return null;
+    // §9c: Ships in Trade Protection slots must vacate them to fight a Naval Battle.
+    if (state.protection) delete state.protection[where];
     const defenderSeat = rivals[0];
     const battle = {
         id: 'battle-' + ((state.battleSeq || 0) + 1),
@@ -4342,15 +4400,18 @@ EURules.add('fight', {
         // An NPR's Leader comes from the Military deck (§13.4), not from a mat.
         const defMat = nprSide ? (battle.nprLeader ? { general: battle.nprLeader } : null) : state.mats[battle.defender];
         const defExtra = extraDieKinds(0, null, defMat, sea);
-        const atk = rollSide(state, atkArmy.units, atkExtra);
-        const def = rollSide(state, defArmy.units, defExtra);
+        const atk = rollSide(state, atkArmy.units, atkExtra, sea);
+        const def = rollSide(state, defArmy.units, defExtra, sea);
         const atkHits = atk.total + (sea ? navalHits(atkArmy.units) : 0);
         const defHits = def.total + (sea ? navalHits(defArmy.units) : 0);
-        const atkLoss = applyCasualties(state, state.mats[battle.attacker], battle.where, defHits);
+        const hitSide = (seat, count) => (sea
+            ? applyShipCasualties(state, state.mats[seat], battle.where, count)
+            : applyCasualties(state, state.mats[seat], battle.where, count));
+        const atkLoss = hitSide(battle.attacker, defHits);
         // Hits on an NPR kill its paper Infantry: there is no mat to take them from.
         const defLoss = nprSide
             ? { removed: Math.min(atkHits, paper), exhausted: 0 }
-            : applyCasualties(state, state.mats[battle.defender], battle.where, atkHits);
+            : hitSide(battle.defender, atkHits);
         if (nprSide) battle.nprHits = (battle.nprHits || 0) + defLoss.removed;
 
         battle.dice = { attacker: atk, defender: def, atkHits, defHits, sea };
@@ -4381,6 +4442,16 @@ EURules.add('fight', {
                 end.log.data.defLoss = defLoss.removed;
                 return { ok: true, dice: battle.dice, log: end.log };
             }
+        }
+
+        // §9c step 5B: when the Enemy's Ships are all gone, the winner captures one
+        // of them for each double Infantry rolled in this last Round, out of the
+        // Ships sunk in it. The Enemy decides which ones go (here: in order).
+        if (sea && !nprSide && sideUnits(state, battle, battle.defender) === 0
+            && sideUnits(state, battle, battle.attacker) > 0) {
+            const taken = Math.min(atk.doubles, (defLoss.types || []).length);
+            for (let i = 0; i < taken; i++) addUnits(state.mats[battle.attacker], battle.where, defLoss.types[i], 1, false);
+            battle.captured = taken;
         }
 
         // Step 6: a side with nothing left cannot continue, so the Battle closes.
@@ -4419,9 +4490,20 @@ EURules.add('retreat', {
         }
         const mat = gate.mat;
         if (!armyAt(mat, battle.where)) return { ok: false, reason: 'ваших войск в этой области нет' };
-        // One Unit is lost whatever happens (§9.6); a Regular one goes to Exhausted.
-        applyCasualties(state, mat, battle.where, EURulesData.WAR.RETREAT_LOSS);
+        const seaWhere = !!zoneOfKey(battle.where);
         const to = cmd.to || battle.from;
+        if (seaWhere) {
+            // §9c step 6: Ships retreat only into an adjacent non-Hostile Sea Zone
+            // or an adjacent Friendly Port.
+            const port = portOfKey(state, to);
+            const ok = port
+                ? friendlyPort(state, mat, port) && spaceNeighbours(state, battle.where).includes(to)
+                : !!to && spaceNeighbours(state, battle.where).includes(to) && !hostileZone(state, ctx.seat, to);
+            if (!ok) return { ok: false, reason: 'отступить можно в соседнее не враждебное море или в свой порт' };
+        }
+        // One Unit is lost whatever happens (§9.6); a Regular one goes to Exhausted.
+        if (seaWhere) applyShipCasualties(state, mat, battle.where, EURulesData.WAR.RETREAT_LOSS);
+        else applyCasualties(state, mat, battle.where, EURulesData.WAR.RETREAT_LOSS);
         if (to && armyAt(mat, battle.where)) moveArmy(mat, battle.where, to);
         battle.retreated = (battle.retreated || []).concat([ctx.seat]);
 
@@ -4437,6 +4519,466 @@ EURules.add('retreat', {
     },
 });
 
+// ---------------------------------------------------------------------------
+//  V-Naval — the sea: rules/05 (Naval Activation, Undock, Naval Transport),
+//  09b (Naval Movement, Ships in Port, Naval Bridge, Trade Protection slots),
+//  09c §9.9 (Naval Battle), 12.3 (Ships in Trade), 16b (Lost at Sea).
+//  A Ship is a Unit of an Army whose `where` is a Sea Zone name, or the key of a
+//  Port (`port:<Province>`) when it lies in harbour. Every rule reads the map
+//  through the few functions below, so no rule keeps its own copy of the sea.
+// ---------------------------------------------------------------------------
+
+const PORT_KEY = 'port:';
+const isPortKey = key => typeof key === 'string' && key.indexOf(PORT_KEY) === 0;
+const portKeyOf = port => PORT_KEY + port.province;
+
+/** The Port record a key names, or null. */
+function portOfKey(state, key) {
+    return isPortKey(key) ? EUGeography.port(key.slice(PORT_KEY.length), state) : null;
+}
+
+/** The Sea Zone name a key names, or null (a Port is not a Sea Zone). */
+function zoneOfKey(key) {
+    if (!key || isPortKey(key)) return null;
+    const zone = EUGeography.sea(key);
+    return zone ? zone.name : null;
+}
+
+/** The key of a space a command named: a Sea Zone, or a Port by its Province. */
+function spaceKeyOf(state, raw) {
+    if (!raw) return null;
+    if (isPortKey(raw)) return portOfKey(state, raw) ? raw : null;
+    const zone = zoneOfKey(raw);
+    if (zone) return zone;
+    const port = EUGeography.port(raw, state);
+    return port ? portKeyOf(port) : null;
+}
+
+/** Every Port record of the year. */
+function portList(state) {
+    return Object.values(EUGeography.snapshot(state).ports || {});
+}
+
+/** The Ports that face a Sea Zone. */
+function portsFacing(state, zone) {
+    return portList(state).filter(p => (p.seas || []).includes(zone));
+}
+
+/** Ships of one Army (a Sea Zone or a Port): of one kind, or any kind when null. */
+function shipCount(mat, key, kind) {
+    const army = mat ? armyAt(mat, key) : null;
+    if (!army) return 0;
+    return army.units.reduce((n, u) => n + (EURulesData.ARMY.SEA.includes(u.type)
+        && (!kind || u.type === kind) ? u.count : 0), 0);
+}
+
+/** A Port is Friendly when the Realm holds its Town and its Area is on the table. */
+function friendlyPort(state, mat, port) {
+    if (!mat || !port || !townOf(mat, port.province)) return false;
+    return !EURules.isOffLimits(state, port.area);
+}
+
+/** How many Ships the Port of a Town may hold: 2, or 6 in a Large Port (one Fleet). */
+function portRoom(mat, port) {
+    const town = mat && port ? townOf(mat, port.province) : null;
+    return town && town.size === 'large' ? EURulesData.ARMY.PORT_SHIPS_LARGE : EURulesData.ARMY.PORT_SHIPS;
+}
+
+/** A Sea Zone holds Ships of another Realm, or faces a Port of an NPR at War with the seat. */
+function hostileZone(state, seat, zone) {
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat || Number(key) === seat) continue;
+        if (shipCount(mat, zone, null) > 0) return true;
+    }
+    return nprHostileZone(state, seat, zone);
+}
+
+/** A Sea Zone that faces a Port held by an NPR at War with the seat (§9c). */
+function nprHostileZone(state, seat, zone) {
+    const me = state.mats[seat];
+    if (!me) return false;
+    return portsFacing(state, zone).some(port => {
+        const holder = EUNpr.holderOf(port.province);
+        return !!holder && EUNpr.isNpr(state, holder) && !!warBetween(state, me.id, holder);
+    });
+}
+
+/** The spaces next to a space: a Port's Sea Zones, or a Sea Zone's neighbours and Ports. */
+function spaceNeighbours(state, key) {
+    const port = portOfKey(state, key);
+    if (port) return (port.seas || []).slice();
+    const zone = zoneOfKey(key);
+    if (!zone) return [];
+    return EUGeography.seaNeighbours(zone).concat(portsFacing(state, zone).map(portKeyOf));
+}
+
+/**
+ * A route of at most NAVAL.RANGE spaces for one Realm's Ships (§9b): they may
+ * not pass a Hostile Sea Zone or an enemy Port, and may end in a Hostile Sea
+ * Zone only as a Naval Battle. Returns the spaces entered, last one `to`, or null.
+ */
+function navalRoute(state, seat, mat, from, to) {
+    let frontier = [[from]];
+    for (let step = 0; step < EURulesData.NAVAL.RANGE; step++) {
+        const next = [];
+        for (const path of frontier) {
+            for (const n of spaceNeighbours(state, path[path.length - 1])) {
+                if (path.includes(n)) continue;
+                const port = portOfKey(state, n);
+                if (port) {
+                    if (!friendlyPort(state, mat, port)) continue;
+                } else if (n !== to && hostileZone(state, seat, n)) {
+                    continue;
+                }
+                const route = path.concat([n]);
+                if (n === to) return route.slice(1);
+                next.push(route);
+            }
+        }
+        frontier = next;
+    }
+    return null;
+}
+
+/**
+ * Naval Transport (rules/05, 09b): Land Units cross Sea Zones along an unbroken
+ * chain of this Realm's Ships, as if the two Areas were next to each other.
+ * Each Ship in the chain carries BRIDGE_PER_SHIP Land Units. Returns the chain
+ * and its capacity (the weakest Zone decides), or null when no chain joins them.
+ */
+function navalBridge(state, seat, mat, fromArea, toArea) {
+    const usable = zone => shipCount(mat, zone, null) > 0 && !hostileZone(state, seat, zone);
+    const ports = area => portList(state).filter(p => p.area === area);
+    const ends = new Set(ports(toArea).flatMap(p => p.seas || []));
+    const starts = [];
+    for (const p of ports(fromArea)) {
+        for (const z of p.seas || []) if (usable(z) && !starts.some(s => s[0] === z)) starts.push([z]);
+    }
+    const seen = new Set();
+    let frontier = starts;
+    while (frontier.length) {
+        const path = frontier.shift();
+        const last = path[path.length - 1];
+        if (ends.has(last)) {
+            const weakest = Math.min(...path.map(z => shipCount(mat, z, null)));
+            return { zones: path, capacity: weakest * EURulesData.NAVAL.BRIDGE_PER_SHIP };
+        }
+        if (seen.has(last)) continue;
+        seen.add(last);
+        for (const n of EUGeography.seaNeighbours(last)) {
+            if (!seen.has(n) && !path.includes(n) && usable(n)) frontier.push(path.concat([n]));
+        }
+    }
+    return null;
+}
+
+/** Move `count` Ships of a type between two spaces and keep the damage on them (§9c). */
+function moveShips(mat, from, to, type, count) {
+    const army = armyAt(mat, from);
+    const slot = army && army.units.find(u => u.type === type && !u.mercenary);
+    const hurt = slot ? Math.min(slot.hurt || 0, count) : 0;
+    const moved = takeUnits(mat, from, type, count, false);
+    if (!moved) return 0;
+    addUnits(mat, to, type, moved, false);
+    if (hurt) {
+        const dest = armyAt(mat, to).units.find(u => u.type === type && !u.mercenary);
+        if (dest) dest.hurt = (dest.hurt || 0) + Math.min(hurt, moved);
+    }
+    return moved;
+}
+
+/** Heavy Ships in a Port are repaired when they end a Turn or Round there (§9b). */
+function repairShips(mat, where) {
+    const army = mat ? armyAt(mat, where) : null;
+    if (army) for (const u of army.units) if (u.hurt) u.hurt = 0;
+}
+
+/**
+ * Casualties among Ships (§9c step 4): hits go to Light Ships and Galleys first;
+ * a Heavy Ship takes a hit and lies on its side, and the next one sinks it.
+ * `removed` counts hits taken; `types` lists the Ships sunk, in order.
+ */
+function applyShipCasualties(state, mat, where, count) {
+    let left = count;
+    let sunk = 0;
+    const types = [];
+    for (const kind of ['lightShip', 'galley']) {
+        const gone = left > 0 ? takeUnits(mat, where, kind, left, false) : 0;
+        left -= gone;
+        sunk += gone;
+        for (let i = 0; i < gone; i++) types.push(kind);
+    }
+    while (left > 0) {
+        const army = armyAt(mat, where);
+        const slot = army && army.units.find(u => u.type === 'heavyShip');
+        if (!slot) break;
+        if (slot.count - (slot.hurt || 0) > 0) {
+            slot.hurt = (slot.hurt || 0) + 1;
+            left--;
+            continue;
+        }
+        slot.hurt = Math.max(0, (slot.hurt || 0) - 1);
+        const gone = takeUnits(mat, where, 'heavyShip', 1, false);
+        left -= gone;
+        sunk += gone;
+        types.push('heavyShip');
+    }
+    return { removed: count - left, sunk, exhausted: 0, types };
+}
+
+/** Light Ships a Realm has on the Trade Protection slots of one Sea Zone. */
+function slotsOf(state, zone, seat) {
+    const row = (state.protection || {})[zone] || {};
+    return row[seat] | 0;
+}
+
+/** Trade Protection slots taken in one Sea Zone by every Realm. */
+function slotsTaken(state, zone) {
+    const row = (state.protection || {})[zone] || {};
+    return Object.values(row).reduce((n, c) => n + (c | 0), 0);
+}
+
+/** Set a Realm's Light Ships on the slots of a Sea Zone (0 frees them). */
+function setSlots(state, zone, seat, count) {
+    state.protection = state.protection || {};
+    const row = state.protection[zone] || {};
+    if (count > 0) row[seat] = count;
+    else delete row[seat];
+    if (Object.keys(row).length) state.protection[zone] = row;
+    else delete state.protection[zone];
+}
+
+/** A Light Ship that leaves its Sea Zone frees its slot (§9b). */
+function syncSlots(state, zone, seat) {
+    const mat = state.mats[seat];
+    const light = mat ? shipCount(mat, zone, 'lightShip') : 0;
+    if (slotsOf(state, zone, seat) > light) setSlots(state, zone, seat, light);
+}
+
+/**
+ * Naval Activation — rules/05 Activate Units, §9b Naval Movement: 1 Military
+ * Power, then Ships move up to NAVAL.RANGE spaces to one destination (a Sea
+ * Zone or a Friendly Port). A Hostile Sea Zone is a Naval Battle at once. Ships
+ * that end in a non-Hostile Sea Zone may occupy Trade Protection slots (`slots`).
+ * Undock is the same action from a Port, so it needs no command of its own.
+ *   {to, lines: [{from, type, count}], slots?}
+ */
+EURules.add('naval', {
+    hint: 'морская активация: корабли до двух пространств к морю или порту (1 военная власть)',
+    fields: { to: 'string', lines: 'array', slots: 'int?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const toKey = spaceKeyOf(state, cmd.to);
+        if (!toKey) return { ok: false, reason: 'такого моря или порта нет' };
+        const toPort = portOfKey(state, toKey);
+        if (toPort && !friendlyPort(state, mat, toPort)) {
+            return { ok: false, reason: 'порт не ваш: в чужой порт корабли не входят' };
+        }
+        const toZone = toPort ? null : toKey;
+        if (toZone && nprHostileZone(state, ctx.seat, toZone) && !hostileZoneShips(state, ctx.seat, toZone)) {
+            return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны: морской бой с ними в этой сборке не сведён' };
+        }
+        const cost = EURulesData.NAVAL.ACTIVATION_MP;
+        if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
+        const lines = Array.isArray(cmd.lines) ? cmd.lines : [];
+        if (!lines.length) return { ok: false, reason: 'укажите, какие корабли плывут' };
+
+        // Plan every line before a single Ship moves: a refusal changes nothing.
+        const planned = [];
+        const taken = {};
+        for (const line of lines) {
+            const type = line && line.type;
+            if (!EURulesData.ARMY.SEA.includes(type)) return { ok: false, reason: 'это не корабль' };
+            const count = Math.max(1, (line.count | 0) || 1);
+            const from = spaceKeyOf(state, line.from);
+            if (!from) return { ok: false, reason: 'такого места отплытия нет' };
+            if (from === toKey) return { ok: false, reason: 'корабли уже там' };
+            const tag = from + '|' + type;
+            taken[tag] = (taken[tag] || 0) + count;
+            if (taken[tag] > shipCount(mat, from, type)) {
+                return { ok: false, reason: `в этом месте нет столько кораблей: ${type}` };
+            }
+            const route = navalRoute(state, ctx.seat, mat, from, toKey);
+            if (!route) return { ok: false, reason: 'путь длиннее двух пространств, через враждебное море или не найден' };
+            planned.push({ from, type, count });
+        }
+        const arriving = planned.reduce((n, p) => n + p.count, 0);
+        if (toPort && shipCount(mat, toKey, null) + arriving > portRoom(mat, toPort)) {
+            return { ok: false, reason: `в порту помещается ${portRoom(mat, toPort)} кораблей` };
+        }
+
+        const battleAtSea = !!toZone && hostileZoneShips(state, ctx.seat, toZone);
+        const slots = cmd.slots | 0;
+        if (slots) {
+            if (toPort) return { ok: false, reason: 'торговый слот — в море, а не в порту' };
+            if (battleAtSea) return { ok: false, reason: 'на торговые слоты не встают в морском бою' };
+            const light = planned.filter(p => p.type === 'lightShip').reduce((n, p) => n + p.count, 0);
+            if (slots > light) return { ok: false, reason: 'на торговые слоты встают только лёгкие корабли' };
+            const zone = EUGeography.sea(toZone);
+            const free = (zone && zone.slots ? zone.slots : 0) - slotsTaken(state, toZone);
+            if (slots > free) return { ok: false, reason: `свободных торговых слотов: ${Math.max(0, free)}` };
+        }
+
+        for (const p of planned) {
+            moveShips(mat, p.from, toKey, p.type, p.count);
+            if (!isPortKey(p.from)) syncSlots(state, p.from, ctx.seat);
+        }
+        if (toPort) repairShips(mat, toKey);
+        if (slots) setSlots(state, toZone, ctx.seat, slots);
+        mat.monarch.mil -= cost;
+        mat.hasTakenTurn = true;
+
+        const battle = battleAtSea ? startBattle(state, toZone, ctx.seat, planned[0].from) : null;
+        if (battle) {
+            return { ok: true, battle, log: { kind: 'naval', data: {
+                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true, strength: battle.strength } } };
+        }
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'naval', data: {
+            seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: false, next: turned.data.seat } } };
+    },
+});
+
+/** Another Realm's Ships in a Sea Zone (a Naval Battle waits there). */
+function hostileZoneShips(state, seat, zone) {
+    return Object.entries(state.mats || {}).some(([key, mat]) => mat && Number(key) !== seat
+        && shipCount(mat, zone, null) > 0);
+}
+
+/**
+ * Cleanup for the sea (rules/04 §4.5 A3, 09b): Heavy Ships are repaired in a
+ * Friendly Port; a Port that stopped being Friendly sends its Ships to a
+ * non-Hostile Sea Zone, or disbands them when there is none (09b); slots hold
+ * only Ships still in their Zone.
+ */
+function navalCleanup(state) {
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat) continue;
+        const seat = Number(key);
+        for (const army of (mat.armies || []).slice()) {
+            if (!isPortKey(army.where)) continue;
+            const port = portOfKey(state, army.where);
+            if (friendlyPort(state, mat, port)) {
+                repairShips(mat, army.where);
+                continue;
+            }
+            const zone = ((port && port.seas) || []).find(z => !hostileZone(state, seat, z)) || null;
+            for (const u of army.units.filter(x => EURulesData.ARMY.SEA.includes(x.type)).map(x => ({ ...x }))) {
+                if (zone) moveShips(mat, army.where, zone, u.type, u.count);
+                else takeUnits(mat, army.where, u.type, u.count, false);
+            }
+        }
+        for (const zone of Object.keys(state.protection || {})) syncSlots(state, zone, seat);
+    }
+}
+
+/**
+ * Lost at Sea — rules/16b: each Opponent loses 1 Ship that is in a Sea Zone with
+ * no Friendly Port of theirs next to it. A damaged Heavy Ship is lost too, so
+ * the removal is taken directly rather than as a hit. Auto-resolution (16b).
+ * @returns {Array<{seat:number, where:string, type:string}>}
+ */
+function applyLostAtSea(state, activeSeat) {
+    const out = [];
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        const seat = Number(key);
+        if (!mat || seat === activeSeat) continue;
+        for (const army of (mat.armies || []).slice()) {
+            if (isPortKey(army.where) || !shipCount(mat, army.where, null)) continue;
+            const nearOwn = portsFacing(state, army.where).some(p => friendlyPort(state, mat, p));
+            if (nearOwn) continue;
+            const type = ['lightShip', 'galley', 'heavyShip'].find(t => shipCount(mat, army.where, t) > 0);
+            takeUnits(mat, army.where, type, 1, false);
+            out.push({ seat, where: army.where, type });
+            break;
+        }
+    }
+    return out;
+}
+
+/** The Realm's Tax Value of its Towns that Rebels or an Enemy occupy (§4.7). */
+function lostTaxValue(mat) {
+    const towns = mat.towns || [];
+    const names = new Set();
+    for (const t of towns) if (t.occupiedBy) names.add(String(t.name).toLowerCase());
+    for (const row of EURebels.provinces(mat)) {
+        if (row.rebel || row.occupied) names.add(String(row.name || row.province).toLowerCase());
+    }
+    let value = 0;
+    for (const t of towns) {
+        if (names.has(String(t.name).toLowerCase())) value += t.size === 'large' ? 2 : 1;
+    }
+    return value;
+}
+
+/**
+ * Final Scoring — rules/04 §4.7. Each Realm adds the printed list to the
+ * Prestige it has on the track. The most Prestige wins; ties go to Monarch Power,
+ * then Ducats; a tie after that shares the victory.
+ * Missions are scored by the player (`scoreMission`) before the end: this build
+ * does not check Mission requirements for the player, so none are added here.
+ */
+function finalRows(state) {
+    const control = EURules.curiaController(state);
+    const catholics = catholicRealms(state).length;
+    const rows = [];
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat) continue;
+        const tax = EUBudget.taxIncome(mat).ducats;
+        const parts = {
+            tax,
+            cores: (mat.cores || []).length,
+            marriages: (mat.marriages || []).length,
+            alliances: 2 * (mat.alliances || []).length,
+            papal: control.realm === mat.id ? catholics : 0,
+            emperor: mat.emperor ? (Number(mat.imperialAuthority) || 0) : 0,
+            stability: 2 * (mat.stability || 0),
+            occupied: -lostTaxValue(mat),
+            interest: -((mat.interest || []).length),
+        };
+        const bonus = Object.values(parts).reduce((n, v) => n + v, 0);
+        const monarch = mat.monarch ? (mat.monarch.adm | 0) + (mat.monarch.dip | 0) + (mat.monarch.mil | 0) : 0;
+        rows.push({
+            seat: Number(key), realm: mat.id, track: mat.prestige || 0, parts,
+            prestige: round1((mat.prestige || 0) + bonus), monarch, ducats: mat.ducats || 0,
+        });
+    }
+    rows.sort((a, b) => b.prestige - a.prestige || b.monarch - a.monarch || b.ducats - a.ducats);
+    return rows;
+}
+
+/** End the game: record the standings and the winners (§4.7). */
+function finishGame(state, reason) {
+    const rows = finalRows(state);
+    const top = rows[0] || null;
+    const winners = top ? rows.filter(r => r.prestige === top.prestige && r.monarch === top.monarch
+        && r.ducats === top.ducats).map(r => r.seat) : [];
+    state.final = { reason, rows, winners, age: state.turn.age, round: state.turn.round };
+    state.phase = 'over';
+    state.pending = { kind: 'over', seat: null };
+    return state.final;
+}
+
+/**
+ * Does the game end after this Round? §4.7: the Event decks of the last Age are
+ * spent; a Realm has 100+ Prestige and 20 more than any other; or a Realm has all
+ * its Towns and Vassals on the board. Returns the reason or null.
+ */
+function finalReason(state) {
+    const pile = state.eventDeck;
+    if (state.turn.age >= EURulesData.ROUND.AGES && pile && !pile.draw.length) return 'events';
+    const mats = Object.values(state.mats || {}).filter(Boolean);
+    for (const mat of mats) {
+        const others = mats.filter(m => m !== mat).map(m => m.prestige || 0);
+        const top = Math.max(0, ...others);
+        if ((mat.prestige || 0) >= 100 && (mat.prestige || 0) - top >= 20) return 'prestige';
+    }
+    return null;
+}
+
 /**
  * The Cleanup Phase of a finished Round — rules/04 §4.5.
  *   A3: move ½ of the Exhausted Manpower to Available, at least 3 and at most 6
@@ -4449,6 +4991,7 @@ EURules.add('retreat', {
  * @returns {any}
  */
 function runCleanup(state) {
+    navalCleanup(state);
     const refreshed = {};
     for (const [key, mat] of Object.entries(state.mats || {})) {
         if (!mat) continue;
@@ -5243,6 +5786,16 @@ EURules.add('botPass', {
         const reward = place === 0 ? EURulesData.BOT.PASS_FIRST
             : (place === 1 ? EURulesData.BOT.PASS_SECOND : 0);
         const ducats = mat.ducats;
+        // The last Turn of the Round with no Bot Power left: there is no Action to pay
+        // for and the table refuses a Pass, so the Turn is spent without a reward.
+        const left = (mat.botPower || 0) - (mat.botSpent || 0);
+        if (state.turn.final && left < 1) {
+            mat.hasPassed = true;
+            mat.hasTakenTurn = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'Pass', reward: 0, forfeit: true,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
         const res = EURules.apply(state, { t: 'pass' }, { seat: ctx.seat, now: ctx.now });
         if (!res.ok) return res;
         // A bot has no treasury to spend, so the Ducats ladder is put back; the
@@ -6654,7 +7207,6 @@ const NOT_PRINTED = {
     dnpr: 'держав далёких континентов (DNPR) в этой сборке нет',
     revolution: 'революции (дополнение Deluxe) в этой сборке нет',
     powerStruggle: 'борьбы за власть (дополнение) в этой сборке нет',
-    lostAtSea: 'география импортирована, но морские правила для кораблей ещё не реализованы',
 };
 
 /**
@@ -6689,6 +7241,14 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
         if (key === 'cardinal') {
             const one = applyCardinalDies(state);
             done.push({ symbol: key, ...one });
+            continue;
+        }
+        if (key === 'lostAtSea') {
+            // §16b auto-resolution: each Opponent loses 1 Ship that is not next to a
+            // Friendly Port of theirs (the first such one, in Sea Zone order).
+            const removed = applyLostAtSea(state, activeSeat);
+            done.push({ symbol: key, removed,
+                said: removed.length ? '' : 'у соперников нет кораблей вне своих портов: потерь нет' });
             continue;
         }
         if (key === 'pirates') {
@@ -7086,10 +7646,10 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
             ownsProvince: name => (mat.towns || []).some(t =>
                 EUGeography.provinceName(t.name, state) === EUGeography.provinceName(name, state)
                 && EUGeography.provinceName(name, state) !== null),
-            // §12.3 counts Light Ships on Trade Protection slots. Ships are tokens
-            // of the mat. The map is imported, but protection-slot placement and
-            // movement are not implemented: do not turn data availability into play.
-            shipsFor: () => 0,
+            // §12.3: each Light Ship on a Trade Protection slot of a Sea Zone next to
+            // the node is 1 Trade Power (state.protection, set by the Naval Activation).
+            shipsFor: nodeId => (EUTrade.SHIP_ZONES[nodeId] || [])
+                .reduce((n, zone) => n + slotsOf(state, zone, seat), 0),
         };
     };
     return EUTrade.sheet(card, nodeId, {
@@ -7351,3 +7911,43 @@ EURules.add('siege', {
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
+
+// Read helpers for the table, the panels and the tests: the standings of the
+// Final Scoring (§4.7), the reason the game ends after a Round, and the end itself.
+EURules.standings = function standings(state) { return finalRows(state); };
+EURules.endReason = function endReason(state) { return finalReason(state); };
+EURules.finish = function finish(state, reason) { return finishGame(state, reason); };
+
+/**
+ * The Sea spaces a Realm's Ships can reach this turn (§9b, the same route `naval`
+ * uses): from each space that holds its Ships, every space within NAVAL.RANGE.
+ * The table prints this list; the rule itself stays here.
+ */
+EURules.navalTargets = function navalTargets(state, seat) {
+    const mat = state.mats && state.mats[seat];
+    if (!mat) return [];
+    const from = (mat.armies || []).filter(a => shipCount(mat, a.where, null) > 0).map(a => a.where);
+    const out = [];
+    for (const start of from) {
+        const seen = new Set([start]);
+        let frontier = [start];
+        for (let step = 0; step < EURulesData.NAVAL.RANGE; step++) {
+            const next = [];
+            for (const key of frontier) {
+                for (const n of spaceNeighbours(state, key)) {
+                    if (seen.has(n)) continue;
+                    if (navalRoute(state, seat, mat, start, n)) {
+                        seen.add(n);
+                        next.push(n);
+                        const zone = portOfKey(state, n) ? null : n;
+                        const slots = zone ? (EUGeography.sea(zone) || {}).slots || 0 : 0;
+                        out.push({ from: start, to: n, battle: !!zone && hostileZone(state, seat, zone),
+                            slots });
+                    }
+                }
+            }
+            frontier = next;
+        }
+    }
+    return out;
+};

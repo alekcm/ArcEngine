@@ -183,37 +183,44 @@ test('армия: одно действие набирает целую арми
     assert.equal(mat.monarch.mil, before.mil);
 });
 
-test('армия: корабль — один в каждом порту, и не из резерва', () => {
+test('армия: корабль строят в своём порту — один за ход, два в большом, не из резерва', () => {
     const P = page();
+    const G = P.env.get('EUGeography');
     const state = party(P);
     const mat = state.mats[0];
     const avail = mat.manpowerAvailable;
-    const armiesBefore = mat.armies.length;
-    const ok = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'W. Mediterranean', type: 'galley', count: 1, mercenary: false }] }, { seat: 0 });
+    // A Port the Realm holds: its Town stands on the Province of the Port (rules/09b).
+    const owned = mat.towns.map(t => G.port(t.name, state)).find(p => p && p.seas.length);
+    assert.ok(owned, 'у Кастилии есть свой порт с морем');
+    const where = owned.province;
+    const large = mat.towns.find(t => t.name === where).size === 'large';
+    const ok = P.Rules.apply(state, { t: 'recruit', lines: [{ where, type: 'galley', count: 1, mercenary: false }] }, { seat: 0 });
     assert.equal(ok.ok, true, ok.reason);
     assert.equal(mat.ducats, 60 - P.Data.UNITS.galley.recruit);
     assert.equal(mat.manpowerAvailable, avail, 'корабли не делают из людей');
-    // The Turn went to seat 1; seat 0 can lay another Ship only on its next Turn.
+    // The Ship lies in the Port itself, under the Port's own key, not in the Area.
+    const harbour = mat.armies.find(a => a.where === 'port:' + where);
+    assert.ok(harbour && harbour.units[0].type === 'galley');
+    // The Turn went to seat 1; seat 0 lays its next Ship on its next Turn.
     assert.equal(state.turn.seat, 1);
-    const notMine = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'W. Mediterranean', type: 'galley', count: 1, mercenary: false }] }, { seat: 0 });
+    const notMine = P.Rules.apply(state, { t: 'recruit', lines: [{ where, type: 'galley', count: 1, mercenary: false }] }, { seat: 0 });
     assert.equal(notMine.ok, false);
-    // Seat 1 lays its own Ship in the same Port — the limit is per Turn.
-    state.mats[1].ducats = 20;
-    state.mats[1].monarch.mil = 5;
-    const again = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'W. Mediterranean', type: 'galley', count: 1, mercenary: false }] }, { seat: 1 });
-    assert.equal(again.ok, true, again.reason);
-    // But two Ships in one Port inside ONE action is refused.
+    // A Port that is not this Realm's is refused.
     state.turn.seat = 0;
-    const twoAtOnce = P.Rules.apply(state, { t: 'recruit', lines: [
-        { where: 'C. Atlantic', type: 'lightShip', count: 1, mercenary: false },
-        { where: 'C. Atlantic', type: 'heavyShip', count: 1, mercenary: false },
-    ] }, { seat: 0 });
-    assert.equal(twoAtOnce.ok, false);
-    assert.match(twoAtOnce.reason, /порту/);
-    const two = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'C. Atlantic', type: 'lightShip', count: 2, mercenary: false }] }, { seat: 0 });
-    assert.equal(two.ok, false);
-    assert.match(two.reason, /порт/);
-    assert.match(two.reason, /порт/);
+    const foreign = P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'Constantinople', type: 'lightShip', count: 1, mercenary: false }] }, { seat: 0 });
+    assert.equal(foreign.ok, false);
+    assert.match(foreign.reason, /своём порту/);
+    // In one Turn a small Port takes one Ship, a Large Port two; the room of the Port is 2 or 6.
+    state.turn.seat = 0;
+    state.mats[0].monarch.mil = 5;
+    state.mats[0].ducats = 60;
+    const two = P.Rules.apply(state, { t: 'recruit', lines: [{ where, type: 'lightShip', count: 2, mercenary: false }] }, { seat: 0 });
+    if (large) {
+        assert.equal(two.ok, true, two.reason);
+    } else {
+        assert.equal(two.ok, false);
+        assert.match(two.reason, /порту|за ход/);
+    }
 });
 
 test('армия: уставшие отряды возвращаются по 1 военной власти за 3, без траты хода', () => {
