@@ -1,6 +1,6 @@
 # Scenarios I, физическая страница 13: DenmarkBot, Introductions to the Featured Realms, выходные данные
 
-**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 13 (одинарная, не разворот; последний лист книги). Рендер 300 DPI (PyMuPDF). Страница состоит из трёх частей: схема DenmarkBot, раздел «Introductions to the Featured Realms» и колонтитул с выходными данными.
+**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 13 (одинарная, не разворот; последний лист книги). Страница состоит из трёх частей: схема DenmarkBot, раздел «Introductions to the Featured Realms» и колонтитул с выходными данными.
 
 ## DenmarkBot (схема)
 
@@ -10,7 +10,7 @@
 
 **Remove the following cards from their Bot Deck:** Age I: 3/11/12/15; Age II: 3/11/12/14; Age III: 3/8/14/23; Age IV*: 3/4/8/14; *(в книге строка оканчивается точкой с запятой — сохранено как напечатано).*
 
-Сверка: Military START (1 → Owner of Akershus; 2–4 → >Sweden; 5–6 → Realm in Pomerania) и строка удаления совпадают с `boards/bot-targeting-denmark-sweden-kalmar.md` §DenmarkBot; предложение в скобках о KalmarBot добавлено в эту запись в партии 9.151. Полные деревья схем — там же; здесь повторены только уникальные для страницы элементы (setup note, строки, колонтитул).
+Military START: 1 → Owner of Akershus; 2–4 → >Sweden; 5–6 → Realm in Pomerania. Полные деревья схем и условие выбора KalmarBot находятся в `../boards/bot-targeting-denmark-sweden-kalmar.md`, раздел DenmarkBot. Здесь сохранены настройка и остальные тексты страницы; расположение всех перепечаток — в `scenarios-i-appendix-charts.md`.
 
 ## Introductions to the Featured Realms
 
@@ -39,7 +39,3 @@
 ## Выходные данные (колонтитул страницы)
 
 Paradox Interactive, Europa Universalis: The Price of Power™ Copyright© 2022 Paradox Interactive AB (publ) All rights reserved. Second printing: 2023.
-
-## Продолжение
-
-Схема DenmarkBot и раздел введений перенесены полностью (9.151). Остаток шага A закрыт: приложение Scenarios I (физические страницы 10–13) покрыто; индекс — в `scenarios-i-appendix-charts.md`. Следующий шаг — B: Scenarios II, физические страницы 9–13.

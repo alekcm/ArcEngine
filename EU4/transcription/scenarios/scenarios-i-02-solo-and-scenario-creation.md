@@ -1,6 +1,6 @@
 # Scenarios I 2.0 — Solo play and constructing a scenario
 
-**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 2, печатная страница 2: Solo play, Constructing Your Own Scenario, Modifying a Scenario и Designing a Scenario from Scratch. Следующий раздел Picking Realms ещё не перенесён. Английский текст и выделение событий жирным в описании сохранены.
+**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 2, печатная страница 2: Solo play, Constructing Your Own Scenario, Modifying a Scenario и Designing a Scenario from Scratch. Продолжение Picking Realms находится в `scenarios-i-02-03-picking-and-event-decks.md`. Английский текст и выделение событий жирным в описании сохранены.
 
 ## Solo play
 
