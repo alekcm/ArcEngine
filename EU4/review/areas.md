@@ -1,117 +1,140 @@
 # Области и провинции
 
-В каждой строке: область — её провинции. Далее — столицы и религия, если они указаны в данных.
-Все записи — для проверки и исправления, а не только уже подтверждённые сведения.
+Область — список провинций. «Крупная» означает большую (развитую) провинцию; без указания года — 1444.
+Названия, размеры, столицы, религии и принадлежность можно исправлять прямо в строках.
 
-«Крупная» — большая (развитая) провинция. Отметки перенесены из стартовых карт 1444 года, включая дополнение; сведения для 1618 года подписаны отдельно. При проверке размера сверяйте и провинции без отметок.
-«Под вопросом» и «спорно» — уже найденные разночтения. Исправляйте нужную строку прямо здесь.
+## Британия и Ирландия
 
-## Западная Европа
-
-- ANDALUCIA — Córdoba, Sevilla (крупная), Murcia, Granada (столица Granada), Gibraltar. Религия: разные вероисповедания.
-- AQUITAINE — Bordeaux (крупная), Armagnac. Религия: католичество.
-- ARAGON — Zaragoza, Barcelona, Valencia (крупная; в стартовой карте — València, сверить название). Религия: католичество.
-- AUSTRIA — Wien (крупная; столица), Österreich, Steiermark, Kärnten.
-- BAVARIA & SWABIA — Regensburg, Landshut, München (столица Bavaria), Salzburg (столица Salzburg), Augsburg, Ulm (столица Ulm), Nürnberg (спорно).
-- BOHEMIA — Praha (крупная в 1444 и 1618; столица Bohemia), Budejovice, Olomouc. Религия: разные вероисповедания.
-- BRANDENBURG — Berlin (столица Brandenburg), Potsdam, Altmark.
-- BRITTANY & NORMANDY — Normandie, Caux, Maine, Anjou, Saintonge (спорно), Poitou (спорно).
-- BURGUNDY — Bourgogne (крупная; столица Burgundy), Franche-Comté, Lyon (крупная), Savoie (крупная в 1444; в карте 1618 без отметки крупной; столица Savoy).
-- CASTILE — Burgos, Madrid (крупная; столица). Религия: католичество.
-- CENTRAL ITALY — Firenze (крупная в 1444 и 1618; столица Florence), Pisa, Siena (столица Siena), Ancona, Ferrara, Roma (крупная; столица Papal St.). Религия под вопросом: католичество.
-- CROATIA & BOSNIA — Zagreb, Bosnia, Hum. Религия: разные вероисповедания.
-- DALMATIA — Rijeka, Zara, Ragusa.
 - EAST ANGLIA — Oxford, Essex, London (крупная; столица).
-- FLANDERS & WALLONIA — Brugge, Gent, Antwerpen, Liège, Namur, Luxembourg.
-- GÖTALAND & SKÅNE — Östergötland, Lund (крупная), Gotland.
 - IRELAND — Ulaith, Pale, Laighin, Mhumhain.
-- JUTLAND — Vestjylland, Østjylland, Holstein.
-- LANGUEDOC — Toulouse, Avignon, Montpellier, Provence. Религия: католичество.
-- LEON — Galicia, Salamanca (крупная; столица), Badajoz. Религия: католичество.
-- LOIRE — Orléans (крупная), Berry, Bourbon, Saintonge (спорно), Poitou (спорно), Limousin.
-- LOMBARDY — Piemonte (крупная в 1618), Milano (крупная; столица Milan), Genoa, Brescia, Cremona, Mantova (столица Mantua), Parma, Genova (столица Genoa).
-- LOWER SAXONY — Hamburg, Hannover, Braunschweig, Magdeburg.
-- MACARONESIA — Madeira, Canarias. Религия: католичество.
-- NAPLES — Napoli (крупная; столица Naples), Bari, Salerno. Религия: католичество.
-- NAVARRA — Navarra. Религия: католичество.
-- NETHERLANDS — Amsterdam, Zeeland, Gelre, Friesland, Breda. В записи отмечены владельцы: Burgundy-вассалы.
-- NORRLAND — Hälsingland.
 - NORTHUMBRIA — Northumberland, York, Lancashire.
-- POMERANIA — Lübeck, Mecklenburg, Stralsund, Stettin.
-- PORTUGAL — Porto, Beira, Lisboa (крупная). Религия: католичество.
-- RHINELAND — Köln (спорно), Trier (столица Trier), Mainz (столица Mainz), Frankfurt (столица Frankfurt), Pfalz (столица The Palatinate), Lorraine (столица Lorraine), Sundgau.
-- SAXONY — Dresden (столица Saxony), Rudohori (спорно), Wittenberg, Leipzig, Nürnberg (спорно).
 - SCOTLAND — Perth, Aberdeen, Lothian, Ayrshire.
-- SEINE — Paris (крупная; столица), Champagne (крупная).
-- SICILY — Palermo, Mesina.
+- WALES & WESSEX — Shrewsbury, Wales, Wessex.
+
+## Скандинавия и Финляндия
+
+- FINLAND — Åbo, Nyland. Религия: католичество.
+- GÖTALAND & SKÅNE — Östergötland, Lund (крупная), Gotland.
+- JUTLAND — Vestjylland, Østjylland, Holstein.
+- NORRLAND — Hälsingland.
+- OSTROBOTHNIA — Österbotten.
 - SJÆLLAND & FYN — København (крупная; столица), Slesvig.
 - SVEALAND — Bergslagen, Stockholm (столица).
-- SWITZERLAND — Bern (столица Switzerland), St. Gallen, Genève.
-- TIROL — Tirol, Lienz.
 - TRØNDELAG — Trondheim. Религия: католичество.
-- VENETIA — Venezia (крупная; столица Venice), Verona, Treviso, Krain.
 - VESTLANDET — Bergenhus.
-- WALES & WESSEX — Shrewsbury, Wales, Wessex.
-- WESTPHALIA — Münster (столица Münster), Kleve, Bremen (спорно), Köln (спорно).
-- WIELKOPOLSKA — Poznań, Kalisz, Sieradz, Silesia, Danzig, Kulm. Религия: католичество.
 - ØSTLANDET — Akershus, Borgarsysla.
 
-## Восточная Европа и Балканы
+## Франция и Нидерланды
 
-- ASTRAKHAN — Astrakhan, Sarai, Majar. Религия: ислам. В записи отмечены владельцы: Russia.
-- CAUCASUS — Terek, Shirvan. Религия: ислам.
-- CENTRAL RUSSIA — Yaroslavl, Galich, Suzdal, Nizhny Novgorod, Vladimir, Murom, Kasimov.
-- CIRCASSIA — Circassia, Imereti, Guria. Религия: православие.
-- CRIMEA — Kyzyl-Yar, Azov, Yedi Shkul, Crimea, Caffa. Религия: ислам. В записи отмечены владельцы: Crimea.
-- EASTERN UKRAINE — Cernigovas, Poltava.
+- AQUITAINE — Bordeaux (крупная), Armagnac. Религия: католичество.
+- BRITTANY & NORMANDY — Normandie, Caux, Maine, Anjou, Saintonge, Poitou.
+- BURGUNDY — Bourgogne (крупная; столица Burgundy), Franche-Comté, Lyon (крупная), Savoie (крупная в 1444; обычная в 1618; столица Savoy).
+- FLANDERS & WALLONIA — Brugge, Gent, Antwerpen, Liège, Namur, Luxembourg.
+- LANGUEDOC — Toulouse, Avignon, Montpellier, Provence. Религия: католичество.
+- LOIRE — Orléans (крупная), Berry, Bourbon, Saintonge, Poitou, Limousin.
+- NETHERLANDS — Amsterdam, Zeeland, Gelre, Friesland, Breda. Владельцы: вассалы Burgundy.
+- SEINE — Paris (крупная; столица), Champagne (крупная), Picardie, Artois.
+
+## Иберия и Атлантические острова
+
+- ANDALUCIA — Córdoba, Sevilla (крупная), Murcia, Granada (столица Granada), Gibraltar. Религия: разные вероисповедания.
+- ARAGON — Zaragoza, Barcelona, Valencia / València (крупная). Религия: католичество.
+- CASTILE — Burgos, Madrid (крупная; столица). Религия: католичество.
+- LEON — Galicia, Salamanca (крупная; столица), Badajoz. Религия: католичество.
+- MACARONESIA — Madeira, Canarias. Религия: католичество.
+- NAVARRA — Navarra. Религия: католичество.
+- PORTUGAL — Porto, Beira, Lisboa (крупная). Религия: католичество.
+
+## Германия и Альпы
+
+- AUSTRIA — Wien (крупная; столица), Österreich, Steiermark, Kärnten.
+- BAVARIA & SWABIA — Regensburg, Landshut, München (столица Bavaria), Salzburg (столица Salzburg), Augsburg, Ulm (столица Ulm), Nürnberg.
+- BOHEMIA — Praha (крупная в 1444 и 1618; столица Bohemia), Budejovice, Olomouc. Религия: разные вероисповедания.
+- BRANDENBURG — Berlin (столица Brandenburg), Potsdam, Altmark.
+- LOWER SAXONY — Hamburg, Hannover, Braunschweig, Magdeburg.
+- POMERANIA — Lübeck, Mecklenburg, Stralsund, Stettin.
+- RHINELAND — Köln, Trier (столица Trier), Mainz (столица Mainz), Frankfurt (столица Frankfurt), Pfalz (столица The Palatinate), Lorraine (столица Lorraine), Sundgau.
+- SAXONY — Dresden (столица Saxony), Rudohori, Wittenberg, Leipzig, Nürnberg.
+- SWITZERLAND — Bern (столица Switzerland), St. Gallen, Genève.
+- TIROL — Tirol, Lienz.
+- WESTPHALIA — Münster (столица Münster), Kleve, Bremen, Köln.
+
+## Италия и острова
+
+- CENTRAL ITALY — Firenze (крупная в 1444 и 1618; столица Florence), Pisa, Siena (столица Siena), Ancona, Ferrara, Roma (крупная; столица Papal St.). Религия: католичество.
+- CORSICA & SARDINIA — состав провинций не заполнен.
+- LOMBARDY — Piemonte (обычная в 1444; крупная в 1618), Milano (крупная; столица Milan), Genoa, Brescia, Cremona, Mantova (столица Mantua), Parma, Genova (столица Genoa).
+- NAPLES — Napoli (крупная; столица Naples), Bari, Salerno. Религия: католичество.
+- SICILY — Palermo, Mesina.
+- VENETIA — Venezia (крупная; столица Venice), Verona, Treviso, Krain.
+
+## Польша, Литва и Прибалтика
+
 - ESTONIA & LIVONIA — Reval, Livland, Riga, Goldingen. Религия: католичество.
-- FINLAND — Åbo, Nyland. Религия: католичество.
+- LITHUANIA — Kaunas, Vilnius, Naugardukas, Polockas, Minsk. Религия: католичество.
+- MAZOVIA & MALOPOLSKA — Kraków (крупная), Warszawa, Sandomierz, Lublin.
+- PRUSSIA — Königsberg, Marienburg (столица Teutonic Ord.). Религия: католичество.
+- WIELKOPOLSKA — Poznań, Kalisz, Sieradz, Silesia, Danzig, Kulm. Религия: католичество.
+
+## Венгрия и Балканы
+
+- AEGEAN ARCHIPELAGO — Naxos, Rhodes, Creta. Религия: православие.
+- CROATIA & BOSNIA — Zagreb, Bosnia, Hum. Религия: разные вероисповедания.
+- DALMATIA — Rijeka, Zara, Ragusa.
 - GREECE — Yanya, Athina (столица Athens), Morea. Религия: православие.
 - HUNGARIAN PLAIN — Szepes, Szabolcs.
+- MACEDONIA & THRACE — Selanik.
+- MOLDAVIA — Suceava, Basarabia, Edisanas.
+- ROYAL HUNGARY — Sopron, Pozsony, Szepes.
+- SERBIA & ALBANIA — Beograd, Smederevo, Kosovo, Albania.
+- TRANSYLVANIA — Torda, Hunyad. Религия: разные вероисповедания.
+- WALLACHIA & BULGARIA — Tirgoviste, Buzau, Sofya, Silistre.
+
+## Восточная Европа и Поволжье
+
+- ASTRAKHAN — Astrakhan, Sarai, Majar. Религия: ислам. Владельцы: Russia.
+- CENTRAL RUSSIA — Yaroslavl, Galich, Suzdal, Nizhny Novgorod, Vladimir, Murom, Kasimov.
+- CRIMEA — Kyzyl-Yar, Azov, Yedi Shkul, Crimea, Caffa. Религия: ислам. Владельцы: Crimea.
+- EASTERN UKRAINE — Cernigovas, Poltava.
 - KARELIA — Olonets, Ladoga, Neva. Религия: православие.
 - KAZAN — Kazan.
-- LITHUANIA — Kaunas, Vilnius, Naugardukas. Под вопросом: Polockas, Minsk. Религия: католичество.
-- MACEDONIA & THRACE — Selanik.
-- MAZOVIA & MALOPOLSKA — Kraków (крупная), Warszawa, Sandomierz, Lublin.
-- MOLDAVIA — Suceava, Basarabia, Edisanas.
 - MOSCOW & RYAZAN — Moskva, Tver, Rzhev, Ryazan, Odoyev.
 - NOVGOROD — Novgorod (крупная; столица Novgorod), Pskov. Религия: православие.
-- OSTROBOTHNIA — Österbotten.
-- OTTOMAN CORE — Edirne (крупная), Constantinople (крупная), Hüdavendigar (крупная), Ankara, Amasya, Sivas. Под вопросом: Hüdavendigär. Религия: ислам. Название области предложено автором транскрипции — проверить. В записи отмечены владельцы: Ottomans.
 - PERM — Perm, Viatka. Религия: ислам.
 - POMORYE — Arkhangelsk, Kargopol. Религия: православие.
-- PRUSSIA — Königsberg, Marienburg (столица Teutonic Ord.). Религия: католичество.
-- RED RUTHENIA — список провинций отсутствует. Под вопросом: Voluine.
+- RED RUTHENIA — Voluine.
 - SARATOV — Saratov, Tambov, Don. Религия: ислам.
-- SERBIA & ALBANIA — Beograd, Smederevo, Kosovo, Albania.
-- TRANSCAUCASIA — Tblisi, Yerevan.
-- TRANSYLVANIA — Torda, Hunyad. Религия: разные вероисповедания.
 - VOLOGDA — Beloozero, Vologda.
-- WALLACHIA & BULGARIA — Tirgoviste, Buzau, Sofya, Silistre.
 - WESTERN UKRAINE — Lwów, Podole, Kijev.
 - WHITE RUTHENIA — Smolenskas. Религия: православие.
 
-## Ближний Восток и Египет
+## Кавказ
 
-- AEGEAN ARCHIPELAGO — Naxos, Rhodes, Creta. Религия: православие.
-- ARTUQID/DULKADIR — Erzurum, Mush (спорно), Urfa (спорно). Название области предложено автором транскрипции — проверить.
+- CAUCASUS — Terek, Shirvan. Религия: ислам.
+- CIRCASSIA — Circassia, Imereti, Guria. Религия: православие.
+- TRANSCAUCASIA — Tblisi, Yerevan.
+
+## Анатолия, Левант и Египет
+
+- ARTUQID/DULKADIR — Erzurum, Mush, Urfa.
 - AYDIN — Izmir, Kütahya, Teke, Menteşe.
 - CYPRUS — Cyprus.
 - EGYPT — Qahirah (крупная; столица Mamluks), Fayyum, Dumyat, Iskandariyya. Религия: ислам.
 - IRAQ — Mosul, Kirkuk, Tikrit, Baghdad. Религия: ислам.
 - KARAMAN — Konya, Karaman, Adana.
-- KURDISTAN — Bitlis, Urfa (спорно), Mush (спорно). Религия: ислам.
+- KURDISTAN — Bitlis, Urfa, Mush. Религия: ислам.
 - NORTHERN ANATOLIA — Kastamonu.
+- OTTOMAN CORE — Edirne (крупная), Constantinople (крупная), Hüdavendigar / Hüdavendigär (крупная), Ankara, Amasya, Sivas. Религия: ислам. Владельцы: Ottomans.
 - PALESTINE — Al-Quds, Gazzah, Jaffa. Религия: ислам.
-- PERSIA — Tabriz (крупная в 1444 и 1618). Название области предложено автором транскрипции — проверить.
+- PERSIA — Tabriz (крупная в 1444 и 1618).
 - RUM — Trebizond.
 - SYRIA — Halab (крупная), Tarabulus, Dimashq. Религия: ислам.
 
-## Северная Африка — главная карта
+## Северная Африка
 
-- ALGIERS — Tlemcen (столица Tlemcen). Религия: ислам.
+- ALGIERS — Tlemcen (столица Tlemcen), Oran, Mitidja. Религия: ислам.
 - CYRENAICA — Bangazi. Религия: ислам.
-- NORTH SAHARA — Qafsah (столица Djerid).
+- NORTH SAHARA — Qafsah (столица Djerid). Местность: непроходимая пустыня.
 - NORTHERN MOROCCO — Gharb, Marrakech, Fez, Tangiers, Ceuta. Религия: ислам.
 - SOUTHERN MOROCCO — Sus, Tafiltalt. Религия: ислам.
 - TRIPOLITANIA — Tripoli (столица Tripoli).
@@ -119,48 +142,48 @@
 
 ## Америка
 
-- AMAZONAS — территория без провинций; число в круге — 3.
-- ANTILLES — территория без провинций; число в круге — 1.
-- BAHIA — территория без провинций; число в круге — 1.
-- CALIFORNIA — территория без провинций; число в круге — 2.
-- CANADA — территория без провинций; число в круге — 2.
+- AMAZONAS — территория; число в круге — 3.
+- ANTILLES — территория; число в круге — 1.
+- BAHIA — территория; число в круге — 1.
+- CALIFORNIA — территория; число в круге — 2.
+- CANADA — территория; число в круге — 2.
 - CENTRAL AMERICA — Central America.
 - CHARCAS — Charcas.
 - CHILE — Chile.
 - CUZCO — Cuzco.
-- FLORIDA — территория без провинций; число в круге — 2.
-- GREAT LAKES — территория без провинций; число в круге — 2.
-- GREAT PLAINS — территория без провинций; число в круге — 2.
-- GUYANA — территория без провинций; число в круге — 2.
-- HUDSON BAY — территория без провинций; число в круге — 3.
-- LA PLATA — территория без провинций; число в круге — 2.
+- FLORIDA — территория; число в круге — 2.
+- GREAT LAKES — территория; число в круге — 2.
+- GREAT PLAINS — территория; число в круге — 2.
+- GUYANA — территория; число в круге — 2.
+- HUDSON BAY — территория; число в круге — 3.
+- LA PLATA — территория; число в круге — 2.
 - MEXICO — Mexico.
-- MINAS GERAIS — территория без провинций; число в круге — 3.
-- MISSISSIPPI — территория без провинций; число в круге — 2.
-- NEW ENGLAND — территория без провинций; число в круге — 1.
-- NEW GRANADA — территория без провинций; число в круге — 2.
-- PERNAMBUCO — территория без провинций; число в круге — 1.
+- MINAS GERAIS — территория; число в круге — 3.
+- MISSISSIPPI — территория; число в круге — 2.
+- NEW ENGLAND — территория; число в круге — 1.
+- NEW GRANADA — территория; число в круге — 2.
+- PERNAMBUCO — территория; число в круге — 1.
 - QUITO — Quito.
-- RIO DE JANEIRO — территория без провинций; число в круге — 2.
-- VIRGINIA — территория без провинций; число в круге — 1.
+- RIO DE JANEIRO — территория; число в круге — 2.
+- VIRGINIA — территория; число в круге — 1.
 
 ## Африка — дальняя карта
 
 - ADAL — Adal.
 - AJUURAAN — Ajuuraan.
-- ANGOLA — территория без провинций; число в круге — 1.
+- ANGOLA — территория; число в круге — 1.
 - BENIN — Benin.
-- CAPE OF GOOD HOPE — территория без провинций; число в круге — 2.
+- CAPE OF GOOD HOPE — территория; число в круге — 2.
 - CENTRAL AFRICA — Central Africa.
 - ETHIOPIA — Ethiopia.
-- GOLD COAST — территория без провинций; число в круге — 2.
+- GOLD COAST — территория; число в круге — 2.
 - KATSINA — Katsina.
 - KILWA — Kilwa.
 - KONGO — Kongo.
 - MADAGASCAR — Madagascar.
 - MALI — Mali.
 - MUTAPA — Mutapa.
-- NATAL — территория без провинций; число в круге — 2.
+- NATAL — территория; число в круге — 2.
 - SONGHAI — Songhai.
 - TIMBUKTU — Timbuktu.
 - UPPER EGYPT — Upper Egypt (крупная).
@@ -195,53 +218,50 @@
 - BURMA — Burma.
 - CANTON — Canton.
 - CHENGDU — Chengdu.
-- EASTERN AUSTRALIA — территория без провинций; число в круге — 1.
+- EASTERN AUSTRALIA — территория; число в круге — 1.
 - HANGZHOU — Hangzhou.
 - HONSHU — Honshu.
 - JAVA — Java.
 - KOREA — Korea.
 - KYUSHU — Kyushu.
 - MALACCA — Malacca.
-- MOLUCCAS — территория без провинций; число в круге — 1.
-- PAPUA — территория без провинций; число в круге — 3.
-- PHILIPPINES — территория без провинций; число в круге — 1.
+- MOLUCCAS — территория; число в круге — 1.
+- PAPUA — территория; число в круге — 3.
+- PHILIPPINES — территория; число в круге — 1.
 - SIAM — Siam.
-- SOUTH SUMATRA — территория без провинций; число в круге — 1.
-- SOUTHERN AUSTRALIA — территория без провинций; число в круге — 2.
-- TIMOR — территория без провинций; число в круге — 1.
-- VOGELKOP — территория без провинций; число в круге — 2.
-- WESTERN AUSTRALIA — территория без провинций; число в круге — 2.
+- SOUTH SUMATRA — территория; число в круге — 1.
+- SOUTHERN AUSTRALIA — территория; число в круге — 2.
+- TIMOR — территория; число в круге — 1.
+- VOGELKOP — территория; число в круге — 2.
+- WESTERN AUSTRALIA — территория; число в круге — 2.
 - XI'AN — Xi'an.
 
 ## Северная и Центральная Азия
 
 - CHAGATAI — Chagatai.
-- EAST SIBERIA — территория без провинций; число в круге — 1.
+- EAST SIBERIA — территория; число в круге — 1.
 - FURDAN — Furdan.
 - KAZAKHSTAN — Kazakhstan.
 - MANCHU — Manchu.
 - MONGOLIA — Mongolia.
 - NOGAI — Nogai.
 - OIRAT — Oirat.
-- OKHOTSK — территория без провинций; число в круге — 1.
+- OKHOTSK — территория; число в круге — 1.
 - TYUMEN — Tyumen.
-- URAL — территория без провинций; число в круге — 1.
+- URAL — территория; число в круге — 1.
 - VOLGA — Volga.
-- WEST SIBERIA — территория без провинций; число в круге — 1.
+- WEST SIBERIA — территория; число в круге — 1.
 
-## Спорная принадлежность провинций
+## Принадлежность: текущая область и другой вариант
 
-В текущих данных одна и та же провинция указана в двух областях:
+«Сейчас» — текущая привязка провинции; после неё указан другой вариант области.
 
-- Saintonge — BRITTANY & NORMANDY или LOIRE.
-- Poitou — BRITTANY & NORMANDY или LOIRE.
-- Köln — RHINELAND или WESTPHALIA.
-- Nürnberg — BAVARIA & SWABIA или SAXONY.
-- Urfa — ARTUQID/DULKADIR или KURDISTAN.
-- Mush — ARTUQID/DULKADIR или KURDISTAN.
-- Bremen — WESTPHALIA или LOWER SAXONY.
-- Rudohori — SAXONY или BOHEMIA.
-
-## Не хватает сведений
-
-- ROYAL HUNGARY и CORSICA & SARDINIA есть в списке соседства, но отдельных записей этих областей в справочнике провинций нет.
+- Bremen — сейчас WESTPHALIA; другой вариант: LOWER SAXONY.
+- Köln — сейчас RHINELAND; другой вариант: WESTPHALIA.
+- Mush — сейчас KURDISTAN; другой вариант: ARTUQID/DULKADIR.
+- Nürnberg — сейчас BAVARIA & SWABIA; другой вариант: SAXONY.
+- Poitou — сейчас LOIRE; другой вариант: BRITTANY & NORMANDY.
+- Rudohori — сейчас SAXONY; другой вариант: BOHEMIA.
+- Saintonge — сейчас LOIRE; другой вариант: BRITTANY & NORMANDY.
+- Szepes — сейчас HUNGARIAN PLAIN; другой вариант: ROYAL HUNGARY.
+- Urfa — сейчас KURDISTAN; другой вариант: ARTUQID/DULKADIR.
