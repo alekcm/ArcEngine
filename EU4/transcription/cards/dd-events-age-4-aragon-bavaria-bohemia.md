@@ -2,6 +2,8 @@
 
 **Источник:** `EU4/Допчик/Event Cards Overview DD 1.2.pdf`, физическая страница 4, блок Realm Specific Events, первые три столбца слева: Aragon (418-1, 418-2), Bavaria (419-1, 419-2), Bohemia (420-1, 420-2). Для каждой державы карта первой половины расположена над картой второй половины. Значки переданы в квадратных скобках; `›` перед названиями держав и подчёркивание сохранены.
 
+**Написания подтверждены пользователем 2026-12-05:** `Habsbursko-Lotrinská` на **420-2** (František I). Подтверждение относится к этим надписям, не ко всем эффектам карт.
+
 ## 418-1 Aragonese Renaissance — Aragon
 
 **Маркер:** 1.
@@ -60,4 +62,4 @@
 
 **B) Germanize institutions:** ›Bohemia gains 2 [Influence] in HRE Areas and an [Alliance] with an HRE Member, but loses 2 [Prestige]. Increase [Imperial Authority] by 1.
 
-**Персонаж:** František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia. Написание династии на мелкой ленте прочитано приблизительно.
+**Персонаж:** František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia.

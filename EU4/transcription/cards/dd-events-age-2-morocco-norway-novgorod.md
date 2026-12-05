@@ -2,6 +2,8 @@
 
 **Источник:** `EU4/Допчик/Event Cards Overview DD 1.2.pdf`, физическая страница 2, блок Realm Specific Events, второй блок фракционных карт, столбцы 3–5 слева направо: Morocco (227-1, 227-2), Norway (228-1, 228-2), Novgorod (229-1, 229-2). Для каждой державы карта первой половины расположена над картой второй половины. Значки переданы в квадратных скобках; `›` перед названиями держав и подчёркивание в тексте сохранены.
 
+**Написания подтверждены пользователем 2026-12-05:** `as-sa’diyyūn` на картах **227-1** (Muhammad I) и **227-2** (Ahmad II). Подтверждение относится к этим надписям, не ко всем эффектам карт.
+
 ## 227-1 Stirrings in the South — Morocco
 
 **Маркер:** 1.
@@ -10,7 +12,7 @@
 
 **B) Leave the Sus alone:** ›Morocco gains 1 [Stability] but loses 7 [Ducats] and rejects Muhammad I. You gain 1 [Diplomatic Power].
 
-**Персонаж:** Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco.
 
 ## 227-2 The Gold of Mansa Musa — Morocco
 
@@ -20,7 +22,7 @@
 
 **B) The south blossoms:** ›Morocco may develop Marrakech, Sus or Tafilalt into a Large [Town] <u>or</u> perform a free *Trade* Action. You gain 1 [Diplomatic Power].
 
-**Персонаж:** Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco.
 
 ## 228-1 Archbishop Olav’s Schemes — Norway
 
