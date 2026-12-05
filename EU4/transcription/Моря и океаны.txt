@@ -1,0 +1,197 @@
+Буква	Панель-участник	Главная карта / вторая сторона	Стоимость
+A	America: Northwestern Atlantic	Northeastern Atlantic	—
+B	America: Northwestern Atlantic + Caribbean Sea	Eastern Atlantic	—
+C	America: Caribbean + Southwestern Atlantic; Africa: Southeastern Atlantic	Central Atlantic	—
+D	Africa: East African Coast	India: Indian Ocean	—
+E	India: Indian Ocean	Far East: East Indies	—
+F	NCA: Sea of Okhotsk	Far East: Sea of Japan	—
+G	America: Eastern Pacific	Far East: Sea of Japan	+ сила монарха
+H	America: Eastern Pacific + Southeastern Pacific	Far East: East Indies	+ сила монарха
+I	America: Southeastern Pacific	Far East: Great Australian Bight	+ сила монарха
+
+Главная карта
+1. NORTHEASTERN ATLANTIC
+
+Порты: Ulaidh, Pale, Ayrshire, Laighin, Wales, Lancashire
+Узлы: North Sea слоты: 2
+Смежные: Doggerbank, Norwegian Sea, Eastern Atlantic, буква A.
+
+2. NORTH SEA
+
+Порты: Bergenhus, Vestjylland, Slesvig, Hamburg, Bremen, Friesland, Amsterdam
+Узлы: North Sea, English Channel · слоты: 2
+Смежные: Norwegian Sea, Skagerrak, Doggerbank, English Channel
+
+3. DOGGERBANK
+
+Порты: Aberdeen, Lothian, Northumberland, Essex
+Узлы: North Sea, English Channel · слоты: 2
+Смежные: North Sea, English Channel, Northeastern Atlantic
+
+4. NORWEGIAN SEA
+
+Порты: Trondheim, Bergenhus
+Узлы: North Sea · слоты: 2
+Смежные: North Sea, Northeastern Atlantic
+
+5. SKAGERRAK
+
+Порты: Akershus, Borgarsysla, Østjylland, København, Lund, Stettin, Stralsund, Mecklenburg, Lübeck, Holstein
+Узлы: Lübeck · слоты: 3
+Смежные: North Sea, Baltic Sea.
+
+6. BALTIC SEA*
+
+Порты: Stettin, Danzig, Königsberg, Goldingen, Riga, Livland, Stockholm, Östergötland, Gotland (остр.)
+Узлы: Baltic Sea, Lübeck · слоты: 3
+Смежные: Gulf of Bothnia, Skagerrak
+
+7. GULF OF BOTHNIA*
+
+Порты: Hälsingland, Åbo, Nyland, Neva, Reval, Stockholm
+Узлы: Baltic Sea · слоты: 3
+Смежные: Baltic Sea
+
+8. ENGLISH CHANNEL
+
+Порты: Wessex, Rennes, Normandie, Caux, Picardie, Brugge, Gent, Zeeland, Amsterdam, Essex, London, Antwerpen
+Узлы: English Channel · слоты: 3
+Смежные: North Sea, Bay of Biscay, Eastern Atlantic, Doggerbank
+
+9. BAY OF BISCAY
+
+Порты: Rennes, Nantes, Saintonge, Bordeaux, Navarra, Galicia
+Узлы: Bordeaux · слоты: 3
+Смежные: English Channel, Eastern Atlantic, Central Atlantic
+
+10. EASTERN ATLANTIC
+
+Порты: Mhumhain, Wales, Wessex, Laighin
+Узлы: Bordeaux · слоты: 2
+Смежные: Bay of Biscay, Central Atlantic, Northeastern Atlantic, English Channel, буква B
+
+11. CENTRAL ATLANTIC
+
+Порты: Galicia, Porto, Lisboa, Sevilla, Gibraltar (остр.), Tangiers, Gharb, Canaries (остр.), Madeira (остр.)
+Узлы: Sevilla, Bordeaux · слоты: 3
+Смежные: Western Mediterranean, Eastern Atlantic, Bay of Biscay, буква C
+
+12. WESTERN MEDITERRANEAN†
+
+Порты: Gibraltar (остр.), Murcia, Valencia, Baleares (остр.), Kabylia, Mitidja, Oran, Tlemcen, Ceuta (остр.), Tangiers
+Узлы: Sevilla, Genoa · слоты: 2
+Смежные: Gulf of Lion, Central Mediterranean, Central Atlantic
+
+13. GULF OF LION†
+
+Порты: Baleares (остр.), Valencia, Barcelona, Montpellier, Provence, Genova, Pisa, Corsica (остр.)
+Узлы: Genoa · слоты: 3
+Смежные: Western Mediterranean, Central Mediterranean
+
+14. CENTRAL MEDITERRANEAN†
+
+Порты: Sardenya (остр.), Corsica (остр.), Pisa, Roma, Siena, Napoli, Salerno, Mesina, Palermo, Malta (остр.), Bangazi, Tripoli, Sousse, Tunis, Bizerte
+Узлы: Genoa, Adriatic Sea · слоты: 2
+Смежные: Gulf of Lion, Western Mediterranean, Adriatic Sea, Eastern Mediterranean
+
+15. ADRIATIC SEA†
+
+Порты: Bari, Ancona, Ferrara, Verona, Treviso, Krain, Venezia (остр.), Rijeka, Zara, Ragusa, Albania, Yanya
+Узлы: Adriatic Sea · слоты: 3
+Смежные: Central Mediterranean, Eastern Mediterranean
+
+16. EASTERN MEDITERRANEAN†
+
+Порты: Yanya, Iskandariya, Dumyat, Gazzah, Jaffa, Tarabulus, Adana, Cyprus (остр.), Karaman, Teke, Mentese, Rhodes (остр.), Creta (остр.), Morea
+Узлы: Alexandria, Adriatic Sea · слоты: 3
+Смежные: Central Mediterranean, Aegean Sea, Adriatic Sea
+
+17. AEGEAN SEA†
+
+Порты: Morea, Creta (остр.), Rhodes (остр.), Mentese, Izmir, Hüdavendigar, Constantinople, Edirne, Selanik, Athina, Naxos (остр.)
+Узлы: Alexandria, Black Sea · слоты: 2
+Смежные: Eastern Mediterranean, Black Sea
+
+18. BLACK SEA*
+
+Порты: Constantinople, Kastamonu, Trebizond, Guria, Circassia, Azov, Crimea, Caffa, Edisanas, Basarabia, Silistre
+Узлы: Black Sea · слоты: 3
+Смежные: Aegean Sea
+
+Панель America
+
+19. NORTHWESTERN ATLANTIC
+
+Порты: Hudson Bay, Canada, New England, Virginia
+Узлы: North America · слоты: 2
+Смежные: Caribbean Sea, буква A, буква B
+
+20. CARIBBEAN SEA
+
+Порты: Florida, Mississippi, Mexico, Central America, Antilles, New Granada, Guyana
+Узлы: North America · слоты: 3
+Смежные: Northwestern Atlantic, Southwestern Atlantic, буквы B и C
+
+21. EASTERN PACIFIC
+
+Порты: California, Quito
+Узлы: нет · слоты: 0
+Смежные: Southeastern Pacific, буквы G и H
+
+22. SOUTHEASTERN PACIFIC
+
+Порты: Cuzco, Chile, Quito
+Узлы: South America · слоты: 3
+Смежные: Eastern Pacific, Southwestern Atlantic, буквы H и I
+
+23. SOUTHWESTERN ATLANTIC
+
+Порты: Pernambuco, Bahia, Rio de Janeiro, La Plata
+Узлы: South America · слоты: 2
+Смежные: Southeastern Pacific, Caribbean Sea, буква C
+
+Панели Africa / India
+
+24. SOUTHEASTERN ATLANTIC
+
+Порты: Mali, Gold Coast, Benin, Kongo, Angola, Cape of Good Hope
+Узлы: Ivory Coast · слоты: 3
+Смежные: East African Coast, буква C
+
+25. EAST AFRICAN COAST
+
+Порты: Ajuuraan, Kilwa, Madagascar, Natal, Cape of Good Hope
+Узлы: Ivory Coast, Indian Ocean · слоты: 2
+Смежные: Indian Ocean, Southeastern Atlantic, буква D
+
+26. INDIAN OCEAN
+
+Порты: Upper Egypt, Adal, Bengal, Coromandel, Goa, Gujarat, Baluchistan, Fars, Basra, Hormuz, Yemen, Hejaz
+Узлы: Indian Ocean · слоты: 3
+Смежные: буквы D и E.
+
+Панель Far East
+27. SEA OF JAPAN
+
+Порты: Korea, Honshu, Kyushu, Beijing, Hangzhou, Canton, Philippines
+Узлы: China & Japan · слоты: 3
+Смежные: East Indies, буква F, буква G
+
+28. EAST INDIES
+
+Порты: Philippines, Siam, Malacca, Aceh, South Sumatra, Java, Timor, Brunei, Moluccas, Vogelkop, Papua
+Узлы: East Indies, China & Japan · слоты: 3
+Смежные: Sea of Japan, Great Australian Bight, буквы E и H
+
+29. GREAT AUSTRALIAN BIGHT
+
+Порты: Western Australia, Southern Australia, Eastern Australia
+Узлы: East Indies · слоты: 2
+Смежные: East Indies, буква I
+
+Врезка NCA
+30. SEA OF OKHOTSK
+
+Порты: Okhotsk, Furdan
+Узлы: нет · слоты: нет
+Смежные: буква F
