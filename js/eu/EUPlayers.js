@@ -1,0 +1,255 @@
+// EUPlayers.js — a Realm's mat, built from the printed starting position.
+//
+// The setup card of a Realm (data/realms.json) is the only source of what a
+// player owns on the first Round: towns, vassals, influence, army, ruler. This
+// file turns that record into the numbers a mat shows, once, and nowhere else.
+//
+// It does NOT compute income: that is EUBudget, so a panel and the printer of a
+// mat always agree.
+/** @satisfies {Record<string, any>} */
+const EUPlayers = {
+    /**
+     * The scenario's opening position (rules/03-game-setup.md): the setup card
+     * of a Realm gives towns and units, the scenario gives these three numbers.
+     */
+    START_DUCATS: EURulesData.SETUP.DUCATS,
+    START_STABILITY: EURulesData.SETUP.STABILITY,
+
+    /**
+     * Turn one Realm record into a mat.
+     * @param {any} realm a record of EU_DATA.realms.realms
+     * @param {string} [religion] the state religion, when the scenario changes it
+     */
+    mat(realm, religion) {
+        const s = realm.setup || {};
+        const ruler = s.ruler || {};
+        const mat0 = {
+            id: realm.id,
+            name: realm.name.replace('*', ''),
+            religion: religion || realm.religion1444 || null,
+            stability: this.START_STABILITY,
+            ducats: this.START_DUCATS,
+            towns: this.towns(realm),
+            vassals: this.vassals(realm),
+            influence: (s.influence || []).map(i => ({ area: i.area.toLowerCase(), value: i.value })),
+            merchants: (s.merchants || []).slice(),
+            units: this.units(realm),
+            advisors: [],
+            // One Military Leader in command (§09a): `{ name, skills, dice, … }`.
+            general: null,
+            interest: [],
+            prestige: 0,
+            monarch: { adm: EURulesData.SETUP.MONARCH, dip: EURulesData.SETUP.MONARCH, mil: EURulesData.SETUP.MONARCH },
+            ruler: ruler.abilities
+                ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null }
+                : null,
+            interregnum: Boolean(ruler.interregnum || ruler.council),
+            papalController: false,
+            // §18.1: the Holy Roman Emperor has an Imperial Authority from 0 to +6,
+            // and the 1444 setup starts him at +3. The title is a printed setup fact
+            // (Austria in 1444), the authority is a counter on the mat.
+            emperor: Boolean(realm.id === 'austria' && s.imperialInfluence && s.imperialInfluence.length),
+            imperialAuthority: EURulesData.HRE.SETUP_AUTHORITY,
+            // §19.1: Cardinals on the Papal Curia track, leftmost first.
+            cardinals: 0,
+            hasPassed: false,
+            eventsTaken: 0,
+            // The Round whose cards this Realm has already drawn; '' — none yet.
+            drawnFor: '',
+            // Display Cards in front of the Realm: `[{ id, uses, used }]`.
+            display: [],
+            // Manpower Reserve (rules §3, §4.5 A2): filled in below, once units
+            // are known, so the starting Armies are already taken out of it.
+            manpowerAvailable: 0,
+            manpowerExhausted: 0,
+            // Diplomacy of the Realm (rules 11.2-11.3): marriages and alliances
+            // are tokens on the other Realm's Capital, so they live on the mat.
+            marriages: [],
+            alliances: [],
+            // Colonists in the Colonist Pool (rules/05 Colonize, 04 A5) and the
+            // Small Towns this Realm has set on Territories (`{area, type}`).
+            colonists: 0,
+            colonies: [],
+            // V7: Idea faces this Realm has Researched, its Targets and the
+            // Missions in its hand `[{ id, scored }]`.
+            ideas: [],
+            targets: [],
+            missions: [],
+            // Missions already completed: they never return to the hand (§17.2).
+            missionsDone: [],
+            // Army mats in play: `[{ id, where, units: [{ type, count }] }]`. The
+            // printed setup card already places Armies in Areas (`units[].where`),
+            // so the mats of the table start from those and not from an empty list.
+            armies: [],
+        };
+        // The starting Armies were placed from Available Manpower (rules §3),
+        // so the Reserve starts at the capacity minus what is already deployed.
+        const capacity = EUBudget.manpower(mat0).units;
+        let deployed = 0;
+        for (const unit of mat0.units) {
+            if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count;
+        }
+        mat0.manpowerAvailable = Math.max(0, capacity - deployed);
+        // The printed diplomacy of the setup card: Claims are shields on Areas,
+        // Alliances and Royal Marriages are tokens on the other Realm's Capital
+        // (they live on this mat, and `start` mirrors them on the other mat when
+        // that Realm sits at the table). A name no Realm carries is not guessed.
+        const rel = this.relations(realm);
+        mat0.claims = rel.claims.slice();
+        mat0.alliances = rel.alliances.map(n => this.realmIdOf(n)).filter(Boolean);
+        mat0.marriages = rel.marriages.map(n => this.realmIdOf(n)).filter(Boolean);
+        // The Holy Roman Emperor's Imperial Influence (rules §18.2): ordinary
+        // Influence cubes in HRE Areas, printed on the setup card and counted as
+        // Influence everywhere else.
+        for (const i of s.imperialInfluence || []) {
+            mat0.influence.push({ area: i.area.toLowerCase(), value: i.value, imperial: true });
+        }
+        // The starting Armies stand in the Areas the setup card prints (§3).
+        for (const unit of mat0.units) {
+            const where = unit.where;
+            if (!where) continue;
+            let army = mat0.armies.find(a => a.where === where);
+            if (!army) {
+                army = { id: 'army-' + (mat0.armies.length + 1), where, units: [] };
+                mat0.armies.push(army);
+            }
+            const slot = army.units.find(u => u.type === unit.type && !!u.mercenary === !!unit.mercenary);
+            if (slot) slot.count += unit.count;
+            else army.units.push({ type: unit.type, count: unit.count, mercenary: !!unit.mercenary });
+        }
+        return mat0;
+    },
+
+    /** A Realm record by id, or null: needed by the Cleanup, which names a DNPR. */
+    realmById(id) {
+        return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
+    },
+
+    /**
+     * Towns: anything printed "(L)" is large, the rest small; the Capital marker is
+     * the Province the boards print a cartouche on (EUNpr.capitalProvince). The
+     * Area of a Province is printed on the boards (data/areas.json), so a Town
+     * carries it: that is what a Siege (§9.8), the Capital Area of §10 and the
+     * connection of a Trade node (§12.2) all ask about.
+     */
+    towns(realm) {
+        const s = realm.setup || {};
+        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.province) || {};
+        const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
+        const list = (s.provinces || []).map(p => ({
+            name: p.name,
+            area: book[p.name] || p.area || null,
+            size: p.large ? 'large' : 'small',
+            // No marker on the board is no Capital: a guess here named the wrong Town
+            // in half a dozen Peaces, so the printed marker decides alone.
+            capital: !!cap && String(cap).toLowerCase() === String(p.name).toLowerCase(),
+            unrest: false,
+        }));
+        return list;
+    },
+
+    /**
+     * The printed diplomacy of a setup card ("[Alliance]: ›Scotland, ›Provence,
+     * [Claim]: AQUITAINE, BRIT. & NORMANDY"), read into its three kinds of token.
+     * Names are kept as printed (without the ›) and resolved by `realmIdOf`; a
+     * label-less lead-in such as the Emperor's note is not a token and is skipped.
+     * @returns {{claims: string[], alliances: string[], marriages: string[]}}
+     */
+    relations(realm) {
+        const out = { claims: [], alliances: [], marriages: [] };
+        const text = String((realm.setup || {}).relations || '');
+        const parts = text.split(/\[(Alliance|Royal Marriage|Claim)\]/);
+        let pending = [];
+        for (let i = 1; i < parts.length; i += 2) {
+            // Labels joined by "+" ("[Alliance] + [Royal Marriage]: ›Portugal")
+            // share the list that follows them.
+            const label = parts[i];
+            const list = parts[i + 1] || '';
+            const names = list.replace(/^\s*\+\s*/, '');
+            if (/^\s*\+\s*$/.test(list)) { pending.push(label); continue; }
+            const kinds = pending.concat([label]);
+            pending = [];
+            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')').split(',');
+            for (const raw of body) {
+                const name = raw.replace(/^\s*[,:]?\s*/, '').replace(/[›»]/g, '').trim();
+                if (!name) continue;
+                for (const kind of kinds) {
+                    if (kind === 'Claim') out.claims.push(name.toUpperCase());
+                    else if (kind === 'Alliance') out.alliances.push(name);
+                    else out.marriages.push(name);
+                }
+            }
+        }
+        return out;
+    },
+
+    /**
+     * The playable or NPR Realm a printed name stands for ("Hungary", "Scotland"),
+     * or null when no Realm of the book carries that name. The match is on the
+     * printed name, never on position.
+     */
+    realmIdOf(name) {
+        const want = String(name || '').replace(/\*/g, '').trim().toLowerCase();
+        if (!want) return null;
+        const hit = (EU_DATA.realms.realms || []).find(r => String(r.name).replace(/\*/g, '').trim().toLowerCase() === want);
+        return hit ? hit.id : null;
+    },
+
+    /** Vassals as separate mats tokens. */
+    vassals(realm) {
+        return ((realm.setup || {}).vassals || []).map(v => ({ name: v.name }));
+    },
+
+    /**
+     * Starting units, parsed from the printed "Military" line.
+     * The card writes them as "AREA (Army 1: 2 Infantry, 1 Cavalry)" and
+     * "SEA (L. Ship, Fleet: 3 Galleys)"; a unit without a number is one unit.
+     */
+    units(realm) {
+        const out = [];
+        for (const entry of (realm.setup || {}).military || []) {
+            const where = entry.where;
+            for (const item of String(entry.what || '').split(/[,;]/)) {
+                const text = item.trim();
+                if (!text) continue;
+                const m = /^(?:Army \d+:\s*|Fleet:\s*)?(?:(\d+)\s+)?(.*)$/.exec(text);
+                if (!m) continue;
+                const count = m[1] ? Number(m[1]) : 1;
+                const type = this.unitType(m[2]);
+                if (!type) continue;
+                out.push({ type, count, where, mercenary: false });
+            }
+        }
+        return out;
+    },
+
+    /** Printed unit name -> the id used by EURulesData.UNITS. */
+    unitType(name) {
+        const text = String(name).toLowerCase();
+        if (/infantry/.test(text)) return 'infantry';
+        if (/cavalry/.test(text)) return 'cavalry';
+        if (/artillery/.test(text)) return 'artillery';
+        if (/heavy/.test(text)) return 'heavyShip';
+        if (/galley/.test(text)) return 'galley';
+        if (/l\.\s*ship|light\s*ship|ship/.test(text)) return 'lightShip';
+        return null;
+    },
+
+    /**
+     * One Action Card as its owner sees it: the printed face, the price of
+     * playing it, and — when this copy belongs to a Realm — its instance id.
+     * The card text stays verbatim: the game resolves rules, not prose.
+     * @param {string} cardId printed id, e.g. "ADM-01-1"
+     * @param {string} [instance] the copy in a hand, e.g. "ADM-01-1#2"
+     */
+    card(cardId, instance) {
+        const found = (EU_DATA.cards && EU_DATA.cards.cards || []).find(c => c.id === cardId);
+        if (!found) return null;
+        return Object.assign({}, found, instance ? { instance } : {});
+    },
+
+    /** The Realm record of one playable Realm id. */
+    realm(id) {
+        return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
+    },
+};

@@ -1,0 +1,37 @@
+{
+  "_note": "Реестр долгов: что в игре ещё не сделано и ПОЧЕМУ. Проза забывается, файл — нет. Каждая запись проверяется машиной (tools/eu-guard.mjs, гейт 'debts'): пока долг открыт, его якорь (area / province / feature) обязан отсутствовать в данных, иначе данные уже пришли и запись пора закрыть. Закрывая долг, удаляйте запись — реестр не архив. Записи только про НАШУ работу: расхождения самих источников сюда не идут, у них есть свои флаги в boards/e7*.md.",
+  "_howto": "id — префикс раздела (DEBT-*-N). need — чего не хватает в данных, одной фразой. blocks — что не сделано из-за этого и не может быть сделано честно. source — где это будет видно, когда данные появятся. fix — что закроет долг. guard — машинная проверка: {file, missing: [имена]} — имена, которых в файле быть не должно, пока долг открыт; {file, present: [имена]} — наоборот. Проверка по имени области/провинции, не по счёту: счёт изменится от любой другой правки.",
+  "updated": "2026-12-02 · V58: DEBT-MAP-1 closed — read Northern & Central Asia inset (12 areas) and Oceania/Australia corner (3 Territories), discovered and added KAZAKHSTAN as a 196th area (areas.json was missing it despite board docs treating it as a full province); adjacency.json now covers all 196/196 areas with 0 symmetry errors. DEBT-MAP-1 entry removed from the registry (debt fully closed).",
+  "debts": [
+    {
+      "id": "DEBT-PORT-1",
+      "title": "Порт → Sea Zone",
+      "need": "Связи «провинция-порт → морская зона» нет ни в одной доске: порты напечатаны списками провинций (e1a, e1b, e1c, e4), имена зон — отдельными ярлыками, связи между ними не печатаются.",
+      "evidence": "areas.json поля ports нет вовсе; колонка «Порты (якорь)» есть в markdown, но eu-extract её не разбирает. Названия зон: e1a–e1f, e2, e4, e3 (буквы A–I на кромках).",
+      "blocks": "Naval Action стр. 12, узлы 1–2 («Any Hostile Sea Zone adjacent to Bot's Ports or Ships?») — граф пришлось бы выдумать. Морской бой, снабжение через море, Island Province siege.",
+      "source": "boards/e1a §Порты, e1b, e1c, e4; rules/02-map-board.md §Sea Zones",
+      "fix": "Транскрипция колонки портов у всех 8 досок + прочтение привязки якоря к ближайшей Sea Zone по кропам. Пока её нет — Naval не начинать (решение пользователя).",
+      "guard": {
+        "file": "EU4/transcription/data/areas.json",
+        "missing_port_field": true
+      },
+      "owner": "данные"
+    },
+    {
+      "id": "DEBT-BOT-4",
+      "title": "Издание (Deluxe/1618): выбор реализован, вопрос игроку и Age IV колоды — нет",
+      "need": "V41 завела `set` в realms.json ('both' по умолчанию, '1618' для ровно 15 имён — Algiers, Brandenburg-Prussia, Gazikumukh, Kurland, Nogai, Parma, Polish-Lithuania, Russia, Spain, Stettin, Transylvania, Tripoli, Tuscany, Wolgast, Zaporozhie — проверено `tax1444===null && !setup`, не по печатной `*`-пометке, которая отмечает «есть на карте 1618» и у Austria стоит при заполненных tax1444=9 И tax1618=14 разом) и `pickRealm` теперь читает его явно (`r.setup && r.set !== '1618'`), не только как побочный эффект `!r.setup`. Открытого не хватает: (1) у игры нет вопроса «издание» при создании партии — она всегда 1444, явно это не называя; (2) колоды идей/событий Age IV, что печатает 1618, не выделены по этому же полю.",
+      "evidence": "`tests/eu-rules.test.mjs` (DEBT-BOT-4) проверяет оба списка (15 имён `set=1618`, Netherlands `set=both` — у неё 1444-карта есть, Dutch Revolt сажает её за стол в середине партии, а не на старте) и что `pickRealm` отказывает по `set`, даже когда у реалма — гипотетически — есть `setup`-запись (не только когда её нет). Но ни одной 1618-карты настройки (`setup-1618-*.md`) в транскрипции нет вовсе — выбор издания «1618» в лобби сегодня показал бы пустой список держав, это не готовая вторая игра, а дыра.",
+      "blocks": "Честный выбор сценария (партия помечает себя «1444», хотя никогда не говорит игроку, что это выбор, а не факт) и Age IV content (идеи/события только 1618 не отфильтрованы — сейчас их там и нет вовсе, так что риска утечки нет, но и явного деления тоже).",
+      "source": "boards/realm-player-aid-western-europe.md:5 и :118 («`*` — only present on the 1618 map»), boards/realm-player-aid-eastern-europe.md:5 и :71 (то же примечание); data/realms.json (поле `set` — V41); tools/eu-extract.mjs build() (вычисление `set`); js/eu/EURules.js pickRealm (явная проверка).",
+      "fix": "Транскрипция 1618-карт настройки (`setup-1618-*`, сейчас их нет вовсе — без них «издание 1618» выбирать не из чего) — первый шаг, без него вопрос об издании бессмыслен. После неё: явный вопрос «издание» (1444 | 1618) при создании партии (`state.opts`, по образцу `twoPlayers`); колода идей/событий Age IV фильтруется тем же полем `set`.",
+      "guard": {
+        "file": "EU4/transcription/data/realms.json",
+        "present": [
+          "\"set\": \"1618\""
+        ]
+      },
+      "owner": "код + данные"
+    }
+  ]
+}

@@ -1,0 +1,3236 @@
+{
+  "version": 1,
+  "source": "boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)",
+  "areas": [
+    {
+      "name": "SCOTLAND",
+      "provinces": [
+        "Perth",
+        "Aberdeen",
+        "Lothian",
+        "Ayrshire"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "IRELAND",
+      "provinces": [
+        "Ulaith",
+        "Pale",
+        "Laighin",
+        "Mhumhain"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NORTHUMBRIA",
+      "provinces": [
+        "Northumberland",
+        "York",
+        "Lancashire"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "WALES & WESSEX",
+      "provinces": [
+        "Shrewsbury",
+        "Wales",
+        "Wessex"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "EAST ANGLIA",
+      "provinces": [
+        "Oxford",
+        "Essex",
+        "London"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1a-we-1444-britain.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TRØNDELAG",
+      "provinces": [
+        "Trondheim"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "VESTLANDET",
+      "provinces": [
+        "Bergenhus"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ØSTLANDET",
+      "provinces": [
+        "Akershus",
+        "Borgarsysla"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NORRLAND",
+      "provinces": [
+        "Hälsingland"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SVEALAND",
+      "provinces": [
+        "Bergslagen",
+        "Stockholm"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GÖTALAND & SKÅNE",
+      "provinces": [
+        "Östergötland",
+        "Lund",
+        "Gotland"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "JUTLAND",
+      "provinces": [
+        "Vestjylland",
+        "Østjylland",
+        "Holstein"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SJÆLLAND & FYN",
+      "provinces": [
+        "København",
+        "Slesvig"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NETHERLANDS",
+      "provinces": [
+        "Amsterdam",
+        "Zeeland",
+        "Gelre",
+        "Friesland",
+        "Breda"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [
+        "Burgundy-вассалы"
+      ],
+      "religion": null
+    },
+    {
+      "name": "FLANDERS & WALLONIA",
+      "provinces": [
+        "Brugge",
+        "Gent",
+        "Antwerpen",
+        "Liège",
+        "Namur",
+        "Luxembourg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "WESTPHALIA",
+      "provinces": [
+        "Münster",
+        "Kleve",
+        "Bremen",
+        "Köln"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "RHINELAND",
+      "provinces": [
+        "Köln",
+        "Trier",
+        "Mainz",
+        "Frankfurt",
+        "Pfalz",
+        "Lorraine",
+        "Sundgau"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1d-we-1444-central-italy-med.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SWITZERLAND",
+      "provinces": [
+        "Bern",
+        "St. Gallen",
+        "Genève"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1c-we-1444-south.md",
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SEINE",
+      "provinces": [
+        "Paris",
+        "Champagne"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BRITTANY & NORMANDY",
+      "provinces": [
+        "Normandie",
+        "Caux",
+        "Maine",
+        "Anjou",
+        "Saintonge",
+        "Poitou"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "LOIRE",
+      "provinces": [
+        "Orléans",
+        "Berry",
+        "Bourbon",
+        "Saintonge",
+        "Poitou",
+        "Limousin"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BURGUNDY",
+      "provinces": [
+        "Bourgogne",
+        "Franche-Comté",
+        "Lyon",
+        "Savoie"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1b-we-1444-northeast.md",
+        "e1c-we-1444-south.md",
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "LEON",
+      "provinces": [
+        "Galicia",
+        "Salamanca",
+        "Badajoz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "PORTUGAL",
+      "provinces": [
+        "Porto",
+        "Beira",
+        "Lisboa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "CASTILE",
+      "provinces": [
+        "Burgos",
+        "Madrid"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "ANDALUCIA",
+      "provinces": [
+        "Córdoba",
+        "Sevilla",
+        "Murcia",
+        "Granada",
+        "Gibraltar"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "diverse"
+    },
+    {
+      "name": "NAVARRA",
+      "provinces": [
+        "Navarra"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "ARAGON",
+      "provinces": [
+        "Zaragoza",
+        "Barcelona",
+        "Valencia"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "AQUITAINE",
+      "provinces": [
+        "Bordeaux",
+        "Armagnac"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "LANGUEDOC",
+      "provinces": [
+        "Toulouse",
+        "Avignon",
+        "Montpellier",
+        "Provence"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "LOMBARDY",
+      "provinces": [
+        "Piemonte",
+        "Milano",
+        "Genoa",
+        "Brescia",
+        "Cremona",
+        "Mantova",
+        "Parma",
+        "Genova"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1c-we-1444-south.md",
+        "e1d-we-1444-central-italy-med.md",
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SAXONY",
+      "provinces": [
+        "Dresden",
+        "Rudohori",
+        "Wittenberg",
+        "Leipzig",
+        "Nürnberg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BOHEMIA",
+      "provinces": [
+        "Praha",
+        "Budejovice",
+        "Olomouc"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md",
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": "diverse"
+    },
+    {
+      "name": "BAVARIA & SWABIA",
+      "provinces": [
+        "Regensburg",
+        "Landshut",
+        "München",
+        "Salzburg",
+        "Augsburg",
+        "Ulm",
+        "Nürnberg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "AUSTRIA",
+      "provinces": [
+        "Wien",
+        "Österreich",
+        "Steiermark",
+        "Kärnten"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TIROL",
+      "provinces": [
+        "Tirol",
+        "Lienz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "VENETIA",
+      "provinces": [
+        "Venezia",
+        "Verona",
+        "Treviso",
+        "Krain"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md",
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL ITALY",
+      "provinces": [
+        "Firenze",
+        "Pisa",
+        "Siena",
+        "Ancona",
+        "Ferrara",
+        "Roma"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md",
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TUNISIA",
+      "provinces": [
+        "Kabylia",
+        "Bizerte",
+        "Tunis",
+        "Sousse"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NORTH SAHARA",
+      "provinces": [
+        "Qafsah"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TRIPOLITANIA",
+      "provinces": [
+        "Tripoli"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1d-we-1444-central-italy-med.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BRANDENBURG",
+      "provinces": [
+        "Berlin",
+        "Potsdam",
+        "Altmark"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NAPLES",
+      "provinces": [
+        "Napoli",
+        "Bari",
+        "Salerno"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "DALMATIA",
+      "provinces": [
+        "Rijeka",
+        "Zara",
+        "Ragusa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CROATIA & BOSNIA",
+      "provinces": [
+        "Zagreb",
+        "Bosnia",
+        "Hum"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "diverse"
+    },
+    {
+      "name": "SICILY",
+      "provinces": [
+        "Palermo",
+        "Mesina"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MACARONESIA",
+      "provinces": [
+        "Madeira",
+        "Canarias"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "NORTHERN MOROCCO",
+      "provinces": [
+        "Gharb",
+        "Marrakech",
+        "Fez",
+        "Tangiers",
+        "Ceuta"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "SOUTHERN MOROCCO",
+      "provinces": [
+        "Sus",
+        "Tafiltalt"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "ALGIERS",
+      "provinces": [
+        "Tlemcen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1f-we-1444-italy-africa-edge.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "OSTROBOTHNIA",
+      "provinces": [
+        "Österbotten"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "FINLAND",
+      "provinces": [
+        "Åbo",
+        "Nyland"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "KARELIA",
+      "provinces": [
+        "Olonets",
+        "Ladoga",
+        "Neva"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "POMORYE",
+      "provinces": [
+        "Arkhangelsk",
+        "Kargopol"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "ESTONIA & LIVONIA",
+      "provinces": [
+        "Reval",
+        "Livland",
+        "Riga",
+        "Goldingen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "PRUSSIA",
+      "provinces": [
+        "Königsberg",
+        "Marienburg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "LITHUANIA",
+      "provinces": [
+        "Kaunas",
+        "Vilnius",
+        "Naugardukas"
+      ],
+      "uncertain": [
+        "Polockas",
+        "Minsk"
+      ],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "WHITE RUTHENIA",
+      "provinces": [
+        "Smolenskas"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "RED RUTHENIA",
+      "provinces": [],
+      "uncertain": [
+        "Voluine"
+      ],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MAZOVIA & MALOPOLSKA",
+      "provinces": [
+        "Kraków",
+        "Warszawa",
+        "Sandomierz",
+        "Lublin"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "WESTERN UKRAINE",
+      "provinces": [
+        "Lwów",
+        "Podole",
+        "Kijev"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "EASTERN UKRAINE",
+      "provinces": [
+        "Cernigovas",
+        "Poltava"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NOVGOROD",
+      "provinces": [
+        "Novgorod",
+        "Pskov"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "MOSCOW & RYAZAN",
+      "provinces": [
+        "Moskva",
+        "Tver",
+        "Rzhev",
+        "Ryazan",
+        "Odoyev"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL RUSSIA",
+      "provinces": [
+        "Yaroslavl",
+        "Galich",
+        "Suzdal",
+        "Nizhny Novgorod",
+        "Vladimir",
+        "Murom",
+        "Kasimov"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "VOLOGDA",
+      "provinces": [
+        "Beloozero",
+        "Vologda"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "PERM",
+      "provinces": [
+        "Perm",
+        "Viatka"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "KAZAN",
+      "provinces": [
+        "Kazan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SARATOV",
+      "provinces": [
+        "Saratov",
+        "Tambov",
+        "Don"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "ASTRAKHAN",
+      "provinces": [
+        "Astrakhan",
+        "Sarai",
+        "Majar"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [
+        "Russia"
+      ],
+      "religion": "muslim"
+    },
+    {
+      "name": "HUNGARIAN PLAIN",
+      "provinces": [
+        "Szepes",
+        "Szabolcs"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TRANSYLVANIA",
+      "provinces": [
+        "Torda",
+        "Hunyad"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "diverse"
+    },
+    {
+      "name": "MOLDAVIA",
+      "provinces": [
+        "Suceava",
+        "Basarabia",
+        "Edisanas"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "WALLACHIA & BULGARIA",
+      "provinces": [
+        "Tirgoviste",
+        "Buzau",
+        "Sofya",
+        "Silistre"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SERBIA & ALBANIA",
+      "provinces": [
+        "Beograd",
+        "Smederevo",
+        "Kosovo",
+        "Albania"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MACEDONIA & THRACE",
+      "provinces": [
+        "Selanik"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GREECE",
+      "provinces": [
+        "Yanya",
+        "Athina",
+        "Morea"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "OTTOMAN CORE",
+      "provinces": [
+        "Edirne",
+        "Constantinople",
+        "Hüdavendigar",
+        "Ankara",
+        "Amasya",
+        "Sivas"
+      ],
+      "uncertain": [
+        "Hüdavendigär"
+      ],
+      "boards": [
+        "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [
+        "Ottomans ✓"
+      ],
+      "readerName": true,
+      "religion": "muslim"
+    },
+    {
+      "name": "CRIMEA",
+      "provinces": [
+        "Kyzyl-Yar",
+        "Azov",
+        "Yedi Shkul",
+        "Crimea",
+        "Caffa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [
+        "Crimea"
+      ],
+      "religion": "muslim"
+    },
+    {
+      "name": "CIRCASSIA",
+      "provinces": [
+        "Circassia",
+        "Imereti",
+        "Guria"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "CAUCASUS",
+      "provinces": [
+        "Terek",
+        "Shirvan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "TRANSCAUCASIA",
+      "provinces": [
+        "Tblisi",
+        "Yerevan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e2-ee-1444.md",
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "AYDIN",
+      "provinces": [
+        "Izmir",
+        "Kütahya",
+        "Teke",
+        "Menteşe"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NORTHERN ANATOLIA",
+      "provinces": [
+        "Kastamonu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "RUM",
+      "provinces": [
+        "Trebizond"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KARAMAN",
+      "provinces": [
+        "Konya",
+        "Karaman",
+        "Adana"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CYRENAICA",
+      "provinces": [
+        "Bangazi"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "ARTUQID/DULKADIR",
+      "provinces": [
+        "Erzurum",
+        "Mush",
+        "Urfa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "readerName": true,
+      "religion": null
+    },
+    {
+      "name": "KURDISTAN",
+      "provinces": [
+        "Bitlis",
+        "Urfa",
+        "Mush"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "PERSIA",
+      "provinces": [
+        "Tabriz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "readerName": true,
+      "religion": null
+    },
+    {
+      "name": "IRAQ",
+      "provinces": [
+        "Mosul",
+        "Kirkuk",
+        "Tikrit",
+        "Baghdad"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "SYRIA",
+      "provinces": [
+        "Halab",
+        "Tarabulus",
+        "Dimashq"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "PALESTINE",
+      "provinces": [
+        "Al-Quds",
+        "Gazzah",
+        "Jaffa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "EGYPT",
+      "provinces": [
+        "Qahirah",
+        "Fayyum",
+        "Dumyat",
+        "Iskandariyya"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "muslim"
+    },
+    {
+      "name": "CYPRUS",
+      "provinces": [
+        "Cyprus"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "AEGEAN ARCHIPELAGO",
+      "provinces": [
+        "Naxos",
+        "Rhodes",
+        "Creta"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e4-middle-east-africa-1444.md"
+      ],
+      "owners": [],
+      "religion": "orthodox"
+    },
+    {
+      "name": "LOWER SAXONY",
+      "provinces": [
+        "Hamburg",
+        "Hannover",
+        "Braunschweig",
+        "Magdeburg"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "POMERANIA",
+      "provinces": [
+        "Lübeck",
+        "Mecklenburg",
+        "Stralsund",
+        "Stettin"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "WIELKOPOLSKA",
+      "provinces": [
+        "Poznań",
+        "Kalisz",
+        "Sieradz",
+        "Silesia",
+        "Danzig",
+        "Kulm"
+      ],
+      "uncertain": [],
+      "boards": [
+        "e1e-we-1444-north-east.md"
+      ],
+      "owners": [],
+      "religion": "catholic"
+    },
+    {
+      "name": "MEXICO",
+      "provinces": [
+        "Mexico"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL AMERICA",
+      "provinces": [
+        "Central America"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "QUITO",
+      "provinces": [
+        "Quito"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CUZCO",
+      "provinces": [
+        "Cuzco"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHARCAS",
+      "provinces": [
+        "Charcas"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHILE",
+      "provinces": [
+        "Chile"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TIMBUKTU",
+      "provinces": [
+        "Timbuktu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SONGHAI",
+      "provinces": [
+        "Songhai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MALI",
+      "provinces": [
+        "Mali"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KATSINA",
+      "provinces": [
+        "Katsina"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BENIN",
+      "provinces": [
+        "Benin"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "UPPER EGYPT",
+      "provinces": [
+        "Upper Egypt"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ETHIOPIA",
+      "provinces": [
+        "Ethiopia"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ADAL",
+      "provinces": [
+        "Adal"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "AJUURAAN",
+      "provinces": [
+        "Ajuuraan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CENTRAL AFRICA",
+      "provinces": [
+        "Central Africa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KONGO",
+      "provinces": [
+        "Kongo"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KILWA",
+      "provinces": [
+        "Kilwa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MUTAPA",
+      "provinces": [
+        "Mutapa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MADAGASCAR",
+      "provinces": [
+        "Madagascar"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KHIVA",
+      "provinces": [
+        "Khiva"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SAMARKAND",
+      "provinces": [
+        "Samarkand"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ISFAHAN",
+      "provinces": [
+        "Isfahan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BASRA",
+      "provinces": [
+        "Basra"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HERAT",
+      "provinces": [
+        "Herat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BALKH",
+      "provinces": [
+        "Balkh"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DELHI",
+      "provinces": [
+        "Delhi"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "FARS",
+      "provinces": [
+        "Fars"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BALUCHISTAN",
+      "provinces": [
+        "Baluchistan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NAJD",
+      "provinces": [
+        "Najd"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HEJAZ",
+      "provinces": [
+        "Hejaz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HORMUZ",
+      "provinces": [
+        "Hormuz"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GUJARAT",
+      "provinces": [
+        "Gujarat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DOAB",
+      "provinces": [
+        "Doab"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "DECCAN",
+      "provinces": [
+        "Deccan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BENGAL",
+      "provinces": [
+        "Bengal"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "GOA",
+      "provinces": [
+        "Goa"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "COROMANDEL",
+      "provinces": [
+        "Coromandel"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "YEMEN",
+      "provinces": [
+        "Yemen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BEIJING",
+      "provinces": [
+        "Beijing"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "XI'AN",
+      "provinces": [
+        "Xi'an"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHENGDU",
+      "provinces": [
+        "Chengdu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HANGZHOU",
+      "provinces": [
+        "Hangzhou"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CANTON",
+      "provinces": [
+        "Canton"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KOREA",
+      "provinces": [
+        "Korea"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HONSHU",
+      "provinces": [
+        "Honshu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KYUSHU",
+      "provinces": [
+        "Kyushu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "SIAM",
+      "provinces": [
+        "Siam"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BURMA",
+      "provinces": [
+        "Burma"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "ACEH",
+      "provinces": [
+        "Aceh"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MALACCA",
+      "provinces": [
+        "Malacca"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "BRUNEI",
+      "provinces": [
+        "Brunei"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "JAVA",
+      "provinces": [
+        "Java"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "VOLGA",
+      "provinces": [
+        "Volga"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "TYUMEN",
+      "provinces": [
+        "Tyumen"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "OIRAT",
+      "provinces": [
+        "Oirat"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "NOGAI",
+      "provinces": [
+        "Nogai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "KAZAKHSTAN",
+      "provinces": [
+        "Kazakhstan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "CHAGATAI",
+      "provinces": [
+        "Chagatai"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MONGOLIA",
+      "provinces": [
+        "Mongolia"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "MANCHU",
+      "provinces": [
+        "Manchu"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "FURDAN",
+      "provinces": [
+        "Furdan"
+      ],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null
+    },
+    {
+      "name": "HUDSON BAY",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "CANADA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GREAT PLAINS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GREAT LAKES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "VIRGINIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "NEW ENGLAND",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "CALIFORNIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "MISSISSIPPI",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "FLORIDA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "ANTILLES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "NEW GRANADA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GUYANA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "AMAZONAS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "PERNAMBUCO",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "BAHIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "MINAS GERAIS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "RIO DE JANEIRO",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "LA PLATA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "GOLD COAST",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "ANGOLA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "CAPE OF GOOD HOPE",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "NATAL",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "PHILIPPINES",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "SOUTH SUMATRA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "MOLUCCAS",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "VOGELKOP",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "PAPUA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 3
+    },
+    {
+      "name": "TIMOR",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "WESTERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "EASTERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "SOUTHERN AUSTRALIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 2
+    },
+    {
+      "name": "URAL",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "WEST SIBERIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "EAST SIBERIA",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    },
+    {
+      "name": "OKHOTSK",
+      "provinces": [],
+      "uncertain": [],
+      "boards": [
+        "boards/e3-distant-continents.md"
+      ],
+      "owners": [],
+      "religion": null,
+      "territory": 1
+    }
+  ],
+  "province": {
+    "Perth": "SCOTLAND",
+    "Aberdeen": "SCOTLAND",
+    "Lothian": "SCOTLAND",
+    "Ayrshire": "SCOTLAND",
+    "Ulaith": "IRELAND",
+    "Pale": "IRELAND",
+    "Laighin": "IRELAND",
+    "Mhumhain": "IRELAND",
+    "Northumberland": "NORTHUMBRIA",
+    "York": "NORTHUMBRIA",
+    "Lancashire": "NORTHUMBRIA",
+    "Shrewsbury": "WALES & WESSEX",
+    "Wales": "WALES & WESSEX",
+    "Wessex": "WALES & WESSEX",
+    "Oxford": "EAST ANGLIA",
+    "Essex": "EAST ANGLIA",
+    "London": "EAST ANGLIA",
+    "Trondheim": "TRØNDELAG",
+    "Bergenhus": "VESTLANDET",
+    "Akershus": "ØSTLANDET",
+    "Borgarsysla": "ØSTLANDET",
+    "Hälsingland": "NORRLAND",
+    "Bergslagen": "SVEALAND",
+    "Stockholm": "SVEALAND",
+    "Östergötland": "GÖTALAND & SKÅNE",
+    "Lund": "GÖTALAND & SKÅNE",
+    "Gotland": "GÖTALAND & SKÅNE",
+    "Vestjylland": "JUTLAND",
+    "Østjylland": "JUTLAND",
+    "Holstein": "JUTLAND",
+    "København": "SJÆLLAND & FYN",
+    "Slesvig": "SJÆLLAND & FYN",
+    "Amsterdam": "NETHERLANDS",
+    "Zeeland": "NETHERLANDS",
+    "Gelre": "NETHERLANDS",
+    "Friesland": "NETHERLANDS",
+    "Breda": "NETHERLANDS",
+    "Brugge": "FLANDERS & WALLONIA",
+    "Gent": "FLANDERS & WALLONIA",
+    "Antwerpen": "FLANDERS & WALLONIA",
+    "Liège": "FLANDERS & WALLONIA",
+    "Namur": "FLANDERS & WALLONIA",
+    "Luxembourg": "FLANDERS & WALLONIA",
+    "Münster": "WESTPHALIA",
+    "Kleve": "WESTPHALIA",
+    "Bremen": "WESTPHALIA",
+    "Köln": "RHINELAND",
+    "Trier": "RHINELAND",
+    "Mainz": "RHINELAND",
+    "Frankfurt": "RHINELAND",
+    "Pfalz": "RHINELAND",
+    "Lorraine": "RHINELAND",
+    "Sundgau": "RHINELAND",
+    "Bern": "SWITZERLAND",
+    "St. Gallen": "SWITZERLAND",
+    "Genève": "SWITZERLAND",
+    "Paris": "SEINE",
+    "Champagne": "SEINE",
+    "Normandie": "BRITTANY & NORMANDY",
+    "Caux": "BRITTANY & NORMANDY",
+    "Maine": "BRITTANY & NORMANDY",
+    "Anjou": "BRITTANY & NORMANDY",
+    "Saintonge": "LOIRE",
+    "Poitou": "LOIRE",
+    "Orléans": "LOIRE",
+    "Berry": "LOIRE",
+    "Bourbon": "LOIRE",
+    "Limousin": "LOIRE",
+    "Bourgogne": "BURGUNDY",
+    "Franche-Comté": "BURGUNDY",
+    "Lyon": "BURGUNDY",
+    "Savoie": "BURGUNDY",
+    "Galicia": "LEON",
+    "Salamanca": "LEON",
+    "Badajoz": "LEON",
+    "Porto": "PORTUGAL",
+    "Beira": "PORTUGAL",
+    "Lisboa": "PORTUGAL",
+    "Burgos": "CASTILE",
+    "Madrid": "CASTILE",
+    "Córdoba": "ANDALUCIA",
+    "Sevilla": "ANDALUCIA",
+    "Murcia": "ANDALUCIA",
+    "Granada": "ANDALUCIA",
+    "Gibraltar": "ANDALUCIA",
+    "Navarra": "NAVARRA",
+    "Zaragoza": "ARAGON",
+    "Barcelona": "ARAGON",
+    "Valencia": "ARAGON",
+    "Bordeaux": "AQUITAINE",
+    "Armagnac": "AQUITAINE",
+    "Toulouse": "LANGUEDOC",
+    "Avignon": "LANGUEDOC",
+    "Montpellier": "LANGUEDOC",
+    "Provence": "LANGUEDOC",
+    "Piemonte": "LOMBARDY",
+    "Milano": "LOMBARDY",
+    "Genoa": "LOMBARDY",
+    "Brescia": "LOMBARDY",
+    "Cremona": "LOMBARDY",
+    "Mantova": "LOMBARDY",
+    "Parma": "LOMBARDY",
+    "Genova": "LOMBARDY",
+    "Dresden": "SAXONY",
+    "Rudohori": "SAXONY",
+    "Wittenberg": "SAXONY",
+    "Leipzig": "SAXONY",
+    "Nürnberg": "BAVARIA & SWABIA",
+    "Praha": "BOHEMIA",
+    "Budejovice": "BOHEMIA",
+    "Olomouc": "BOHEMIA",
+    "Regensburg": "BAVARIA & SWABIA",
+    "Landshut": "BAVARIA & SWABIA",
+    "München": "BAVARIA & SWABIA",
+    "Salzburg": "BAVARIA & SWABIA",
+    "Augsburg": "BAVARIA & SWABIA",
+    "Ulm": "BAVARIA & SWABIA",
+    "Wien": "AUSTRIA",
+    "Österreich": "AUSTRIA",
+    "Steiermark": "AUSTRIA",
+    "Kärnten": "AUSTRIA",
+    "Tirol": "TIROL",
+    "Lienz": "TIROL",
+    "Venezia": "VENETIA",
+    "Verona": "VENETIA",
+    "Treviso": "VENETIA",
+    "Krain": "VENETIA",
+    "Firenze": "CENTRAL ITALY",
+    "Pisa": "CENTRAL ITALY",
+    "Siena": "CENTRAL ITALY",
+    "Ancona": "CENTRAL ITALY",
+    "Ferrara": "CENTRAL ITALY",
+    "Roma": "CENTRAL ITALY",
+    "Kabylia": "TUNISIA",
+    "Bizerte": "TUNISIA",
+    "Tunis": "TUNISIA",
+    "Sousse": "TUNISIA",
+    "Qafsah": "NORTH SAHARA",
+    "Tripoli": "TRIPOLITANIA",
+    "Berlin": "BRANDENBURG",
+    "Potsdam": "BRANDENBURG",
+    "Altmark": "BRANDENBURG",
+    "Napoli": "NAPLES",
+    "Bari": "NAPLES",
+    "Salerno": "NAPLES",
+    "Rijeka": "DALMATIA",
+    "Zara": "DALMATIA",
+    "Ragusa": "DALMATIA",
+    "Zagreb": "CROATIA & BOSNIA",
+    "Bosnia": "CROATIA & BOSNIA",
+    "Hum": "CROATIA & BOSNIA",
+    "Palermo": "SICILY",
+    "Mesina": "SICILY",
+    "Madeira": "MACARONESIA",
+    "Canarias": "MACARONESIA",
+    "Gharb": "NORTHERN MOROCCO",
+    "Marrakech": "NORTHERN MOROCCO",
+    "Fez": "NORTHERN MOROCCO",
+    "Tangiers": "NORTHERN MOROCCO",
+    "Ceuta": "NORTHERN MOROCCO",
+    "Sus": "SOUTHERN MOROCCO",
+    "Tafiltalt": "SOUTHERN MOROCCO",
+    "Tlemcen": "ALGIERS",
+    "Österbotten": "OSTROBOTHNIA",
+    "Åbo": "FINLAND",
+    "Nyland": "FINLAND",
+    "Olonets": "KARELIA",
+    "Ladoga": "KARELIA",
+    "Neva": "KARELIA",
+    "Arkhangelsk": "POMORYE",
+    "Kargopol": "POMORYE",
+    "Reval": "ESTONIA & LIVONIA",
+    "Livland": "ESTONIA & LIVONIA",
+    "Riga": "ESTONIA & LIVONIA",
+    "Goldingen": "ESTONIA & LIVONIA",
+    "Königsberg": "PRUSSIA",
+    "Marienburg": "PRUSSIA",
+    "Kaunas": "LITHUANIA",
+    "Vilnius": "LITHUANIA",
+    "Naugardukas": "LITHUANIA",
+    "Smolenskas": "WHITE RUTHENIA",
+    "Kraków": "MAZOVIA & MALOPOLSKA",
+    "Warszawa": "MAZOVIA & MALOPOLSKA",
+    "Sandomierz": "MAZOVIA & MALOPOLSKA",
+    "Lublin": "MAZOVIA & MALOPOLSKA",
+    "Lwów": "WESTERN UKRAINE",
+    "Podole": "WESTERN UKRAINE",
+    "Kijev": "WESTERN UKRAINE",
+    "Cernigovas": "EASTERN UKRAINE",
+    "Poltava": "EASTERN UKRAINE",
+    "Novgorod": "NOVGOROD",
+    "Pskov": "NOVGOROD",
+    "Moskva": "MOSCOW & RYAZAN",
+    "Tver": "MOSCOW & RYAZAN",
+    "Rzhev": "MOSCOW & RYAZAN",
+    "Ryazan": "MOSCOW & RYAZAN",
+    "Odoyev": "MOSCOW & RYAZAN",
+    "Yaroslavl": "CENTRAL RUSSIA",
+    "Galich": "CENTRAL RUSSIA",
+    "Suzdal": "CENTRAL RUSSIA",
+    "Nizhny Novgorod": "CENTRAL RUSSIA",
+    "Vladimir": "CENTRAL RUSSIA",
+    "Murom": "CENTRAL RUSSIA",
+    "Kasimov": "CENTRAL RUSSIA",
+    "Beloozero": "VOLOGDA",
+    "Vologda": "VOLOGDA",
+    "Perm": "PERM",
+    "Viatka": "PERM",
+    "Kazan": "KAZAN",
+    "Saratov": "SARATOV",
+    "Tambov": "SARATOV",
+    "Don": "SARATOV",
+    "Astrakhan": "ASTRAKHAN",
+    "Sarai": "ASTRAKHAN",
+    "Majar": "ASTRAKHAN",
+    "Szepes": "HUNGARIAN PLAIN",
+    "Szabolcs": "HUNGARIAN PLAIN",
+    "Torda": "TRANSYLVANIA",
+    "Hunyad": "TRANSYLVANIA",
+    "Suceava": "MOLDAVIA",
+    "Basarabia": "MOLDAVIA",
+    "Edisanas": "MOLDAVIA",
+    "Tirgoviste": "WALLACHIA & BULGARIA",
+    "Buzau": "WALLACHIA & BULGARIA",
+    "Sofya": "WALLACHIA & BULGARIA",
+    "Silistre": "WALLACHIA & BULGARIA",
+    "Beograd": "SERBIA & ALBANIA",
+    "Smederevo": "SERBIA & ALBANIA",
+    "Kosovo": "SERBIA & ALBANIA",
+    "Albania": "SERBIA & ALBANIA",
+    "Selanik": "MACEDONIA & THRACE",
+    "Yanya": "GREECE",
+    "Athina": "GREECE",
+    "Morea": "GREECE",
+    "Edirne": "OTTOMAN CORE",
+    "Constantinople": "OTTOMAN CORE",
+    "Hüdavendigar": "OTTOMAN CORE",
+    "Ankara": "OTTOMAN CORE",
+    "Amasya": "OTTOMAN CORE",
+    "Sivas": "OTTOMAN CORE",
+    "Kyzyl-Yar": "CRIMEA",
+    "Azov": "CRIMEA",
+    "Yedi Shkul": "CRIMEA",
+    "Crimea": "CRIMEA",
+    "Caffa": "CRIMEA",
+    "Circassia": "CIRCASSIA",
+    "Imereti": "CIRCASSIA",
+    "Guria": "CIRCASSIA",
+    "Terek": "CAUCASUS",
+    "Shirvan": "CAUCASUS",
+    "Tblisi": "TRANSCAUCASIA",
+    "Yerevan": "TRANSCAUCASIA",
+    "Izmir": "AYDIN",
+    "Kütahya": "AYDIN",
+    "Teke": "AYDIN",
+    "Menteşe": "AYDIN",
+    "Kastamonu": "NORTHERN ANATOLIA",
+    "Trebizond": "RUM",
+    "Konya": "KARAMAN",
+    "Karaman": "KARAMAN",
+    "Adana": "KARAMAN",
+    "Bangazi": "CYRENAICA",
+    "Erzurum": "ARTUQID/DULKADIR",
+    "Mush": "KURDISTAN",
+    "Urfa": "KURDISTAN",
+    "Bitlis": "KURDISTAN",
+    "Tabriz": "PERSIA",
+    "Mosul": "IRAQ",
+    "Kirkuk": "IRAQ",
+    "Tikrit": "IRAQ",
+    "Baghdad": "IRAQ",
+    "Halab": "SYRIA",
+    "Tarabulus": "SYRIA",
+    "Dimashq": "SYRIA",
+    "Al-Quds": "PALESTINE",
+    "Gazzah": "PALESTINE",
+    "Jaffa": "PALESTINE",
+    "Qahirah": "EGYPT",
+    "Fayyum": "EGYPT",
+    "Dumyat": "EGYPT",
+    "Iskandariyya": "EGYPT",
+    "Cyprus": "CYPRUS",
+    "Naxos": "AEGEAN ARCHIPELAGO",
+    "Rhodes": "AEGEAN ARCHIPELAGO",
+    "Creta": "AEGEAN ARCHIPELAGO",
+    "Hamburg": "LOWER SAXONY",
+    "Hannover": "LOWER SAXONY",
+    "Braunschweig": "LOWER SAXONY",
+    "Magdeburg": "LOWER SAXONY",
+    "Lübeck": "POMERANIA",
+    "Mecklenburg": "POMERANIA",
+    "Stralsund": "POMERANIA",
+    "Stettin": "POMERANIA",
+    "Poznań": "WIELKOPOLSKA",
+    "Kalisz": "WIELKOPOLSKA",
+    "Sieradz": "WIELKOPOLSKA",
+    "Silesia": "WIELKOPOLSKA",
+    "Danzig": "WIELKOPOLSKA",
+    "Kulm": "WIELKOPOLSKA",
+    "Mexico": "MEXICO",
+    "Central America": "CENTRAL AMERICA",
+    "Quito": "QUITO",
+    "Cuzco": "CUZCO",
+    "Charcas": "CHARCAS",
+    "Chile": "CHILE",
+    "Timbuktu": "TIMBUKTU",
+    "Songhai": "SONGHAI",
+    "Mali": "MALI",
+    "Katsina": "KATSINA",
+    "Benin": "BENIN",
+    "Upper Egypt": "UPPER EGYPT",
+    "Ethiopia": "ETHIOPIA",
+    "Adal": "ADAL",
+    "Ajuuraan": "AJUURAAN",
+    "Central Africa": "CENTRAL AFRICA",
+    "Kongo": "KONGO",
+    "Kilwa": "KILWA",
+    "Mutapa": "MUTAPA",
+    "Madagascar": "MADAGASCAR",
+    "Khiva": "KHIVA",
+    "Samarkand": "SAMARKAND",
+    "Isfahan": "ISFAHAN",
+    "Basra": "BASRA",
+    "Herat": "HERAT",
+    "Balkh": "BALKH",
+    "Delhi": "DELHI",
+    "Fars": "FARS",
+    "Baluchistan": "BALUCHISTAN",
+    "Najd": "NAJD",
+    "Hejaz": "HEJAZ",
+    "Hormuz": "HORMUZ",
+    "Gujarat": "GUJARAT",
+    "Doab": "DOAB",
+    "Deccan": "DECCAN",
+    "Bengal": "BENGAL",
+    "Goa": "GOA",
+    "Coromandel": "COROMANDEL",
+    "Yemen": "YEMEN",
+    "Beijing": "BEIJING",
+    "Xi'an": "XI'AN",
+    "Chengdu": "CHENGDU",
+    "Hangzhou": "HANGZHOU",
+    "Canton": "CANTON",
+    "Korea": "KOREA",
+    "Honshu": "HONSHU",
+    "Kyushu": "KYUSHU",
+    "Siam": "SIAM",
+    "Burma": "BURMA",
+    "Aceh": "ACEH",
+    "Malacca": "MALACCA",
+    "Brunei": "BRUNEI",
+    "Java": "JAVA",
+    "Volga": "VOLGA",
+    "Tyumen": "TYUMEN",
+    "Oirat": "OIRAT",
+    "Nogai": "NOGAI",
+    "Kazakhstan": "KAZAKHSTAN",
+    "Chagatai": "CHAGATAI",
+    "Mongolia": "MONGOLIA",
+    "Manchu": "MANCHU",
+    "Furdan": "FURDAN"
+  },
+  "uncertain": {
+    "Polockas": {
+      "area": "LITHUANIA",
+      "why": "?"
+    },
+    "Minsk": {
+      "area": "LITHUANIA",
+      "why": "?"
+    },
+    "Voluine": {
+      "area": "RED RUTHENIA",
+      "why": "?"
+    },
+    "Hüdavendigär": {
+      "area": "OTTOMAN CORE",
+      "why": "?"
+    }
+  },
+  "conflicts": [
+    {
+      "province": "Saintonge",
+      "a": "BRITTANY & NORMANDY",
+      "b": "LOIRE"
+    },
+    {
+      "province": "Poitou",
+      "a": "BRITTANY & NORMANDY",
+      "b": "LOIRE"
+    },
+    {
+      "province": "Köln",
+      "a": "RHINELAND",
+      "b": "WESTPHALIA"
+    },
+    {
+      "province": "Nürnberg",
+      "a": "BAVARIA & SWABIA",
+      "b": "SAXONY"
+    },
+    {
+      "province": "Urfa",
+      "a": "ARTUQID/DULKADIR",
+      "b": "KURDISTAN"
+    },
+    {
+      "province": "Mush",
+      "a": "ARTUQID/DULKADIR",
+      "b": "KURDISTAN"
+    },
+    {
+      "province": "Bremen",
+      "a": "WESTPHALIA",
+      "b": "LOWER SAXONY"
+    },
+    {
+      "province": "Rudohori",
+      "a": "SAXONY",
+      "b": "BOHEMIA"
+    }
+  ],
+  "capitals": [
+    {
+      "province": "Athina",
+      "realm": "athens",
+      "source": "boards/e2-ee-1444.md"
+    },
+    {
+      "province": "Berlin",
+      "realm": "brandenburg",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Bern",
+      "realm": "switzerland",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Bourgogne",
+      "realm": "burgundy",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Dresden",
+      "realm": "saxony",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Firenze",
+      "realm": "florence",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Frankfurt",
+      "realm": "frankfurt",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Genova",
+      "realm": "genoa",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Granada",
+      "realm": "granada",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md"
+    },
+    {
+      "province": "København",
+      "realm": null,
+      "source": "boards/e1b-we-1444-northeast.md"
+    },
+    {
+      "province": "London",
+      "realm": null,
+      "source": "boards/e1a-we-1444-britain.md"
+    },
+    {
+      "province": "Lorraine",
+      "realm": "lorraine",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Madrid",
+      "realm": null,
+      "source": "boards/e1c-we-1444-south.md"
+    },
+    {
+      "province": "Mainz",
+      "realm": "mainz",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Mantova",
+      "realm": "mantua",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md"
+    },
+    {
+      "province": "Marienburg",
+      "realm": "teutonic-order",
+      "source": "boards/e2-ee-1444.md"
+    },
+    {
+      "province": "Milano",
+      "realm": "milan",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "München",
+      "realm": "bavaria",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Münster",
+      "realm": "munster",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Napoli",
+      "realm": "naples",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md"
+    },
+    {
+      "province": "Novgorod",
+      "realm": "novgorod",
+      "source": "boards/e2-ee-1444.md"
+    },
+    {
+      "province": "Paris",
+      "realm": null,
+      "source": "boards/e1b-we-1444-northeast.md"
+    },
+    {
+      "province": "Pfalz",
+      "realm": "the-palatinate",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Praha",
+      "realm": "bohemia",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Qafsah",
+      "realm": "djerid",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Qahirah",
+      "realm": "mamluks",
+      "source": "boards/e4-middle-east-africa-1444.md"
+    },
+    {
+      "province": "Roma",
+      "realm": "papal-states",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md"
+    },
+    {
+      "province": "Salamanca",
+      "realm": null,
+      "source": "boards/e1c-we-1444-south.md"
+    },
+    {
+      "province": "Salzburg",
+      "realm": "salzburg",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Savoie",
+      "realm": "savoy",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Siena",
+      "realm": "siena",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Stockholm",
+      "realm": null,
+      "source": "boards/e1b-we-1444-northeast.md"
+    },
+    {
+      "province": "Tlemcen",
+      "realm": "tlemcen",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Trier",
+      "realm": "trier",
+      "source": "boards/e1e-we-1444-north-east.md"
+    },
+    {
+      "province": "Tripoli",
+      "realm": "tripoli",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Tunis",
+      "realm": "tunis",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Ulm",
+      "realm": "ulm",
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    },
+    {
+      "province": "Venezia",
+      "realm": "venice",
+      "source": "boards/e1f-we-1444-italy-africa-edge.md"
+    },
+    {
+      "province": "Wien",
+      "realm": null,
+      "source": "boards/e1d-we-1444-central-italy-med.md"
+    }
+  ],
+  "faiths": {
+    "AEGEAN ARCHIPELAGO": "orthodox",
+    "ALGIERS": "muslim",
+    "ANDALUCIA": "diverse",
+    "AQUITAINE": "catholic",
+    "ARAGON": "catholic",
+    "ASTRAKHAN": "muslim",
+    "BOHEMIA": "diverse",
+    "CASTILE": "catholic",
+    "CAUCASUS": "muslim",
+    "CIRCASSIA": "orthodox",
+    "CRIMEA": "muslim",
+    "CROATIA & BOSNIA": "diverse",
+    "CYRENAICA": "muslim",
+    "EGYPT": "muslim",
+    "ESTONIA & LIVONIA": "catholic",
+    "FINLAND": "catholic",
+    "GREECE": "orthodox",
+    "IRAQ": "muslim",
+    "KARELIA": "orthodox",
+    "KURDISTAN": "muslim",
+    "LANGUEDOC": "catholic",
+    "LEON": "catholic",
+    "LITHUANIA": "catholic",
+    "MACARONESIA": "catholic",
+    "NAPLES": "catholic",
+    "NAVARRA": "catholic",
+    "NORTHERN MOROCCO": "muslim",
+    "NOVGOROD": "orthodox",
+    "OTTOMAN CORE": "muslim",
+    "PALESTINE": "muslim",
+    "PERM": "muslim",
+    "POMORYE": "orthodox",
+    "PORTUGAL": "catholic",
+    "PRUSSIA": "catholic",
+    "SARATOV": "muslim",
+    "SOUTHERN MOROCCO": "muslim",
+    "SYRIA": "muslim",
+    "TRANSYLVANIA": "diverse",
+    "TRØNDELAG": "catholic",
+    "WHITE RUTHENIA": "orthodox",
+    "WIELKOPOLSKA": "catholic"
+  },
+  "faithsUncertain": [
+    {
+      "area": "CENTRAL ITALY",
+      "faith": "catholic",
+      "line": "| CENTRAL ITALY | Ferrara (★? подчёркивание не верифицировано); Firenze (**✓** = столица ›Florence); Pisa; Siena (**✓** "
+    }
+  ]
+}

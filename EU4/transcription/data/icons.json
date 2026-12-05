@@ -1,0 +1,2197 @@
+{
+  "version": 1,
+  "symbols": [
+    {
+      "id": "ducat",
+      "label": "Ducat",
+      "gloss": "Ducats",
+      "source": "boards/realm-player-aid-eastern-europe.md:5",
+      "icon": "ducats"
+    },
+    {
+      "id": "monarch-power",
+      "label": "Monarch Power",
+      "gloss": "Monarch Power (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:6",
+      "icon": "monarch-power"
+    },
+    {
+      "id": "administrative-power",
+      "label": "Administrative Power",
+      "gloss": "Administrative Power (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:7",
+      "icon": "admin-power"
+    },
+    {
+      "id": "diplomatic-power",
+      "label": "Diplomatic Power",
+      "gloss": "Diplomatic Power (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:8",
+      "icon": "dip-power"
+    },
+    {
+      "id": "military-power",
+      "label": "Military Power",
+      "gloss": "Military Power (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:9",
+      "icon": "mil-power"
+    },
+    {
+      "id": "town",
+      "label": "Town",
+      "gloss": "Town",
+      "source": "boards/realm-player-aid-eastern-europe.md:10",
+      "icon": "town"
+    },
+    {
+      "id": "vassal-token",
+      "label": "Vassal token",
+      "gloss": "Vassal token",
+      "source": "boards/realm-player-aid-eastern-europe.md:11",
+      "icon": "vassal-token"
+    },
+    {
+      "id": "alliance-token",
+      "label": "Alliance token",
+      "gloss": "Alliance token",
+      "source": "boards/realm-player-aid-eastern-europe.md:12",
+      "icon": "alliance"
+    },
+    {
+      "id": "active-ally-token",
+      "label": "Active Ally token",
+      "gloss": "Active Ally token (Alliance token back)",
+      "source": "boards/realm-player-aid-eastern-europe.md:13",
+      "icon": "active-ally-token"
+    },
+    {
+      "id": "royal-marriage-token",
+      "label": "Royal Marriage token",
+      "gloss": "Royal Marriage token",
+      "source": "boards/realm-player-aid-eastern-europe.md:14",
+      "icon": "royal-marriage"
+    },
+    {
+      "id": "disputed-succession-token",
+      "label": "Disputed Succession token",
+      "gloss": "Disputed Succession token (Royal Marriage token back)",
+      "source": "boards/realm-player-aid-eastern-europe.md:15",
+      "icon": "disputed-succession"
+    },
+    {
+      "id": "influence",
+      "label": "Influence",
+      "gloss": "Influence (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:16",
+      "icon": "influence"
+    },
+    {
+      "id": "claim-token",
+      "label": "Claim token",
+      "gloss": "Claim token",
+      "source": "boards/realm-player-aid-eastern-europe.md:17",
+      "icon": "claim"
+    },
+    {
+      "id": "core-token",
+      "label": "Core token",
+      "gloss": "Core token",
+      "source": "boards/realm-player-aid-eastern-europe.md:18",
+      "icon": "core-token"
+    },
+    {
+      "id": "colonist",
+      "label": "Colonist",
+      "gloss": "Colonist (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:19",
+      "icon": "colonist"
+    },
+    {
+      "id": "cardinal",
+      "label": "Cardinal",
+      "gloss": "Cardinal (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:20",
+      "icon": "cardinal"
+    },
+    {
+      "id": "cube",
+      "label": "Cube",
+      "gloss": "Cube",
+      "source": "boards/realm-player-aid-eastern-europe.md:21",
+      "icon": "cube"
+    },
+    {
+      "id": "prestige",
+      "label": "Prestige",
+      "gloss": "Prestige (also 1, 2, 3, etc.)",
+      "source": "boards/realm-player-aid-eastern-europe.md:22",
+      "icon": "prestige"
+    },
+    {
+      "id": "stability",
+      "label": "Stability",
+      "gloss": "Stability",
+      "source": "boards/realm-player-aid-eastern-europe.md:23",
+      "icon": "stability"
+    },
+    {
+      "id": "manpower",
+      "label": "Manpower",
+      "gloss": "Manpower",
+      "source": "boards/realm-player-aid-eastern-europe.md:24",
+      "icon": "manpower"
+    },
+    {
+      "id": "trade-power",
+      "label": "Trade Power",
+      "gloss": "Trade Power",
+      "source": "boards/realm-player-aid-eastern-europe.md:25",
+      "icon": "trade-power"
+    },
+    {
+      "id": "trade-node",
+      "label": "Trade Node",
+      "gloss": "Trade Node",
+      "source": "boards/realm-player-aid-eastern-europe.md:26",
+      "icon": "trade-node"
+    },
+    {
+      "id": "imperial-authority",
+      "label": "Imperial Authority",
+      "gloss": "Imperial Authority",
+      "source": "boards/realm-player-aid-eastern-europe.md:27",
+      "icon": "imperial-authority"
+    },
+    {
+      "id": "not-hre",
+      "label": "Not HRE",
+      "gloss": "Not HRE",
+      "source": "boards/realm-player-aid-eastern-europe.md:28",
+      "icon": "not-hre"
+    },
+    {
+      "id": "ill-health-token",
+      "label": "Ill Health token",
+      "gloss": "Ill Health token",
+      "source": "boards/realm-player-aid-eastern-europe.md:29",
+      "icon": "ill-health"
+    },
+    {
+      "id": "interest-token",
+      "label": "Interest token",
+      "gloss": "Interest token",
+      "source": "boards/realm-player-aid-eastern-europe.md:30",
+      "icon": "interest"
+    },
+    {
+      "id": "dnpr-token",
+      "label": "DNPR token",
+      "gloss": "DNPR token",
+      "source": "boards/realm-player-aid-eastern-europe.md:31",
+      "icon": "dnpr-token"
+    },
+    {
+      "id": "revolutionary-token",
+      "label": "Revolutionary token",
+      "gloss": "Revolutionary token",
+      "source": "boards/realm-player-aid-eastern-europe.md:32",
+      "icon": "revolutionary-token"
+    },
+    {
+      "id": "protestant-counter-reformed-token",
+      "label": "Protestant/Counter-Reformed token",
+      "gloss": "Protestant/Counter-Reformed token",
+      "source": "boards/realm-player-aid-eastern-europe.md:33",
+      "icon": "protestant-counter-reformed-token"
+    },
+    {
+      "id": "battleground-area",
+      "label": "Battleground Area",
+      "gloss": "Battleground Area",
+      "source": "boards/realm-player-aid-eastern-europe.md:34",
+      "icon": "battleground"
+    },
+    {
+      "id": "rebel-unit",
+      "label": "Rebel Unit",
+      "gloss": "Rebel Unit",
+      "source": "boards/realm-player-aid-eastern-europe.md:35",
+      "icon": "rebel-unit"
+    },
+    {
+      "id": "rebel-town",
+      "label": "Rebel Town",
+      "gloss": "Rebel Town",
+      "source": "boards/realm-player-aid-eastern-europe.md:36",
+      "icon": "rebel-town"
+    },
+    {
+      "id": "unrest",
+      "label": "Unrest",
+      "gloss": "Unrest",
+      "source": "boards/realm-player-aid-eastern-europe.md:37",
+      "icon": "unrest"
+    },
+    {
+      "id": "bot-power",
+      "label": "Bot Power",
+      "gloss": "Bot Power (cube)",
+      "source": "boards/realm-player-aid-eastern-europe.md:38",
+      "icon": "bot-power"
+    },
+    {
+      "id": "administrative-action-card",
+      "label": "Administrative Action Card",
+      "gloss": "Administrative Action Card",
+      "source": "boards/realm-player-aid-eastern-europe.md:39",
+      "icon": "card-adm"
+    },
+    {
+      "id": "diplomatic-action-card",
+      "label": "Diplomatic Action Card",
+      "gloss": "Diplomatic Action Card",
+      "source": "boards/realm-player-aid-eastern-europe.md:40",
+      "icon": "card-dip"
+    },
+    {
+      "id": "military-action-card",
+      "label": "Military Action Card",
+      "gloss": "Military Action Card",
+      "source": "boards/realm-player-aid-eastern-europe.md:41",
+      "icon": "card-mil"
+    },
+    {
+      "id": "reaction",
+      "label": "Reaction",
+      "gloss": "Reaction",
+      "source": "boards/realm-player-aid-eastern-europe.md:42",
+      "icon": "reaction"
+    },
+    {
+      "id": "battle-action",
+      "label": "Battle Action",
+      "gloss": "Battle Action",
+      "source": "boards/realm-player-aid-eastern-europe.md:43",
+      "icon": "battle-action"
+    },
+    {
+      "id": "display-card",
+      "label": "Display Card",
+      "gloss": "Display Card",
+      "source": "boards/realm-player-aid-eastern-europe.md:44",
+      "icon": "display-card"
+    },
+    {
+      "id": "covert-action",
+      "label": "Covert Action",
+      "gloss": "Covert Action",
+      "source": "boards/realm-player-aid-eastern-europe.md:45",
+      "icon": "covert-action"
+    },
+    {
+      "id": "cb",
+      "label": "CB",
+      "gloss": "Casus Belli",
+      "source": "boards/realm-player-aid-eastern-europe.md:46",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "dow",
+      "label": "DoW",
+      "gloss": "Declaration of War",
+      "source": "boards/realm-player-aid-eastern-europe.md:47",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "cta",
+      "label": "CtA",
+      "gloss": "Call to Arms",
+      "source": "boards/realm-player-aid-eastern-europe.md:48",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "mc",
+      "label": "MC",
+      "gloss": "Military Capacity",
+      "source": "boards/realm-player-aid-eastern-europe.md:49",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "nc",
+      "label": "NC",
+      "gloss": "Naval Capacity",
+      "source": "boards/realm-player-aid-eastern-europe.md:50",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "gloss": "Player Realm",
+      "source": "boards/realm-player-aid-eastern-europe.md:51",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "npr",
+      "label": "NPR",
+      "gloss": "Non-Player Realm",
+      "source": "boards/realm-player-aid-eastern-europe.md:52",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "dnpr",
+      "label": "DNPR",
+      "gloss": "Dynamic NPR",
+      "source": "boards/realm-player-aid-eastern-europe.md:53",
+      "icon": null,
+      "kind": "term"
+    },
+    {
+      "id": "hre",
+      "label": "HRE",
+      "gloss": "Holy Roman Empire",
+      "source": "boards/realm-player-aid-eastern-europe.md:54",
+      "icon": null,
+      "kind": "term"
+    }
+  ],
+  "map-icons": [
+    "realm-marker",
+    "port-dot",
+    "trade-good"
+  ],
+  "canonical": [
+    "action",
+    "action-card",
+    "active-ally",
+    "active-ally-token",
+    "admin-power",
+    "age",
+    "alliance",
+    "area",
+    "battle-action",
+    "battleground",
+    "blockade",
+    "bot-power",
+    "card-adm",
+    "card-dip",
+    "card-mil",
+    "cardinal",
+    "character-mortality",
+    "claim",
+    "colonist",
+    "core-token",
+    "covert-action",
+    "cube",
+    "die-artillery",
+    "die-cavalry",
+    "die-infantry",
+    "die-infantry-double",
+    "dip-power",
+    "display-card",
+    "disputed-succession",
+    "dnpr-token",
+    "ducats",
+    "elector",
+    "fortress",
+    "ill-health",
+    "imperial-authority",
+    "imperial-favor",
+    "influence",
+    "interest",
+    "manpower",
+    "merchant",
+    "mil-power",
+    "monarch-power",
+    "native-uprising",
+    "not-hre",
+    "port-dot",
+    "prestige",
+    "protestant-counter-reformed-token",
+    "province",
+    "reaction",
+    "realm-marker",
+    "rebel-town",
+    "rebel-unit",
+    "religion",
+    "revolutionary-token",
+    "royal-marriage",
+    "stability",
+    "town",
+    "trade-good",
+    "trade-node",
+    "trade-power",
+    "unrest",
+    "vassal-token"
+  ],
+  "aliases": [
+    {
+      "raw": "Military Power",
+      "count": 454,
+      "kind": "icon",
+      "icon": "mil-power",
+      "files": [
+        "BATCHES.md",
+        "boards/e1d-we-1444-central-italy-med.md",
+        "boards/status-and-player-mats.md"
+      ]
+    },
+    {
+      "raw": "Unrest",
+      "count": 344,
+      "kind": "icon",
+      "icon": "unrest",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row01.md"
+      ]
+    },
+    {
+      "raw": "Claim",
+      "count": 316,
+      "kind": "icon",
+      "icon": "claim",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "Town",
+      "count": 309,
+      "kind": "icon",
+      "icon": "town",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-austria-england-france.md",
+        "cards/actions-administrative-row01.md"
+      ]
+    },
+    {
+      "raw": "Diplomatic Power",
+      "count": 308,
+      "kind": "icon",
+      "icon": "dip-power",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/actions-diplomatic-rows01-02.md"
+      ]
+    },
+    {
+      "raw": "Prestige",
+      "count": 298,
+      "kind": "icon",
+      "icon": "prestige",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row04.md"
+      ]
+    },
+    {
+      "raw": "Trade Node",
+      "count": 290,
+      "kind": "icon",
+      "icon": "trade-node",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-aragon-portugal-castile.md",
+        "boards/bot-targeting-denmark-sweden-kalmar.md"
+      ]
+    },
+    {
+      "raw": "Influence",
+      "count": 289,
+      "kind": "icon",
+      "icon": "influence",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-aragon-portugal-castile.md",
+        "boards/bot-targeting-denmark-sweden-kalmar.md"
+      ]
+    },
+    {
+      "raw": "Alliance",
+      "count": 283,
+      "kind": "icon",
+      "icon": "alliance",
+      "files": [
+        "cards/actions-diplomatic-rows01-02.md",
+        "cards/dd-diplomatic-action-cards.md",
+        "cards/dd-events-age-1-aragon-hungary.md"
+      ]
+    },
+    {
+      "raw": "Administrative Power",
+      "count": 230,
+      "kind": "icon",
+      "icon": "admin-power",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md"
+      ]
+    },
+    {
+      "raw": "Stability",
+      "count": 221,
+      "kind": "icon",
+      "icon": "stability",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-row04.md"
+      ]
+    },
+    {
+      "raw": "Towns",
+      "count": 218,
+      "kind": "icon",
+      "icon": "town",
+      "files": [
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md",
+        "cards/dd-events-age-1-aragon-hungary.md"
+      ]
+    },
+    {
+      "raw": "Ducats",
+      "count": 207,
+      "kind": "icon",
+      "icon": "ducats",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row01.md"
+      ]
+    },
+    {
+      "raw": "Royal Marriage",
+      "count": 167,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
+      ]
+    },
+    {
+      "raw": "Bot Power",
+      "count": 165,
+      "kind": "icon",
+      "icon": "bot-power",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/bot-deck.md"
+      ]
+    },
+    {
+      "raw": "Manpower",
+      "count": 155,
+      "kind": "icon",
+      "icon": "manpower",
+      "files": [
+        "BATCHES.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md",
+        "boards/bot-targeting-netherlands-poland-muscovy.md"
+      ]
+    },
+    {
+      "raw": "Cardinal",
+      "count": 110,
+      "kind": "icon",
+      "icon": "cardinal",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-rows02-03.md",
+        "cards/dd-diplomatic-action-cards.md"
+      ]
+    },
+    {
+      "raw": "Rebel Units",
+      "count": 106,
+      "kind": "icon",
+      "icon": "rebel-unit",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "Imperial Authority",
+      "count": 96,
+      "kind": "icon",
+      "icon": "imperial-authority",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/dd-events-age-2-b-events-265-269.md"
+      ]
+    },
+    {
+      "raw": "Vassal tokens",
+      "count": 75,
+      "kind": "icon",
+      "icon": "vassal-token",
+      "files": [
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md",
+        "cards/dd-events-age-1-aragon-hungary.md"
+      ]
+    },
+    {
+      "raw": "Monarch Power",
+      "count": 65,
+      "kind": "icon",
+      "icon": "monarch-power",
+      "files": [
+        "BATCHES.md",
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row04.md"
+      ]
+    },
+    {
+      "raw": "Ill Health token",
+      "count": 62,
+      "kind": "icon",
+      "icon": "ill-health",
+      "files": [
+        "cards/actions-military-rows01-02.md",
+        "cards/actions-military-rows03-04.md",
+        "cards/dd-events-age-2-b-events-270-274.md"
+      ]
+    },
+    {
+      "raw": "Vassal token",
+      "count": 59,
+      "kind": "icon",
+      "icon": "vassal-token",
+      "files": [
+        "BATCHES.md",
+        "boards/e2-ee-1444.md",
+        "cards/actions-diplomatic-rows03-04.md"
+      ]
+    },
+    {
+      "raw": "серый",
+      "count": 54,
+      "kind": "note",
+      "files": [
+        "cards/trade-row01.md",
+        "cards/trade-rows02-03.md",
+        "cards/trade-rows04-05.md"
+      ]
+    },
+    {
+      "raw": "Claims",
+      "count": 51,
+      "kind": "icon",
+      "icon": "claim",
+      "files": [
+        "cards/actions-administrative-rows02-03.md",
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md"
+      ]
+    },
+    {
+      "raw": "Alliances",
+      "count": 44,
+      "kind": "icon",
+      "icon": "alliance",
+      "files": [
+        "cards/dd-events-age-2-morocco-norway-novgorod.md",
+        "cards/dd-events-age-2-persia-savoy-saxony.md",
+        "cards/dd-events-age-2-scotland-teutonic-tunis.md"
+      ]
+    },
+    {
+      "raw": "Colonists",
+      "count": 43,
+      "kind": "icon",
+      "icon": "colonist",
+      "files": [
+        "cards/actions-administrative-rows02-03.md",
+        "cards/dd-events-age-2-a-events.md",
+        "cards/dd-events-age-2-b-events-265-269.md"
+      ]
+    },
+    {
+      "raw": "DNPR tokens",
+      "count": 43,
+      "kind": "icon",
+      "icon": "dnpr-token",
+      "files": [
+        "cards/dd-events-age-2-a-events.md",
+        "cards/dd-events-age-2-b-events-270-274.md",
+        "cards/dd-events-age-3-a-events.md"
+      ]
+    },
+    {
+      "raw": "DNPR token",
+      "count": 41,
+      "kind": "icon",
+      "icon": "dnpr-token",
+      "files": [
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md",
+        "cards/dd-events-age-2-a-events.md"
+      ]
+    },
+    {
+      "raw": "Disputed Succession",
+      "count": 33,
+      "kind": "icon",
+      "icon": "disputed-succession",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "sic",
+      "count": 31,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-iii-index.md",
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "все названия серые",
+      "count": 31,
+      "kind": "note",
+      "files": [
+        "cards/trade-row01.md",
+        "cards/trade-rows02-03.md",
+        "cards/trade-rows04-05.md"
+      ]
+    },
+    {
+      "raw": "корона",
+      "count": 31,
+      "kind": "note",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "Claim token",
+      "count": 29,
+      "kind": "icon",
+      "icon": "claim",
+      "files": [
+        "BATCHES.md",
+        "cards/dd-generic-missions-columns-1-3.md",
+        "cards/dd-generic-missions-columns-4-8.md"
+      ]
+    },
+    {
+      "raw": "Core token",
+      "count": 29,
+      "kind": "icon",
+      "icon": "core-token",
+      "files": [
+        "cards/dd-administrative-action-cards.md",
+        "cards/dd-events-age-2-morocco-norway-novgorod.md",
+        "cards/dd-events-age-2-persia-savoy-saxony.md"
+      ]
+    },
+    {
+      "raw": "Royal Marriage tokens",
+      "count": 24,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "cards/dd-events-age-1-aragon-hungary.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "Interest token",
+      "count": 21,
+      "kind": "icon",
+      "icon": "interest",
+      "files": [
+        "BATCHES.md",
+        "cards/dd-administrative-action-cards.md",
+        "cards/dd-events-age-1-general.md"
+      ]
+    },
+    {
+      "raw": "3 Prestige",
+      "count": 20,
+      "kind": "value",
+      "icon": "prestige",
+      "files": [
+        "cards/dd-generic-missions-columns-4-8.md",
+        "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md",
+        "cards/dd-power-struggles.md"
+      ]
+    },
+    {
+      "raw": "Vassal",
+      "count": 20,
+      "kind": "icon",
+      "icon": "vassal-token",
+      "files": [
+        "boards/bot-targeting-austria-england-france.md",
+        "cards/milestones-age-1.md",
+        "cards/milestones-age-4.md"
+      ]
+    },
+    {
+      "raw": "Ducat",
+      "count": 19,
+      "kind": "icon",
+      "icon": "ducats",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-diplomatic-rows01-02.md",
+        "cards/dd-diplomatic-action-cards.md"
+      ]
+    },
+    {
+      "raw": "Not HRE",
+      "count": 18,
+      "kind": "icon",
+      "icon": "not-hre",
+      "files": [
+        "BATCHES.md",
+        "cards/dd-events-age-2-b-events-265-269.md",
+        "scenarios/scenarios-i-s1-05.md"
+      ]
+    },
+    {
+      "raw": "Royal Marriages",
+      "count": 16,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
+        "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md",
+        "cards/events-age-1-row02.md"
+      ]
+    },
+    {
+      "raw": "Cardinals",
+      "count": 15,
+      "kind": "icon",
+      "icon": "cardinal",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/events-age-3-row05.md"
+      ]
+    },
+    {
+      "raw": "Core tokens",
+      "count": 15,
+      "kind": "icon",
+      "icon": "core-token",
+      "files": [
+        "cards/actions-administrative-row01.md",
+        "cards/dd-events-age-3-a-events.md",
+        "cards/dd-generic-missions-columns-4-8.md"
+      ]
+    },
+    {
+      "raw": "Core",
+      "count": 14,
+      "kind": "icon",
+      "icon": "core-token",
+      "files": [
+        "cards/actions-administrative-row01.md",
+        "cards/events-age-3-row03.md",
+        "rules/solo-bot-10-13-military-diplomacy-naval-explore.md"
+      ]
+    },
+    {
+      "raw": "Revolutionary token",
+      "count": 14,
+      "kind": "icon",
+      "icon": "revolutionary-token",
+      "files": [
+        "cards/dd-events-age-4-aragon-bavaria-bohemia.md",
+        "cards/dd-events-age-4-burgundy-florence-great-horde.md",
+        "cards/dd-events-age-4-saxony-scotland-tunis.md"
+      ]
+    },
+    {
+      "raw": "красный",
+      "count": 14,
+      "kind": "note",
+      "files": [
+        "cards/dd-generic-missions-columns-1-3.md",
+        "cards/dd-generic-missions-columns-4-8.md"
+      ]
+    },
+    {
+      "raw": "DI",
+      "count": 12,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md",
+        "boards/e1d-we-1444-central-italy-med.md",
+        "boards/e1e-we-1444-north-east.md"
+      ]
+    },
+    {
+      "raw": "",
+      "count": 11,
+      "kind": "note",
+      "files": [
+        "REVIEW-waha-nemesis-ports.md"
+      ]
+    },
+    {
+      "raw": "D",
+      "count": 11,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Interest tokens",
+      "count": 11,
+      "kind": "icon",
+      "icon": "interest",
+      "files": [
+        "cards/dd-events-age-3-burgundy-florence-great-horde.md",
+        "cards/dd-events-age-3-norway-persia-savoy.md",
+        "cards/dd-generic-missions-columns-1-3.md"
+      ]
+    },
+    {
+      "raw": "2 Prestige",
+      "count": 10,
+      "kind": "value",
+      "icon": "prestige",
+      "files": [
+        "cards/dd-generic-missions-columns-4-8.md",
+        "cards/dd-power-struggles.md",
+        "cards/ideas-military-2023.md"
+      ]
+    },
+    {
+      "raw": "Colonist",
+      "count": 10,
+      "kind": "icon",
+      "icon": "colonist",
+      "files": [
+        "cards/dd-generic-missions-columns-1-3.md",
+        "cards/ideas-administrative-2023.md",
+        "cards/missions-england-2023.md"
+      ]
+    },
+    {
+      "raw": "IA",
+      "count": 9,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Rebel Unit",
+      "count": 9,
+      "kind": "icon",
+      "icon": "rebel-unit",
+      "files": [
+        "cards/dd-events-age-1-lithuania-tunis.md",
+        "cards/dd-events-age-2-a-events.md",
+        "cards/events-age-1-row01.md"
+      ]
+    },
+    {
+      "raw": "Royal Marriage token",
+      "count": 9,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "BATCHES.md",
+        "cards/actions-diplomatic-rows01-02.md",
+        "scenarios/scenarios-ii-s2-07.md"
+      ]
+    },
+    {
+      "raw": "Trade Power",
+      "count": 9,
+      "kind": "icon",
+      "icon": "trade-power",
+      "files": [
+        "cards/dd-events-age-1-lithuania-tunis.md",
+        "cards/dd-events-age-3-b-events-365-369.md",
+        "cards/dd-events-age-3-tunis.md"
+      ]
+    },
+    {
+      "raw": "gold",
+      "count": 8,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "boards/e4-middle-east-africa-1444.md"
+      ]
+    },
+    {
+      "raw": "Ill Health",
+      "count": 8,
+      "kind": "icon",
+      "icon": "ill-health",
+      "files": [
+        "BATCHES.md",
+        "cards/dd-events-age-1-general.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "Rebel Towns",
+      "count": 8,
+      "kind": "icon",
+      "icon": "rebel-town",
+      "files": [
+        "cards/events-age-4-row02.md",
+        "cards/missions-castile-spain-2023.md",
+        "cards/missions-england-2023.md"
+      ]
+    },
+    {
+      "raw": "Battleground Areas",
+      "count": 7,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "scenarios/scenarios-iii-s3-03.md",
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "Cube",
+      "count": 7,
+      "kind": "icon",
+      "icon": "cube",
+      "files": [
+        "BATCHES.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md",
+        "scenarios/scenarios-ii-s2-07.md"
+      ]
+    },
+    {
+      "raw": "double Infantry",
+      "count": 7,
+      "kind": "icon",
+      "icon": "die-infantry-double",
+      "files": [
+        "cards/ideas-military-2023.md",
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "icon",
+      "count": 7,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "dd/dd-index.md",
+        "dd/dd-s4-05.md"
+      ]
+    },
+    {
+      "raw": "Claim tokens",
+      "count": 6,
+      "kind": "icon",
+      "icon": "claim",
+      "files": [
+        "cards/dd-generic-missions-columns-4-8.md",
+        "cards/dd-milestones-age-1-4.md",
+        "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md"
+      ]
+    },
+    {
+      "raw": "Religion",
+      "count": 6,
+      "kind": "icon",
+      "icon": "religion",
+      "files": [
+        "scenarios/scenarios-i-s1-01.md",
+        "scenarios/scenarios-i-s1-02.md",
+        "scenarios/scenarios-i-s1-03.md"
+      ]
+    },
+    {
+      "raw": "названиями",
+      "count": 6,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md",
+        "scenarios/scenarios-iii-s3-01.md",
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "Artillery",
+      "count": 5,
+      "kind": "icon",
+      "icon": "die-artillery",
+      "files": [
+        "cards/ideas-military-2023.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "Battleground Area",
+      "count": 5,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "scenarios/scenarios-iii-s3-03.md",
+        "scenarios/scenarios-iii-s3-06.md"
+      ]
+    },
+    {
+      "raw": "Cores",
+      "count": 5,
+      "kind": "icon",
+      "icon": "core-token",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "cubes",
+      "count": 5,
+      "kind": "icon",
+      "icon": "cube",
+      "files": [
+        "rules/solo-bot-01-03-setup-sequence-choices.md",
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "green 2",
+      "count": 5,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-i-s1-03.md",
+        "scenarios/scenarios-ii-s2-03.md"
+      ]
+    },
+    {
+      "raw": "Revolutionary tokens",
+      "count": 5,
+      "kind": "icon",
+      "icon": "revolutionary-token",
+      "files": [
+        "cards/dd-events-age-4-b-events-459-463.md",
+        "cards/dd-milestones-age-1-4.md",
+        "cards/events-age-4-row02.md"
+      ]
+    },
+    {
+      "raw": "1 Prestige",
+      "count": 4,
+      "kind": "value",
+      "icon": "prestige",
+      "files": [
+        "cards/dd-power-struggles.md",
+        "cards/ideas-administrative-2023.md"
+      ]
+    },
+    {
+      "raw": "DP",
+      "count": 4,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "m",
+      "count": 4,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Power Struggle",
+      "count": 4,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "scenarios/scenarios-i-s1-01.md",
+        "scenarios/scenarios-i-s1-02.md",
+        "scenarios/scenarios-i-s1-04.md"
+      ]
+    },
+    {
+      "raw": "Power Struggle token",
+      "count": 4,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-iii-index.md",
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "…",
+      "count": 3,
+      "kind": "note",
+      "files": [
+        "PLAN-computer-game.md"
+      ]
+    },
+    {
+      "raw": "Alliance token",
+      "count": 3,
+      "kind": "icon",
+      "icon": "alliance",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-ii-s2-07.md"
+      ]
+    },
+    {
+      "raw": "B",
+      "count": 3,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Battle Action",
+      "count": 3,
+      "kind": "icon",
+      "icon": "battle-action",
+      "files": [
+        "cards/actions-military-rows01-02.md",
+        "cards/dd-military-action-cards.md"
+      ]
+    },
+    {
+      "raw": "Cubes",
+      "count": 3,
+      "kind": "icon",
+      "icon": "cube",
+      "files": [
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "hazard icon",
+      "count": 3,
+      "kind": "note",
+      "files": [
+        "rules/05-basic-actions.md"
+      ]
+    },
+    {
+      "raw": "Imperial Favor",
+      "count": 3,
+      "kind": "icon",
+      "icon": "imperial-favor",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "orange 3",
+      "count": 3,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-ii-s2-03.md"
+      ]
+    },
+    {
+      "raw": "Rebel Town",
+      "count": 3,
+      "kind": "icon",
+      "icon": "rebel-town",
+      "files": [
+        "cards/dd-events-age-2-persia-savoy-saxony.md",
+        "cards/events-age-2-row04.md",
+        "cards/ideas-military-2023.md"
+      ]
+    },
+    {
+      "raw": "Religion token",
+      "count": 3,
+      "kind": "icon",
+      "icon": "religion",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md",
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "single Infantry",
+      "count": 3,
+      "kind": "icon",
+      "icon": "die-infantry",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "skull",
+      "count": 3,
+      "kind": "icon",
+      "icon": "character-mortality",
+      "files": [
+        "cards/dd-events-age-2-b-events-265-269.md",
+        "rules/solo-bot-10-13-military-diplomacy-naval-explore.md"
+      ]
+    },
+    {
+      "raw": "6",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md",
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "Administrative Action Card",
+      "count": 2,
+      "kind": "icon",
+      "icon": "card-adm",
+      "files": [
+        "rules/solo-bot-01-03-setup-sequence-choices.md",
+        "rules/solo-bot-07-09-turn-defend-siege-colonize-event.md"
+      ]
+    },
+    {
+      "raw": "Area",
+      "count": 2,
+      "kind": "icon",
+      "icon": "area",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "Artillery result",
+      "count": 2,
+      "kind": "icon",
+      "icon": "die-artillery",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "Battleground",
+      "count": 2,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "cards/dd-power-struggles.md",
+        "rules/solo-bot-10-13-military-diplomacy-naval-explore.md"
+      ]
+    },
+    {
+      "raw": "Blockade token",
+      "count": 2,
+      "kind": "icon",
+      "icon": "blockade",
+      "files": [
+        "cards/dd-events-age-1-lithuania-tunis.md",
+        "README-computer-game.md"
+      ]
+    },
+    {
+      "raw": "blue 1",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-ii-s2-05.md"
+      ]
+    },
+    {
+      "raw": "Covert Action",
+      "count": 2,
+      "kind": "icon",
+      "icon": "covert-action",
+      "files": [
+        "cards/actions-diplomatic-rows01-02.md",
+        "rules/05-basic-actions.md"
+      ]
+    },
+    {
+      "raw": "Diplomatic Action Card",
+      "count": 2,
+      "kind": "icon",
+      "icon": "card-dip",
+      "files": [
+        "rules/solo-bot-01-03-setup-sequence-choices.md",
+        "rules/solo-bot-07-09-turn-defend-siege-colonize-event.md"
+      ]
+    },
+    {
+      "raw": "Diverse Faiths",
+      "count": 2,
+      "kind": "icon",
+      "icon": "religion",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Elector token",
+      "count": 2,
+      "kind": "icon",
+      "icon": "elector",
+      "files": [
+        "cards/dd-events-age-3-aragon-bavaria-bohemia.md",
+        "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md"
+      ]
+    },
+    {
+      "raw": "Infantry",
+      "count": 2,
+      "kind": "icon",
+      "icon": "die-infantry",
+      "files": [
+        "cards/ideas-military-2023.md"
+      ]
+    },
+    {
+      "raw": "Influence cubes",
+      "count": 2,
+      "kind": "icon",
+      "icon": "influence",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "rules/solo-bot-10-13-military-diplomacy-naval-explore.md"
+      ]
+    },
+    {
+      "raw": "Interest",
+      "count": 2,
+      "kind": "icon",
+      "icon": "interest",
+      "files": [
+        "cards/milestones-age-2.md",
+        "cards/milestones-age-4.md"
+      ]
+    },
+    {
+      "raw": "Military Action Card",
+      "count": 2,
+      "kind": "icon",
+      "icon": "card-mil",
+      "files": [
+        "rules/solo-bot-01-03-setup-sequence-choices.md",
+        "rules/solo-bot-07-09-turn-defend-siege-colonize-event.md"
+      ]
+    },
+    {
+      "raw": "P",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Province",
+      "count": 2,
+      "kind": "icon",
+      "icon": "province",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "Vassals",
+      "count": 2,
+      "kind": "icon",
+      "icon": "vassal-token",
+      "files": [
+        "cards/missions-castile-spain-2023.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md"
+      ]
+    },
+    {
+      "raw": "зачёркнуто",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-07.md"
+      ]
+    },
+    {
+      "raw": "названия",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-iii-index.md"
+      ]
+    },
+    {
+      "raw": "оранжевый круг",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "BATCHES.md",
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "\"unrest\", \"character-mortality:square\"",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "PLAN-computer-game.md"
+      ]
+    },
+    {
+      "raw": "\"w-mediterranean\", \"c-atlantic\"",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "PLAN-computer-game.md"
+      ]
+    },
+    {
+      "raw": "\\x{4E00}-\\x{9FFF}...",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "11",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "1618-Start",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-06.md"
+      ]
+    },
+    {
+      "raw": "1618-Start Variant",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-06.md"
+      ]
+    },
+    {
+      "raw": "2 Artillery Dice",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-artillery",
+      "files": [
+        "cards/actions-military-rows03-04.md"
+      ]
+    },
+    {
+      "raw": "2 Infantry Dice, 1 Cavalry Die",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-infantry",
+      "files": [
+        "cards/actions-military-rows01-02.md"
+      ]
+    },
+    {
+      "raw": "20",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "3 + # of completed Ages",
+      "count": 1,
+      "kind": "icon",
+      "icon": "age",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "3 Battle Dice of your choice",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-infantry",
+      "files": [
+        "cards/actions-military-rows03-04.md"
+      ]
+    },
+    {
+      "raw": "35",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "36",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "41",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "45",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "46",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "5 Prestige",
+      "count": 1,
+      "kind": "value",
+      "icon": "prestige",
+      "files": [
+        "cards/power-struggles-fronts.md"
+      ]
+    },
+    {
+      "raw": "Action",
+      "count": 1,
+      "kind": "icon",
+      "icon": "action",
+      "files": [
+        "scenarios/scenarios-ii-s2-06.md"
+      ]
+    },
+    {
+      "raw": "Action Card",
+      "count": 1,
+      "kind": "icon",
+      "icon": "action-card",
+      "files": [
+        "scenarios/scenarios-ii-s2-06.md"
+      ]
+    },
+    {
+      "raw": "Activated Alliance",
+      "count": 1,
+      "kind": "icon",
+      "icon": "active-ally",
+      "files": [
+        "rules/solo-bot-10-13-military-diplomacy-naval-explore.md"
+      ]
+    },
+    {
+      "raw": "Active Ally",
+      "count": 1,
+      "kind": "icon",
+      "icon": "active-ally",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "Allies",
+      "count": 1,
+      "kind": "icon",
+      "icon": "alliance",
+      "files": [
+        "cards/dd-events-age-2-burgundy-florence-great-horde.md"
+      ]
+    },
+    {
+      "raw": "Artillery hit",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-artillery",
+      "files": [
+        "cards/actions-military-rows03-04.md"
+      ]
+    },
+    {
+      "raw": "Artillery results",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-artillery",
+      "files": [
+        "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "Battleground Area token + yellow circle",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "Cavalry",
+      "count": 1,
+      "kind": "icon",
+      "icon": "die-cavalry",
+      "files": [
+        "cards/ideas-military-2023.md"
+      ]
+    },
+    {
+      "raw": "Covert Action; Reaction",
+      "count": 1,
+      "kind": "icon",
+      "icon": "covert-action",
+      "files": [
+        "cards/actions-diplomatic-rows01-02.md"
+      ]
+    },
+    {
+      "raw": "DIP",
+      "count": 1,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "Fortresses",
+      "count": 1,
+      "kind": "icon",
+      "icon": "fortress",
+      "files": [
+        "cards/dd-events-age-4-saxony-scotland-tunis.md"
+      ]
+    },
+    {
+      "raw": "gold-картуш",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "boards/e4-middle-east-africa-1444.md"
+      ]
+    },
+    {
+      "raw": "H",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "hazard",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "boards/e7f-1-minor-flags-closed.md"
+      ]
+    },
+    {
+      "raw": "icon-name",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "boards/e0-board-identification.md"
+      ]
+    },
+    {
+      "raw": "Imperial Favor tokens",
+      "count": 1,
+      "kind": "icon",
+      "icon": "imperial-favor",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "Imperial Favors",
+      "count": 1,
+      "kind": "icon",
+      "icon": "imperial-favor",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "Influence cube",
+      "count": 1,
+      "kind": "icon",
+      "icon": "influence",
+      "files": [
+        "boards/status-and-player-mats.md"
+      ]
+    },
+    {
+      "raw": "Merchants",
+      "count": 1,
+      "kind": "icon",
+      "icon": "merchant",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "MP",
+      "count": 1,
+      "kind": "abbrev",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "N Prestige",
+      "count": 1,
+      "kind": "value",
+      "icon": "prestige",
+      "files": [
+        "cards/power-struggles-fronts.md"
+      ]
+    },
+    {
+      "raw": "Native Uprising",
+      "count": 1,
+      "kind": "icon",
+      "icon": "native-uprising",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "Not HRE token",
+      "count": 1,
+      "kind": "icon",
+      "icon": "not-hre",
+      "files": [
+        "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md"
+      ]
+    },
+    {
+      "raw": "Not HRE tokens",
+      "count": 1,
+      "kind": "icon",
+      "icon": "not-hre",
+      "files": [
+        "cards/missions-generic.md"
+      ]
+    },
+    {
+      "raw": "orange circle",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "Power Struggle symbol",
+      "count": 1,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "Protestant/Counter-Reformed token",
+      "count": 1,
+      "kind": "icon",
+      "icon": "religion",
+      "files": [
+        "cards/dd-events-age-2-persia-savoy-saxony.md"
+      ]
+    },
+    {
+      "raw": "province",
+      "count": 1,
+      "kind": "icon",
+      "icon": "province",
+      "files": [
+        "README-computer-game.md"
+      ]
+    },
+    {
+      "raw": "Reaction",
+      "count": 1,
+      "kind": "icon",
+      "icon": "reaction",
+      "files": [
+        "cards/actions-military-rows01-02.md"
+      ]
+    },
+    {
+      "raw": "sic — пропущено «at»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-index.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «at least»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «circumstances»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «Commonwealth»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-03.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «display»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «enjoys a»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «the»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «unbreakable»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "sic; TXT-вариант: «with»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "sic; как напечатано",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "Trade Nodes",
+      "count": 1,
+      "kind": "icon",
+      "icon": "trade-node",
+      "files": [
+        "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "жёлтая точка-порт",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-06.md"
+      ]
+    },
+    {
+      "raw": "жёлтая точка-порт на карте",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "жетон Battleground Area + жёлтый круг",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "жетон+жёлтый круг",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "зачёркнуто в издании — см. примечание",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-07.md"
+      ]
+    },
+    {
+      "raw": "зелёный квадрат с цифрой «2»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "значок DNPR Expansion",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "как напечатано — без пробела",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "обозначение",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "PLAN-computer-game.md"
+      ]
+    },
+    {
+      "raw": "печатно",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    },
+    {
+      "raw": "пиктограмма «куб со звездой»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "cards/ideas-diplomatic-2023.md"
+      ]
+    },
+    {
+      "raw": "пиктограмма «скрещённые молотки/топоры»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "cards/ideas-diplomatic-2023.md"
+      ]
+    },
+    {
+      "raw": "пиктограмма «три короны»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "cards/ideas-diplomatic-2023.md"
+      ]
+    },
+    {
+      "raw": "Предложение есть в PDF; в TXT опущено.",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-07.md"
+      ]
+    },
+    {
+      "raw": "скобках",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-index.md"
+      ]
+    },
+    {
+      "raw": "товар-иконка",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "boards/e3-distant-continents.md"
+      ]
+    },
+    {
+      "raw": "щит-корона",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "BATCHES.md"
+      ]
+    }
+  ]
+}

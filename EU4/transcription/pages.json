@@ -1,0 +1,1046 @@
+{
+  "description": "Физические страницы PDF и пример автоматического извлечения; текст не транскрипция и может содержать сломанные символы или пропуски.",
+  "pdfs": [
+    {
+      "path": "EU4/4912D7434E45551C87026F1934A55A5FD33F23EA_EU_Realm_Player_Aid-2023-TTS.pdf",
+      "page_count": 3,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 8105,
+          "text_preview": "Realms with their Capital located on a diﬀ erent map have faded /f_l ags. Capital Areas located on other maps are listed in brackets. Vassal Realms have the /f_l ag of their Overlo"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 6219,
+          "text_preview": "Realms on the Eastern Europe Map Eastern Europe Middle East Realms with their Capital located on a diﬀ erent map have faded /f_l ags. Capital Areas located on other maps are listed"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 6660,
+          "text_preview": "Realms with their Capital located on a diﬀ erent map have faded /f_l ags. Capital Areas located on other maps are listed in brackets. Vassal Realms have the /f_l ag of their Overlo"
+        }
+      ]
+    },
+    {
+      "path": "EU4/5389EBB68D1FB5F9F5E5C9F0268764067BBC79E1_Europa_Universalis-Solo_and_Bot_Rules-2.0-single_pages.pdf",
+      "page_count": 16,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 5914,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 1 Solo & Bot rules Bot Setup Set the game up as described in the 'Game Setup' section on page 6 of the main rules. For each Bot, use the Setu"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 4345,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 2 Action charts The charts for all Bot Actions are found on pages 7–14. Listed at the top of each Action chart is each path that leads to tha"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 5359,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 3 t with u or R on them in the Area where their Army is located. If a Bot is Fully Annexed by a PR, see 'Replacing Bot Realms' on page 6. E. "
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 5683,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 4 Token Limitations Cubes If a Bot has no more z in its Supply when it should gain B or place I on the map, first retrieve z from Spent B. Th"
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 6600,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 5 Bots recruit as many Units as indicated by the Action they are executing, up to the limit of their m. If m is lower than the number of Unit"
+        },
+        {
+          "pdf_page": 6,
+          "extracted_characters": 6137,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 6 mally would for a Bot vs. Opponent Naval Battle, treating every second NPR Ship fighting on a Bot's side as if they rolled an extra i. If a"
+        },
+        {
+          "pdf_page": 7,
+          "extracted_characters": 1793,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 7 Main Turn Structure START B left = 0, or cannot take more Turns this Round? Is under attack by Enemies or Rebels?¹ Has picked Event? At War"
+        },
+        {
+          "pdf_page": 8,
+          "extracted_characters": 2543,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 8 Remove Army from map. Defend Action (from Main Turn Structure) Siege Action (from Main Turn Structure + from DEFEND and MILITARY Actions) A"
+        },
+        {
+          "pdf_page": 9,
+          "extracted_characters": 3188,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 9 Event Action (from Main Turn Structure + Bot Card: 01) EVENT Is this an Opponent's Event? END TURN Pick leftmost revealed Event Gain 1 B if"
+        },
+        {
+          "pdf_page": 10,
+          "extracted_characters": 2415,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 10 Military Action (from PAPAL and SPY Actions + Bot Cards: 02, 03, 04; Bot Cards, War Action: 05, 06, 12, 15) MILITARY END TURN Gain 1 B if "
+        },
+        {
+          "pdf_page": 11,
+          "extracted_characters": 2637,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 11 1 S ee DoW restrictions on page 22 of the main rules to determine target eligibility. 2 Strength: NPR, see main rules, page 36; PR = numbe"
+        },
+        {
+          "pdf_page": 12,
+          "extracted_characters": 2408,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 12 Papal Curia Action (Bot Card: 14; Bot Card, 2nd Action: 15) PAPAL CURIA Is un contested Papal Controller? Perform second Action on card in"
+        },
+        {
+          "pdf_page": 13,
+          "extracted_characters": 2357,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 13 Spy Action (from DEFEND Action + Bot Cards, 2nd Action: 13, 14; Bot Cards, War Action: 13, 14) Explore Action (from NAVAL and COLONIZE Act"
+        },
+        {
+          "pdf_page": 14,
+          "extracted_characters": 2008,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 14 Unrest Action (Bot Cards: 13, 20, 21, 22, 23) Convert Action (Bot Cards: 15, 16, 17, 18, 19) Focus Action (Bot Cards, 2nd Action: 16, 17, "
+        },
+        {
+          "pdf_page": 15,
+          "extracted_characters": 2876,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 15 Bot will not offer or enforce Peace. Return all Provinces to their Lawful Owners. Bot gains and Enemy loses 2, plus 2 per Tax Value return"
+        },
+        {
+          "pdf_page": 16,
+          "extracted_characters": 2461,
+          "text_preview": "Paradox Interactive, Europa Universalis: The Price of Power™ Copyright© 2022 Paradox Interactive AB (publ) All rights reserved. Second printing: 2023 Bot Land Battle Resolution Bot"
+        }
+      ]
+    },
+    {
+      "path": "EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf",
+      "page_count": 48,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 10805,
+          "text_preview": "Table of Contents Ta b l e of Contents ......................................... 1 1. Introduction.............................................. 1 2. Game Overview ................"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 4713,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 2 • Black Units in use as Allied Units • Deployed and Exhausted Military Units • \"Unlimited\" tokens Cubes (Monarch Power, Influence etc.) Eac"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 5987,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 3 Game Concepts Some of the game's core concepts are described here for quick reference. Prestige (0): Prestige is equivalent to victory poin"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 5054,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 4 The Map BoardImportant Terms Adjacency: A Province, Unit, or token is considered adjacent to the Area in which it is located and all Areas "
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 2485,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 5 The Map Board Coastal Provinces also have Ports on the Distant Continents but a number of these are grayed out and designated as Inactive P"
+        },
+        {
+          "pdf_page": 6,
+          "extracted_characters": 4380,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 6 Ruler slot State Religion slot Changed Nat. Focus slot Advisor slots Manpower (m) Reserve Ba/t_tle Dice Ideas Tr ea s u r y Stability (s) T"
+        },
+        {
+          "pdf_page": 7,
+          "extracted_characters": 1674,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 7 Ruler slot State Religion slot Changed Nat. Focus slot Advisor slots Manpower (m) Reserve Ba/t_tle Dice Ideas Tr ea s u r y Stability (s) T"
+        },
+        {
+          "pdf_page": 8,
+          "extracted_characters": 5219,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 8 4. Sequence of Play The game is divided into Ages, each of which consists of 4 Rounds. Each Round is broken down into 5 Phases: 1. Draw Car"
+        },
+        {
+          "pdf_page": 9,
+          "extracted_characters": 4990,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 9 4.3 Phase 3: Peace & Rebels Once all players have Passed, the Peace & Rebels Phase begins. Follow the steps below, in sequence: A. Remove C"
+        },
+        {
+          "pdf_page": 10,
+          "extracted_characters": 4976,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 10 4.4 Phase 4: Income & Upkeep In this phase, players pay Costs, collect Tax Income and d, and score 0. All players perform this Phase simul"
+        },
+        {
+          "pdf_page": 11,
+          "extracted_characters": 6016,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 11 4.7 Final Scoring Final Scoring is initiated at the end of the final Round. Unless other wise specified in the scenario's Victory Conditio"
+        },
+        {
+          "pdf_page": 12,
+          "extracted_characters": 5896,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 12 5. Basic Actions During the Action Phase you can take Basic Actions and play Action Cards by paying their costs, which are divided among t"
+        },
+        {
+          "pdf_page": 13,
+          "extracted_characters": 5730,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 13 Change National Focus When taking this Action you must perform one or both of the options below, in order. You may only take this Action o"
+        },
+        {
+          "pdf_page": 14,
+          "extracted_characters": 4054,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 14 Take/Repay Loan – £ You may take Loans, as long as you do not already have 5 or more Interest tokens in your Treasury. Taking a Loan may b"
+        },
+        {
+          "pdf_page": 15,
+          "extracted_characters": 5097,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 15 5.4 Diplomatic Actions Influence (1 b or 3 D per I) Pay 1 b for the first I you place, and then either 1 b or 3 D for each subsequent I. Y"
+        },
+        {
+          "pdf_page": 16,
+          "extracted_characters": 5570,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 16 5.5 Military Actions Declare War (1 c) You may Declare War on any number of Realms during this Action. By doing so, you enter into a War w"
+        },
+        {
+          "pdf_page": 17,
+          "extracted_characters": 4951,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 17 Recruit Units (1 c + X D) Pay 1 c and the requisite amount of D to Recruit as many Military Units from your Available m and build as many "
+        },
+        {
+          "pdf_page": 18,
+          "extracted_characters": 4717,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 18 6.2 Special Cards Display Cards (™) Display Cards are marked with a ™ icon in the top right corner. They act differently from other Action"
+        },
+        {
+          "pdf_page": 19,
+          "extracted_characters": 6397,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 19 In each Round of Battle, each side may only benefit from one use of any particular Battle Action. Battle Dice gained from Battle Actions r"
+        },
+        {
+          "pdf_page": 20,
+          "extracted_characters": 5311,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 20 The Deaths of Leaders and Advisors Every time a symbol (see p. 41) on an Event Card is resolved, each Character in play with a matching ic"
+        },
+        {
+          "pdf_page": 21,
+          "extracted_characters": 5761,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 21 Ships that have not been returned to Friendly Ports when you cannot cover the cost of keeping them at Sea are disbanded. If you cannot cov"
+        },
+        {
+          "pdf_page": 22,
+          "extracted_characters": 5766,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 22 -1 s penalty unless you use the Disputed Succession CB or Event CB (see infobox). DoW triggering Battles A DoW will trigger an immediate L"
+        },
+        {
+          "pdf_page": 23,
+          "extracted_characters": 6497,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 23 Equally important, MC is used to deter- mine how many Units an NPR will use to defend an Area when under attack. Blocking MC Occupied Prov"
+        },
+        {
+          "pdf_page": 24,
+          "extracted_characters": 5973,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 24 Military Units, Armies, and Fleets There are several different types of Military Units that can be Deployed. Each player has 20 Regular Un"
+        },
+        {
+          "pdf_page": 25,
+          "extracted_characters": 6188,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 25 Generals and Admirals in Battle Leaders add Battle Dice to any Battles in which they are involved (Leaders' Battle Dice are indicated on t"
+        },
+        {
+          "pdf_page": 26,
+          "extracted_characters": 5967,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 26 points of its Movement. Only Light Ships may be dropped off in a Sea Zone or Port. Naval Movement during other Actions During a Trade or E"
+        },
+        {
+          "pdf_page": 27,
+          "extracted_characters": 7143,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 27 9.7 Land Battles At any point during the Action Phase or Peace & Rebels Phase, a Land Battle will commence if any of these situations occu"
+        },
+        {
+          "pdf_page": 28,
+          "extracted_characters": 6525,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 28 9.8 Sieges & Occupation To initiate a Siege, a Land Activation must be taken for the Siege option. Sieging is required to Occupy and gain "
+        },
+        {
+          "pdf_page": 29,
+          "extracted_characters": 5590,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 29 10. Peace Resolution Peace Resolution is exclusively handled in Step D of the Peace & Rebels Phase. Players resolve Peace for one Enemy at"
+        },
+        {
+          "pdf_page": 30,
+          "extracted_characters": 6270,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 30 offer if their Enemy has captured (Occupies) Provinces of a greater Tax Value from the Bot, than the Bot has captured (Occupies) from thei"
+        },
+        {
+          "pdf_page": 31,
+          "extracted_characters": 4576,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 31 Peace Term Eligibility Victory/Peace Conditions ➔ Total Victory Partial Victory (or Enemy Surrenders) Inconclusive Result Automatic White "
+        },
+        {
+          "pdf_page": 32,
+          "extracted_characters": 6021,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 32 11. Diplomatic Relations 11.1 Influence (I) Influence signifies political power and good relations with NPRs in Areas that you do not dire"
+        },
+        {
+          "pdf_page": 33,
+          "extracted_characters": 6570,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 33 pre-War NPR Strength. Your Enemy must place a War token on your former Active Ally. This is now a separate War. 3. If this is a Defensive "
+        },
+        {
+          "pdf_page": 34,
+          "extracted_characters": 5329,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 34 12. Trade Apart from Tax Income, Trade is the most common source of D income in the game. The Trade Action is described on page 15. 12.1 T"
+        },
+        {
+          "pdf_page": 35,
+          "extracted_characters": 6162,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 35 Merchants, but each player may only have 1 Merchant in a given node. Importantly, only 3 players can collect Trade Income from the same Tr"
+        },
+        {
+          "pdf_page": 36,
+          "extracted_characters": 6695,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 36 13.4 Warfare vs. NPRs NPRs defending Areas Each time a PR moves any of their Military Units into an Area containing Provinces Owned by an "
+        },
+        {
+          "pdf_page": 37,
+          "extracted_characters": 5781,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 37 14. Rebels Realms in the era when the game takes place often had as much trouble facing domes- tic threats as they had with external ones."
+        },
+        {
+          "pdf_page": 38,
+          "extracted_characters": 5914,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 38 15. Religion & Faith All Areas and Realms on the Main Board must belong to one of the following faiths: • Catholic/Counter-Reformed Cathol"
+        },
+        {
+          "pdf_page": 39,
+          "extracted_characters": 4849,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 39 16. Events Event Cards give a sense of the flow of his- tory, and dictate events that are largely out- side players’ control. The cards in"
+        },
+        {
+          "pdf_page": 40,
+          "extracted_characters": 6549,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 40 16.3 Event Guidelines General Event guidelines • In comma-separated lists (e.g., of Areas), we use the word “or” in an inclusive sense; yo"
+        },
+        {
+          "pdf_page": 41,
+          "extracted_characters": 6560,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 41 16.5 Secondary Effects Some Events have symbols along the bot- tom edge that impact, among other things, Unrest/Rebels, NPR behavior, and "
+        },
+        {
+          "pdf_page": 42,
+          "extracted_characters": 4923,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 42 17. Victory & Prestige (0) The most common Victory Condition for the various scenarios in the game is to be the player with the most Prest"
+        },
+        {
+          "pdf_page": 43,
+          "extracted_characters": 5424,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 43 Milestones may also be replaced when- ever the Comet Sighted Event is played. In this case, draw new Milestones from those remaining for t"
+        },
+        {
+          "pdf_page": 44,
+          "extracted_characters": 5957,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 44 18.2 Imperial Influence There are 6 gray Imperial Influence cubes in the game. The Emperor has access to a num- ber of Imperial I equal to"
+        },
+        {
+          "pdf_page": 45,
+          "extracted_characters": 6105,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 45 If a War against an external Aggressor is lost by the Emperor, they lose 1 E. If whole Areas thus leave the HRE, they will lose E due to t"
+        },
+        {
+          "pdf_page": 46,
+          "extracted_characters": 5644,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 46 available slot when a new token is added, this C is returned to its owner. Controlling the Roma Cardinal To gain, and retain, control of t"
+        },
+        {
+          "pdf_page": 47,
+          "extracted_characters": 7321,
+          "text_preview": "THE PRICE OF POWER EUROPA UNIVERSALIS® 47 Index Accepting a CtA 32 Action Card 18 Action Phase 8 Activate Units 16, 25 Active Allies 30, 33 Active Power Struggle 43 Adjacency 4 Adm"
+        },
+        {
+          "pdf_page": 48,
+          "extracted_characters": 1867,
+          "text_preview": "Paradox Interactive, Europa Universalis: The Price of Power™ Copyright© 2022 Paradox Interactive AB (publ) All rights reserved. Second printing: 2023 Game Components (Standard Ed. "
+        }
+      ]
+    },
+    {
+      "path": "EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf",
+      "page_count": 13,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 4074,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 1 Introduction In this booklet you will find a range of sce­ narios that let you experience the game in various ways. They are designed for d"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 13392,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 32 scenario ­specific rules supersede the main rules. Solo play All scenarios can be played solo, but t"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 10970,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 54 S1-00: Introductory Scenario (3 players) Key Information Time Period: 1444 – 1489 (1st half of Age I"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 8555,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 76 S1-01: Discovery and Reformation (4 players) Key Information Time Period: 1444 – 1617 (Age I and II)"
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 8677,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 98 S1-02: Imperial Waltz (3 players + 1 Bot) Key Information Time Period: 1444 – 1712 (Age I, II and II"
+        },
+        {
+          "pdf_page": 6,
+          "extracted_characters": 8861,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1110 S1-03: Sea Route to India (4 players) Key Information Time Period: 1492 – 1720 (Age I, II and III)"
+        },
+        {
+          "pdf_page": 7,
+          "extracted_characters": 9058,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1312 S1-04: The Wars of Religion (3–4 Players/Bots) Key Information Time Period: 1511–1715 (Age II and "
+        },
+        {
+          "pdf_page": 8,
+          "extracted_characters": 8207,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1514 S1-05: The Bourbonic Plague (4 players) Key Information Time Period: 1618 – 1720 (Age III) Number "
+        },
+        {
+          "pdf_page": 9,
+          "extracted_characters": 9211,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1716 S1-06: The Ambitious Margrave (Solo) Key Information Time Period: 1444 – 1720 (Age I, II and III) "
+        },
+        {
+          "pdf_page": 10,
+          "extracted_characters": 3978,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1918 Realm in Brittany & Norm. Realm in Flanders & Wall. Realm in Sicily Realm in Corsica & Sardinia ›S"
+        },
+        {
+          "pdf_page": 11,
+          "extracted_characters": 4100,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 2120 ›Saxony›Switzerland ›Bohemia EnglandBot FranceBot Military Targeting Chart Diplomatic Targeting Ch"
+        },
+        {
+          "pdf_page": 12,
+          "extracted_characters": 6499,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 2322 PortugalBot NetherlandsBot Diplomatic Targeting Chart Diplomatic Targeting Chart Military Targetin"
+        },
+        {
+          "pdf_page": 13,
+          "extracted_characters": 4774,
+          "text_preview": "Paradox Interactive, Europa Universalis: The Price of Power™ Copyright© 2022 Paradox Interactive AB (publ) All rights reserved. Second printing: 2023 2-3 4-5-6 1-2-3-4 1-2-3 1 2 35"
+        }
+      ]
+    },
+    {
+      "path": "EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf",
+      "page_count": 13,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 5776,
+          "text_preview": "EUROPA UNIVERSALIS® THE PRICE OF POWER 1 Introduction This booklet contains scenarios recom- mended for use by experienced players. These scenarios use the Eastern Europe map board"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 8354,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 32 S2-01: The Grand Campaign (6 players) Key Information Time Period: 1444–1821 (Age I, II, III, and IV"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 8440,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 54 S2-02: The Enemy at the Gates (4 players) Key Information Time Period: 1444–1720 (Age I, II, and III"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 8855,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 76 S2-03: Mediterranean Dominance (5 players) Key Information Time Period: 1444–1720 (Age I, II, and II"
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 8734,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 98 S2-04: Napoleon Rising (6 players) Key Information Time Period: 1783–1821 (Age IV) Number of Players"
+        },
+        {
+          "pdf_page": 6,
+          "extracted_characters": 8733,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1110 S2-05: Here I Stand Once More (6 Players) Key Information Time Period: 1515–1715 (Age II and III) "
+        },
+        {
+          "pdf_page": 7,
+          "extracted_characters": 8897,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1312 S2-06: The Rise of the Purple Phoenix (solo) Key Information Time Period: 1444–1821 (Age I, II, II"
+        },
+        {
+          "pdf_page": 8,
+          "extracted_characters": 8389,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1514 S2-07: Glory for Ulm (solo) Key Information Time Period: 1444–1821 Number of Players: 1 (+2 Bots) "
+        },
+        {
+          "pdf_page": 9,
+          "extracted_characters": 3835,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1716 Owner of Constantinople OttomanBot Military Targeting Chart Diplomatic Targeting Chart 1-2-3 4 5 6"
+        },
+        {
+          "pdf_page": 10,
+          "extracted_characters": 4043,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 1918 PolandBot KalmarBot Military Targeting Chart Diplomatic Targeting Chart Military Targeting Chart D"
+        },
+        {
+          "pdf_page": 11,
+          "extracted_characters": 5980,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 2120 VeniceBot Diplomatic Targeting ChartMilitary Targeting Chart 1-2 1-2 3-4 5-6 3 4-5-6 1-2 3 4 5-6 ›"
+        },
+        {
+          "pdf_page": 12,
+          "extracted_characters": 5609,
+          "text_preview": "EUROPA UNIVERSALIS® EUROPA UNIVERSALIS® THE PRICE OF POWERTHE PRICE OF POWER 2322 LithuaniaBot NovgorodBot BohemiaBot Diplomatic Targeting Chart Diplomatic Targeting Chart Diplomat"
+        },
+        {
+          "pdf_page": 13,
+          "extracted_characters": 4471,
+          "text_preview": "Realms on the Eastern Europe Map Eastern Europe Middle East Realms with their Capital located on a different map have faded flags. Capital Areas located on other maps are listed in"
+        }
+      ]
+    },
+    {
+      "path": "EU4/Scenarios book 3.pdf",
+      "page_count": 18,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 0,
+          "text_preview": ""
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 6259,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 1 New Optional Rules Optional Rule 8: Activating a New Bot In a solo game, at the end of a Round, if you have a higher Base Tax Income than th"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 5465,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 2 S3-01: Old and New Pretenders (4 players) Key Information Time Period: 1444–1720 (Age I, II, III, and IV) Number of Players: 4 Player Realms"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 4134,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 3 a Realm with an Interregnum (see main rules p. 20), cannot enter into Royal Marriages with or Declare War on any other Realms (but they may "
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 4061,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 4 S3-02: The Italian Job (2 players + 2 Bots) Key Information Time Period: 1494-1559 (Age I and II) Number of Players: 2 human players + 2 Bot"
+        },
+        {
+          "pdf_page": 6,
+          "extracted_characters": 3808,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 5 no effect on the game state, the Bot will simply pay the B cost of the Bot Card and end its Turn. • Invalid Bot Targets: Realms outside the "
+        },
+        {
+          "pdf_page": 7,
+          "extracted_characters": 4691,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 6 S3-03: Same Sejm, But Different (3 players + 1 Bot) Key Information Time Period: 1618–1821 (Age III and IV) Number of Players: 3 human playe"
+        },
+        {
+          "pdf_page": 8,
+          "extracted_characters": 4053,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 7 These variants are played without the \"+1 Event\", meaning that the number of Events put on display during Phase 1 each Round is equal to the"
+        },
+        {
+          "pdf_page": 9,
+          "extracted_characters": 5226,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 8 S3-04: Turning the Table (6 players) Key Information Time Period: 1490-1720 (Age I, II, and III) Number of Players: 6 Player Realms: (in clo"
+        },
+        {
+          "pdf_page": 10,
+          "extracted_characters": 4073,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 9 Player Realm Setups Realm Provinces (t/v) Influence (I) Z/A/M/G Merchants Military ›England (Edward IV, Wars of the Roses, 103-1) t: London "
+        },
+        {
+          "pdf_page": 11,
+          "extracted_characters": 5447,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 10 S3-05: The Sun God Awakens (4 players / Solo) Key Information Time Period: 1444–1715 (Age I, II and III) Number of Players: 4 Player Realms"
+        },
+        {
+          "pdf_page": 12,
+          "extracted_characters": 3968,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 11 Cusco/Inca Missions ›Cusco/Inca may at any time complete any of the Missions from the list below, as long as they satisfy the stated requir"
+        },
+        {
+          "pdf_page": 13,
+          "extracted_characters": 4321,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 12 S3-06: Baltic Hegemony (3 players / Solo) Key Information Time Period: 1444‒1718 (Age I, II, and III) Number of Players: 3 Player Realms: ("
+        },
+        {
+          "pdf_page": 14,
+          "extracted_characters": 4128,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 13 Replace Events as follows if AustriaBot replaces MuscovyBot: Age I: 105-1 → 101-1 / 105-2 → 101-2 Age II: 205-1 → 201-1 / 205-2 → 201-2 Age"
+        },
+        {
+          "pdf_page": 15,
+          "extracted_characters": 5344,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 14 S3-07: Turmoil in Western Europe Key Information Time Period: 1444–1618 (Age I and II) Number of Players: 6 Player Realms: (in clockwise or"
+        },
+        {
+          "pdf_page": 16,
+          "extracted_characters": 4346,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 15 Iberian Wedding and Portuguese Crown Events For Iberian Wedding (102-1) and The Portuguese Crown (202-2), option A, ›Aragon and ›Portugal r"
+        },
+        {
+          "pdf_page": 17,
+          "extracted_characters": 4260,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 16 S3-08: The 30 Years' War (6 players) Key Information Time Period: 1618–1721 (Age III) Number of Players: 6 Player Realms: (in clockwise ord"
+        },
+        {
+          "pdf_page": 18,
+          "extracted_characters": 3948,
+          "text_preview": "EUROPA UNIVERSALIS THE PRICE OF POWER 17 Scenario Specific Rules ­Optional Rule 13, 'Join us or die' (p. 12) suits this scenario well. Also, see 'Power Struggles' above, and the fo"
+        }
+      ]
+    },
+    {
+      "path": "EU4/Допчик/Action+Trade Cards Overview DD (1).pdf",
+      "page_count": 1,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 81,
+          "text_preview": "Administrative MilitaryDiplomatic Trade Action + Trade Cards for Defying Destiny"
+        }
+      ]
+    },
+    {
+      "path": "EU4/Допчик/Event Cards Overview DD 1.2.pdf",
+      "page_count": 5,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 575,
+          "text_preview": "1st half 1st half 1st half 2nd half 2nd half 2nd half A-Events Realm Specific EventsB-Events Aragon Lithuania Saxony Bavaria Milan Scotland Bohemia Morocco Teutonic Order Tunis Bur"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 588,
+          "text_preview": "1st half 1st half 1st half 2nd half 2nd half 2nd half A-Events Realm Specific EventsB-Events Aragon Lithuania Saxony Bavaria Milan Scotland Bohemia Morocco Teutonic Order Tunis Bur"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 554,
+          "text_preview": "1st half 1st half 1st half 2nd half 2nd half 2nd half A-Events Realm Specific EventsB-Events Aragon Lithuania Saxony Bavaria Milan Scotland Bohemia Morocco Teutonic Order Tunis Bur"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 541,
+          "text_preview": "1st half 1st half 1st half 2nd half 2nd half 2nd half A-Events Realm Specific EventsB-Events Aragon Lithuania Saxony Bavaria Milan Scotland Bohemia Morocco Teutonic Order Tunis Bur"
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 175,
+          "text_preview": "018-1 034-1 027-1026-1 027-2029-2 019-1 022-1 019-2 022-2 020-1 023-1 020-2 028-1 021-1 024-1 025-1 024-2 031-1 032-1 033-1 035-1030-1 031-2 032-2 033-2 035-2030-2 Setup Cards"
+        }
+      ]
+    },
+    {
+      "path": "EU4/Допчик/Mini-card Overview DD 1.1.pdf",
+      "page_count": 5,
+      "pages": [
+        {
+          "pdf_page": 1,
+          "extracted_characters": 45,
+          "text_preview": "Ideas & Government Forms for Defying Destiny"
+        },
+        {
+          "pdf_page": 2,
+          "extracted_characters": 30,
+          "text_preview": "Milestones for Defying Destiny"
+        },
+        {
+          "pdf_page": 3,
+          "extracted_characters": 42,
+          "text_preview": "Realm-specfic Missions for Defying Destiny"
+        },
+        {
+          "pdf_page": 4,
+          "extracted_characters": 60,
+          "text_preview": "Realm-specfic Missions & Power Struggles for Defying Destiny"
+        },
+        {
+          "pdf_page": 5,
+          "extracted_characters": 37,
+          "text_preview": "Generic Missions for Defying Destiny"
+        }
+      ]
+    }
+  ],
+  "texts": [
+    {
+      "path": "EU4/Допчик/Книга сценариев 4.txt",
+      "line_count": 1131,
+      "candidate_headings": [],
+      "note": "Заголовки найдены по шаблону, список неполный и не верифицирован."
+    },
+    {
+      "path": "EU4/Книга правил.txt",
+      "line_count": 2930,
+      "candidate_headings": [
+        {
+          "line": 1,
+          "heading": "1. Introduction"
+        },
+        {
+          "line": 18,
+          "heading": "2. Game Overview"
+        },
+        {
+          "line": 29,
+          "heading": "2.1 Winning the Game"
+        },
+        {
+          "line": 38,
+          "heading": "2.2 General Notes"
+        },
+        {
+          "line": 273,
+          "heading": "3. Game Setup"
+        },
+        {
+          "line": 320,
+          "heading": "4. Sequence of Play"
+        },
+        {
+          "line": 557,
+          "heading": "4.6 End of Age Routine"
+        },
+        {
+          "line": 588,
+          "heading": "4.7 Final Scoring"
+        },
+        {
+          "line": 598,
+          "heading": "1 Prestige per Core token in play"
+        },
+        {
+          "line": 599,
+          "heading": "1 Prestige per Royal Marriage in play"
+        },
+        {
+          "line": 600,
+          "heading": "2 Prestige per Alliance in play"
+        },
+        {
+          "line": 608,
+          "heading": "5. Basic Actions"
+        },
+        {
+          "line": 613,
+          "heading": "5.1 Generic Actions"
+        },
+        {
+          "line": 702,
+          "heading": "5.2 Minor Actions"
+        },
+        {
+          "line": 746,
+          "heading": "5.3 Administrative Actions"
+        },
+        {
+          "line": 763,
+          "heading": "5.4 Diplomatic Actions"
+        },
+        {
+          "line": 815,
+          "heading": "5.5 Military Actions"
+        },
+        {
+          "line": 920,
+          "heading": "6. Action Cards"
+        },
+        {
+          "line": 948,
+          "heading": "6.1 The Three Decks"
+        },
+        {
+          "line": 955,
+          "heading": "6.2 Special Cards"
+        },
+        {
+          "line": 988,
+          "heading": "7. Governing a PR"
+        },
+        {
+          "line": 991,
+          "heading": "7.1 Monarch Power"
+        },
+        {
+          "line": 1047,
+          "heading": "7.3 Stability"
+        },
+        {
+          "line": 1073,
+          "heading": "7.4 Economy"
+        },
+        {
+          "line": 1105,
+          "heading": "7.5 Towns"
+        },
+        {
+          "line": 1114,
+          "heading": "7.6 Core Provinces"
+        },
+        {
+          "line": 1125,
+          "heading": "8. Ideas"
+        },
+        {
+          "line": 1141,
+          "heading": "9. Warfare"
+        },
+        {
+          "line": 1216,
+          "heading": "9.2 War Capacities"
+        },
+        {
+          "line": 1251,
+          "heading": "9.3 Manpower"
+        },
+        {
+          "line": 1274,
+          "heading": "9.4 Military Leaders"
+        },
+        {
+          "line": 1378,
+          "heading": "9.5 Movement"
+        },
+        {
+          "line": 1461,
+          "heading": "9.6 Battle Sequence"
+        },
+        {
+          "line": 1481,
+          "heading": "9.7 Land Battles"
+        },
+        {
+          "line": 1551,
+          "heading": "9.8 Sieges & Occupation"
+        },
+        {
+          "line": 1581,
+          "heading": "9.9 Naval Battles"
+        },
+        {
+          "line": 1628,
+          "heading": "10. Peace Resolution"
+        },
+        {
+          "line": 1635,
+          "heading": "10.1 Peace Resolution Sequence"
+        },
+        {
+          "line": 1673,
+          "heading": "10.2 Victory or Defeat"
+        },
+        {
+          "line": 1694,
+          "heading": "10.3 Peace and Allies"
+        },
+        {
+          "line": 1719,
+          "heading": "10.4 Truces"
+        },
+        {
+          "line": 1835,
+          "heading": "11. Diplomatic Relations"
+        },
+        {
+          "line": 1836,
+          "heading": "11.1 Influence"
+        },
+        {
+          "line": 1853,
+          "heading": "11.2 Marriages"
+        },
+        {
+          "line": 1880,
+          "heading": "11.3 Alliances"
+        },
+        {
+          "line": 1959,
+          "heading": "11.4 Vassals"
+        },
+        {
+          "line": 1992,
+          "heading": "12. Trade"
+        },
+        {
+          "line": 1995,
+          "heading": "12.1 Trade Cards"
+        },
+        {
+          "line": 2019,
+          "heading": "12.2 Trade Nodes"
+        },
+        {
+          "line": 2026,
+          "heading": "12.3 Protecting Trade"
+        },
+        {
+          "line": 2033,
+          "heading": "12.4 Merchants"
+        },
+        {
+          "line": 2042,
+          "heading": "12.5 Trade Power & Trade Income"
+        },
+        {
+          "line": 2047,
+          "heading": "1 Trade Power for your Merchant"
+        },
+        {
+          "line": 2072,
+          "heading": "12.6 Distant Trade"
+        },
+        {
+          "line": 2090,
+          "heading": "13.1 NPR Relations"
+        },
+        {
+          "line": 2093,
+          "heading": "13.2 NPRs with Vassals"
+        },
+        {
+          "line": 2100,
+          "heading": "13.3 DNPRs"
+        },
+        {
+          "line": 2184,
+          "heading": "14. Rebels"
+        },
+        {
+          "line": 2189,
+          "heading": "14.1 Unrest"
+        },
+        {
+          "line": 2198,
+          "heading": "14.2 Rebel Dice"
+        },
+        {
+          "line": 2228,
+          "heading": "14.3 Rebel Units"
+        },
+        {
+          "line": 2253,
+          "heading": "14.4 Sieging Rebel Towns"
+        },
+        {
+          "line": 2262,
+          "heading": "15. Religion & Faith"
+        },
+        {
+          "line": 2307,
+          "heading": "15.1 Infectious Faiths"
+        },
+        {
+          "line": 2312,
+          "heading": "15.2 State Religion"
+        },
+        {
+          "line": 2323,
+          "heading": "15.3 Religion of Areas"
+        },
+        {
+          "line": 2340,
+          "heading": "16. Events"
+        },
+        {
+          "line": 2360,
+          "heading": "16.1 Event Types and ID Numbers"
+        },
+        {
+          "line": 2373,
+          "heading": "16.2 The Event Display"
+        },
+        {
+          "line": 2378,
+          "heading": "16.3 Event Guidelines"
+        },
+        {
+          "line": 2440,
+          "heading": "16.4 Unpicked Events"
+        },
+        {
+          "line": 2447,
+          "heading": "16.5 Secondary Effects"
+        },
+        {
+          "line": 2530,
+          "heading": "17. Victory & Prestige"
+        },
+        {
+          "line": 2539,
+          "heading": "17.1 The Prestige Track"
+        },
+        {
+          "line": 2548,
+          "heading": "17.2 Missions"
+        },
+        {
+          "line": 2574,
+          "heading": "17.3 Milestones"
+        },
+        {
+          "line": 2618,
+          "heading": "18.1 Imperial Authority"
+        },
+        {
+          "line": 2649,
+          "heading": "18.2 Imperial Influence"
+        },
+        {
+          "line": 2658,
+          "heading": "18.3 HRE Lands"
+        },
+        {
+          "line": 2685,
+          "heading": "18.4 Defending the HRE"
+        },
+        {
+          "line": 2712,
+          "heading": "18.5 Internal Wars"
+        },
+        {
+          "line": 2719,
+          "heading": "18.6 Leaving & Rejoining the HRE"
+        },
+        {
+          "line": 2740,
+          "heading": "18.8 NPR Emperor"
+        },
+        {
+          "line": 2774,
+          "heading": "19. The Papal Curia"
+        },
+        {
+          "line": 2779,
+          "heading": "19.1 Cardinals"
+        },
+        {
+          "line": 2802,
+          "heading": "19.2 Papal Controller"
+        },
+        {
+          "line": 2811,
+          "heading": "19.3 Papal Actions"
+        },
+        {
+          "line": 2838,
+          "heading": "20.2 No Bots Variant"
+        },
+        {
+          "line": 2847,
+          "heading": "21. PR Elimination"
+        }
+      ],
+      "note": "Заголовки найдены по шаблону, список неполный и не верифицирован."
+    },
+    {
+      "path": "EU4/Книга сценариев 3.txt",
+      "line_count": 816,
+      "candidate_headings": [],
+      "note": "Заголовки найдены по шаблону, список неполный и не верифицирован."
+    }
+  ]
+}

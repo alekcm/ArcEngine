@@ -23,6 +23,9 @@ export const EXTRA_REFS = [];
 export const CODE_FILES = [
   'index.html',
   'js/Constants.js', 'js/Objects.js', 'js/UILayout.js', 'js/Sound3D.js', 'js/World3D.js', 'js/Terrain3D.js', 'js/CameraControl.js', 'js/Model3D.js', 'js/Gltf3D.js', 'js/Instances3D.js', 'js/Location3D.js', 'js/Debug3D.js', 'js/UI.js', 'js/Game.js', 'js/main.js',
+  'js/eu/EUData.js', 'js/eu/EUIcons.js',
+  'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
+  'js/eu/EUState.js', 'js/eu/EURules.js', 'js/eu/EUView.js', 'js/eu/EUNet.js', 'js/eu/EUApp.js',
   'libs/simplex-noise.js', 'libs/babylon.js', 'libs/babylonjs.loaders.min.js',
 ];
 

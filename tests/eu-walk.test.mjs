@@ -1,0 +1,721 @@
+// eu-walk: four Rounds played with every command, and the panel drawn after each.
+//
+// This is the cheap check of PLAN §12.4 that was missing. It does not check the
+// rules — they have their own tests — it checks that no command leaves the view
+// or the panels broken, and that every command really is reachable at a table.
+// Steps follow the printed order (Events, Passes, Income, Cleanup, cards in
+// their phases), not the order the commands were declared in.
+//
+// It also catches the other half: `EUView.ACTIONS` (the menu the client shows)
+// and `EURules.INTENTS` (what the engine accepts) drifting apart. The walk
+// compares the two lists before it plays, so a command forgotten in the menu, or
+// a menu line with no command behind it, fails here.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { test } from 'node:test';
+import { page } from './eu-page.mjs';
+import { ROOT } from './browser-scripts.mjs';
+
+const ROUNDS = 4;
+
+/**
+ * The Event Action as a player really sends it: the leftmost open card of the
+ * display, with option A when the card offers a choice (§05 step 1, §16.2).
+ */
+const takeEventCommand = (state, P) => {
+    const slot = (state.eventDisplay || []).find(x => x.faceUp);
+    if (!slot) return { t: 'takeEvent' };
+    const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
+    return { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined };
+};
+
+/**
+ * The Area graph a served game gets: the server puts `data/adjacency.json` into
+ * the state of every room. Read from the same file, so a walk without neighbours
+ * (and therefore without Move, Fight or Retreat) cannot happen unnoticed.
+ */
+const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json'), 'utf8'));
+
+/**
+ * What a Realm wants to try in the first Round, in an order that works: the
+ * commands that take a Turn come one per Turn, the rest between them. A wish
+ * that cannot be expressed right now (no Army, no neighbour, no face of this
+ * Age) is dropped rather than waited on.
+ */
+const FIRST_ROUND = ['recruit', 'refreshManpower', 'disband', 'appoint', 'fireCharacter',
+    'royalMarriage', 'influence', 'explore', 'colonize', 'alliance', 'research', 'scoreMission', 'scoreMilestone',
+    'playCard', 'trade', 'tradePay',
+    // V22 (§15): the Convert Area Action comes last, because it moves the Unrest
+    // of the walk's Towns and is refused where the boards printed no faith.
+    'convertArea'];
+
+test('обход: меню команд и движок согласны друг с другом', () => {
+    const P = page();
+    const rules = P.env.get('EURules');
+    const menu = new Set(P.View.ACTIONS.host.concat(P.View.ACTIONS.player));
+    const hostOnly = new Set(['undo']);            // the one command a guest never gets
+    for (const name of Object.keys(rules.INTENTS)) {
+        if (hostOnly.has(name)) {
+            assert.ok(P.View.ACTIONS.host.includes(name), `команда ${name} пропала из меню хозяина`);
+            assert.ok(!P.View.ACTIONS.player.includes(name), `команда ${name} не должна быть у игрока`);
+            continue;
+        }
+        assert.ok(menu.has(name), `команда ${name} не показана никому`);
+    }
+    for (const name of menu) assert.ok(rules.has(name), `в меню есть ${name}, а движок её не знает`);
+    assert.equal(P.View.ACTIONS.spectator.length, 0, 'наблюдателю не предлагают команд');
+});
+
+test('обход: четыре раунда всеми командами, каждый шаг — с панелью', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const Data = P.env.get('EURulesData');
+    const state = P.State.create({ seed: 2024 });
+    state.adjacency = JSON.parse(JSON.stringify(MAP));
+    const used = new Set();
+    const refused = [];
+
+    /**
+     * Draw every tab every seat sees: none may throw, none may come up empty. An
+     * empty screen is a screen that lost its data — that is what a walk is for.
+     */
+    const panels = (after) => {
+        for (const seat of [0, 1, 2]) {
+            P.App.view = P.View.build(state, seat);
+            P.App.init();
+            for (const [tab] of P.App.TABS) {
+                if (tab === 'icons') continue;         // the legend has its own test
+                P.made.length = 0;
+                P.App.show(tab);
+                const drawn = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+                assert.ok(drawn.trim().length > 0, `вкладка «${tab}» пуста (место ${seat}, ${after})`);
+                used.add(tab);
+            }
+        }
+    };
+
+    /** Send one command and draw the panel after it; a refusal is not fatal. */
+    const act = (seat, cmd, { must = true, reached = false } = {}) => {
+        // The payload is checked by the engine's own schema before it is sent: a
+        // walk that hands a command a field it does not take is a bug in the walk.
+        const bad = R.validate(cmd.t, cmd);
+        assert.equal(bad, null, `payload of ${cmd.t}: ${bad}`);
+        const r = R.apply(state, cmd, { seat });
+        if (!r.ok) {
+            refused.push(`${cmd.t} (место ${seat}): ${r.reason}`);
+            // `reached` is for a command whose printed answer IS a refusal — a Bot
+            // Action this build has no pieces for. The walk reached it; the reason
+            // it gave is the point of the step.
+            if (reached) used.add(cmd.t);
+            assert.equal(must, false, `${cmd.t} места ${seat}: ${r.reason}`);
+            return null;
+        }
+        used.add(cmd.t);
+        panels(cmd.t);
+        return r;
+    };
+
+    // --- the lobby, through the same door as everything else ----------------
+    for (let i = 0; i < 3; i++) {
+        state.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    }
+    act(0, { t: 'setName', name: 'Хозяин' });
+    act(1, { t: 'setName', name: 'Первый сосед' });
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+        act(seat, { t: 'pickRealm', realm });
+        act(seat, { t: 'setReady', ready: true });
+    }
+    // An unnamed table prints no starting Missions to pick: the refusal is the
+    // answer, and the walk reaches the command that way.
+    act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
+    act(0, { t: 'start' });
+    const seats = [0, 1, 2];
+
+    /** The command a Realm wants to try next, with the payload it needs right now. */
+    const want = (seat, what) => {
+        const mat = state.mats[seat];
+        const army = (mat.armies || [])[0] || null;
+        const others = seats.filter(s => s !== seat);
+        switch (what) {
+            case 'recruit': {
+                if (!army) return null;
+                const line = army.units[0];
+                return { t: 'recruit', lines: [{ where: army.where, type: line.type, count: 1 }] };
+            }
+            case 'refreshManpower': return { t: 'refreshManpower', count: 1 };
+            case 'disband': {
+                if (!army) return null;
+                const line = army.units[0];
+                return { t: 'disband', where: army.where, type: line.type, count: 1, mercenary: !!line.mercenary };
+            }
+            case 'royalMarriage': return { t: 'royalMarriage', realm: state.mats[others[0]].id };
+            // Explore (rules/05): a Territory of the number the die may show; the walk
+            // reaches the command, and the die decides whether the Claim lands.
+            case 'explore': return { t: 'explore', area: 'VIRGINIA', rerolls: 0 };
+            // Colonize (rules/05): the Colonial Claim the walk holds, if any.
+            case 'colonize': {
+                // The walk asks the colony rules for its own Colonial Claim, if it holds one.
+                const claim = P.env.get('EUColonies').colonialClaims(state, mat)[0];
+                return { t: 'colonize', area: claim || 'VIRGINIA' };
+            }
+            case 'influence': {
+                const area = (mat.influence[0] || {}).area || (mat.towns[0] || {}).name;
+                return area ? { t: 'influence', area } : null;
+            }
+            // The two seats of the war are 0 and 1; seat 2 keeps the peace and is
+            // the third party an Alliance is forged with (a war forbids it).
+            case 'alliance': {
+                if (seat !== 2) return null;
+                const partner = Object.values(state.mats).find(m => m && m.id !== mat.id);
+                return partner ? { t: 'alliance', realm: partner.id } : null;
+            }
+            case 'declareWar': return seat === 0 ? { t: 'declareWar', realm: state.mats[1].id } : null;
+            case 'surrender': return seat === 1 ? { t: 'surrender', realm: state.mats[0].id } : null;
+            case 'peace': return seat === 0 ? { t: 'peace', realm: state.mats[1].id, white: true } : null;
+            case 'fight': {
+                const battle = (state.battles || []).find(b => b.open);
+                return battle ? { t: 'fight', where: battle.where } : null;
+            }
+            case 'retreat': {
+                const battle = (state.battles || []).find(b => b.open);
+                return battle ? { t: 'retreat', where: battle.where } : null;
+            }
+            case 'move': {
+                if (!army) return null;
+                const to = (state.adjacency[army.where] || [])[0];
+                return to ? { t: 'move', from: army.where, to } : null;
+            }
+            case 'research': {
+                // A face of the current Age, on the display, not yet mine, payable.
+                const book = R.displayOf(state);
+                for (const deck of ['adm', 'dip', 'mil']) {
+                    for (const id of book.display[deck] || []) {
+                        const face = (P.env.get('EU_DATA').ideas.ideas || []).find(i => i.id === id);
+                        if (!face || (face.age && face.age > state.turn.age)) continue;
+                        if ((book.researched[id] || []).includes(seat)) continue;
+                        if (mat.monarch[deck] < face.cost) continue;
+                        return { t: 'research', idea: id };
+                    }
+                }
+                return null;
+            }
+            case 'scoreMission': {
+                const mission = (mat.missions || [])[0];
+                return mission ? { t: 'scoreMission', id: mission.id } : null;
+            }
+            case 'scoreMilestone': {
+                const mark = (state.milestones || []).find(m => !m.scored.includes(seat));
+                return mark ? { t: 'scoreMilestone', id: mark.id } : null;
+            }
+            case 'playCard': {
+                const card = (state.hands[seat] || []).find(c => c.paid);
+                return card ? { t: 'playCard', instance: card.instance } : null;
+            }
+            // Trade (§12): reveal, then settle on the first revealed card whose
+            // first node this Realm can read — or decline when nothing fits.
+            case 'trade': {
+                if (state.trade && state.trade.seat === seat) return null;
+                if (!mat.monarch.dip) return null;
+                const free = (R.merchantTable(state)[seat] || []).filter(m => !m.usedRound);
+                return free.length ? { t: 'trade' } : null;
+            }
+            case 'tradePay': {
+                const pending = state.trade && state.trade.seat === seat ? state.trade : null;
+                if (!pending) return null;
+                for (const id of pending.cards || []) {
+                    const card = (P.env.get('EU_DATA').trade.cards || []).find(c => c.id === id);
+                    if (!card) continue;
+                    for (const node of card.nodes) {
+                        const sheet = R.tradeSheet(state, card, node.id, { seats, active: seat });
+                        if (!sheet.refused && sheet.paid.some(e => e.seat === seat)) {
+                            return { t: 'tradePay', card: id, node: node.id };
+                        }
+                    }
+                }
+                return { t: 'tradePay' };
+            }
+            // Characters (§7.2, §5.2): appoint a face from the hand, then relieve
+            // it in the same Round — the walk has to reach both halves of the
+            // Minor Action. The general is taken before the advisors, because a
+            // General needs its printed price and the advisors do not.
+            case 'appoint': {
+                const faces = (state.hands[seat] || []).map(c => {
+                    const card = (P.env.get('EU_DATA').cards.cards || []).find(x => x.id === c.id);
+                    return card && card.character ? { instance: c.instance, ch: card.character } : null;
+                }).filter(Boolean);
+                if (seat !== 0) return null;
+                const general = faces.find(f => f.ch.kind === 'leader' && f.ch.appoint
+                    && /cavalry|infantry|artillery/.test(f.ch.dice || ''));
+                if (general) return { t: 'appoint', instance: general.instance, where: army ? army.where : null };
+                const advisor = faces.find(f => f.ch.kind === 'advisor');
+                return advisor ? { t: 'appoint', instance: advisor.instance } : null;
+            }
+            // §15.3 «Convert Area»: an Area the boards gave a faith, held whole by
+            // this Realm or by Realms of the same faith. Andalucia is Diverse
+            // Faiths and never converts; the first Catholic Area of the mat is the
+            // one to try, and the rule says no when the land is not all ours.
+            case 'convertArea': {
+                const faiths = R.faiths();
+                const areas = [...new Set((mat.towns || []).map(t => t.area).filter(Boolean))]
+                    .filter(a => faiths[a] && faiths[a] !== 'diverse');
+                if (!areas.length) return null;
+                // Every Area of this mat is already of its faith, and the Action
+                // needs a differing one: the walk gives the Realm another State
+                // Religion to reach the command, as it gives it money elsewhere.
+                if (!areas.some(a => faiths[a] !== mat.religion)) mat.religion = 'orthodox';
+                return { t: 'convertArea', area: areas[0] };
+            }
+            case 'fireCharacter': {
+                if (seat !== 0) return null;
+                if (mat.general) return { t: 'fireCharacter', who: 'general' };
+                const advisor = (mat.advisors || [])[0];
+                return advisor ? { t: 'fireCharacter', who: 'advisor', type: advisor.type } : null;
+            }
+            default: return null;
+        }
+    };
+
+    for (let round = 1; round <= ROUNDS; round++) {
+        // Phase 1 (cards): draw, then decide each card. Round 1 keeps two of the
+        // three, so the hand really does grow past its limit and Phase 5 has
+        // something to cut.
+        for (const seat of seats) {
+            state.mats[seat].ducats = Math.max(state.mats[seat].ducats, 20);
+            act(seat, { t: 'drawCards' });
+            const fresh = (state.hands[seat] || []).filter(c => !c.paid);
+            fresh.forEach((card, i) => act(seat, { t: 'keepCard', instance: card.instance, keep: i < 2 }));
+        }
+        // Phase 1 -> Phase 2.
+        act(0, { t: 'nextPhase' });
+        assert.equal(state.turn.phase, 'action', 'раунд открылся фазой действий');
+
+        // --- Round 1 is scripted: a War, a Battle, a Surrender, a Peace ------
+        // A walk needs a Battle to exist, and a Battle needs two Armies in one
+        // Area, which needs a War first. So Round 1 follows an order that really
+        // produces one; every other wish of the seats fills the turns between.
+        const objectives = round === 1 ? [
+            // A War needs no Battle, but a Battle needs two Armies in one Area
+            // and enough Units on both sides to survive the first roll: the walk
+            // recruits into its staging Areas before it marches.
+            { forSeat: () => 0, done: () => state.wars.length > 0,
+                cmd: () => ({ t: 'declareWar', realm: state.mats[1].id }) },
+            { forSeat: () => 0, done: () => unitsAt(0, 'CASTILE') >= 4,
+                cmd: () => ({ t: 'recruit', lines: [{ where: 'CASTILE', type: 'infantry', count: 2 }] }),
+                // The Reserve may refuse the second batch: the march goes anyway.
+                possible: () => unitsAt(0, 'CASTILE') >= 2 },
+            // CASTILE and AQUITAINE are not themselves adjacent — Navarra's own
+            // Area sits between them (DEBT-MAP-1's board crop: they touch at a
+            // single coastal point, not along a line) — so the March is two
+            // Moves, one Area at a time, the way the printed board requires.
+            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'NAVARRA'),
+                cmd: () => march(0, 'CASTILE', 'NAVARRA') },
+            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'AQUITAINE'),
+                cmd: () => march(0, 'NAVARRA', 'AQUITAINE') },
+            // France already stands in AQUITAINE from setup: reinforce that Area
+            // (not the staging one) so the first roll cannot wipe the defender out
+            // and Retreat has a Battle to be taken from.
+            // France needs more than three Units in the Area: one roll of three
+            // Battle Dice can take three of them, and a Battle wiped out in one
+            // roll gives Retreat nothing to retreat from.
+            { forSeat: () => 1, done: () => unitsAt(1, 'AQUITAINE') >= 4,
+                cmd: () => ({ t: 'recruit', lines: [{ where: 'AQUITAINE', type: 'infantry', count: 1 }] }),
+                possible: () => unitsAt(1, 'AQUITAINE') >= 1
+                    && P.env.get('EUBudget').reserve(state.mats[1]).available > 0 },
+            // One roll of the dice with no extra Battle Dice: with four Units a
+            // side the Battle is still open afterwards, which is what Retreat and
+            // the Surrender below need. (The war test rolls the big dice.)
+            { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.attacker : null; },
+                done: () => (state.battles || []).some(b => b.round >= 2),
+                possible: () => (state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'fight', dice: 0 }) },
+            { forSeat: () => { const b = (state.battles || []).find(x => x.open); return b ? b.defender : null; },
+                done: () => (state.battles || []).some(b => (b.retreated || []).length > 0),
+                possible: () => (state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'retreat', where: (state.battles.find(b => b.open) || {}).where }) },
+            { forSeat: () => 1, done: () => state.wars.some(w => w.surrendered),
+                cmd: () => ({ t: 'surrender', realm: state.mats[0].id }) },
+            // A Siege needs a beaten Enemy holding a Province in the Area of my
+            // Army and no Enemy Units there — which is exactly the state after the
+            // Battle above: France retreated out of AQUITAINE, Castile stands in it.
+            { forSeat: () => 0, done: () => (state.mats[0].occupied || []).length > 0,
+                possible: () => state.wars.length > 0 && !(state.battles || []).some(b => b.open),
+                cmd: () => ({ t: 'siege', where: 'AQUITAINE' }) },
+            { forSeat: () => 0, done: () => state.wars.length === 0,
+                cmd: () => ({ t: 'peace', realm: state.mats[1].id, white: true }) },
+        ] : [];
+        /** Land Units of a seat in one Area, read from the mat the rules keep. */
+        function unitsAt(seat, where) {
+            const army = (state.mats[seat].armies || []).find(a => a.where === where);
+            return army ? army.units.reduce((n, u) => n + u.count, 0) : 0;
+        }
+        /** March everything from one Area to the next: the whole Army. */
+        function march(seat, from, to) {
+            const army = state.mats[seat].armies.find(a => a.where === from) || state.mats[seat].armies[0];
+            return { t: 'move', from: army.where, to, type: army.units[0].type, count: army.units[0].count };
+        }
+        let step = 0;
+        // A wish that is not due yet waits; one that cannot ever be expressed
+        // now (no Army, no neighbour, no face of this Age) is dropped.
+        const queue = {};
+        for (const seat of seats) queue[seat] = round === 1 ? FIRST_ROUND.slice() : [];
+
+        for (let guard = 0; guard < 120 && state.turn.phase === 'action'; guard++) {
+            const seat = state.turn.seat;
+            const mat = state.mats[seat];
+            if (!mat || mat.hasPassed) break;
+            // Money for the Actions that need it, granted here and only here: a
+            // walk is about reach, not about a budget (that has its own tests).
+            mat.monarch = { adm: 10, dip: 10, mil: 10 };
+            mat.ducats = Math.max(mat.ducats, 40);
+            // The scripted order of Round 1 comes first, whenever its seat is up:
+            // the War, the two Armies and the Battle must exist before the rest of
+            // the table's Actions depend on them. A step is passed when it is done,
+            // or when the table moved past it.
+            const passed = (o) => o.done() || (o.possible && !o.possible());
+            while (step < objectives.length && passed(objectives[step])) step += 1;
+            const objective = objectives[step];
+            if (objective && objective.forSeat() === seat) {
+                act(seat, objective.cmd(), { must: false });
+                while (step < objectives.length && passed(objectives[step])) step += 1;
+                continue;
+            }
+            if (mat.eventsTaken < 1) {
+                act(seat, takeEventCommand(state, P));
+                continue;
+            }
+            let cmd = null;
+            while (!cmd && queue[seat].length) cmd = want(seat, queue[seat].shift());
+            if (cmd) {
+                // Explore and Colonize answer with a printed refusal when the map or
+                // the chain does not allow them; the walk reached the command.
+                act(seat, cmd, { must: false, reached: cmd.t === 'explore' || cmd.t === 'colonize' });
+                continue;
+            }
+            if (state.turn.final) {
+                const before = state.turn.seat;
+                act(seat, { t: 'endTurn' });
+                if (state.turn.phase === 'action' && state.turn.seat === before) break;
+            } else {
+                act(seat, { t: 'pass' });
+            }
+        }
+        if (round === 1) {
+            assert.ok(state.wars.filter(w => !w.npr).length === 0, 'война закончилась миром');
+            assert.ok((state.battles || []).length > 0, 'бой состоялся');
+        }
+
+        // Phases 3-5: peace, income (with the money commands), cleanup.
+        for (let guard = 0; guard < 8 && state.turn.phase !== 'cleanup' && state.phase === 'play'; guard++) {
+            // §14/§4.3: Unrest before the phase, then the three steps of «Peace &
+            // Rebels» as the table walks them, then the Rebels sieging.
+            if (state.turn.phase === 'peace') {
+                const mat = state.mats[0];
+                const open = (P.env.get('EURebels').provinces(mat) || []).find(p => !p.unrest && !p.rebel && !p.occupied);
+                if (open) act(0, { t: 'unrest', province: open.name }, { must: false });
+                // Rebel Units come from the printed cards; the walk puts one in a
+                // seeded Area so the Siege step of C has somebody to move.
+                const seeded = (state.mats[0].rebelUnits || [])[0];
+                act(0, { t: 'placeRebels', area: seeded ? seeded.where : 'LEON', count: 2 }, { must: false });
+                act(0, { t: 'rollRebels' }, { must: false });
+                act(0, { t: 'rebelSiege' }, { must: false });
+                for (let step = 0; step < 4 && state.turn.phase === 'peace'; step++) {
+                    act(0, { t: 'peaceStep' }, { must: false });
+                }
+            }
+            if (state.turn.phase === 'income') {
+                for (const seat of seats) act(seat, { t: 'collect' }, { must: false });
+                act(2, { t: 'takeLoan' }, { must: false });
+                act(2, { t: 'takeLoan' }, { must: false });
+                act(2, { t: 'repayLoan' }, { must: false });
+                act(2, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { must: false });
+            }
+            act(0, { t: 'nextPhase' });
+        }
+
+        // Phase 5 C: cut the hand to the limit, then close the Round.
+        for (const seat of seats) {
+            let hand = (state.hands[seat] || []).slice();
+            let over = hand.length - Data.ROUND.HAND_LIMIT;
+            while (over > 0 && hand.length) {
+                const card = hand.pop();
+                act(seat, { t: 'discardCard', instance: card.instance }, { must: false });
+                over -= 1;
+            }
+        }
+        act(0, { t: 'nextPhase' });
+        assert.equal(state.rounds.length, round, 'уборка пишет отчёт каждый раунд');
+    }
+
+    // V18 (§13.4-13.5): a War on a Realm without a seat, its defence, and an
+    // Invasion of step B. Which NPR can be fought and which one can invade is the
+    // rule's own answer, so the walk asks and reads the refusal: a Battle needs a
+    // Land Army in the Area, and an Invasion needs a neighbour it may enter.
+    const Npr = P.env.get('EUNpr');
+    const seated = new Set(Object.values(state.mats).map(m => m.id));
+    const homelands = [...new Set((state.mats[0].towns || []).map(t => t.area || t.name))];
+    const near = (area) => [area].concat(state.adjacency[area] || []);
+    /** Settle every open Battle: a march out of a fighting Area is refused. */
+    const clearBattles = () => {
+        for (let guard = 0; guard < 8; guard++) {
+            const open = (state.battles || []).find(b => b.open);
+            if (!open) return;
+            act(0, { t: 'fight', where: open.where }, { must: false });
+            const still = (state.battles || []).find(b => b.open && b.where === open.where);
+            if (still) act(0, { t: 'retreat', where: still.where }, { must: false });
+        }
+    };
+    /** The settled state a step is read in: a Turn of a seat, or the peace phase. */
+    const put = (what, who = 0) => {
+        state.turn.phase = what;
+        if (what === 'peace') return;
+        state.turn.seat = who;
+        state.mats[who].hasPassed = false;
+        state.mats[who].monarch.mil = Math.max(state.mats[who].monarch.mil, 9);
+        state.mats[who].monarch.adm = Math.max(state.mats[who].monarch.adm, 9);
+    };
+    const land = (where) => (state.mats[0].armies || []).find(a => a.where === where
+        && (a.units || []).some(u => Data.ARMY.LAND.includes(u.type) && u.count > 0));
+    const was = { phase: state.turn.phase, seat: state.turn.seat };
+    const mark = refused.length;
+    clearBattles();
+    // Every Realm without a seat whose land touches mine: the walk declares War on
+    // them one by one, because only a Realm at War can defend or invade.
+    const nprs = Npr.realms()
+        .filter(r => !seated.has(r.id))
+        .map(r => ({ id: r.id, areas: Npr.areaNames(state, r.id) }))
+        .filter(x => x.areas.length && x.areas.some(a => near(a).some(y => homelands.includes(y))));
+    let fought = false;
+    for (const npr of nprs) {
+        put('action');
+        if (!act(0, { t: 'warOnNpr', realm: npr.id, casus: true }, { must: false })) continue;
+        // An NPR invades an Area only where no Army of a Realm at peace with it
+        // stands (§13.5 step 1), so the whole table declares: one War, three seats.
+        for (const seat of seats.slice(1)) {
+            put('action', seat);
+            act(seat, { t: 'warOnNpr', realm: npr.id, casus: true }, { must: false });
+        }
+        // The Battle: a Land Army has to stand where the NPR defends its land. The
+        // walk buys it in an Area of its own Towns and marches it if it must.
+        for (const area of npr.areas) {
+            if (fought) break;
+            if (!land(area)) {
+                put('action');
+                state.mats[0].ducats = Math.max(state.mats[0].ducats, 30);
+                const spot = near(area).find(x => homelands.includes(x));
+                if (!spot) continue;
+                act(0, { t: 'recruit', lines: [{ where: spot, type: 'infantry', count: 2 }] }, { must: false });
+                if (spot !== area) {
+                    put('action');
+                    act(0, { t: 'move', from: spot, to: area }, { must: false });
+                }
+            }
+            put('action');
+            if (act(0, { t: 'defendNpr', where: area, npr: npr.id }, { must: false })) fought = true;
+            clearBattles();
+        }
+        // The Invasion, Phase 3 step B: the rule names the Area or says why not.
+        put('peace');
+        act(0, { t: 'nprInvade', npr: npr.id }, { must: false });
+        state.turn.phase = 'action';
+        clearBattles();
+    }
+    // Round 1 opens in the card phase: the walk gives the clock back as it found
+    // it, so the Rounds that follow run their own script.
+    state.turn.phase = was.phase;
+    state.turn.seat = was.seat;
+    state.mats[0].hasPassed = false;
+
+    // V17 (§18.1, §19.1): the Empire and the Curia. The Emperor raises his own
+    // Authority by an Action (the walk gives him a Turn to do it); the rest are
+    // Matters of the table, so the host moves them outside the clock.
+    // The three seats play Castile, France and England, so no Emperor sits at this
+    // table. The walk needs one to reach the command, so it crowns Austria's
+    // neighbour the way a 1444 setup does: the printed title, not a free number.
+    const seatOfEmpire = 0;
+    state.mats[seatOfEmpire].emperor = true;
+    state.mats[seatOfEmpire].imperialAuthority = P.env.get('EURulesData').HRE.SETUP_AUTHORITY;
+    state.mats[seatOfEmpire].monarch.adm = Math.max(state.mats[seatOfEmpire].monarch.adm, 9);
+    act(0, { t: 'imperialAuthority', amount: -1 });
+    state.turn.phase = 'action';
+    state.turn.seat = seatOfEmpire;
+    state.mats[seatOfEmpire].hasPassed = false;
+    act(seatOfEmpire, { t: 'raiseAuthority' }, { must: false });
+    // §19.1: a Cardinal is a Catholic cube. The real Realm religion seeds the walk
+    // (Castile is Catholic at 1444); the printed track must reach the top only
+    // through a Catholic at this table.
+    // The walk's own history may have changed the State Religion by now, so the
+    // cube is laid under the Catholic faith and the previous faith is put back.
+    const faithBefore = state.mats[0].religion;
+    state.mats[0].religion = 'catholic';
+    act(0, { t: 'cardinal', realm: state.mats[0].id, count: 1 });
+    state.mats[0].religion = faithBefore;
+    // V24 (§19.1): the Scenario's printed opening Curia, then the two Papal
+    // Actions and the Prestige of Step E. All of them are matters of the table,
+    // so the host moves them outside the clock — the walk's own turn order has
+    // already passed the Action Phase where a player would send them.
+    state.opts.scenario = 'S1-01';   // a printed Curia, so the page can be seated
+    // The cardinals above already stand on the track, so a second laying-out is
+    // refused (§19.1 guard): the refusal is the answer the walk reaches here.
+    act(0, { t: 'seatCuria' }, { must: false, reached: true });
+    // Without a printed opening, the track is filled by hand, the way the Status
+    // Mat is: the Catholic cube of seat 0 and one for the neighbour who shares it.
+    if (!state.curia.track.some(x => x)) {
+        const keep = [state.mats[0].religion, state.mats[1].religion];
+        state.mats[0].religion = 'catholic';
+        state.mats[1].religion = 'catholic';
+        act(0, { t: 'cardinal', realm: state.mats[0].id, count: 2 });
+        state.mats[0].religion = keep[0];
+        state.mats[1].religion = keep[1];
+    }
+    // The Papal Actions of Ages I and II are the Controller's; the walk gives the
+    // Controller the Diplomatic Power the card prints and the Round's two uses.
+    const controller = R.curiaController(state);
+    const cSeat = Object.keys(state.mats).find(k => state.mats[k].id === controller.realm);
+    if (cSeat !== undefined && Number(state.turn.age) <= 2) {
+        state.curia.actions = 0;
+        state.curia.round = state.turn.age + '.' + state.turn.round;
+        state.mats[cSeat].monarch.dip = Math.max(state.mats[cSeat].monarch.dip, 6);
+        // A Catholic Realm other than the Controller, for the Excommunication.
+        const other = Object.keys(state.mats).find(k => k !== cSeat && state.mats[k].religion === 'catholic');
+        const keepFaith = other === undefined ? null : state.mats[other].religion;
+        if (other !== undefined) state.mats[other].religion = 'catholic';
+        act(Number(cSeat), { t: 'papalAction', action: 'excommunicate', realm: state.mats[other !== undefined ? other : cSeat].id }, { must: false });
+        if (other !== undefined) state.mats[other].religion = keepFaith;
+        // ANDALUCIA is the printed Area whose Provinces are Muslim at 1444.
+        act(Number(cSeat), { t: 'papalAction', action: 'crusade', area: 'ANDALUCIA' }, { must: false });
+    }
+    // Step E is scored once a Round, in the Income Phase: the walk opens the phase
+    // with the mat the seat already has.
+    const phaseBefore = state.turn.phase;
+    const roundBefore = state.prestigeScoredRound;
+    state.turn.phase = 'income';
+    state.mats[0].papalController = true;
+    act(0, { t: 'scorePrestige' }, { must: false });
+    state.turn.phase = phaseBefore;
+    void roundBefore;
+
+    // §15.2 «Change State Religion» (V22): the fourth Cleanup closed Age I, so the
+    // printed "from Age II onwards" now holds. The walk gives the seat a Turn of
+    // the Action Phase to take it, and reads the printed price afterwards.
+    put('action');
+    state.mats[0].religion = 'catholic';
+    state.mats[0].prestige = Math.max(state.mats[0].prestige, 4);
+    act(0, { t: 'stateReligion', religion: 'protestant' }, { must: false });
+
+    // M8 (solo-bot §p. 1-9): a bot at the table. The walk seats one on the third
+    // place after the four human Rounds, because a bot's Pass pays Bot Power and
+    // those Rounds have their own prices. The lobby is put back for the seating,
+    // the Action Phase is opened by hand, and the bot's Turns are stepped the way
+    // the host steps them. The seat is seated before the Realm retires below, so
+    // the leave still has a mat to leave.
+    state.phase = 'lobby';
+    state.turn.phase = 'draw';
+    const seatTwoRealm = state.seats.find(x => x.seat === 2).realm;
+    state.seats.find(x => x.seat === 2).realm = null;
+    state.seats.find(x => x.seat === 2).ready = false;
+    act(0, { t: 'botSeat', seat: 2, realm: seatTwoRealm, level: 'Hard' });
+    state.phase = 'play';
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].eventsTaken = 0;
+    // One Turn of the bot is a chain of steps, so the clock is handed back to the
+    // bot before every one of them: the walk is about reach, not about the ladder.
+    const botTurn = (cmd, who = 2, opts = {}) => {
+        state.turn.phase = 'action';
+        state.turn.seat = 2;
+        state.turn.final = false;
+        state.mats[2].hasPassed = false;
+        return act(who, cmd, Object.assign({ must: false }, opts));
+    };
+    // A whole Turn of the chart, step by step, until the bot hands the clock over.
+    for (let i = 0; i < 6 && state.turn.seat === 2; i++) botTurn({ t: 'botTurn' }, 0);
+    // The commands of the chart a driven Turn does not always reach: a card of a
+    // chart this slice does not carry, the score of node 8, the Event by the die,
+    // the Pass that pays Bot Power, the defence and the siege.
+    botTurn({ t: 'botCard', id: '09' });
+    botTurn({ t: 'botScore' });
+    botTurn({ t: 'botEvent' }, 2, { reached: true });
+    botTurn({ t: 'botPass' });
+    botTurn({ t: 'botDefend' });
+    botTurn({ t: 'botSiege' }, 2, { reached: true });
+    botTurn({ t: 'botAction', action: 'Colonize' }, 2, { reached: true });
+    // V28 (solo-bot §p. 10): the Military chart's own steps. The Area is read off
+    // the walk's own map, not invented: a neighbour of England's land, and the
+    // Army the bot really keeps.
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'military';
+    const england = [...new Set(state.mats[2].towns.map(t => t.area))];
+    // A neighbour of England's land, and a Realm there that is neither England
+    // itself nor its Ally (a War on an Ally is refused by the same page, p. 6).
+    const allied = new Set(state.mats[2].alliances || []);
+    const nextArea = england.flatMap(a => state.adjacency[a] || []).find(a => !england.includes(a));
+    const foe = Object.values(state.mats).find(m => m.id !== state.mats[2].id
+        && !allied.has(m.id) && nextArea && [...new Set(m.towns.map(t => t.area))].includes(nextArea));
+    act(2, { t: 'botClaim', area: nextArea || england[0] }, { must: false });
+    act(2, { t: 'botRecruit', count: 1, cost: 1 }, { must: false });
+    // The March is placed, not walked: the Army is not on the map yet, and the
+    // booklet lets a Military Action place it in any of its own Areas (p. 5).
+    const marching = state.mats[2].armies.find(a => String(a.where) !== england[0])
+        || state.mats[2].armies[0];
+    act(2, { t: 'botMarch', from: marching.where, to: england[0], place: true }, { must: false });
+    act(2, { t: 'botEndChart' }, { must: false, reached: true });
+    botTurn({ t: 'botDeclareWar', realm: foe ? foe.id : 'france', cost: 1 });
+
+    // V31 (solo-bot §p. 11): the Diplomacy chart's own steps. The Areas are read
+    // off the walk's own board — the Capital Areas of Realms without a player —
+    // and the target of the marriage is a Realm with no token against it yet.
+    const partner = ['scotland', 'portugal', 'holland'].find(id => !(state.mats[2].alliances || []).includes(id));
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'diplomacy';
+    const home = [...new Set(state.mats[2].towns.map(t => t.area))][0] || 'EAST ANGLIA';
+    act(2, { t: 'botInfluence', area: home, count: 2 }, { must: false });
+    act(2, { t: 'botAlliance', realm: partner || 'scotland', area: home }, { must: false });
+    act(2, { t: 'botMarriage', realm: partner || 'scotland' }, { must: false });
+    act(2, { t: 'botAnnex', realm: 'scotland' }, { must: false, reached: true });
+    act(2, { t: 'botCovert', target: partner || 'scotland', area: home }, { must: false, reached: true });
+    act(2, { t: 'botSpendInfluence', area: home, count: 2 }, { must: false, reached: true });
+    // V34 (solo-bot §p. 12): the Papal Curia chart's own steps — a Cardinal, a
+    // Crusade into a Muslim Area, and the Excommunication of an Opponent.
+    state.mats[2].botChart = 'papal';
+    act(2, { t: 'cardinal', realm: state.mats[2].id }, { must: false });
+    act(2, { t: 'papalAction', action: 'crusade', area: home }, { must: false, reached: true });
+    act(2, { t: 'papalAction', action: 'excommunicate', realm: partner || 'scotland' }, { must: false, reached: true });
+    state.mats[2].botChart = null;
+
+    // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
+    // its Wars are resolved. The walk gives the third seat's Realm the leave; its
+    // Towns stay on the map as an NPR, which is the shape of the rule itself.
+    put('cleanup');
+    act(0, { t: 'retire', realm: state.mats[2].id }, { must: false });
+    assert.ok(Array.isArray(state.retired));
+
+    // Table commands, outside the clock; undo is last, because the server, not
+    // the rule, is what turns it back.
+    act(2, { t: 'say', text: 'обход закончен' });
+    act(0, { t: 'undo', steps: 1 });
+
+    // --- what the walk was for: every command was really reached -------------
+    const missed = Object.keys(R.INTENTS).filter(name => !used.has(name) && name !== 'undo');
+    assert.equal(missed.length, 0, 'обход не выполнил: ' + missed.join(', ') + ' | ' + refused.slice(mark).join(' | '));
+    for (const [tab] of P.App.TABS) {
+        if (tab === 'icons') continue;
+        assert.ok(used.has(tab), `вкладка «${tab}» ни разу не собрана`);
+    }
+    // The four Rounds really were played: each Cleanup wrote its report and the
+    // fourth one closed the first Age.
+    assert.equal(state.rounds.length, ROUNDS);
+    assert.ok(state.rounds.at(-1).endedAge, 'четвёртая уборка закрыла эпоху');
+    assert.equal(state.turn.age, 2);
+    assert.equal(state.turn.round, 1);
+    // A refusal is data, not silence: the walk keeps the reasons the engine gave.
+    assert.ok(refused.length > 0, 'обход ни разу не получил отказа — сценарий слишком снисходителен');
+});

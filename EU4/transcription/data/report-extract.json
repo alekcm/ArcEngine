@@ -1,0 +1,71 @@
+{
+  "realms": 184,
+  "playable": 17,
+  "symbols": 50,
+  "tokens": 186,
+  "tokensTotal": 5871,
+  "unknownTokens": [],
+  "abbrevTokens": [
+    "DI",
+    "IA",
+    "DP",
+    "DIP",
+    "MP"
+  ],
+  "noteTokens": 67,
+  "actionCards": 108,
+  "actionGroups": 27,
+  "areas": 196,
+  "areaProvinces": 361,
+  "areaConflicts": 8,
+  "areaUnnamed": [
+    "**Шов с чёрными треугольниками** (1)",
+    "**Имперский орёл** (1)",
+    "**Золотой слиток-иконка** (1)",
+    "Светло-серый якорь (1)",
+    "Флаг ›Netherlands «позади» основного (1)",
+    "SAVOY-регион (1)",
+    "Stettin (1)",
+    "Silesia (1)",
+    "(island) (1)",
+    "(кромка) (2)"
+  ],
+  "capitals": 39,
+  "faiths": 41,
+  "tradeCards": 44,
+  "tradeGoods": 26,
+  "tradeNodes": 27,
+  "ideas": 30,
+  "missions": 142,
+  "milestones": 64,
+  "curiaScenarios": 21,
+  "botCards": 24,
+  "botLevels": [
+    "Easy",
+    "Normal",
+    "Hard",
+    "Very Hard"
+  ],
+  "curiaCards": 73,
+  "decks": [
+    "ADM",
+    "DIP",
+    "MIL"
+  ],
+  "scenarios": 22,
+  "scenariosReady": [
+    "S1-00",
+    "S1-01",
+    "S1-02",
+    "S1-03",
+    "S1-04",
+    "S1-06",
+    "S2-01",
+    "S2-02",
+    "S2-03",
+    "S2-06",
+    "S3-01",
+    "S3-04",
+    "S3-06"
+  ]
+}

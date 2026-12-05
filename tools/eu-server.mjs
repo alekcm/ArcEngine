@@ -1,0 +1,446 @@
+// ============================================================================
+//  eu-server.mjs — the EU4 game server: rooms, seats, state, history, undo.
+// ----------------------------------------------------------------------------
+//  node tools/eu-server.mjs [--port=8090] [--host=0.0.0.0]
+//
+//  The server is the only owner of the game state. It loads the EU layer's own
+//  scripts (the same files the browser loads) into a sandbox context, so the
+//  rules are implemented exactly once — in js/eu/EURules.js — and the server
+//  cannot drift from the client.
+//
+//  A client sends intents; the server:
+//    1. validates the command against the schema (EURules.validate)
+//    2. applies it (EURules.apply) — the only writer of the state
+//    3. keeps a snapshot per command, so undo is exact
+//    4. broadcasts EUView.build(state, seat) to every seat, each its own view
+//
+//  Nothing else in this process knows the rules. Transport only.
+//  Zero dependencies: node:http, node:crypto, node:vm.
+// ============================================================================
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import url from 'node:url';
+import vm from 'node:vm';
+import { createHash } from 'node:crypto';
+
+const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
+const argOf = (name, fallback) => {
+    const hit = process.argv.find(a => a.startsWith(`--${name}=`));
+    return hit ? hit.split('=')[1] : fallback;
+};
+const PORT = Number(argOf('port', /^\d+$/.test(process.env.EU_PORT || '') ? process.env.EU_PORT : 8090));
+const HOST = argOf('host', process.env.EU_HOST || '0.0.0.0');
+const MAX_HISTORY = 80;          // snapshots kept for undo
+const MAX_UNDO = 20;             // how far back a host may roll
+
+const MIME = {
+    '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+    '.mjs': 'application/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+    '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml',
+    '.ttf': 'font/ttf', '.woff2': 'font/woff2', '.ico': 'image/x-icon', '.md': 'text/markdown; charset=utf-8',
+};
+
+const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\x1b[32m', ylw: '\x1b[33m', cyn: '\x1b[36m' };
+
+// ---------------------------------------------------------------------------
+//  The EU layer, loaded once, exactly as the browser loads it
+// ---------------------------------------------------------------------------
+/** @returns {any} the sandbox context with EU_DATA, EUIcons, EUState, EURules, EUView */
+function loadLayer() {
+    const ctx = vm.createContext({ console, Math, JSON, Number, String, Array, Object, Error, isNaN });
+    const files = ['EUData.js', 'EUIcons.js', 'EURulesData.js', 'EUPlayers.js', 'EUBudget.js',
+        'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUState.js', 'EUBotTarget.js', 'EUBotDiplo.js', 'EUBotCuria.js', 'EUBot.js', 'EURules.js', 'EUView.js'];
+    for (const file of files) {
+        const full = path.join(ROOT, 'js', 'eu', file);
+        vm.runInContext(fs.readFileSync(full, 'utf8'), ctx, { filename: 'js/eu/' + file });
+    }
+    // Top-level `const` is visible to the other files but is NOT a property of the
+    // sandbox object (exactly like a browser's window): read it by name.
+    const get = name => vm.runInContext(name, ctx);
+    // Contracts the transport relies on; fail loudly at boot, not on the first move.
+    for (const name of ['EUState', 'EURules', 'EUView']) {
+        if (typeof get(name) !== 'object') throw new Error('слой не загрузил ' + name);
+    }
+    return { ctx, get };
+}
+
+let layer;
+try {
+    layer = loadLayer();
+} catch (e) {
+    console.error(`${C.red}  Слой js/eu не загрузился: ${e.message}${C.r}`);
+    process.exit(1);
+}
+const State = layer.get('EUState');
+const Rules = layer.get('EURules');
+const View = layer.get('EUView');
+
+// ---------------------------------------------------------------------------
+//  Rooms
+// ---------------------------------------------------------------------------
+/** @typedef {{ id:string, name:string, state:any, history:any[], players:any[], code:string }} Room */
+/** @type {Map<string, Room>} */
+const rooms = new Map();
+/** Optional Area graph, loaded from `data/adjacency.json` next to this tool. */
+let ADJACENCY = null;
+try {
+    const here = new URL('./', import.meta.url);
+    const { readFileSync } = await import('node:fs');
+    ADJACENCY = JSON.parse(readFileSync(new URL('../data/adjacency.json', here), 'utf8'));
+} catch { /* no map file: Areas stay unconnected until one is written */ }
+/** clientId -> { room, seat } */
+const clients = new Map();
+let nextClient = 1;
+let nextRoom = 1;
+
+/** A room code a person can read out: four letters/digits, no lookalikes. */
+function roomCode() {
+    const alphabet = 'ACDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (;;) {
+        let code = '';
+        for (let i = 0; i < 4; i++) code += alphabet[Math.floor(Math.random() * alphabet.length)];
+        if (!rooms.has(code)) return code;
+    }
+}
+
+function newRoom(hostName, scenario) {
+    const code = roomCode();
+    const state = State.create({
+        seed: (Date.now() ^ (nextRoom * 2654435761)) >>> 0,
+        // An unknown id is harmless: EURules reads `state.opts.scenario` only
+        // through `scenarioOf`, which falls back to the unrestricted generic
+        // setup for any id its own data does not list.
+        scenario: typeof scenario === 'string' ? scenario : '',
+    });
+    // The map's Area connections. The corpus prints them on the board, but this
+    // repository has no machine copy of the map yet, so an operator may hand one
+    // over. The rules only read `state.adjacency`; nothing else lives here.
+    if (typeof ADJACENCY === 'object' && ADJACENCY) state.adjacency = JSON.parse(JSON.stringify(ADJACENCY));
+    /** @type {Room} */
+    const room = { id: 'r' + nextRoom++, code, name: 'Партия ' + code, state, history: [], players: [] };
+    rooms.set(code, room);
+    return room;
+}
+
+function viewOf(room, seat) {
+    return View.build(room.state, seat);
+}
+
+function send(socket, obj) {
+    if (!socket || socket.destroyed) return;
+    try { socket.write(frame(JSON.stringify(obj))); } catch { /* the socket is gone; onclose follows */ }
+}
+
+function broadcast(room) {
+    for (const p of room.players) if (p.socket) send(p.socket, { t: 'view', view: viewOf(room, p.seat) });
+}
+
+/** Who is this connection? */
+function seatOf(clientId) {
+    const link = clients.get(clientId);
+    if (!link) return null;
+    const room = rooms.get(link.room);
+    if (!room) return null;
+    return { room, seat: link.seat, player: room.players.find(p => p.seat === link.seat) || null };
+}
+
+/**
+ * Apply one intent. This is the ONLY place that calls EURules.apply; the
+ * history snapshot is taken before the state changes, so undo is exact.
+ */
+function handle(clientId, socket, intent) {
+    const t = intent && intent.t;
+    if (t === 'list') {
+        send(socket, { t: 'rooms', rooms: [...rooms.values()].map(r => ({ code: r.code, name: r.name, seats: r.state.opts.maxSeats, taken: r.players.filter(p => p.connected).length, phase: r.state.phase })) });
+        return;
+    }
+    if (t === 'create') {
+        const room = newRoom(null, typeof intent.scenario === 'string' ? intent.scenario : '');
+        rooms.get(room.code).players.length = 0;
+        join(clientId, socket, room);
+        if (typeof intent.name === 'string') applyIntent(clientId, room, { t: 'setName', name: intent.name });
+        broadcast(room);
+        return;
+    }
+    if (t === 'join') {
+        const room = rooms.get(String(intent.code || '').toUpperCase());
+        if (!room) { send(socket, { t: 'error', message: 'нет партии с кодом ' + intent.code }); return; }
+        // A reconnecting player presents the private token and gets their seat back.
+        if (typeof intent.token === 'string' && takeBack(clientId, socket, room, intent.token)) return;
+        join(clientId, socket, room, intent.name);
+        return;
+    }
+    if (t === 'intent') {
+        const link = seatOf(clientId);
+        if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
+        // `n` is the client's own counter: every answer carries it back, so a panel
+        // knows which button the answer belongs to (and a test need not guess).
+        applyIntent(clientId, link.room, intent.cmd, intent.n);
+        return;
+    }
+    if (t === 'load') {
+        // §4: put a save back on the table. Only the lobby can be replaced — a game
+        // in progress is not overwritten behind the players' backs.
+        const link = seatOf(clientId);
+        if (!link) { send(socket, { t: 'error', message: 'вы не за столом' }); return; }
+        const read = State.fromSave(typeof intent.save === 'string' ? intent.save : '');
+        if (!read.ok) { send(socket, { t: 'rejected', cmd: 'load', message: read.why }); return; }
+        const room = link.room;
+        if (room.state.phase !== 'lobby' && room.state.phase !== 'over') {
+            send(socket, { t: 'rejected', cmd: 'load', message: 'партия уже идёт: сохранение кладут в лобби' });
+            return;
+        }
+        room.state = read.state;
+        room.history.length = 0;
+        // The seats of the save are not the seats of this room: each player takes
+        // back the seat they already hold, and the rest stays empty for the table.
+        broadcast(room);
+        send(socket, { t: 'ack', cmd: 'load', accepted: true, seq: room.state.seq, changed: true });
+        return;
+    }
+    if (t === 'leave') { leave(clientId); return; }
+    if (t === 'ping') { send(socket, { t: 'pong', now: Date.now() }); return; }
+}
+
+/** The one road from a client command to the state. */
+function applyIntent(clientId, room, cmd, n) {
+    const link = clients.get(clientId);
+    if (!link) return;
+    const socket = () => room.players.find(p => p.seat === link.seat)?.socket;
+    const before = State.clone(room.state);
+    const res = Rules.apply(room.state, cmd, { seat: link.seat, now: Date.now() });
+
+    if (!res.ok) {
+        send(socket(), { t: 'rejected', n, cmd: cmd && cmd.t, message: res.reason });
+        return;
+    }
+    if (res.result && res.result.undo) {
+        rollback(room, res.result.undo, link.seat, n);
+        return;
+    }
+    if (res.changed) {
+        room.history.push(before);
+        if (room.history.length > MAX_HISTORY) room.history.shift();
+    }
+    // Views first, then the ack: a client that waits for the ack already holds
+    // the new state, so nobody has to guess which broadcast belongs to what.
+    broadcast(room);
+    send(socket(), { t: 'ack', n, cmd: cmd && cmd.t, accepted: true, seq: room.state.seq, changed: res.changed });
+}
+
+/** Exact undo: put back the snapshot taken before the Nth command back. */
+function rollback(room, steps, seat, ackN) {
+    const howMany = Math.min(steps, room.history.length, MAX_UNDO);
+    const socket = () => room.players.find(p => p.seat === seat)?.socket;
+    if (howMany < 1) {
+        send(socket(), { t: 'rejected', n: ackN, cmd: 'undo', message: 'откатывать нечего' });
+        return;
+    }
+    let snapshot = null;
+    for (let i = 0; i < howMany; i++) snapshot = room.history.pop();
+    if (!snapshot) return;
+    room.state = snapshot;
+    // The rollback itself is a fact of the party: it stays in the journal.
+    Rules.log(room.state, { kind: 'undo', data: { steps: howMany, by: seat } }, seat);
+    room.state.seq++;
+    broadcast(room);
+    send(socket(), { t: 'ack', n: ackN, cmd: 'undo', accepted: true, seq: room.state.seq, undone: howMany });
+}
+
+/** Return to my own seat with the private token; false when the token is not ours. */
+function takeBack(clientId, socket, room, token) {
+    const m = /^([A-Z0-9]{4})\.(\d+)\.(r\d+)$/.exec(token);
+    if (!m || m[1] !== room.code || m[3] !== room.id) return false;
+    const seat = Number(m[2]);
+    const player = room.players.find(p => p.seat === seat);
+    if (!player) return false;
+    leave(clientId);
+    player.connected = true;
+    player.socket = socket;
+    const s = room.state.seats.find(x => x.seat === seat);
+    if (s) s.connected = true;
+    clients.set(clientId, { room: room.code, seat });
+    send(socket, { t: 'joined', code: room.code, seat, token });
+    broadcast(room);
+    return true;
+}
+
+function join(clientId, socket, room, name) {
+    leave(clientId); // one seat per connection
+    // A bot holds its place at the table, so a person joining never sits on it.
+    const taken = new Set(room.players.map(p => p.seat));
+    for (const key of Object.keys(room.state.bots || {})) taken.add(Number(key));
+    let seat = 0;
+    while (taken.has(seat)) seat++;
+    if (seat >= room.state.opts.maxSeats) {
+        send(socket, { t: 'error', message: 'в партии нет свободных мест' });
+        return;
+    }
+    const player = { seat, name: String(name || 'Игрок ' + (seat + 1)).slice(0, 40), connected: true, socket };
+    room.players.push(player);
+    room.state.seats.push({ seat, name: player.name, realm: null, ready: false, host: seat === 0, connected: true });
+    clients.set(clientId, { room: room.code, seat });
+    send(socket, { t: 'joined', code: room.code, seat, token: room.code + '.' + seat + '.' + room.id });
+    broadcast(room);
+}
+
+function leave(clientId) {
+    const link = clients.get(clientId);
+    if (!link) return;
+    clients.delete(clientId);
+    const room = rooms.get(link.room);
+    if (!room) return;
+    const player = room.players.find(p => p.seat === link.seat);
+    if (player) { player.connected = false; player.socket = null; }
+    const seat = room.state.seats.find(s => s.seat === link.seat);
+    if (seat) seat.connected = false;
+    // A party with nobody left is dropped: the host owns the table.
+    if (!room.players.some(p => p.connected)) rooms.delete(room.code);
+    else broadcast(room);
+}
+
+// ---------------------------------------------------------------------------
+//  A very small WebSocket (RFC 6455): text frames, no extensions
+// ---------------------------------------------------------------------------
+function frame(text) {
+    const payload = Buffer.from(text, 'utf8');
+    const len = payload.length;
+    let head;
+    if (len < 126) head = Buffer.from([0x81, len]);
+    else if (len < 65536) { head = Buffer.alloc(4); head[0] = 0x81; head[1] = 126; head.writeUInt16BE(len, 2); }
+    else { head = Buffer.alloc(10); head[0] = 0x81; head[1] = 127; head.writeBigUInt64BE(BigInt(len), 2); }
+    return Buffer.concat([head, payload]);
+}
+
+/** Decode one client frame; null when the buffer holds only part of a frame. */
+function decode(buffer) {
+    if (buffer.length < 2) return null;
+    const opcode = buffer[0] & 0x0f;
+    const masked = (buffer[1] & 0x80) !== 0;
+    let len = buffer[1] & 0x7f;
+    let off = 2;
+    if (len === 126) { if (buffer.length < 4) return null; len = buffer.readUInt16BE(2); off = 4; }
+    else if (len === 127) { if (buffer.length < 10) return null; len = Number(buffer.readBigUInt64BE(2)); off = 10; }
+    const maskLen = masked ? 4 : 0;
+    if (buffer.length < off + maskLen + len) return null;
+    const mask = masked ? buffer.subarray(off, off + 4) : null;
+    const data = Buffer.from(buffer.subarray(off + maskLen, off + maskLen + len));
+    if (mask) for (let i = 0; i < data.length; i++) data[i] ^= mask[i % 4];
+    const size = off + maskLen + len;
+    if (opcode === 0x8) return { close: true, size };
+    if (opcode === 0x9) return { ping: true, size, data };
+    if (opcode === 0x1) return { text: data.toString('utf8'), size };
+    return { size };
+}
+
+// ---------------------------------------------------------------------------
+//  HTTP: the game itself + a status line
+// ---------------------------------------------------------------------------
+const VERSION = (() => {
+    try {
+        const head = fs.readFileSync(path.join(ROOT, '.git', 'HEAD'), 'utf8').trim();
+        if (!head.startsWith('ref:')) return head.slice(0, 7);
+        const ref = head.replace('ref:', '').trim();
+        return fs.readFileSync(path.join(ROOT, '.git', ref), 'utf8').trim().slice(0, 7);
+    } catch { return 'dev'; }
+})();
+const STARTED = Date.now();
+
+const server = http.createServer(async (req, res) => {
+    let pathname;
+    try { pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { res.writeHead(400).end('bad url'); return; }
+    // §4: a save is the state itself, so the server can hand it over as a file.
+    // `/eu/save?code=ABCD` answers with the room's own save, named by its code and
+    // the Round it was written in; a room that is not there is a 404, not an empty
+    // file, so a browser never downloads a save of nothing.
+    if (pathname === '/eu/save') {
+        let code = '';
+        try { code = (new URL(req.url, 'http://x').searchParams.get('code') || '').toUpperCase(); } catch { /* bad query */ }
+        const room = rooms.get(code);
+        if (!room) { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('нет партии с кодом ' + code); return; }
+        const body = State.toSave(room.state, Date.now());
+        const name = 'eu4-' + code + '-a' + room.state.turn.age + 'r' + room.state.turn.round + '.json';
+        res.writeHead(200, {
+            'content-type': 'application/json; charset=utf-8',
+            'content-disposition': 'attachment; filename="' + name + '"',
+            'cache-control': 'no-store',
+        });
+        res.end(body);
+        return;
+    }
+    if (pathname === '/eu/status') {
+        res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({
+            ok: true, version: VERSION, uptime: Math.round((Date.now() - STARTED) / 1000),
+            rooms: [...rooms.values()].map(r => ({ code: r.code, phase: r.state.phase, seq: r.state.seq, seats: r.state.seats.length })),
+        }));
+        return;
+    }
+    const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    const file = path.join(ROOT, rel);
+    if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403).end('forbidden'); return; }
+    try {
+        const stat = await fsp.stat(file);
+        if (!stat.isFile()) throw new Error('not a file');
+        const body = await fsp.readFile(file);
+        res.writeHead(200, {
+            'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+            'content-length': body.length,
+            'cache-control': 'no-store',
+        });
+        res.end(body);
+    } catch {
+        res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('not found');
+    }
+});
+
+server.on('upgrade', (req, socket) => {
+    const key = req.headers['sec-websocket-key'];
+    if (!key) { socket.destroy(); return; }
+    const accept = createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+    socket.write('HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n' +
+        `Sec-WebSocket-Accept: ${accept}\r\n\r\n`);
+    socket.setNoDelay(true);
+
+    const id = 'c' + (nextClient++);
+    let buffer = Buffer.alloc(0);
+    socket.on('data', chunk => {
+        buffer = Buffer.concat([buffer, chunk]);
+        for (;;) {
+            const msg = decode(buffer);
+            if (!msg) break;
+            buffer = buffer.subarray(msg.size);
+            if (msg.close) { socket.end(); return; }
+            if (msg.ping) { socket.write(Buffer.concat([Buffer.from([0x8a, msg.data.length]), msg.data])); continue; }
+            if (!msg.text) continue;
+            let intent;
+            try { intent = JSON.parse(msg.text); } catch { continue; }
+            handle(id, socket, intent);
+        }
+    });
+    socket.on('close', () => leave(id));
+    socket.on('error', () => leave(id));
+});
+
+server.on('error', err => {
+    if (err && err.code === 'EADDRINUSE') {
+        console.error(`${C.red}  Порт ${PORT} занят. Запустите с --port=${PORT + 1}.${C.r}`);
+        process.exit(1);
+    }
+    throw err;
+});
+
+server.listen(PORT, HOST, () => {
+    const lan = Object.entries(os.networkInterfaces())
+        .flatMap(([, list]) => list || [])
+        .filter(i => i.family === 'IPv4' && !i.internal)
+        .map(i => i.address);
+    console.log(`\n${C.cyn}${C.b}  EU4 — сервер${C.r} ${C.dim}«Цена власти» · ${VERSION}${C.r}`);
+    console.log(`  ${C.grn}слушает${C.r}   http://${HOST}:${PORT}`);
+    for (const ip of lan) console.log(`  ${C.grn}в сети${C.r}     http://${ip}:${PORT}`);
+    console.log(`  ${C.dim}${Object.keys(Rules.INTENTS).length} команд · состояние, история и откат — здесь${C.r}\n`);
+});

@@ -1,0 +1,604 @@
+// EUView.js — what one seat is allowed to see.
+//
+// The server never sends the state itself. It sends view(state, seat): a fresh
+// object built by an allowlist. Anything not mentioned here cannot leak, and a
+// new state field without a decision here is a bug that tests/eu-guard.test.mjs
+// reports (each field of EUState.SHAPE must be handled or explicitly 'hidden').
+//
+// The client is dumb on purpose: it draws this object. If a screen needs a
+// number, the number appears HERE — screens never recompute rules.
+/** @satisfies {Record<string, any>} */
+const EUView = {
+    /**
+     * State fields nobody outside the server needs.
+     * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
+     */
+    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq'],
+
+    /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
+    ACTIONS: {
+        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'start', 'say', 'undo',
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
+            'pass', 'takeEvent', 'endTurn',
+            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'imperialAuthority', 'raiseAuthority', 'cardinal',
+            'warOnNpr', 'defendNpr', 'nprInvade',
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
+            'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
+            'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
+            'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
+            'botSpendInfluence', 'cardinal', 'papalAction'],
+        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'say',
+            'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
+            'pass', 'takeEvent', 'endTurn',
+            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
+            'imperialAuthority', 'raiseAuthority', 'cardinal',
+            'warOnNpr', 'defendNpr', 'nprInvade',
+            'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
+            'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
+            'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
+            'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
+            'botSpendInfluence', 'cardinal', 'papalAction'],
+        spectator: [],
+    },
+
+    /**
+     * Build the view for one seat (-1 — an observer).
+     * @param {any} state
+     * @param {number} seat
+     */
+    build(state, seat) {
+        const me = EUState.seatOf(state, seat);
+        const role = EURules.roleOf(state, seat);
+        // Seat -1 is the observer: it has no hand, only the counts of the table.
+        const own = seat >= 0;
+        return {
+            seq: state.seq,
+            phase: state.phase,
+            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '' },
+            // The starting Missions this seat chooses from before the start (S2-01):
+            // only the owner sees the candidates and the picks made so far.
+            missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
+            seats: state.seats.map(s => ({
+                seat: s.seat,
+                name: s.name,
+                realm: s.realm,
+                ready: s.ready,
+                host: s.host,
+                connected: s.connected,
+                you: s.seat === seat,
+            })),
+            realms: Object.keys(state.realms),
+            // Every mat is public on a real table: ducats, towns and units are
+            // printed tokens. Hidden information arrives with the card hand (V2).
+            mats: state.mats,
+            pending: state.pending,
+            round: state.round.slice(-3),
+            // The Action Phase panel asks EUView, never EURules, for the turn clock.
+            turn: state.turn,
+            action: EURules.actionInfo(state),
+            // A hand is a private field: only its owner sees it — and what the
+            // owner needs is the printed face plus whether it is paid, not the
+            // instance id alone.
+            hand: !own ? null
+                : (state.hands[seat] || []).map(c => {
+                    const face = EUPlayers.card(c.id);
+                    const price = EUBudget.cardCost(face);
+                    return { instance: c.instance, id: c.id, paid: !!c.paid,
+                        title: face ? face.title : c.id, deck: face ? face.deck : null,
+                        type: face ? face.type : '', text: face ? face.text : [],
+                        character: face ? face.character : null, price };
+                }),
+            // Public counts only: how many cards each Realm holds, never which.
+            hands: Object.fromEntries(Object.entries(state.hands || {}).map(([s, h]) => [s, h.length])),
+            // The printed piles sit on the table, so their SIZES are public. The
+            // cards and their order are not: this is a count, never the deck.
+            piles: Object.fromEntries(Object.entries(state.decks || {}).map(([k, d]) =>
+                [k, { draw: d.draw.length, discard: d.discard.length }])),
+            // Sieges (§9.8): every Province of the table by Area, with who Owns it
+            // and who Occupies it now, plus the Armies that could besiege. The
+            // numbers (Strength, the price) come from EUSiege, never from here.
+            // Peace (§10): the Terms of the table, which of them this seat may
+            // enforce now, and what the Enemy holds of mine. `peaceCheck` is the
+            // rule itself, so the panel and the command cannot disagree.
+            peace: (() => {
+                const mat = state.mats[seat] || {};
+                const wars = (state.wars || []).filter(w => w.attacker === mat.id || w.defender === mat.id);
+                return {
+                    wars: wars.map(w => {
+                        const enemy = w.attacker === mat.id ? w.defender : w.attacker;
+                        const victory = EURules.warVictory(state, w);
+                        return {
+                            enemy,
+                            attacker: w.attacker,
+                            victory: victory.winner === mat.id ? victory.kind
+                                : victory.winner ? 'loser' : 'inconclusive',
+                            winner: victory.winner,
+                            terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => ({
+                                id, title: def.title, hint: def.hint,
+                                ok: EURules.peaceCheck(state, w, mat.id, id).ok,
+                                why: EURules.peaceCheck(state, w, mat.id, id).reason || '',
+                            })),
+                        };
+                    }),
+                };
+            })(),
+            // Events (§16.2): the row dealt for this Round, the Ducats piled on
+            // each card, and whether this seat still owes its Event Action.
+            events: (() => {
+                const mat = state.mats[seat] || {};
+                return {
+                    ...EURules.eventRow(state),
+                    taken: mat.eventsTaken || 0,
+                    perRound: EURulesData.TURN.EVENT_PER_ROUND,
+                    clue: EURulesData.EVENT,
+                };
+            })(),
+            sieges: (() => {
+                const mat = state.mats[seat] || {};
+                const rows = EUSiege.provinces(state);
+                const areas = [...new Set(rows.map(p => p.area).filter(Boolean))].sort();
+                return {
+                    provinces: rows.map(p => ({ name: p.name, area: p.area, owner: p.owner,
+                        npr: p.npr || null,
+                        size: p.size, capital: p.capital,
+                        occupiedBy: p.occupiedBy ? p.occupiedBy.realm : null,
+                        occupiedByMe: !!(p.occupiedBy && p.occupiedBy.realm === mat.id),
+                        mine: p.owner === mat.id })),
+                    areas,
+                    // Every Army of the table, not only mine: the panel asks "can I
+                    // besiege from this Area", and the answer must name my Units
+                    // with the same numbers the command would charge.
+                    armies: Object.entries(state.mats || {}).flatMap(([key, m]) => (m.armies || [])
+                        .filter(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)))
+                        .map(a => ({ where: a.where, seat: Number(key), mine: Number(key) === seat,
+                            realm: m.id,
+                            strength: EUSiege.strength(a),
+                            power: EUSiege.powerFor((a.units || [])
+                                .filter(u => EURulesData.ARMY.LAND.includes(u.type))
+                                .reduce((n, u) => n + (u.count || 0), 0)) }))),
+                    strengthOf: EURulesData.SIEGE.STRENGTH,
+                };
+            })(),
+            // Non-Player Realms at War (V18, §13.4): who has no seat at the table
+            // but owns land next to mine, and how many Units would meet my Army
+            // there. Every number comes from EUNpr and EURulesData.NPR.
+            npr: (() => {
+                const mat = state.mats[seat] || {};
+                const enemies = EUNpr.enemiesOf(state, mat.id);
+                const mine = (mat.armies || []).map(a => a.where);
+                const rows = enemies.map(id => ({
+                    id,
+                    name: (EUNpr.realmById(id) || {}).name || id,
+                    strength: EUNpr.strength(state, id),
+                    areas: EUNpr.areaNames(state, id),
+                    provinces: EUNpr.provinces(state, id).length,
+                    defence: mine.map(where => ({ where, ...(() => {
+                        const realm = EUNpr.realmById(id) || {};
+                        const ally = (mat.alliances || []).includes(id);
+                        const d = EUNpr.defenders(state, id, where, {
+                            ally, occupied: name => EUSiege.provinces(state)
+                                .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
+                        });
+                        return { units: d.units, mc: d.mc, ally: d.ally,
+                            capitalArea: String(realm.capitalArea || '').toUpperCase() === String(where).toUpperCase() };
+                    })() })),
+                }));
+                // The NPRs a PR may still declare War on: every other Realm without
+                // a seat that has Provinces on the map.
+                const seats = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+                const others = EUNpr.realms()
+                    .filter(r => !seats.has(r.id))
+                    .filter(r => EUNpr.areaNames(state, r.id).length)
+                    .map(r => ({ id: r.id, name: r.name.replace('*', ''), tax: Number(r.tax1444) || 0 }))
+                    .sort((a, b) => a.name.localeCompare(b.name));
+                return {
+                    enemies: rows,
+                    others: others.slice(0, 40),
+                    othersTotal: others.length,
+                    allyHalf: EURulesData.NPR.ALLY_HALF,
+                    invasionUnrest: EURulesData.NPR.INVASION_UNREST,
+                    canInvade: state.turn.phase === 'peace',
+                    said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
+                };
+            })(),
+            // §20.2 and §21 (V25): a table that plays without bots says so with
+            // its own two numbers, and a Realm whose player left is named in the
+            // open — its Towns stay on the map as an NPR, which is a fact, not a
+            // gap in this build.
+            twoPlayers: (() => {
+                const variant = EURules.twoPlayerVariant(state);
+                const info = EURules.actionInfo(state);
+                return {
+                    on: variant,
+                    events: variant ? EURulesData.TWO_PLAYERS.EVENT_ACTIONS : EURulesData.TURN.EVENT_PER_ROUND,
+                    firstPass: variant ? EURulesData.TWO_PLAYERS.FIRST_PASS_DUCATS : null,
+                    extraTurns: variant && info ? info.extraTurns : {},
+                    said: variant ? '' : 'обычная партия: событие одно, пас по печатной лестнице',
+                };
+            })(),
+            // The bots of the Solo & Bot booklet (M8): who sits at the table as a
+            // bot, its printed difficulty row, its Power for this Round and the
+            // cards still in its deck. The chart itself is read from EUBot, so the
+            // panel shows what the bot will do next without deciding it.
+            bots: (() => {
+                const seats = Object.keys(state.bots || {}).map(Number).sort((a, b) => a - b);
+                const rows = seats.map(key => {
+                    const mat = state.mats[key] || null;
+                    const book = (state.bots || {})[key] || {};
+                    const sheet = mat ? EUBot.sheet(state, mat) : null;
+                    let plan = null;
+                    try { plan = mat && mat.bot ? EUBot.move(state, key) : null; } catch { plan = null; }
+                    return {
+                        seat: key,
+                        realm: book.realm || (mat && mat.id) || null,
+                        level: (sheet && sheet.level) || book.level || null,
+                        power: sheet ? sheet.power : 0,
+                        spent: sheet ? sheet.spent : 0,
+                        left: sheet ? sheet.power - sheet.spent : 0,
+                        focus: sheet ? sheet.focus : null,
+                        units: sheet ? sheet.units : null,
+                        minPower: sheet ? sheet.minPower : null,
+                        deck: mat ? (mat.botDeck || []).length : 0,
+                        // The chart a card opened stays on the mat until its own
+                        // END TURN, so the panel can say which page is being walked.
+                        chart: mat ? (mat.botChart || null) : null,
+                        chartPage: mat && mat.botChart ? EUBot.chartPage(mat.botChart) : null,
+                        claims: mat ? (mat.claims || []).slice() : [],
+                        // The Realm's own deck: the booklet's 24 minus the four its
+                        // board removes in this Age. The panel names the four, so a
+                        // player can see why the pile is 20 and not 24.
+                        deckSize: EUBot.deckFor(mat && mat.id, state.turn && state.turn.age).deck.length,
+                        deckRemoved: mat ? (mat.botRemoved || []).slice() : [],
+                        next: plan ? { action: plan.action, why: plan.why } : null,
+                        mine: key === seat,
+                    };
+                });
+                const levels = EUBot.levels().map(l => ({ level: l.level, power: l.power,
+                    focus: l.focus, minPower: l.minPower, units: l.units }));
+                return {
+                    on: seats.length > 0,
+                    rows,
+                    levels,
+                    facts: EUBot.facts(),
+                    passPower: { first: EURulesData.BOT.PASS_FIRST, second: EURulesData.BOT.PASS_SECOND },
+                    defendPower: EURulesData.BOT.DEFEND_POWER,
+                    minManpower: EURulesData.BOT.MIN_MANPOWER,
+                    actions: EURulesData.BOT.ACTIONS.slice(),
+                    // Why a step is skipped, in the booklet's terms: a chart not yet
+                    // ported is one answer, a missing piece of data is another.
+                    later: EUBot.CHART_LATER,
+                    limits: EUBot.NOT_IN_BUILD,
+                    defaultLevel: EURulesData.BOT.DEFAULT_LEVEL,
+                    canSeat: state.phase === 'lobby',
+                    canStep: state.phase === 'play' && state.turn.phase === 'action'
+                        && !!state.mats[state.turn.seat] && !!state.mats[state.turn.seat].bot,
+                    said: seats.length ? '' : 'за столом нет ботов: их сажают в лобби',
+                };
+            })(),
+            retired: (state.retired || []).map(r => ({
+                realm: r.realm, name: r.name, round: r.round,
+                towns: r.towns.length, vassals: r.vassals.length,
+                said: 'города и вассалы остались на карте без игрока; союзы расторгнуты',
+            })),
+            unpicked: state.unpickedResolved || null,
+            // The Papal Curia itself (V24, §19.1-19.3): the track of Cardinal
+            // slots, the Roma slot, who controls it and whether without dispute.
+            curia: (() => {
+                const track = (state.curia && state.curia.track ? state.curia.track : []).slice();
+                const control = EURules.curiaController(state);
+                const roman = (state.curia && state.curia.roma) || null;
+                const opening = EURules.openingCuria(state);
+                return {
+                    slots: EURules.curiaSlots(state),
+                    track: track.map((owner, at) => ({ slot: at + 1, realm: owner || null })),
+                    roma: roman,
+                    controller: control.realm,
+                    uncontested: control.uncontested,
+                    most: control.most,
+                    catholics: Object.values(state.mats || {}).filter(m => m
+                        && EURulesData.CURIA.CATHOLIC.includes(String(m.religion || '').toLowerCase()))
+                        .map(m => m.id),
+                    actions: (state.curia && state.curia.actions) || 0,
+                    round: (state.curia && state.curia.round) || '',
+                    crusade: (state.curia && state.curia.crusade) || null,
+                    mine: !!(state.mats[seat] && control.realm === state.mats[seat].id),
+                    unit: 'cube',
+                    // What the printed Status Mat could not give: the Scenario's
+                    // opening position, which this build seats when it is named.
+                    opening: opening ? opening.id : null,
+                    said: opening ? '' : 'сценарий не назван: печатная стартовая курия не разложена',
+                };
+            })(),
+            // The Empire and the Curia (V17, §18.1 and §19.1): the Emperor's
+            // Authority with its printed cap, and the Cardinals of every Realm.
+            // The numbers are EURulesData.HRE, never the panel's.
+            empire: (() => {
+                const mats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
+                const emperor = mats.find(m => m.emperor) || null;
+                const mine = state.mats[seat] || {};
+                return {
+                    emperor: emperor ? { realm: emperor.id, seat: mats.indexOf(emperor),
+                        authority: Number(emperor.imperialAuthority) || 0 } : null,
+                    mine: { emperor: !!mine.emperor, authority: Number(mine.imperialAuthority) || 0,
+                        cardinals: Number(mine.cardinals) || 0 },
+                    limits: { min: EURulesData.HRE.MIN, max: EURulesData.HRE.MAX,
+                        capBase: EURulesData.HRE.CAP_BASE, electors: EURulesData.HRE.ELECTOR_AREAS.slice() },
+                    // The reason the cap is the printed one: the map tokens that take
+                    // an Area out of the HRE are not in this build, and the screen says so.
+                    cap: Math.min(EURulesData.HRE.MAX,
+                        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length),
+                    said: 'значки «Not HRE» на карте этой сборке ещё не переданы: предел власти — печатный',
+                    cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
+                        religion: m.religion || null })),
+                    raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
+                        + (Number(emperor.imperialAuthority) || 0) : EURulesData.HRE.RAISE_COST_BASE,
+                };
+            })(),
+            // Religion (V22, §15): the State Religion of the Realm at this seat and
+            // the Areas where it faces Religious Dissent. The Areas whose faith the
+            // boards never printed are counted apart — they are the map this build
+            // has not read, and they are never called a Dissent.
+            religion: (() => {
+                const mat = state.mats[seat] || null;
+                const read = mat ? EURules.dissent(state, mat.id) : { religion: null, areas: [], unprinted: 0 };
+                return {
+                    religion: read.religion || (mat && mat.religion) || null,
+                    areas: read.areas.slice(),
+                    unprinted: read.unprinted,
+                    faiths: EURules.faiths(state),
+                    steps: { dissent: EURulesData.RELIGION.DISSENT_UNREST,
+                        convert: { power: EURulesData.RELIGION.CONVERT_POWER,
+                            ducats: EURulesData.RELIGION.CONVERT_DUCATS },
+                        change: { prestige: EURulesData.RELIGION.CHANGE_PRESTIGE,
+                            stability: EURulesData.RELIGION.CHANGE_STABILITY,
+                            marriage: EURulesData.RELIGION.CHANGE_MARRIAGE,
+                            influence: EURulesData.RELIGION.CHANGE_INFLUENCE } },
+                    canConvert: state.turn.phase === 'action' && state.turn.seat === seat && !!mat,
+                    said: 'вера области читается только там, где доска её подписала: остальные области в этой сборке — без веры',
+                };
+            })(),
+            // Rebels (V16, §14): every Province with its Unrest, the Areas where a
+            // Rebel Die is owed, and the Rebel Towns standing on the table. The
+            // numbers are EURulesData.REBELS and EURebels, never the panel's.
+            rebels: (() => {
+                const mat = state.mats[seat] || {};
+                const rows = EURebels.provinces(mat);
+                const areas = EURebels.unrestAreas(mat);
+                const anyRebel = Object.values(state.mats || {}).some(m => m && (m.rebels || []).length);
+                return {
+                    provinces: rows.map(p => ({ ...p, mine: true })),
+                    areas: areas.map(a => ({ ...a, rolled: false })),
+                    // §4.3: which step of «Peace & Rebels» the table is on, so the
+                    // panel offers the one button the phase is waiting for.
+                    step: state.turn.phase === 'peace' ? (state.turn.step || 'G') : null,
+                    done: Object.assign({ G: false, H: false, I: false }, state.peace || {}),
+                    bankruptcies: state.bankruptcies || 0,
+                    // What a roll would do to this Realm, printed before it happens.
+                    dice: rows.filter(p => p.counted).length,
+                    rebelUnits: (mat.rebelUnits || []).reduce((n, u) => n + (u.count || 0), 0),
+                    rebels: (mat.rebels || []).slice(),
+                    table: anyRebel ? Object.values(state.mats || {}).filter(m => m && (m.rebels || []).length)
+                        .map(m => ({ realm: m.id, rebels: (m.rebels || []).slice() })) : [],
+                    faces: EURulesData.REBELS.DIE_FACES.slice(),
+                    ducats: EURulesData.REBELS.DUCATS,
+                    substitute: EURulesData.REBELS.SUBSTITUTE_DUCATS,
+                    stability: { bad: EURulesData.REBELS.H_BAD_STABILITY, good: EURulesData.REBELS.H_GOOD_STABILITY },
+                };
+            })(),
+            // Characters (V11): who serves this Realm and what appointing a face
+            // from the hand would cost. The prices are the card's printed ones,
+            // read from the face — the panel never counts them.
+            characters: (() => {
+                const mat = state.mats[seat] || {};
+                const mine = (state.hands[seat] || []).map(c => {
+                    const face = EUPlayers.card(c.id);
+                    /** @type {any} */
+                    const ch = (face && face.character) || {};
+                    return { instance: c.instance, id: c.id, name: ch.name || '',
+                        kind: ch.kind || '', type: ch.type || null, skill: ch.skill || null,
+                        skills: ch.skills || null, upkeep: ch.upkeep || 0,
+                        appoint: ch.appoint === undefined ? null : ch.appoint,
+                        dice: ch.dice || '', mortality: ch.mortality || '',
+                        title: face ? face.title : c.id };
+                });
+                return {
+                    advisors: (mat.advisors || []).map(a => ({ name: a.name, type: a.type,
+                        skill: a.skill, upkeep: a.upkeep })),
+                    general: mat.general ? { name: mat.general.name, dice: mat.general.dice,
+                        skills: mat.general.skills, illHealth: mat.general.illHealth || 0,
+                        where: mat.general.where || null } : null,
+                    interregnum: !!mat.interregnum,
+                    hand: mine,
+                    minorPerTurn: EURulesData.CHARACTERS.MINOR_PER_TURN,
+                };
+            })(),
+            // The Army panel: what the Reserve holds and what a unit costs. The
+            // prices come from EUBudget, so the panel prints them, never counts.
+            army: {
+                reserve: EUBudget.reserve(state.mats[seat] || {}),
+                mine: (state.mats[seat] && state.mats[seat].armies) || [],
+                prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
+                    .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary') }])),
+                recruitMP: EURulesData.ARMY.RECRUIT_MP,
+                mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
+            },
+            // The map of the table: the Areas each Realm holds and the battles
+            // being fought. Dice and casualties are public, as on a real table.
+            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8),
+            adjacency: state.adjacency || {},
+            // Movement and Battle numbers, so the panel prints instead of guessing.
+            war: {
+                move: EURulesData.WAR.LAND_MOVE,
+                mountain: EURulesData.WAR.MOUNTAIN_UNITS,
+                baseDice: EURulesData.WAR.BASE_DICE,
+                retreatLoss: EURulesData.WAR.RETREAT_LOSS,
+                winPower: EURulesData.WAR.WIN_POWER,
+                mp: EURulesData.ARMY.RECRUIT_MP,
+            },
+            // The diplomatic face of the table (§11): Wars and Truces are printed
+            // tokens, so every seat sees them; the numbers come from EURulesData.
+            wars: state.wars || [],
+            truces: state.truces || [],
+            diplo: {
+                wars: (state.wars || []).map(w => {
+                    const atk = Object.values(state.mats).find(m => m && m.id === w.attacker);
+                    const def = Object.values(state.mats).find(m => m && m.id === w.defender);
+                    return { ...w, victory: EURules.warVictory(state, w),
+                        atkUnits: atk ? atk.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0,
+                        defUnits: def ? def.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0 };
+                }),
+                marriages: (state.mats[seat] && state.mats[seat].marriages) || [],
+                alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
+                maxMarriages: EURulesData.DIPLO.MARRIAGES,
+                maxAlliances: EURulesData.DIPLO.ALLIANCES,
+                influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
+                influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
+                influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,
+                // The printed Area names, so the panel never invents one.
+                areas: EURules.areaNames(),
+                warPower: EURulesData.DIPLO.WAR_POWER,
+                warStability: EURulesData.DIPLO.WAR_STABILITY,
+                surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
+            },
+            // Ideas and Missions (§08, §17): the display with the Tag chits on
+            // it, this Realm's own Ideas, its Mission hand and the Milestones.
+            ideas: this.ideaSheet(state, seat),
+            milestones: state.milestones || [],
+            // What the finished Rounds did at their Cleanup: the refresh of the
+            // Reserve and the hand sizes, as §4.5 A3 and C print them.
+            rounds: state.rounds || [],
+            missions: {
+                hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
+                    const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
+                        .find(m => m.id === h.id) || null;
+                    return { id: h.id, scored: h.scored, title: face ? face.title : h.id,
+                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '' };
+                }),
+                size: EURulesData.CARDS.MISSIONS,
+                milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,
+            },
+            // Trade (§12): the three cards revealed to this seat, its Merchants,
+            // the node table of the card it is looking at, and the numbers the
+            // panel prints. No screen counts a row itself.
+            trade: this.tradeSheet(state, seat),
+            // What the Draw Phase is waiting for, and what keeping a card costs.
+            draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
+                size: EURulesData.CARDS.DRAW },
+            log: state.log.slice(-120),
+            you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
+            actions: this.ACTIONS[role] || [],
+        };
+    },
+
+    /**
+     * The Idea display as the panel draws it: every face of the three columns,
+     * its printed text and the seats whose Tag chits stand on it. Nothing here
+     * is judged — a face is shown with the number the data carries.
+     */
+    ideaSheet(state, seat) {
+        // Read, never write: a screen must not fill the display of the table.
+        const book = EURules.displayOf(state);
+        const faces = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+        const mine = (state.mats[seat] && state.mats[seat].ideas) || [];
+        const columns = {};
+        for (const deck of ['adm', 'dip', 'mil']) {
+            columns[deck] = (book.display[deck] || []).map(id => {
+                const face = faces.find(f => f.id === id);
+                if (!face) return null;
+                return { id: face.id, title: face.title, deck: face.deck, cost: face.cost,
+                    age: face.age, basic: face.basic, government: face.government, text: face.text,
+                    done: mine.includes(face.id), owners: (book.researched[face.id] || []).length };
+            }).filter(Boolean);
+        }
+        return {
+            columns,
+            mine: mine.map(id => {
+                const face = faces.find(f => f.id === id);
+                return face ? { id, title: face.title, deck: face.deck } : null;
+            }).filter(Boolean),
+            researched: Object.fromEntries(Object.entries(book.researched || {})
+                .map(([id, seats]) => [id, (seats || []).length])),
+            perType: EURulesData.IDEAS.DISPLAY_PER_TYPE,
+            prestige: EURulesData.IDEAS.PRESTIGE,
+            governmentForms: EURulesData.IDEAS.GOVERNMENT_FORMS,
+        };
+    },
+
+    /**
+     * The Trade tab of one seat: its pending reveal (if it holds one), where its
+     * Merchants stand, the faces it can read, and — for the node in question —
+     * the Trade Power table with rows and Ducats, straight from EUTrade.
+     */
+    tradeSheet(state, seat) {
+        const cards = EUTrade.deck();
+        const table = (state.trade && state.trade.merchants) || {};
+        const mine = seat >= 0 ? (table[seat] || []) : [];
+        const pending = state.trade && state.trade.seat === seat && (state.trade.cards || []).length
+            ? state.trade.cards.slice() : [];
+        const faces = pending.map(id => {
+            const card = cards.find(c => c.id === id);
+            if (!card) return null;
+            return {
+                id: card.id, good: card.good, continents: card.continents,
+                gold: card.gold, slaves: card.slaves, dagger: card.dagger, star: card.star,
+                rows: card.rows,
+                nodes: (card.nodes || []).map(n => ({
+                    id: n.id, name: n.name, maritime: n.maritime, secondary: !!n.secondary,
+                    requirement: n.requirement,
+                    provinces: n.provinces.map(p => ({ name: p.name, plus: p.plus })),
+                    secondaryNode: n.secondary ? { id: n.secondary.id, name: n.secondary.name, maritime: n.secondary.maritime } : null,
+                })),
+            };
+        }).filter(Boolean);
+        return {
+            pending: faces,
+            merchants: mine.map(m => ({ id: m.id, node: m.node || '', usedRound: m.usedRound || '' })),
+            // The node the panel is showing: the first node of the first revealed
+            // face, so the tab always has a table to draw; the panel may ask for
+            // another one and gets the same function.
+            sheets: faces.map(face => ({
+                card: face.id,
+                nodes: face.nodes.map(n => ({
+                    id: n.id,
+                    table: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
+                        { active: seat, expanded: false, primary: !n.secondary }).table,
+                    refused: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
+                        { active: seat, expanded: false, primary: !n.secondary }).refused || null,
+                })),
+            })),
+            deck: {
+                draw: (state.tradeDeck && state.tradeDeck.draw.length) || 0,
+                discard: (state.tradeDeck && state.tradeDeck.discard.length) || 0,
+            },
+            numbers: {
+                power: EURulesData.TRADE.ACTION_POWER, draw: EURulesData.TRADE.DRAW,
+                decline: EURulesData.TRADE.DECLINE_DUCATS, merchants: EURulesData.TRADE.MERCHANTS,
+            },
+            // §12.3 is not modelled yet: the panel says so instead of letting a
+            // player look for a Ship button that does not exist.
+            ships: { move: EURulesData.TRADE.SHIP_MOVE },
+            goods: [...new Set(cards.map(c => c.good))].sort(),
+        };
+    },
+
+    /** A stable fingerprint the client can use to skip identical redraws. */
+    key(view) {
+        return String(view.seq) + ':' + (view.log.length ? view.log[view.log.length - 1].seq : 0) + ':' + view.seats.length;
+    },
+
+    /** Which state fields does the view read? Used by the guard check. */
+    USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
+        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
+        'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
+        'curia', 'excommunicated', 'prestigeScoredRound',
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks'],
+};

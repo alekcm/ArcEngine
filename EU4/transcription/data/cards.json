@@ -1,0 +1,4433 @@
+{
+  "version": 1,
+  "source": "cards/actions-*.md",
+  "groups": [
+    {
+      "title": "Central Authority",
+      "deck": "ADM",
+      "key": "ADM-01",
+      "source": "cards/actions-administrative-row01.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 3,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **3*** — **Increase Stability:** Gain 1 [Stability]. (*Adjust Action cost by current [Stability].)",
+        "- **1** — **Reforms:** Draw 2 Action Cards, each of any type, and keep one of them.",
+        "- **1** — **War Taxes:** Gain 1 [Unrest] and [Ducats] equal to your Deployed [Manpower]. Exhaust 2 uses."
+      ],
+      "cards": [
+        "ADM-01-1",
+        "ADM-01-2",
+        "ADM-01-3",
+        "ADM-01-4"
+      ]
+    },
+    {
+      "title": "Development",
+      "deck": "ADM",
+      "key": "ADM-02",
+      "source": "cards/actions-administrative-row01.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Use in Areas where you Own all Provinces:",
+        "- **1** — **Develop Province:** Turn a Small [Town] into a Large [Town]. Exhaust 2 uses.",
+        "- **X** — **Integrate Area:** Place a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative Power].)",
+        "- **1** — **Missionaries:** Change an Area’s Religion to match your State Religion."
+      ],
+      "cards": [
+        "ADM-02-1",
+        "ADM-02-2",
+        "ADM-02-3",
+        "ADM-02-4"
+      ]
+    },
+    {
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "key": "ADM-03",
+      "source": "cards/actions-administrative-row01.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3.",
+        "Остальные ряды листа и возможные другие экземпляры этих действий в эту партию не входят."
+      ],
+      "cards": [
+        "ADM-03-1",
+        "ADM-03-2"
+      ]
+    },
+    {
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "key": "ADM-08",
+      "source": "cards/actions-administrative-row04.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "cards": [
+        "ADM-08-1",
+        "ADM-08-2",
+        "ADM-08-3",
+        "ADM-08-4",
+        "ADM-08-5",
+        "ADM-08-6"
+      ]
+    },
+    {
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "key": "ADM-03",
+      "source": "cards/actions-administrative-rows02-03.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "cards": [
+        "ADM-03-3",
+        "ADM-03-4",
+        "ADM-03-5"
+      ]
+    },
+    {
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "key": "ADM-04",
+      "source": "cards/actions-administrative-rows02-03.md",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "cards": [
+        "ADM-04-1",
+        "ADM-04-2",
+        "ADM-04-3",
+        "ADM-04-4",
+        "ADM-04-5"
+      ]
+    },
+    {
+      "title": "Harbor Refugees",
+      "deck": "ADM",
+      "key": "ADM-05",
+      "source": "cards/actions-administrative-rows02-03.md",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Gain a number of [Colonists] equal to your Colonial [Claims] + 1 (but maximum 4), or",
+        "*Appoint* an Advisor from the top 5 discards of any Action deck at no additional cost, and/or discard an Action Card to draw a new Action Card of any type."
+      ],
+      "cards": [
+        "ADM-05-1",
+        "ADM-05-2",
+        "ADM-05-3",
+        "ADM-05-4"
+      ]
+    },
+    {
+      "title": "Increase Stability",
+      "deck": "ADM",
+      "key": "ADM-06",
+      "source": "cards/actions-administrative-rows02-03.md",
+      "cost": {
+        "adm": 3,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Gain 1 [Stability], and remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "\\* The [Administrative Power] cost of this card is modified by your current [Stability]."
+      ],
+      "cards": [
+        "ADM-06-1",
+        "ADM-06-2",
+        "ADM-06-3"
+      ]
+    },
+    {
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "key": "ADM-07",
+      "source": "cards/actions-administrative-rows02-03.md",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "cards": [
+        "ADM-07-1",
+        "ADM-07-2",
+        "ADM-07-3",
+        "ADM-07-4",
+        "ADM-07-5"
+      ]
+    },
+    {
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "key": "DIP-01",
+      "source": "cards/actions-diplomatic-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "cards": [
+        "DIP-01-1",
+        "DIP-01-2",
+        "DIP-01-3",
+        "DIP-01-4",
+        "DIP-01-5"
+      ]
+    },
+    {
+      "title": "Naval Traditions",
+      "deck": "DIP",
+      "key": "DIP-02",
+      "source": "cards/actions-diplomatic-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **1 — Letter of Marque:** Place a Pirate, and optionally remove another Pirate.",
+        "- **1 — Press Gangs:** Build up to 2 Ships per Port. Get 1 [Ducat] off per 4 [Ducats] spent.",
+        "- **1 — Navigators:** Perform an *Explore* Action at no additional cost."
+      ],
+      "cards": [
+        "DIP-02-1",
+        "DIP-02-2",
+        "DIP-02-3",
+        "DIP-02-4"
+      ]
+    },
+    {
+      "title": "New Alliance",
+      "deck": "DIP",
+      "key": "DIP-03",
+      "source": "cards/actions-diplomatic-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "cards": [
+        "DIP-03-1",
+        "DIP-03-2",
+        "DIP-03-3",
+        "DIP-03-4",
+        "DIP-03-5",
+        "DIP-03-6"
+      ]
+    },
+    {
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "key": "DIP-04",
+      "source": "cards/actions-diplomatic-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "cards": [
+        "DIP-04-1",
+        "DIP-04-2",
+        "DIP-04-3",
+        "DIP-04-4",
+        "DIP-04-5"
+      ]
+    },
+    {
+      "title": "Spy Network",
+      "deck": "DIP",
+      "key": "DIP-05",
+      "source": "cards/actions-diplomatic-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "cards": [
+        "DIP-05-1",
+        "DIP-05-2",
+        "DIP-05-3",
+        "DIP-05-4",
+        "DIP-05-5"
+      ]
+    },
+    {
+      "title": "Study Technology",
+      "deck": "DIP",
+      "key": "DIP-06",
+      "source": "cards/actions-diplomatic-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "cards": [
+        "DIP-06-1",
+        "DIP-06-2",
+        "DIP-06-3",
+        "DIP-06-4",
+        "DIP-06-5"
+      ]
+    },
+    {
+      "title": "Subjugate",
+      "deck": "DIP",
+      "key": "DIP-07",
+      "source": "cards/actions-diplomatic-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "cards": [
+        "DIP-07-1",
+        "DIP-07-2",
+        "DIP-07-3",
+        "DIP-07-4",
+        "DIP-07-5",
+        "DIP-07-6"
+      ]
+    },
+    {
+      "title": "Forced March",
+      "deck": "MIL",
+      "key": "MIL-01",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army up to 4 spaces.",
+        "Moving into a Hostile or Distant Area, or across a mountain border, each costs 1 extra space. Movement must end if a Battle is triggered.",
+        "The Army may not contain more Artillery Units than Cavalry Units."
+      ],
+      "cards": [
+        "MIL-01-1",
+        "MIL-01-2",
+        "MIL-01-3",
+        "MIL-01-4"
+      ]
+    },
+    {
+      "title": "Inspired Leadership",
+      "deck": "MIL",
+      "key": "MIL-02",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Land Battle to gain: [2 Infantry Dice, 1 Cavalry Die].",
+        "You may add 1 [Ill Health token] to your General to re-roll up to 3 Battle Dice.",
+        "**Requires:** Presence of a General."
+      ],
+      "cards": [
+        "MIL-02-1",
+        "MIL-02-2"
+      ]
+    },
+    {
+      "title": "Logistics Master",
+      "deck": "MIL",
+      "key": "MIL-03",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Activate* 2 of your Armies on your Turn, and resolve Battles after completing all movement (ignore any mountain border limits for these moves), or",
+        "Take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from Exhausted [Manpower]."
+      ],
+      "cards": [
+        "MIL-03-1",
+        "MIL-03-2",
+        "MIL-03-3"
+      ]
+    },
+    {
+      "title": "Mercenaries",
+      "deck": "MIL",
+      "key": "MIL-04",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 7
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Immediately place 3 Mercenary Infantry Units in a preexisting or newly formed Army, in one of your Areas.",
+        "May be played as a *Reaction*, or as a Minor Action on your Turn, but not in between Battle Rounds."
+      ],
+      "cards": [
+        "MIL-04-1",
+        "MIL-04-2",
+        "MIL-04-3"
+      ]
+    },
+    {
+      "title": "Military Reforms",
+      "deck": "MIL",
+      "key": "MIL-05",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Lose 1 [Stability]. Enables these Actions:",
+        "- [Battle Action] **1 — Innovatory Tactics:** Gain 4 Battle Dice of your choice in a Land Battle.",
+        "- **2 — Military Innovation:** *Research* any Military Idea in play. Exhaust 2 uses.",
+        "- **1 — Increase Manpower:** Refresh 6 [Manpower], and permanently gain 1 [Manpower]."
+      ],
+      "cards": [
+        "MIL-05-1",
+        "MIL-05-2",
+        "MIL-05-3",
+        "MIL-05-4"
+      ]
+    },
+    {
+      "title": "Military Traditions",
+      "deck": "MIL",
+      "key": "MIL-06",
+      "source": "cards/actions-military-rows01-02.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 2,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- [Reaction] **1 — Superior Cavalry:** Turn 2 of your Battle Dice results into Cavalry hits.",
+        "- [Battle Action] **1 — Veterans:** Your Enemy loses 2 Battle Dice of their choice for one roll.",
+        "- **1 — Military Education:** Pick and assign any General from the discards."
+      ],
+      "cards": [
+        "MIL-06-1",
+        "MIL-06-2",
+        "MIL-06-3",
+        "MIL-06-4"
+      ]
+    },
+    {
+      "title": "Naval Maneuver",
+      "deck": "MIL",
+      "key": "MIL-07",
+      "source": "cards/actions-military-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Naval Battle to gain: [2 Artillery Dice]",
+        "or move a Ship/Fleet up to 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."
+      ],
+      "cards": [
+        "MIL-07-1",
+        "MIL-07-2",
+        "MIL-07-3"
+      ]
+    },
+    {
+      "title": "One Step Ahead",
+      "deck": "MIL",
+      "key": "MIL-08",
+      "source": "cards/actions-military-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army/Fleet out of an Area/Sea Zone where you are being attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly Port, or",
+        "Move an Army/Fleet to intercept an Enemy as it enters an adjacent Friendly or Neutral Area/Sea Zone."
+      ],
+      "cards": [
+        "MIL-08-1",
+        "MIL-08-2",
+        "MIL-08-3",
+        "MIL-08-4"
+      ]
+    },
+    {
+      "title": "Siege Assault",
+      "deck": "MIL",
+      "key": "MIL-09",
+      "source": "cards/actions-military-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play on your Turn:** Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax Value up to its Siege Strength (at no extra [Military Power] cost).",
+        "Roll Artillery Dice equal to the Tax Value of all Sieged Provinces, and take a Casualty for each [Artillery hit] result. Sieges fail if no Units remain."
+      ],
+      "cards": [
+        "MIL-09-1",
+        "MIL-09-2",
+        "MIL-09-3"
+      ]
+    },
+    {
+      "title": "Superior Tactics",
+      "deck": "MIL",
+      "key": "MIL-10",
+      "source": "cards/actions-military-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Battle to gain: [3 Battle Dice of your choice]",
+        "or take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from your Exhausted [Manpower]."
+      ],
+      "cards": [
+        "MIL-10-1",
+        "MIL-10-2"
+      ]
+    },
+    {
+      "title": "Tactical Retreat",
+      "deck": "MIL",
+      "key": "MIL-11",
+      "source": "cards/actions-military-rows03-04.md",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play during Step 6 of a Battle:** Regain a Unit lost as a Casualty in this Battle Round and Retreat to an adjacent non-Hostile space (or Friendly Port) without suffering an additional Casualty, and/or",
+        "Remove 1 [Ill Health token] sustained by your General/Admiral in this Battle."
+      ],
+      "cards": [
+        "MIL-11-1",
+        "MIL-11-2",
+        "MIL-11-3",
+        "MIL-11-4"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "ADM-01-1",
+      "position": "r01c01",
+      "group": "ADM-01",
+      "title": "Central Authority",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 3,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **3*** — **Increase Stability:** Gain 1 [Stability]. (*Adjust Action cost by current [Stability].)",
+        "- **1** — **Reforms:** Draw 2 Action Cards, each of any type, and keep one of them.",
+        "- **1** — **War Taxes:** Gain 1 [Unrest] and [Ducats] equal to your Deployed [Manpower]. Exhaust 2 uses."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 3,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 cavalry",
+        "appoint": 1,
+        "name": "Francisco"
+      },
+      "source": "cards/actions-administrative-row01.md (r01c01)"
+    },
+    {
+      "id": "ADM-01-2",
+      "position": "r01c02",
+      "group": "ADM-01",
+      "title": "Central Authority",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 3,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **3*** — **Increase Stability:** Gain 1 [Stability]. (*Adjust Action cost by current [Stability].)",
+        "- **1** — **Reforms:** Draw 2 Action Cards, each of any type, and keep one of them.",
+        "- **1** — **War Taxes:** Gain 1 [Unrest] and [Ducats] equal to your Deployed [Manpower]. Exhaust 2 uses."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Johannes",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-row01.md (r01c02)"
+    },
+    {
+      "id": "ADM-01-3",
+      "position": "r01c03",
+      "group": "ADM-01",
+      "title": "Central Authority",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 3,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **3*** — **Increase Stability:** Gain 1 [Stability]. (*Adjust Action cost by current [Stability].)",
+        "- **1** — **Reforms:** Draw 2 Action Cards, each of any type, and keep one of them.",
+        "- **1** — **War Taxes:** Gain 1 [Unrest] and [Ducats] equal to your Deployed [Manpower]. Exhaust 2 uses."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 3,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 cavalry",
+        "appoint": 1,
+        "name": "Stephen"
+      },
+      "source": "cards/actions-administrative-row01.md (r01c03)"
+    },
+    {
+      "id": "ADM-01-4",
+      "position": "r01c04",
+      "group": "ADM-01",
+      "title": "Central Authority",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 3,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **3*** — **Increase Stability:** Gain 1 [Stability]. (*Adjust Action cost by current [Stability].)",
+        "- **1** — **Reforms:** Draw 2 Action Cards, each of any type, and keep one of them.",
+        "- **1** — **War Taxes:** Gain 1 [Unrest] and [Ducats] equal to your Deployed [Manpower]. Exhaust 2 uses."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Immanuel",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-row01.md (r01c04)"
+    },
+    {
+      "id": "ADM-02-1",
+      "position": "r01c05",
+      "group": "ADM-02",
+      "title": "Development",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Use in Areas where you Own all Provinces:",
+        "- **1** — **Develop Province:** Turn a Small [Town] into a Large [Town]. Exhaust 2 uses.",
+        "- **X** — **Integrate Area:** Place a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative Power].)",
+        "- **1** — **Missionaries:** Change an Area’s Religion to match your State Religion."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Simon",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-row01.md (r01c05)"
+    },
+    {
+      "id": "ADM-02-2",
+      "position": "r01c06",
+      "group": "ADM-02",
+      "title": "Development",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Use in Areas where you Own all Provinces:",
+        "- **1** — **Develop Province:** Turn a Small [Town] into a Large [Town]. Exhaust 2 uses.",
+        "- **X** — **Integrate Area:** Place a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative Power].)",
+        "- **1** — **Missionaries:** Change an Area’s Religion to match your State Religion."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Maximilien",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-row01.md (r01c06)"
+    },
+    {
+      "id": "ADM-02-3",
+      "position": "r01c07",
+      "group": "ADM-02",
+      "title": "Development",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Use in Areas where you Own all Provinces:",
+        "- **1** — **Develop Province:** Turn a Small [Town] into a Large [Town]. Exhaust 2 uses.",
+        "- **X** — **Integrate Area:** Place a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative Power].)",
+        "- **1** — **Missionaries:** Change an Area’s Religion to match your State Religion."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 3,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Henrietta Maria"
+      },
+      "source": "cards/actions-administrative-row01.md (r01c07)"
+    },
+    {
+      "id": "ADM-02-4",
+      "position": "r01c08",
+      "group": "ADM-02",
+      "title": "Development",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Use in Areas where you Own all Provinces:",
+        "- **1** — **Develop Province:** Turn a Small [Town] into a Large [Town]. Exhaust 2 uses.",
+        "- **X** — **Integrate Area:** Place a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative Power].)",
+        "- **1** — **Missionaries:** Change an Area’s Religion to match your State Religion."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 3,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Marie"
+      },
+      "source": "cards/actions-administrative-row01.md (r01c08)"
+    },
+    {
+      "id": "ADM-03-1",
+      "position": "r01c09",
+      "group": "ADM-03",
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Rembrandt",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-row01.md (r01c09)"
+    },
+    {
+      "id": "ADM-03-2",
+      "position": "r01c10",
+      "group": "ADM-03",
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Robert",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-row01.md (r01c10)"
+    },
+    {
+      "id": "ADM-08-1",
+      "position": "r04c01",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Robert"
+      },
+      "source": "cards/actions-administrative-row04.md (r04c01)"
+    },
+    {
+      "id": "ADM-08-2",
+      "position": "r04c02",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "John",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-row04.md (r04c02)"
+    },
+    {
+      "id": "ADM-08-3",
+      "position": "r04c03",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Baruch",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-row04.md (r04c03)"
+    },
+    {
+      "id": "ADM-08-4",
+      "position": "r04c04",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Nikolaus",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-row04.md (r04c04)"
+    },
+    {
+      "id": "ADM-08-5",
+      "position": "r04c05",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Galileo",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-row04.md (r04c05)"
+    },
+    {
+      "id": "ADM-08-6",
+      "position": "r04c06",
+      "group": "ADM-08",
+      "title": "Revolutionary Ideas",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Research* an Idea at the cost of just 2 [Monarch Power] (of matching type).",
+        "Score 1 [Prestige] extra, if this Idea has not yet been Researched by any Opponent.",
+        "**Requires:** [Stability] of 0 or more."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Curtis"
+      },
+      "source": "cards/actions-administrative-row04.md (r04c06)"
+    },
+    {
+      "id": "ADM-03-3",
+      "position": "r02c01",
+      "group": "ADM-03",
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 infantry",
+        "appoint": 1,
+        "name": "Giancarlo"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c01)"
+    },
+    {
+      "id": "ADM-03-4",
+      "position": "r02c02",
+      "group": "ADM-03",
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Christiaan",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c02)"
+    },
+    {
+      "id": "ADM-03-5",
+      "position": "r02c03",
+      "group": "ADM-03",
+      "title": "Exceptional Year",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "You may remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "Gain 9 [Ducats].",
+        "**Requires:** Administrative Skill Total (Ruler + Advisor) of at least 3."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "David",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c03)"
+    },
+    {
+      "id": "ADM-04-1",
+      "position": "r02c04",
+      "group": "ADM-04",
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm3",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Francis",
+        "upkeep": 4,
+        "type": "adm",
+        "skill": 3
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c04)"
+    },
+    {
+      "id": "ADM-04-2",
+      "position": "r02c05",
+      "group": "ADM-04",
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 3,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "François"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c05)"
+    },
+    {
+      "id": "ADM-04-3",
+      "position": "r02c06",
+      "group": "ADM-04",
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Tomáš",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c06)"
+    },
+    {
+      "id": "ADM-04-4",
+      "position": "r02c07",
+      "group": "ADM-04",
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm3",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Jules",
+        "upkeep": 4,
+        "type": "adm",
+        "skill": 3
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c07)"
+    },
+    {
+      "id": "ADM-04-5",
+      "position": "r02c08",
+      "group": "ADM-04",
+      "title": "Commercial Growth",
+      "deck": "ADM",
+      "cost": {
+        "adm": 2,
+        "dip": 0,
+        "mil": 0,
+        "cost": 3
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Add an Expanded Trade token to a Trade Node of your choice, or",
+        "Develop one of your Small [Towns] into a Large [Town].",
+        "\\* Costs 1 [Administrative Power] less if you have a *Development* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Pierre",
+        "upkeep": 2,
+        "type": "adm",
+        "skill": 2
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c08)"
+    },
+    {
+      "id": "ADM-05-1",
+      "position": "r02c09",
+      "group": "ADM-05",
+      "title": "Harbor Refugees",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Gain a number of [Colonists] equal to your Colonial [Claims] + 1 (but maximum 4), or",
+        "*Appoint* an Advisor from the top 5 discards of any Action deck at no additional cost, and/or discard an Action Card to draw a new Action Card of any type."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 3,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "Leopold Wilhelm"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c09)"
+    },
+    {
+      "id": "ADM-05-2",
+      "position": "r02c10",
+      "group": "ADM-05",
+      "title": "Harbor Refugees",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Gain a number of [Colonists] equal to your Colonial [Claims] + 1 (but maximum 4), or",
+        "*Appoint* an Advisor from the top 5 discards of any Action deck at no additional cost, and/or discard an Action Card to draw a new Action Card of any type."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Caterina"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r02c10)"
+    },
+    {
+      "id": "ADM-05-3",
+      "position": "r03c01",
+      "group": "ADM-05",
+      "title": "Harbor Refugees",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Gain a number of [Colonists] equal to your Colonial [Claims] + 1 (but maximum 4), or",
+        "*Appoint* an Advisor from the top 5 discards of any Action deck at no additional cost, and/or discard an Action Card to draw a new Action Card of any type."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 infantry",
+        "appoint": 1,
+        "name": "James"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c01)"
+    },
+    {
+      "id": "ADM-05-4",
+      "position": "r03c02",
+      "group": "ADM-05",
+      "title": "Harbor Refugees",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Gain a number of [Colonists] equal to your Colonial [Claims] + 1 (but maximum 4), or",
+        "*Appoint* an Advisor from the top 5 discards of any Action deck at no additional cost, and/or discard an Action Card to draw a new Action Card of any type."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 infantry",
+        "appoint": 1,
+        "name": "Ferdinand"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c02)"
+    },
+    {
+      "id": "ADM-06-1",
+      "position": "r03c03",
+      "group": "ADM-06",
+      "title": "Increase Stability",
+      "deck": "ADM",
+      "cost": {
+        "adm": 3,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Gain 1 [Stability], and remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "\\* The [Administrative Power] cost of this card is modified by your current [Stability]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm3",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Isaac",
+        "upkeep": 4,
+        "type": "adm",
+        "skill": 3
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c03)"
+    },
+    {
+      "id": "ADM-06-2",
+      "position": "r03c04",
+      "group": "ADM-06",
+      "title": "Increase Stability",
+      "deck": "ADM",
+      "cost": {
+        "adm": 3,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Gain 1 [Stability], and remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "\\* The [Administrative Power] cost of this card is modified by your current [Stability]."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Maria Magdalena"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c04)"
+    },
+    {
+      "id": "ADM-06-3",
+      "position": "r03c05",
+      "group": "ADM-06",
+      "title": "Increase Stability",
+      "deck": "ADM",
+      "cost": {
+        "adm": 3,
+        "dip": 0,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Gain 1 [Stability], and remove [Unrest] from one of your [Towns] or [Vassal tokens].",
+        "\\* The [Administrative Power] cost of this card is modified by your current [Stability]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm3",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Thomas",
+        "upkeep": 4,
+        "type": "adm",
+        "skill": 3
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c05)"
+    },
+    {
+      "id": "ADM-07-1",
+      "position": "r03c06",
+      "group": "ADM-07",
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 1
+        },
+        "dice": "1 infantry",
+        "appoint": 1,
+        "name": "Afonso"
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c06)"
+    },
+    {
+      "id": "ADM-07-2",
+      "position": "r03c07",
+      "group": "ADM-07",
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Martin",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c07)"
+    },
+    {
+      "id": "ADM-07-3",
+      "position": "r03c08",
+      "group": "ADM-07",
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "John",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c08)"
+    },
+    {
+      "id": "ADM-07-4",
+      "position": "r03c09",
+      "group": "ADM-07",
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Izzet",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c09)"
+    },
+    {
+      "id": "ADM-07-5",
+      "position": "r03c10",
+      "group": "ADM-07",
+      "title": "Man of the Church",
+      "deck": "ADM",
+      "cost": {
+        "adm": 1,
+        "dip": 0,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "In an Area where you Own all Provinces, change the Religion to match your State Religion, or",
+        "Add 2 [Influence] in any Area matching your State Religion, or",
+        "If your State Religion is Catholic/Counter-Reformed, gain 1 [Cardinal]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "adm1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "René",
+        "upkeep": 1,
+        "type": "adm",
+        "skill": 1
+      },
+      "source": "cards/actions-administrative-rows02-03.md (r03c10)"
+    },
+    {
+      "id": "DIP-01-1",
+      "position": "r01c01",
+      "group": "DIP-01",
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Corfitz",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c01)"
+    },
+    {
+      "id": "DIP-01-2",
+      "position": "r01c02",
+      "group": "DIP-01",
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "Henri"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c02)"
+    },
+    {
+      "id": "DIP-01-3",
+      "position": "r01c03",
+      "group": "DIP-01",
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "1 cavalry",
+        "appoint": 1,
+        "name": "Vespasiano"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c03)"
+    },
+    {
+      "id": "DIP-01-4",
+      "position": "r01c04",
+      "group": "DIP-01",
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Maria",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c04)"
+    },
+    {
+      "id": "DIP-01-5",
+      "position": "r01c05",
+      "group": "DIP-01",
+      "title": "Counterespionage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 2,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "[Covert Action; Reaction] Cancel the effect of a *Covert Action* that targets your Action or Realm, or affects any of your tokens, or",
+        "[Covert Action] Exhaust two uses on an active *Spy Network*.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "Louis"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c05)"
+    },
+    {
+      "id": "DIP-02-1",
+      "position": "r01c06",
+      "group": "DIP-02",
+      "title": "Naval Traditions",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **1 — Letter of Marque:** Place a Pirate, and optionally remove another Pirate.",
+        "- **1 — Press Gangs:** Build up to 2 Ships per Port. Get 1 [Ducat] off per 4 [Ducats] spent.",
+        "- **1 — Navigators:** Perform an *Explore* Action at no additional cost."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Edvin",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c06)"
+    },
+    {
+      "id": "DIP-02-2",
+      "position": "r01c07",
+      "group": "DIP-02",
+      "title": "Naval Traditions",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **1 — Letter of Marque:** Place a Pirate, and optionally remove another Pirate.",
+        "- **1 — Press Gangs:** Build up to 2 Ships per Port. Get 1 [Ducat] off per 4 [Ducats] spent.",
+        "- **1 — Navigators:** Perform an *Explore* Action at no additional cost."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Patrick",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c07)"
+    },
+    {
+      "id": "DIP-02-3",
+      "position": "r01c08",
+      "group": "DIP-02",
+      "title": "Naval Traditions",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **1 — Letter of Marque:** Place a Pirate, and optionally remove another Pirate.",
+        "- **1 — Press Gangs:** Build up to 2 Ships per Port. Get 1 [Ducat] off per 4 [Ducats] spent.",
+        "- **1 — Navigators:** Perform an *Explore* Action at no additional cost."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Henri",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c08)"
+    },
+    {
+      "id": "DIP-02-4",
+      "position": "r01c09",
+      "group": "DIP-02",
+      "title": "Naval Traditions",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- **1 — Letter of Marque:** Place a Pirate, and optionally remove another Pirate.",
+        "- **1 — Press Gangs:** Build up to 2 Ships per Port. Get 1 [Ducat] off per 4 [Ducats] spent.",
+        "- **1 — Navigators:** Perform an *Explore* Action at no additional cost."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 3,
+          "mil": 2
+        },
+        "dice": "2 artillery",
+        "appoint": 1,
+        "name": "Hernán"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c09)"
+    },
+    {
+      "id": "DIP-03-1",
+      "position": "r01c10",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Jacques",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r01c10)"
+    },
+    {
+      "id": "DIP-03-2",
+      "position": "r02c01",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Thomas",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c01)"
+    },
+    {
+      "id": "DIP-03-3",
+      "position": "r02c02",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 2,
+          "dip": 3,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Joana"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c02)"
+    },
+    {
+      "id": "DIP-03-4",
+      "position": "r02c03",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Tieleman",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c03)"
+    },
+    {
+      "id": "DIP-03-5",
+      "position": "r02c04",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 2,
+          "dip": 3,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Margarete"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c04)"
+    },
+    {
+      "id": "DIP-03-6",
+      "position": "r02c05",
+      "group": "DIP-03",
+      "title": "New Alliance",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 4,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Remove any 2 [Influence] from target NPR, and add 2 of your own [Influence].",
+        "Then, if you and target NPR are both at Peace, and you now have the most [Influence] in their Areas, you gain an [Alliance] with target.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Alessio",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c05)"
+    },
+    {
+      "id": "DIP-04-1",
+      "position": "r02c06",
+      "group": "DIP-04",
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 2
+        },
+        "dice": "2 artillery",
+        "appoint": 1,
+        "name": "Peter"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c06)"
+    },
+    {
+      "id": "DIP-04-2",
+      "position": "r02c07",
+      "group": "DIP-04",
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Geoffrey"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c07)"
+    },
+    {
+      "id": "DIP-04-3",
+      "position": "r02c08",
+      "group": "DIP-04",
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip3",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Niccolò",
+        "upkeep": 4,
+        "type": "dip",
+        "skill": 3
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c08)"
+    },
+    {
+      "id": "DIP-04-4",
+      "position": "r02c09",
+      "group": "DIP-04",
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip3",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Francis",
+        "upkeep": 4,
+        "type": "dip",
+        "skill": 3
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c09)"
+    },
+    {
+      "id": "DIP-04-5",
+      "position": "r02c10",
+      "group": "DIP-04",
+      "title": "Royal Marriage",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Place a [Royal Marriage token] on the Capital of an NPR or one of your Vassals.",
+        "The [Royal Marriage token] counts as 1 [Influence] which cannot be discarded.",
+        "**Requires:** 1 [Influence] in one of the target Realm’s Areas."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 3,
+          "mil": 1
+        },
+        "dice": "1 infantry",
+        "appoint": 1,
+        "name": "Philippe"
+      },
+      "source": "cards/actions-diplomatic-rows01-02.md (r02c10)"
+    },
+    {
+      "id": "DIP-05-1",
+      "position": "r03c01",
+      "group": "DIP-05",
+      "title": "Spy Network",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Pyotr",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c01)"
+    },
+    {
+      "id": "DIP-05-2",
+      "position": "r03c02",
+      "group": "DIP-05",
+      "title": "Spy Network",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Michael",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c02)"
+    },
+    {
+      "id": "DIP-05-3",
+      "position": "r03c03",
+      "group": "DIP-05",
+      "title": "Spy Network",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 3,
+          "mil": 2
+        },
+        "dice": "2 artillery",
+        "appoint": 1,
+        "name": "Juan José"
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c03)"
+    },
+    {
+      "id": "DIP-05-4",
+      "position": "r03c04",
+      "group": "DIP-05",
+      "title": "Spy Network",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Olivier",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c04)"
+    },
+    {
+      "id": "DIP-05-5",
+      "position": "r03c05",
+      "group": "DIP-05",
+      "title": "Spy Network",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Covert Actions:",
+        "- **2 — Support Rebels:** Target Opponent must roll Rebel Dice for all [Unrest].",
+        "- **2 — Sow Discontent:** Add 2 [Unrest] to target Opponent’s [Town] or [Vassal token].",
+        "- **2 — Sabotage Reputation:** Replace an Opponent [Influence] for your own [Influence]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Victor",
+        "upkeep": 2,
+        "type": "dip",
+        "skill": 2
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c05)"
+    },
+    {
+      "id": "DIP-06-1",
+      "position": "r03c06",
+      "group": "DIP-06",
+      "title": "Study Technology",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Nils",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c06)"
+    },
+    {
+      "id": "DIP-06-2",
+      "position": "r03c07",
+      "group": "DIP-06",
+      "title": "Study Technology",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Jeanne Antoinette",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c07)"
+    },
+    {
+      "id": "DIP-06-3",
+      "position": "r03c08",
+      "group": "DIP-06",
+      "title": "Study Technology",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 1,
+          "dip": 3,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "François"
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c08)"
+    },
+    {
+      "id": "DIP-06-4",
+      "position": "r03c09",
+      "group": "DIP-06",
+      "title": "Study Technology",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "крест",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Pieter",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c09)"
+    },
+    {
+      "id": "DIP-06-5",
+      "position": "r03c10",
+      "group": "DIP-06",
+      "title": "Study Technology",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 3,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "Covert Action",
+      "uses": 0,
+      "repeat": true,
+      "text": [
+        "Target an Opponent adjacent to your Realm and *Research* one of their Ideas at the cost of just 1 [Monarch Power] (of matching type). None of your Opponents gain any [Prestige] for having the Idea before you.",
+        "\\* Costs 1 [Diplomatic Power] less if you have a *Spy Network* card in play."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "квадрат",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "1 artillery",
+        "appoint": 1,
+        "name": "Francisco"
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r03c10)"
+    },
+    {
+      "id": "DIP-07-1",
+      "position": "r04c01",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Elisabeth"
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c01)"
+    },
+    {
+      "id": "DIP-07-2",
+      "position": "r04c02",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Barbara",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c02)"
+    },
+    {
+      "id": "DIP-07-3",
+      "position": "r04c03",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip3",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Walter",
+        "upkeep": 4,
+        "type": "dip",
+        "skill": 3
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c03)"
+    },
+    {
+      "id": "DIP-07-4",
+      "position": "r04c04",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Louis",
+        "upkeep": 1,
+        "type": "dip",
+        "skill": 1
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c04)"
+    },
+    {
+      "id": "DIP-07-5",
+      "position": "r04c05",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "dip3",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Roberto",
+        "upkeep": 4,
+        "type": "dip",
+        "skill": 3
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c05)"
+    },
+    {
+      "id": "DIP-07-6",
+      "position": "r04c06",
+      "group": "DIP-07",
+      "title": "Subjugate",
+      "deck": "DIP",
+      "cost": {
+        "adm": 0,
+        "dip": 1,
+        "mil": 0,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Discard [Influence] from target NPR/Vassal equal to target’s Base Tax plus any Opponent [Influence] in target’s Realm, to:",
+        "- **Vassalize** your Ally (their Vassals may be included as targets), or",
+        "- **Annex** your Vassal or 1 Tax Ally",
+        "**Requires:** Both Realms are at Peace.",
+        "With [Royal Marriage]: Your Base Tax > target’s.",
+        "W/o [Royal Marriage]: Your Base Tax ≥ 2× target’s."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 2,
+          "mil": 1
+        },
+        "dice": "",
+        "appoint": null,
+        "name": "Caroline"
+      },
+      "source": "cards/actions-diplomatic-rows03-04.md (r04c06)"
+    },
+    {
+      "id": "MIL-01-1",
+      "position": "r01c01",
+      "group": "MIL-01",
+      "title": "Forced March",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army up to 4 spaces.",
+        "Moving into a Hostile or Distant Area, or across a mountain border, each costs 1 extra space. Movement must end if a Battle is triggered.",
+        "The Army may not contain more Artillery Units than Cavalry Units."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 3
+        },
+        "dice": "3 infantry",
+        "appoint": 2,
+        "name": "John"
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c01)"
+    },
+    {
+      "id": "MIL-01-2",
+      "position": "r01c02",
+      "group": "MIL-01",
+      "title": "Forced March",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army up to 4 spaces.",
+        "Moving into a Hostile or Distant Area, or across a mountain border, each costs 1 extra space. Movement must end if a Battle is triggered.",
+        "The Army may not contain more Artillery Units than Cavalry Units."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Raimondo"
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c02)"
+    },
+    {
+      "id": "MIL-01-3",
+      "position": "r01c03",
+      "group": "MIL-01",
+      "title": "Forced March",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army up to 4 spaces.",
+        "Moving into a Hostile or Distant Area, or across a mountain border, each costs 1 extra space. Movement must end if a Battle is triggered.",
+        "The Army may not contain more Artillery Units than Cavalry Units."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 3
+        },
+        "dice": "3 artillery",
+        "appoint": 2,
+        "name": "Robert"
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c03)"
+    },
+    {
+      "id": "MIL-01-4",
+      "position": "r01c04",
+      "group": "MIL-01",
+      "title": "Forced March",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army up to 4 spaces.",
+        "Moving into a Hostile or Distant Area, or across a mountain border, each costs 1 extra space. Movement must end if a Battle is triggered.",
+        "The Army may not contain more Artillery Units than Cavalry Units."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Vlad"
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c04)"
+    },
+    {
+      "id": "MIL-02-1",
+      "position": "r01c05",
+      "group": "MIL-02",
+      "title": "Inspired Leadership",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Land Battle to gain: [2 Infantry Dice, 1 Cavalry Die].",
+        "You may add 1 [Ill Health token] to your General to re-roll up to 3 Battle Dice.",
+        "**Requires:** Presence of a General."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil3",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Gerhard",
+        "upkeep": 4,
+        "type": "mil",
+        "skill": 3
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c05)"
+    },
+    {
+      "id": "MIL-02-2",
+      "position": "r01c06",
+      "group": "MIL-02",
+      "title": "Inspired Leadership",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Land Battle to gain: [2 Infantry Dice, 1 Cavalry Die].",
+        "You may add 1 [Ill Health token] to your General to re-roll up to 3 Battle Dice.",
+        "**Requires:** Presence of a General."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil3",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Alexander",
+        "upkeep": 4,
+        "type": "mil",
+        "skill": 3
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c06)"
+    },
+    {
+      "id": "MIL-03-1",
+      "position": "r01c07",
+      "group": "MIL-03",
+      "title": "Logistics Master",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Activate* 2 of your Armies on your Turn, and resolve Battles after completing all movement (ignore any mountain border limits for these moves), or",
+        "Take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from Exhausted [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Francisco",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c07)"
+    },
+    {
+      "id": "MIL-03-2",
+      "position": "r01c08",
+      "group": "MIL-03",
+      "title": "Logistics Master",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Activate* 2 of your Armies on your Turn, and resolve Battles after completing all movement (ignore any mountain border limits for these moves), or",
+        "Take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from Exhausted [Manpower]."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 artillery",
+        "appoint": 1,
+        "name": "Christopher"
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c08)"
+    },
+    {
+      "id": "MIL-03-3",
+      "position": "r01c09",
+      "group": "MIL-03",
+      "title": "Logistics Master",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "*Activate* 2 of your Armies on your Turn, and resolve Battles after completing all movement (ignore any mountain border limits for these moves), or",
+        "Take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from Exhausted [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Ingmar",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c09)"
+    },
+    {
+      "id": "MIL-04-1",
+      "position": "r01c10",
+      "group": "MIL-04",
+      "title": "Mercenaries",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 7
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Immediately place 3 Mercenary Infantry Units in a preexisting or newly formed Army, in one of your Areas.",
+        "May be played as a *Reaction*, or as a Minor Action on your Turn, but not in between Battle Rounds."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Urbain",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r01c10)"
+    },
+    {
+      "id": "MIL-04-2",
+      "position": "r02c01",
+      "group": "MIL-04",
+      "title": "Mercenaries",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 7
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Immediately place 3 Mercenary Infantry Units in a preexisting or newly formed Army, in one of your Areas.",
+        "May be played as a *Reaction*, or as a Minor Action on your Turn, but not in between Battle Rounds."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Svante",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c01)"
+    },
+    {
+      "id": "MIL-04-3",
+      "position": "r02c02",
+      "group": "MIL-04",
+      "title": "Mercenaries",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 7
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Immediately place 3 Mercenary Infantry Units in a preexisting or newly formed Army, in one of your Areas.",
+        "May be played as a *Reaction*, or as a Minor Action on your Turn, but not in between Battle Rounds."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Karl Augustus",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c02)"
+    },
+    {
+      "id": "MIL-05-1",
+      "position": "r02c03",
+      "group": "MIL-05",
+      "title": "Military Reforms",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Lose 1 [Stability]. Enables these Actions:",
+        "- [Battle Action] **1 — Innovatory Tactics:** Gain 4 Battle Dice of your choice in a Land Battle.",
+        "- **2 — Military Innovation:** *Research* any Military Idea in play. Exhaust 2 uses.",
+        "- **1 — Increase Manpower:** Refresh 6 [Manpower], and permanently gain 1 [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Alessandro",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c03)"
+    },
+    {
+      "id": "MIL-05-2",
+      "position": "r02c04",
+      "group": "MIL-05",
+      "title": "Military Reforms",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Lose 1 [Stability]. Enables these Actions:",
+        "- [Battle Action] **1 — Innovatory Tactics:** Gain 4 Battle Dice of your choice in a Land Battle.",
+        "- **2 — Military Innovation:** *Research* any Military Idea in play. Exhaust 2 uses.",
+        "- **1 — Increase Manpower:** Refresh 6 [Manpower], and permanently gain 1 [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "треугольник",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Albert",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c04)"
+    },
+    {
+      "id": "MIL-05-3",
+      "position": "r02c05",
+      "group": "MIL-05",
+      "title": "Military Reforms",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Lose 1 [Stability]. Enables these Actions:",
+        "- [Battle Action] **1 — Innovatory Tactics:** Gain 4 Battle Dice of your choice in a Land Battle.",
+        "- **2 — Military Innovation:** *Research* any Military Idea in play. Exhaust 2 uses.",
+        "- **1 — Increase Manpower:** Refresh 6 [Manpower], and permanently gain 1 [Manpower]."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 cavalry",
+        "appoint": 1,
+        "name": "Gareth"
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c05)"
+    },
+    {
+      "id": "MIL-05-4",
+      "position": "r02c06",
+      "group": "MIL-05",
+      "title": "Military Reforms",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Lose 1 [Stability]. Enables these Actions:",
+        "- [Battle Action] **1 — Innovatory Tactics:** Gain 4 Battle Dice of your choice in a Land Battle.",
+        "- **2 — Military Innovation:** *Research* any Military Idea in play. Exhaust 2 uses.",
+        "- **1 — Increase Manpower:** Refresh 6 [Manpower], and permanently gain 1 [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Armand",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c06)"
+    },
+    {
+      "id": "MIL-06-1",
+      "position": "r02c07",
+      "group": "MIL-06",
+      "title": "Military Traditions",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 2,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- [Reaction] **1 — Superior Cavalry:** Turn 2 of your Battle Dice results into Cavalry hits.",
+        "- [Battle Action] **1 — Veterans:** Your Enemy loses 2 Battle Dice of their choice for one roll.",
+        "- **1 — Military Education:** Pick and assign any General from the discards."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 3
+        },
+        "dice": "3 cavalry",
+        "appoint": 2,
+        "name": "Louis"
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c07)"
+    },
+    {
+      "id": "MIL-06-2",
+      "position": "r02c08",
+      "group": "MIL-06",
+      "title": "Military Traditions",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 2,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- [Reaction] **1 — Superior Cavalry:** Turn 2 of your Battle Dice results into Cavalry hits.",
+        "- [Battle Action] **1 — Veterans:** Your Enemy loses 2 Battle Dice of their choice for one roll.",
+        "- **1 — Military Education:** Pick and assign any General from the discards."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Guidobaldo",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c08)"
+    },
+    {
+      "id": "MIL-06-3",
+      "position": "r02c09",
+      "group": "MIL-06",
+      "title": "Military Traditions",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 2,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- [Reaction] **1 — Superior Cavalry:** Turn 2 of your Battle Dice results into Cavalry hits.",
+        "- [Battle Action] **1 — Veterans:** Your Enemy loses 2 Battle Dice of their choice for one roll.",
+        "- **1 — Military Education:** Pick and assign any General from the discards."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 3
+        },
+        "dice": "3 cavalry",
+        "appoint": 2,
+        "name": "Eugene"
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c09)"
+    },
+    {
+      "id": "MIL-06-4",
+      "position": "r02c10",
+      "group": "MIL-06",
+      "title": "Military Traditions",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 2,
+        "cost": 2
+      },
+      "type": "Display Card",
+      "uses": 4,
+      "repeat": false,
+      "text": [
+        "Enables these Actions:",
+        "- [Reaction] **1 — Superior Cavalry:** Turn 2 of your Battle Dice results into Cavalry hits.",
+        "- [Battle Action] **1 — Veterans:** Your Enemy loses 2 Battle Dice of their choice for one roll.",
+        "- **1 — Military Education:** Pick and assign any General from the discards."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Martinus",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows01-02.md (r02c10)"
+    },
+    {
+      "id": "MIL-07-1",
+      "position": "r03c01",
+      "group": "MIL-07",
+      "title": "Naval Maneuver",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Naval Battle to gain: [2 Artillery Dice]",
+        "or move a Ship/Fleet up to 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Steven",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c01)"
+    },
+    {
+      "id": "MIL-07-2",
+      "position": "r03c02",
+      "group": "MIL-07",
+      "title": "Naval Maneuver",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Naval Battle to gain: [2 Artillery Dice]",
+        "or move a Ship/Fleet up to 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "James",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c02)"
+    },
+    {
+      "id": "MIL-07-3",
+      "position": "r03c03",
+      "group": "MIL-07",
+      "title": "Naval Maneuver",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Naval Battle to gain: [2 Artillery Dice]",
+        "or move a Ship/Fleet up to 3 spaces, avoiding any Naval Battles in Sea Zones you pass through."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "крест",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Thomas"
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c03)"
+    },
+    {
+      "id": "MIL-08-1",
+      "position": "r03c04",
+      "group": "MIL-08",
+      "title": "One Step Ahead",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army/Fleet out of an Area/Sea Zone where you are being attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly Port, or",
+        "Move an Army/Fleet to intercept an Enemy as it enters an adjacent Friendly or Neutral Area/Sea Zone."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Philippe",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c04)"
+    },
+    {
+      "id": "MIL-08-2",
+      "position": "r03c05",
+      "group": "MIL-08",
+      "title": "One Step Ahead",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army/Fleet out of an Area/Sea Zone where you are being attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly Port, or",
+        "Move an Army/Fleet to intercept an Enemy as it enters an adjacent Friendly or Neutral Area/Sea Zone."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Quentin",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c05)"
+    },
+    {
+      "id": "MIL-08-3",
+      "position": "r03c06",
+      "group": "MIL-08",
+      "title": "One Step Ahead",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army/Fleet out of an Area/Sea Zone where you are being attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly Port, or",
+        "Move an Army/Fleet to intercept an Enemy as it enters an adjacent Friendly or Neutral Area/Sea Zone."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 3
+        },
+        "dice": "3 cavalry",
+        "appoint": 2,
+        "name": "Henri"
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c06)"
+    },
+    {
+      "id": "MIL-08-4",
+      "position": "r03c07",
+      "group": "MIL-08",
+      "title": "One Step Ahead",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Move an Army/Fleet out of an Area/Sea Zone where you are being attacked, and into an adjacent non-Hostile Area/Sea Zone or a Friendly Port, or",
+        "Move an Army/Fleet to intercept an Enemy as it enters an adjacent Friendly or Neutral Area/Sea Zone."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 1,
+          "dip": 1,
+          "mil": 3
+        },
+        "dice": "3 artillery",
+        "appoint": 2,
+        "name": "Horatio"
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c07)"
+    },
+    {
+      "id": "MIL-09-1",
+      "position": "r03c08",
+      "group": "MIL-09",
+      "title": "Siege Assault",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play on your Turn:** Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax Value up to its Siege Strength (at no extra [Military Power] cost).",
+        "Roll Artillery Dice equal to the Tax Value of all Sieged Provinces, and take a Casualty for each [Artillery hit] result. Sieges fail if no Units remain."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Hüsayn",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c08)"
+    },
+    {
+      "id": "MIL-09-2",
+      "position": "r03c09",
+      "group": "MIL-09",
+      "title": "Siege Assault",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play on your Turn:** Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax Value up to its Siege Strength (at no extra [Military Power] cost).",
+        "Roll Artillery Dice equal to the Tax Value of all Sieged Provinces, and take a Casualty for each [Artillery hit] result. Sieges fail if no Units remain."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "треугольник",
+        "skills": {
+          "adm": 2,
+          "dip": 1,
+          "mil": 2
+        },
+        "dice": "2 cavalry",
+        "appoint": 1,
+        "name": "Abdullah"
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c09)"
+    },
+    {
+      "id": "MIL-09-3",
+      "position": "r03c10",
+      "group": "MIL-09",
+      "title": "Siege Assault",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play on your Turn:** Pick an Army in a Hostile Area to immediately Siege Provinces with a Tax Value up to its Siege Strength (at no extra [Military Power] cost).",
+        "Roll Artillery Dice equal to the Tax Value of all Sieged Provinces, and take a Casualty for each [Artillery hit] result. Sieges fail if no Units remain."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil1",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Carlo Francesco",
+        "upkeep": 1,
+        "type": "mil",
+        "skill": 1
+      },
+      "source": "cards/actions-military-rows03-04.md (r03c10)"
+    },
+    {
+      "id": "MIL-10-1",
+      "position": "r04c01",
+      "group": "MIL-10",
+      "title": "Superior Tactics",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Battle to gain: [3 Battle Dice of your choice]",
+        "or take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from your Exhausted [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Giancarlo",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c01)"
+    },
+    {
+      "id": "MIL-10-2",
+      "position": "r04c02",
+      "group": "MIL-10",
+      "title": "Superior Tactics",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Battle Action",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "Use in any Battle to gain: [3 Battle Dice of your choice]",
+        "or take a *Recruit* Action (at no extra [Military Power] cost) where you may use up to 3 Units from your Exhausted [Manpower]."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil2",
+        "mortality": "квадрат",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Jonathan",
+        "upkeep": 2,
+        "type": "mil",
+        "skill": 2
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c02)"
+    },
+    {
+      "id": "MIL-11-1",
+      "position": "r04c03",
+      "group": "MIL-11",
+      "title": "Tactical Retreat",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play during Step 6 of a Battle:** Regain a Unit lost as a Casualty in this Battle Round and Retreat to an adjacent non-Hostile space (or Friendly Port) without suffering an additional Casualty, and/or",
+        "Remove 1 [Ill Health token] sustained by your General/Admiral in this Battle."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 2
+        },
+        "dice": "2 artillery",
+        "appoint": 1,
+        "name": "Francis"
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c03)"
+    },
+    {
+      "id": "MIL-11-2",
+      "position": "r04c04",
+      "group": "MIL-11",
+      "title": "Tactical Retreat",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play during Step 6 of a Battle:** Regain a Unit lost as a Casualty in this Battle Round and Retreat to an adjacent non-Hostile space (or Friendly Port) without suffering an additional Casualty, and/or",
+        "Remove 1 [Ill Health token] sustained by your General/Admiral in this Battle."
+      ],
+      "character": {
+        "kind": "leader",
+        "advisor": "",
+        "mortality": "круг",
+        "skills": {
+          "adm": 1,
+          "dip": 2,
+          "mil": 2
+        },
+        "dice": "2 infantry",
+        "appoint": 1,
+        "name": "Brodie"
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c04)"
+    },
+    {
+      "id": "MIL-11-3",
+      "position": "r04c05",
+      "group": "MIL-11",
+      "title": "Tactical Retreat",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play during Step 6 of a Battle:** Regain a Unit lost as a Casualty in this Battle Round and Retreat to an adjacent non-Hostile space (or Friendly Port) without suffering an additional Casualty, and/or",
+        "Remove 1 [Ill Health token] sustained by your General/Admiral in this Battle."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil3",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Jan Amor",
+        "upkeep": 4,
+        "type": "mil",
+        "skill": 3
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c05)"
+    },
+    {
+      "id": "MIL-11-4",
+      "position": "r04c06",
+      "group": "MIL-11",
+      "title": "Tactical Retreat",
+      "deck": "MIL",
+      "cost": {
+        "adm": 0,
+        "dip": 0,
+        "mil": 1,
+        "cost": 0
+      },
+      "type": "Reaction",
+      "uses": 0,
+      "repeat": false,
+      "text": [
+        "**Play during Step 6 of a Battle:** Regain a Unit lost as a Casualty in this Battle Round and Retreat to an adjacent non-Hostile space (or Friendly Port) without suffering an additional Casualty, and/or",
+        "Remove 1 [Ill Health token] sustained by your General/Admiral in this Battle."
+      ],
+      "character": {
+        "kind": "advisor",
+        "advisor": "mil3",
+        "mortality": "круг",
+        "skills": null,
+        "dice": "",
+        "appoint": 0,
+        "name": "Gustav",
+        "upkeep": 4,
+        "type": "mil",
+        "skill": 3
+      },
+      "source": "cards/actions-military-rows03-04.md (r04c06)"
+    }
+  ]
+}

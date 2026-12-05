@@ -1,0 +1,6132 @@
+{
+  "version": 1,
+  "source": "EU4/transcription (text only)",
+  "realms": [
+    {
+      "id": "aceh",
+      "name": "Aceh*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Aceh",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:74",
+      "overlordId1444": null
+    },
+    {
+      "id": "adal",
+      "name": "Adal",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Adal",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:22",
+      "overlordId1444": null
+    },
+    {
+      "id": "ajam",
+      "name": "Ajam",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Isfahan",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:60",
+      "overlordId1444": null
+    },
+    {
+      "id": "ajuuraan",
+      "name": "Ajuuraan",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Ajuuraan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:24",
+      "overlordId1444": null
+    },
+    {
+      "id": "albania",
+      "name": "Albania",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Serbia & Alb.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:38",
+      "overlordId1444": null
+    },
+    {
+      "id": "algiers",
+      "name": "Algiers*",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "Algiers",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "M 2"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:35",
+      "overlordId1444": null
+    },
+    {
+      "id": "aq-qoyunlu",
+      "name": "Aq Qoyunlu",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Kurdistan",
+      "religion1444": "muslim",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 3",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:63",
+      "overlordId1444": null
+    },
+    {
+      "id": "aragon",
+      "name": "Aragon",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Aragon",
+      "religion1444": "catholic",
+      "tax1444": 9,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 9+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
+      "overlordId1444": null
+    },
+    {
+      "id": "athens",
+      "name": "Athens",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Greece",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Byzantium",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:19",
+      "overlordId1444": "byzantium"
+    },
+    {
+      "id": "augsburg",
+      "name": "Augsburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Bavaria & Swa.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:46",
+      "overlordId1444": null
+    },
+    {
+      "id": "austria",
+      "name": "Austria",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Austria",
+      "religion1444": "catholic",
+      "tax1444": 9,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 14,
+      "printed": {
+        "y1444": "C 9",
+        "y1618": "CR 14"
+      },
+      "setup": {
+        "id": "austria",
+        "name": "Austria",
+        "nameEn": "Austria",
+        "card": "001-1",
+        "provinces": [
+          {
+            "name": "Wien",
+            "large": true
+          },
+          {
+            "name": "Österreich",
+            "large": false
+          },
+          {
+            "name": "Steiermark",
+            "large": false
+          },
+          {
+            "name": "Kärnten",
+            "large": false
+          },
+          {
+            "name": "Lienz",
+            "large": false
+          },
+          {
+            "name": "Tirol",
+            "large": false
+          },
+          {
+            "name": "Krain",
+            "large": false
+          },
+          {
+            "name": "Sundgau",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ROYAL HUNGARY",
+            "value": 2
+          },
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 2
+          },
+          {
+            "area": "BOHEMIA",
+            "value": 1
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "DALMATIA",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          },
+          {
+            "area": "SAXONY",
+            "value": 1
+          }
+        ],
+        "relations": "Emperor of HRE (3 [Imperial Authority]), [Royal Marriage]: ›Hungary",
+        "merchants": [
+          "Wien",
+          "Saxony"
+        ],
+        "military": [
+          {
+            "where": "AUSTRIA",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "ADRIATIC SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Friedrich III Habsburg",
+          "years": "1439–52 and 1457–93",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 3,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-001-005.md › 001-1 Austria 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:88",
+      "overlordId1444": null
+    },
+    {
+      "id": "ava",
+      "name": "Ava",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Burma",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:78",
+      "overlordId1444": null
+    },
+    {
+      "id": "ayutthaya",
+      "name": "Ayutthaya",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Siam",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:85",
+      "overlordId1444": null
+    },
+    {
+      "id": "aztec",
+      "name": "Aztec",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "Mexico",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:13",
+      "overlordId1444": null
+    },
+    {
+      "id": "baluchistan",
+      "name": "Baluchistan",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Baluchistan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:47",
+      "overlordId1444": null
+    },
+    {
+      "id": "banten",
+      "name": "Banten*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "S. Sumatra",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:86",
+      "overlordId1444": null
+    },
+    {
+      "id": "basra",
+      "name": "Basra*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Basra",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:48",
+      "overlordId1444": null
+    },
+    {
+      "id": "bavaria",
+      "name": "Bavaria",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Bavaria & Swa.",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 3,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": "C 3"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:47",
+      "overlordId1444": null
+    },
+    {
+      "id": "beloozero",
+      "name": "Beloozero",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Vologda",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Muscovy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:41",
+      "overlordId1444": "muscovy"
+    },
+    {
+      "id": "bengal",
+      "name": "Bengal",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Bengal",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:50",
+      "overlordId1444": null
+    },
+    {
+      "id": "benin",
+      "name": "Benin",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Benin",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:25",
+      "overlordId1444": null
+    },
+    {
+      "id": "bijapur",
+      "name": "Bijapur",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Goa/Deccan",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:55",
+      "overlordId1444": null
+    },
+    {
+      "id": "bitlis",
+      "name": "Bitlis",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Kurdistan",
+      "religion1444": "muslim",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Qara Qoyunlu",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:64",
+      "overlordId1444": "qara-qoyunlu"
+    },
+    {
+      "id": "bohemia",
+      "name": "Bohemia",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Bohemia",
+      "religion1444": "catholic",
+      "tax1444": 5,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 6,
+      "printed": {
+        "y1444": "C 5+v",
+        "y1618": "C 6"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:50",
+      "overlordId1444": null
+    },
+    {
+      "id": "bosnia",
+      "name": "Bosnia",
+      "boards": [
+        "WE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Cro. & Bosn.",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:108",
+      "overlordId1444": null
+    },
+    {
+      "id": "brabant",
+      "name": "Brabant",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Flan. & Wall.",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Burgundy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:55",
+      "overlordId1444": "burgundy"
+    },
+    {
+      "id": "brandenburg",
+      "name": "Brandenburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Brandenburg",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": null
+      },
+      "setup": {
+        "id": "brandenburg",
+        "name": "Brandenburg",
+        "nameEn": "Brandenburg",
+        "card": "013-1",
+        "provinces": [
+          {
+            "name": "Berlin",
+            "large": false
+          },
+          {
+            "name": "Potsdam",
+            "large": false
+          },
+          {
+            "name": "Altmark",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "POMERANIA",
+            "value": 2
+          },
+          {
+            "area": "PRUSSIA",
+            "value": 1
+          },
+          {
+            "area": "JUTLAND",
+            "value": 1
+          },
+          {
+            "area": "LOWER SAXONY",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          },
+          {
+            "area": "BOHEMIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Saxony",
+          "Wien"
+        ],
+        "military": [
+          {
+            "where": "BRANDENBURG",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Friedrich II Hohenzollern",
+          "years": "1440–1470",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-011-015.md › 013-1 Brandenburg 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:51",
+      "overlordId1444": null
+    },
+    {
+      "id": "brandenburg-prussia",
+      "name": "Bran.-Prussia*",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Brandenburg",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 7,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 7"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
+      "overlordId1444": null
+    },
+    {
+      "id": "bremen",
+      "name": "Bremen",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Lower Saxony",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:59",
+      "overlordId1444": null
+    },
+    {
+      "id": "brittany",
+      "name": "Brittany",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Brit. & Norm.",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:14",
+      "overlordId1444": null
+    },
+    {
+      "id": "brunei",
+      "name": "Brunei",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Brunei",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:77",
+      "overlordId1444": null
+    },
+    {
+      "id": "brunswick",
+      "name": "Brunswick",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Lower Saxony",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": "P 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:60",
+      "overlordId1444": null
+    },
+    {
+      "id": "bukhara",
+      "name": "Bukhara*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Samarkand",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": null,
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:63",
+      "overlordId1444": null
+    },
+    {
+      "id": "burgundy",
+      "name": "Burgundy",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Burgundy",
+      "religion1444": "catholic",
+      "tax1444": 7,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "не HRE",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 7+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:53",
+      "overlordId1444": null
+    },
+    {
+      "id": "byzantium",
+      "name": "Byzantium",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Mace. & Thr.",
+      "religion1444": "orthodox",
+      "tax1444": 3,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 3+v",
+        "y1618": null
+      },
+      "setup": {
+        "id": "byzantium",
+        "name": "Byzantium",
+        "nameEn": "Byzantium",
+        "card": "016-1",
+        "provinces": [
+          {
+            "name": "Constantinople",
+            "large": true
+          },
+          {
+            "name": "Morea",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Athína",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "GREECE",
+            "value": 1
+          },
+          {
+            "area": "AEGEAN ARCHIPELAGO",
+            "value": 1
+          },
+          {
+            "area": "CYPRUS",
+            "value": 1
+          },
+          {
+            "area": "SERBIA & ALBANIA",
+            "value": 1
+          },
+          {
+            "area": "RUM",
+            "value": 1
+          },
+          {
+            "area": "CIRCASSIA",
+            "value": 1
+          },
+          {
+            "area": "TRANSCAUCASIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: MACEDONIA & THRACE, GREECE",
+        "merchants": [
+          "Black Sea",
+          "Alexandria"
+        ],
+        "military": [
+          {
+            "where": "MACEDONIA & THRACE",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "BLACK SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Ioannes VIII Palaiologos",
+          "years": "1425–1448",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-016-017.md › 016-1 Byzantium 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:22",
+      "overlordId1444": null
+    },
+    {
+      "id": "c-africa",
+      "name": "C. Africa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "C. Africa",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:26",
+      "overlordId1444": null
+    },
+    {
+      "id": "c-america",
+      "name": "C. America",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "C. America",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:11",
+      "overlordId1444": null
+    },
+    {
+      "id": "candar",
+      "name": "Candar",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "N. Anatolia",
+      "religion1444": "muslim",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:65",
+      "overlordId1444": null
+    },
+    {
+      "id": "castile",
+      "name": "Castile",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Castile",
+      "religion1444": "catholic",
+      "tax1444": 12,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 12",
+        "y1618": null
+      },
+      "setup": {
+        "id": "castile",
+        "name": "Castile",
+        "nameEn": "Castile",
+        "card": "002-1",
+        "provinces": [
+          {
+            "name": "Madrid",
+            "large": true
+          },
+          {
+            "name": "Salamanca",
+            "large": true
+          },
+          {
+            "name": "Sevilla",
+            "large": true
+          },
+          {
+            "name": "Galicia",
+            "large": false
+          },
+          {
+            "name": "Badajoz",
+            "large": false
+          },
+          {
+            "name": "Córdoba",
+            "large": false
+          },
+          {
+            "name": "Burgos",
+            "large": false
+          },
+          {
+            "name": "Murcia",
+            "large": false
+          },
+          {
+            "name": "Canarias",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ARAGON",
+            "value": 2
+          },
+          {
+            "area": "PORTUGAL",
+            "value": 1
+          },
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "C. ITALY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: ANDALUCIA",
+        "merchants": [
+          "Sevilla",
+          "Genoa"
+        ],
+        "military": [
+          {
+            "where": "CASTILE",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "W. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "C. ATLANTIC",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Juan II de Trastámara",
+          "years": "1406–1454",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "два Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-001-005.md › 002-1 Castile 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:15",
+      "overlordId1444": null
+    },
+    {
+      "id": "chagatai",
+      "name": "Chagatai",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Chagatai",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:97",
+      "overlordId1444": null
+    },
+    {
+      "id": "circassia",
+      "name": "Circassia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Circassia",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": "O 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:57",
+      "overlordId1444": null
+    },
+    {
+      "id": "cleves",
+      "name": "Cleves",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:77",
+      "overlordId1444": null
+    },
+    {
+      "id": "cologne",
+      "name": "Cologne",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:78",
+      "overlordId1444": null
+    },
+    {
+      "id": "crimea",
+      "name": "Crimea",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Crimea",
+      "religion1444": "muslim",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "M 4",
+        "y1618": "M 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:14",
+      "overlordId1444": null
+    },
+    {
+      "id": "croatia",
+      "name": "Croatia",
+      "boards": [
+        "WE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Cro. & Bosn.",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Hungary",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:109",
+      "overlordId1444": "hungary"
+    },
+    {
+      "id": "cyprus",
+      "name": "Cyprus",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Cyprus",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:59",
+      "overlordId1444": null
+    },
+    {
+      "id": "delhi",
+      "name": "Delhi",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Delhi",
+      "religion1444": null,
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "4D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:52",
+      "overlordId1444": null
+    },
+    {
+      "id": "demak",
+      "name": "Demak*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Java",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:81",
+      "overlordId1444": null
+    },
+    {
+      "id": "denmark",
+      "name": "Denmark",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Sjæll. & Fyn",
+      "religion1444": "catholic",
+      "tax1444": 7,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 12,
+      "printed": {
+        "y1444": "C 7+v",
+        "y1618": "P 12+v"
+      },
+      "setup": {
+        "id": "denmark",
+        "name": "Denmark",
+        "nameEn": "Denmark",
+        "card": "008-1",
+        "provinces": [
+          {
+            "name": "København",
+            "large": true
+          },
+          {
+            "name": "Lund",
+            "large": true
+          },
+          {
+            "name": "Gotland",
+            "large": false
+          },
+          {
+            "name": "Vestjylland",
+            "large": false
+          },
+          {
+            "name": "Østjylland",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Slesvig",
+            "large": false
+          },
+          {
+            "name": "Holstein",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "GÖTALAND & SKÅNE",
+            "value": 2
+          },
+          {
+            "area": "STLANDET",
+            "value": 2
+          },
+          {
+            "area": "VESTLANDET",
+            "value": 1
+          },
+          {
+            "area": "TRØNDELAG",
+            "value": 1
+          },
+          {
+            "area": "SVEALAND",
+            "value": 1
+          },
+          {
+            "area": "JUTLAND",
+            "value": 1
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Sweden, ›Norway",
+        "merchants": [
+          "Lübeck",
+          "North Sea"
+        ],
+        "military": [
+          {
+            "where": "JUTLAND",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "NORTH SEA",
+            "what": "L. Ship"
+          },
+          {
+            "where": "SKAGERRAK",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Christopher III Wittelsbach",
+          "years": "1440–1448",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "два Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-006-010.md › 008-1 Denmark 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:25",
+      "overlordId1444": null
+    },
+    {
+      "id": "desmond",
+      "name": "Desmond",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Ireland",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:18",
+      "overlordId1444": null
+    },
+    {
+      "id": "djerid",
+      "name": "Djerid",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "N. Sahara",
+      "religion1444": "muslim",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:38",
+      "overlordId1444": null
+    },
+    {
+      "id": "england",
+      "name": "England",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "East Anglia",
+      "religion1444": "catholic",
+      "tax1444": 16,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 15,
+      "printed": {
+        "y1444": "C 16",
+        "y1618": "P 15"
+      },
+      "setup": {
+        "id": "england",
+        "name": "England",
+        "nameEn": "England",
+        "card": "003-1",
+        "provinces": [
+          {
+            "name": "London",
+            "large": true
+          },
+          {
+            "name": "Bordeaux",
+            "large": true
+          },
+          {
+            "name": "Northumberland",
+            "large": false
+          },
+          {
+            "name": "York",
+            "large": false
+          },
+          {
+            "name": "Lancashire",
+            "large": false
+          },
+          {
+            "name": "Pale",
+            "large": false
+          },
+          {
+            "name": "Shrewsbury",
+            "large": false
+          },
+          {
+            "name": "Wales",
+            "large": false
+          },
+          {
+            "name": "Wessex",
+            "large": false
+          },
+          {
+            "name": "Oxford",
+            "large": false
+          },
+          {
+            "name": "Essex",
+            "large": false
+          },
+          {
+            "name": "Caux",
+            "large": false
+          },
+          {
+            "name": "Normandie",
+            "large": false
+          },
+          {
+            "name": "Maine",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "SCOTLAND",
+            "value": 2
+          },
+          {
+            "area": "PORTUGAL",
+            "value": 2
+          },
+          {
+            "area": "BRITTANY & NORMANDY",
+            "value": 1
+          },
+          {
+            "area": "SEINE",
+            "value": 1
+          },
+          {
+            "area": "FLANDERS & WAL.",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Portugal",
+        "merchants": [
+          "English Channel",
+          "Bordeaux"
+        ],
+        "military": [
+          {
+            "where": "EAST ANGLIA",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "ENGLISH CHANNEL",
+            "what": "2 L. Ships"
+          },
+          {
+            "where": "E. ATLANTIC",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Henry VI Lancaster",
+          "years": "1422–61 and 1470–71",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-001-005.md › 003-1 England 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:17",
+      "overlordId1444": null
+    },
+    {
+      "id": "ethiopia",
+      "name": "Ethiopia",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Ethiopia",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:27",
+      "overlordId1444": null
+    },
+    {
+      "id": "fars",
+      "name": "Fars",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Fars",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Timurids",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:54",
+      "overlordId1444": "timurids"
+    },
+    {
+      "id": "ferrara",
+      "name": "Ferrara",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "C. Italy",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:89",
+      "overlordId1444": null
+    },
+    {
+      "id": "flanders",
+      "name": "Flanders",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Flan. & Wall.",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Burgundy",
+      "marker1444": "не HRE",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:56",
+      "overlordId1444": "burgundy"
+    },
+    {
+      "id": "florence",
+      "name": "Florence",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "C. Italy",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:90",
+      "overlordId1444": null
+    },
+    {
+      "id": "france",
+      "name": "France",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Seine",
+      "religion1444": "catholic",
+      "tax1444": 16,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 29,
+      "printed": {
+        "y1444": "C 16",
+        "y1618": "CR 29"
+      },
+      "setup": {
+        "id": "france",
+        "name": "France",
+        "nameEn": "France",
+        "card": "004-1",
+        "provinces": [
+          {
+            "name": "Paris",
+            "large": true
+          },
+          {
+            "name": "Champagne",
+            "large": true
+          },
+          {
+            "name": "Orléans",
+            "large": true
+          },
+          {
+            "name": "Lyon",
+            "large": true
+          },
+          {
+            "name": "Saintonge",
+            "large": false
+          },
+          {
+            "name": "Poitou",
+            "large": false
+          },
+          {
+            "name": "Armagnac",
+            "large": false
+          },
+          {
+            "name": "Limousin",
+            "large": false
+          },
+          {
+            "name": "Berry",
+            "large": false
+          },
+          {
+            "name": "Bourbon",
+            "large": false
+          },
+          {
+            "name": "Toulouse",
+            "large": false
+          },
+          {
+            "name": "Montpellier",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "LANGUEDOC",
+            "value": 2
+          },
+          {
+            "area": "SCOTLAND",
+            "value": 2
+          },
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›Scotland, ›Provence, [Claim]: AQUITAINE, BRIT. & NORMANDY",
+        "merchants": [
+          "Champ.",
+          "Bordeaux"
+        ],
+        "military": [
+          {
+            "where": "SEINE",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "AQUITAINE",
+            "what": "Army 2: 1 Infantry"
+          },
+          {
+            "where": "BAY OF BISCAY",
+            "what": "L. Ship"
+          },
+          {
+            "where": "GULF OF LION",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Charles VII de Valois",
+          "years": "1422–1461",
+          "mortality": "треугольник",
+          "abilities": {
+            "adm": 3,
+            "dip": 1,
+            "mil": 3
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "три Infantry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-001-005.md › 004-1 France 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:24",
+      "overlordId1444": null
+    },
+    {
+      "id": "frankfurt",
+      "name": "Frankfurt",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:79",
+      "overlordId1444": null
+    },
+    {
+      "id": "friesland",
+      "name": "Friesland",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Netherlands",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:63",
+      "overlordId1444": null
+    },
+    {
+      "id": "fulo",
+      "name": "Fulo*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mali",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:33",
+      "overlordId1444": null
+    },
+    {
+      "id": "gazikumukh",
+      "name": "Gazikumukh*",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Caucasus",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "M 1"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:55",
+      "overlordId1444": null
+    },
+    {
+      "id": "gelre",
+      "name": "Gelre",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Netherlands",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:64",
+      "overlordId1444": null
+    },
+    {
+      "id": "genoa",
+      "name": "Genoa",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Lombardy",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 3,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": "CR 3"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:94",
+      "overlordId1444": null
+    },
+    {
+      "id": "georgia",
+      "name": "Georgia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Transcaucasia",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:67",
+      "overlordId1444": null
+    },
+    {
+      "id": "granada",
+      "name": "Granada",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Andalucia",
+      "religion1444": "muslim",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:11",
+      "overlordId1444": null
+    },
+    {
+      "id": "great-horde",
+      "name": "Great Horde",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Saratov",
+      "religion1444": "muslim",
+      "tax1444": 7,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 7",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:37",
+      "overlordId1444": null
+    },
+    {
+      "id": "gujarat",
+      "name": "Gujarat",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Gujarat",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:56",
+      "overlordId1444": null
+    },
+    {
+      "id": "hamburg",
+      "name": "Hamburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Lower Saxony",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:61",
+      "overlordId1444": null
+    },
+    {
+      "id": "hejaz",
+      "name": "Hejaz",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Hejaz",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Mamluks",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:57",
+      "overlordId1444": "mamluks"
+    },
+    {
+      "id": "holland",
+      "name": "Holland",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Netherlands",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Burgundy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:65",
+      "overlordId1444": "burgundy"
+    },
+    {
+      "id": "holstein",
+      "name": "Holstein",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Jutland",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Denmark",
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:58",
+      "overlordId1444": "denmark"
+    },
+    {
+      "id": "hormuz",
+      "name": "Hormuz",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Hormuz",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:59",
+      "overlordId1444": null
+    },
+    {
+      "id": "hungary",
+      "name": "Hungary",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Hun. Plain",
+      "religion1444": "catholic",
+      "tax1444": 8,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 8+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:107",
+      "overlordId1444": null
+    },
+    {
+      "id": "imereti",
+      "name": "Imereti",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Circassia",
+      "religion1444": "orthodox",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "O 2",
+        "y1618": "O 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:58",
+      "overlordId1444": null
+    },
+    {
+      "id": "inca",
+      "name": "Inca",
+      "boards": [
+        "DC"
+      ],
+      "section": "America",
+      "capitalArea": "Cuzco",
+      "religion1444": null,
+      "tax1444": 5,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "5D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:12",
+      "overlordId1444": null
+    },
+    {
+      "id": "japan",
+      "name": "Japan",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Honshu",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": "3D",
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:80",
+      "overlordId1444": null
+    },
+    {
+      "id": "jenne",
+      "name": "Jenne*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Songhai",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:36",
+      "overlordId1444": null
+    },
+    {
+      "id": "kanem-bornu",
+      "name": "Kanem Bornu*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Katsina",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:28",
+      "overlordId1444": null
+    },
+    {
+      "id": "karaman",
+      "name": "Karaman",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Karaman",
+      "religion1444": "muslim",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:61",
+      "overlordId1444": null
+    },
+    {
+      "id": "katsina",
+      "name": "Katsina",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Katsina",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:29",
+      "overlordId1444": null
+    },
+    {
+      "id": "kazakh",
+      "name": "Kazakh*",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Kazakhstan",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": null,
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:98",
+      "overlordId1444": null
+    },
+    {
+      "id": "kazan",
+      "name": "Kazan",
+      "boards": [
+        "EE",
+        "DC"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Kazan",
+      "religion1444": "muslim",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 3",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:20",
+      "overlordId1444": null
+    },
+    {
+      "id": "khiva",
+      "name": "Khiva*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Khiva",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:61",
+      "overlordId1444": null
+    },
+    {
+      "id": "kilwa",
+      "name": "Kilwa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Kilwa",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:30",
+      "overlordId1444": null
+    },
+    {
+      "id": "knights",
+      "name": "Knights*",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Sicily",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "не HRE",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:98",
+      "overlordId1444": null
+    },
+    {
+      "id": "kongo",
+      "name": "Kongo",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Kongo",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:31",
+      "overlordId1444": null
+    },
+    {
+      "id": "korea",
+      "name": "Korea",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Korea",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:83",
+      "overlordId1444": null
+    },
+    {
+      "id": "kurland",
+      "name": "Kurland*",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Estonia & Liv.",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:16",
+      "overlordId1444": null
+    },
+    {
+      "id": "leinster",
+      "name": "Leinster",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Ireland",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:19",
+      "overlordId1444": null
+    },
+    {
+      "id": "liege",
+      "name": "Liege",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Flan. & Wall.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:57",
+      "overlordId1444": null
+    },
+    {
+      "id": "lithuania",
+      "name": "Lithuania",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Lithuania",
+      "religion1444": "catholic",
+      "tax1444": 12,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 12",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:21",
+      "overlordId1444": null
+    },
+    {
+      "id": "livonian-order",
+      "name": "Livonian Ord.",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Estonia & Liv.",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:17",
+      "overlordId1444": null
+    },
+    {
+      "id": "lorraine",
+      "name": "Lorraine",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Rhineland",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": "P 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:72",
+      "overlordId1444": null
+    },
+    {
+      "id": "lubeck",
+      "name": "Lübeck",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Pomerania",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:67",
+      "overlordId1444": null
+    },
+    {
+      "id": "madagascar",
+      "name": "Madagascar",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Madagascar",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:32",
+      "overlordId1444": null
+    },
+    {
+      "id": "magdeburg",
+      "name": "Magdeburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Lower Saxony",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:62",
+      "overlordId1444": null
+    },
+    {
+      "id": "mainz",
+      "name": "Mainz",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Rhineland",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:73",
+      "overlordId1444": null
+    },
+    {
+      "id": "majapahit",
+      "name": "Majapahit",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Java",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:82",
+      "overlordId1444": null
+    },
+    {
+      "id": "malacca",
+      "name": "Malacca",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Malacca",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:84",
+      "overlordId1444": null
+    },
+    {
+      "id": "mali",
+      "name": "Mali",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mali",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:34",
+      "overlordId1444": null
+    },
+    {
+      "id": "mamluks",
+      "name": "Mamluks",
+      "boards": [
+        "EE",
+        "DC"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Egypt",
+      "religion1444": "muslim",
+      "tax1444": 15,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 15+v",
+        "y1618": null
+      },
+      "setup": {
+        "id": "mamluks",
+        "name": "Mamluks",
+        "nameEn": "Mamluks",
+        "card": "015-1",
+        "provinces": [
+          {
+            "name": "Qahirah",
+            "large": true
+          },
+          {
+            "name": "Halab",
+            "large": true
+          },
+          {
+            "name": "Bangazi",
+            "large": false
+          },
+          {
+            "name": "Iskandariyya",
+            "large": false
+          },
+          {
+            "name": "Dumyat",
+            "large": false
+          },
+          {
+            "name": "Fayyum",
+            "large": false
+          },
+          {
+            "name": "Gazzah",
+            "large": false
+          },
+          {
+            "name": "Jaffa",
+            "large": false
+          },
+          {
+            "name": "Al-Quds",
+            "large": false
+          },
+          {
+            "name": "Tarabulus",
+            "large": false
+          },
+          {
+            "name": "Dimashq",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Hejaz",
+            "large": false
+          }
+        ],
+        "distantProvinces": [
+          {
+            "name": "Upper Egypt",
+            "large": true
+          },
+          {
+            "name": "Distant [Vassal token]: Hejaz",
+            "large": false
+          }
+        ],
+        "influence": [
+          {
+            "area": "KARAMAN",
+            "value": 2
+          },
+          {
+            "area": "KURDISTAN",
+            "value": 1
+          },
+          {
+            "area": "TRIPOLITANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Alexandria",
+          "Aleppo"
+        ],
+        "military": [
+          {
+            "where": "EGYPT",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "E. MEDITERRANEAN",
+            "what": "L. Ship, Fleet: 2 Galleys"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Jaqmaq Burji",
+          "years": "1438–1453",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 2
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "два Cavalry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-011-015.md › 015-1 Mamluks 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:60",
+      "overlordId1444": null
+    },
+    {
+      "id": "manchu",
+      "name": "Manchu",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Manchu",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:99",
+      "overlordId1444": null
+    },
+    {
+      "id": "mantua",
+      "name": "Mantua",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Lombardy",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "CR 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:95",
+      "overlordId1444": null
+    },
+    {
+      "id": "mazovia",
+      "name": "Mazovia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Maz. & Malop.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Poland",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:24",
+      "overlordId1444": "poland"
+    },
+    {
+      "id": "mecklenburg",
+      "name": "Mecklenburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Pomerania",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:68",
+      "overlordId1444": null
+    },
+    {
+      "id": "milan",
+      "name": "Milan",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Lombardy",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:96",
+      "overlordId1444": null
+    },
+    {
+      "id": "ming",
+      "name": "Ming",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Beijing",
+      "religion1444": null,
+      "tax1444": 10,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 10,
+      "printed": {
+        "y1444": "10D",
+        "y1618": "10D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:76",
+      "overlordId1444": null
+    },
+    {
+      "id": "moldavia",
+      "name": "Moldavia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moldavia",
+      "religion1444": "orthodox",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Poland",
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "O 2",
+        "y1618": "O 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:27",
+      "overlordId1444": "poland"
+    },
+    {
+      "id": "mongolia",
+      "name": "Mongolia",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Mongolia",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": "Oirat",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 3,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "3D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:100",
+      "overlordId1444": "oirat"
+    },
+    {
+      "id": "morocco",
+      "name": "Morocco",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "N. Morocco",
+      "religion1444": "muslim",
+      "tax1444": 6,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 5,
+      "printed": {
+        "y1444": "M 6",
+        "y1618": "M 5"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
+      "overlordId1444": null
+    },
+    {
+      "id": "mughals",
+      "name": "Mughals*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Delhi",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 8,
+      "printed": {
+        "y1444": null,
+        "y1618": "8D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:53",
+      "overlordId1444": null
+    },
+    {
+      "id": "munster",
+      "name": "Münster",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:80",
+      "overlordId1444": null
+    },
+    {
+      "id": "muscovy",
+      "name": "Muscovy",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moscow & R.",
+      "religion1444": "orthodox",
+      "tax1444": 10,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 10+v",
+        "y1618": null
+      },
+      "setup": {
+        "id": "muscovy",
+        "name": "Muscovy",
+        "nameEn": "Muscovy",
+        "card": "005-1",
+        "provinces": [
+          {
+            "name": "Moskva",
+            "large": false
+          },
+          {
+            "name": "Rzhev",
+            "large": false
+          },
+          {
+            "name": "Vladimir",
+            "large": false
+          },
+          {
+            "name": "Kasimov",
+            "large": false
+          },
+          {
+            "name": "Murom",
+            "large": false
+          },
+          {
+            "name": "Suzdal",
+            "large": false
+          },
+          {
+            "name": "Vologda",
+            "large": false
+          },
+          {
+            "name": "Galich",
+            "large": false
+          },
+          {
+            "name": "Viatka",
+            "large": false
+          },
+          {
+            "name": "Nizhny Novgorod",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Beloozero",
+            "large": false
+          },
+          {
+            "name": "Perm",
+            "large": false
+          },
+          {
+            "name": "Yaroslavl",
+            "large": false
+          },
+          {
+            "name": "Pskov",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "MOSCOW & RYAZAN",
+            "value": 2
+          },
+          {
+            "area": "NOVGOROD",
+            "value": 1
+          },
+          {
+            "area": "VOLOGDA",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL RUSSIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Tver, ›Odoyev",
+        "merchants": [
+          "Kazan",
+          "Novgorod"
+        ],
+        "military": [
+          {
+            "where": "MOSCOW & RYAZAN",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Vasiliy II Rurikovich",
+          "years": "1425–1462",
+          "mortality": "крест",
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 2
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "два Cavalry Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-001-005.md › 005-1 Muscovy 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:28",
+      "overlordId1444": null
+    },
+    {
+      "id": "mushasha",
+      "name": "Mushasha",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Basra",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:49",
+      "overlordId1444": null
+    },
+    {
+      "id": "mutapa",
+      "name": "Mutapa",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Mutapa",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:35",
+      "overlordId1444": null
+    },
+    {
+      "id": "najd",
+      "name": "Najd",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Najd",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:62",
+      "overlordId1444": null
+    },
+    {
+      "id": "naples",
+      "name": "Naples",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Naples",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": "Aragon",
+      "marker1444": "не HRE",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:99",
+      "overlordId1444": "aragon"
+    },
+    {
+      "id": "navarra",
+      "name": "Navarra",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Aragon",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:13",
+      "overlordId1444": null
+    },
+    {
+      "id": "naxos",
+      "name": "Naxos",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Aegean Arch.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Venice",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:11",
+      "overlordId1444": "venice"
+    },
+    {
+      "id": "netherlands",
+      "name": "Netherlands*",
+      "boards": [
+        "WE",
+        "DC",
+        "DC"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Netherlands",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 9,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 9"
+      },
+      "setup": {
+        "id": "netherlands",
+        "name": "Netherlands",
+        "nameEn": "Netherlands",
+        "card": "011-1",
+        "provinces": [
+          {
+            "name": "Amsterdam and Zeeland",
+            "large": false
+          },
+          {
+            "name": "or Brugge and Gent",
+            "large": false
+          },
+          {
+            "name": "or Antwerpen and Breda",
+            "large": false
+          }
+        ],
+        "provinceChoice": true,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "NETHERLANDS",
+            "value": 2
+          },
+          {
+            "area": "FLANDERS & WALLONIA",
+            "value": 2
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          },
+          {
+            "area": "LOWER SAXONY",
+            "value": 1
+          },
+          {
+            "area": "SEINE",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Burgundy",
+        "merchants": [
+          "English Channel",
+          "North Sea"
+        ],
+        "military": [
+          {
+            "where": "ENGLISH CHANNEL",
+            "what": "L. Ship"
+          },
+          {
+            "where": "NORTH SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": "Estates-General",
+          "name": null,
+          "years": null,
+          "mortality": null,
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1444-011-015.md › 011-1 Netherlands 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:66",
+      "overlordId1444": null
+    },
+    {
+      "id": "nogai",
+      "name": "Nogai*",
+      "boards": [
+        "EE",
+        "DC"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Astrakhan",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "2D",
+        "y1618": "M 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:54",
+      "overlordId1444": null
+    },
+    {
+      "id": "norway",
+      "name": "Norway",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Østlandet",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:27",
+      "overlordId1444": null
+    },
+    {
+      "id": "novgorod",
+      "name": "Novgorod",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Novgorod",
+      "religion1444": "orthodox",
+      "tax1444": 7,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 7",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:33",
+      "overlordId1444": null
+    },
+    {
+      "id": "nuremberg",
+      "name": "Nuremberg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Saxony",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:75",
+      "overlordId1444": null
+    },
+    {
+      "id": "odoyev",
+      "name": "Odoyev",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moscow & R.",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:29",
+      "overlordId1444": null
+    },
+    {
+      "id": "oirat",
+      "name": "Oirat",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Oirat",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:102",
+      "overlordId1444": null
+    },
+    {
+      "id": "ottomans",
+      "name": "Ottomans*",
+      "boards": [
+        "WE",
+        "EE",
+        "DC",
+        "DC"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Mace. & Thr.",
+      "religion1444": "muslim",
+      "tax1444": 15,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 53,
+      "printed": {
+        "y1444": "M 15",
+        "y1618": "M 53+v"
+      },
+      "setup": {
+        "id": "ottomans",
+        "name": "Ottomans",
+        "nameEn": "Ottomans",
+        "card": "006-1",
+        "provinces": [
+          {
+            "name": "Edirne",
+            "large": true
+          },
+          {
+            "name": "Hüdavendigar",
+            "large": true
+          },
+          {
+            "name": "Selanik",
+            "large": false
+          },
+          {
+            "name": "Yanya",
+            "large": false
+          },
+          {
+            "name": "Sofya",
+            "large": false
+          },
+          {
+            "name": "Silistre",
+            "large": false
+          },
+          {
+            "name": "Ankara",
+            "large": false
+          },
+          {
+            "name": "Izmir",
+            "large": false
+          },
+          {
+            "name": "Kütahya",
+            "large": false
+          },
+          {
+            "name": "Menteşe",
+            "large": false
+          },
+          {
+            "name": "Teke",
+            "large": false
+          },
+          {
+            "name": "Amasya",
+            "large": false
+          },
+          {
+            "name": "Sivas",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "KARAMAN",
+            "value": 2
+          },
+          {
+            "area": "KURDISTAN",
+            "value": 1
+          },
+          {
+            "area": "RUM",
+            "value": 1
+          },
+          {
+            "area": "WALLACHIA & BULGARIA",
+            "value": 1
+          },
+          {
+            "area": "SERBIA & ALBANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Claim]: MACEDONIA & THRACE",
+        "merchants": [
+          "Black Sea",
+          "Alexandria"
+        ],
+        "military": [
+          {
+            "where": "MACEDONIA & THRACE",
+            "what": "Army 1: 2 Infantry, 1 Cavalry"
+          },
+          {
+            "where": "AEGEAN SEA",
+            "what": "L. Ship, Fleet: 3 Galleys"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Mehmed II Osmanlı",
+          "years": "1444–46 and 1451–81",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 3,
+            "dip": 2,
+            "mil": 4
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "три Artillery Dice"
+        },
+        "source": "EU4/transcription/cards/setup-1444-006-010.md › 006-1 Ottomans 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:113",
+      "overlordId1444": null
+    },
+    {
+      "id": "papal-states",
+      "name": "Papal St.",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "C. Italy",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "не HRE",
+      "religion1618": "counter-reformed",
+      "tax1618": 5,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": "CR 5"
+      },
+      "setup": {
+        "id": "papal-states",
+        "name": "Papal States",
+        "nameEn": "Papal States",
+        "card": "012-1",
+        "provinces": [
+          {
+            "name": "Roma",
+            "large": true
+          },
+          {
+            "name": "Ancona",
+            "large": false
+          },
+          {
+            "name": "Avignon",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "CENTRAL ITALY",
+            "value": 2
+          },
+          {
+            "area": "LOMBARDY",
+            "value": 2
+          },
+          {
+            "area": "VENETIA",
+            "value": 1
+          },
+          {
+            "area": "NAPLES",
+            "value": 1
+          },
+          {
+            "area": "ARAGON",
+            "value": 1
+          },
+          {
+            "area": "BURGUNDY",
+            "value": 1
+          },
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 1
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          },
+          {
+            "area": "FLANDERS & WALLONIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Genoa",
+          "Adriatic Sea"
+        ],
+        "military": [
+          {
+            "where": "CENTRAL ITALY",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Nicholaus V",
+          "years": "1447–1455",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 3,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": true,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1444-011-015.md › 012-1 Papal States 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:91",
+      "overlordId1444": null
+    },
+    {
+      "id": "parma",
+      "name": "Parma*",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Lombardy",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "CR 1"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:97",
+      "overlordId1444": null
+    },
+    {
+      "id": "pasai",
+      "name": "Pasai",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Aceh",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:75",
+      "overlordId1444": null
+    },
+    {
+      "id": "perm",
+      "name": "Perm",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Perm",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Muscovy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:35",
+      "overlordId1444": "muscovy"
+    },
+    {
+      "id": "persia",
+      "name": "Persia*",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Isfahan",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 10,
+      "printed": {
+        "y1444": null,
+        "y1618": "10D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:66",
+      "overlordId1444": null
+    },
+    {
+      "id": "poland",
+      "name": "Poland",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Maz. & Malop.",
+      "religion1444": "catholic",
+      "tax1444": 9,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 9+v",
+        "y1618": null
+      },
+      "setup": {
+        "id": "poland",
+        "name": "Poland",
+        "nameEn": "Poland",
+        "card": "007-1",
+        "provinces": [
+          {
+            "name": "Kraków",
+            "large": true
+          },
+          {
+            "name": "Lublin",
+            "large": false
+          },
+          {
+            "name": "Sandomierz",
+            "large": false
+          },
+          {
+            "name": "Poznań",
+            "large": false
+          },
+          {
+            "name": "Kalisz",
+            "large": false
+          },
+          {
+            "name": "Sieradz",
+            "large": false
+          },
+          {
+            "name": "Lwów",
+            "large": false
+          },
+          {
+            "name": "Podole",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Warszawa",
+            "large": false
+          },
+          {
+            "name": "Suceava",
+            "large": false
+          },
+          {
+            "name": "Basarabia",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "LITHUANIA",
+            "value": 2
+          },
+          {
+            "area": "RED RUTHENIA",
+            "value": 1
+          },
+          {
+            "area": "MAZOVIA & MALOPOLSKA",
+            "value": 1
+          },
+          {
+            "area": "BOHEMIA",
+            "value": 1
+          },
+          {
+            "area": "ROYAL HUNGARY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Royal Marriage]: ›Lithuania",
+        "merchants": [
+          "Krakow",
+          "Kiev"
+        ],
+        "military": [
+          {
+            "where": "MAZOVIA & MALOPOLSKA",
+            "what": "Army 1: 2 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": true,
+          "council": null,
+          "name": null,
+          "years": null,
+          "mortality": null,
+          "abilities": {
+            "adm": 1,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1444-006-010.md › 007-1 Poland 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:111",
+      "overlordId1444": null
+    },
+    {
+      "id": "polish-lithuania",
+      "name": "Polish-Lith. C.*",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Maz. & Malop.",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 22,
+      "printed": {
+        "y1444": null,
+        "y1618": "C 22+v"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:112",
+      "overlordId1444": null
+    },
+    {
+      "id": "pomerania",
+      "name": "Pomerania",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Pomerania",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:69",
+      "overlordId1444": null
+    },
+    {
+      "id": "portugal",
+      "name": "Portugal",
+      "boards": [
+        "WE",
+        "DC",
+        "DC",
+        "DC",
+        "DC"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Portugal",
+      "religion1444": "catholic",
+      "tax1444": 6,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 15,
+      "printed": {
+        "y1444": "C 6",
+        "y1618": "C 15+v"
+      },
+      "setup": {
+        "id": "portugal",
+        "name": "Portugal",
+        "nameEn": "Portugal",
+        "card": "010-1",
+        "provinces": [
+          {
+            "name": "Lisboa",
+            "large": true
+          },
+          {
+            "name": "Porto",
+            "large": false
+          },
+          {
+            "name": "Beira",
+            "large": false
+          },
+          {
+            "name": "Ceuta",
+            "large": false
+          },
+          {
+            "name": "Madeira",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "ARAGON",
+            "value": 2
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›England, Distant [Claim]: Gold Coast",
+        "merchants": [
+          "Sevilla",
+          "Bordeaux"
+        ],
+        "military": [
+          {
+            "where": "PORTUGAL",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "C. ATLANTIC",
+            "what": "2 L. Ships"
+          }
+        ],
+        "colonists": 1,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Pedro (regent) Aviz",
+          "years": "1439–1448",
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 3,
+            "dip": 2,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-006-010.md › 010-1 Portugal 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:22",
+      "overlordId1444": null
+    },
+    {
+      "id": "provence",
+      "name": "Provence",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Languedoc",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:21",
+      "overlordId1444": null
+    },
+    {
+      "id": "pskov",
+      "name": "Pskov",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Novgorod",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Muscovy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:34",
+      "overlordId1444": "muscovy"
+    },
+    {
+      "id": "qara-qoyunlu",
+      "name": "Qara Qoyunlu",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Transcaucasia",
+      "religion1444": "muslim",
+      "tax1444": 7,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 7+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:68",
+      "overlordId1444": null
+    },
+    {
+      "id": "ragusa",
+      "name": "Ragusa",
+      "boards": [
+        "WE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Dalmatia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:110",
+      "overlordId1444": null
+    },
+    {
+      "id": "ramazan",
+      "name": "Ramazan",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Karaman",
+      "religion1444": "muslim",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:62",
+      "overlordId1444": null
+    },
+    {
+      "id": "riga",
+      "name": "Riga",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Estonia & Liv.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:18",
+      "overlordId1444": null
+    },
+    {
+      "id": "russia",
+      "name": "Russia*",
+      "boards": [
+        "EE",
+        "DC"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moscow & R.",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 29,
+      "printed": {
+        "y1444": null,
+        "y1618": "O 29+v"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
+      "overlordId1444": null
+    },
+    {
+      "id": "ryazan",
+      "name": "Ryazan",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moscow & R.",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:31",
+      "overlordId1444": null
+    },
+    {
+      "id": "salzburg",
+      "name": "Salzburg",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Bavaria & Swa.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:48",
+      "overlordId1444": null
+    },
+    {
+      "id": "savoy",
+      "name": "Savoy",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Burgundy",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 3,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": "CR 3"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:54",
+      "overlordId1444": null
+    },
+    {
+      "id": "saxony",
+      "name": "Saxony",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Saxony",
+      "religion1444": "catholic",
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 3,
+      "printed": {
+        "y1444": "C 3",
+        "y1618": "P 3"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:76",
+      "overlordId1444": null
+    },
+    {
+      "id": "scotland",
+      "name": "Scotland",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Scotland",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 4,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": "P 4"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:23",
+      "overlordId1444": null
+    },
+    {
+      "id": "serbia",
+      "name": "Serbia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Serbia & Alb.",
+      "religion1444": "orthodox",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:39",
+      "overlordId1444": null
+    },
+    {
+      "id": "shirvan",
+      "name": "Shirvan",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Caucasus",
+      "religion1444": "muslim",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:56",
+      "overlordId1444": null
+    },
+    {
+      "id": "siena",
+      "name": "Siena",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "C. Italy",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:92",
+      "overlordId1444": null
+    },
+    {
+      "id": "silesia",
+      "name": "Silesia",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Wielkopolska",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Bohemia",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:82",
+      "overlordId1444": "bohemia"
+    },
+    {
+      "id": "songhai",
+      "name": "Songhai",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Songhai",
+      "religion1444": null,
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "2D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:37",
+      "overlordId1444": null
+    },
+    {
+      "id": "spain",
+      "name": "Spain*",
+      "boards": [
+        "WE",
+        "DC",
+        "DC"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Castile",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "counter-reformed",
+      "tax1618": 52,
+      "printed": {
+        "y1444": null,
+        "y1618": "CR 52"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:16",
+      "overlordId1444": null
+    },
+    {
+      "id": "stettin",
+      "name": "Stettin*",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Pomerania",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 2"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:70",
+      "overlordId1444": null
+    },
+    {
+      "id": "sweden",
+      "name": "Sweden",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Svealand",
+      "religion1444": "catholic",
+      "tax1444": 7,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 10,
+      "printed": {
+        "y1444": "C 7",
+        "y1618": "P 10"
+      },
+      "setup": {
+        "id": "sweden",
+        "name": "Sweden",
+        "nameEn": "Sweden",
+        "card": "009-1",
+        "provinces": [
+          {
+            "name": "Stockholm",
+            "large": false
+          },
+          {
+            "name": "Bergslagen",
+            "large": false
+          },
+          {
+            "name": "Östergötland",
+            "large": false
+          },
+          {
+            "name": "Hälsingland",
+            "large": false
+          },
+          {
+            "name": "Österbotten",
+            "large": false
+          },
+          {
+            "name": "Åbo",
+            "large": false
+          },
+          {
+            "name": "Nyland",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "TRØNDELAG",
+            "value": 2
+          },
+          {
+            "area": "STLANDET",
+            "value": 1
+          },
+          {
+            "area": "JUTLAND",
+            "value": 1
+          },
+          {
+            "area": "POMERANIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance] + [Royal Marriage]: ›Denmark, [Royal Marriage]: ›Norway",
+        "merchants": [
+          "Baltic Sea",
+          "Lübeck"
+        ],
+        "military": [
+          {
+            "where": "SVEALAND",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "BALTIC SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": "Privy Council",
+          "name": null,
+          "years": null,
+          "mortality": null,
+          "abilities": {
+            "adm": 1,
+            "dip": 1,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1444-006-010.md › 009-1 Sweden 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:26",
+      "overlordId1444": null
+    },
+    {
+      "id": "switzerland",
+      "name": "Switzerland",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Switzerland",
+      "religion1444": "catholic",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 3,
+      "printed": {
+        "y1444": "C 2",
+        "y1618": "P 3"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:100",
+      "overlordId1444": null
+    },
+    {
+      "id": "taungu",
+      "name": "Taungu*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Far East",
+      "capitalArea": "Burma",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:79",
+      "overlordId1444": null
+    },
+    {
+      "id": "teutonic-order",
+      "name": "Teutonic Ord.",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "East of the HRE",
+      "capitalArea": "Prussia",
+      "religion1444": "catholic",
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 4",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:114",
+      "overlordId1444": null
+    },
+    {
+      "id": "the-palatinate",
+      "name": "The Palatinate",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Rhineland",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:74",
+      "overlordId1444": null
+    },
+    {
+      "id": "timbuktu",
+      "name": "Timbuktu",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Timbuktu",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "1D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:38",
+      "overlordId1444": null
+    },
+    {
+      "id": "timurids",
+      "name": "Timurids",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Herat",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "3D+v",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:58",
+      "overlordId1444": null
+    },
+    {
+      "id": "tlemcen",
+      "name": "Tlemcen",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "Algiers",
+      "religion1444": "muslim",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "M 2",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:36",
+      "overlordId1444": null
+    },
+    {
+      "id": "transoxiana",
+      "name": "Transoxiana",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Samarkand",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": "Timurids",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "3D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:64",
+      "overlordId1444": "timurids"
+    },
+    {
+      "id": "transylvania",
+      "name": "Transylvania*",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Transylvania",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 2"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:40",
+      "overlordId1444": null
+    },
+    {
+      "id": "trebizond",
+      "name": "Trebizond",
+      "boards": [
+        "EE"
+      ],
+      "section": "Middle East",
+      "capitalArea": "Rum",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:66",
+      "overlordId1444": null
+    },
+    {
+      "id": "trier",
+      "name": "Trier",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Westphalia",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "catholic",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "C 1"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:81",
+      "overlordId1444": null
+    },
+    {
+      "id": "tripoli",
+      "name": "Tripoli*",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "Tripolitania",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "M 1"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:39",
+      "overlordId1444": null
+    },
+    {
+      "id": "tunis",
+      "name": "Tunis",
+      "boards": [
+        "WE"
+      ],
+      "section": "Northwest Africa",
+      "capitalArea": "Tunisia",
+      "religion1444": "muslim",
+      "tax1444": 6,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "muslim",
+      "tax1618": 4,
+      "printed": {
+        "y1444": "M 6",
+        "y1618": "M 4"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:40",
+      "overlordId1444": null
+    },
+    {
+      "id": "tuscany",
+      "name": "Tuscany*",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "C. Italy",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "не HRE",
+      "religion1618": "counter-reformed",
+      "tax1618": 4,
+      "printed": {
+        "y1444": null,
+        "y1618": "CR 4"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:93",
+      "overlordId1444": null
+    },
+    {
+      "id": "tver",
+      "name": "Tver",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Moscow & R.",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:32",
+      "overlordId1444": null
+    },
+    {
+      "id": "tyrone",
+      "name": "Tyrone",
+      "boards": [
+        "WE"
+      ],
+      "section": "Western Europe",
+      "capitalArea": "Ireland",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:20",
+      "overlordId1444": null
+    },
+    {
+      "id": "ulm",
+      "name": "Ulm",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Bavaria & Swa.",
+      "religion1444": "catholic",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": "C 1",
+        "y1618": "P 1"
+      },
+      "setup": {
+        "id": "ulm",
+        "name": "Ulm",
+        "nameEn": "Ulm",
+        "card": "017-1",
+        "provinces": [
+          {
+            "name": "Ulm",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "BAVARIA & SWABIA",
+            "value": 2
+          },
+          {
+            "area": "SWITZERLAND",
+            "value": 2
+          },
+          {
+            "area": "RHINELAND",
+            "value": 1
+          },
+          {
+            "area": "SAXONY",
+            "value": 1
+          },
+          {
+            "area": "WESTPHALIA",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "-",
+        "merchants": [
+          "Wien",
+          "Saxony"
+        ],
+        "military": [
+          {
+            "where": "BAVARIA & SWABIA",
+            "what": "Army 1: 1 Infantry"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Johann Gambolputty of Ulm; правитель Ulm; смертность — квадрат; Administrative 2",
+          "years": null,
+          "mortality": "квадрат",
+          "abilities": {
+            "adm": 2,
+            "dip": 3,
+            "mil": 1
+          },
+          "illHealth": false,
+          "noDiceMentioned": true,
+          "battleDice": null
+        },
+        "source": "EU4/transcription/cards/setup-1444-016-017.md › 017-1 Ulm 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:49",
+      "overlordId1444": null
+    },
+    {
+      "id": "uzbek",
+      "name": "Uzbek",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Tyumen",
+      "religion1444": null,
+      "tax1444": 4,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "4D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:103",
+      "overlordId1444": null
+    },
+    {
+      "id": "venice",
+      "name": "Venice",
+      "boards": [
+        "WE",
+        "EE"
+      ],
+      "section": "HRE & Italy — Alps & Italy",
+      "capitalArea": "Venetia",
+      "religion1444": "catholic",
+      "tax1444": 7,
+      "hasVassalToken": true,
+      "overlord1444": null,
+      "marker1444": "не HRE",
+      "religion1618": "catholic",
+      "tax1618": 7,
+      "printed": {
+        "y1444": "C 7+v",
+        "y1618": "C 7"
+      },
+      "setup": {
+        "id": "venice",
+        "name": "Venice",
+        "nameEn": "Venice",
+        "card": "014-1",
+        "provinces": [
+          {
+            "name": "Venezia",
+            "large": true
+          },
+          {
+            "name": "Verona",
+            "large": false
+          },
+          {
+            "name": "Treviso",
+            "large": false
+          },
+          {
+            "name": "Brescia",
+            "large": false
+          },
+          {
+            "name": "Zara",
+            "large": false
+          },
+          {
+            "name": "Creta",
+            "large": false
+          }
+        ],
+        "provinceChoice": false,
+        "vassals": [
+          {
+            "name": "Naxos",
+            "large": false
+          }
+        ],
+        "distantProvinces": [],
+        "influence": [
+          {
+            "area": "LOMBARDY",
+            "value": 1
+          },
+          {
+            "area": "CENTRAL ITALY",
+            "value": 1
+          },
+          {
+            "area": "DALMATIA",
+            "value": 1
+          },
+          {
+            "area": "GREECE",
+            "value": 1
+          },
+          {
+            "area": "AEGEAN ARCHIPELAGO",
+            "value": 1
+          },
+          {
+            "area": "EGYPT",
+            "value": 1
+          }
+        ],
+        "imperialInfluence": [],
+        "relations": "[Alliance]: ›Albania, ›Knights",
+        "merchants": [
+          "Adriatic Sea",
+          "Alexandria"
+        ],
+        "military": [
+          {
+            "where": "VENETIA",
+            "what": "Army 1: 2 Infantry"
+          },
+          {
+            "where": "ADRIATIC SEA",
+            "what": "L. Ship, Fleet: 2 Galleys"
+          },
+          {
+            "where": "E. MEDITERRANEAN",
+            "what": "L. Ship"
+          },
+          {
+            "where": "AEGEAN SEA",
+            "what": "L. Ship"
+          }
+        ],
+        "colonists": 0,
+        "ruler": {
+          "interregnum": false,
+          "council": null,
+          "name": "Francesco Foscari",
+          "years": "1423–1457",
+          "mortality": "круг",
+          "abilities": {
+            "adm": 2,
+            "dip": 2,
+            "mil": 3
+          },
+          "illHealth": true,
+          "noDiceMentioned": false,
+          "battleDice": "один Infantry Die"
+        },
+        "source": "EU4/transcription/cards/setup-1444-011-015.md › 014-1 Venice 1444"
+      },
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:101",
+      "overlordId1444": null
+    },
+    {
+      "id": "vijayanagar",
+      "name": "Vijayanagar",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Deccan/Coro.",
+      "religion1444": null,
+      "tax1444": 3,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": "3D",
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:51",
+      "overlordId1444": null
+    },
+    {
+      "id": "wallachia",
+      "name": "Wallachia",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Wall. & Bul.",
+      "religion1444": "orthodox",
+      "tax1444": 2,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 2,
+      "printed": {
+        "y1444": "O 2",
+        "y1618": "O 2"
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:42",
+      "overlordId1444": null
+    },
+    {
+      "id": "warsangali",
+      "name": "Warsangali*",
+      "boards": [
+        "DC"
+      ],
+      "section": "Africa",
+      "capitalArea": "Adal",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "1D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:23",
+      "overlordId1444": null
+    },
+    {
+      "id": "wolgast",
+      "name": "Wolgast*",
+      "boards": [
+        "WE"
+      ],
+      "section": "HRE & Italy — Germany & Low Countries",
+      "capitalArea": "Pomerania",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "protestant",
+      "tax1618": 1,
+      "printed": {
+        "y1444": null,
+        "y1618": "P 1"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:71",
+      "overlordId1444": null
+    },
+    {
+      "id": "yarkand",
+      "name": "Yarkand*",
+      "boards": [
+        "DC"
+      ],
+      "section": "North./Centr. Asia",
+      "capitalArea": "Yarkand",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "2D"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:104",
+      "overlordId1444": null
+    },
+    {
+      "id": "yaroslavl",
+      "name": "Yaroslavl",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "C. Russia",
+      "religion1444": "orthodox",
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": "Muscovy",
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "O 1",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:13",
+      "overlordId1444": "muscovy"
+    },
+    {
+      "id": "yemen",
+      "name": "Yemen",
+      "boards": [
+        "DC"
+      ],
+      "section": "India & Arabia",
+      "capitalArea": "Yemen",
+      "religion1444": null,
+      "tax1444": 1,
+      "hasVassalToken": false,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": null,
+      "tax1618": null,
+      "printed": {
+        "y1444": "1D",
+        "y1618": null
+      },
+      "setup": null,
+      "set": "both",
+      "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:65",
+      "overlordId1444": null
+    },
+    {
+      "id": "zaporozhie",
+      "name": "Zaporozhie*",
+      "boards": [
+        "EE"
+      ],
+      "section": "Eastern Europe",
+      "capitalArea": "Crimea",
+      "religion1444": null,
+      "tax1444": null,
+      "hasVassalToken": null,
+      "overlord1444": null,
+      "marker1444": "",
+      "religion1618": "orthodox",
+      "tax1618": 2,
+      "printed": {
+        "y1444": null,
+        "y1618": "O 2"
+      },
+      "setup": null,
+      "set": "1618",
+      "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:15",
+      "overlordId1444": null
+    }
+  ]
+}

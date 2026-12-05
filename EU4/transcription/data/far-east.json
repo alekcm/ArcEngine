@@ -1,0 +1,209 @@
+{
+  "board": "Far East (Distant Continents, Far East panel)",
+  "source": "user-confirmed counts and letters; port list read from the Far East board",
+  "ports": [
+    {
+      "port": "Aceh",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Malacca",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Siam",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Brunei",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "South Sumatra",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Java",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Moluccas",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Timor",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Vogelkop",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Papua",
+      "zones": [
+        "EAST INDIES"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Philippines",
+      "zones": [
+        "EAST INDIES",
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure",
+      "note": "По указанию пользователя: относится к обоим морям."
+    },
+    {
+      "port": "Canton",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure",
+      "note": "По указанию пользователя: относится к SEA OF JAPAN."
+    },
+    {
+      "port": "Beijing",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "uncertain"
+    },
+    {
+      "port": "Korea",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Honshu",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Kyushu",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Hangzhou",
+      "zones": [
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure",
+      "note": "По указанию пользователя."
+    },
+    {
+      "port": "Western Australia",
+      "zones": [
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "port": "Southern Australia",
+      "zones": [
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "confidence": "uncertain"
+    }
+  ],
+  "trade_nodes": [
+    {
+      "node": "East Indies",
+      "zones": [
+        "EAST INDIES",
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "node": "China & Japan",
+      "zones": [
+        "EAST INDIES",
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure"
+    }
+  ],
+  "boundaries": [
+    {
+      "zones": [
+        "EAST INDIES",
+        "GREAT AUSTRALIAN BIGHT"
+      ],
+      "confidence": "sure"
+    },
+    {
+      "zones": [
+        "EAST INDIES",
+        "SEA OF JAPAN"
+      ],
+      "confidence": "sure"
+    }
+  ],
+  "letters": [
+    {
+      "letter": "E",
+      "from_zone": "INDIAN OCEAN",
+      "to_zone": "EAST INDIES",
+      "confidence": "uncertain"
+    },
+    {
+      "letter": "F",
+      "from_zone": "SEA OF JAPAN",
+      "to_zone": "open",
+      "confidence": "open"
+    },
+    {
+      "letter": "G",
+      "from_zone": "EASTERN PACIFIC",
+      "to_zone": "SEA OF JAPAN",
+      "confidence": "sure"
+    },
+    {
+      "letter": "H",
+      "from_zone": "SOUTHEASTERN PACIFIC",
+      "to_zone": "EAST INDIES",
+      "confidence": "sure"
+    },
+    {
+      "letter": "I",
+      "from_zone": "SOUTHEASTERN PACIFIC",
+      "to_zone": "GREAT AUSTRALIAN BIGHT",
+      "confidence": "uncertain"
+    }
+  ]
+}

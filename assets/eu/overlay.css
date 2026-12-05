@@ -1,0 +1,1135 @@
+/* ============================================================================
+   eu/overlay.css — the look of the EU4 layer: a printed board-game sheet.
+   ----------------------------------------------------------------------------
+   The board game is paper: warm parchment, engraved ink, a little gold. The
+   screen keeps that feel instead of looking like a dashboard: serif titles,
+   hairline double frames, muted seals. Everything is scoped to #eu-overlay and
+   the launcher so nothing leaks into the 3D ArcEngine HUD.
+   ========================================================================== */
+
+:root {
+    --eu-paper: #f2e7cd;
+    --eu-paper-2: #e8d9b8;
+    --eu-ink: #2a2118;
+    --eu-ink-soft: #5b4a35;
+    --eu-ink-faint: #8a7355;
+    --eu-gold: #c9a227;
+    --eu-gold-deep: #98731a;
+    --eu-blood: #b5452f;
+    --eu-line: rgba(42, 33, 24, .22);
+    --eu-shadow: 0 24px 60px rgba(20, 14, 8, .55), 0 2px 0 rgba(255, 255, 255, .35) inset;
+    --eu-serif: "PT Serif", "Noto Serif", Georgia, "Times New Roman", serif;
+    --eu-sans: "PT Sans", "Segoe UI", Roboto, system-ui, sans-serif;
+}
+
+/* --- launcher ------------------------------------------------------------ */
+.eu-launch {
+    position: fixed;
+    right: 18px;
+    bottom: 18px;
+    z-index: 9998;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 2px solid var(--eu-gold);
+    background: radial-gradient(circle at 35% 30%, #4a3826, #211a12 70%);
+    color: var(--eu-paper);
+    font: 700 13px/1 var(--eu-serif);
+    letter-spacing: .06em;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, .5);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.eu-launch:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 12px 30px rgba(0, 0, 0, .6); }
+.eu-launch:active { transform: scale(.98); }
+
+/* --- overlay shell ------------------------------------------------------- */
+.eu-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: none;
+    padding: 28px;
+    background: radial-gradient(120% 90% at 50% 0%, rgba(24, 18, 12, .55), rgba(12, 9, 6, .82));
+    backdrop-filter: blur(2px);
+    font-family: var(--eu-sans);
+    color: var(--eu-ink);
+}
+.eu-overlay.on { display: block; animation: eu-in .18s ease-out; }
+@keyframes eu-in { from { opacity: 0; } to { opacity: 1; } }
+
+.eu-panel {
+    position: relative;
+    height: 100%;
+    max-width: 1500px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    background:
+        linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 30%),
+        repeating-linear-gradient(0deg, rgba(42, 33, 24, .015) 0 1px, transparent 1px 3px),
+        var(--eu-paper);
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 4px;
+    box-shadow: var(--eu-shadow);
+    overflow: hidden;
+}
+.eu-panel::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    border: 1px solid var(--eu-line);
+    pointer-events: none;
+    border-radius: 2px;
+}
+
+/* --- head ---------------------------------------------------------------- */
+.eu-head {
+    display: flex;
+    align-items: baseline;
+    gap: 22px;
+    padding: 16px 26px 12px;
+    border-bottom: 3px double var(--eu-line);
+}
+.eu-head h1 {
+    margin: 0;
+    font: 700 26px/1.1 var(--eu-serif);
+    letter-spacing: .01em;
+    white-space: nowrap;
+}
+.eu-head .eu-sub {
+    font: 400 15px/1 var(--eu-serif);
+    color: var(--eu-ink-faint);
+    letter-spacing: .14em;
+    margin-left: 6px;
+}
+.eu-tabs { display: flex; gap: 4px; flex: 1; }
+.eu-tab {
+    border: 0;
+    background: none;
+    padding: 7px 14px;
+    font: 600 13px/1 var(--eu-sans);
+    letter-spacing: .04em;
+    color: var(--eu-ink-soft);
+    border-bottom: 2px solid transparent;
+    cursor: pointer;
+    text-transform: uppercase;
+}
+.eu-tab:hover { color: var(--eu-ink); }
+.eu-tab.on { color: var(--eu-ink); border-bottom-color: var(--eu-gold); }
+.eu-close {
+    border: 1px solid var(--eu-line);
+    background: transparent;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--eu-ink-soft);
+    cursor: pointer;
+    align-self: center;
+}
+.eu-close:hover { background: rgba(42, 33, 24, .07); color: var(--eu-ink); }
+
+/* --- body ---------------------------------------------------------------- */
+.eu-body { flex: 1; overflow: auto; padding: 20px 26px 28px; }
+.eu-lede {
+    margin: 0 0 16px;
+    max-width: 74ch;
+    font: 400 14px/1.55 var(--eu-sans);
+    color: var(--eu-ink-soft);
+}
+
+/* --- realm cards --------------------------------------------------------- */
+.eu-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 16px;
+    align-items: start;
+}
+.eu-card {
+    position: relative;
+    background: linear-gradient(180deg, #fff8e6, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 3px;
+    box-shadow: 0 3px 0 rgba(42, 33, 24, .12), 0 10px 22px rgba(42, 33, 24, .12);
+    padding: 12px 14px 10px;
+}
+.eu-card::after {
+    content: "";
+    position: absolute;
+    inset: 4px;
+    border: 1px solid var(--eu-line);
+    pointer-events: none;
+}
+.eu-card-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--eu-line);
+    padding-bottom: 6px;
+}
+.eu-card-head h2 { margin: 0; font: 700 19px/1.15 var(--eu-serif); }
+.eu-money { display: flex; align-items: center; gap: 4px; font: 700 18px/1 var(--eu-serif); color: var(--eu-gold-deep); }
+.eu-card-sub {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 0 6px;
+    font-size: 11.5px;
+    letter-spacing: .03em;
+    color: var(--eu-ink-faint);
+    text-transform: uppercase;
+}
+.eu-rel { display: inline-flex; align-items: center; gap: 4px; }
+.eu-ruler {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: var(--eu-ink-soft);
+    padding: 2px 0 8px;
+    border-bottom: 1px dashed var(--eu-line);
+}
+.eu-ruler-name { font: 600 13px/1.2 var(--eu-serif); color: var(--eu-ink); }
+.eu-ruler-years { color: var(--eu-ink-faint); }
+.eu-powers { margin-left: auto; display: flex; gap: 6px; }
+.eu-pw { display: inline-flex; align-items: center; gap: 1px; font: 700 12px/1 var(--eu-sans); }
+
+.eu-card-grid { display: grid; gap: 8px 14px; grid-template-columns: 1fr 1fr; padding: 8px 0 4px; }
+.eu-card-grid section { min-width: 0; }
+.eu-card-grid h3 {
+    margin: 0 0 3px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-card-grid h3 i { font-style: normal; color: var(--eu-gold-deep); }
+.eu-towns, .eu-inf, .eu-mil, .eu-merch { list-style: none; margin: 0; padding: 0; font-size: 12px; line-height: 1.5; }
+.eu-towns { columns: 2; column-gap: 10px; }
+.eu-town.lg { font-weight: 700; }
+.eu-towns i { font-size: 9.5px; text-transform: uppercase; color: var(--eu-gold-deep); margin-left: 3px; letter-spacing: .05em; }
+.eu-inf li, .eu-mil li, .eu-merch li { display: flex; align-items: center; gap: 3px; }
+.eu-inf b { margin-left: auto; }
+.eu-mil em { margin-left: auto; font-style: normal; color: var(--eu-ink-faint); font-size: 11px; text-align: right; }
+.eu-none { color: var(--eu-ink-faint); }
+.eu-card-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--eu-line);
+    font-size: 11px;
+    color: var(--eu-ink-faint);
+}
+.eu-marker { margin-left: auto; font-weight: 700; color: var(--eu-blood); }
+
+/* --- icon dictionary ----------------------------------------------------- */
+.eu-icon-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+}
+.eu-icon-cell {
+    margin: 0;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, .38);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-icon-art { flex: 0 0 40px; display: grid; place-items: center; }
+.eu-icon-cell figcaption { min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+.eu-icon-cell code { font: 600 11px/1.2 ui-monospace, "SFMono-Regular", Menlo, monospace; color: var(--eu-ink); }
+.eu-icon-use { font-size: 10px; color: var(--eu-gold-deep); font-weight: 700; }
+.eu-icon-cell small { flex-basis: 100%; font-size: 10.5px; color: var(--eu-ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* --- rules --------------------------------------------------------------- */
+.eu-gloss { margin: 0; display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.eu-gloss > div { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; background: rgba(255, 255, 255, .35); border-left: 3px solid var(--eu-gold); }
+.eu-gloss dt { display: flex; align-items: center; gap: 6px; font: 600 13px/1.3 var(--eu-serif); white-space: nowrap; }
+.eu-gloss dd { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--eu-ink-soft); }
+
+/* --- foot ---------------------------------------------------------------- */
+.eu-foot {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 26px;
+    border-top: 1px solid var(--eu-line);
+    font-size: 10.5px;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+
+/* --- small screens ------------------------------------------------------- */
+@media (max-width: 760px) {
+    .eu-overlay { padding: 0; }
+    .eu-panel { border-radius: 0; border: 0; }
+    .eu-head { flex-wrap: wrap; gap: 10px; padding: 12px 16px 8px; }
+    .eu-head h1 { font-size: 20px; }
+    .eu-tabs { order: 3; flex-basis: 100%; overflow-x: auto; }
+    .eu-body { padding: 14px 16px 20px; }
+    .eu-grid { grid-template-columns: 1fr; }
+    .eu-foot { display: none; }
+}
+
+/* ============================================================================
+   V0 — the table: lobby, seats, journal, door.
+   Same paper as the cards: the screen is the table, not a dashboard.
+   ========================================================================== */
+
+.eu-conn {
+    margin-left: auto;
+    font: 600 11px/1 var(--eu-sans);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+    border: 1px solid var(--eu-line);
+    border-radius: 999px;
+    padding: 5px 10px;
+}
+.eu-conn[data-state="on"] { color: #2f6b45; border-color: #2f6b45; }
+.eu-conn[data-state="wait"] { color: var(--eu-gold-deep); border-color: var(--eu-gold); }
+
+/* --- the door: create or join --------------------------------------------- */
+.eu-door { max-width: 620px; }
+.eu-door-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0 0 14px;
+    flex-wrap: wrap;
+}
+.eu-door-row label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-door-row input {
+    width: 220px;
+    padding: 9px 11px;
+    font: 400 15px/1.2 var(--eu-sans);
+    color: var(--eu-ink);
+    background: rgba(255, 255, 255, .5);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-door-row input[data-code] { width: 110px; text-transform: uppercase; letter-spacing: .2em; font-weight: 700; }
+.eu-door-row input:focus { outline: 2px solid var(--eu-gold); outline-offset: 1px; }
+
+.eu-btn {
+    padding: 9px 16px;
+    font: 600 12px/1 var(--eu-sans);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    color: var(--eu-ink);
+    background: linear-gradient(180deg, #fff6de, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 3px;
+    cursor: pointer;
+}
+.eu-btn:hover { background: #fff9e9; }
+.eu-btn:disabled { opacity: .45; cursor: not-allowed; }
+.eu-btn.primary { background: linear-gradient(180deg, #3f3122, #241a11); color: var(--eu-paper); border-color: #1a120b; }
+.eu-btn.primary:hover { background: #33261a; }
+
+.eu-hint { font-size: 12px; color: var(--eu-ink-faint); }
+
+/* --- the table ------------------------------------------------------------ */
+.eu-table { display: flex; flex-direction: column; gap: 16px; }
+.eu-table-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.eu-table-code {
+    font: 700 22px/1 ui-monospace, Menlo, monospace;
+    letter-spacing: .18em;
+    color: var(--eu-ink);
+}
+.eu-table-phase { margin-left: 12px; font-size: 12px; color: var(--eu-ink-faint); text-transform: uppercase; letter-spacing: .08em; }
+.eu-table-tools button {
+    background: none;
+    border: 1px solid var(--eu-line);
+    padding: 6px 10px;
+    border-radius: 3px;
+    font-size: 11px;
+    color: var(--eu-ink-soft);
+    cursor: pointer;
+}
+.eu-table-tools button:hover { color: var(--eu-blood); border-color: var(--eu-blood); }
+
+.eu-seats {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: 12px;
+}
+.eu-seat {
+    background: linear-gradient(180deg, #fff8e6, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 3px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    box-shadow: 0 2px 0 rgba(42, 33, 24, .1);
+}
+.eu-seat.you { outline: 2px solid var(--eu-gold); outline-offset: -0px; }
+.eu-seat.off { opacity: .55; }
+.eu-seat.empty {
+    background: none;
+    border-style: dashed;
+    border-color: var(--eu-line);
+    color: var(--eu-ink-faint);
+    justify-content: center;
+    align-items: center;
+    font-size: 12px;
+}
+.eu-seat.empty code { font-size: 16px; letter-spacing: .2em; color: var(--eu-gold-deep); }
+.eu-seat header { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.eu-seat-name { font: 600 14px/1.2 var(--eu-serif); }
+.eu-tag {
+    font: 600 9px/1 var(--eu-sans);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 3px 5px;
+    border-radius: 2px;
+    background: rgba(42, 33, 24, .08);
+    color: var(--eu-ink-soft);
+}
+.eu-tag.you { background: var(--eu-gold); color: #241a11; }
+.eu-tag.off { background: var(--eu-blood); color: #fff; }
+.eu-seat-realm b { display: block; font: 700 16px/1.2 var(--eu-serif); }
+.eu-seat-realm span { font-size: 11px; color: var(--eu-ink-faint); }
+.eu-seat footer { font-size: 11px; color: var(--eu-ink-faint); text-transform: uppercase; letter-spacing: .06em; }
+
+.eu-picker {
+    width: 100%;
+    margin-top: 4px;
+    padding: 7px 8px;
+    font: 400 12px/1.2 var(--eu-sans);
+    background: rgba(255, 255, 255, .55);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+    color: var(--eu-ink);
+}
+
+.eu-lobby-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, .4);
+    border-left: 3px solid var(--eu-gold);
+}
+.eu-lobby-bar .eu-hint { flex: 1; }
+
+/* --- journal ------------------------------------------------------------- */
+.eu-log-box {
+    background: rgba(255, 255, 255, .35);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+    padding: 10px 12px;
+}
+.eu-log-box h3 {
+    margin: 0 0 6px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-journal { list-style: none; margin: 0 0 10px; padding: 0; max-height: 220px; overflow: auto; }
+.eu-journal li { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.5; padding: 2px 0; border-bottom: 1px dotted rgba(42, 33, 24, .12); }
+.eu-journal li[data-kind="chat"] .eu-j-what { font-style: italic; }
+.eu-journal li[data-kind="undo"] .eu-j-what { color: var(--eu-blood); }
+.eu-j-when { flex: 0 0 44px; color: var(--eu-ink-faint); font-variant-numeric: tabular-nums; font-size: 11px; }
+.eu-j-who { flex: 0 0 72px; font-weight: 600; color: var(--eu-ink-soft); overflow: hidden; text-overflow: ellipsis; }
+.eu-j-what { flex: 1; min-width: 0; }
+.eu-j-empty { color: var(--eu-ink-faint); font-style: italic; }
+
+.eu-say { display: flex; gap: 8px; }
+.eu-say input {
+    flex: 1;
+    padding: 8px 10px;
+    font: 400 13px/1.2 var(--eu-sans);
+    background: rgba(255, 255, 255, .6);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-say button {
+    padding: 8px 12px;
+    font: 600 11px/1 var(--eu-sans);
+    letter-spacing: .05em;
+    text-transform: uppercase;
+    background: none;
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 3px;
+    color: var(--eu-gold-deep);
+    cursor: pointer;
+}
+.eu-say button:hover { background: var(--eu-gold); color: #241a11; }
+
+/* --- a refusal slips in from the bottom of the sheet ----------------------- */
+.eu-toast {
+    position: absolute;
+    left: 50%;
+    bottom: 54px;
+    transform: translate(-50%, 12px);
+    max-width: 70%;
+    padding: 9px 16px;
+    border-radius: 3px;
+    background: #2b2118;
+    color: var(--eu-paper);
+    font: 500 12.5px/1.4 var(--eu-sans);
+    box-shadow: 0 10px 26px rgba(0, 0, 0, .35);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .16s ease, transform .16s ease;
+}
+.eu-toast.on { opacity: 1; transform: translate(-50%, 0); }
+.eu-toast[data-kind="bad"] { background: #6d2a1d; }
+
+@media (max-width: 760px) {
+    .eu-seats { grid-template-columns: 1fr 1fr; }
+    .eu-j-who, .eu-j-when { flex-basis: auto; }
+    .eu-journal li { flex-wrap: wrap; gap: 4px 8px; }
+    .eu-toast { max-width: 92%; bottom: 20px; }
+}
+
+/* ============================================================================
+   V1 — the phase clock and the player mat
+   ========================================================================== */
+
+.eu-phasebar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    background: rgba(255, 255, 255, .38);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-phases { display: flex; gap: 2px; flex-wrap: wrap; }
+.eu-phase {
+    padding: 5px 10px;
+    font: 600 10.5px/1 var(--eu-sans);
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+    border-bottom: 2px solid transparent;
+}
+.eu-phase.on { color: var(--eu-ink); border-bottom-color: var(--eu-gold); background: rgba(201, 162, 39, .12); }
+.eu-phasebar .eu-hint { margin-left: auto; }
+
+/* --- mat ------------------------------------------------------------------ */
+.eu-mat { display: flex; flex-direction: column; gap: 16px; max-width: 980px; }
+.eu-mat-head {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    background: linear-gradient(180deg, #fff9e8, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-radius: 3px;
+    box-shadow: 0 2px 0 rgba(42, 33, 24, .12);
+}
+.eu-mat-head h2 { margin: 0; font: 700 24px/1.1 var(--eu-serif); }
+.eu-mat-money, .eu-mat-stab, .eu-mat-loan {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 700 20px/1 var(--eu-serif);
+    color: var(--eu-gold-deep);
+}
+.eu-mat-stab { color: #2f6b45; }
+.eu-mat-loan { color: var(--eu-blood); margin-left: auto; }
+
+.eu-mat-grid { display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; align-items: start; }
+.eu-mat-grid section {
+    background: rgba(255, 255, 255, .4);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+    padding: 12px 14px;
+}
+.eu-mat-grid h3 {
+    margin: 0 0 8px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-mat-grid h3:not(:first-child) { margin-top: 14px; }
+.eu-mat-budget table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.eu-mat-budget td { padding: 3px 0; border-bottom: 1px dotted rgba(42, 33, 24, .14); }
+.eu-mat-budget td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.eu-mat-budget tr.total td { border-top: 2px solid var(--eu-ink); border-bottom: 0; padding-top: 6px; font-size: 15px; }
+.eu-mat-budget .pos { color: #2f6b45; }
+.eu-mat-budget .neg { color: var(--eu-blood); }
+.eu-mat-power ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.eu-mat-power li { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.eu-mat-power li span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.eu-mat-power li em { margin-left: auto; font-style: normal; color: var(--eu-ink-faint); font-size: 12px; }
+.eu-mat-small { margin: 0; font-size: 12.5px; color: var(--eu-ink-soft); }
+
+.eu-mat-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+@media (max-width: 760px) {
+    .eu-mat-grid { grid-template-columns: 1fr; }
+    .eu-phasebar .eu-hint { margin-left: 0; }
+}
+
+/* --- V2: the Turn of the Action Phase -------------------------------------- */
+/* A single strip: who acts, who holds the First Player token, who has passed. */
+.eu-turn {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px 14px;
+    background: linear-gradient(180deg, rgba(255, 249, 232, .92), rgba(255, 255, 255, .42));
+    border: 1px solid var(--eu-gold-deep);
+    border-left: 4px solid var(--eu-gold);
+    border-radius: 3px;
+}
+.eu-turn-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.eu-turn-label {
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-turn-who { font: 700 19px/1.1 var(--eu-serif); }
+.eu-turn-who.you { color: var(--eu-gold-deep); }
+.eu-turn-who.you::after {
+    content: ' — ваш ход';
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-gold-deep);
+    vertical-align: middle;
+}
+.eu-turn-first {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font: 500 12px/1 var(--eu-sans);
+    color: var(--eu-ink-soft);
+}
+.eu-turn-order { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eu-turn-passed {
+    padding: 3px 8px;
+    font: 600 11.5px/1 var(--eu-sans);
+    color: var(--eu-ink-faint);
+    background: rgba(42, 33, 24, .06);
+    border: 1px solid rgba(42, 33, 24, .12);
+    border-radius: 2px;
+    text-decoration: line-through;
+}
+.eu-turn-final {
+    padding: 5px 10px;
+    font: 600 11px/1.3 var(--eu-sans);
+    letter-spacing: .04em;
+    color: #6a3b12;
+    background: rgba(201, 162, 39, .16);
+    border: 1px solid rgba(201, 162, 39, .5);
+    border-radius: 2px;
+}
+.eu-turn-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.eu-turn-actions .eu-btn[disabled] { opacity: .45; }
+/*
+ * A button is a printed token, not a web button: square, paper-coloured, with a
+ * hard shadow that presses in on hover. The same look as the V1 mat buttons.
+ */
+.eu-turn-actions .eu-btn.primary { box-shadow: 0 2px 0 var(--eu-gold-deep); }
+.eu-turn-actions .eu-btn.primary:active { transform: translateY(1px); box-shadow: none; }
+
+@media (max-width: 760px) {
+    .eu-turn-first { margin-left: 0; }
+    .eu-turn-actions .eu-btn { flex: 1 1 auto; }
+}
+
+/* --- V3: the hand of Action Cards ----------------------------------------- */
+/* A card is a printed rectangle: paper, thin ink border, a deck stripe on top. */
+.eu-hand { display: flex; flex-direction: column; gap: 14px; max-width: 1100px; }
+.eu-hand-head { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.eu-hand-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-hand-count { font: 600 12px/1 var(--eu-sans); color: var(--eu-ink-soft); font-variant-numeric: tabular-nums; }
+.eu-hand-decks { display: flex; gap: 10px; margin-left: auto; }
+.eu-deck {
+    padding: 4px 8px;
+    font: 600 10.5px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    color: var(--eu-ink-faint);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-deck b { color: var(--eu-ink); font-variant-numeric: tabular-nums; }
+.eu-hand-over {
+    margin: 0;
+    padding: 6px 10px;
+    font: 600 12px/1.3 var(--eu-sans);
+    color: var(--eu-blood);
+    background: rgba(140, 30, 30, .07);
+    border-left: 3px solid var(--eu-blood);
+}
+.eu-display { display: flex; gap: 8px; flex-wrap: wrap; }
+.eu-display-card {
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 5px 10px;
+    font: 600 12px/1 var(--eu-sans);
+    background: linear-gradient(180deg, #fff9e8, var(--eu-paper-2));
+    border: 1px solid var(--eu-gold-deep);
+    border-left: 3px solid var(--eu-gold);
+    border-radius: 2px;
+}
+.eu-display-card span { color: var(--eu-ink-faint); font-variant-numeric: tabular-nums; }
+.eu-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; align-items: start; }
+
+.eu-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px 12px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-ink-soft);
+    border-top: 4px solid var(--eu-ink-soft);
+    border-radius: 2px;
+    box-shadow: 0 1px 0 rgba(42, 33, 24, .18);
+}
+.eu-card.deck-adm { border-top-color: #3f5c8a; }
+.eu-card.deck-dip { border-top-color: #4d6b3f; }
+.eu-card.deck-mil { border-top-color: var(--eu-blood); }
+.eu-card.paid { box-shadow: 0 1px 0 rgba(42, 33, 24, .18), inset 0 0 0 1px rgba(201, 162, 39, .5); }
+.eu-card header { display: flex; align-items: baseline; gap: 8px; }
+.eu-card-deck { font: 700 9.5px/1 var(--eu-sans); letter-spacing: .14em; color: var(--eu-ink-faint); }
+.eu-card-title { font: 700 15px/1.2 var(--eu-serif); }
+.eu-card-price { margin-left: auto; display: inline-flex; gap: 4px; align-items: baseline; }
+.eu-card-power {
+    min-width: 18px;
+    padding: 2px 4px;
+    text-align: center;
+    font: 700 12px/1 var(--eu-sans);
+    color: #fffdf4;
+    background: var(--eu-ink);
+    border-radius: 50%;
+}
+.eu-card-power[data-power="dip"] { background: #4d6b3f; }
+.eu-card-power[data-power="mil"] { background: var(--eu-blood); }
+.eu-card-ducats { font: 700 12px/1 var(--eu-sans); color: var(--eu-gold-deep); }
+.eu-card-type {
+    align-self: flex-start;
+    padding: 2px 6px;
+    font: 600 9.5px/1 var(--eu-sans);
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--eu-ink-soft);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-card-text { font-size: 12px; line-height: 1.4; color: var(--eu-ink); }
+.eu-card-text p { margin: 0 0 6px; }
+.eu-card-text p:last-child { margin-bottom: 0; }
+.eu-card-char { display: flex; gap: 6px; align-items: baseline; padding-top: 6px; border-top: 1px dotted rgba(42, 33, 24, .2); }
+.eu-card-char b { font: 600 12px/1 var(--eu-serif); }
+.eu-card-char span { margin-left: auto; font: 500 10.5px/1 var(--eu-sans); color: var(--eu-ink-faint); }
+.eu-card-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.eu-card-actions .eu-btn { flex: 1 1 auto; }
+
+@media (max-width: 760px) {
+    .eu-cards { grid-template-columns: 1fr; }
+    .eu-hand-decks { margin-left: 0; }
+}
+
+/* --- V4: the Army --------------------------------------------------------- */
+.eu-army { display: flex; flex-direction: column; gap: 14px; max-width: 1000px; }
+.eu-army-head { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.eu-army-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-reserve { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-left: auto; }
+.eu-res-label {
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-res-avail b, .eu-res-exh b, .eu-res-dep b { font: 700 15px/1 var(--eu-serif); font-variant-numeric: tabular-nums; }
+.eu-res-avail { color: #2f6b45; }
+.eu-res-exh { color: var(--eu-blood); }
+.eu-res-dep { color: var(--eu-ink-soft); }
+.eu-res-cap { font-size: 11.5px; color: var(--eu-ink-faint); }
+
+.eu-refresh-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.eu-refresh-row .eu-hint { margin: 0; }
+
+.eu-armies { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.eu-army-card {
+    padding: 10px 12px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-blood);
+    border-radius: 2px;
+}
+.eu-army-card header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.eu-army-card header b { font: 700 14px/1.2 var(--eu-serif); }
+.eu-army-card header span { margin-left: auto; font: 600 10.5px/1 var(--eu-sans); color: var(--eu-ink-faint); }
+.eu-army-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eu-army-card li { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
+.eu-army-card li span { flex: 1 1 auto; }
+.eu-mini {
+    padding: 2px 6px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .04em;
+    color: var(--eu-ink-soft);
+    background: rgba(255, 255, 255, .5);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    cursor: pointer;
+}
+.eu-mini:hover { color: var(--eu-blood); border-color: var(--eu-blood); }
+
+.eu-recruit {
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, .4);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-recruit h3 {
+    margin: 0 0 10px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-recruit-rows { display: flex; flex-direction: column; gap: 6px; }
+.eu-recruit-row {
+    display: grid;
+    grid-template-columns: 130px 1fr 150px 64px;
+    gap: 8px;
+    align-items: center;
+}
+.eu-rr-name { font: 600 12.5px/1 var(--eu-sans); }
+.eu-recruit-row input, .eu-recruit-row select {
+    font: 500 12.5px/1.2 var(--eu-sans);
+    color: var(--eu-ink);
+    background: #fffdf6;
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    padding: 5px 7px;
+}
+.eu-recruit-row input[type="number"] { text-align: right; font-variant-numeric: tabular-nums; }
+.eu-recruit-foot { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
+.eu-recruit-foot .eu-hint { margin: 0; margin-left: auto; }
+.eu-recruit-foot .eu-hint b { font: 700 14px/1 var(--eu-serif); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 760px) {
+    .eu-reserve { margin-left: 0; }
+    .eu-recruit-row { grid-template-columns: 1fr 1fr; }
+}
+
+/* --- V5: the War tab — areas, marches, battles ---------------------------- */
+.eu-war { display: flex; flex-direction: column; gap: 16px; max-width: 1080px; }
+.eu-war-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-war-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-war-head .eu-hint { margin: 0; }
+.eu-war-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.eu-area {
+    padding: 10px 12px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-area.mine { border-color: var(--eu-blood); box-shadow: inset 3px 0 0 var(--eu-blood); }
+.eu-area header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin-bottom: 6px; }
+.eu-area header b { font: 700 14px/1.2 var(--eu-serif); letter-spacing: .02em; }
+.eu-area header span { font: 600 10.5px/1 var(--eu-sans); color: var(--eu-ink-faint); }
+.eu-area ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.eu-area-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.eu-btn.march { padding: 3px 8px; font-size: 11px; }
+
+.eu-battles { display: flex; flex-direction: column; gap: 10px; }
+.eu-battles h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-battle {
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-ink-faint);
+    border-radius: 2px;
+}
+.eu-battle.open { border-left-color: var(--eu-blood); background: rgba(255, 250, 240, .8); }
+.eu-battle header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+.eu-battle header b { font: 700 14px/1.2 var(--eu-serif); }
+.eu-battle header span { margin-left: auto; font-size: 11px; color: var(--eu-ink-soft); }
+.eu-dice { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.eu-dice-side { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.eu-dice-side b { min-width: 90px; font: 600 11.5px/1 var(--eu-sans); }
+.eu-dice-side span { font: 700 12px/1 var(--eu-serif); color: var(--eu-blood); }
+.eu-die {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 3px 5px;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .02em;
+    color: var(--eu-ink-soft);
+    background: #fffdf6;
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-die.blank { color: var(--eu-ink-faint); }
+.eu-die.cavalry { border-color: #8a6d3b; color: #6b5227; }
+.eu-die.infantry, .eu-die.infantry-double { border-color: var(--eu-blood); color: var(--eu-blood); }
+.eu-battle-acts { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* --- V6: Diplomacy — wars, ties, diplomatic actions ----------------------- */
+.eu-diplo { display: flex; flex-direction: column; gap: 16px; max-width: 1040px; }
+.eu-diplo-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-diplo-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-diplo-head .eu-hint { margin: 0; max-width: 620px; }
+.eu-wars { display: flex; flex-direction: column; gap: 10px; }
+.eu-wars h3, .eu-ties h3, .eu-diplo-form h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-war-card {
+    padding: 10px 12px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-blood);
+    border-radius: 2px;
+}
+.eu-war-card header { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.eu-war-card header b { font: 700 14px/1.2 var(--eu-serif); }
+.eu-war-card header span { margin-left: auto; font: 600 11px/1 var(--eu-sans); color: var(--eu-blood); }
+.eu-war-card .eu-hint { margin: 4px 0 0; }
+.eu-war-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+
+.eu-ties { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.eu-tie {
+    padding: 8px 10px;
+    background: rgba(255, 255, 255, .35);
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+}
+.eu-tie h3 { margin-bottom: 6px; }
+.eu-tie p { margin: 0; font-size: 12.5px; color: var(--eu-ink-soft); }
+
+.eu-diplo-form {
+    padding: 12px 14px;
+    background: rgba(255, 255, 255, .4);
+    border: 1px solid var(--eu-line);
+    border-radius: 3px;
+}
+.eu-diplo-form h3 { margin-bottom: 10px; }
+.eu-diplo-rows { display: flex; flex-direction: column; gap: 6px; }
+.eu-diplo-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.eu-dr-name { min-width: 80px; font: 600 12.5px/1 var(--eu-sans); }
+.eu-diplo-row input[type="text"], .eu-diplo-row input[type="number"], .eu-diplo-row select {
+    font: 500 12.5px/1.2 var(--eu-sans);
+    color: var(--eu-ink);
+    background: #fffdf6;
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    padding: 5px 7px;
+}
+.eu-diplo-row input[type="number"] { width: 62px; text-align: right; }
+.eu-dr-check { display: inline-flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--eu-ink-soft); }
+
+@media (max-width: 760px) {
+    .eu-dr-name { min-width: 100%; }
+}
+
+/* --- V7: Ideas, Missions, Milestones ------------------------------------- */
+.eu-ideas { display: flex; flex-direction: column; gap: 16px; max-width: 1120px; }
+.eu-ideas-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.eu-ideas-head h2 { margin: 0; font: 700 22px/1.1 var(--eu-serif); }
+.eu-ideas-head .eu-hint { margin: 0; max-width: 640px; }
+.eu-idea-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.eu-idea-col { display: flex; flex-direction: column; gap: 8px; }
+.eu-idea-col h3, .eu-missions h3, .eu-milestones h3 {
+    margin: 0;
+    font: 600 10px/1 var(--eu-sans);
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--eu-ink-faint);
+}
+.eu-idea {
+    padding: 9px 11px;
+    background: linear-gradient(180deg, #fffdf4, var(--eu-paper-2));
+    border: 1px solid var(--eu-line);
+    border-radius: 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+.eu-idea.basic { border-left: 3px solid #2f6b45; }
+.eu-idea.gov { border-left: 3px solid #8a6d3b; }
+.eu-idea.done { background: rgba(47, 107, 69, .08); }
+.eu-idea header { display: flex; align-items: baseline; gap: 8px; }
+.eu-idea header b { font: 700 13.5px/1.2 var(--eu-serif); }
+.eu-idea header span {
+    margin-left: auto;
+    min-width: 22px;
+    text-align: center;
+    font: 700 12px/1 var(--eu-serif);
+    color: var(--eu-blood);
+    border: 1px solid var(--eu-line);
+    border-radius: 50%;
+    padding: 3px 0;
+}
+.eu-idea-tag { font: 600 9.5px/1 var(--eu-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--eu-ink-faint); }
+.eu-idea ul { margin: 0; padding-left: 14px; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-idea footer { display: flex; align-items: center; gap: 8px; }
+.eu-idea footer .eu-hint { margin: 0; }
+.eu-idea-mine { margin-left: auto; font: 600 10.5px/1 var(--eu-sans); color: #2f6b45; }
+
+.eu-missions, .eu-milestones { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.eu-missions h3, .eu-milestones h3 { grid-column: 1 / -1; }
+.eu-mission, .eu-milestone {
+    padding: 9px 11px;
+    background: rgba(255, 255, 255, .45);
+    border: 1px solid var(--eu-line);
+    border-left: 3px solid var(--eu-blood);
+    border-radius: 2px;
+}
+.eu-mission header, .eu-milestone header { display: flex; align-items: baseline; gap: 8px; }
+.eu-mission header b, .eu-milestone header b { font: 700 13px/1.2 var(--eu-serif); }
+.eu-mission header span, .eu-milestone header span { margin-left: auto; font: 700 12px/1 var(--eu-serif); color: var(--eu-blood); }
+.eu-mission p, .eu-milestone p { margin: 5px 0; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-mission footer, .eu-milestone footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.eu-milestone footer .eu-hint { margin: 0 auto 0 0; display: inline-flex; align-items: center; gap: 4px; }
+.eu-milestone-req { min-height: 30px; }
+
+/* V8: what the finished Rounds did at their Cleanup (§4.5). */
+.eu-rounds { grid-column: 1 / -1; }
+.eu-rounds h3 { margin: 0 0 6px; font: 700 12px/1 var(--eu-sans); letter-spacing: .06em;
+    text-transform: uppercase; color: var(--eu-ink-faint); }
+.eu-rounds ul { margin: 0; padding-left: 16px; font-size: 11.5px; color: var(--eu-ink-soft); }
+.eu-rounds li { margin: 2px 0; }
+.eu-rounds li b { font: 700 11.5px/1 var(--eu-serif); }
+
+/* --- trade tab (§12): the revealed cards, their nodes and the income table --- */
+.eu-trade { display: flex; flex-direction: column; gap: 12px; }
+.eu-trade-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-trade-merch p, .eu-trade-node p { margin: 2px 0 6px; }
+.eu-trade-cards h3, .eu-trade-merch h3 { margin: 0 0 4px; font: 600 12px/1.2 var(--eu-sans); text-transform: uppercase; letter-spacing: .06em; }
+.eu-trade-card { border: 1px solid var(--eu-line); border-radius: 3px; background: #fffdf6; padding: 8px 10px; }
+.eu-trade-card > header { display: flex; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.eu-trade-card > header b { font: 600 14px/1.2 var(--eu-serif); }
+.eu-trade-rows { border-collapse: collapse; margin: 0 0 8px; font-size: 12px; }
+.eu-trade-rows td { padding: 1px 10px 1px 0; }
+.eu-trade-rows td:first-child { color: var(--eu-dim); width: 48px; }
+.eu-trade-nodes { display: flex; flex-direction: column; gap: 8px; }
+.eu-trade-node { border-top: 1px dashed var(--eu-line); padding-top: 6px; }
+.eu-trade-node h4 { margin: 0 0 2px; font: 600 12.5px/1.2 var(--eu-sans); }
+.eu-trade-node.sec h4 { color: var(--eu-dim); }
+.eu-trade-power { border-collapse: collapse; margin: 2px 0 6px; font-size: 12px; }
+.eu-trade-power th { text-align: left; font-weight: 600; color: var(--eu-dim); padding: 0 10px 2px 0; }
+.eu-trade-power td { padding: 1px 10px 1px 0; font-variant-numeric: tabular-nums; }
+.eu-trade-decline { margin-top: 8px; }
+
+/* --- characters tab (§7.2): who serves, and the bottom half of the hand --- */
+.eu-chars { display: flex; flex-direction: column; gap: 14px; }
+.eu-chars-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-chars-serve h3, .eu-chars-hand h3 {
+    margin: 0 0 6px; font: 600 12px/1.2 var(--eu-sans);
+    text-transform: uppercase; letter-spacing: .06em; color: var(--eu-dim);
+}
+.eu-chars-advisors, .eu-chars-faces { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.eu-chars-advisors li, .eu-chars-faces li {
+    display: grid; grid-template-columns: minmax(90px, 1fr) 2fr auto; align-items: center; gap: 8px;
+    border: 1px solid var(--eu-line); border-radius: 3px; background: #fffdf6; padding: 6px 9px;
+}
+.eu-chars-faces li { grid-template-columns: minmax(90px, 1fr) 2fr 1fr; }
+.eu-chars-advisors b, .eu-chars-faces b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-chars-advisors span, .eu-chars-faces span { font-size: 12px; color: var(--eu-ink); }
+.eu-none { color: var(--eu-dim); border-style: dashed !important; background: transparent !important; }
+.eu-general {
+    display: flex; align-items: baseline; gap: 10px; margin: 8px 0 0;
+    border-top: 1px dashed var(--eu-line); padding-top: 6px;
+}
+.eu-general b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-general span { font-size: 12px; color: var(--eu-dim); }
+.eu-wound { color: var(--eu-blood); }
+
+/* --- sieges tab (§9.8): Areas, their Provinces, who stands on each --- */
+.eu-sieges { display: flex; flex-direction: column; gap: 12px; }
+.eu-sieges-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-siege-areas { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.eu-area-siege { border: 1px solid var(--eu-line); border-radius: 3px; background: #fffdf6; padding: 8px 10px; }
+.eu-area-siege > header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 4px; }
+.eu-area-siege > header b { font: 600 13px/1.2 var(--eu-serif); }
+.eu-area-siege > header span { font-size: 11.5px; color: var(--eu-dim); }
+.eu-area-siege ul { list-style: none; margin: 0 0 6px; padding: 0; }
+.eu-area-siege li { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: 12px; padding: 1px 0; }
+.eu-area-siege li.cap .eu-prov { font-weight: 600; }
+.eu-prov-occ { grid-column: 1 / -1; color: var(--eu-blood); font-size: 11px; }
+.eu-area-siege .assault { width: 100%; }
+
+/* --- peace terms (§10): one Term, one button, refused ones are shown --- */
+.eu-terms { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.eu-terms .eu-btn.off { opacity: .45; cursor: not-allowed; }
+
+/* --- events (§16.2): what a card's printed text does, and what it does not --- */
+.eu-event-fx { list-style: none; margin: 6px 0 0; padding: 0; font-size: 12px; }
+.eu-event-fx li { padding: 1px 0; }
+.eu-event-fx li.up { color: #2f6b3a; }
+.eu-event-fx li.down { color: var(--eu-blood); }
+.eu-event-fx li.no { color: var(--eu-dim); font-style: italic; }
+
+/* V16 (§14): the Rebels tab — Unrest, the Areas a Rebel Die is owed for, and
+   the Rebel Towns standing on the table. */
+.eu-rebels { display: flex; flex-direction: column; gap: 12px; }
+.eu-rebels-head h2 { margin: 0 0 2px; font: 600 15px/1.2 var(--eu-serif); }
+.eu-rebel-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.eu-rebel-card { background: var(--eu-panel); border: 1px solid var(--eu-line); border-radius: 6px; padding: 8px 10px; }
+.eu-rebel-card h3 { margin: 0 0 6px; font: 600 13px/1.2 var(--eu-serif); }
+.eu-rebel-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eu-rebel-card li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-rebel-card li b { font-weight: 600; }
+.eu-rebel-card li span { color: var(--eu-dim); }
+
+/* V18 (§13.4): Non-Player Realms at War — their Strength and the defence they
+   put up in the Areas of my Armies. */
+.eu-npr { margin-top: 14px; display: flex; flex-direction: column; gap: 8px; }
+.eu-npr h3 { margin: 0; font: 600 13px/1.2 var(--eu-serif); }
+.eu-npr-row { background: var(--eu-panel); border: 1px solid var(--eu-line); border-radius: 6px; padding: 8px 10px; }
+.eu-npr-row header { display: flex; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-npr-row ul, .eu-npr-list ul { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.eu-npr-row li, .eu-npr-list li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 12px/1.3 var(--eu-sans); }
+.eu-npr-row li span, .eu-npr-list li span { color: var(--eu-dim); }
+
+/* S2-01: the starting Missions a seat picks in the lobby (secret until start). */
+.eu-mission-pick { margin: 10px 0; }
+.eu-mission-pick h3 { margin: 0 0 4px; }
+.eu-mission-options { display: flex; flex-wrap: wrap; gap: 8px; }
+.eu-mission-option {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+    min-width: 200px; max-width: 280px; padding: 8px; text-align: left;
+    background: rgba(255, 255, 255, .4); color: var(--eu-ink); border: 1px solid var(--eu-line);
+    border-radius: 4px; cursor: pointer; opacity: 0.75;
+}
+.eu-mission-option span { font-weight: 600; }
+.eu-mission-option small { opacity: 0.8; }
+.eu-mission-option.on { opacity: 1; box-shadow: inset 0 0 0 2px var(--eu-gold); }

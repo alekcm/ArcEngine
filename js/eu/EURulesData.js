@@ -1,0 +1,828 @@
+// EURulesData.js — every number of the rules, in one place, with its page.
+//
+// Nothing in the game may hard-code a game number: EURules, EUBudget and EUApp
+// read them from here. A number lives once, so changing the pass table or a
+// unit price is one edit — and tools/eu-guard.mjs fails on a second copy.
+//
+// Each entry names the file it comes from. If a value is ever contested, the
+// transcription wins; this table only collects what the text already says.
+/** @satisfies {Record<string, any>} */
+const EURulesData = {
+    /** Numbers of the round structure — rules/04-sequence-page-08.md. */
+    ROUND: {
+        AGES: 4,                       // Ages in a game
+        ROUNDS_PER_AGE: 4,             // each Age is 4 Rounds
+        PHASES: ['draw', 'action', 'peace', 'income', 'cleanup'],
+        HAND_LIMIT: 5,                 // discard down to 5 in cleanup
+    },
+
+    /** Passing — rules/04-sequence-page-08.md (table under "Passing"). */
+    PASS: {
+        // [players][order of passing] -> ducats; index 0 is the 1st to pass.
+        // The printed table groups 4 and 5 players into one column, so 5 uses the
+        // same ladder as 4 — that is what the page says, not a rounding.
+        3: [5, 2],
+        4: [5, 3, 2],
+        5: [5, 3, 2],
+        6: [5, 3, 2, 1],
+        // Places past the ladder pay nothing: the table prints "–" there.
+    },
+
+    /**
+     * M8 — the bot of the Solo & Bot booklet (rules/solo-bot-*). Its numbers are
+     * the printed ones; the deck and the difficulty rows are data (EU_DATA.bots).
+     */
+    BOT: {
+        // "Bots always have a minimum of 3 [Manpower]", and the board keeps the
+        // same three for a Realm whose Towns went away.
+        MIN_MANPOWER: 3,
+        // "If a Bot Passes first, it gains 2 [Bot Power], and if it Passes second
+        // it gains 1" — the bot's own passing ladder, not the Ducats table.
+        PASS_FIRST: 2,
+        PASS_SECOND: 1,
+        // "+1 [Bot Power] if they have 20+ Small [Towns] or 8 Large [Towns]".
+        SMALL_TOWNS: 20,
+        LARGE_TOWNS: 8,
+        // "Bots may suffer a maximum of 1 NPR Invasion" (Peace & Rebels, step B).
+        MAX_NPR_INVASIONS: 1,
+        // "Bots gain a maximum of 1 [Unrest]" in Religious Dissent, and "2 [Unrest]
+        // for being at War" in Gain/Remove Unrest.
+        MAX_RELIGIOUS_UNREST: 1,
+        WAR_UNREST: 2,
+        // The printed levels, in the order the booklet prints them. A level is a
+        // row of EU_DATA.bots.levels; this list is only the names, so a save that
+        // names a level this build does not print is refused in the open.
+        LEVELS: ['Easy', 'Normal', 'Hard', 'Very Hard'],
+        DEFAULT_LEVEL: 'Easy',
+        // A Targeting Chart is a walk of a few nodes; this is a guard so a
+        // malformed page stops instead of looping, not a rule of the game.
+        CHART_STEPS: 64,
+        // "roll a standard die" ("Bot Realms", p. 6) — the die the charts are read
+        // with. The Battle Dice are a different die (WAR.DIE) with faces of
+        // its own; this one has numbers 1–6.
+        CHART_DIE: 6,
+        // "Bot has 4+ [Influence] in NPR target's Areas" — an Invalid Military
+        // Target (p. 6). And "[Influence] < target's Base Tax" gates the
+        // Diplomatic Action (p. 11).
+        NPR_INFLUENCE_LIMIT: 4,
+        // "Target is a DNPR with 10+ Base Tax" — an Invalid Diplomatic Target.
+        DNPR_TAX_LIMIT: 10,
+        // The Questions of the printed charts, by the number the booklet gives
+        // them, so a step can say "узел 6" from data instead of a literal.
+        NODE: {
+            // Page 12, the Papal Curia Action.
+            PAPAL: {
+                START: 1, SECOND: 2, CRUSADE: 3, OPPONENT: 4, EXCOMMUNICATE: 5,
+            },
+            // Page 10, the Military Action. The numbers are the page's own, so a
+            // step can name the node it came from without a literal.
+            MILITARY: {
+                START: 1, CLAIM: 2, BATTLEGROUND: 3, MARRIAGE: 4, CHART: 5, OPPONENT: 6,
+                ELIGIBLE: 7, STRENGTH: 8, WAR: 9, ARMY: 10, DOUBLE: 11, POWER: 12,
+                ON_MAP: 13, SIEGE: 14, MOVE: 15, SHIP: 16, CRUSADE: 22,
+            },
+            DIPLO: {
+                // The page's own numbering, including the two marks that are not
+                // Questions: START is the entry, END_TURN the printed close of a step.
+                START: 0, MARRIAGE_TAX: 1, ALLIANCE_TAX: 2, INFLUENCE: 3, ANNEX: 4,
+                INFLUENCE_HIGH: 5, INFLUENCE_ADD: 6, ALLIANCE: 7, CHART: 8, MARRIAGE: 9,
+                END: 10, SPEND: 11, END_TURN: 12,
+            },
+        },
+        // Node 8 of p. 10: "Target's strength >= 2x Bot's strength?" — the War is
+        // refused while the target stands at twice the Bot's army.
+        DOW_STRENGTH_RATIO: 2,
+        // Node 2 of p. 10: "Does roll match # on a non-Colonial [Claim]?"
+        CLAIM_DIE: 6,
+        // A Bot Deck of 24 cards loses four by printed name in each Age ("Remove
+        // the following cards from their Bot Deck: Age I: 8/11/12/18 …"), so the
+        // Age a card carries is the Roman number of the booklet.
+        AGE_ROMAN: ['I', 'II', 'III', 'IV'],
+        // Node 11: "re-roll if same as any previous target this Turn" — the page
+        // never says how many times, so a printed number of tries is needed to
+        // stop the chart from spinning: six, the die's own faces.
+        DIPLO_CHART_REROLLS: 6,
+        // --- page 11, the Diplomacy Action -------------------------------------
+        // "2+ [Influence] and no [Alliance] in any NPR adjacent to Bot?" (node 3),
+        // and the two cubes a node adds at a time.
+        DIPLO_INFLUENCE_NEEDED: 2,
+        DIPLO_INFLUENCE_ADD: 2,
+        // "Has higher Base Tax than NPR?" (node 1), "Has double Base Tax of NPR?"
+        // (node 2), and "Has [Influence] ≥ NPR's Base Tax + Opponent [Influence]"
+        // (node 4, the Annexation).
+        DIPLO_TAX_RATIO: 2,
+        // "Score 3 [Prestige]" for an Annexation, and "1 [Bot Power]" for the Core
+        // an Annexation may place.
+        ANNEX_PRESTIGE: 3,
+        ANNEX_CORE_POWER: 1,
+        // Footnote 1: "Alliance requires: Bot is at Peace and has < 3 [Alliances]
+        // in play" — the bot's own limit, printed on the page.
+        DIPLO_ALLIANCES: 3,
+        // Footnote 3: "1–2 Dip. Ideas: +1 [Influence], 3+ Dip. Ideas: +2".
+        DIPLO_IDEA_CUBES: [0, 1, 2],
+        // Node 10: "At Peace and has 6+ [Bot Power] left?"
+        DIPLO_POWER_LEFT: 6,
+        // Node 11: "Spend 2 [Bot Power] to add 2 [Influence]".
+        DIPLO_CHART_POWER: 2,
+        // Node 9: "roll: 1–2 → узел 10; 3–6 → Place [Royal Marriage]".
+        DIPLO_MARRIAGE_ROLL: 2,
+        // A chart is printed for a Realm under one name ("KalmarBot", "CastileBot/
+        // SpainBot", "Brandenburg/PrussiaBot"); a Scenario may seat it under
+        // another. The chart is found by the Realm it names, then through these
+        // printed aliases — a name in the booklet, not a guess about the map.
+        CHART_ALIAS: {
+            kalmar: ['denmark', 'sweden'],
+            'castilebot': ['castile'],
+            castile: ['castile', 'spain'],
+            spain: ['castile', 'spain'],
+            mamluk: ['mamluks'],
+            mamluks: ['mamluks'],
+            ottoman: ['ottomans'],
+            ottomans: ['ottomans'],
+            muscovy: ['muscovy', 'russia'],
+            russia: ['muscovy', 'russia'],
+            brandenburg: ['brandenburg', 'brandenburg-prussia'],
+            'brandenburg-prussia': ['brandenburg', 'brandenburg-prussia'],
+        },
+        // The pages the charts are printed on, so a plan can say where its answer
+        // comes from without a number of its own. Every row is the printed Table
+        // of Contents of the booklet (solo-bot-01-03, "Table of Contents"), and
+        // `tests/eu-bot.test.mjs` reads that very table and fails when a row here
+        // drifts from it: a page number is data, never a guess of a worker.
+        PAGE: {
+            TURN: 7, DEFEND: 8, SIEGE: 8, EVENT: 9, COLONIZE: 9,
+            MILITARY: 10, DIPLOMACY: 11, NAVAL: 12, PAPAL: 12,
+            EXPLORE: 13, SPY: 13, UNREST: 14, CONVERT: 14, FOCUS: 14, IDEA: 14,
+            PEACE: 15, LAND_BATTLE: 16, NAVAL_BATTLE: 16,
+        },
+        // The thresholds the Main Turn Structure asks about, in its own words:
+        // "Has 3+ [Bot Power] left" (Colonize), "At War, and has 4+ left",
+        // "Has 2+ [Bot Power] left" (recruit in Defend).
+        ASK: { COLONIZE_POWER: 3, WAR_POWER: 4, RECRUIT_POWER: 2, COLONIZE_COST: 2 },
+        // "Spend 2 [Bot Power] to recruit 7/9/11 Units" (Defend, node 4).
+        DEFEND_POWER: 2,
+        // "Reshuffle half of the remaining used Bot Cards (round up)."
+        RESHUFFLE_HALF: 0.5,
+        // --- page 10, the Military Action ------------------------------------
+        // "If Army < 3 Units: Increase Army size to 3 Units" (node 10), and the
+        // "Army ≥ 2x target's strength" of node 11.
+        ARMY_FLOOR: 3,
+        ARMY_RATIO: 2,
+        // "Has 4+ [Bot Power] left and more [Manpower]?" — 4 to spare and 2 to pay.
+        MIL_POWER_LEFT: 4,
+        MIL_RECRUIT_POWER: 2,
+        // "[Influence] < target's Base Tax", and the DoW's own price of 1 Power.
+        DOW_POWER: 1,
+        // "Siege Hostile Provinces of up to 3 Tax Value" (p. 8, node 1).
+        SIEGE_TAX: 3,
+        // The card named on a Bot Card is a Bot Action; the chart of each one is
+        // the page of the booklet. "Focus (Eco.)" and its three sisters share the
+        // Focus chart, so the four spellings fold into one action.
+        ACTIONS: ['Event', 'Military', 'Diplomacy', 'Naval', 'Explore', 'Colonize',
+            'Unrest', 'Spy', 'Papal Curia', 'Convert', 'Focus', 'Idea'],
+    },
+
+    /**
+     * §20.2: the 2-player game without bots is played with the deck of a
+     * 4-player one — two Realms' Events plus B-Events in their place.
+     */
+    TWO_PLAYERS: {
+        DECK_AS_PLAYERS: 4,
+        // "Each player must take 2 Event Actions each Action Phase before they
+        // may Pass" — the one printed number of the variant.
+        EVENT_ACTIONS: 2,
+        // "The first player to Pass collects 3 Ducats" — the printed variant
+        // overrides the 4-player ladder, which would pay 5.
+        FIRST_PASS_DUCATS: 3,
+        // "the remaining player may take 2 Turns before they must Pass"
+        SECOND_TURNS: 2,
+        // §21: the leaving Realm's Towns and Vassals stay as one NPR.
+        ELIMINATED: { ALLIABLE: false },
+    },
+
+    /**
+     * Action Cards — rules/06-action-cards.md.
+     * The cards themselves are data (cards.json); only the rules about them live here.
+     */
+    CARDS: {
+        // Phase 1 B: every player draws this many, in any mix of the three decks.
+        DRAW: 3,
+        // Phase 1 C: a drawn card kept costs 2 Ducats; an unpaid card is discarded.
+        KEEP_COST: 2,
+        // Phase 1 D: Missions in hand, at most.
+        MISSIONS: 2,
+        // The hand limit itself is ROUND.HAND_LIMIT (Phase 5 C is the only check).
+        // A card's Monarch Power price can never go below 0 (no power is gained).
+        MIN_COST: 0,
+        // When a deck runs out, the top 5 discards stay a discard pile.
+        RESHUFFLE_KEEP: 5,
+        DECKS: ['ADM', 'DIP', 'MIL'],
+    },
+
+    /**
+     * The Action Phase — rules/04-sequence-page-08.md §4.2.
+     * A Turn is one Action; Passing ends the turns of that Realm for the Round.
+     */
+    TURN: {
+        // After the last paid pass, every remaining Realm gets one final Turn
+        // with an Action of its choice, and is considered Passed afterwards.
+        FINAL_TURNS: 1,
+        // Every Realm must take its Event Action exactly once in the phase.
+        EVENT_PER_ROUND: 1,
+    },
+
+    /** Economy — rules/04-phases-03-05-and-scoring.md §4.4 and rules/07-governing.md. */
+    ECONOMY: {
+        STABILITY_INCOME: 2,           // +/- 2 ducats at +1 / -1 stability or better/worse
+        INTEREST_PER_TOKEN: 1,         // 1 ducat per Interest token
+        VASSAL_TAX: 0.5,               // each Vassal provides ½ Ducat (07-governing §7.5)
+        ADVISOR_UPKEEP_MAX: 4,
+        LOAN_DUCATS: 5,                // a Loan gives 5 Ducats…
+        LOAN_REPAY: 6,                 // …and costs 6 to repay
+        LOAN_LIMIT: 5,                 // 5+ Interest tokens: no more Loans, then Bankruptcy
+        BANKRUPTCY_STABILITY: -3,
+        BANKRUPTCY_PRESTIGE: -5,
+        BANKRUPTCY_DISCARD_INTEREST: 3,
+        // Corruption table: treasury upper bound -> monarch power to pay.
+        CORRUPTION: [
+            { upTo: 49, ap: 0 },
+            { upTo: 59, ap: 1 },
+            { upTo: 69, ap: 2 },
+            { upTo: 79, ap: 3 },
+            { upTo: Infinity, ap: 'each 10 ducats above 79 costs 1 more' },
+        ],
+    },
+
+    /** Units — rules/09a-war-capacities-units.md and rules/05-basic-actions.md (cost table). */
+    UNITS: {
+        infantry: { recruit: 2, mercenary: 4, upkeep: 1, mercenaryUpkeep: 2 },
+        cavalry: { recruit: 5, mercenary: 7, upkeep: 1, mercenaryUpkeep: 2 },
+        artillery: { recruit: 6, mercenary: 8, upkeep: 1, mercenaryUpkeep: 2 },
+        lightShip: { recruit: 4, upkeep: 0.5 },
+        heavyShip: { recruit: 10, upkeep: 0.5 },
+        galley: { recruit: 2, upkeep: 0.5 },
+    },
+
+    /** Monarch Power — rules/07-governing.md §7.1 and §4.4 step D. */
+    MONARCH: {
+        CAP: 10,                       // max 10 of each type on the mat
+        INTERREGNUM_SKILL: 1,          // a Realm without a Ruler has 1 in each type
+        STABILITY_BONUS: 2,            // +3 stability: 2 extra Monarch Power
+        STABILITY_PENALTY: 1,          // -3 stability: 1 fewer, chosen by the player
+        PAPAL_CONTROLLER_DIP: 1,
+    },
+
+    /** Stability — rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3. */
+    STABILITY: {
+        MIN: -3,
+        MAX: 3,
+        INCREASE_BASE: 5,              // 5 Administrative Power + current Stability
+        OVERFLOW_AP: 2,                // at +3, gaining Stability gives 2 AP instead
+    },
+
+    /**
+     * Starting position — rules/03-game-setup.md: "each player puts 3 Monarch
+     * Power in each of their pools and 15 Ducats in their Treasury". The setup
+     * card of a Realm gives towns and units, not these numbers.
+     */
+    SETUP: {
+        DUCATS: 15,
+        MONARCH: 3,
+        STABILITY: 0,
+    },
+
+    /**
+     * Recruiting — rules/05-basic-actions.md (Recruit Units, Cost to Recruit/build)
+     * and rules/04-phases-03-05-and-scoring.md §4.5 A3 (the cleanup refresh).
+     */
+    ARMY: {
+        // Recruiting is an Action: 1 Military Power for the whole recruitment.
+        RECRUIT_MP: 1,
+        // Mercenary Units are capped per Turn and do not use Manpower Capacity.
+        MERCENARY_PER_TURN: 3,
+        // One Ship may be built in each Port you own, per Turn.
+        SHIPS_PER_PORT: 1,
+        // Replenish Manpower: 1 Military Power refreshes 3 Exhausted Units.
+        REFRESH_PER_POWER: 3,
+        // Cleanup: move ½ of Exhausted Manpower back, but at least 3 and at most 6.
+        REFRESH_HALF: 0.5,
+        REFRESH_MIN: 3,
+        REFRESH_MAX: 6,
+        // The Unit types that live on land and on water.
+        LAND: ['infantry', 'cavalry', 'artillery'],
+        SEA: ['lightShip', 'heavyShip', 'galley'],
+    },
+
+    /** Manpower mat — boards/status-and-player-mats.md (Town Track tables). */
+    MAT: {
+        SMALL_TOWNS: 20,
+        LARGE_TOWNS: 8,
+        VASSAL_SLOTS: 10,
+        // Small Town track: position n (1-based) -> tax, manpower.
+        smallTax: n => n,
+        smallManpower: n => Math.ceil(n / 2),
+        largeTax: n => n * 2,
+        largeManpower: n => n,
+        vassalTax: n => n,
+    },
+
+    /** Sources of the numbers above, for the report and for a reader. */
+    /**
+     * Movement and Battle — rules/09b-movement-battle-sequence.md §9.5,
+     * rules/09c-battles-sieges.md §9.6-9.7, rules/09a-war-capacities-units.md.
+     * The Battle Dice are three six-face dice, read from the printed die sheets
+     * (EU4/Токены, жетоны и модели/*Battle-Die.png): the Infantry die (white), the
+     * Cavalry die (orange) and the Artillery die (cyan). A face hits a Unit of its
+     * kind; the outlined Infantry icon counts as a second Infantry hit only with
+     * the Tercios/Janissaries or Line Infantry Military Ideas (§9.7 step 3).
+     * Every rule number below IS printed.
+     */
+    WAR: {
+        // Land Activation: one Army moves up to this many Areas, and stops on the
+        // first Hostile, Neutral or Distant Area it enters (§9.5).
+        LAND_MOVE: 2,
+        // A single Activation moves Units across a Mountain border: 3, and 3 more
+        // for every additional Military Power (§9.5 "Mountain Borders").
+        MOUNTAIN_UNITS: 3,
+        // "Each side rolls 3 Infantry Dice (white)" (§9.7 step 3).
+        BASE_DICE: 3,
+        // The six faces of each Battle Die, by kind (read from the die sheets).
+        // infantry: one filled Infantry icon (a hit); infantryDouble: a filled
+        // Infantry icon with an outlined one; cavalry: a horse; artillery: a cannon.
+        // Every row sums to 6, the faces of one die.
+        DIE: {
+            infantry:  { infantry: 2, infantryDouble: 1, cavalry: 1, artillery: 1, blank: 1 },
+            cavalry:   { infantry: 2, infantryDouble: 1, cavalry: 3, artillery: 0, blank: 0 },
+            artillery: { infantry: 2, infantryDouble: 1, cavalry: 0, artillery: 3, blank: 0 },
+        },
+        // A Retreating side loses 1 more Unit as a Casualty (§9.6, §9.7 step 6).
+        RETREAT_LOSS: 1,
+        // "any once per Turn gain 1 Military Power for a Battle won" (§9.6 step 7).
+        WIN_POWER: 1,
+        // A General dies on his second Ill Health token (§9.7 step 5).
+        ILL_HEALTH_PER_TOKEN: 2,
+        // A Heavy Ship adds 1 automatic hit every time its side rolls (§9a).
+        HEAVY_SHIP_HITS: 1,
+        // Every 2 double-Infantry results wound an Enemy General (§9a).
+        WOUNDS_PER_DOUBLE: 2,
+    },
+
+    /**
+     * Characters — rules/07-governing.md §7.2, rules/05-basic-actions.md §5.2
+     * (Appoint Advisor/Leader), rules/09a-war-capacities-units.md (Leaders in Battle).
+     */
+    CHARACTERS: {
+        // §7.2: one Advisor of each of the three types at a time.
+        ADVISORS_PER_TYPE: 1,
+        // §09a: "Only 1 Leader on each side may add dice to the Battle".
+        LEADERS_PER_SIDE: 1,
+        // §7.3 and the Appoint Minor Action: a Minor Action does not end the Turn,
+        // but may not be repeated in the Round after passing unless as a Reaction.
+        MINOR_PER_TURN: 1,
+    },
+
+    /**
+     * Events — rules/16a-event-decks-and-guidelines.md §16.1-16.2 and
+     * rules/05-basic-actions.md "Event (mandatory)".
+     */
+    EVENT: {
+        // §16.2: "a number of Events equal to the number of players plus 1".
+        DISPLAY_EXTRA: 1,
+        // §16.2: "The first 3 Events (from the left) are placed face-up".
+        FACE_UP: 3,
+        // 05-basic-actions step 1-2: taking an Event collects the Ducats on it, and
+        // 2 Ducats from the General Supply go onto each Event still face-up.
+        COLLECT: 'on the card',
+        ADD_PER_LEFT: 2,
+        // §16.1: all A-Events of the Age are in the deck; B-Events are listed by
+        // the scenario. The transcription is the list until a scenario narrows it.
+        DECK: { A: true, B: true, REALM: 'playable' },
+        /**
+         * §16.5 Secondary Effects — the symbols along the bottom edge of an Event
+         * card, resolved left to right after the printed text. Each one is a rule
+         * of this section: what it does, and the shape of mortality it prints.
+         */
+        SECONDARY: {
+            // "All players must roll a Rebel Die for each of their Towns/Vassals
+            // with Unrest … You roll a maximum of 1 Rebel Die" — the Active Player
+            // rolls one, everybody else rolls for every Town.
+            UNREST_ACTIVE_DICE: 1,
+            // Native Uprising: 1 Colonist from the Pool and Unrest in a Distant
+            // Town; one of the two may be ignored.
+            NATIVE_COLONISTS: 1,
+            NATIVE_UNREST: 1,
+            // Attrition: "1 Land Unit as a Casualty for every 4 Deployed Land
+            // Units", for every PR at War except the Active Player.
+            ATTRITION_RATIO: 4,
+            ATTRITION_UNITS: 1,
+            // Spread of Religious Ideas: at most 4 tokens a Turn, and 2 of one type.
+            SPREAD_MAX: 4,
+            SPREAD_MAX_ONE_TYPE: 2,
+            SPREAD_NO_CLUSTER_TOKENS: 2,
+            // The two Infectious Faiths of §15.1, in the auto-resolution order.
+            INFECTIOUS: ['protestant', 'counter-reformed'],
+            // Disloyal Vassals: a Vassal token in an Area with no Influence and no
+            // Royal Marriage, or with fewer Influence than any Opponent there.
+            DISLOYAL_REBEL_PER_TAX: 1,
+            // Pirates: one ship into a Maritime Trade Node; the printed node is the
+            // one with the most Merchants, ties by Expanded node, then random.
+            PIRATE_SHIPS: 1,
+            // Cardinal Dies: one Cardinal off the Curia, never the Roma Cardinal.
+            CARDINAL_DEATH: 1,
+            ROMA_CARDINAL: true,
+            // Lost at Sea: 1 Ship of each Opponent not adjacent to a Friendly Port.
+            LOST_AT_SEA_SHIPS: 1,
+            // Activate Power Struggle: the Upcoming becomes the Active Struggle.
+            POWER_STRUGGLE_STEPS: 1,
+            // The tokens a symbol may put on the map, named as the map names them.
+            TOKENS: { protestant: 'protestant', counterReformed: 'counter-reformed',
+                diverse: 'diverse', revolutionary: 'revolutionary' },
+        },
+
+    },
+
+    /**
+     * The Papal Curia — rules/19-papal-curia.md §19.1-19.3.
+     */
+    CURIA: {
+        // §19.1: "a minimum of 2 Cardinals" for Uncontested Control, and the track
+        // numbers its regular slots 1-6.
+        UNCONTESTED_MIN: 2,
+        SLOTS: 6,
+        // "always 1 more than the number of Catholic PRs currently active"
+        SLOTS_OVER_CATHOLICS: 1,
+        // §19.2: the Papal Controller's +1 Diplomatic Power, the 1 Administrative
+        // Power off every Increase Stability Action, and the Ducat off each Advisor.
+        STABILITY_DISCOUNT: 1,
+        ADVISOR_DISCOUNT: 1,
+        // §19.2 "Uncontested Papal Controller": Prestige = Catholic PRs - 1, max 3.
+        UNCONTESTED_PRESTIGE_MAX: 3,
+        // §19.3: 1 Papal Action per Round in Ages I and II, at 2 Diplomatic Power.
+        ACTIONS_PER_ROUND: 2,
+        EXCOMMUNICATE_POWER: 2,
+        CRUSADE_POWER: 2,
+        AGES: [1, 2],
+        // §19.3 "Excommunicate Ruler": the Ruler's Realm loses 1 Prestige and 1
+        // Cardinal, and discards 4 Influence from Catholic Areas.
+        EXCOMMUNICATE_PRESTIGE: 1,
+        EXCOMMUNICATE_CARDINALS: 1,
+        EXCOMMUNICATE_INFLUENCE: 4,
+        // "Call Crusade": the target Area needs 2 Provinces owned by Muslim Realms;
+        // the free Declare War gives 1 Prestige and 2 Mercenary Infantry.
+        CRUSADE_MUSLIM_PROVINCES: 2,
+        CRUSADE_PRESTIGE: 1,
+        CRUSADE_MERCENARIES: 2,
+        // §19.3 "Crusade Scoring": 2 Prestige to each Realm Committed to Crusade,
+        // and -2 if the Area still holds a Muslim Province (or nobody committed).
+        CRUSADE_SCORE: 2,
+        CRUSADE_FAIL: 2,
+        // §19.1 "Capturing Roma": holding Roma means the Roma Cardinal is the only
+        // one the Realm may keep.
+        ROMA_SLOT: 'roma',
+        CATHOLIC: ['catholic', 'counter-reformed'],
+    },
+
+    /**
+     * Sieges and Occupation — rules/09c-battles-sieges.md §9.8 and
+     * rules/09a-war-capacities-units.md (Siege Strength of a Unit).
+     */
+    SIEGE: {
+        // §9.8 step 2: the Action's own Military Power covers the first Unit,
+        // and every further Unit taking part costs 1 more.
+        ACTION_POWER: 1,
+        // Printed Siege Strength (§09a): infantry 1, cavalry ½ rounded down,
+        // artillery 2. The same numbers as the Unit table, read here by rule.
+        STRENGTH: { infantry: 1, cavalry: 0.5, artillery: 2 },
+        // §09a: "Artillery may Siege 2 Small Provinces or 1 Large Province at the
+        // cost of just 1 Military Power" — its own Action price, not a neighbour's.
+        ARTILLERY_ALONE: 1,
+        // Cavalry Strength is halved and rounded down, so 1 Cavalry sieges nothing.
+        ROUND_DOWN: true,
+    },
+
+    /**
+     * Non-Player Realms — rules/13-non-player-realms.md §13.4-13.5. An NPR defends
+     * an Area with Infantry equal to its MC there, halves that when it is a PR's
+     * Active Ally, and in Phase 3 may invade (§13.5).
+     */
+    NPR: {
+        // §13.4 "If an NPR is the Active Ally of a PR, they defend with only half
+        // their MC."
+        ALLY_HALF: 0.5,
+        // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
+        // with the NPR".
+        INVASION_UNREST: 2,
+        // §13.5 step 3: "Place NPR Units there equal to ½ of the current NPR
+        // Strength, ignoring Provinces in Areas with Units Hostile to the NPR."
+        INVASION_HALF: 0.5,
+        // §13.4 "Beyond the first Round of Battle": an NPR Retreats while it has
+        // fewer Units than its Enemy, unless it defends its Capital Area.
+        RETREAT_WHEN_FEWER: true,
+        // §13.4 "NPR behavior in Battle": a force of 3+ Units may have a Leader.
+        LEADER_MIN_UNITS: 3,
+    },
+
+    /**
+     * The Holy Roman Empire — rules/18-holy-roman-empire.md §18.1, and the
+     * Elector Areas of §18.3. Imperial Authority is 0..+6, the 1444 Emperor starts
+     * at +3, and the printed bonus table is read from these numbers.
+     */
+    HRE: {
+        MIN: 0,
+        MAX: 6,
+        // §18.1: "In a 1444 setup, the Emperor starts with +3 Imperial Authority."
+        SETUP_AUTHORITY: 3,
+        // §18.1: "The Emperor can increase their Imperial Authority by 1 step as an
+        // Action (by spending Administrative Power equal to 1 plus their current
+        // Imperial Authority level)".
+        RAISE_STEP: 1,
+        RAISE_COST_BASE: 1,
+        // §18.1: "Imperial Authority is capped at 1 + the current number of Elector
+        // Areas" — and §18.3 prints five of them.
+        ELECTOR_AREAS: ['SAXONY', 'WESTPHALIA', 'BRANDENBURG', 'BOHEMIA', 'RHINELAND'],
+        // §18.3: "the 5 Elector Areas are Saxony, Westphalia, Brandenburg, Bohemia,
+        // Rhineland" — the cap takes 1 + how many of them still count.
+        CAP_BASE: 1,
+    },
+
+    /**
+     * Rebels — rules/14-rebels.md §14.1-14.4 and rules/04 §4.3 (steps G-I) and
+     * §4.3 step C (Rebels Siege or Move). Unrest sits on a Town or a Vassal, a
+     * Rebel Die is rolled per Area, and a Rebel Unit sieges one Small Province or
+     * half of a Large one.
+     */
+    REBELS: {
+        // §4.3 G: "must add Unrest to 1 of their Towns in each affected Area".
+        G_UNREST_PER_AREA: 1,
+        // §4.3 H1: "Players still at War must add Unrest to 2 of their Towns."
+        H_WAR_UNREST: 2,
+        // §4.3 H2/H3: the Stability that adds and the Stability that removes.
+        H_BAD_STABILITY: -2,
+        H_GOOD_STABILITY: 2,
+        // §14.2: a Rebel Die is one die per Town/Vassal with Unrest. The printed
+        // table has six results, and the Rebellion die sheet (EU4/Токены, жетоны и
+        // модели/Rebellion-Die.png) draws six faces: a flag (Rebellion), a "2"
+        // (Lose 2 D), a cube (Lose 1 d), a manpower icon (Exhaust 1 m), a crossed
+        // fork (Remove 1 u) and a blank (No effect). The "Rebellion" face is the
+        // only one that is not paid in Ducats or Power.
+        DIE_FACES: [
+            'rebellion',             // Rebels Siege (or a Unit is lost) — §14.2
+            'power',                 // Lose 1 Monarch Power
+            'manpower',              // Exhaust 1 Manpower
+            'ducats',                // Lose 2 Ducats
+            'unrest',                // Remove 1 Unrest
+            'nothing',               // No effect
+        ],
+        // The price of the payed results, printed in the table of §14.2.
+        DUCATS: 2,
+        POWER: 1,
+        MANPOWER: 1,
+        // §14.2 "Inability to pay the Cost of a roll": 2 Ducats instead of Power or
+        // Manpower; with 5+ Interest tokens and no Ducats the Realm goes Bankrupt.
+        SUBSTITUTE_DUCATS: 2,
+        // §14.3: the Siege Strength of a Rebel Unit, and the size of a Province in
+        // those Units: Small = 1, Large = 2.
+        UNIT_STRENGTH: 1,
+        LARGE_COST: 2,
+        SMALL_COST: 1,
+        // §14.3 "Rebel Units Sieging" ties: pick Provinces alphabetically.
+        PICK_ALPHABETICAL: true,
+    },
+
+    /**
+     * Religion — rules/15-religion-and-faith.md, rules/04 Sequence of Play §4.3 G
+     * and rules/05-basic-actions.md («Convert Area», «Change State Religion»).
+     */
+    RELIGION: {
+        // §15: the faiths of the Main Board, as the boards print them.
+        FAITHS: ['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse'],
+        // §15.2: from Age II a Catholic Realm may become Protestant and back.
+        CONVERT_FROM_AGE: 2,
+        // §15.3 «Religious Dissent»: Unrest to 1 own Town in each such Area, and
+        // either 1 Influence less or Unrest to 1 Vassal there (§4.3 G).
+        DISSENT_UNREST: 1,
+        DISSENT_INFLUENCE: 1,
+        // 05-basic-actions «Convert Area»: 2 Administrative Power + 3 Ducats.
+        CONVERT_POWER: 2,
+        CONVERT_DUCATS: 3,
+        // §15 Protestant Ability: 1 Administrative Power off the Convert Area
+        // Action, and off the Development Action Card.
+        PROTESTANT_CONVERT_DISCOUNT: 1,
+        // 05-basic-actions «Change State Religion»: no Power, but the price below.
+        CHANGE_PRESTIGE: 2,
+        CHANGE_STABILITY: 1,
+        CHANGE_MARRIAGE: 1,
+        CHANGE_INFLUENCE: 5,
+        CHANGE_UNREST: 1,
+        // §15 Orthodox Ability: 1 Administrative Power off raising Stability from
+        // -1 to 0 or from 0 to +1.
+        ORTHODOX_STABILITY_DISCOUNT: 1,
+        // §15: the Papal States always remain Catholic (§15.2).
+        PAPAL_ALWAYS_CATHOLIC: 'papal-states',
+    },
+
+    /**
+     * Diplomacy — rules/11-diplomatic-relations.md, rules/09a §9.1 and
+     * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
+     */
+    DIPLO: {
+        // 11.1: no Area holds more than 5 Influence, and a single Turn adds at
+        // most 2 there; the first Influence of a Turn costs Diplomacy, the rest
+        // may be paid in Ducats (05-basic-actions "Influence").
+        INFLUENCE_MAX: 5,
+        INFLUENCE_PER_TURN: 2,
+        INFLUENCE_DUCATS: 3,
+        INFLUENCE_POWER: 1,
+        // 11.2 / 11.3: three of each; the Cabinet Idea (V7) would add one.
+        MARRIAGES: 3,
+        ALLIANCES: 3,
+        // 05-basic-actions "Player-to-Player Diplomacy": 1 Diplomatic Power each.
+        MARRIAGE_POWER: 1,
+        ALLIANCE_POWER: 1,
+        // 09a §9.1 "Declare War": 1 Military Power, −2 Stability without a CB,
+        // −1 more when the target is a Realm you are Married to.
+        WAR_POWER: 1,
+        WAR_STABILITY: 2,
+        WAR_MARRIAGE_STABILITY: 1,
+        // 10.1 "Total Victory": all of the Enemy's de jure Provinces occupied and
+        // no deployed Land Units; "Partial Victory": 2:1 deployed Land Units.
+        TOTAL_VICTORY_OCCUPY: 1,
+        PARTIAL_VICTORY_RATIO: 2,
+        // 10.2 "Surrendering": the loser drops 2 Prestige, the winner gains 2.
+        SURRENDER_PRESTIGE: 2,
+        // 10.4 Truces last until Phase 3 of the next Round: the Cleanup Phase of
+        // this Round is followed by the Peace & Rebels Phase of the next one.
+        TRUCE_PHASES: 1,
+        // 10.1 "White Peace": "Any PRs involved lose 1 Prestige each."
+        WHITE_PRESTIGE: 1,
+        // terms "Keep Current Board State": a Ransom for an Occupied Capital and
+        // 3 Ducats per Tax Value of a Province the Victor gives back.
+        CAPITAL_RANSOM: 10,
+        RETURN_PER_TAX: 3,
+        // …and the whole demand is capped at 2 x the Loser's Tax Income, counted
+        // after the returned Provinces have left their mat.
+        DEMAND_CAP_TAX: 2,
+        // terms "Humiliation": 2 Prestige per Tax Value returned, at most 10.
+        HUMILIATION_PER_TAX: 2,
+        HUMILIATION_MAX: 10,
+        // terms "Force Conversion": the Victor gains 3 and the Loser loses 5
+        // Prestige; the Loser removes 4 Influence from the board.
+        CONVERSION_WIN_PRESTIGE: 3,
+        CONVERSION_LOSE_PRESTIGE: 5,
+        CONVERSION_INFLUENCE_REMOVED: 4,
+        // terms "Secure Desired Succession": 3 Prestige per token removed.
+        SUCCESSION_PER_TOKEN: 3,
+        // terms "Vassalization": Influence added to the Loser's Realm.
+        VASSAL_INFLUENCE: 2,
+        // 10.2: a Surrender lets the Enemy enforce as if a Partial Victory.
+        SURRENDER_TERMS: 'partial',
+    },
+
+    /**
+     * Trade — rules/12-trade.md §12.1-12.5 and rules/05-basic-actions.md (Trade).
+     * The cards are data (data/trade.json); only the rules about them live here.
+     */
+    TRADE: {
+        // §05 "Trade (1 Diplomatic Power)": the Action costs 1, and draws 3 cards.
+        ACTION_POWER: 1,
+        DRAW: 3,
+        // §05 step 2: "discard them all, collect 2 Ducats, and skip the rest".
+        DECLINE_DUCATS: 2,
+        // §12.4: each Merchant is worth this much Trade Power.
+        POWER_MERCHANT: 1,
+        // §12.5: a Key Province Owned is worth this, and a printed "+" adds this
+        // much more; a Light Ship on a Trade Protection slot adds its own ship.
+        POWER_PROVINCE: 1,
+        POWER_PLUS: 1,
+        POWER_SHIP: 1,
+        // §12.4: the starting Merchants of a Realm when the setup card prints none.
+        MERCHANTS: 2,
+        // §12.5 "Gold and Inflation": income above 1/2 of Base Tax costs either
+        // 1 Administrative Power or 1 Interest token.
+        GOLD_DIVISOR: 2,
+        GOLD_AP: 1,
+        // §12.1 "Slaves": using the card in Age III or IV loses 1 Prestige.
+        SLAVES_AGE: 3,
+        SLAVES_PRESTIGE: 1,
+        // §12.5: how many players may collect from one node in one Action — one
+        // per printed Income row (three rows on every card of the deck).
+        INCOME_ROWS: 3,
+        // §05 step 3 / §12.3: a Light Ship moved by a Trade Action must enter a Sea
+        // Zone adjacent to the chosen node, and each such Ship adds 1 Trade Power.
+        // The board prints which Zone adjoins which node; the transcription does not
+        // carry that pairing yet, so the ACTION does not move a Ship (the command
+        // has no `ship` field) and the power is not counted. When the pairing is
+        // transcribed, this flag becomes true and EUTrade.SHIP_ZONES is filled from
+        // the data instead of being empty — one switch, not a rewrite.
+        SHIP_MOVE: false,
+    },
+
+    /**
+     * Ideas, Missions and Milestones — rules/08-ideas.md, rules/17-victory-and-prestige.md
+     * §17.2-17.3. The faces themselves are data (data/ideas.json).
+     */
+    IDEAS: {
+        // 08-ideas: the display starts as a 3 x 3 grid: 3 Ideas of each type, one
+        // of them Basic. The number of faces on a 2023 sheet is ten.
+        DISPLAY_PER_TYPE: 3,
+        // 08-ideas "Upon Researching an Idea": 2 Prestige for the researcher, and
+        // 1 more to everyone who had it when it is the second or third research.
+        PRESTIGE: 2,
+        PRESTIGE_EARLIER: 1,
+        // "Once 3 players have gotten the Idea, only the player Researching that
+        // Idea scores Prestige for the Research Action."
+        SHARED_UP_TO: 3,
+        // 08-ideas "Government Forms": only one such Idea at a time.
+        GOVERNMENT_FORMS: 1,
+    },
+
+    MISSIONS: {
+        // The hand of Missions itself is CARDS.MISSIONS (Phase 1 D).
+        // 17.3 "Completing a Milestone": 1st, 2nd and 3rd players score these.
+        MILESTONE_PRESTIGE: [5, 3, 1],
+        // 17.3: there are always 4 available Milestones, one per deck.
+        MILESTONE_DECKS: 4,
+        // The Battle Dice a Battle Action or a General may add to one roll
+        // (09c §9.6 step 2). Until those cards are modelled, the walk and the
+        // tests ask the rule for the number instead of writing one down.
+        MAX_EXTRA_DICE: 3,
+        // The four decks a Milestone is drawn from, one card each (17.3).
+        MILESTONE_CATEGORIES: ['economics', 'expansion', 'politics', 'warfare'],
+        // The lower-right corner of a Milestone face prints one of these two
+        // kinds of extra reward; every player completing it takes the same one.
+        REWARD_POWER: '^(Administrative|Diplomatic|Military) Power$',
+        REWARD_DUCATS: '^Ducats?$',
+        POWER_WORD: { Administrative: 'adm', Diplomatic: 'dip', Military: 'mil' },
+    },
+
+    /**
+     * The Cleanup Phase — rules/04-phases-03-05-and-scoring.md §4.5 and §4.6.
+     * Everything a Round hands out for free at its end lives here.
+     */
+    COLONIES: {
+        // Colonists a PR may add to the Pool in one Cleanup, at most (rules/04 A5).
+        CLEANUP_MAX: 4,
+        // Colonize costs 4 Administrative Power, or Colonists, or a mix (rules/05 p. 14).
+        COLONIZE_COST: 4,
+        // Explore: 1 Diplomatic and 1 Military Power for the Action (rules/05 p. 12).
+        EXPLORE_DIP: 1,
+        EXPLORE_MIL: 1,
+        // Each re-roll costs 1 Diplomatic Power, at most 2 re-rolls (rules/05).
+        REROLL_DIP: 1,
+        REROLLS_MAX: 2,
+        // A hazard face costs 1 more Diplomatic Power, and allows vacant Territories only.
+        HAZARD_DIP: 1,
+        // Faces of the Exploration Die, read from its die sheet (EU4/Токены, жетоны и
+        // модели/Без названия.jpg): three faces show 1, one shows 2, and two carry the
+        // skull hazard — a 2 and a 3. The text names the same two hazard faces.
+        DIE_FACES: [
+            { n: 1, hazard: false }, { n: 1, hazard: false }, { n: 1, hazard: false },
+            { n: 2, hazard: false }, { n: 2, hazard: true }, { n: 3, hazard: true },
+        ],
+    },
+
+    CLEANUP: {
+        // §4.5 A1: Allied Units leave the Armies and go back to Available Manpower.
+        // (Allied Units arrive with an Active Ally, which is not modelled yet — V6
+        // keeps Alliances as tokens only — so this number has nothing to move yet;
+        // it is kept so the step has its printed place and not a silent absence.)
+        ALLIED_UNITS: 0,
+        // §4.5 B1: an Alliance with a DNPR of this Base Tax or more is removed.
+        DNPR_TAX_DROP: 10,
+        // §4.5 A3: refresh ½ of the Exhausted Manpower, at least 3, at most 6.
+        // The numbers themselves are ARMY.REFRESH_HALF / REFRESH_MIN / REFRESH_MAX.
+        // §4.5 C: the hand is cut back to ROUND.HAND_LIMIT.
+        // §4.6 1-3: the next Age brings new Milestones and new Ideas.
+        MILESTONES_PER_AGE: 4,
+    },
+
+    SRC: {
+        ROUND: 'rules/04-sequence-page-08.md',
+        PASS: 'rules/04-sequence-page-08.md (Passing), rules/20-21-two-players-elimination.md §20.2',
+        ELIMINATION: 'rules/20-21-two-players-elimination.md §21',
+        BOT: 'rules/solo-bot-01-03-setup-sequence-choices.md, rules/solo-bot-07-09-turn-defend-siege-colonize-event.md, cards/bot-deck.md',
+        TURN: 'rules/04-sequence-page-08.md §4.2 (Turns, Passing, Event Action)',
+        CARDS: 'rules/06-action-cards.md (three decks, hand, keep cost, reshuffle)',
+        ECONOMY: 'rules/04-phases-03-05-and-scoring.md §4.4, rules/07-governing.md §7.4',
+        REBELS: 'rules/14-rebels.md §14.1-14.4, rules/04-phases-03-05-and-scoring.md §4.3 G-I, C',
+        HRE: 'rules/18-holy-roman-empire.md §18.1, §18.3',
+        NPR: 'rules/13-non-player-realms.md §13.4-13.5, rules/09a-war-capacities-units.md (MC)',
+        UNITS: 'rules/09a-war-capacities-units.md, rules/05-basic-actions.md (Cost to Recruit/build)',
+        MONARCH: 'rules/07-governing.md §7.1, §7.3, §4.4 D',
+        STABILITY: 'rules/07-governing.md §7.3, rules/05-basic-actions.md §5.3',
+        MAT: 'boards/status-and-player-mats.md (Player Mat)',
+        SETUP: 'rules/03-game-setup.md (3 Monarch Power, 15 Ducats)',
+        ARMY: 'rules/05-basic-actions.md (Recruit Units), rules/04-phases-03-05-and-scoring.md §4.5 A3',
+        WAR: 'rules/09b-movement-battle-sequence.md §9.5-9.6, rules/09c-battles-sieges.md §9.7',
+        IDEAS: 'rules/08-ideas.md (Research, Prestige, display, Government Forms)',
+        CLEANUP: 'rules/04-phases-03-05-and-scoring.md §4.5-4.6 (Cleanup, End of Age)',
+        MISSIONS: 'rules/17-victory-and-prestige.md §17.2-17.3 (Missions and Milestones)',
+        RELIGION: 'rules/15-religion-and-faith.md, rules/04-sequence-page-08.md §4.3 G, rules/05-basic-actions.md «Convert Area»/«Change State Religion»',
+        DIPLO: 'rules/11-diplomatic-relations.md §11.1-11.3, rules/09a §9.1, rules/05-basic-actions.md §5.4-5.5, rules/10-peace-resolution.md',
+        CHARACTERS: 'rules/07-governing.md §7.2-7.3, rules/05-basic-actions.md §5.2 (Appoint Advisor/Leader), rules/09a (Leaders in Battle)',
+        SIEGE: 'rules/09c-battles-sieges.md §9.8 (Sieges & Occupation), rules/09a (Siege Strength, Artillery)',
+        CURIA: 'rules/19-papal-curia.md §19.1-19.3, rules/04-phases-03-05-and-scoring.md §4.4 B/D/E',
+        EVENT: 'rules/16a-event-decks-and-guidelines.md §16.1-16.3, rules/16b-event-secondary-effects.md §16.5, rules/05-basic-actions.md (Event Action)',
+        TRADE: 'rules/12-trade.md §12.1-12.5, rules/05-basic-actions.md (Trade, 1 Diplomatic Power)',
+    },
+};

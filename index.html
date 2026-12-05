@@ -61,6 +61,7 @@
     </style>
 </head>
 <body>
+    <link rel="stylesheet" href="assets/eu/overlay.css">
     <canvas id="world3d"></canvas>
     <div id="loading-screen">
         <div class="loading-bar"><div class="loading-progress"></div></div>
@@ -82,7 +83,35 @@
     <script src="js/Debug3D.js"></script>
     <script src="js/UI.js"></script>
     <script src="js/Game.js"></script>
+    <!-- EU4 overlay: data, drawings, rules/view (the server loads the same three),
+         then the single network layer, then the panel that draws the view -->
+    <script src="js/eu/EUData.js"></script>
+    <script src="js/eu/EUIcons.js"></script>
+    <script src="js/eu/EURulesData.js"></script>
+    <script src="js/eu/EUPlayers.js"></script>
+    <script src="js/eu/EUBudget.js"></script>
+    <script src="js/eu/EUTrade.js"></script>
+    <script src="js/eu/EUEffects.js"></script>
+    <script src="js/eu/EURebels.js"></script>
+    <script src="js/eu/EUNpr.js"></script>
+    <script src="js/eu/EUSiege.js"></script>
+    <script src="js/eu/EUColonies.js"></script>
+    <script src="js/eu/EUState.js"></script>
+    <script src="js/eu/EUBotTarget.js"></script>
+    <script src="js/eu/EUBotDiplo.js"></script>
+    <script src="js/eu/EUBotCuria.js"></script>
+    <script src="js/eu/EUBot.js"></script>
+    <script src="js/eu/EURules.js"></script>
+    <script src="js/eu/EUView.js"></script>
+    <script src="js/eu/EUNet.js"></script>
+    <script src="js/eu/EUApp.js"></script>
     <script src="js/main.js"></script>
+    <script>
+        // The EU4 layer boots from the ?eu flag right away; F8 opens it later.
+        addEventListener('DOMContentLoaded', () => {
+            if (/[?&]eu(=|&|$)/.test(location.search)) EUApp.init();
+        });
+    </script>
     <script>
         // A long tap and RMB must not open the browser menu.
         document.addEventListener('contextmenu', e => e.preventDefault());
