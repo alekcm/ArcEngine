@@ -31,14 +31,13 @@ Set up the game as described on page [6] of the main rules, with the following a
 
 Use the 1444 side of the Western board. Many Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Состав встроенного изображения карты (физ. 5, правая нижняя часть страницы; xref 188, 1076×1057 px):** левая узкая полоса — миниатюры четырёх полей Distant Continents (AMERICA, AFRICA, INDIA & ARABIA, FAR EAST) с номерами стартовых NPR-обозначений; основная часть — поле Western Europe 1444 SETUP с затемнёнными (серо-голубым, как море) Areas, не входящими в игру; панель Colonist Pool; круги Trade Nodes (Genoa, Adriatic Sea, English Channel, North Sea, Bordeaux, Sevilla, Lübeck, Maghreb и др.).
+**Схема сверена по оригиналу 2026-12-05 (PDF, физ. 5):** сторона Western Europe 1444 с затенением закрытых областей.
 
-**Промежуточная классификация Areas (визуальная, по кропам 600 DPI без усиления и с усилением насыщенности; ОКОНЧАТЕЛЬНАЯ посимвольная экстраполяция — в шаге E, подзадача «S3-02 scenario mask»):**
-- *Уверенно В ИГРЕ (пигментные, не затенены):* Британские острова (Scotland, Ireland, все Areas Англии — Northumbria, East Anglia, Wales & Wysex и др.); Пиренеи целиком (Portugal, Castile, Aragon, Navarre?, Andalusia, Murcia, Valencia, Granada?); Aquitaine; Languedoc; Provence (Toulouse, Montpellier); Burgundy; Venetia (белый пунктир); Central Italy (оранжевый пунктир; Firenze, Roma, Ancona); Naples; Sicily; Sardenya (Corsica+Sardinia); побережье Африки (Northern Morocco, Southern Morocco, Tunisia/Ifriqiya, Algeria?); Dalmatia/Croatia & Bosnia (см. ниже — уверенность средняя, но Influence ›Venice включает Dalmatia).
-- *Уверенно В ЗОНЕ ЗАТЕНЕНИЯ (off limits):* Скандинавия (Norway, Sweden — Svealand, Gotland & Skåne и др.), Балтика (Livonia/Riga?), Poland/Great Poland (Wielkopolska, Mazovia?), Prussia, Russia/Muscovy-регион, Austria, альпийские Areas (Tirol, Karnten, Steiermark, Salzburg), Swiss-регион, парижский бассейн Франции (Maine, Champagne, Picardie, Isle de France/Orléans?, Berry, Bourbonnais, Brittany & Normandy?), Lorraine?, Alsace?.
-- *Средняя уверенность / требуют шага E:* Lombarda (бледно-кремовая, но NOT-HRE-токены ставятся в «Central Italy and Lombardy» и Influence FranceBot/Papal/Venice включают Lombardy (2)/(1)/(1) → почти наверняка в игре); Croatia & Bosnia; север HRE (Lower Saxony, Westphalia, Saxony — на усиленном рендере видны пигментные зелёные тона, но не уверенно); Bavaria & Swabia; Swabia; Baleares; регион Дании (Jutland, Sjælland & Fyn — тёплые коричневые тона на усиленном рендере, вероятно В ИГРЕ).
+- В игре: **LOMBARDY, DALMATIA, CROATIA & BOSNIA**; также **AUSTRIA, TIROL и SWITZERLAND**.
+- Вне игры: **JUTLAND, SJÆLLAND & FYN, BALEARES**. Британские острова, Иберия и североафриканское побережье затенены; из французской части открыты BURGUNDY и LANGUEDOC, но не AQUITAINE или север Франции.
+- Влияние Venice в DALMATIA не противоречит схеме: DALMATIA открыта. Прежняя классификация её и CROATIA & BOSNIA как закрытых была ошибочной.
 
-[Примечание: классификация — черновик для проверки в шаге E; текст сценария от этого не зависит — правило «Many Areas are off limits, as shown by the shaded parts of the map image» перенесено полностью.]
+Подробности границы — `boards/e6f-scenario-s3-02-italian-job.md`. Это ограничения сценария, не изменение общей географии.
 
 ### Trade Deck
 

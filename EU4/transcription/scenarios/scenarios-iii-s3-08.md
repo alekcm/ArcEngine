@@ -31,16 +31,14 @@ Set up the game as described on page 6 of the main rules, with the following add
 
 Use the 1618 setup side of the Western Europe map board. Some Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Состав встроенного изображения карты (физ. 17; xref 323, 1075×1057 px):** заголовок «EUROPA UNIVERSALIS — 1618 SETUP»; слева миниатюры AMERICA / AFRICA / INDIA & ARABIA / FAR EAST; основная часть — Western Europe 1618 + западный край Eastern Europe; державы по пигментам: Британия красная (England), Ирландия зелёная, Шотландия оливковая; Франция тёмно-синяя; Пиренеи (Portugal зелёная, Castile оливково-жёлтая, Aragon ярко-золотая); Бургундия/Лангедок голубые; Нидерланды светло-голубые; ГСР пастельная (Bav. & Swab., Franconia, Saxony, Westphalia…); Италия разноцветная (Naples пурпурная, Sicily тёмно-красная, Venetia зелёная…); Скандинавия (Denmark коричнево-оранжевая, Sweden синяя, Norway песочная); Польша-Литва розово-малиновая (правый край).
+**Схема и цветные круги сверены по полной странице PDF 2026-12-05 (физ. 17).** Используется Western Europe 1618; наличие на иллюстрации миниатюр других полей не включает их в игру.
 
-**Маркеры Power Struggles на карте (по раскрытию TXT):** Battleground Areas Thirty Years' War отмечены [жетон Battleground Area + жёлтый круг]; Battleground Areas Great Northern War и Italian Wars — [оранжевый круг]. Точная локализация жёлтых/оранжевых кругов по этому рендеру не разрешима — открытый вопрос шага E («S3-08 scenario mask» + маркеры PS).
+- **LOMBARDY — в игре; VENETIA, CENTRAL ITALY, NAPLES и SICILY — вне игры.**
+- Британские острова, запад Франции, PORTUGAL, CASTILE и юг Италии затенены. Обычная раскраска держав видна под тенью; прежняя запись о доступности всей Британии, Франции, Иберии и Италии ошибочна.
+- **8 жёлтых кругов, Thirty Years' War:** FLANDERS & WALLONIA, WESTPHALIA, RHINELAND, SAXONY, BRANDENBURG, BOHEMIA, BAVARIA & SWABIA, POMERANIA.
+- **8 оранжевых кругов, Great Northern War и Italian Wars:** JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY.
 
-**Промежуточная классификация Areas (визуальная; ОКОНЧАТЕЛЬНАЯ — шаг E):**
-- *Уверенно В ИГРЕ (пигментные):* Британия (включая Scotland/Ireland — olive/green), Франция, Пиренеи, Бургундия/Лангедок, Нидерланды, ГСР, Италия, Скандинавия, Польша-Литва (крайний восток — частично).
-- *Уверенно В ЗОНЕ ЗАТЕНЕНИЯ (серые):* Северная Африка (низ), правый край за Польшей (Lithuania/серые Areas), северо-восточный угол (Norland-серый), Азия/Аравия (низ-право), всё за пределами Western Europe 1618.
-- *Средняя уверенность / требуют шага E:* точная граница «серой» зоны в Италии и на Балтике; Muscovy-палец (розовый верх справа — в игре или фон?).
-
-[Правило «Some Areas are off limits, as shown by the shaded parts» перенесено полностью; текст сценария от классификации не зависит.]
+Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Подробности — `boards/e6g-scenario-s3-03-s3-06-s3-08.md`.
 
 ### Trade deck
 
@@ -156,4 +154,4 @@ Note: Event 302-2 counts as Realm-specific Event for Spain II. (TXT: «for ›Sp
 
 ---
 
-**Итог шага C:** все 8 сценариев Scenarios III (S3-01…S3-08) перенесены; правила 8–15 — в `scenarios-iii-optional-rules.md`; индекс — `scenarios-iii-index.md`. Открытые вопросы, зарегистрированные по итогам шага C: (1) маски затенения Areas S3-02/S3-03/S3-06/S3-08 — шаг E (E6-подзадачи); (2) номера континентов Trade Cards (зелёный «2» и др.) — шаг E; (3) семантика «fully white Power Struggle token» (S3-04) — шаг F; (4) зачёркнутые Influence-записи S3-07 (интерпретация) — шаг F по Setup Cards; (5) маркеры PS-кругов (жёлтые/оранжевые) на карте S3-08 — шаг E.
+**Повторная сверка 2026-12-05:** исправлены описания границ S3-02, S3-03, S3-06 и S3-08 и назначение их кругов; положение всех 16 кругов S3-08 записано выше. В S3-04 «fully white» относится к белому значку вторичного эффекта события; зачёркнутое влияние S3-07 не выдаётся на старте этого сценария. Результаты и оригиналы — `EU4/review/what-to-check.md`. Книга IV и её варианты не входят в эту сверку.

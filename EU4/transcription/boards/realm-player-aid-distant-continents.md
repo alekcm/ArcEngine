@@ -113,3 +113,7 @@
 - * only present on the 1618 map.
 
 Paradox Interactive, Europa Universalis: The Price of Power™ Copyright © 2022 Paradox Interactive AB (publ). All rights reserved. Second Printing: 2023.
+
+## Yarkand на двух сторонах поля
+
+Повторная сверка 2026-12-05: в строке Yarkand за 1618 название области и налог 2 сохранены как напечатано. Во вставке Northern & Central Asia на `EU4/Карты/Делюкс 1444.jpg` эта позиция подписана Chagatai, на `EU4/Карты/Делюкс 1618.jpg` — Yarkand. Это соответствие **Chagatai / Yarkand для 1444/1618**, а не новая область. В `EU4/review/areas.md` позиция называется CHAGATAI; утверждённая география не менялась. Отдельные записи держав Chagatai и Yarkand в памятке не объединяются.
