@@ -2,6 +2,8 @@
 
 **Источник:** `EU4/Допчик/Event Cards Overview DD 1.2.pdf`, физическая страница 4, блок Realm Specific Events. Hungary (424-1, 424-2) — последний столбец верхней группы; Lithuania (425-1, 425-2) и Morocco (427-1, 427-2) — первый и третий столбцы средней группы; столбец Milan между ними пуст. Для каждой державы карта первой половины расположена над картой второй половины. Значки переданы в квадратных скобках; `›` перед названиями держав и подчёркивание сохранены.
 
+**Написания подтверждены пользователем 2026-12-05:** `Leščinskis` на **425-1** (Stanislovas I). Подтверждение относится к этим надписям, не ко всем эффектам карт.
+
 ## 424-1 Cultural Renaissance — Hungary
 
 **Маркер:** 1.
@@ -32,7 +34,7 @@
 
 **B) Ban foreign agents from the Sejm:** ›Lithuania may gain 3 [Unrest] to *Research* “Absolute Monarchy”. You gain 1 [Military Power].
 
-**Персонаж:** Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета. Написание фамилии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета.
 
 ## 425-2 Provisional Government — Lithuania
 

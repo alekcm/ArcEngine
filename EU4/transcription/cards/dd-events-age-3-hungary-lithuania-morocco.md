@@ -2,6 +2,8 @@
 
 **Источник:** `EU4/Допчик/Event Cards Overview DD 1.2.pdf`, физическая страница 3, блок Realm Specific Events. Hungary (324-1, 324-2) — последний столбец верхней группы; Lithuania (325-1, 325-2) и Morocco (327-1, 327-2) — первый и третий столбцы средней группы; столбец Milan между ними пуст. Для каждой державы карта первой половины расположена над картой второй половины. Значки переданы в квадратных скобках; `›` перед названиями держав и подчёркивание сохранены.
 
+**Написания подтверждены пользователем 2026-12-05:** `Višnioveckis` на **325-2** (Mykolas I), `as-sa’diyyūn` на **327-1** (Muhammad III) и `al-’alawiyyūn` на **327-2** (Ismā’īl). Подтверждение относится к этим надписям, не ко всем эффектам карт.
+
 ## 324-1 Anti-Habsburg Insurrection — Hungary
 
 **Маркер:** 1.
@@ -40,7 +42,7 @@
 
 **B) Loss of control:** ›Lithuania loses 1 [Stability], gains 3 [Unrest], and must exhaust 4 [Manpower]. You gain a [Claim] in a ›Lithuanian Area adjacent to your Realm and 2 [Military Power].
 
-**Персонаж:** Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте. Написание фамилии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте.
 
 ## 327-1 The Republic of Salé — Morocco
 
@@ -50,7 +52,7 @@
 
 **B) Expel these scoundrels!:** ›Morocco gains +1 [Manpower] and 1 [Unrest]. You gain 1 [Diplomatic Power].
 
-**Персонаж:** Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco.
 
 ## 327-2 Moroccan Consolidation — Morocco
 
@@ -60,4 +62,4 @@
 
 **B) Rein in tribal power:** ›Morocco may pay 1 [Military Power] to remove up to 3 [Unrest], or to gain a [Core token] in an Area where they Own all Provinces. You gain 1 [Administrative Power].
 
-**Персонаж:** Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.
+**Персонаж:** Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco.
