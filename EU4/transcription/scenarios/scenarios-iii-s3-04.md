@@ -79,7 +79,7 @@ Count all Provinces Owned by ›Austria and ›Lithuania as part of the respecti
 
 Randomize the order of *Thirty Years' War*, *War of Spanish Succession*, and *Seven Years' War*, and activate them only on the fully white [Power Struggle token].
 
-Примечание: глиф верифицирован кропом — тёмный круглый жетон с лаврами и «P» (отличается от глифа Prestige — «P» с лаврами без круга); TXT раскрывает как «Power Struggle token». Семантика «fully white» (какой именно жетон/компонент «полностью белый») по цифровым источникам не разрешима — открытый вопрос шага F (сверка с физическими компонентами; на статусном мате есть слот «Active Power Struggle» с белым лавровым венком).
+Примечание после сверки 2026-12-05: здесь имеется в виду **белый значок вторичного эффекта Activate Power Struggle на событии**, не отдельный физический жетон. На оригинальном листе `EU4/События третьей эпохи.png` у 34A-3 Border Friction (верхний ряд, карта 9) он белый, у 34A-2 Divine Right of Kings (карта 8) — серый. В S3-04 серый значок борьбу не запускает. Название «Power Struggle token» пришло из TXT, но не означает необходимость другого компонента; действие значка описано в `rules/16b-event-secondary-effects.md`.
 
 ## Scenario-Specific Rules
 

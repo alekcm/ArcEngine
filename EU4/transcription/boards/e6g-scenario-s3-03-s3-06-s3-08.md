@@ -1,52 +1,50 @@
-# E6g: Сценарные образы S3-03 / S3-06 / S3-08 — итоговые классификации + PS-маркеры — шаг E6 (партия 7/7, E6 закрыт)
+# E6g. S3-03, S3-06 и S3-08 — границы и цветные обозначения
 
-**Партия 9.190 (шаг E6g), 2026-12-02.**
+**Повторная сверка по оригиналам: 2026-12-05.** Результаты заменяют ошибочные прежние классификации по насыщенности цвета держав.
 
-**Источники:** `EU4/Карты/S3-03.PNG` (987×620), `S3-06.PNG` (1308×822), `S3-08.PNG` (880×815); тексты: `scenarios-iii-s3-03.md` (партия 9.160; черновик классификации), `scenarios-iii-s3-06.md` (9.163), `scenarios-iii-s3-08.md` (9.165; черновик + цветовая атрибуция PS-кругов). Обзоры 1200×… прочитаны.
+**Источники:** `EU4/Scenarios book 3.pdf`, физические страницы 7–8, 13–14 и 17; `EU4/Карты/S3-03.PNG` (987×620), `S3-06.PNG` (1308×822), `S3-08.PNG` (880×815). Полные правила — `scenarios/scenarios-iii-s3-03.md`, `scenarios-iii-s3-06.md`, `scenarios-iii-s3-08.md`.
 
-## 0. Тип образов и sides
+## S3-03 — Same Sejm, But Different
 
-- **S3-03 «Same Sejm, But Different»** (3 players + 1 Bot; ›Austria white, ›Prussia blue, ›Russia yellow, ›P.-L. Commonwealth purple): **1618 side Western + Eastern Europe**; «Some Areas are off limits, as shown by the shaded parts».
-- **S3-06 «Baltic Hegemony»** (3 players / Solo; ›Sweden blue, ›Muscovy yellow, ›Poland purple): **1444 side Western + Eastern Europe**; «Certain Areas are off-limits, as shown by the shaded region… below..» [sic; TXT: «Northern & Central Asia **are** off-limits»].
-- **S3-08 «The 30 Years' War»** (6 players; ›Netherlands, ›Denmark, ›Sweden, ›Austria, ›Spain II (Aragon), ›France): **1618 side Western Europe only**; «Some Areas are off limits, as shown by the shaded parts».
+Сторона **1618**, Western Europe + Eastern Europe.
 
-## 1. PS-маркеры (жёлтые/оранжевые круги) — визуальный элемент
+- **JUTLAND, SJÆLLAND & FYN, MOSCOW & RYAZAN, CENTRAL RUSSIA — в игре.** Светлая российская полоса не является затенением.
+- Британские острова, Франция, Иберия и вставка Northern & Central Asia находятся под тенью. Видимые цвета держав внутри тени не означают доступность.
+- **Карты Power Struggle не используются.** Жёлтые круги — девять сценарных Battleground Areas, а не Thirty Years' War.
+- Список из текста PDF, физ. 8: **PRUSSIA, WIELKOPOLSKA, MAZOVIA & MALOPOLSKA, LITHUANIA, ESTONIA & LIVONIA, RED RUTHENIA, WHITE RUTHENIA, WESTERN UKRAINE, EASTERN UKRAINE**.
+- Они подсчитываются в фазе 4E раундов 4 и 8. При добавлении Sweden текст варианта отдельно добавляет POMERANIA; она не входит в девятку основной схемы.
 
-- **Цветовая атрибуция (по тексту s3-08, раскрытие TXT):** **жёлтый круг** = Battleground Area **Thirty Years' War**; **оранжевый круг** = Battleground Area **Great Northern War / Italian Wars**.
-- **S3-03:** ~9 жёлтых кругов по всему розово-малиновому P-L Commonwealth (обзор (720–1010, 170–380)) → Thirty Years' War battlegrounds на P-L.
-- **S3-06:** ~18 жёлтых кругов в Scandinavia/Baltic (обзор (590–940, 60–260): Norway/Sweden/Finland/Baltic/Livonia/Poland-north) → TB-батлграунды Балтики.
-- **S3-08:** жёлтые ≈10 (обзор (880–1180, 395–615): Champagne/Lorraine?, Saxony/Franconia?, Bohemia/Moravia?, Austria?, Bavaria?, Italy-north?) + оранжевые ≈6 ((735–1070, 260–745): Denmark/Skåne?, Livonia?, Poland-north?, Swabia/Bavaria?, Provence?, Italy-north?) — координаты обзорные, точная локализация по Areas не разрешима (флаг 1).
+## S3-06 — Baltic Hegemony
 
-## 2. Классификации (итог по обзорам; черновики C4a/C6b закрыты)
+Основная схема использует сторону **1444**, Western Europe + Eastern Europe.
 
-### S3-03 (1618 WE+EE)
+- **WESTPHALIA, RHINELAND, SWITZERLAND, LOWER SAXONY, SAXONY, BAVARIA & SWABIA и AUSTRIA — все в игре.** Прежнее предложение закрыть первые три области неверно.
+- **LOMBARDY и VENETIA закрыты** южнее открытых SWITZERLAND и TIROL; Британия, Франция и Иберия тоже в тени. Карта не открывает «почти всю Европу».
+- **Northern & Central Asia открыта в базовом 1444.** Прямое указание «also Northern & Central Asia is off-limits» находится в разделе **1618-Start Variant** на физ. 14 и относится только к этому варианту.
 
-- **В ИГРЕ (пигмент):** Британия (olive/red/green), Пиренеи (olive/yellow), France (тёмно-синяя), Scandinavia (Norway tan-pink / Sweden blue), **P-L Commonwealth (pink-magenta + PS-круги)**, **Austria (белый = цвет PR ›Austria ✓)**, **Russia (жёлто-tan восточная полоса = цвет PR ›Russia ✓)**, Ottomans (green), Italy юг (Naples purple / Sicily), Greece (white), N&CA-инсет (tan).
-- **В ТЕНИ:** немецкая полоса (gray-brown), Italy север?, **бело-серая «русская» полоса между P-L и Russia-жёлтым** (средняя уверенность черновика → final: shadow? флаг 2), Denmark?, Африка к югу от Средиземноморья, Азия за Крымом/Кавказом.
-- Разрешение среднего: Австрия = В ИГРЕ (белый = PR-цвет) ✓; UK-острова pigmentные = Areas в игре ✓ (черновик «Areas-то в игре?» закрыт: да).
+### Жёлтые точки — порты, не Battleground Areas
 
-### S3-06 (1444 WE+EE)
+Для дополнительного подсчёта в конце эпохи Baltic Ports — порты, обращённые к **Skagerrak, Baltic Sea или Gulf of Bothnia**. Собственные стартовые провинции не считаются. Наличие города/вассала на подходящем порту приносит 2 Prestige; отсутствие таких нестартовых портов даёт −4 Prestige.
 
-- **В ИГРЕ (пигмент):** почти вся Европа: Британия, Пиренеи, France, Германия (olive-green), Италия, Scandinavia (серо-голубые 1444-цвета = pigment), P-L (pink), Muscovy?, Ottomans (green), Greece/Balkans, Нидерланды.
-- **В ТЕНИ:** **N&CA (TXT-прямо)** + полоса North Africa/Arabia (визуально gray-brown внизу) + Азия справа (gray).
-- Примечание: 1444-серо-голубая Scandinavia **не** тень (pigment-цвет sides 1444) — ошибка черновика не допущена.
+Корабли считаются в тех же трёх морях: 4 Prestige за первое место, 2 за второе, −2 при отсутствии кораблей; при равенстве награда соответствующего места делится с округлением вверх. Этот дополнительный подсчёт не используется в соло-вариантах.
 
-### S3-08 (1618 WE)
+## S3-08 — The 30 Years' War
 
-- **В ИГРЕ (пигмент):** Британия (red/olive/green), France (dark blue), Пиренеи (Portugal green / Castile olive-yellow / Aragon gold / Navarre white-border), Бургундия/Лангедок (голубые), Нидерланды (light-blue), ГСР pastel (Bav. & Swab./Franconia/Saxony/Westphalia), Италия разноцветная (Venetia green / Naples purple / Sicily dark-red), Scandinavia (Denmark brown-orange / Sweden blue / Norway sand), P-L край (pink-magenta справа).
-- **В ТЕНИ:** Norland/Finland (серый северо-восток), Russia-край справа (gray), Африка (низ, gray), Аравия/Азия (низ-право, gray), Italy восток? (gray-green — флаг 3).
-- Разрешение среднего: Muscovy-палец (розовый верх справа) = **край P-L/Russia pigment = в игре** (розовый = P-L 1618); граница «серой» зоны в Италии = по Obs-review gray-green = shadow? флаг 3.
+Используется **Western Europe, 1618**. Отрисованные за краем западного поля участки других полей сами по себе не включают эти поля в сценарий.
 
-## 3. Флаги E6g
+- **LOMBARDY — в игре.**
+- **VENETIA, CENTRAL ITALY, NAPLES и SICILY — вне игры.**
+- Нельзя считать Британию, всю Францию, всю Иберию и всю Италию открытыми по их обычной раскраске. На карте явно закрыты Британские острова, запад Франции, PORTUGAL, CASTILE и юг Италии; ARAGON и LOMBARDY остаются открыты.
 
-1. Точная локализация PS-кругов по Areas (координаты обзорные; для S3-08 требуется 2×/PDF xref 323) → E7.
-2. S3-03: статус бело-серой полосы между P-L и Russia-жёлтым (shadow vs белый Muscovy 1618?) и Denmark → 2×/PDF xref 202 → E7.
-3. S3-08: gray-green Italy-восток и граница серой зоны в Италии → E7.
-4. соответствие цветов PS-кругов в S3-03/S3-06 (жёлтый = TB? или scenario-specific) — атрибуция взята из s3-08-текста; для S3-03/S3-06 не верифицирована → E7.
-5. N&CA-инсет S3-06: tint не различим (text off-limits; образ ambiguous) → E7.
+### Круги на полной странице PDF
 
-## 4. Свод E6 (закрытие шага)
+Цветные круги нанесены поверх растровой карты. Для сверки использована вся страница PDF, а не только извлечённая подложка без кругов.
 
-Образы: S1-02 (скан-композит + land-маска); S2-01/S2-02×4/S2-03×2/S2-04/S2-05 (digital-скриншоты 1444/1618 sides); S3-02 (встроенная карта 787×775); S3-03/S3-06/S3-08 (встроенные карты + PS-круги). Все правила «off limits/shaded» перенесены полностью в файлы C3b/C4a/C5b/C6b + E6a–E6g; классификации Areas сведены в итог там, где образы читаемы; остатки — флаги E7. `Делюкс 1618.jpg` = сторона 1618 полного композита (E0) — вне E6.
+| Цвет | Число | Области |
+|---|---:|---|
+| Жёлтый — Thirty Years' War | 8 | FLANDERS & WALLONIA, WESTPHALIA, RHINELAND, SAXONY, BRANDENBURG, BOHEMIA, BAVARIA & SWABIA, POMERANIA |
+| Оранжевый — Great Northern War и Italian Wars | 8 | JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY |
 
-**Следующий диапазон: E7** — сводный файл структуры поля (JSON/MD) + пакетные верификации (подчёркивания/картуши, гаттер-буквы, DC-порты, PS-локализации, 1618-раскраска, CJK-итог).
+Thirty Years' War считается Upcoming с начала сценария и подсчитывается в раунде 2, фазе 4E; две остальные борьбы — Upcoming с раунда 2 и подсчитываются в раунде 4. Значок запуска Power Struggle на событиях в этом сценарии игнорируется.
+
+Цветовая легенда S3-08 не применяется к кругам S3-03 и портовым точкам S3-06.

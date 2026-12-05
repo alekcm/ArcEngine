@@ -37,14 +37,13 @@ Set up the game as described on page 6 of the main rules, with the following add
 
 Use the 1618 side of the Western and the Eastern Europe boards. Some Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Состав встроенного изображения карты (физ. 7, нижняя половина страницы; xref 202, 1072×668 px):** заголовок «EUROPA UNIVERSALIS THE PRICE OF POWER — 1618 SETUP»; слева узкая полоса миниатюр полей (AMERICA, AFRICA, INDIA & ARABIA, FAR EAST; NORTHERN & SOUTHERN NUBIA — миниатюра в правом верхнем углу); основная часть — Western Europe 1618 с панелями Colonist Pool; державы по пигментным цветам: Британия красная (‹England), Франция тёмно-синяя, Испания жёлто-охристая, Пиренеи зелёно-оливковые; Восточная Европа: Австрия белая, Польша-Литва розово-малиновая, Россия/Московия белая с серыми провинциями, Brandenburg (Prussia) в северо-восточной Германии; Чёрное море белое.
+**Схема сверена по оригиналу 2026-12-05 (PDF, физ. 7):** стороны Western Europe и Eastern Europe 1618; вставка справа вверху — **Northern & Central Asia**, не Nubia.
 
-**Промежуточная классификация Areas (визуальная; ОКОНЧАТЕЛЬНАЯ посимвольная экстраполяция — шаг E, подзадача «S3-03 scenario mask»):**
-- *Уверенно В ИГРЕ (пигментные):* Western Europe целиком (Британия, Франция, Испания, Португалия, Италия, Германия, Нидерланды, Скандинавия); Восточная Европа — Польша-Литва (роз-малиновая) и Brandenburg/Prussia (северо-восток Германии).
-- *Уверенно В ЗОНЕ ЗАТЕНЕНИЯ (серые/бесцветные):* Россия/Moscow & Ryazan и вся «русская» полоса к востоку; серые Areas Центральной Европы (кандидаты: Bavaria, Swabia, альпийские, Tirol?); Африка к югу от Средиземноморья; Азия за Крымом/Кавказом (Османская империя, Персия — вне списка PR); Индия и далее.
-- *Средняя уверенность / требуют шага E:* Австрия и её Core (белый = цвет державы ›Austria → скорее В ИГРЕ); Италия (Venetia, Papal States — серые или pigmentные?); Middle East/North Africa полоса (Египет, Магриб — зелёные с маркерами Trade Nodes, но это может быть фоновая раскраска базового поля); Дания; Venetia/Dalmatia; UK-острова целиком (Шотландия/Ирландия pigmentные — но Areas-то в игре?).
+- **JUTLAND, SJÆLLAND & FYN, MOSCOW & RYAZAN и CENTRAL RUSSIA — в игре**. Светлую раскраску России нельзя считать затенением.
+- Британские острова, Франция, Иберия и вставка Northern & Central Asia затенены. Прежнее утверждение, что вся Western Europe открыта, неверно.
+- Жёлтые круги — девять сценарных Battleground Areas, перечисленных ниже в разделе Power Struggles (PDF, физ. 8). Сами карты Power Struggle не используются; это не обозначения Thirty Years' War.
 
-[Примечание: классификация — черновик для проверки в шаге E; правило «Some Areas are off limits, as shown by the shaded parts of the map image» перенесено полностью, текст сценария от этого не зависит.]
+Подробности — `boards/e6g-scenario-s3-03-s3-06-s3-08.md`.
 
 ### Trade deck
 

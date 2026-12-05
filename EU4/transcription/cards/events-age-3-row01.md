@@ -100,7 +100,7 @@ All players with 6+ Researched Ideas, <u>may</u> choose:
 
 **B) Don’t press claim:** Lose 2 [Prestige], gain 1 [Diplomatic Power], and place 2 [Influence] in an Area adjacent to your Realm.
 
-**Вторичные эффекты:** Activate Power Struggle; Attrition; Character Mortality — треугольник.
+**Вторичные эффекты:** Activate Power Struggle (значок белый); Attrition; Character Mortality — треугольник.
 
 ## r01c10 — 351B Volatile Cost Fluctuations
 

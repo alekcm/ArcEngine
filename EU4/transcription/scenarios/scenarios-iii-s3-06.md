@@ -31,14 +31,14 @@ Set up the game as described on p. 6 of the main rules, with the following addit
 
 Use the 1444 setup side of the Western and Eastern Europe map boards. Certain Areas are off-limits, as shown by the shaded region of the map image below.. [sic; двойная точка — верифицировано кропом 600 DPI; TXT-вариант: «below.»]
 
-**Состав встроенного изображения карты (физ. 13; xref 283, 1075×671 px):** заголовок «EUROPA UNIVERSALIS — 1444 SETUP»; слева миниатюры AMERICA / AFRICA / INDIA & ARABIA / FAR EAST, справа вверху — NORTHERN & CENTRAL ASIA; основное поле — Western + Eastern Europe 1444.
+**Схема сверена по оригиналу 2026-12-05 (PDF, физ. 13):** базовый старт на сторонах Western Europe и Eastern Europe 1444.
 
-**Промежуточная классификация Areas (визуальная; ОКОНЧАТЕЛЬНАЯ посимвольная экстраполяция — шаг E, подзадача «S3-06 scenario mask»):**
-- *Уверенно В ИГРЕ (пигментные):* Британские острова; Скандинавия (›Sweden blue, Норвегия, Дания с островами); Прибалтика и Польша-Литва (малиново-розовый массив); Московия (жёлто-песочный массив на востоке); Киев/Степь (песочный); Крым и Причерноморье (зелёный); Османская Anatolia (зелёный, юго-восток); Франция (синяя); Пиренеи (оливково-жёлтая Испания, зелёная Португалия); центральная Европа/ГСР (приглушённо-песочный — фоновая раскраска базового поля, ‹Austria = DNPR-император, ГСР обязан быть в игре); Италия (разноцветная).
-- *Уверенно В ЗОНЕ ЗАТЕНЕНИЯ (серые):* Сибирь/правый край карты; Северная Африка и Arabian-полоса; северная тундра (верх); периферия Distant-стиль.
-- *Средняя уверенность / требуют шага E:* точная граница «серой» зоны в Центральной Европе (HRE vs затенение — путаются с фоновой раскраской); Islandia/Greenland; север Индостана; Abyssinia-полоса.
+- **WESTPHALIA, RHINELAND, SWITZERLAND, LOWER SAXONY, SAXONY, BAVARIA & SWABIA и AUSTRIA — в игре.** Первые три области ошибочно предлагалось закрыть.
+- **LOMBARDY и VENETIA — вне игры**, южнее открытых SWITZERLAND и TIROL. Британия, Франция и Иберия также затенены; прежнее описание «почти вся Европа в игре» неверно.
+- **Northern & Central Asia открыта на основной схеме 1444.** Её закрытие на физ. 14 — отдельное условие **1618-Start Variant**, не правило базового старта.
+- Жёлтые точки обозначают балтийские порты для дополнительного подсчёта очков, а не Battleground Areas. Точное определение через Skagerrak, Baltic Sea и Gulf of Bothnia сохранено ниже в Victory Conditions.
 
-[Правило «Certain Areas are off-limits, as shown by the shaded region» перенесено полностью; текст сценария от классификации не зависит.]
+Подробности — `boards/e6g-scenario-s3-03-s3-06-s3-08.md`.
 
 ### Trade deck
 
