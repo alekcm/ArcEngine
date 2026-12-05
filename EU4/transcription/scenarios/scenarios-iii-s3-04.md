@@ -1,8 +1,6 @@
 # S3-04: Turning the Table (6 players)
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 9–10 (печат. 8–9). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, E = Imperial Authority, H = Ill Health, A = Alliance, M = Royal Marriage, F = Core, G = Claim, b = Diplomatic Power; [Not HRE] = глиф-орёл с косой чертой (TXT: «a Not HRE token»); [Imperial Favor] = серый жетон (в текстовом слое — глиф «z»); [Power Struggle token] — см. примечание в разделе Power Struggles. Числа страниц — как напечатано.
-
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 334–417. TXT раскрывает иконки словами, исправляет печатные опечатки PDF («Ahistorical», «enjoys of», «Pussia», пропущенное «at» в Victory; см. ниже) и сам помечает «Pussia» как опечатку. Мелкое расхождение: в Age II→III «2nd half» TXT добавляет «;» между «364B» и «303-2», в PDF печатно без него.
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 9–10 (печат. 8–9). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, E = Imperial Authority, H = Ill Health, A = Alliance, M = Royal Marriage, F = Core, G = Claim, b = Diplomatic Power; [Not HRE] = глиф-орёл с косой чертой; [Imperial Favor] = серый жетон (в текстовом слое — глиф «z»); [Power Struggle token] — см. примечание в разделе Power Struggles. Числа страниц — как напечатано.
 
 ## Key Information
 
@@ -17,9 +15,9 @@
 
 This scenario places the players in a "what if?"-scenario starting with the second half of Age I, as we imagine that some of the pivotal moments in history leading up to the scenario's start date had very different outcomes than their historical counterparts.
 
-All Realms are more or less balanced in power at the start. Only ›Portugal is a bit smaller in size, however it enjoys of [sic; TXT-вариант: «enjoys a»] a favorable position, away from immediate threats.
+All Realms are more or less balanced in power at the start. Only ›Portugal is a bit smaller in size, however it enjoys of [sic; исправление: «enjoys a»] a favorable position, away from immediate threats.
 
-## Ahistorical Background [sic; заголовок напечатан без пробела — «AHISTORICAL BACKGROUND»; TXT-вариант: «Historical Background»]
+## Ahistorical Background
 
 *The Crusaders won the Battle at Varna, but at a great cost. Most of their army was decimated, with Wladyslaw III dying shortly after. The Bulgarian and Wallachian lords pledged their allegiance to the new king of Poland-Hungary.*
 
@@ -55,7 +53,7 @@ No missions are used for this scenario.
 
 ›Austria (green DNPR) is the Emperor of the HRE, with +4 [Imperial Authority] upon setup. Follow the NPR Emperor rules (p. 45, section 18.8).
 
-Place [Not HRE] in Central Italy and Jutland. (Глиф = двуглавый орёл с косой чертой — тот же, что в S3-02; TXT: «a Not HRE token».)
+Place [Not HRE] in Central Italy and Jutland. (Глиф = двуглавый орёл с косой чертой — тот же, что в S3-02.)
 
 ### Papal Curia
 
@@ -77,7 +75,7 @@ Count all Provinces Owned by ›Austria and ›Lithuania as part of the respecti
 
 Randomize the order of *Thirty Years' War*, *War of Spanish Succession*, and *Seven Years' War*, and activate them only on the fully white [Power Struggle token].
 
-Примечание: здесь имеется в виду **белый значок вторичного эффекта Activate Power Struggle на событии**, не отдельный физический жетон. На оригинальном листе `EU4/События третьей эпохи.png` у 34A-3 Border Friction (верхний ряд, карта 9) он белый, у 34A-2 Divine Right of Kings (карта 8) — серый. В S3-04 серый значок борьбу не запускает. Название «Power Struggle token» пришло из TXT, но не означает необходимость другого компонента; действие значка описано в `rules/16b-event-secondary-effects.md`.
+Примечание: здесь имеется в виду **белый значок вторичного эффекта Activate Power Struggle на событии**, не отдельный физический жетон. На оригинальном листе `EU4/События третьей эпохи.png` у 34A-3 Border Friction (верхний ряд, карта 9) он белый, у 34A-2 Divine Right of Kings (карта 8) — серый. В S3-04 серый значок борьбу не запускает. Обозначение «Power Struggle token» не означает необходимость другого компонента; действие значка описано в `rules/16b-event-secondary-effects.md`.
 
 ## Scenario-Specific Rules
 
@@ -103,13 +101,13 @@ Imperial Favors are represented by grey [Imperial Favor tokens] and are a resour
 |---|---|---|---|---|---|
 | ›England (Edward IV, *Wars of the Roses*, 103-1) | t: London (L), Paris (L), Champagne (L), Artois, Picardie, Caux, Normandie, Maine, Essex, Oxford, Wessex, Wales, Shrewsbury, Lancashire, York, Northumberland, Pale | Scotland (1), Ireland (1), Brittany & Normandy (1), Flanders & Wallonia (1), Netherlands (1) | State Religion: Catholic; Truce: ›France; A: ›Scotland; G: Burgundy | Champagne [Trade Node], English Channel [Trade Node] | East Anglia: (Army 1: 2 Infantry, 1 Cavalry), English Channel (2 L. Ships), E. Atlantic (L. Ship) |
 | ›Denmark (Christian I, *Death of Adolf VIII*, 108-1) | t: København (L), Lund (L), Østjylland, Vestjylland, Slesvig, Holstein, Gotland, Borgarsysla, Akershus, Bergenhus, Trondheim, Lübeck; v: Östergötland, Berslagen [sic; см. примечание], Stockholm, Hälsingland, Österbotten, Åbo, Nyland | Götaland & Skåne (1), Netherlands (1), Lower Saxony (1), Pomerania (1), Prussia (1) | State Religion: Catholic; M: ›Sweden; G: Pomerania | Lübeck [Trade Node], North Sea [Trade Node] | Jutland: (Army 1: 2 Infantry, 1 Cavalry), North Sea (L. Ship), Skagerrak (2 L. Ships) |
-| ›Poland (Kazimierz IV, *Successor to Wladyslaw III*, 107-1) | t: Kraków (L), Poznań, Kalisz, Sieradz, Sandomierz, Lublin, Lwów, Podole, Szepes, Poszony, Sopron, Pest, Szabolcs; v: Beograd, Torda, Hunyad, Zagreb, Rijeka, Warszawa, Tirgoviste, Buzau, Sofya, Silistre | Transylvania (1), Croatia & Bosnia (1), Wallachia & Bulgaria (1), Mazovia & Malopolska (1) | State Religion: Catholic; F: Royal Hungary; G: Pussia [sic; TXT помечает как опечатку для «Prussia»] | Kiev [Trade Node], Kraków [Trade Node] | Mazovia & Malopolska (Army 1: 2 Infantry, 1 Cavalry) |
+| ›Poland (Kazimierz IV, *Successor to Wladyslaw III*, 107-1) | t: Kraków (L), Poznań, Kalisz, Sieradz, Sandomierz, Lublin, Lwów, Podole, Szepes, Poszony, Sopron, Pest, Szabolcs; v: Beograd, Torda, Hunyad, Zagreb, Rijeka, Warszawa, Tirgoviste, Buzau, Sofya, Silistre | Transylvania (1), Croatia & Bosnia (1), Wallachia & Bulgaria (1), Mazovia & Malopolska (1) | State Religion: Catholic; F: Royal Hungary; G: Pussia [sic; «Prussia»] | Kiev [Trade Node], Kraków [Trade Node] | Mazovia & Malopolska (Army 1: 2 Infantry, 1 Cavalry) |
 | ›Ottomans (Mehmed I, Setup Card, 006-1, w/ [Ill Health]) | t: Edirne (L), Hüdavendigar (L), Selanik, Yanya, Kastamonu, Ankara, Izmir, Kütahya, Teke, Menteşe, Amasya, Sivas, Trebizond; v: Karaman, Konya, Adana, Tunis, Bizerte, Sousse, Tripoli, Mitidja, Kabylia | Kurdistan (1), Serbia & Albania (1), Crimea (1), Karaman (1), Tunisia (1) | State Religion: Muslim; G: Mace. & Thrace, Wallachia & Bul. | Black Sea [Trade Node], Alexandria [Trade Node] | MACED. & THRACE (Army 1: 2 Infantry, 1 Cavalry), Aegean Sea (L. Ship, Fleet: 3 Galleys), E. Mediterranean (L. Ship), C. Mediterranean (L. Ship) |
 | ›France (Louis XI, *End of the Hundred Years War*, 104-1) | t: Orléans (L), Lyon (L), Bourgogne (L), Provence (L), Bordeaux (L), Limousin, Berry, Bourbon, Toulouse, Montpellier, Poitou, Anjou, Saintonge, Armagnac | Lombardy (2), C. Italy (2), Aragon (1) | State Religion: Catholic; Truce: ›England; A: ›Florence; F: Aquitaine; G: Brittany & Normandy, Seine | Genoa [Trade Node], Bordeaux [Trade Node] | Loire (Army 1: 2 Infantry, 1 Cavalry), Gulf of Lyon (L. Ship), Bay of Biscay (L. Ship) |
 | ›Portugal (Afonso IV, *The Duke of Coimbra*, 112-1) | t: Lisbon (L), Beira, Porto, Galicia, Ceuta, Madeira, Canarias; Distant t: Angola; v: Salamanca (L), Madrid (L), Sevilla (L), Badajoz, Burgos, Murcia, Cordoba | Castile (2), Leon (1), Andalucia (1), C. Italy (1) | State Religion: Catholic; M: ›Castile; G: ›Natal | Sevilla [Trade Node], Ivory Coast [Trade Node] | Portugal (Army 1: 2 Infantry, 1 Cavalry), C. Atlantic (2 L. Ships), E. African Coast (L. Ship), S.E. Atlantic (L. Ship) |
 
 Примечания к таблице:
-- ›Denmark, v: «Berslagen» — печатно; Area на поле — «Bergslagen» (см. сетапы ›Sweden в других сценариях, TXT строки 130/787) → печатная опечатка, [sic].
+- ›Denmark, v: «Berslagen» — печатно; Area на поле — «Bergslagen» (см. сетапы ›Sweden в S3-01 и S3-08) → печатная опечатка, [sic].
 - ›Poland, G: «Pussia» — печатно (small-caps «PUSSIA») → [sic], опечатка для «Prussia».
 - ›France, G: «Seine» — не опечатка: Area SEINE существует в игре (Influence ›Netherlands «Seine (1)», military ›France 004-1 «Seine (Army 1…)» в других сценариях).
 - Иконка перед «v:» — щит с короной = [Vassal] (как в S3-03).
@@ -123,7 +121,7 @@ Imperial Favors are represented by grey [Imperial Favor tokens] and are a resour
 | Age II | 21A-1, 22A-1, 23A-1, 24A-1; 251B, 254B; 203-1, 204-1, 206-1, 207-1, 208-1, 210-1 | 21A-2, 22A-2, 23A-2, 24A-2; 255B, 259B; 203-2, 204-2, 206-2, 207-2, 208-2, 210-2 |
 | Age III | 31A-1, 32A-1, 33A-1, 34A-3; 351B, 362B; 303-1, 304-1, 306-1, 307-1, 308-1, 310-1 | 31A-2, 32A-2, 33A-2, 34A-2; 355B, 364B 303-2, 304-2, 306-2, 307-2, 308-2, 310-2 |
 
-Примечание: в Age III «2nd half» печатно нет «;» между «364B» и «303-2»; TXT добавляет «;».
+Примечание: в Age III «2nd half» печатно нет «;» между «364B» и «303-2».
 
 This Scenario is played without the "+1 Event", meaning that only 6 Events are put on display during Phase 1 of each Round.
 
@@ -133,4 +131,4 @@ This Scenario is played without the "+1 Event", meaning that only 6 Events are p
 
 ## Victory Conditions
 
-The winner is the player with the most [Prestige] the end [sic; пропущено «at»; TXT-вариант: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).
+The winner is the player with the most [Prestige] the end [sic; пропущено «at»; исправление: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).

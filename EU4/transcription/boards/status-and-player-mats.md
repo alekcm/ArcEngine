@@ -111,7 +111,7 @@
 - **Treasury**, со значком Ducat.
 - Три области **Monarch Power:** **Administrative Power**, **Diplomatic Power**, **Military Power**.
 - Герб державы, поле **Ch. Nat. Focus**, круг **State Religion**.
-- Внизу расположены области **Ruler** и **Advisors**: карты персонажей вставляются под соответствующие области планшета (уточнение пользователя).
+- Внизу расположены области **Ruler** и **Advisors**: карты персонажей вставляются под соответствующие области планшета.
 
 ## Bot Mat (`Player_mats8.jpg`)
 

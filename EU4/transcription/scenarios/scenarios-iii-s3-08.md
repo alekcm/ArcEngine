@@ -1,8 +1,6 @@
 # S3-08: The 30 Years' War (6 players)
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 17–18 (печат. 16–17). Верх физ. 17: «With contributions by Aaron Isley» (в TXT отсутствует — сохранено). Optional Rule 13 «Join us or die» (p. 12) — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, m = Manpower, N = Trade Node, F = Core, G = Claim, A = Alliance, M = Royal Marriage, § = Battleground Area; «d» (текст. слой) = Monarch Power (щит-корона); [Interest token] = стопка монет со стрелкой вниз (TXT: «Interest token (a coin-stack token)»); «(u)» = [Religion token] (раскрытие TXT); «Imperial [Influence]» = Influence-глиф (куб со стрелками). Числа страниц — как напечатано.
-
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 736–815. TXT раскрывает все иконки словами и **опускает** предложение «No Final Scoring will be take place in this scenario.» (в PDF печатно, с опечаткой «take»); TXT меняет порядок строк Extra Tax Income (Sweden/Spain II) и добавляет «and» перед T26-2 в Trade deck; «›Spain II» в Note TXT добавляет ›.
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 17–18 (печат. 16–17). Верх физ. 17: «With contributions by Aaron Isley». Optional Rule 13 «Join us or die» (p. 12) — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, m = Manpower, N = Trade Node, F = Core, G = Claim, A = Alliance, M = Royal Marriage, § = Battleground Area; «d» (текст. слой) = Monarch Power (щит-корона); [Interest token] = стопка монет со стрелкой вниз; «(u)» = [Religion token]; «Imperial [Influence]» = Influence-глиф (куб со стрелками). Числа страниц — как напечатано.
 
 ## Key Information
 
@@ -40,7 +38,7 @@ Use the 1618 setup side of the Western Europe map board. Some Areas are off limi
 
 ### Trade deck
 
-Remove all cards that are marked with a † or *, as well as T07-1, T12-1, T15-1, T20-1, T21-1, T22-1, T26-2, from the game. (TXT добавляет «and» перед T26-2.)
+Remove all cards that are marked with a † or *, as well as T07-1, T12-1, T15-1, T20-1, T21-1, T22-1, T26-2, from the game.
 
 ### Action Card discard piles
 
@@ -60,7 +58,7 @@ Remove all Expansion Milestones, as well as Gold Fever (Eco.), Religious Diversi
 
 ›Austria is the Emperor of the HRE (starting at +2 [Imperial Authority]), and thus has +2 [Manpower] and +2 Tax Income.
 
-Place [Not HRE] in Switzerland and Lombardy. (Глиф = орёл с косой чертой, как в S3-02/S3-04/S3-05; TXT: «a Not HRE token».)
+Place [Not HRE] in Switzerland and Lombardy. (Глиф = орёл с косой чертой, как в S3-02/S3-04/S3-05.)
 
 ### Papal Curia setup
 
@@ -88,8 +86,6 @@ The Events, 353B, 301-1, and 309-1, start face-up in the Event display. The rest
 
 *Thirty Years' War* is considered as an Upcoming Power Struggle from the start of the scenario, and the other two as Upcoming Power Struggles from Round 2. Ignore the [Power Struggle symbol] on Events.
 
-(Раскрытие глифов — по TXT; маркеры на карте — см. состав изображения выше.)
-
 ## Scenario Specific Rules
 
 Optional Rule 13, 'Join us or die' (p. 12) suits this scenario well. Also, see 'Power Struggles' above, and the following rules below. (Правило 13 — в `scenarios-iii-optional-rules.md`.)
@@ -103,7 +99,7 @@ To represent income from areas that are off-limits in this scenario, during Phas
 - ›Sweden: +7 [Ducats]
 - ›France: +10 [Ducats]
 
-\* Spain II gains 1 [Interest token] if this exceeds their income from their [Town]/[Vassal]. (Глиф Interest token — стопка монет со стрелкой вниз; порядок строк в PDF: Netherlands, Spain II, Sweden, France; в TXT — Netherlands, Sweden, Spain II, France.)
+\* Spain II gains 1 [Interest token] if this exceeds their income from their [Town]/[Vassal].
 
 ### Military Access and Neutral Areas in the HRE
 
@@ -119,7 +115,7 @@ All Truces are removed at the start of Round 4.
 
 The winner is the player with the most [Prestige] at the end of Age III. At the end of Round 2 and Round 4, PRs score [Prestige] according to the active Power Struggle terms.
 
-No Final Scoring will be take [sic; печатно «take» вместо «taken»; в TXT предложение опущено] place in this scenario.
+No Final Scoring will be take [sic; печатно «take» вместо «taken»] place in this scenario.
 
 ## Player Realm Setups
 
@@ -132,13 +128,13 @@ No Final Scoring will be take [sic; печатно «take» вместо «taken
 | ›Spain II (Aragon) (Setup Card 018-2) | t: All in Aragon, plus Milano (L), Cremona, Franche-Comte, Artois, Namur, Luxembourg, Brugge (u), Gent (u), Antwerpen (u) | Lombardy (1), Burgundy (1), Rhineland (1) | State Religion: Counter-Reformed; M: ›Austria, ›France | Genoa [Trade Node], Champ. [Trade Node] | Aragon (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Gulf of Lion (2 L. Ships) |
 | ›France (Setup Card 004-2) | t: Paris (L), Champagne (L), Provence (L), Lyon (L), Bourgogne (L), Toulouse, Montpellier, Picardie | Lombardy (1), Rhineland (1) | State Religion: Counter-Reformed; M: ›Spain II; G: Burgundy, Seine | Champ. [Trade Node], Genoa [Trade Node] | Seine (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Gulf of Lion (L. Ship), English Ch. (L. Ship) |
 
-Realm setups differ significantly from the Setup Cards, so these cards should merely be used for the starting Rulers of each Realm. (Примечание: в PDF стоит ПОСЛЕ таблицы; TXT — до. Порядок сохранён как в издании.)
+Realm setups differ significantly from the Setup Cards, so these cards should merely be used for the starting Rulers of each Realm.
 
 Примечания к таблице:
-- «(u)» у Brugge/Gent/Antwerpen = [Religion token] (раскрытие TXT; в издании — пиктограммы religion).
-- «Imperial [Influence]:» — Influence-глиф (куб со стрелками) после слова «Imperial»; TXT: «Imperial Influence:».
-- ›Netherlands Influence: «Westphalia(1)» — без пробела печатно (TXT: «Westphalia (1)»).
-- Заголовок 4-й колонки — иконки (крест/мечи/корона/щит-клетка), как в S3-03…S3-07; TXT раскрывает: State Religion / Alliance (A) / Royal Marriage (M) / Core (F) / Claims (G).
+- «(u)» у Brugge/Gent/Antwerpen = [Religion token].
+- «Imperial [Influence]:» — Influence-глиф (куб со стрелками) после слова «Imperial».
+- ›Netherlands Influence: «Westphalia(1)» — без пробела печатно.
+- Заголовок 4-й колонки — иконки (крест/мечи/корона/щит-клетка), как в S3-03…S3-07; ячейки содержат State Religion / Alliance (A) / Royal Marriage (M) / Core (F) / Claims (G).
 
 ## Event Decks
 
@@ -148,4 +144,4 @@ Realm setups differ significantly from the Setup Cards, so these cards should me
 
 \* These Events are placed face-up in the Event display upon setup, while the rest are shuffled as normal, and face-down cards are drawn at random.
 
-Note: Event 302-2 counts as Realm-specific Event for Spain II. (TXT: «for ›Spain II».)
+Note: Event 302-2 counts as Realm-specific Event for Spain II.

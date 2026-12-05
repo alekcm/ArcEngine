@@ -1,8 +1,8 @@
 # 3. Game Setup
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 6–7, версия 2.0; второе печатное издание 2023. Вспомогательный текст: `EU4/Книга правил.txt`, строки 273–318.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 6–7, версия 2.0; второе печатное издание 2023.
 
-**Обозначения:** иконки переданы английскими названиями; подписи иллюстрации A–Z — в отдельной таблице. TXT опускает эти буквы и добавляет собственное резюме Component overview; ниже сохранены подписи PDF. В General Supply значок Rebel Town назван в TXT «Rebel dice»; здесь используется обозначение PDF. Значения с планшетов находятся в `../boards/status-and-player-mats.md`, состав поля — в `../boards/e0-board-identification.md`, география — в `../../review/areas.md`.
+**Обозначения:** иконки переданы английскими названиями; подписи иллюстрации A–Z — в отдельной таблице. В General Supply обозначены Rebel Towns. Значения с планшетов находятся в `../boards/status-and-player-mats.md`, состав поля — в `../boards/e0-board-identification.md`, география — в `../../review/areas.md`.
 
 ---
 

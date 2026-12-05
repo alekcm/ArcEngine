@@ -4,10 +4,6 @@
 
 **Источники:** `EU4/Scenarios book 3.pdf` — физ. 2 (печат. 1): заголовок «Scenarios III», Introduction, Contributors, New Optional Rules 8–12; правило 13 — физ. 13 (печат. 12, панель в S3-06); правило 14 — физ. 15 (печат. 14, панель в S3-07); правило 15 — физ. 16 (печат. 15, панель перед S3-08). Иконки переданы `[названиями]` по конвенции записей правил; глифы текстового слоя книги совпадают с легендой Player Aid (0 = Prestige, t = Town, A = Alliance, æ = DNPR, B = Bot Power, m = Manpower, F = Core, C = Cardinal, M = Royal Marriage, L = Disputed Succession, b = Diplomatic Power, D = Ducats, § = Battleground Area, v = Vassal).
 
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 1–58; правила 8–12 — 1–39. TXT раскрывает иконки словами и исправляет три опечатки набора PDF (зафиксированы ниже как «TXT-вариант»); Introduction и Contributors в TXT отсутствуют.
-
-**Различия текста:** в PDF напечатано «This» и «ineligible», в его текстовом слое — «THis» и «ineligble». TXT содержит печатные варианты; опечатки «cicumstances», «diplay» и «ubreakable» сохранены и отмечены непосредственно в правилах ниже.
-
 Титул страницы: «Scenarios III». Под титулом: «All scenarios by Aegir Games, unless stated otherwise.» Сноска после правила 12: «Optional Rules 13–15: see pp. 12, 14, and 15.»
 
 ## Introduction
@@ -60,7 +56,7 @@ Treat this Invasion using the NPR Invasion rules (see main rules p. 36), immedia
 
 ## Optional Rule 10: Tenacious DNPRs
 
-DNPRs will under no cicumstances [sic; TXT-вариант: «circumstances»] accept Alliances with PRs that have [Town]/[Vassal] on any of their Core Provinces.
+DNPRs will under no cicumstances [sic; исправление: «circumstances»] accept Alliances with PRs that have [Town]/[Vassal] on any of their Core Provinces.
 
 ## Optional Rule 11: Crowded Curia
 
@@ -73,19 +69,19 @@ When resolving the **Cardinal Dies** [красный круглый значок
 
 Add a new End of Age Routine Step:
 
-**3B** Draw Idea cards to complete an incomplete row (if any) in the Ideas diplay [sic; TXT-вариант: «display»] or, if the number of rows in the grid is < [3 + # of completed Ages], create a new row in the Ideas display.
+**3B** Draw Idea cards to complete an incomplete row (if any) in the Ideas diplay [sic; исправление: «display»] or, if the number of rows in the grid is < [3 + # of completed Ages], create a new row in the Ideas display.
 
 During setup, swap Event 354B, *The Scientific Rev.*, if included, with another B-Event.
 
 ## Optional Rule 13: Join us or die
 
-*(Физ. 13 / печ. 12, панель в разделе S3-06; TXT, строки 41–43.)*
+*(Физ. 13 / печ. 12, панель в разделе S3-06.)*
 
 Once per Turn, the Active Player may take a *Forge Alliance Action* as a Minor Action, at no [Diplomatic Power] cost, to Ally with any NPR that Owns Provinces in an Area where the PR has more Units than the Base Tax Income of the target NPR. You may ignore all other requirements for this Forge Alliance Action, but the NPR may not be an Active Ally.
 
 ## Optional Rule 14: Player Elimination Allowed
 
-*(Физ. 15 / печ. 14, панель в разделе S3-07; TXT, строки 44–50.)*
+*(Физ. 15 / печ. 14, панель в разделе S3-07.)*
 
 The Full Annexation Peace Term is allowed against human players. If this Peace Term is enforced (this still requires a Total Victory!), the Loser is permanently eliminated from the game and all of their tokens are removed from the board.
 
@@ -95,9 +91,9 @@ For every revealed Realm-specific Event associated with an eliminated Realm, tur
 
 ## Optional Rule 15: Shared Dynasties and Team Play
 
-*(Физ. 16 / печ. 15, панель перед разделом S3-08; TXT, строки 51–58.)*
+*(Физ. 16 / печ. 15, панель перед разделом S3-08.)*
 
-PRs that share both a Royal Marriage and an Alliance (notably ›Portugal and ›England upon setup) are considered to have a permanent, ubreakable [sic; TXT-вариант: «unbreakable»] Alliance for as long as the [Royal Marriage token] is on the board. They will play as a Team according to the Team Play Rules on page 1 of the Scenarios II booklet.
+PRs that share both a Royal Marriage and an Alliance (notably ›Portugal and ›England upon setup) are considered to have a permanent, ubreakable [sic; исправление: «unbreakable»] Alliance for as long as the [Royal Marriage token] is on the board. They will play as a Team according to the Team Play Rules on page 1 of the Scenarios II booklet.
 
 A PR may only have one other PR with whom they have both a Royal Marriage and an Alliance.
 

@@ -1,6 +1,6 @@
 # S2-01: The Grand Campaign (6 players)
 
-**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 2, печатная страница 3. Английский текст сохранён без адаптации; игровые значки переданы в квадратных скобках. Символ «0» (шрифт значков ThePriceOfPowerRegular) — это [Prestige], подтверждено сопоставлением с формулировными Victory Conditions в Scenarios I (S1-01…S1-06).
+**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 2, печатная страница 3. Английский текст сохранён без адаптации; игровые значки переданы в квадратных скобках. Символ «0» (шрифт значков ThePriceOfPowerRegular) — это [Prestige].
 
 ## Key Information
 

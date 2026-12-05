@@ -1,8 +1,6 @@
 # S3-07: Turmoil in Western Europe (6 players)
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 15–16 (печат. 14–15). Верх физ. 15: «Written by Aaron Isley» (в TXT отсутствует — сохранено). Панели «Optional Rule 14: Player Elimination Allowed» (физ. 15) и «Optional Rule 15: Shared Dynasties and Team Play» (физ. 16) находятся в `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, N = Trade Node, A = Alliance, M = Royal Marriage, G = Claim; «z» (текст. слой) = [Cube] (TXT: «place a Cube»). Числа страниц — как напечатано. Карты-изображения у сценария нет (встроенные изображения физ. 15–16 — только фоны страниц).
-
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 667–735. TXT раскрывает иконки словами, исправляет две печатные опечатки PDF («with with», «a DNPRs»); TXT **потерял** две записи из таблицы сетов (Galicia у ›Castile, Shrewsbury у ›England — в PDF присутствуют); TXT раскрывает «Gen:» как «Generic:»; TXT сам помечает, что зачёркнутые записи в таблице напечатаны зачёркнутыми (фактические зачёркивания зафиксированы ниже — в TXT значения при этом сохранены без пометки).
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 15–16 (печат. 14–15). Верх физ. 15: «Written by Aaron Isley». Панели «Optional Rule 14: Player Elimination Allowed» (физ. 15) и «Optional Rule 15: Shared Dynasties and Team Play» (физ. 16) находятся в `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, N = Trade Node, A = Alliance, M = Royal Marriage, G = Claim; «z» (текст. слой) = [Cube]. Числа страниц — как напечатано. Карты-изображения у сценария нет (встроенные изображения физ. 15–16 — только фоны страниц).
 
 ## Key Information
 
@@ -39,11 +37,11 @@ Use the 1444 setup side of the Western Europe and Distant Continents map boards.
 
 ### Trade deck
 
-Take out all cards that are marked with with [sic; дублирование «with»; TXT-вариант: «with»] a † or * and set them aside. These are only added later (see main rules, page 35).
+Take out all cards that are marked with with [sic; дублирование «with»; исправление: «with»] a † or * and set them aside. These are only added later (see main rules, page 35).
 
 ### Missions
 
-All players may pick two Missions from their green starting Missions. The rest of each PR's Mission deck is set aside for later Rounds. [Предложение есть в PDF; в TXT опущено.]
+All players may pick two Missions from their green starting Missions. The rest of each PR's Mission deck is set aside for later Rounds.
 
 ›France, ›Castile, and ›England have their normal Mission decks, while the other three PRs compose their Mission decks as follows:
 
@@ -51,7 +49,7 @@ All players may pick two Missions from their green starting Missions. The rest o
 - ›Burgundy: Gen: 1A, 1C, 1F, 2A, 2C, 2H, 3A, 3H, 4A, 4N, 5A
 - ›Aragon: Gen: 1A, 1D, 1F, 2A, 2D, 2F, 2H, 3D, 3J, 3M, 4O
 
-(TXT раскрывает «Gen:» как «Generic:».)
+**Сокращение:** Gen: — Generic Missions.
 
 ### Emperor and HRE
 
@@ -63,7 +61,7 @@ All players may pick two Missions from their green starting Missions. The rest o
 
 ### Dynamic NPRs
 
-›Austria (Blue) starts as a DNPRs [sic; согласование печатно; TXT-вариант: «a DNPR»], with [DNPR tokens] on all of their Provinces.
+›Austria (Blue) starts as a DNPRs [sic; согласование печатно; исправление: «a DNPR»], with [DNPR tokens] on all of their Provinces.
 
 ## Scenario-Specific Rules
 
@@ -111,8 +109,7 @@ The winner is the player with the most [Prestige] at the end of Age II. Normal e
 Apart from ›Burgundy and ›Aragon, Realm setups are also described on the Setup Cards, which should be handed to their respective players.
 
 Примечания к таблице:
-- **Зачёркивания в издании (колонка Influence — перечёркнуты целые записи):** ›Castile — «PORTUGAL (1)»; ›England — «SEINE (1)» и «PORTUGAL (2)». TXT сохраняет эти значения без пометки (его сноска лишь упоминает наличие зачёркиваний). Итоговые Influence без зачёркнутого: ›Castile — Aragon (2), Burgundy (1), Central Italy (1); ›England — Scotland (2), Flanders & Wallonia (1), Brittany & Normandy (1). **Зачёркнутые выдачи не применяются именно в S3-07.** Источник зачёркиваний — PDF, физ. 16; значения обычных карточек 1444 (002-1/003-1) не меняются.
-- **Потери TXT:** «Galicia» (›Castile t) и «Shrewsbury» (›England t) в TXT отсутствуют, но присутствуют в PDF.
+- **Зачёркивания в издании (колонка Influence — перечёркнуты целые записи):** ›Castile — «PORTUGAL (1)»; ›England — «SEINE (1)» и «PORTUGAL (2)». Итоговые Influence без зачёркнутого: ›Castile — Aragon (2), Burgundy (1), Central Italy (1); ›England — Scotland (2), Flanders & Wallonia (1), Brittany & Normandy (1). **Зачёркнутые выдачи не применяются именно в S3-07.** Источник зачёркиваний — PDF, физ. 16; значения обычных карточек 1444 (002-1/003-1) не меняются.
 - ›Burgundy и ›Aragon не имеют Setup Cards — сетапы только в таблице (Ruler IDs: ADM-01-1, MIL-06-1).
 - Заголовок 4-й колонки — иконки (крест/скрещённые мечи/корона/щит), как в S3-03/S3-04/S3-05.
 
@@ -122,5 +119,3 @@ Apart from ›Burgundy and ›Aragon, Realm setups are also described on the Set
 |---|---|---|
 | Age I | 11A-1, 12A-1, 13A-1, 14A-1; 152B, 153B, 158B, 156B; 102-1, 103-1, 104-1, 110-1 | 11A-3, 12A-2, 13A-2, 14A-3; 151B, 154B, 155B, 159B; 102-2, 103-2, 104-2, 110-2 |
 | Age II | 21A-1, 22A-1, 23A-1, 24A-1; 252B, 253B, 259B, 262B; 202-1, 203-1, 204-1, 210-1 | 21A-2, 22A-2, 23A-2, 24A-2; 254B, 255B, 258B, 261B; 202-2, 203-2, 204-2, 210-2 |
-
-Примечание: порядок B-событий Age I «152B, 153B, 158B, 156B» (не по возрастанию) — одинаков в PDF и TXT; транскрибировано как напечатано.

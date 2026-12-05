@@ -14,7 +14,7 @@ Add one more ⚑[пиктограмма «скрещённые молотки/т
 
 **Instant effect:** You may gain a Royal Marriage with an NPR that has the same State Religion as you.
 
-⚑ Обе пиктограммы отсутствуют в легенде значков `rules/02-overview.md`; описаны буквально. Контекст: слоты Supply/Player Tray (Available Manpower и сопоставимый слот); название не подтверждено источником.
+⚑ Контекст: слоты Supply/Player Tray (Available Manpower и сопоставимый слот).
 
 ## 3. Constitutional Monarchy
 
@@ -44,7 +44,7 @@ If you have 3+ ⚑[пиктограмма «куб со звездой»] from K
 
 You may not have more than 2 Merchants, and you lose this Idea if you *Research* the “Free Trade” Idea.
 
-⚑ Пиктограмма отсутствует в легенде `rules/02-overview.md`; описана буквально. Контекст («from Key Provinces», «more than 2 Merchants») — жетоны Merchant в Trade Node; название не подтверждено источником.
+⚑ Контекст («from Key Provinces», «more than 2 Merchants») — жетоны Merchant в Trade Node.
 
 ## 7. Pride and Glory
 

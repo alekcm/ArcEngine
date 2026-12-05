@@ -1,8 +1,6 @@
 # S3-06: Baltic Hegemony (3 players / Solo)
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 13–14 (печат. 12–13). Верх физ. 13: «With contributions by Rafał Wojda-Wołkowycki» (в TXT отсутствует — сохранено). Панель «Optional Rule 13: Join us or die» на физ. 13 — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, B = Bot Power, m = Manpower, D = Ducats, b = Diplomatic Power, § = Battleground Area; «d» (текст. слой, 1618-вариант) = Monarch Power (щит-корона). Числа страниц — как напечатано.
-
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 558–666. TXT раскрывает иконки словами, исправляет три печатные опечатки PDF («below..», «Actions Actions», «is off-limits»); TXT добавляет уточнение «(Optional Rule 8)» после «rules on page 1» (в PDF отсутствует) и пишет «Northern & Central Asia **are** off-limits» (печатно «is»). «Constantinopel» печатно и в PDF, и в TXT — транскрибировано как напечатано.
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 13–14 (печат. 12–13). Верх физ. 13: «With contributions by Rafał Wojda-Wołkowycki». Панель «Optional Rule 13: Join us or die» на физ. 13 — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, B = Bot Power, m = Manpower, D = Ducats, b = Diplomatic Power, § = Battleground Area; «d» (текст. слой, 1618-вариант) = Monarch Power (щит-корона). Числа страниц — как напечатано.
 
 ## Key Information
 
@@ -27,7 +25,7 @@ Set up the game as described on p. 6 of the main rules, with the following addit
 
 ### Boards and Areas in play
 
-Use the 1444 setup side of the Western and Eastern Europe map boards. Certain Areas are off-limits, as shown by the shaded region of the map image below.. [sic; двойная точка; TXT-вариант: «below.»]
+Use the 1444 setup side of the Western and Eastern Europe map boards. Certain Areas are off-limits, as shown by the shaded region of the map image below.. [sic; двойная точка; исправление: «below.»]
 
 **Схема (PDF, физ. 13):** базовый старт на сторонах Western Europe и Eastern Europe 1444.
 
@@ -91,7 +89,7 @@ This scenario is well-suited for solo play, and works best with ›Sweden as the
 
 ### Activating AustriaBot
 
-If ›Sweden Eclipses one (or both) of the Bots, replace that Bot with AustriaBot, according to the rules on page 1, with these amendments: [TXT добавляет «(Optional Rule 8)» — в PDF отсутствует; зафиксировано.]
+If ›Sweden Eclipses one (or both) of the Bots, replace that Bot with AustriaBot, according to the rules on page 1, with these amendments: (Правило 8 — `scenarios-iii-optional-rules.md`.)
 
 - If both Bots are Eclipsed in the same Round, replace PolandBot.
 - AustriaBot gets 12 [Bot Power], and starts with all their [Manpower] in their Army.
@@ -124,17 +122,17 @@ For an asymmetric, condensed and more intense experience, set up this scenario u
 
 All PRs start with [Monarch Power] (of each type) matching their Starting Ruler's Skills, plus 3 [Monarch Power] of their choice. ›Sweden gets 15 [Ducats] extra in their Treasury, and two +1 [Manpower] tokens. ›Russia starts at War with ›Polish-Lithuanian Commonwealth (›Russian War token on Warszawa). ›Austria, as the NPR Emperor, starts at +1 [Imperial Authority].
 
-No Missions are used in this variant, the Papal Curia is not in play, and also Northern & Central Asia is off-limits [sic; согласование «is» печатно; TXT-вариант: «are»]. Remove all Expansion Milestones, as well as Gold Fever (Eco.), Religious Diversity (Dip.), Seize Colonies (Mil.), and Formidable Armed Forces (Mil.), and then draw 1 random Milestone of each type except Expansion.
+No Missions are used in this variant, the Papal Curia is not in play, and also Northern & Central Asia is off-limits [sic; согласование «is» печатно; исправление: «are»]. Remove all Expansion Milestones, as well as Gold Fever (Eco.), Religious Diversity (Dip.), Seize Colonies (Mil.), and Formidable Armed Forces (Mil.), and then draw 1 random Milestone of each type except Expansion.
 
 ### Dynamic NPR (æ) [1618-Start Variant]
 
-The only DNPR in this variant is ›Ottomans (Green) – place a [DNPR token] on Constantinopel [как напечатано; обе редакции — PDF и TXT; вероятно, опечатка для «Constantinople»] to indicate this, and [DNPR tokens] on any Provinces they expand to when resolving DNPR Expansion. Use Optional Rule 9, 'Aggressive DNPRs', described on page 1 of this booklet, for this scenario variant. The initial NPR Strength (main rules v1.2, p. 36) of ›Ottomans in this scenario is 36.
+The only DNPR in this variant is ›Ottomans (Green) – place a [DNPR token] on Constantinopel [sic; «Constantinople»] to indicate this, and [DNPR tokens] on any Provinces they expand to when resolving DNPR Expansion. Use Optional Rule 9, 'Aggressive DNPRs', described on page 1 of this booklet, for this scenario variant. The initial NPR Strength (main rules v1.2, p. 36) of ›Ottomans in this scenario is 36.
 
 ### Scenario Variant Rules and Victory Conditions [1618-Start]
 
 For the Event Tatar Raids III (363B), option B must be selected.
 
-No [Prestige] is scored for *Research Idea* Actions Actions. [sic; дублирование «Actions»; TXT-вариант: «Actions»] At the end of Age III, score [Prestige] according to the Additional Prestige scoring at the end of each Age described under Victory Conditions below.
+No [Prestige] is scored for *Research Idea* Actions Actions. [sic; дублирование «Actions»; исправление: «Actions»] At the end of Age III, score [Prestige] according to the Additional Prestige scoring at the end of each Age described under Victory Conditions below.
 
 No Final Scoring will be performed in this variant.
 
@@ -157,7 +155,7 @@ All PRs lose:
 
 \* For the purpose of this scoring, count all Ports facing the Skagerrak, Baltic Sea, or Gulf of Bothnia Sea Zones as Baltic Ports (remember, do not count your own starting Provinces), and all Ships in any of these Sea Zones as Ships in the Baltic. If tied for most Ships, split the [Prestige] reward for that tier among tied players (round up).
 
-Примечание: глиф в скобках у «Baltic Port*» — жёлтый круг с тёмной обводкой (маркер порта на карте поля); TXT раскрывает строку без упоминания глифа.
+Примечание: глиф в скобках у «Baltic Port*» — жёлтый круг с тёмной обводкой (маркер порта на карте поля).
 
 ## Player Realm Setups
 
@@ -169,7 +167,7 @@ All PRs lose:
 
 Realm setups are also described on the Setup Cards, which should be handed to their respective players.
 
-Примечание: в издании для каждой державы вся строка — «same setup as in …» (TXT дублирует фразу по всем колонкам). Сетапы: S3-01 — `scenarios-iii-s3-01.md`; S2-01/S2-02 — `scenarios-ii-s2-01.md` и `scenarios-ii-s2-02.md`.
+Примечание: в издании для каждой державы вся строка — «same setup as in …». Сетапы: S3-01 — `scenarios-iii-s3-01.md`; S2-01/S2-02 — `scenarios-ii-s2-01.md` и `scenarios-ii-s2-02.md`.
 
 ## Event Decks
 

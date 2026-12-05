@@ -1,8 +1,8 @@
 # 8. Ideas
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 21, версия 2.0, второе печатное издание 2023. Вспомогательный TXT: `EU4/Книга правил.txt`, строки 1125–1140.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 21, версия 2.0, второе печатное издание 2023.
 
-**Обозначения:** иконки переданы английскими названиями. Описания рисунков в TXT — пересказ; ниже также сохранены подписи из PDF.
+**Обозначения:** иконки переданы английскими названиями. Подписи рисунков сохранены вместе с их пояснениями.
 
 ---
 The progress of technology and philosophy is represented by Idea Cards. These can be claimed by taking the Research Idea Action (see p. 12), also simply called Research, and spending Monarch Points matching that Idea's type. Some Ideas have prerequisites that must be satisfied before they can be Researched, and some Ideas will not be added to the Idea deck until the game reaches a certain Age.  

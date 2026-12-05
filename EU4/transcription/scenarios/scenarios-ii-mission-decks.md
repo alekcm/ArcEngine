@@ -1,8 +1,8 @@
 # Scenarios II — Suggested Mission Decks (приложение, физ. стр. 13 / печ. стр. 24)
 
-**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 13 (последняя), печатная страница 24. Страница содержит: (1) перепечатку «Realms on the Eastern Europe Map» — дословно идентичную странице 2 Player Aid (данные всех 54 держав сверены построчно, отличий нет; полный перенос — в `boards/realm-player-aid-eastern-europe.md`, включая легенду токенов/аббревиатур, на этой странице книги опущенную); (2) УНИКАЛЬНЫЙ раздел «Suggested Mission Decks» — перенесён ниже полностью; (3) колонтитул издания.
+**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 13 (последняя), печатная страница 24. Ниже приведены Suggested Mission Decks и примечания страницы. Перепечатка Realms on the Eastern Europe Map представлена в `../boards/realm-player-aid-eastern-europe.md`: 54 державы, вместе с легендой токенов и сокращений из Player Aid, отсутствующей в этом приложении.
 
-Подчёркнутые миссии (стартующие, 3 на каждую колоду) переданы как `<u>…</u>` — подчёркивания извлечены из векторной графики PDF (60 линий, все сопоставлены со словами). Для Featured Realms стартовые = 1 Native + 2 Generic; для остальных — первые 3 Generic. Каждая колода содержит 12 миссий (Deluxe-формат); ниже перечислены 21 держава и три группы.
+Подчёркнутые миссии (стартующие, 3 на каждую колоду) переданы как `<u>…</u>`. Для Featured Realms стартовые = 1 Native + 2 Generic; для остальных — первые 3 Generic. Каждая колода содержит 12 миссий (Deluxe-формат); ниже перечислены 21 держава и три группы.
 
 **Примечания страницы:**
 - «Realms with their Capital located on a different map have faded flags. Capital Areas located on other maps are listed in brackets.»

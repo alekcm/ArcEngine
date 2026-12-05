@@ -1,8 +1,6 @@
 # S3-02: The Italian Job (2 players + 2 Bots)
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 5–6 (печат. 4–5). Над баннером сценария: «Original concept by Jeff Spear». Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, A = Alliance, M = Royal Marriage, G = Claim, F = Core, æ = DNPR token, C = Cardinal, E = Imperial Authority, B = Bot Power, m = Manpower, N = Trade Node, / = Not HRE. Числа страниц — как напечатано (в тёмных квадратах).
-
-**TXT:** `EU4/Книга сценариев 3.txt`, строки 156–245. TXT раскрывает иконки словами и исправляет две печатные опечатки PDF («a least» → «at least»; «the the Bots» → «the Bots») — зафиксированы как «TXT-вариант». Одно содержательное расхождение: Bot Allies в PDF стоит «3/6/2 [Diplomatic Power]» (иконка b), в TXT — «Monarch Power»; принята иконка PDF.
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 5–6 (печат. 4–5). Над баннером сценария: «Original concept by Jeff Spear». Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, A = Alliance, M = Royal Marriage, G = Claim, F = Core, æ = DNPR token, C = Cardinal, E = Imperial Authority, B = Bot Power, m = Manpower, N = Trade Node, b = Diplomatic Power, / = Not HRE. Числа страниц — как напечатано (в тёмных квадратах).
 
 ## Key Information
 
@@ -39,7 +37,7 @@ Use the 1444 side of the Western board. Many Areas are off limits, as shown by t
 
 ### Trade Deck
 
-Only include the Trade Cards that list a least [sic; TXT-вариант: «at least»] one of the Genoa [Trade Node], Adriatic Sea [Trade Node], or Wien [Trade Node], as a primary or secondary Trade Node (T02-1, T02-2, T02-3, T02-4, T05-1, T08-2, T08-3, T10-1, T12-1, T12-2, T13-1, T15-1, T17-1, T18-1, T21-1, T25-1, T25-2, T26-2). The remaining Trade Cards will not be used in this scenario.
+Only include the Trade Cards that list a least [sic; исправление: «at least»] one of the Genoa [Trade Node], Adriatic Sea [Trade Node], or Wien [Trade Node], as a primary or secondary Trade Node (T02-1, T02-2, T02-3, T02-4, T05-1, T08-2, T08-3, T10-1, T12-1, T12-2, T13-1, T15-1, T17-1, T18-1, T21-1, T25-1, T25-2, T26-2). The remaining Trade Cards will not be used in this scenario.
 
 ### Missions
 
@@ -86,7 +84,7 @@ Both ›FranceBot and ›SpainBot start with a +10 [Manpower]/+1 [Bot Power] tok
 - **Final Battle:** All Truces are removed at the start of Round 3.
 - **Multiple Priorities:** If a Bot draws a Bot Card that would have no effect on the game state, the Bot will simply pay the [Bot Power] cost of the Bot Card and end its Turn.
 - **Invalid Bot Targets:** Realms outside the play area are considered "Invalid Targets" (in addition to those listed in the definition on page 6 of the Solo & Bot Rules). If the Bot reaches the end of its Targeting Chart without encountering a valid target, the Bot will pay the [Bot Power] cost of the Bot Card and end its Turn.
-- **Bot Allies:** As an Action that costs 3 [Diplomatic Power], a human player is allowed to Ally with a Bot. PRs (both human and Bots) can only be Allied to one other PR. If a human player wishes to Ally with a Bot that is already Allied to a human player, they must pay 6 [Diplomatic Power]. Bots will always accept Defensive CtAs, as long as they are at Peace. In order for a Bot Ally to accept an Offensive CtA, the Bot must be at Peace and the human player must pay 2 [Diplomatic Power]. Alliances with Bots will be dissolved as normal in Phase 5, Step B1. (PDF-иконка b = [Diplomatic Power]; TXT даёт «Monarch Power» — принято по PDF.)
+- **Bot Allies:** As an Action that costs 3 [Diplomatic Power], a human player is allowed to Ally with a Bot. PRs (both human and Bots) can only be Allied to one other PR. If a human player wishes to Ally with a Bot that is already Allied to a human player, they must pay 6 [Diplomatic Power]. Bots will always accept Defensive CtAs, as long as they are at Peace. In order for a Bot Ally to accept an Offensive CtA, the Bot must be at Peace and the human player must pay 2 [Diplomatic Power]. Alliances with Bots will be dissolved as normal in Phase 5, Step B1.
 
 ## Power Struggles
 
@@ -105,7 +103,7 @@ If you have the Extra Bot Decks add-on, you may include AustriaBot as well, for 
 
 ## No Bots Variant
 
-For a very different experience, you can replace the the [sic; TXT-вариант: «the»] Bots with DNPRs. From the standard scenario setup, replace all of ›FranceBot's [Towns] with blue [DNPR tokens], and all of ›SpainBot's [Towns] with orange [DNPR tokens].
+For a very different experience, you can replace the the [sic; исправление: «the»] Bots with DNPRs. From the standard scenario setup, replace all of ›FranceBot's [Towns] with blue [DNPR tokens], and all of ›SpainBot's [Towns] with orange [DNPR tokens].
 
 With no ›France and ›Spain as Bots, replace Events as follows:
 
@@ -131,7 +129,7 @@ The winner is the player with the most [Prestige] at the end of Round 3. Bots on
 | ›Venice (Leonardo, *Aegean Tension*, 114-2) | t: Venezia (L), Verona, Treviso, Brescia, Zara | Central Italy (1), Lombardy (1), Dalmatia (1) | State Religion: Catholic | Adriatic Sea [Trade Node] | Venetia: (Army 1: 2 Mercenary Infantry), C. Mediterranean (L. Ship), Adriatic Sea (L. Ship, Fleet: 3 Galleys) |
 | SpainBot | t: Palermo, Messina, Malta, Sardenya | Naples (3) | State Religion: Catholic; M: ›Naples; F: Sicily | Genoa [Trade Node] | SpainBot (Army 1: 3 Infantry), C. Mediterranean (L. Ship) |
 
-Примечания: «L» у Province = Large Town; «M:›Naples»/«M:›Milan» — без пробела после двоеточия, как напечатано; FranceBot/SpainBot в первой колонке без › (как в издании — боты); TXT-заготовка раскрывает заголовок 4-й колонки так же, как в S3-01.
+Примечания: «L» у Province = Large Town; «M:›Naples»/«M:›Milan» — без пробела после двоеточия, как напечатано; FranceBot/SpainBot в первой колонке без › (как в издании — боты); 4-я колонка содержит State Religion, Alliance (A), Royal Marriage (M), Claims (G).
 
 ## Event Decks
 

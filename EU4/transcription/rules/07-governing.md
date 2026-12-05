@@ -1,8 +1,8 @@
 # 7. Governing a PR
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 19–21, версия 2.0, второе печатное издание 2023. Вспомогательный TXT: `EU4/Книга правил.txt`, строки 988–1124.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, физические и напечатанные страницы 19–21, версия 2.0, второе печатное издание 2023.
 
-**Обозначения:** иконки переданы английскими названиями. Описания рисунков в TXT — пересказ; ниже также сохранены подписи из PDF.
+**Обозначения:** иконки переданы английскими названиями. Подписи рисунков сохранены вместе с их пояснениями.
 
 ---
 Each player governs a Player Realm, which is represented on the map by Towns and tokens, while the internal machinations of government, for the most part, are handled on the Player Mat.  
@@ -209,7 +209,7 @@ Each Core token in play counts as a Claim in its Area, and is worth 1 Prestige d
 
 ## Подписи схемы Player Mat (стр. 20)
 
-Нумерация напечатана на увеличенном изображении планшета; описание выше изложено в тексте TXT.
+Нумерация относится к увеличенному изображению планшета.
 
 1. Stability track.
 2. Manpower Reserve: Exhausted and Available.
