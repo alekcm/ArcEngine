@@ -33,7 +33,7 @@
 - FLANDERS & WALLONIA — Brugge, Gent, Antwerpen, Liège, Namur, Luxembourg. Католичество.
 - LANGUEDOC — Toulouse, Avignon, Montpellier, Provence(обычная/крупная). Религия: католичество/разные вероисповедания.
 - LOIRE — Orléans (крупная), Berry, Bourbon, Limousin. Католичество/Протестантизм.
-- NETHERLANDS — Amsterdam(обычная/крупная), Zeeland, Gelre, Friesland, Breda. Владельцы: вассалы Burgundy. Католичество/Протестантизм.
+- NETHERLANDS — Amsterdam(обычная/крупная), Zeeland, Gelre, Friesland, Breda. Католичество/Протестантизм.
 - SEINE — Paris (крупная; столица), Champagne (крупная), Picardie, Artois. Католичество/Контр-реформы.
 
 ## Иберия и Атлантические острова
@@ -48,7 +48,7 @@
 ## Германия и Альпы
 
 - AUSTRIA — Wien (крупная; столица; символ короны), Österreich, Steiermark. Католичество/Контр-реформы.
-- BAVARIA & SWABIA — Regensburg, Landshut, München, Salzburg, Augsburg, Ulm, Nürnberg. Католичество.
+- BAVARIA & SWABIA — Regensburg, Landshut, München, Salzburg, Augsburg, Ulm. Католичество.
 - BOHEMIA — Praha (крупная), Budejovice, Olomouc, Rudohori(золото). Религия: разные вероисповедания. Знак орла.
 - BRANDENBURG — Berlin, Potsdam, Altmark, нет/Neumark. Католичество/Протестантизм. Знак орла.
 - LOWER SAXONY — Hamburg, Hannover, Braunschweig, Magdeburg, Bremen. Католичество/Протестантизм.
