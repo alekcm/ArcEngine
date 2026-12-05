@@ -305,7 +305,6 @@ test('Цели: 21 держава, две схемы, START и рёбра про
 test('Цели: бросок идёт по схеме державы, а не по порядку городов', () => {
     const P = page();
     const state = party(P, 'Normal');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     const T = P.Target;
     const chart = T.chart('england', 'military');
     // The printed START of EnglandBot: 1–2 → All NPRs in Ireland, 5 → >Scotland.
@@ -351,7 +350,6 @@ test('Цели: недопустимая цель чинится по печат
 test('Дипломатия: схема идёт по узлам 1–10 и считает налог по печатным числам', () => {
     const P = page();
     const state = party(P, 'Normal');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
     const D = P.Diplo;
@@ -375,7 +373,6 @@ test('Дипломатия: схема идёт по узлам 1–10 и счи
 test('Дипломатия: союз и брак по схеме платят не силой, а токенами', () => {
     const P = page();
     const state = party(P, 'Normal');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
     const mat = state.mats[2];
@@ -404,7 +401,6 @@ test('Дипломатия: союз и брак по схеме платят н
 test('Дипломатия: аннексия NPR по узлу 4 даёт престиж и забирает города', () => {
     const P = page();
     const state = party(P, 'Normal');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
     const mat = state.mats[2];
@@ -504,7 +500,6 @@ test('Боты: вкладка «Боты» рисует стол, сложно�
  */
 function atWarState(P) {
     const state = party(P, 'Hard');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     const mat = state.mats[2];
     mat.claims = ['AQUITAINE'];
     state.turn.phase = 'action';
@@ -514,12 +509,10 @@ function atWarState(P) {
     return state;
 }
 
-const MAP = JSON.parse(fs.readFileSync(new URL('../data/adjacency.json', import.meta.url), 'utf8'));
 
 test('Боты: военная схема ведёт от щита до войны и набора (стр. 10)', () => {
     const P = page();
     const state = party(P, 'Hard');
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
     // No War yet and no Claim: node 5 rolls on THIS Realm's Military Targeting
@@ -628,7 +621,6 @@ test('Боты: военная схема закрывается своим ко
 /** A started party on the scenario map, with the Diplomacy chart open at the bot. */
 function diplo(P, level = 'Normal') {
     const state = party(P, level);
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 2;
     state.mats[2].botChart = 'diplomacy';
@@ -796,7 +788,6 @@ test('Дипломатия: узел 9 бросает кубик, узел 8 б�
 /** The bot's Military chart, opened on a party that already holds Claims. */
 function warParty(P, claims = [], seed = 21) {
     const state = party(P);
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.seed = seed;
     state.rng = 0;
     state.turn.phase = 'action';
@@ -1098,7 +1089,7 @@ test('Курия: контролёр курии объявляет кресто�
         P.R.apply(state, { t: 'cardinal', realm: 'england' }, { seat: 0 });
     }
     assert.equal(P.R.curiaController(state).uncontested, true);
-    // Node 3 wants an Area ADJACENT to the Bot. The test map in `data/adjacency.json`
+    // Node 3 wants an Area ADJACENT to the Bot. The imported land graph
     // marks Western Europe only (Britain is not in it), so the Bot's land is given
     // a neighbour that really holds two Muslim Provinces: §19 works on that Area.
     // The Bot's own Area comes from the Town's NAME when the test map does not
@@ -1213,7 +1204,7 @@ test('Боты: "Prefer Opponent" — узел 2 видит оба Реалма 
     // not about a retry; a seed is just which one does that after the Event deck
     // shuffle at `start` (its size is a transcribed fact, not a free knob).
     const state = militaryParty(P, 5);
-    // ANDALUCIA is split in `data/areas.json` between Castile (a seat, most of
+    // In the setup/fallback holdings ANDALUCIA is split between Castile (a seat, most of
     // the Area's Towns) and Granada (an NPR holding Granada & Gibraltar) — the
     // single-owner `areaOwner` the old code read names only Granada, but the
     // printed node 2 offers "Realm for which this Claim is valid", i.e. either.
@@ -1238,22 +1229,22 @@ test('Боты: "Prefer Opponent" — узел 2 среди двух NPR одн�
     // Same seed as the test above, for the same reason: node 2's die must hit
     // this Claim's printed number on the first roll.
     const state = militaryParty(P, 5);
-    // OTTOMAN CORE is split between two NPRs alone (no seat owns a Town
+    // MACEDONIA & THRACE is split between two NPRs alone (no seat owns a Town
     // there): `areaOwner` (single highest-tax owner) returns null for it, so
     // the old single-owner lookup found no Realm to fight at all. Both NPRs
     // are valid targets, and "then highest NPR Strength" prefers the Ottomans
     // (printed strength 15) over Byzantium (printed strength 3).
-    assert.equal(P.Npr.areaOwner('OTTOMAN CORE'), null, 'нет единоличного владельца по налогу');
-    const realms = P.Bot.realmsOfArea(state, 'OTTOMAN CORE').sort();
+    assert.equal(P.Npr.areaOwner('MACEDONIA & THRACE'), 'ottomans', 'крупнейший NPR не заменяет список всех владельцев');
+    const realms = P.Bot.realmsOfArea(state, 'MACEDONIA & THRACE').sort();
     assert.equal(realms.join(','), ['byzantium', 'ottomans'].sort().join(','));
     assert.equal(P.Bot.preferOpponent(state, realms), 'ottomans', 'выше печатная сила NPR');
     // node 8 ("target's strength >= 2x Bot's") reads the same preferred Realm:
     // the deny names the Ottomans' own strength, not Byzantium's.
-    assert.equal(P.R.apply(state, { t: 'botClaim', area: 'OTTOMAN CORE' }, { seat: 2 }).ok, true);
+    assert.equal(P.R.apply(state, { t: 'botClaim', area: 'MACEDONIA & THRACE' }, { seat: 2 }).ok, true);
     const die = P.Bot.claimDie(state, state.mats[2], state.mats[2].claims);
     assert.equal(die.hit, true, 'щит 1 совпадает с первым броском при этом посеве');
     const war = P.Bot.marchToWar(state, state.mats[2], P.Bot.preferOpponent(state, realms),
-        { area: 'OTTOMAN CORE', die: die.die, why: 'т' });
+        { area: 'MACEDONIA & THRACE', die: die.die, why: 'т' });
     assert.equal(war.step, 'end');
     assert.match(war.why, /15/, 'отказ посчитан по силе Османов, не Византии');
 });

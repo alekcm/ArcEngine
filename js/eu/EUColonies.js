@@ -6,11 +6,11 @@
 //   05-basic-actions  Explore (p. 12), Colonize (p. 14), Colonial Claims
 //   04-phases         Cleanup A5: Colonists = Colonial Claims on the board, max 4 a PR (p. 10)
 //   16b-events        Native Uprising: 1 Colonist from the Pool (p. 41)
-//   boards/e3         Territories are the Distant Areas with a circled number
+//   review/areas.md   Territories are the Distant Areas with a circled number
 //
 // Known limits, stated where they bite and not hidden:
-//   * Sea connections (Light Ships, Sea Zones, port → Sea Zone links) are not on
-//     the corpus as data (DEBT-PORT-1). Colonize chains are read over land only.
+//   * Sea links are imported, but maritime supply/Light Ship chains are not yet
+//     implemented (DEBT-NAVAL-1). Colonize chains are read over land only.
 //   * The Exploration Die faces are read from its die sheet, not from the text;
 //     see DIE_FACES below.
 
@@ -31,17 +31,17 @@ const EUColonies = {
     },
 
     /** Every Territory the boards print as a circled number: [AREA, number]. */
-    territories() {
-        const rows = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.areas) || [];
+    territories(stateOrYear) {
+        const rows = EUGeography.snapshot(stateOrYear).areas;
         return rows
             .filter(a => Number.isFinite(a.territory))
             .map(a => [this.upper(a.name), a.territory]);
     },
 
     /** The circled number of a Territory, or null for any other Area. */
-    territoryNumber(area) {
+    territoryNumber(area, stateOrYear) {
         const key = this.upper(area);
-        const hit = this.territories().find(([name]) => name === key);
+        const hit = this.territories(stateOrYear).find(([name]) => name === key);
         return hit ? hit[1] : null;
     },
 
@@ -66,7 +66,7 @@ const EUColonies = {
      * occupied Territory is an ordinary Claim, not a Colonial one.
      */
     colonialClaims(state, mat) {
-        return (mat.claims || []).filter(c => this.territoryNumber(c) !== null && this.vacant(state, c));
+        return (mat.claims || []).filter(c => this.territoryNumber(c, state) !== null && this.vacant(state, c));
     },
 
     /** Colonists a Realm adds in Cleanup A5: its Colonial Claims, at most 4. */
@@ -75,9 +75,9 @@ const EUColonies = {
     },
 
     /** The capital Area of a Realm, uppercased, or null. */
-    capitalOf(mat) {
+    capitalOf(mat, state) {
         const realm = (typeof EUPlayers !== 'undefined' && EUPlayers.realmById) ? EUPlayers.realmById(mat.id) : null;
-        return realm && realm.capitalArea ? this.upper(realm.capitalArea) : null;
+        return EUGeography.capitalArea(realm, state);
     },
 
     /** Land neighbours of an Area, uppercased. Adjacency is keyed in any case. */
@@ -94,7 +94,7 @@ const EUColonies = {
      */
     ownAreas(state, mat) {
         const out = new Set();
-        const cap = this.capitalOf(mat);
+        const cap = this.capitalOf(mat, state);
         if (cap) out.add(cap);
         for (const t of mat.towns || []) if (t.area) out.add(this.upper(t.area));
         for (const c of mat.colonies || []) out.add(this.upper(c.area));
@@ -104,11 +104,11 @@ const EUColonies = {
 
     /**
      * rules/05 Colonize: a continuous chain from the capital Area through Areas that
-     * hold this Realm's Towns (or Colonies) ends next to the target. Land only; Sea
-     * Zones are not on the map data yet.
+     * hold this Realm's Towns (or Colonies) ends next to the target. Land only;
+     * maritime supply remains a separate implementation task.
      */
     connected(state, mat, area) {
-        const start = this.capitalOf(mat);
+        const start = this.capitalOf(mat, state);
         const target = this.upper(area);
         if (!start) return false;
         const towns = new Set([
@@ -138,7 +138,7 @@ const EUColonies = {
     discoverable(state, mat, number, hazard) {
         const own = this.ownAreas(state, mat);
         const mine = new Set((mat.claims || []).map(c => this.upper(c)));
-        return this.territories()
+        return this.territories(state)
             .filter(([name, n]) => n === number && !mine.has(name))
             .filter(([name]) => !hazard || this.vacant(state, name))
             .filter(([name]) => [...this.near(state, name)].some(a => own.has(a)))

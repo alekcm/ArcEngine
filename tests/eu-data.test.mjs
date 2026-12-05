@@ -82,18 +82,17 @@ test('иконки: svg и canvas-рисование не бросают, неи
     assert.match(Icons.svg('нет-такой-иконки'), /<text[^>]*>[^<]/);
 });
 
-test('извлечение: столицы читаются из печатных пометок досок, а не из порядка строк', () => {
-    const areas = build()['areas.json'];
-    assert.ok(Array.isArray(areas.capitals) && areas.capitals.length > 20, 'пометки столиц не прочитаны');
-    const byProvince = new Map(areas.capitals.map(c => [c.province.toLowerCase(), c]));
-    // \"London — столица\", \"Paris — столица\", \"Salamanca — картуш столицы\".
-    for (const name of ['London', 'Paris', 'Salamanca', 'Stockholm', 'Wien']) {
-        assert.ok(byProvince.has(name.toLowerCase()), name + ': картуш не прочитан');
+test('извлечение: только отмеченные столицы, с правильной стороной поля', () => {
+    const years = build()['geography.json'].years;
+    for (const year of [1444, 1618]) {
+        const capitals = years[year].capitals;
+        assert.equal(capitals.length, 8);
+        const names = capitals.map(c => c.province);
+        for (const name of ['London', 'Paris', 'Madrid', 'Stockholm', 'Wien', 'København', 'Roma']) {
+            assert.ok(names.includes(name), name);
+        }
+        assert.equal(capitals.find(c => c.province === 'Roma').realm, 'papal-states');
+        for (const name of ['Dresden', 'Salamanca', 'Sevilla', 'Lyon']) assert.ok(!names.includes(name), name);
+        assert.ok(names.includes(year === 1444 ? 'Edirne' : 'Constantinople'));
     }
-    // \"Dresden (… = столица ›Saxony)\" names its Realm outright.
-    assert.equal((byProvince.get('dresden') || {}).realm, 'saxony');
-    // A flagged reading is not a fact: Sevilla has a cartouche the reader doubted.
-    assert.equal(byProvince.has('sevilla'), false, 'сомнение записано как факт');
-    // \"Lyon без подчёркивания (не столица)\" denies the marker in words.
-    assert.equal(byProvince.has('lyon'), false, 'отрицание записано как столица');
 });

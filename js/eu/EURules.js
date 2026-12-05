@@ -19,6 +19,10 @@ const EURules = {
     INTENTS: {},
     /** Commands that change the state (all of them do, except queries). */
     MUTATING: [],
+    /** Scenario helpers assigned below. */
+    scenarioOf: null,
+    isOffLimits: null,
+    missionChoiceOf: null,
 
     /**
      * What the Action Phase looks like from outside; filled in below, once the
@@ -70,7 +74,7 @@ const EURules = {
     /**
      * The Event deck of an Age: every A-Event, the B-Events, and the Events of
      * the Realms actually seated (§16.1). Returns card ids, shuffled.
-     * @type {(state:any, age:number)=>string[]}
+     * @type {(state:any, age:number, half?:number)=>string[]}
      */
     eventDeck: null,
     /**
@@ -383,7 +387,12 @@ EURules.add('start', {
     apply(state) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'уже начато' };
         const sc = scenarioOf(state);
+        if (EUGeography.year(state) !== EUGeography.book().defaultYear || (sc && sc.edition === '1618')) {
+            return { ok: false, reason: 'География 1618 импортирована, но полный старт и колоды 1618 ещё не подключены (DEBT-BOT-4)' };
+        }
         const seated = state.seats.filter(s => s.realm);
+        const choice = seated.find(s => (EUPlayers.realm(s.realm)?.setup || {}).provinceChoice);
+        if (choice) return { ok: false, reason: 'Для ' + choice.realm + ' нужен выбор стартовых провинций; выбор в лобби ещё не реализован' };
         // The printed roster is the table, unless the two-player variant (§20.2)
         // is on: that variant is a way of playing a Scenario with fewer seats.
         if (sc && sc.realms && !state.opts.twoPlayers) {
@@ -415,7 +424,7 @@ EURules.add('start', {
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
-            if (realm) state.mats[s.seat] = EUPlayers.mat(realm);
+            if (realm) state.mats[s.seat] = EUPlayers.mat(realm, undefined, state);
             const mat = state.mats[s.seat];
             if (!mat) continue;
             if (picks) {
@@ -862,7 +871,7 @@ function nprDefence(state, id, area) {
         mc: units.mc,
         units: units.units,
         ally: units.ally,
-        capitalArea: !!realm && String(realm.capitalArea || '').toUpperCase() === String(area).toUpperCase(),
+        capitalArea: !!realm && EUGeography.capitalArea(realm, state) === EUGeography.areaName(area, state),
     };
 }
 
@@ -901,7 +910,7 @@ function nprRetreats(state, battle) {
     const theirs = sideUnits(state, battle, battle.attacker);
     if (mine >= theirs) return { retreat: false, why: 'у него не меньше отрядов, чем у врага' };
     const realm = EUNpr.realmById(battle.npr);
-    const capital = EUNpr.resolveArea(realm && realm.capitalArea);
+    const capital = EUGeography.capitalArea(realm, state);
     const held = EUNpr.areaNames(state, battle.npr);
     if (capital && String(battle.where).toUpperCase() === String(capital).toUpperCase()) {
         return { retreat: false, why: 'он защищает столичную область' };
@@ -1055,7 +1064,7 @@ function nprInvasion(state, id, atWar) {
     // most of its Core Provinces, then an Area adjacent by land, then any.
     const mine = EUNpr.provinces(state, id);
     const count = area => mine.filter(p => String(p.area).toUpperCase() === String(area).toUpperCase()).length;
-    const capital = String(realm.capitalArea || '').toUpperCase();
+    const capital = EUGeography.capitalArea(realm, state);
     const isCapital = targets.includes(capital);
     const chosen = (isCapital ? capital : null)
         || targets.slice().sort((a, b) => (count(b) - count(a)) || a.localeCompare(b))[0];
@@ -1313,6 +1322,7 @@ EURules.resolveUnpicked = null;
  * entry carries no override. Every restriction fed by this record is opt-in: a
  * table with no Scenario named plays exactly as it always has.
  * @returns {{id: string, realms: string[]|null, offLimitsAreas: string[],
+ *   edition?: string, firstPlayer?: string, eventDecks?: Array<{age:number,first:string[],second:string[]}>,
  *   tradeDeck: {dagger: boolean, star: boolean}|null,
  *   missions: {picks: number|null, substitutions: Array<{realm:string,remove:string,add:string}>}}|null}
  */
@@ -5943,20 +5953,19 @@ function applyEventStep(state, step) {
 // ---------------------------------------------------------------------------
 //  V22 — §15 Religion & Faith: the faith of an Area, the State Religion of a
 //  Realm, the Religious Dissent of Phase 3 Step G, and the actions that change
-//  them. The map's Religion slots are not transcribed — the boards print a faith
-//  only where they say it in a note — so an Area without a printed faith is
-//  `null`, and the engine says `null` instead of filling it in by region.
+//  them. The approved Area review supplies both years and inherited marks.
+//  An Area without a printed faith stays null, never filled in by region.
 // ---------------------------------------------------------------------------
 
 /**
- * Every Area's faith: what data/areas.json read off the boards, and then what the
- * table has changed since (`state.areaFaiths` — a converted Area, a token of a
+ * Every Area's faith: the selected board side in data/geography.json, then what
+ * the table has changed since (`state.areaFaiths` — a converted Area, a token of a
  * Secondary Effect). The printed board is the source, the overlay is the history.
  * @param {any} [state] the table, when its changes are to be read too
  * @returns {Record<string, string|null>}
  */
 EURules.faiths = function faiths(state) {
-    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+    const book = EUGeography.snapshot(state);
     const out = {};
     for (const area of book.areas || []) out[area.name] = area.religion || null;
     const changed = (state && state.areaFaiths) || {};
@@ -6035,35 +6044,20 @@ EURules.landOf = function landOf(state, mat) {
     return out;
 };
 
-EURules.areaNames = function areaNames() {
-    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
+EURules.areaNames = function areaNames(state) {
+    const book = EUGeography.snapshot(state);
     return (book.areas || []).map(a => a.name).slice().sort();
 };
 
 /**
  * The Area an Event's sentence names, matched against the Areas the boards print.
- * "C. ITALY" is CENTRAL ITALY, "LOMBARD" is LOMBARDI: the card abbreviates, the map
+ * "C. ITALY" is CENTRAL ITALY, "LOMBARD" is LOMBARDY: the card abbreviates, the map
  * does not. A name that matches nothing is null — the step is then refused in the
  * open, never placed in an Area of the reader's invention.
  * @returns {string|null} the Area as the map prints it
  */
 function areaNameOf(raw) {
-    const norm = s => String(s || '').toUpperCase().replace(/[.’']/g, '').replace(/\s+/g, ' ').trim();
-    const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { areas: [] };
-    const names = (book.areas || []).map(a => a.name);
-    const want = norm(raw);
-    const exact = names.find(n => norm(n) === want);
-    if (exact) return exact;
-    // The card abbreviates, the map does not: "C. ITALY" is CENTRAL ITALY and
-    // "LOMBARD" is LOMBARDI. A printed name is the SAME number of words, each one a
-    // beginning of the map's word; anything else is not this Area.
-    const words = want.replace(/\./g, '').split(/\s+/).filter(Boolean);
-    const fits = names.filter(name => {
-        const full = norm(name).replace(/\./g, '').split(/\s+/).filter(Boolean);
-        if (full.length !== words.length) return false;
-        return words.every((w, i) => full[i].startsWith(w) && (w.length >= 1));
-    });
-    return fits.length === 1 ? fits[0] : null;
+    return EUGeography.areaName(raw);
 }
 
 /** The Realm a token is placed on, by id or by printed name; null when not at the table. */
@@ -6660,7 +6654,7 @@ const NOT_PRINTED = {
     dnpr: 'держав далёких континентов (DNPR) в этой сборке нет',
     revolution: 'революции (дополнение Deluxe) в этой сборке нет',
     powerStruggle: 'борьбы за власть (дополнение) в этой сборке нет',
-    lostAtSea: 'морских зон и портов для кораблей в этой сборке ещё нет',
+    lostAtSea: 'география импортирована, но морские правила для кораблей ещё не реализованы',
 };
 
 /**
@@ -7089,12 +7083,13 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
         const mat = state.mats[seat] || {};
         return {
             hasMerchant: id => (table[seat] || []).some(m => m.node && tradeNodeId(state, m.node) === id),
-            ownsProvince: name => (mat.towns || []).some(t => String(t.name).toLowerCase() === String(name).toLowerCase()),
+            ownsProvince: name => (mat.towns || []).some(t =>
+                EUGeography.provinceName(t.name, state) === EUGeography.provinceName(name, state)
+                && EUGeography.provinceName(name, state) !== null),
             // §12.3 counts Light Ships on Trade Protection slots. Ships are tokens
-            // of the mat, but the node-to-Sea-Zone table is not in the data yet, so
-            // no Ship can be shown standing on a slot and this stays 0.
-            shipsFor: () => (node.maritime
-                ? (mat.units || []).filter(u => u.type === 'lightShip' && u.protection).length : 0),
+            // of the mat. The map is imported, but protection-slot placement and
+            // movement are not implemented: do not turn data availability into play.
+            shipsFor: () => 0,
         };
     };
     return EUTrade.sheet(card, nodeId, {

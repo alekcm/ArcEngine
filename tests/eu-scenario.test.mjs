@@ -25,7 +25,7 @@ function lobby(P, scenario, seats) {
     return state;
 }
 
-test('сценарии: data/scenarios.json несёт S2-01 с 6 державами и 21 областью вне игры', () => {
+test('сценарии: data/scenarios.json несёт S2-01 с 6 державами и 23 областями вне игры', () => {
     const P = page();
     const s2 = P.All.scenarios.scenarios.find(s => s.id === 'S2-01');
     assert.ok(s2, 'S2-01 должен быть прочитан');
@@ -37,8 +37,8 @@ test('сценарии: data/scenarios.json несёт S2-01 с 6 держава
     // every key matches, so round-trip through JSON to compare plain data.
     const plain = v => JSON.parse(JSON.stringify(v));
     assert.deepEqual(plain(s2.tradeDeck), { dagger: true, star: false });
-    assert.equal(s2.offLimitsAreas.length, 21);
-    assert.ok(s2.offLimitsAreas.includes('ASTRAKHAN') && s2.offLimitsAreas.includes('KAZAKHSTAN'));
+    assert.equal(s2.offLimitsAreas.length, 23);
+    for (const area of ['ASTRAKHAN', 'KAZAKHSTAN', 'KARELIA', 'POMORYE']) assert.ok(s2.offLimitsAreas.includes(area), area);
     assert.equal(s2.missions.picks, 2);
     assert.deepEqual(plain(s2.missions.substitutions), [
         { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
@@ -347,7 +347,7 @@ test('Стартовые маркеры: союзы, браки, претенз�
     assert.deepEqual(plain(mat('poland').marriages), ['lithuania']);
     assert.deepEqual(plain(mat('ottomans').claims), ['MACEDONIA & THRACE']);
     assert.deepEqual(plain(mat('castile').claims), ['ANDALUCIA']);
-    assert.deepEqual(plain(mat('france').claims), ['AQUITAINE', 'BRIT. & NORMANDY']);
+    assert.deepEqual(plain(mat('france').claims), ['AQUITAINE', 'BRITTANY & NORMANDY']);
     // Austria: the Emperor at +3 Imperial Authority, with 3 Imperial Influence cubes
     // in the HRE Areas its setup card prints, and +3 Manpower from the authority.
     const austria = mat('austria');

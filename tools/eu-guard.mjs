@@ -217,16 +217,15 @@ gates.push({
 });
 
 /**
- * A debt is a fact the game still lacks. The one failure a registry like this
- * has is rotting: the data arrives and the entry stays "open" for months. So
- * every entry names a witness — a Province or an Area that CANNOT be in the
- * file while the debt is real — and this gate reads the file to see.
+ * Each open task names a machine-checkable witness: missing data or a present
+ * implementation limitation. This checks those witnesses, not rule completeness.
+ * Imported data retires a data debt, not the separate unimplemented mechanics.
  *
  * Closing a debt is deleting its entry, not editing this gate.
  */
 gates.push({
     id: 'debts',
-    title: 'реестр долгов не устарел (данные ещё не пришли)',
+    title: 'реестр открытых задач согласован с данными и кодом',
     run(files) {
         // A test writes its own registry and its own witness file, so the gate is
         // proven to bite instead of being trusted.
@@ -276,7 +275,8 @@ gates.push({
             if (g.missing_port_field) {
                 let parsed = null;
                 try { parsed = JSON.parse(body); } catch (e) { problems.push(debt.id + ': ' + g.file + ' не JSON'); }
-                const areas = (parsed && parsed.areas) || [];
+                const areas = (parsed && parsed.areas) || Object.values((parsed && parsed.years) || {})
+                    .flatMap(side => side.areas || []);
                 if (areas.some(a => a && Object.prototype.hasOwnProperty.call(a, 'ports'))) {
                     problems.push(debt.id + ': у областей появилось поле ports — долг закрывать');
                 }

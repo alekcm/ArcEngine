@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -89,15 +89,16 @@ test('торговля: могущество — купец, ключевые п
     assert.ok(wien.provinces.every(p => p.plus === 1), 'у Вены все провинции с «+»');
     assert.equal(P.Trade.power(wien, { hasMerchant: () => true, ownsProvince: n => n === 'Wien', shipsFor: () => 0 }),
         1 + P.Data.TRADE.POWER_PROVINCE + 1);
-    // A Light Ship counts only in a maritime node, and only where the data says
-    // which Zone adjoins the node: today that table is empty, so no Ship adds power.
+    // The geography pairing exists, but protection-slot placement/movement does
+    // not: imported Sea Zones must not silently enable the unimplemented action.
     const inland = P.Trade.node(P.Trade.card('T13-1'), 'wien');
     const coastal = P.Trade.node(P.Trade.card('T08-1'), 'sevilla');
     const withShips = { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 3 };
     assert.equal(P.Trade.power(inland, withShips), 1, 'внутренний узел кораблей не считает');
-    if (!P.Trade.SHIP_ZONES.sevilla) assert.equal(P.Trade.power(coastal, withShips), 1, 'зоны узла нет в данных — корабль не засчитан');
-    // The panel and the command agree on the same fact: §12.3 is off until the
-    // node-to-Sea-Zone pairing is transcribed, and the view says so out loud.
+    assert.ok(P.Trade.SHIP_ZONES.sevilla.includes('CENTRAL ATLANTIC'));
+    assert.equal(P.Trade.power(coastal, withShips), 1, 'данные не включают незавершённую механику');
+    // The panel and the command agree: §12.3 remains unavailable until its
+    // mechanics are implemented, even though the node-to-Zone data is imported.
     assert.equal(P.Data.TRADE.SHIP_MOVE, false, '§12.3 выключена одним флагом');
 });
 

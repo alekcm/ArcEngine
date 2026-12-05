@@ -63,7 +63,7 @@ const EUView = {
         return {
             seq: state.seq,
             phase: state.phase,
-            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '' },
+            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state) },
             // The starting Missions this seat chooses from before the start (S2-01):
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
@@ -189,7 +189,7 @@ const EUView = {
                                 .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
                         });
                         return { units: d.units, mc: d.mc, ally: d.ally,
-                            capitalArea: String(realm.capitalArea || '').toUpperCase() === String(where).toUpperCase() };
+                            capitalArea: EUGeography.capitalArea(realm, state) === EUGeography.areaName(where, state) };
                     })() })),
                 }));
                 // The NPRs a PR may still declare War on: every other Realm without
@@ -207,7 +207,7 @@ const EUView = {
                     allyHalf: EURulesData.NPR.ALLY_HALF,
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
-                    said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
+                    said: 'владения со стартовых карт заданы явно; остальные владения NPR пока распределяются по столичной области и налогу — это эвристика, не точная карта владельцев (DEBT-NPR-1)',
                 };
             })(),
             // §20.2 and §21 (V25): a table that plays without bots says so with

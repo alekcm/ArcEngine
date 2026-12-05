@@ -194,10 +194,8 @@ EUBot.plan = function plan(state, seat) {
         // 4. "Army on map board and can Siege in same Area?"
         const siege = armyToSiege(state, mat);
         if (siege) return { action: 'Siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
-        // 5. "Has 3+ [Bot Power] left and 1+ [Colonist]?" — a Realm has no Colonist
-        //    Pool in this build (the Colonial Claims cards are not transcribed), so
-        //    `mat.colonists` is always absent and the chart really answers No. The
-        //    answer is written here so a reader sees why the step is skipped.
+        // 5. "Has 3+ [Bot Power] left and 1+ [Colonist]?" — the pool and land
+        //    chains are modelled; maritime chains remain DEBT-NAVAL-1.
         if (sheet.power >= ASK.COLONIZE_POWER && (mat.colonists || 0) > 0) {
             return { action: 'Colonize', page: PAGE.COLONIZE, why: 'есть колонист и сила',
                 cost: ASK.COLONIZE_COST, limit: EUBot.NOT_IN_BUILD.Colonize };
@@ -625,7 +623,7 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
 /**
  * Node 2 of the Military chart: "Has [Claim]? → roll a die → Does roll match # on
  * a non-Colonial [Claim]?". The number a Claim prints is the printed Tax Value of
- * its Area (`EU_DATA.areas`), and the die is the chart's own — one `EUState.pick`,
+ * its Area (`EU_DATA.geography`), and the die is the chart's own — one `EUState.pick`,
  * so the same seed reaches the same face. A Claim of a Colonial Area is skipped:
  * the page says "non-Colonial", and Colonists are not in this build.
  * @returns {{die:number, hit:boolean, claim:string|null}}
@@ -633,9 +631,9 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
 EUBot.claimDie = function claimDie(state, mat, claims) {
     const die = EUState.pick(state, Math.min(EURulesData.BOT.CLAIM_DIE, EURulesData.BOT.CHART_DIE)) + 1;
     const nos = mat.claimNos || {};
-    // "a non-Colonial [Claim]" — a Claim on a Colonial Area is skipped, because
-    // Colonists and the Distant board are not in this build.
-    const book = (EU_DATA.areas && EU_DATA.areas.areas) || [];
+    // "a non-Colonial [Claim]" — exclude the Territory/Distant entries read
+    // from the selected board side; their numbers belong to colonial actions.
+    const book = EUGeography.snapshot(state).areas;
     const hit = claims.find(area => {
         if (Number(nos[area]) !== die) return false;
         const entry = book.find(a => String(a.name).toUpperCase() === area);
@@ -753,7 +751,7 @@ EUBot.militaryRoll = function militaryRoll(state, mat, chart) {
 /** The Area a Claim goes in when the chart named a Province: its Area on the boards. */
 function provinceAreaOf(state, province) {
     const want = String(province || '').toLowerCase();
-    const book = (EU_DATA.areas && EU_DATA.areas.province) || {};
+    const book = EUGeography.snapshot(state).province;
     const hit = Object.keys(book).find(p => p.toLowerCase() === want);
     return hit ? String(book[hit]).toUpperCase() : null;
 }
@@ -761,7 +759,8 @@ function provinceAreaOf(state, province) {
 /** The Capital Area of a Realm, as the boards print it. */
 function capitalAreaOf(state, realmId) {
     const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === realmId);
-    if (realm && realm.capitalArea) return String(realm.capitalArea).toUpperCase();
+    const area = EUGeography.capitalArea(realm, state);
+    if (area) return area;
     return (EUNpr.areaNames(state, realmId) || [])[0] || null;
 }
 
@@ -1086,8 +1085,8 @@ EUBot.CHART_LATER = {
 };
 
 EUBot.NOT_IN_BUILD = {
-    Colonize: 'морские связи не на карте: бот колонизует только цепью городов по суше',
-    Explore: 'нет морских зон и дальних территорий: карта мира размечена только по областям',
+    Colonize: 'морская колониальная цепочка ещё не реализована: бот колонизует по суше',
+    Explore: 'география импортирована; морская часть Explore и её схема бота ещё не реализованы',
     Spy: 'нет жетонов шпионажа в разметке буклета',
 };
 

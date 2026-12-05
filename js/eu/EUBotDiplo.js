@@ -58,11 +58,10 @@ const EUBotDiplo = {
     row(state, mat, id, areas, adjacent) {
         const list = areas || EUBotDiplo.areasOf(state, id);
         const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id) || null;
-        const capital = realm && realm.capitalArea ? String(realm.capitalArea).toUpperCase()
-            : (EUNpr.capitals && EUNpr.capitals()[id]) || list[0] || null;
+        const capital = EUGeography.capitalArea(realm, state);
         // "Base Tax" of a Realm: the printed tax of its setup row (an NPR prints a
         // Capital Area and a Base Tax — §13), never a sum invented here.
-        const tax = Number((realm && realm.tax1444) || 0);
+        const tax = Number((realm && realm['tax' + EUGeography.year(state)]) || 0);
         const married = (mat.marriages || []).includes(id);
         const ally = (mat.alliances || []).includes(id);
         let spaces = 0;
@@ -85,7 +84,8 @@ const EUBotDiplo = {
                 .map(t => String(t.area || t.name || '').toUpperCase()).filter(Boolean))];
             if (tongues.length) return tongues;
             const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id);
-            if (realm && realm.capitalArea) return [String(realm.capitalArea).toUpperCase()];
+            const capital = EUGeography.capitalArea(realm, state);
+            if (capital) return [capital];
             return [];
         }
         const named = EUNpr.areaNames(state, id).map(a => String(a).toUpperCase());
@@ -97,7 +97,8 @@ const EUBotDiplo = {
         // the page can name: the Capital Area its setup card prints. That is a
         // printed fact, not a guess — and with it the page has somewhere to go.
         const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id);
-        if (realm && realm.capitalArea) return [String(realm.capitalArea).toUpperCase()];
+        const capital = EUGeography.capitalArea(realm, state);
+        if (capital) return [capital];
         return [];
     },
 
@@ -580,7 +581,7 @@ const EUBotDiplo = {
     /** The Bot's own Base Tax, as its setup row prints it. */
     myTax(state, mat) {
         const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === mat.id);
-        return Number((realm && realm.tax1444) || 0);
+        return Number((realm && realm['tax' + EUGeography.year(state)]) || 0);
     },
 
     /** "(Prefer NPR Married to Bot)": the same list, the married ones first. */

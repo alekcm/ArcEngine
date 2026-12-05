@@ -539,7 +539,7 @@ const EURulesData = {
         RAISE_COST_BASE: 1,
         // §18.1: "Imperial Authority is capped at 1 + the current number of Elector
         // Areas" — and §18.3 prints five of them.
-        ELECTOR_AREAS: ['SAXONY', 'WESTPHALIA', 'BRANDENBURG', 'BOHEMIA', 'RHINELAND'],
+        ELECTOR_AREAS: EUGeography.snapshot().hre.electors.slice(),
         // §18.3: "the 5 Elector Areas are Saxony, Westphalia, Brandenburg, Bohemia,
         // Rhineland" — the cap takes 1 + how many of them still count.
         CAP_BASE: 1,
@@ -709,11 +709,9 @@ const EURulesData = {
         INCOME_ROWS: 3,
         // §05 step 3 / §12.3: a Light Ship moved by a Trade Action must enter a Sea
         // Zone adjacent to the chosen node, and each such Ship adds 1 Trade Power.
-        // The board prints which Zone adjoins which node; the transcription does not
-        // carry that pairing yet, so the ACTION does not move a Ship (the command
-        // has no `ship` field) and the power is not counted. When the pairing is
-        // transcribed, this flag becomes true and EUTrade.SHIP_ZONES is filled from
-        // the data instead of being empty — one switch, not a rewrite.
+        // Port/Sea Zone/Trade Node links now come from the geography importer.
+        // Slot placement, capacity checks and movement are still unimplemented;
+        // importing the map must not enable this action by itself (DEBT-NAVAL-1).
         SHIP_MOVE: false,
     },
 

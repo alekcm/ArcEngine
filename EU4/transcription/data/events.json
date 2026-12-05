@@ -2931,7 +2931,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
+      "character": "Muhammad I, as-sa’diyyūn, 1544–1557; правитель Morocco; смертность — круг; Administrative 3, Diplomatic 2, Military 3; три Cavalry Dice; герб Morocco.",
       "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
     },
     {
@@ -2965,7 +2965,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
+      "character": "Ahmad II, as-sa’diyyūn, 1578–1603; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 2, Military 4; два Cavalry Dice; герб Morocco.",
       "source": "cards/dd-events-age-2-morocco-norway-novgorod.md"
     },
     {
@@ -3657,11 +3657,13 @@
       "secondary": "Activate Power Struggle (значок серый); Spread of Religious Ideas; Unrest/Rebellion; Character Mortality — треугольник.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "religious",
           "unrest"
         ],
         "mortality": "треугольник",
-        "colours": []
+        "colours": [],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -4562,7 +4564,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте. Написание фамилии на мелкой ленте прочитано приблизительно.",
+      "character": "Mykolas I Višnioveckis, 1669–1673; правитель Lithuania; смертность — крест; Administrative 1, Diplomatic 1, Military 1; герб Lithuania; значок Ill Health на ленте.",
       "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
     },
     {
@@ -4596,7 +4598,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
+      "character": "Muhammad III as-sa’diyyūn, 1636–1655; правитель Morocco; смертность — круг; Administrative 1, Diplomatic 1, Military 1; один Infantry Die; герб Morocco.",
       "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
     },
     {
@@ -4630,7 +4632,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco. Написание династии на мелкой ленте прочитано приблизительно.",
+      "character": "Ismā’īl al-’alawiyyūn, 1672–1727; правитель Morocco; смертность — квадрат; Administrative 3, Diplomatic 3, Military 4; три Cavalry Dice; герб Morocco.",
       "source": "cards/dd-events-age-3-hungary-lithuania-morocco.md"
     },
     {
@@ -5177,6 +5179,7 @@
       "secondary": "Activate Power Struggle (значок серый); DNPR Expansion — зелёный, оранжевый; Native Uprising; Character Mortality — круг.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "dnpr",
           "native"
         ],
@@ -5184,7 +5187,8 @@
         "colours": [
           "green",
           "orange"
-        ]
+        ],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -5467,7 +5471,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia. Написание династии на мелкой ленте прочитано приблизительно.",
+      "character": "František I Habsbursko-Lotrinská, 1792–1835; правитель Bohemia; смертность — крест; Administrative 1, Diplomatic 3, Military 1; один Infantry Die; герб Bohemia.",
       "source": "cards/dd-events-age-4-aragon-bavaria-bohemia.md"
     },
     {
@@ -6113,7 +6117,7 @@
         "colours": []
       },
       "bottom": "",
-      "character": "Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета. Написание фамилии на мелкой ленте прочитано приблизительно.",
+      "character": "Stanislovas I (RED RUTHENIA), Leščinskis, 1704–09, 1733–36; смертность — квадрат; Administrative 3, Diplomatic 2, Military 2; один Cavalry Die; герб Lithuania на половине щита, вторая половина золотая; крест у портрета.",
       "source": "cards/dd-events-age-4-hungary-lithuania-morocco.md"
     },
     {
@@ -8021,7 +8025,7 @@
       "id": "112-1",
       "age": 1,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "The Pazzi Conspiracy",
       "mark": "1",
@@ -8055,7 +8059,7 @@
       "id": "112-2",
       "age": 1,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Nepotism of the Borgias",
       "mark": "2",
@@ -8727,11 +8731,13 @@
       "secondary": "Activate Power Struggle (значок серый); Spread of Religious Ideas; Unrest/Rebellion; Character Mortality — треугольник.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "religious",
           "unrest"
         ],
         "mortality": "треугольник",
-        "colours": []
+        "colours": [],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -8789,10 +8795,12 @@
       "secondary": "Activate Power Struggle (значок серый); Lost at Sea; Character Mortality — треугольник.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "lostAtSea"
         ],
         "mortality": "треугольник",
-        "colours": []
+        "colours": [],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -9930,7 +9938,7 @@
       "id": "212-1",
       "age": 2,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "The League of Cognac",
       "mark": "1",
@@ -9964,7 +9972,7 @@
       "id": "212-2",
       "age": 2,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Resurgent Papacy",
       "mark": "2",
@@ -10690,11 +10698,13 @@
       "secondary": "Activate Power Struggle (значок серый); Spread of Religious Ideas; Unrest/Rebellion; Character Mortality — треугольник.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "religious",
           "unrest"
         ],
         "mortality": "треугольник",
-        "colours": []
+        "colours": [],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -10724,14 +10734,15 @@
       ],
       "misprint": false,
       "text": "",
-      "secondary": "Activate Power Struggle; Attrition; Character Mortality — треугольник.",
+      "secondary": "Activate Power Struggle (значок белый); Attrition; Character Mortality — треугольник.",
       "effects": {
         "keys": [
           "powerStruggle",
           "attrition"
         ],
         "mortality": "треугольник",
-        "colours": []
+        "colours": [],
+        "powerStruggleColour": "white"
       },
       "bottom": "",
       "character": "",
@@ -11893,7 +11904,7 @@
       "id": "312-1",
       "age": 3,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Dream of Italian Autonomy",
       "mark": "1",
@@ -11927,7 +11938,7 @@
       "id": "312-2",
       "age": 3,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Grand Administrative Reform",
       "mark": "2",
@@ -12435,6 +12446,7 @@
       "secondary": "Activate Power Struggle (значок серый); DNPR Expansion — зелёный, оранжевый; Pirates; Character Mortality — круг.",
       "effects": {
         "keys": [
+          "powerStruggle",
           "dnpr",
           "pirates"
         ],
@@ -12442,7 +12454,8 @@
         "colours": [
           "green",
           "orange"
-        ]
+        ],
+        "powerStruggleColour": "gray"
       },
       "bottom": "",
       "character": "",
@@ -13504,7 +13517,7 @@
       "id": "412-1",
       "age": 4,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Suppression of the Jesuits",
       "mark": "1",
@@ -13538,7 +13551,7 @@
       "id": "412-2",
       "age": 4,
       "kind": "realm",
-      "realm": "papal states",
+      "realm": "papal-states",
       "realmName": "Papal States",
       "title": "Risorgimento",
       "mark": "2",

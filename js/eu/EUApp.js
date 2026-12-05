@@ -1489,7 +1489,7 @@ const EUApp = {
             </header>
             <div class="eu-seat-realm">
                 <b>${realm ? esc(realm.name.replace('*', '')) : 'держава не выбрана'}</b>
-                ${realm ? `<span>${esc(realm.capitalArea || '')}</span>` : ''}
+                ${realm ? `<span>${esc(EUGeography.capitalArea(realm, v) || '')}</span>` : ''}
             </div>
             <footer>${s.realm ? (s.ready ? 'готов' : 'не готов') : '—'}</footer>`;
 
@@ -1733,7 +1733,7 @@ const EUApp = {
             </div>
             <div class="eu-card-sub">
                 <span class="eu-rel">${EUApp.ico(rel.icon, 14)}${rel.title}</span>
-                <span class="eu-cap">${esc(r.capitalArea || '—')}</span>
+                <span class="eu-cap">${esc(EUGeography.capitalArea(r) || '—')}</span>
             </div>
             <div class="eu-ruler">
                 <span class="eu-ruler-name">${esc(title)}</span>

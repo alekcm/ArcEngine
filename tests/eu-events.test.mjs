@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 import { page as fakePage } from './eu-page.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -100,6 +100,32 @@ test('события: колода эпохи — A-события, B-событ
     assert.ok(deck.length > shared, 'в колоде есть и общие, и державные события');
     // The second Age is a different deck, not a continuation.
     assert.equal(P.Rules.eventDeck(state, 2).some(id => deck.includes(id)), false);
+});
+
+test('события: Papal States и Brandenburg/Prussia остаются в колодах соответствующих игроков', () => {
+    const P = page();
+    const state = P.State.create();
+    state.seats.push({ seat: 0, realm: 'papal-states' }, { seat: 1, realm: 'brandenburg' });
+    for (const [age, ids] of [[1, ['112-1', '112-2']], [3, ['313-1', '313-2']], [4, ['413-1', '413-2']]]) {
+        const deck = P.Rules.eventDeck(state, age);
+        for (const id of ids) assert.ok(deck.includes(id), id);
+    }
+    for (const id of ['313-1', '313-2', '413-1', '413-2']) {
+        assert.equal(P.Data0.events.cards.find(c => c.id === id).realm, 'brandenburg', id);
+    }
+});
+
+test('события: уточнение белого/серого значка не удаляет эффект и не смешивается с цветами DNPR', () => {
+    const P = page();
+    for (const [id, colour] of [['34A-3', 'white'], ['34A-2', 'gray']]) {
+        const effects = P.Data0.events.cards.find(c => c.id === id).effects;
+        assert.equal(effects.keys[0], 'powerStruggle', id);
+        assert.equal(effects.powerStruggleColour, colour, id);
+        assert.deepEqual(Array.from(effects.colours), [], id);
+    }
+    const unmarked = P.Data0.events.cards.find(c => c.id === '34A-1').effects;
+    assert.ok(unmarked.keys.includes('powerStruggle'));
+    assert.equal(unmarked.powerStruggleColour, undefined, 'неподписанный цвет не достраивается');
 });
 
 test('события: стол — «игроков плюс один», первые три открыты (§16.2)', () => {

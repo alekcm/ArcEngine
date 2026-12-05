@@ -35,14 +35,15 @@ function party(P) {
 test('Религия области: только напечатанное, остальное — null', () => {
     const P = page();
     const faiths = P.R.faiths();
-    assert.equal(Object.keys(faiths).length, P.Data_.areas.areas.length);
+    assert.equal(Object.keys(faiths).length, P.env.get('EUGeography').snapshot().areas.length);
     // The boards print these by name, in a note beside the stamp.
     assert.equal(P.R.faithOf('Castile'), 'catholic');
     assert.equal(P.R.faithOf('ANDALUCIA'), 'diverse');
     assert.equal(P.R.faithOf('Novgorod'), 'orthodox');
     assert.equal(P.R.faithOf('Crimea'), 'muslim');
     // The map's slot was never transcribed for these: no guess from the region.
-    assert.equal(P.R.faithOf('DALMATIA'), null);
+    assert.equal(P.R.faithOf('DALMATIA'), 'catholic');
+    assert.equal(P.R.faithOf('MEXICO'), null);
     assert.equal(P.R.faithOf('Nowhere at all'), null);
     // A realm's faith is the aid's column, not the boards' watermark.
     assert.equal(P.Players.mat(P.Data_.realms.realms.find(r => r.id === 'castile')).religion, 'catholic');
@@ -110,7 +111,7 @@ test('Convert Area: 2 админ. силы + 3 дуката, вера облас
     // the faith is read with the table, and the data file keeps what it read.
     assert.equal(P.R.faithOf('LITHUANIA', state), 'protestant');
     assert.equal(P.R.faithOf('LITHUANIA'), 'catholic');
-    assert.equal(P.Data_.areas.faiths.LITHUANIA, 'catholic');
+    assert.equal(P.env.get('EUGeography').snapshot().faiths.LITHUANIA, 'catholic');
     // "add Unrest to 1 of your affected Towns, and roll Rebel Dice for all your
     // Unrest in the affected Area(s)".
     assert.equal(data.unrest.join(', '), 'Vilnius');
@@ -125,7 +126,7 @@ test('Convert Area: отказ там, где вера не напечатана
     poland.religion = 'protestant';
     poland.ducats = 15;
     // A printed Area with no readable faith: the Action is refused in the open.
-    const unknown = P.R.apply(state, { t: 'convertArea', area: 'Dalmatia' }, { seat: 0 });
+    const unknown = P.R.apply(state, { t: 'convertArea', area: 'Mexico' }, { seat: 0 });
     assert.equal(unknown.ok, false);
     assert.match(unknown.reason, /не напечатана/);
     // A Realm that owns nothing there cannot convert it either.
@@ -149,7 +150,7 @@ test('Change State Religion: с эпохи II, цена и последстви�
     poland.stability = 1;
     poland.marriages = ['castile'];
     poland.towns = [{ name: 'Poznań', area: 'WIELKOPOLSKA', size: 'small' },
-        { name: 'Kraków', area: 'SILESIA', size: 'large' }];
+        { name: 'Kraków', area: 'MAZOVIA & MALOPOLSKA', size: 'large' }];
     poland.influence = [{ area: 'WIELKOPOLSKA', value: 2 }, { area: 'FINLAND', value: 3 }];
     const early = P.R.apply(state, { t: 'stateReligion', religion: 'protestant' }, { seat: 0 });
     assert.equal(early.ok, false);
@@ -170,9 +171,9 @@ test('Change State Religion: с эпохи II, цена и последстви�
     assert.equal(data.influence.removed, 2);
     assert.ok(data.influence.into, 'снятое влияние кладётся в область новой веры');
     // 1 Unrest in each own Area of the abandoned faith, and the Rebel Dice.
-    assert.equal(data.unrest.map(u => u.area).join(', '), 'WIELKOPOLSKA');
-    assert.equal(data.unrest[0].name, 'Poznań');
-    assert.equal(data.rebel.map(r => r.area).join(', '), 'WIELKOPOLSKA');
+    assert.equal(data.unrest.map(u => u.area).sort().join(', '), 'MAZOVIA & MALOPOLSKA, WIELKOPOLSKA');
+    assert.equal(data.unrest.map(u => u.name).sort().join(', '), 'Kraków, Poznań');
+    assert.equal(data.rebel.map(r => r.area).sort().join(', '), 'MAZOVIA & MALOPOLSKA, WIELKOPOLSKA');
 });
 
 test('Change State Religion: только католицизм ↔ протестантизм и не для Папской области', () => {
@@ -202,8 +203,8 @@ test('Религия: действия доступны в интерфейсе,
     const state = party(P);
     const view = P.View.build(state, 0);
     assert.equal(view.religion.religion, 'catholic');
-    assert.equal(Object.keys(view.religion.faiths).length, P.Data_.areas.areas.length);
-    assert.equal(view.religion.unprinted > 0, true);
+    assert.equal(Object.keys(view.religion.faiths).length, P.env.get('EUGeography').snapshot().areas.length);
+    assert.equal(view.religion.unprinted, 0, 'все области Польши имеют религию в справочнике');
     assert.equal(view.religion.steps.convert.power, P.Data.RELIGION.CONVERT_POWER);
     // The faiths this build prints have icons: the religion slot and the
     // Protestant/Counter-Reformed token (§15).

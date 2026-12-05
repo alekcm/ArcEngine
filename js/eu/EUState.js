@@ -12,7 +12,8 @@
 //   'secret'  — never leaves the server
 /** @satisfies {Record<string, any>} */
 const EUState = {
-    VERSION: 1,
+    // Canonical geography names/year are incompatible with pre-import saves.
+    VERSION: 2,
     MAX_SEATS: 6,
 
     /** field -> visibility class. The guard check reads exactly this table. */
@@ -35,9 +36,8 @@ const EUState = {
         // Counter behind hand instance ids; it is part of the replay, so it is
         // as secret as the decks (a hand id would otherwise leak the draw order).
         cardSeq: 'secret',
-        // V5: battles on the table (dice are rolled openly), their counter, and
-        // the map's Area adjacency. The corpus prints no adjacency table yet, so
-        // the scenario supplies it; the rules only read it.
+        // Battles, their counter and a room-local copy of the imported land graph.
+        // Scenario exclusions are applied by the rules, not by deleting map facts.
         battles: 'public',
         battleSeq: 'secret',
         adjacency: 'public',
@@ -68,7 +68,7 @@ const EUState = {
         // when the next Round opens.
         peace: 'public',
         // V23: the Religion tokens this table has laid on Areas (§15.3, §16.5).
-        // The printed faith stays in data/areas.json; this is the history on top.
+        // The printed faith stays in data/geography.json; this is the history on top.
         // It starts empty (a board with no tokens changed) — see `create`.
         areaFaiths: 'public',
         // V24: the Papal Curia — the Cardinal track, the Roma slot, the Papal
@@ -99,7 +99,7 @@ const EUState = {
 
     /**
      * A fresh lobby.
-     * @param {{seed?:number, maxSeats?:number, scenario?:string, twoPlayers?:boolean}} [opts]
+     * @param {{seed?:number, maxSeats?:number, scenario?:string, twoPlayers?:boolean, startYear?:number}} [opts]
      */
     create(opts = {}) {
         const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
@@ -109,6 +109,7 @@ const EUState = {
             && typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
             ? (EU_DATA.scenarios.scenarios || []).find(s => s.id === opts.scenario) : null;
         const seatsWanted = opts.maxSeats | 0 || (named && named.players) || 4;
+        const startYear = EUGeography.year(opts.startYear ?? (named && named.edition) ?? undefined);
         return {
             v: EUState.VERSION,
             seq: 0,
@@ -119,6 +120,7 @@ const EUState = {
             // (S1-01 …), whose Papal Curia is a fact of the page, not a shuffle.
             opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, seatsWanted)),
                 scenario: typeof opts.scenario === 'string' ? opts.scenario : '',
+                startYear,
                 // §20.2: the two-player game without bots is a named variant.
                 twoPlayers: !!opts.twoPlayers },
             realms: {},
@@ -140,8 +142,8 @@ const EUState = {
             // Open battles: `{ id, where, attacker, defender, open, round, dice }`.
             battles: [],
             battleSeq: 0,
-            // Area -> neighbouring Areas, from the scenario's map (`state.adjacency`).
-            adjacency: {},
+            // Both client and server start from the same approved land graph.
+            adjacency: EUGeography.adjacency(),
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
             wars: [],
             warSeq: 0,
@@ -277,6 +279,9 @@ const EUState = {
         const state = book.state;
         if (!state || typeof state !== 'object' || !Array.isArray(state.seats) || !state.turn) {
             return { ok: false, why: 'в сохранении нет стола: повреждён файл' };
+        }
+        if (state.v !== EUState.VERSION || !state.opts || !Object.hasOwn(EUGeography.book().years, state.opts.startYear)) {
+            return { ok: false, why: 'в сохранении устаревшая версия состояния или неизвестная сторона поля' };
         }
         const unknown = EUState.undeclared(state);
         if (unknown.length) {

@@ -236,7 +236,7 @@ test('NPR: причина вторжения называет ту ветку п
     assert.equal(/столичную/.test(one.why), isCapital, one.why);
 });
 
-test('NPR: печатную область делят две державы — по печатному налогу', () => {
+test('NPR: эвристика не дублирует провинции утверждённой области', () => {
     const P = page();
     const state = party(P);
     // "Aragon" is the printed Capital Area of both Aragon and Navarra. An Area is
@@ -246,10 +246,10 @@ test('NPR: печатную область делят две державы — 
     const aragon = P.Npr.provinces(state, 'aragon');
     const navarra = P.Npr.provinces(state, 'navarra');
     const inArea = list => list.filter(p => p.area === 'ARAGON');
-    assert.equal(inArea(aragon).length + inArea(navarra).length, 3, 'три провинции Арагона поделены');
+    assert.equal(inArea(aragon).length + inArea(navarra).length, 5, 'пять провинций Арагона поделены');
     assert.ok(inArea(navarra).length >= 1, 'у Наварры есть земля: налог 1 напечатан');
     assert.ok(inArea(aragon).length >= inArea(navarra).length, 'у Арагона больше: налог 9 против 1');
-    assert.equal(new Set([...inArea(aragon), ...inArea(navarra)].map(p => p.name)).size, 3,
+    assert.equal(new Set([...inArea(aragon), ...inArea(navarra)].map(p => p.name)).size, 5,
         'никто не считает чужую');
     // §13.2: a Vassal's Provinces count as its Overlord's for War and Peace, while
     // the map still prints them under the Vassal's own flag.
@@ -452,7 +452,7 @@ test('NPR: земля делится по печатным фактам, и пе
     const emptyArea = r => {
         const area = P.Npr.resolveArea(r.capitalArea);
         if (!area) return true;
-        const entry = P.env.get('EU_DATA').areas.areas.find(a => a.name === area);
+        const entry = P.env.get('EUGeography').snapshot().areas.find(a => a.name === area);
         if (!entry || !entry.provinces.length) return true;
         const taken = new Set(P.Npr.claimedProvinces());
         const capitals = new Set([...P.Npr.capitals().byRealm.values()].map(n => n.toLowerCase()));
@@ -549,9 +549,10 @@ test('NPR: земля на карте — и таун на карте настр
     // A Town on another Realm's card is still drawn from the map: Selanik stands
     // on the Ottoman card, and Byzantium (which prints the same Area) never takes it.
     const macedonia = [...P.Npr.areaHolders('MACEDONIA & THRACE')];
-    assert.equal(macedonia.length, 1, 'у области один держатель');
-    assert.equal(macedonia[0][0], 'Selanik');
-    assert.equal(macedonia[0][1], 'ottomans');
+    assert.deepEqual(macedonia.map(([name]) => name).sort(), ['Constantinople', 'Edirne', 'Selanik']);
+    assert.equal(new Map(macedonia).get('Selanik'), 'ottomans');
+    assert.equal(new Map(macedonia).get('Edirne'), 'ottomans');
+    assert.equal(new Map(macedonia).get('Constantinople'), 'byzantium');
 });
 
 test('NPR: карта настройки — это карта, а не строка карты', () => {
@@ -560,8 +561,9 @@ test('NPR: карта настройки — это карта, а не стро
     // printed CHOICE. Counting its four Towns as four Provinces read the whole
     // NETHERLANDS Area as already on the mat.
     const neth = P.Npr.realmById('netherlands');
-    const printed = (neth.setup.provinces || []).map(p => p.name).join(' ');
-    assert.match(printed, /or/i, 'карта Нидерландов печатает выбор');
+    assert.equal(neth.setup.provinces.length, 0, 'пока выбор не сделан — владений нет');
+    assert.equal(neth.setup.provinceOptions.length, 3, 'сохранены три альтернативные пары');
+    assert.equal(neth.setup.provinceOptions.every(pair => pair.length === 2), true);
     const holders = [...P.Npr.areaHolders('NETHERLANDS')];
     assert.ok(holders.length >= 1, 'у NETHERLANDS есть держатели');
     assert.equal(holders.every(([, who]) => who !== 'netherlands'), true,

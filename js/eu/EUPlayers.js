@@ -19,8 +19,11 @@ const EUPlayers = {
      * Turn one Realm record into a mat.
      * @param {any} realm a record of EU_DATA.realms.realms
      * @param {string} [religion] the state religion, when the scenario changes it
+     * @param {any} [stateOrYear] board side for geographic facts
      */
-    mat(realm, religion) {
+    mat(realm, religion, stateOrYear) {
+        const year = EUGeography.year(stateOrYear);
+        if (year !== EUGeography.book().defaultYear) throw new Error('Нет полного комплекта стартов ' + year);
         const s = realm.setup || {};
         const ruler = s.ruler || {};
         const mat0 = {
@@ -29,9 +32,9 @@ const EUPlayers = {
             religion: religion || realm.religion1444 || null,
             stability: this.START_STABILITY,
             ducats: this.START_DUCATS,
-            towns: this.towns(realm),
-            vassals: this.vassals(realm),
-            influence: (s.influence || []).map(i => ({ area: i.area.toLowerCase(), value: i.value })),
+            towns: this.towns(realm, stateOrYear),
+            vassals: this.vassals(realm, stateOrYear),
+            influence: (s.influence || []).map(i => ({ area: (EUGeography.areaName(i.area, stateOrYear) || i.area).toLowerCase(), value: i.value })),
             merchants: (s.merchants || []).slice(),
             units: this.units(realm),
             advisors: [],
@@ -95,14 +98,14 @@ const EUPlayers = {
         // (they live on this mat, and `start` mirrors them on the other mat when
         // that Realm sits at the table). A name no Realm carries is not guessed.
         const rel = this.relations(realm);
-        mat0.claims = rel.claims.slice();
+        mat0.claims = rel.claims.map(name => EUGeography.areaName(name, stateOrYear) || name);
         mat0.alliances = rel.alliances.map(n => this.realmIdOf(n)).filter(Boolean);
         mat0.marriages = rel.marriages.map(n => this.realmIdOf(n)).filter(Boolean);
         // The Holy Roman Emperor's Imperial Influence (rules §18.2): ordinary
         // Influence cubes in HRE Areas, printed on the setup card and counted as
         // Influence everywhere else.
         for (const i of s.imperialInfluence || []) {
-            mat0.influence.push({ area: i.area.toLowerCase(), value: i.value, imperial: true });
+            mat0.influence.push({ area: (EUGeography.areaName(i.area, stateOrYear) || i.area).toLowerCase(), value: i.value, imperial: true });
         }
         // The starting Armies stand in the Areas the setup card prints (§3).
         for (const unit of mat0.units) {
@@ -125,27 +128,18 @@ const EUPlayers = {
         return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
     },
 
-    /**
-     * Towns: anything printed "(L)" is large, the rest small; the Capital marker is
-     * the Province the boards print a cartouche on (EUNpr.capitalProvince). The
-     * Area of a Province is printed on the boards (data/areas.json), so a Town
-     * carries it: that is what a Siege (§9.8), the Capital Area of §10 and the
-     * connection of a Trade node (§12.2) all ask about.
-     */
-    towns(realm) {
+    /** Ownership comes from the setup card; size and Area from the approved board. */
+    towns(realm, stateOrYear) {
         const s = realm.setup || {};
-        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.province) || {};
         const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
-        const list = (s.provinces || []).map(p => ({
-            name: p.name,
-            area: book[p.name] || p.area || null,
-            size: p.large ? 'large' : 'small',
-            // No marker on the board is no Capital: a guess here named the wrong Town
-            // in half a dozen Peaces, so the printed marker decides alone.
-            capital: !!cap && String(cap).toLowerCase() === String(p.name).toLowerCase(),
-            unrest: false,
-        }));
-        return list;
+        return (s.provinces || []).concat(s.distantProvinces || []).map(p => {
+            const province = EUGeography.province(p.name, stateOrYear);
+            if (!province) throw new Error(realm.id + ': неизвестная стартовая провинция ' + p.name);
+            return {
+                name: province.name, area: province.area, size: province.size,
+                capital: !!cap && cap === province.name, unrest: false,
+            };
+        });
     },
 
     /**
@@ -196,8 +190,12 @@ const EUPlayers = {
     },
 
     /** Vassals as separate mats tokens. */
-    vassals(realm) {
-        return ((realm.setup || {}).vassals || []).map(v => ({ name: v.name }));
+    vassals(realm, stateOrYear) {
+        return ((realm.setup || {}).vassals || []).map(v => {
+            const p = EUGeography.province(v.name, stateOrYear);
+            if (!p) throw new Error(realm.id + ': неизвестная вассальная провинция ' + v.name);
+            return { name: p.name, area: p.area, size: p.size };
+        });
     },
 
     /**
@@ -217,7 +215,10 @@ const EUPlayers = {
                 const count = m[1] ? Number(m[1]) : 1;
                 const type = this.unitType(m[2]);
                 if (!type) continue;
-                out.push({ type, count, where, mercenary: false });
+                const location = EURulesData.ARMY.LAND.includes(type)
+                    ? EUGeography.areaName(where) : EUGeography.seaName(where);
+                if (!location) throw new Error(realm.id + ': неизвестное место войск ' + where);
+                out.push({ type, count, where: location, mercenary: false });
             }
         }
         return out;

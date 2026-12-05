@@ -8,6 +8,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { ROOT } from './browser-scripts.mjs';
+import { page as browserPage } from './eu-page.mjs';
 
 let child = null;
 let PORT = 0;
@@ -140,6 +141,11 @@ test('лобби: два места, занятая держава отклон�
     const first = await a.next('view');
     assert.equal(first.view.you.role, 'host');
     assert.ok(first.view.actions.includes('start'));
+    const browserState = browserPage().State.create();
+    assert.equal(first.view.opts.startYear, browserState.opts.startYear);
+    assert.equal(Object.keys(first.view.adjacency).length, 194);
+    assert.deepEqual(first.view.adjacency, JSON.parse(JSON.stringify(browserState.adjacency)),
+        'реальная серверная комната и браузер используют один импортированный граф');
 
     const b = client();
     await b.open();
