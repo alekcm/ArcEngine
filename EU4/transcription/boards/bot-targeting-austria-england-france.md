@@ -4,13 +4,15 @@
 
 **Чтение:** `START` — исходный бросок. Строка цели перечисляет исходящие стрелки и результаты, подписанные на них; стрелка без числа — единственная неподписанная стрелка. Совпадающие названия в одной схеме обозначают один узел; отсутствие строки означает отсутствие исходящих стрелок. Правила выбора целей и их замены — `rules/solo-bot-04-06-limitations-warfare-targeting.md`. Сохранены типы `>Realm`, `Realm in Area`, `Owner of Province`, условия и звёздочки.
 
+**Перепечатки в книге I:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf` — AustriaBot: PDF 10, печатная 18; EnglandBot: PDF 11, печатная 20; FranceBot: PDF 11, печатная 21.
+
 ## FranceBot
 
 **Setup Cards:** 004-1, 004-2.
 
 ### Military Targeting Chart
 
-- START: 1–2–3 → Realm in Aquitaine; 4–5 → Realm in Brittany & Normandy; 6 → Owner of Bourgogne. *(Поправка 2026-12-02, партия 9.151: в прежней записи ветвь 1 было записано как «1–3»; сверка с книжной страницей 21 (Scenarios I, физ. 11, рендер 300 DPI) подтвердила метку «1-2-3»; Curved-рёбра Aquitaine→Brittany & Normandy (4-5-6) и Brittany→Owner of Bourgogne (5-6) также видны на странице.)*
+- START: 1–2–3 → Realm in Aquitaine; 4–5 → Realm in Brittany & Normandy; 6 → Owner of Bourgogne.
 - Realm in Aquitaine: 1–2 → >England; 3 → Owner of Barcelona; 4–6 → Realm in Brittany & Normandy.
 - Realm in Brittany & Normandy: 1 → Owner of Canada; 2 → Realm in Languedoc; 3 → >Savoy; 4 → >Lorraine; 5–6 → Owner of Bourgogne.
 - Owner of Bourgogne: 1–2 → >Savoy; 3 → Realm in Lombardy; 4 → >Lorraine; 5–6 → Realm in Seine.

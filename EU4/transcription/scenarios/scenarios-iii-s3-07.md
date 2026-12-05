@@ -1,10 +1,8 @@
 # S3-07: Turmoil in Western Europe (6 players)
 
-**Партия 9.164 (шаг C6a), 2026-12-02.**
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 15–16 (печат. 14–15). Верх физ. 15: «Written by Aaron Isley» (в TXT отсутствует — сохранено). Панели «Optional Rule 14: Player Elimination Allowed» (физ. 15) и «Optional Rule 15: Shared Dynasties and Team Play» (физ. 16) находятся в `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, N = Trade Node, A = Alliance, M = Royal Marriage, G = Claim; «z» (текст. слой) = [Cube] (TXT: «place a Cube»). Числа страниц — как напечатано. Карты-изображения у сценария нет (встроенные изображения физ. 15–16 — только фоны страниц).
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 15–16 (печат. 14–15). Верх физ. 15: «Written by Aaron Isley» (в TXT отсутствует — сохранено). Панели «Optional Rule 14: Player Elimination Allowed» (физ. 15) и «Optional Rule 15: Shared Dynasties and Team Play» (физ. 16) уже перенесены в C2 (`scenarios-iii-optional-rules.md`) — здесь только перекрёстные ссылки (без дублирования). Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, N = Trade Node, A = Alliance, M = Royal Marriage, G = Claim; «z» (текст. слой) = [Cube] (TXT: «place a Cube»). Числа страниц — как напечатано. Карты-изображения у сценария нет (встроенные изображения физ. 15–16 — только фоны страниц).
-
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 667–735):** состав и формулировки совпадают; TXT раскрывает иконки словами, исправляет две печатные опечатки PDF («with with», «a DNPRs» — верифицированы кропами); TXT **потерял** две записи из таблицы сетов (Galicia у ›Castile, Shrewsbury у ›England — в PDF печатаются начисто, кропы верифицированы); TXT раскрывает «Gen:» как «Generic:»; TXT сам помечает, что зачёркнутые записи в таблице напечатаны зачёркнутыми (фактические зачёркивания зафиксированы ниже — в TXT значения при этом сохранены без пометки).
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 667–735. TXT раскрывает иконки словами, исправляет две печатные опечатки PDF («with with», «a DNPRs»); TXT **потерял** две записи из таблицы сетов (Galicia у ›Castile, Shrewsbury у ›England — в PDF присутствуют); TXT раскрывает «Gen:» как «Generic:»; TXT сам помечает, что зачёркнутые записи в таблице напечатаны зачёркнутыми (фактические зачёркивания зафиксированы ниже — в TXT значения при этом сохранены без пометки).
 
 ## Key Information
 
@@ -41,7 +39,7 @@ Use the 1444 setup side of the Western Europe and Distant Continents map boards.
 
 ### Trade deck
 
-Take out all cards that are marked with with [sic; дублирование «with» — верифицировано кропом 600 DPI; TXT-вариант: «with»] a † or * and set them aside. These are only added later (see main rules, page 35).
+Take out all cards that are marked with with [sic; дублирование «with»; TXT-вариант: «with»] a † or * and set them aside. These are only added later (see main rules, page 35).
 
 ### Missions
 
@@ -65,7 +63,7 @@ All players may pick two Missions from their green starting Missions. The rest o
 
 ### Dynamic NPRs
 
-›Austria (Blue) starts as a DNPRs [sic; согласование печатно — верифицировано кропом 600 DPI; TXT-вариант: «a DNPR»], with [DNPR tokens] on all of their Provinces.
+›Austria (Blue) starts as a DNPRs [sic; согласование печатно; TXT-вариант: «a DNPR»], with [DNPR tokens] on all of their Provinces.
 
 ## Scenario-Specific Rules
 
@@ -85,7 +83,7 @@ Unless playing with the Player Elimination Allowed rule below, a PR may only kee
 
 ### Optional Rule 14: Player Elimination Allowed
 
-Панель перенесена в C2: `scenarios-iii-optional-rules.md` (правило 14; физ. 15 этого же разворота). [Напоминание: в 9.157 установлено, что «ineligble» в этой панели — артефакт извлечения; печатно «ineligible».]
+Текст правила — `scenarios-iii-optional-rules.md`, правило 14; оригинал — физ. 15 этого же разворота.
 
 ## Iberian Wedding and Portuguese Crown Events
 
@@ -93,7 +91,7 @@ For Iberian Wedding (102-1) and The Portuguese Crown (202-2), option A, ›Arago
 
 ## Optional Rule 15: Shared Dynasties and Team Play
 
-Панель перенесена в C2: `scenarios-iii-optional-rules.md` (правило 15; физ. 16). [Напоминание: «ubreakable» верифицировано как печатная опечатка в 9.157.]
+Текст правила — `scenarios-iii-optional-rules.md`, правило 15; оригинал — физ. 16.
 
 ## Victory Conditions
 
@@ -112,9 +110,9 @@ The winner is the player with the most [Prestige] at the end of Age II. Normal e
 
 Apart from ›Burgundy and ›Aragon, Realm setups are also described on the Setup Cards, which should be handed to their respective players.
 
-Примечания к таблице (проверено рендером 200 DPI и кропами 600 DPI):
-- **Зачёркивания в издании (колонка Influence, верифицировано кропами 600 DPI — перечёркнуты целые записи):** ›Castile — «PORTUGAL (1)»; ›England — «SEINE (1)» и «PORTUGAL (2)». TXT сохраняет эти значения без пометки (его сноска лишь упоминает наличие зачёркиваний). Итоговые Influence без зачёркнутого: ›Castile — Aragon (2), Burgundy (1), Central Italy (1); ›England — Scotland (2), Flanders & Wallonia (1), Brittany & Normandy (1). **Зачёркнутые выдачи не применяются именно в S3-07.** Повторная сверка PDF, физ. 16, и обычных карточек 002-1/003-1 выполнена 2026-12-05; значения обычных карточек 1444 не меняются.
-- **Потери TXT:** «Galicia» (›Castile t) и «Shrewsbury» (›England t) в TXT отсутствуют, но в PDF печатаются начисто (кропы) — включены в транскрипцию по PDF.
+Примечания к таблице:
+- **Зачёркивания в издании (колонка Influence — перечёркнуты целые записи):** ›Castile — «PORTUGAL (1)»; ›England — «SEINE (1)» и «PORTUGAL (2)». TXT сохраняет эти значения без пометки (его сноска лишь упоминает наличие зачёркиваний). Итоговые Influence без зачёркнутого: ›Castile — Aragon (2), Burgundy (1), Central Italy (1); ›England — Scotland (2), Flanders & Wallonia (1), Brittany & Normandy (1). **Зачёркнутые выдачи не применяются именно в S3-07.** Источник зачёркиваний — PDF, физ. 16; значения обычных карточек 1444 (002-1/003-1) не меняются.
+- **Потери TXT:** «Galicia» (›Castile t) и «Shrewsbury» (›England t) в TXT отсутствуют, но присутствуют в PDF.
 - ›Burgundy и ›Aragon не имеют Setup Cards — сетапы только в таблице (Ruler IDs: ADM-01-1, MIL-06-1).
 - Заголовок 4-й колонки — иконки (крест/скрещённые мечи/корона/щит), как в S3-03/S3-04/S3-05.
 

@@ -1,10 +1,8 @@
 # S3-03: Same Sejm, But Different (3 players + 1 Bot)
 
-**Партия 9.160 (шаг C4a), 2026-12-02.**
-
 **Источник:** `EU4/Scenarios book 3.pdf`, физ. 7–8 (печат. 6–7). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, § = Battleground Area, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, D = Ducats, m = Manpower, b = Diplomatic Power, B = Bot Power, G = Claim; щит с короной (без отдельного имени в легенде Player Aid) = [Monarch Power] — так TXT раскрывает этот глиф в аналогичных фразах. Названия Areas в таблице сетов напечатаны капиллями (small-caps) — приведены строчными, как в TXT. Числа страниц — как напечатано.
 
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 246–333):** состав и формулировки совпадают; TXT раскрывает иконки словами и исправляет одну печатную опечатку PDF («C.wealth» → «Commonwealth», проверено кропом) — зафиксирована как «TXT-вариант».
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 246–333. TXT раскрывает иконки словами и исправляет одну печатную опечатку PDF («C.wealth» → «Commonwealth») — зафиксирована как «TXT-вариант».
 
 ## Key Information
 
@@ -37,13 +35,13 @@ Set up the game as described on page 6 of the main rules, with the following add
 
 Use the 1618 side of the Western and the Eastern Europe boards. Some Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Схема сверена по оригиналу 2026-12-05 (PDF, физ. 7):** стороны Western Europe и Eastern Europe 1618; вставка справа вверху — **Northern & Central Asia**, не Nubia.
+**Схема (PDF, физ. 7):** стороны Western Europe и Eastern Europe 1618; вставка справа вверху — **Northern & Central Asia**, не Nubia.
 
 - **JUTLAND, SJÆLLAND & FYN, MOSCOW & RYAZAN и CENTRAL RUSSIA — в игре**. Светлую раскраску России нельзя считать затенением.
-- Британские острова, Франция, Иберия и вставка Northern & Central Asia затенены. Прежнее утверждение, что вся Western Europe открыта, неверно.
+- Британские острова, Франция, Иберия и вставка Northern & Central Asia затенены.
 - Жёлтые круги — девять сценарных Battleground Areas, перечисленных ниже в разделе Power Struggles (PDF, физ. 8). Сами карты Power Struggle не используются; это не обозначения Thirty Years' War.
 
-Подробности — `boards/e6g-scenario-s3-03-s3-06-s3-08.md`.
+Отдельная схема — `EU4/Карты/S3-03.PNG` (987 × 620). Состав Battleground Areas, подсчёт в раундах 4 и 8 и добавление POMERANIA с вариантом Sweden сохранены ниже в правилах сценария.
 
 ### Trade deck
 
@@ -95,10 +93,10 @@ Realm setups are also described on the 1618 Setup Cards, which should be handed 
 | ›Russia (Setup Card 005-2) | t: All Provinces in moscow & ryazan, c. russia, novgorod, pomorye, vologda, perm, kazan, and saratov, plus: Sarai, Astrakhan, Ladoga, Olonets; v: Majar | Crimea (1), Circassia (1) | State Religion: Orthodox; Truce: Sweden; G: White Ruthenia, Eastern Ukraine | Kazan [Trade Node], Novgorod [Trade Node] | moscov & ryazan (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery) |
 | PolandBot (Setup Card 007-2) | t: All Provinces in Mazovia & Malopolska, Red Ruthenia, Lithuania, White Ruthenia, W. Ukraine, E. Ukraine, kazan, plus: Danzig, Kulm, Poznan, Kalisz, Sieradz, Livland, Riga, Goldingen, Edisanas, Zaporoze | Estonia & Livonia (1), Moldavia (1), Crimea (1) | State Religion: Counter-Reformed | Kiev [Trade Node] | (Army 1: 4 Units), Baltic Sea (Ship) |
 
-Примечания к таблице (проверено кропами):
+Примечания к таблице:
 - Заголовок 4-й колонки напечатан иконками «Z/A/M/G» (кандидат: крест = [Cardinal]-слот/State Religion, перо = [Claim]?, …, щит = [Trade Node]?) — в S3-01/S3-02 та же колонка озаглавлена текстом «Z/A/M/G»; TXT раскрывает ячейки как State Religion / Truce / Claims.
-- ‹Russia, Military: печатно «Moscov & Ryazan» [sic — TXT и плашка Provinces дают «Moscow & Ryazan»; верифицировано кропом 900 DPI].
-- ‹Russia, Provinces: перед «v: Majar» стоит «;» (кроп 900 DPI: «Astrakhan, Ladoga, Olonets;» затем строка с щит-корона-иконкой [Vassal] «: Majar»).
+- ‹Russia, Military: печатно «Moscov & Ryazan» [sic — TXT и плашка Provinces дают «Moscow & Ryazan»].
+- ‹Russia, Provinces: перед «v: Majar» стоит «;» («Astrakhan, Ladoga, Olonets;» затем строка с щит-корона-иконкой [Vassal] «: Majar»).
 - ‹Austria/›Prussia: «austria»/«tirol»/«bohemia»/«royal hungary»/«moscow & ryazan»/«c. russia»/«novgorod»/«pomorye»/«vologda»/«perm»/«kazan»/«saratov» — small-caps в издании, приведены строчными (как TXT).
 - ‹Prussia Military: «Brandenburg» (Area) — в издании капиллями; ‹Russia Military: «Moscov & Ryazan» — капиллями.
 - ‹Prussia Influence: «Saxony (1)» — строчными с заглавной (в издании не small-caps); остальные Influence-ячейки — капиллями.

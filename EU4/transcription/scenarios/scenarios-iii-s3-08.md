@@ -1,10 +1,8 @@
 # S3-08: The 30 Years' War (6 players)
 
-**Партия 9.165 (шаг C6b), 2026-12-02.**
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 17–18 (печат. 16–17). Верх физ. 17: «With contributions by Aaron Isley» (в TXT отсутствует — сохранено). Optional Rule 13 «Join us or die» (p. 12) — `scenarios-iii-optional-rules.md`. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, m = Manpower, N = Trade Node, F = Core, G = Claim, A = Alliance, M = Royal Marriage, § = Battleground Area; «d» (текст. слой) = Monarch Power (щит-корона); [Interest token] = стопка монет со стрелкой вниз (TXT: «Interest token (a coin-stack token)»); «(u)» = [Religion token] (раскрытие TXT); «Imperial [Influence]» = Influence-глиф (куб со стрелками). Числа страниц — как напечатано.
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 17–18 (печат. 16–17). Верх физ. 17: «With contributions by Aaron Isley» (в TXT отсутствует — сохранено). Ссылка на Optional Rule 13 «Join us or die» (p. 12) — правило перенесено в C2 (`scenarios-iii-optional-rules.md`), здесь только отсылка издания. Иконки: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, E = Imperial Authority, D = Ducats, m = Manpower, N = Trade Node, F = Core, G = Claim, A = Alliance, M = Royal Marriage, § = Battleground Area; «d» (текст. слой) = Monarch Power (щит-корона); [Interest token] = стопка монет со стрелкой вниз (верифицировано кропом; TXT: «Interest token (a coin-stack token)»); «(u)» = [Religion token] (раскрытие TXT); «Imperial [Influence]» = Influence-глиф (куб со стрелками, верифицировано кропом). Числа страниц — как напечатано.
-
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 736–815):** состав и формулировки совпадают; TXT раскрывает все иконки словами и **опускает** предложение «No Final Scoring will be take place in this scenario.» (в PDF печатно, с опечаткой «take» — верифицировано кропом); TXT меняет порядок строк Extra Tax Income (Sweden/Spain II) и добавляет «and» перед T26-2 в Trade deck; «›Spain II» в Note TXT добавляет ›.
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 736–815. TXT раскрывает все иконки словами и **опускает** предложение «No Final Scoring will be take place in this scenario.» (в PDF печатно, с опечаткой «take»); TXT меняет порядок строк Extra Tax Income (Sweden/Spain II) и добавляет «and» перед T26-2 в Trade deck; «›Spain II» в Note TXT добавляет ›.
 
 ## Key Information
 
@@ -31,14 +29,14 @@ Set up the game as described on page 6 of the main rules, with the following add
 
 Use the 1618 setup side of the Western Europe map board. Some Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Схема и цветные круги сверены по полной странице PDF 2026-12-05 (физ. 17).** Используется Western Europe 1618; наличие на иллюстрации миниатюр других полей не включает их в игру.
+**Схема и цветные круги (PDF, физ. 17).** Используется Western Europe 1618; наличие на иллюстрации миниатюр других полей не включает их в игру.
 
-- **LOMBARDY — в игре; VENETIA, CENTRAL ITALY, NAPLES и SICILY — вне игры.**
-- Британские острова, запад Франции, PORTUGAL, CASTILE и юг Италии затенены. Обычная раскраска держав видна под тенью; прежняя запись о доступности всей Британии, Франции, Иберии и Италии ошибочна.
+- **LOMBARDY и ARAGON — в игре; VENETIA, CENTRAL ITALY, NAPLES и SICILY — вне игры.**
+- Британские острова, запад Франции, PORTUGAL, CASTILE и юг Италии затенены. Обычная раскраска держав видна под тенью.
 - **8 жёлтых кругов, Thirty Years' War:** FLANDERS & WALLONIA, WESTPHALIA, RHINELAND, SAXONY, BRANDENBURG, BOHEMIA, BAVARIA & SWABIA, POMERANIA.
 - **8 оранжевых кругов, Great Northern War и Italian Wars:** JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY.
 
-Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Подробности — `boards/e6g-scenario-s3-03-s3-06-s3-08.md`.
+Круги наложены поверх растровой карты в PDF; на отдельно извлечённой подложке их нет. Сроки активации и подсчёта сохранены в разделе Power Struggles ниже. Отдельная схема — `EU4/Карты/S3-08.PNG` (880 × 815).
 
 ### Trade deck
 
@@ -94,7 +92,7 @@ The Events, 353B, 301-1, and 309-1, start face-up in the Event display. The rest
 
 ## Scenario Specific Rules
 
-Optional Rule 13, 'Join us or die' (p. 12) suits this scenario well. Also, see 'Power Struggles' above, and the following rules below. (Правило 13 — в `scenarios-iii-optional-rules.md`, C2.)
+Optional Rule 13, 'Join us or die' (p. 12) suits this scenario well. Also, see 'Power Struggles' above, and the following rules below. (Правило 13 — в `scenarios-iii-optional-rules.md`.)
 
 ### Extra Tax Income
 
@@ -105,7 +103,7 @@ To represent income from areas that are off-limits in this scenario, during Phas
 - ›Sweden: +7 [Ducats]
 - ›France: +10 [Ducats]
 
-\* Spain II gains 1 [Interest token] if this exceeds their income from their [Town]/[Vassal]. (Глиф Interest token верифицирован кропом 600 DPI — стопка монет со стрелкой вниз; порядок строк в PDF: Netherlands, Spain II, Sweden, France; в TXT — Netherlands, Sweden, Spain II, France.)
+\* Spain II gains 1 [Interest token] if this exceeds their income from their [Town]/[Vassal]. (Глиф Interest token — стопка монет со стрелкой вниз; порядок строк в PDF: Netherlands, Spain II, Sweden, France; в TXT — Netherlands, Sweden, Spain II, France.)
 
 ### Military Access and Neutral Areas in the HRE
 
@@ -121,7 +119,7 @@ All Truces are removed at the start of Round 4.
 
 The winner is the player with the most [Prestige] at the end of Age III. At the end of Round 2 and Round 4, PRs score [Prestige] according to the active Power Struggle terms.
 
-No Final Scoring will be take [sic; печатно «take» вместо «taken» — верифицировано кропом 600 DPI; в TXT предложение опущено] place in this scenario.
+No Final Scoring will be take [sic; печатно «take» вместо «taken»; в TXT предложение опущено] place in this scenario.
 
 ## Player Realm Setups
 
@@ -138,7 +136,7 @@ Realm setups differ significantly from the Setup Cards, so these cards should me
 
 Примечания к таблице:
 - «(u)» у Brugge/Gent/Antwerpen = [Religion token] (раскрытие TXT; в издании — пиктограммы religion).
-- «Imperial [Influence]:» — Influence-глиф (куб со стрелками) после слова «Imperial» (кроп 600 DPI); TXT: «Imperial Influence:».
+- «Imperial [Influence]:» — Influence-глиф (куб со стрелками) после слова «Imperial»; TXT: «Imperial Influence:».
 - ›Netherlands Influence: «Westphalia(1)» — без пробела печатно (TXT: «Westphalia (1)»).
 - Заголовок 4-й колонки — иконки (крест/мечи/корона/щит-клетка), как в S3-03…S3-07; TXT раскрывает: State Religion / Alliance (A) / Royal Marriage (M) / Core (F) / Claims (G).
 
@@ -151,7 +149,3 @@ Realm setups differ significantly from the Setup Cards, so these cards should me
 \* These Events are placed face-up in the Event display upon setup, while the rest are shuffled as normal, and face-down cards are drawn at random.
 
 Note: Event 302-2 counts as Realm-specific Event for Spain II. (TXT: «for ›Spain II».)
-
----
-
-**Повторная сверка 2026-12-05:** исправлены описания границ S3-02, S3-03, S3-06 и S3-08 и назначение их кругов; положение всех 16 кругов S3-08 записано выше. В S3-04 «fully white» относится к белому значку вторичного эффекта события; зачёркнутое влияние S3-07 не выдаётся на старте этого сценария. Результаты и оригиналы — `EU4/review/scenarios.md`. Книга IV и её варианты не входят в эту сверку.

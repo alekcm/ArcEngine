@@ -4,6 +4,8 @@
 
 **Чтение:** `START` — исходный бросок. Далее каждая строка показывает исходящие из цели стрелки: числа — подписанные на стрелках результаты кубика, `→` без числа — единственная неподписанная стрелка. Названия одного узла в пределах схемы совпадают при нескольких входящих стрелках; отсутствие строки означает отсутствие исходящих стрелок. Правила допустимости целей, замены и переходов — `rules/solo-bot-04-06-limitations-warfare-targeting.md`, Targeting Charts. Префикс `>` перед Realm, типы `Realm in`, `Owner of` и звёздочки сохранены из источника.
 
+**Перепечатки:** книга I, `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf` — Brandenburg/PrussiaBot: PDF 12, печатная 23. Книга II, `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf` — HungaryBot: PDF 12, печатная 22; BurgundyBot: PDF 11, печатная 20.
+
 ## HungaryBot
 
 ### Military Targeting Chart
@@ -121,7 +123,7 @@ Place a Merchant in Champagne [Trade Node], 2 Units in the Army, and a Ship in t
 
 **Setup Cards:** 013-1, 013-2.
 
-**Setup note (добавлено 2026-12-02, партия 9.151 по странице 23 книги Scenarios I):** We recommend giving Brandenburg/PrussiaBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
+**Setup note (Scenarios I, печатная страница 23):** We recommend giving Brandenburg/PrussiaBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
 
 ### Military Targeting Chart
 

@@ -46,6 +46,14 @@ Starting Rulers are taken from the Age IV Events listed beneath the Realm names 
 
 Use the 1618 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. North Asia and Anatolia are off-limits, as shown in the image below.
 
+**Граница на схеме 1618:** `EU4/Карты/S2-04.PNG` (1601 × 967); PDF, физическая страница 5, печатные 8–9.
+
+- **Вне игры:** AYDIN, NORTHERN ANATOLIA, KARAMAN, RUM, **TRANSCAUCASIA, KURDISTAN, IRAQ** и вставка Northern & Central Asia.
+- **В игре:** CIRCASSIA и CAUCASUS севернее этой границы; SYRIA и PALESTINE южнее. CYPRUS не закрыт вместе с материком.
+- Россия остаётся в игре: затенение вставки North Asia не распространяется на российскую часть основного поля.
+
+Название «Anatolia» в кратком правиле не ограничивает тень четырьмя анатолийскими областями. Названия у восточной границы сопоставлены с `EU4/Карты/Делюкс 1618.jpg`.
+
 ### Monarch Power
 
 All PRs start with 4 extra [Monarch Power] of their choice (max. 5 of any single type).

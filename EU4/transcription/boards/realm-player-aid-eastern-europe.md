@@ -126,3 +126,5 @@
 | HRE | Holy Roman Empire |
 
 Paradox Interactive, Europa Universalis: The Price of Power™ Copyright © 2022 Paradox Interactive AB (publ). All rights reserved. Second Printing: 2023.
+
+**Перепечатка:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, PDF 13, печатная 24: те же 54 записи (38 Eastern Europe и 16 Middle East), без легенды обозначений. Отдельные Suggested Mission Decks этой страницы находятся в `../scenarios/scenarios-ii-mission-decks.md`.

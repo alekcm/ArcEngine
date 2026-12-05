@@ -42,6 +42,14 @@ Set the game up as described on page 6 of the Main Rules, with the following add
 
 Use the 1444 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. Some Areas are off-limits, as shown by the shaded parts of the map image below.
 
+**Базовая схема 1444 на четырёх игроков:** `EU4/Карты/S2-02 4P.PNG` (1577 × 947); PDF, физическая страница 3, печатные 4–5.
+
+- **Вне игры:** NORTHERN MOROCCO, SOUTHERN MOROCCO, ALGIERS, NORTH SAHARA; Британия, Франция и Иберия.
+- **В игре:** TUNISIA и TRIPOLITANIA. Тень не закрывает всё североафриканское побережье.
+- **Western Mediterranean не открыт в базовых 4P.** Красная область на схеме PDF относится к расширению с Mamluks, синяя — к варианту Denmark/Sweden.
+
+Изменения с Denmark/Sweden, Mamluks и шестью игроками, включая моря, торговые узлы и карты, сохранены в разделах вариантов ниже. Отдельные схемы: `EU4/Карты/S2-02 6P.PNG`, `EU4/Карты/S2-02 DK SE.PNG`, `EU4/Карты/S2-02 mamluk.PNG`. Дополнительный NPR Manpower и Base Tax из раздела Extra NPR Manpower не открывают ALGIERS или NORTH SAHARA в базовом старте.
+
 ### Trade Deck
 
 Take out all cards that are marked with a †, as well as T22-1, and set them aside. These may be added later (see main rules, p. 35).

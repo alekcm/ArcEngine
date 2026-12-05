@@ -1,10 +1,8 @@
 # S3-02: The Italian Job (2 players + 2 Bots)
 
-**Партия 9.159 (шаг C3b), 2026-12-02.**
-
 **Источник:** `EU4/Scenarios book 3.pdf`, физ. 5–6 (печат. 4–5). Над баннером сценария: «Original concept by Jeff Spear». Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, A = Alliance, M = Royal Marriage, G = Claim, F = Core, æ = DNPR token, C = Cardinal, E = Imperial Authority, B = Bot Power, m = Manpower, N = Trade Node, / = Not HRE. Числа страниц — как напечатано (в тёмных квадратах).
 
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 156–245):** состав и формулировки совпадают; TXT раскрывает иконки словами и исправляет две печатные опечатки PDF («a least» → «at least»; «the the Bots» → «the Bots» — обе проверены растровым кропом, см. ниже) — зафиксированы как «TXT-вариант». Одно содержательное расхождение: Bot Allies в PDF стоит «3/6/2 [Diplomatic Power]» (иконка b, подтверждено кропом и TXT-заголовком колонки Influence), в TXT — «Monarch Power»; принята иконка PDF.
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 156–245. TXT раскрывает иконки словами и исправляет две печатные опечатки PDF («a least» → «at least»; «the the Bots» → «the Bots») — зафиксированы как «TXT-вариант». Одно содержательное расхождение: Bot Allies в PDF стоит «3/6/2 [Diplomatic Power]» (иконка b), в TXT — «Monarch Power»; принята иконка PDF.
 
 ## Key Information
 
@@ -31,13 +29,13 @@ Set up the game as described on page [6] of the main rules, with the following a
 
 Use the 1444 side of the Western board. Many Areas are off limits, as shown by the shaded parts of the map image below.
 
-**Схема сверена по оригиналу 2026-12-05 (PDF, физ. 5):** сторона Western Europe 1444 с затенением закрытых областей.
+**Схема (PDF, физ. 5):** сторона Western Europe 1444 с затенением закрытых областей.
 
 - В игре: **LOMBARDY, DALMATIA, CROATIA & BOSNIA**; также **AUSTRIA, TIROL и SWITZERLAND**.
 - Вне игры: **JUTLAND, SJÆLLAND & FYN, BALEARES**. Британские острова, Иберия и североафриканское побережье затенены; из французской части открыты BURGUNDY и LANGUEDOC, но не AQUITAINE или север Франции.
-- Влияние Venice в DALMATIA не противоречит схеме: DALMATIA открыта. Прежняя классификация её и CROATIA & BOSNIA как закрытых была ошибочной.
+- Влияние Venice в DALMATIA не противоречит схеме: DALMATIA открыта.
 
-Подробности границы — `boards/e6f-scenario-s3-02-italian-job.md`. Это ограничения сценария, не изменение общей географии.
+Отдельная схема — `EU4/Карты/S3-02.PNG` (787 × 775); карта в PDF — 1076 × 1057. Это ограничения сценария, не изменение общей географии.
 
 ### Trade Deck
 

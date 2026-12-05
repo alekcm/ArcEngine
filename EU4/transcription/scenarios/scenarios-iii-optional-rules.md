@@ -1,12 +1,12 @@
 # Scenarios III — Introduction, Contributors и Optional Rules 8–15
 
-**Партия 9.156 (шаг C2), 2026-12-02.**
+**Обложка:** физическая страница 1 — «SCENARIOS III — 8 SCENARIOS FOR EUROPA UNIVERSALIS: THE PRICE OF POWER», иллюстрация и логотипы Paradox Interactive и Aegir Games. PDF содержит 18 одиночных страниц A4; физическим 2–18 соответствуют печатные 1–17. Заголовки и диапазоны источников каждого сценария находятся в его собственном файле.
 
 **Источники:** `EU4/Scenarios book 3.pdf` — физ. 2 (печат. 1): заголовок «Scenarios III», Introduction, Contributors, New Optional Rules 8–12; правило 13 — физ. 13 (печат. 12, панель в S3-06); правило 14 — физ. 15 (печат. 14, панель в S3-07); правило 15 — физ. 16 (печат. 15, панель перед S3-08). Иконки переданы `[названиями]` по конвенции записей правил; глифы текстового слоя книги совпадают с легендой Player Aid (0 = Prestige, t = Town, A = Alliance, æ = DNPR, B = Bot Power, m = Manpower, F = Core, C = Cardinal, M = Royal Marriage, L = Disputed Succession, b = Diplomatic Power, D = Ducats, § = Battleground Area, v = Vassal).
 
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 1–58):** текст совпадает; TXT раскрывает иконки словами и исправляет три опечатки набора PDF (зафиксированы ниже как «TXT-вариант»); Introduction и Contributors в TXT отсутствуют.
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 1–58; правила 8–12 — 1–39. TXT раскрывает иконки словами и исправляет три опечатки набора PDF (зафиксированы ниже как «TXT-вариант»); Introduction и Contributors в TXT отсутствуют.
 
-**Методическая пометка (добавлено 2026-12-02, партия 9.157):** текстовый слой книги иногда ТЕРЯЕТ символы при извлечении (артефакты кодировки кастомного шрифта: «THis» вместо печатного «This», «ineligble» вместо печатного «ineligible»). Все кандидаты в опечатки проверены по рендеру: «cicumstances», «diplay», «ubreakable» — печатные опечатки ([sic] выше верны); «ineligble» — артефакт извлечения, в партии 9.157 исправлен на печатное «ineligible» (TXT здесь совпадал с печатным текстом).
+**Различия текста:** в PDF напечатано «This» и «ineligible», в его текстовом слое — «THis» и «ineligble». TXT содержит печатные варианты; опечатки «cicumstances», «diplay» и «ubreakable» сохранены и отмечены непосредственно в правилах ниже.
 
 Титул страницы: «Scenarios III». Под титулом: «All scenarios by Aegir Games, unless stated otherwise.» Сноска после правила 12: «Optional Rules 13–15: see pp. 12, 14, and 15.»
 
@@ -56,6 +56,8 @@ Then, provided that there are no DoW Restrictions preventing it (see main rules,
 
 Treat this Invasion using the NPR Invasion rules (see main rules p. 36), immediately performing Invasion Steps 2–5. The War will subsequently proceed as normal for any War versus an NPR.
 
+**Неуточнённое обозначение:** какие именно события базовой игры используют два щита DNPR Expansion, показанных в правиле 9 (синий с лилией и розовый с вертикальными полосами), здесь не определено. В записях `../cards/dd-events-*` символы описаны по цветам.
+
 ## Optional Rule 10: Tenacious DNPRs
 
 DNPRs will under no cicumstances [sic; TXT-вариант: «circumstances»] accept Alliances with PRs that have [Town]/[Vassal] on any of their Core Provinces.
@@ -77,13 +79,13 @@ During setup, swap Event 354B, *The Scientific Rev.*, if included, with another 
 
 ## Optional Rule 13: Join us or die
 
-*(Физ. 13 / печ. 12, панель в разделе S3-06.)*
+*(Физ. 13 / печ. 12, панель в разделе S3-06; TXT, строки 41–43.)*
 
 Once per Turn, the Active Player may take a *Forge Alliance Action* as a Minor Action, at no [Diplomatic Power] cost, to Ally with any NPR that Owns Provinces in an Area where the PR has more Units than the Base Tax Income of the target NPR. You may ignore all other requirements for this Forge Alliance Action, but the NPR may not be an Active Ally.
 
 ## Optional Rule 14: Player Elimination Allowed
 
-*(Физ. 15 / печ. 14, панель в разделе S3-07.)*
+*(Физ. 15 / печ. 14, панель в разделе S3-07; TXT, строки 44–50.)*
 
 The Full Annexation Peace Term is allowed against human players. If this Peace Term is enforced (this still requires a Total Victory!), the Loser is permanently eliminated from the game and all of their tokens are removed from the board.
 
@@ -93,7 +95,7 @@ For every revealed Realm-specific Event associated with an eliminated Realm, tur
 
 ## Optional Rule 15: Shared Dynasties and Team Play
 
-*(Физ. 16 / печ. 15, панель перед разделом S3-08.)*
+*(Физ. 16 / печ. 15, панель перед разделом S3-08; TXT, строки 51–58.)*
 
 PRs that share both a Royal Marriage and an Alliance (notably ›Portugal and ›England upon setup) are considered to have a permanent, ubreakable [sic; TXT-вариант: «unbreakable»] Alliance for as long as the [Royal Marriage token] is on the board. They will play as a Team according to the Team Play Rules on page 1 of the Scenarios II booklet.
 
@@ -102,7 +104,3 @@ A PR may only have one other PR with whom they have both a Royal Marriage and an
 A Royal Marriage between two Allied PRs can be broken as the result of removing the [Royal Marriage token] at the end of Age I, during the End of Age Routine (but not during the End of Age Routine following Age II). If this happens, the Alliance is no longer considered permanent, and they no longer play as a Team.
 
 Whenever a [Royal Marriage token] on a PR's Capital is flipped to its [Disputed Succession] side, the PR who Owns that Capital may immediately choose to enter into an Alliance with the PR whose [Royal Marriage token] got flipped (provided that none of them are already Allied to another PR). The PR whose [Royal Marriage token] got flipped cannot refuse this Alliance.
-
----
-
-**Открытый вопрос (для этапа переноса карт, шаг F):** точная идентификация двух гербовых щитов-символов DNPR Expansion из правила 9 (синий с лилией; розовый с вертикальными полосами) — какие именно событийные карты базовой игры несут эти цвета; в записях `cards/dd-events-*` символы описаны только цветом. В переносе правила 9 текст полный; идентификация не влияет на gameplay-текст правила.

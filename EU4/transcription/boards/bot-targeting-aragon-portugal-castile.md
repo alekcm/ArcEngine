@@ -4,6 +4,8 @@
 
 **Чтение:** `START` — исходный бросок. Строка с названием цели перечисляет исходящие из неё стрелки; число — результат, подписанный на стрелке, стрелка без числа — единственная неподписанная стрелка. Одинаковые названия в пределах схемы относятся к одному узлу. У целей без исходящих стрелок отдельной строки нет. Правила допустимости целей, замены и выбора потомков — `rules/solo-bot-04-06-limitations-warfare-targeting.md`, Targeting Charts. Обозначения `>Realm`, `Realm in Area`, `Owner of Province` и звёздочки сохранены.
 
+**Перепечатки в книге I:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf` — CastileBot/SpainBot: PDF 10, печатная 19; PortugalBot и AragonBot: PDF 12, печатная 22.
+
 ## AragonBot
 
 ### Military Targeting Chart

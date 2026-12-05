@@ -1,10 +1,8 @@
 # S3-05: The Sun God Awakens (4 players / Solo)
 
-**Партия 9.162 (шаг C5a), 2026-12-02.**
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 11–12 (печат. 10–11). Нижняя колонка физ. 11: «Written by Antoine Bursaux» (в TXT отсутствует — сохранено). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, G = Claim, A = Alliance, M = Royal Marriage, H = Ill Health, m = Manpower, D = Ducats; в текстовом слое этого буклета глиф Monarch Power отображается как «d» (щит с короной), «a/b/c» = Administrative/Diplomatic/Military Power, «s» = Stability, «<» = Colonist (куб + две фигуры), «=» = Trade Power, «u» = религиозный токен (безымянный пиктограммный глиф), [Not HRE] = орёл с косой чертой. MC = Military Capacity (глоссарий главных правил). Числа страниц — как напечатано.
 
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 11–12 (печат. 10–11). Нижняя колонка физ. 11: «Written by Antoine Bursaux» (в TXT отсутствует — сохранено). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, G = Claim, A = Alliance, M = Royal Marriage, H = Ill Health, m = Manpower, D = Ducats; в текстовом слое этого буклета глиф Monarch Power отображается как «d» (щит с короной — верифицировано кропом в S3-03), «a/b/c» = Administrative/Diplomatic/Military Power, «s» = Stability, «<» = Colonist (куб + две фигуры — верифицировано кропом), «=» = Trade Power, «u» = религиозный токен (безымянный пиктограммный глиф), [Not HRE] = орёл с косой чертой. MC = Military Capacity (глоссарий главных правил). Числа страниц — как напечатано.
-
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 418–557):** состав и формулировки совпадают; TXT раскрывает все иконки миссий словами и исправляет две печатные опечатки PDF («with with», пропущенное «at» в Victory — верифицированы кропами). Одно расхождение описания: TXT называет глиф Native Uprising «flame icon», тогда как кроп показывает круглую пиктограмму воина с посохом на чёрно-оранжевом поле — принято по рендеру.
+**TXT:** `EU4/Книга сценариев 3.txt`, строки 418–557. TXT раскрывает все иконки миссий словами и исправляет две печатные опечатки PDF («with with», пропущенное «at» в Victory). Одно расхождение описания: TXT называет глиф Native Uprising «flame icon», тогда как PDF содержит круглую пиктограмму воина с посохом на чёрно-оранжевом поле.
 
 ## Key Information
 
@@ -59,14 +57,14 @@ Remove the following cards from the game: T12-2, T18-1, T26-2.
 
 ### American natives
 
-- **Native Uprising:** ›Cusco/Inca may fully ignore the [Native Uprising] effect. (Глиф верифицирован кропом: круглая пиктограмма воина с посохом на чёрно-оранжевом поле — символ Native Uprising из §16.5; TXT описывает его как «the flame icon» — расхождение зафиксировано.)
+- **Native Uprising:** ›Cusco/Inca may fully ignore the [Native Uprising] effect. (Глиф: круглая пиктограмма воина с посохом на чёрно-оранжевом поле — символ Native Uprising из §16.5; TXT описывает его как «the flame icon» — расхождение зафиксировано.)
 - **Reminder:** The Development card can be used in Distant Areas.
 - **Distant Realm:** ›Cusco/Inca is a PR, but also a Distant Realm. This can come into play when resolving some Events or Bot decisions. Additionally, this means that ›Cusco/Inca has double MC (but not Tax Income nor [Manpower]) in its provinces in America. (MC = Military Capacity; ср. главные правила: «Distant Realms have double MC for defense».)
 - **Smallpox:** When resolving the Event Smallpox Epidemic (252B), the initial [Ill Health] must be placed in an Area adjacent to a [Claim] or [Town] that does not belong to ›Cusco/Inca, or adjacent to a [DNPR token] belonging to ›Portugal. In affected Areas, ›Cusco/Inca loses ½ of its Units as Casualties, and ½ of its Tax Income during Phase 4.
 - **Weak Neighbors:** The starting Native American DNPRs, ›Quillacos, ›Charcas and ›Mapuche do not benefit from double MC when defending a Distant Province against ›Cusco/Inca.
 - **Inti Religion:** Use Diverse Faiths tokens to represent Inti Religion. Inti allows Royal Marriages with NPRs in America.
 
-  Inti Realms gain 1 additional [Colonist] during Phase 4, and can use [Colonists] as [Influence] when playing Royal Marriage and Subjugate cards. (Глиф «<» верифицирован кропом: куб + две фигуры = Colonist; раскрытие по TXT.)
+  Inti Realms gain 1 additional [Colonist] during Phase 4, and can use [Colonists] as [Influence] when playing Royal Marriage and Subjugate cards. (Глиф «<»: куб + две фигуры = Colonist; раскрытие по TXT.)
 
 ### European colonizers
 
@@ -144,7 +142,7 @@ At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy.
 
 ## Victory Conditions
 
-The winner is the player with the most [Prestige] the end [sic; пропущено «at» — верифицировано кропом 600 DPI; TXT-вариант: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).
+The winner is the player with the most [Prestige] the end [sic; пропущено «at»; TXT-вариант: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).
 
 ## Player Realm Setups
 
@@ -158,7 +156,7 @@ The winner is the player with the most [Prestige] the end [sic; пропущен
 Примечания:
 - В издании для ›France/›Castile/›England вся строка — «same setup as in S1-01» (TXT дублирует эту фразу по всем колонкам; здесь — один раз на строку).
 - Заголовок 4-й колонки: иконки «Z/A/M/G/<» (в TXT: «State Religion, Colonists»); «<»-столбец для ›Cusco/Inca содержит «Colonists: 1».
-- Сетапы S1-01 — см. `scenarios-i-*` (перенос шага A); Setup Cards 004-1/002-1/003-1.
+- Сетапы S1-01 — см. `scenarios-i-s1-01.md`; Setup Cards 004-1/002-1/003-1.
 
 ## Event Decks
 

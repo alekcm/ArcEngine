@@ -36,6 +36,8 @@ Set the game up as described on page 6 of the main rules, with the following add
 
 Use the 1618 setup side of the Western Europe and Distant Continents map boards.
 
+**Карта на печатной странице 14:** Western Europe и Distant Continents, сторона 1618, без дополнительного затенения. Eastern Europe в изображение не входит. Общая география — `../../review/areas.md`.
+
 ### Monarch Power
 
 All PRs start with 3 extra [Monarch Power]. They may choose what types these [Monarch Power] should be, but can start with no more than 5 [Monarch Power] of any particular type.

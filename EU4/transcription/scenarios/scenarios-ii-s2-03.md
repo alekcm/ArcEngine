@@ -34,6 +34,15 @@ Set the game up as described on page 6 of the Main Rules, with the following add
 
 Use the 1444 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. Large parts of Northern Europe are off-limits, as shown by the shaded region of the map image below.
 
+**Основная схема 1444 на пяти игроков:** `EU4/Карты/S2-03 5P.PNG` (1440 × 863); PDF, физическая страница 4, печатные 6–7.
+
+- **Вне игры:** NETHERLANDS, FLANDERS & WALLONIA, RHINELAND, BOHEMIA, **BAVARIA & SWABIA**.
+- **В игре:** AUSTRIA, TIROL, SWITZERLAND.
+- Британия, Ирландия, северная полоса Европы и вставка Northern & Central Asia находятся под тенью. Видимая раскраска держав под затенением не означает доступности.
+- **ROYAL HUNGARY, HUNGARIAN PLAIN и TRANSYLVANIA закрыты в основном старте.**
+
+Вариант 1618 на шесть игроков отдельно добавляет эти три венгерские области. Его схема — `EU4/Карты/S2-03 6P.PNG` (1591 × 940); команды, порядок хода, колоды и дополнительные ресурсы сохранены в разделе варианта ниже.
+
 ### Trade Deck
 
 Take out all cards that are marked with a †, as well as T09-1 and T16-1, and set them aside. From the cards set aside, return the cards marked with a [green 2] or a [orange 3] symbol to the Trade deck. The remaining cards that were set aside may only be added to the Trade deck later (see main rules, section 12.6, p. 35).

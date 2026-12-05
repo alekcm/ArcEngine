@@ -34,6 +34,14 @@ Set the game up as described on page 6 of the Main Rules, with the following add
 
 Use the 1444 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. Russia and North Asia are off-limits, as shown by the shaded area in the map image below. The Astrakhan N and Novgorod N are in play, even if their Areas are not.
 
+**Граница на схеме:** `EU4/Карты/S2-01.PNG` (1778 × 1067); PDF, физическая страница 2, печатные 2–3. Обычный старт 1444 на шесть игроков, без замены Austria на Muscovy.
+
+- **KARELIA и POMORYE — вне игры**, под общей тенью закрытой России. Вставка **Northern & Central Asia также закрыта**.
+- Lithuania, White Ruthenia и украинские области не закрываются вместе с Россией: граница тени проходит восточнее их.
+- Торговые узлы **Novgorod и Astrakhan остаются в игре**, даже когда их области закрыты.
+
+Вариант с Muscovy вместо Austria описан отдельно ниже. Элементы интерфейса на PNG не являются игровыми обозначениями.
+
 ### Trade Deck
 
 Take out all cards that are marked with a †, and set them aside. These are only added later (see main rules, section 12.6, p. 35).

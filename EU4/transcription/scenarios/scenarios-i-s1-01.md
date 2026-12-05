@@ -1,6 +1,6 @@
 # S1-01: Discovery and Reformation (4 players)
 
-**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 4, печатные страницы 6–7. Игровые символы переданы в квадратных скобках, подчёркивание и жирное выделение в списках сохранены. Карта на странице 6 описана в `scenarios-i-map-illustrations.md`; общая география находится в `../../review/areas.md`.
+**Источник:** `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf`, физическая страница 4, печатные страницы 6–7. Игровые символы переданы в квадратных скобках, подчёркивание и жирное выделение в списках сохранены. Карта описана ниже в разделе Boards and Areas in play; общая география находится в `../../review/areas.md`.
 
 ## Key Information
 
@@ -39,6 +39,8 @@ Set the game up as described on page 6 of the main rules, with the following add
 ### Boards and Areas in play
 
 Use the 1444 setup side of the Western Europe and Distant Continents map boards (the Eastern Europe map board is not in play, in case you have the Deluxe Edition or Fate of Empires Expansion).
+
+**Карта на печатной странице 6:** Western Europe и Distant Continents, сторона 1444, без дополнительного затенения. Eastern Europe в изображение и основной сценарий не входит. Миниатюра на странице 1 книги воспроизводит эту же карту S1-01. Общая география — `../../review/areas.md`.
 
 ### Trade Deck
 
