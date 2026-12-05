@@ -1,6 +1,7 @@
 # Области и провинции
 
-Область — список провинций. «Крупная» означает большую (развитую) провинцию; без указания года — 1444.
+Область — список провинций. «Крупная» означает большую (развитую) провинцию.
+Значения через «/» относятся к 1444/1618 годам. Без слеша — к обоим годам.
 Названия, размеры, столицы, религии и принадлежность можно исправлять прямо в строках.
 
 ## Британия и Ирландия
@@ -17,7 +18,7 @@
 - GÖTALAND & SKÅNE — Östergötland, Lund (крупная), Gotland. Католичество/Протестантизм.
 - JUTLAND — Vestjylland, Østjylland, Holstein, Slesvig. Католичество/Протестантизм.
 - NORRLAND — Hälsingland.
-- OSTROBOTHNIA — Österbotten.  
+- OSTROBOTHNIA — Österbotten.
 - SJÆLLAND & FYN — København (крупная; столица). Католичество/Протестантизм.
 - SVEALAND — Bergslagen, Stockholm (столица). Католичество/Протестантизм. Религия с этой области также распространяется на NORRLAND.
 - TRØNDELAG — Trondheim.
@@ -32,7 +33,7 @@
 - FLANDERS & WALLONIA — Brugge, Gent, Antwerpen, Liège, Namur, Luxembourg. Католичество.
 - LANGUEDOC — Toulouse, Avignon, Montpellier, Provence(обычная/крупная). Религия: католичество/разные вероисповедания.
 - LOIRE — Orléans (крупная), Berry, Bourbon, Limousin. Католичество/Протестантизм.
-- NETHERLANDS — Amsterdam(обычная/крупная), Zeeland, Gelre, Friesland, Breda. Владельцы: вассалы Burgundy. Католичество/Протестантизм.
+- NETHERLANDS — Amsterdam(обычная/крупная), Zeeland, Gelre, Friesland, Breda. Католичество/Протестантизм.
 - SEINE — Paris (крупная; столица), Champagne (крупная), Picardie, Artois. Католичество/Контр-реформы.
 
 ## Иберия и Атлантические острова
@@ -47,7 +48,7 @@
 ## Германия и Альпы
 
 - AUSTRIA — Wien (крупная; столица; символ короны), Österreich, Steiermark. Католичество/Контр-реформы.
-- BAVARIA & SWABIA — Regensburg, Landshut, München, Salzburg, Augsburg, Ulm, Nürnberg. Католичество.
+- BAVARIA & SWABIA — Regensburg, Landshut, München, Salzburg, Augsburg, Ulm. Католичество.
 - BOHEMIA — Praha (крупная), Budejovice, Olomouc, Rudohori(золото). Религия: разные вероисповедания. Знак орла.
 - BRANDENBURG — Berlin, Potsdam, Altmark, нет/Neumark. Католичество/Протестантизм. Знак орла.
 - LOWER SAXONY — Hamburg, Hannover, Braunschweig, Magdeburg, Bremen. Католичество/Протестантизм.

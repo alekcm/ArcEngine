@@ -1,5 +1,7 @@
 # План переноса Europa Universalis (настольной) в компьютерную игру
 
+> География обновлена 2026-12-05. Старые источники удалены; код и импорт ещё не переведены на `EU4/review/areas.md` и `EU4/review/adjacency.md`. Описание перехода — в начале `README-computer-game.md`.
+
 **Дата:** 2026-12-02. **Ветка:** `arena/d9a0b2ef-arcengine`.
 **Опора:** разбор `EU4/transcription/REVIEW-waha-nemesis-ports.md` — как сделаны `waha`
 (Forbidden Stars) и `nemesis`.
@@ -209,16 +211,9 @@ js/eu/EUData.js                то, что грузит <script>; руками 
 
 ### 5.3 Схемы (фрагменты, чтобы был виден уровень строгости)
 
-```json
-// map.json
-{ "areas": [ { "id": "leon", "name": "LEON", "board": "WE",
-    "provinces": [ { "id": "galicia", "name": "Galicia", "town": "small", "port": true },
-                   { "id": "salamanca", "name": "Salamanca", "town": "large", "capital": true } ],
-    "realm1444": "castile", "religion": "catholic", "source": "boards/e1c-we-1444-south.md" } ],
-  "adjacency": [ { "a": "leon", "b": "castile", "type": "land", "source": "boards/e1c-…" } ],
-  "seaZones": [ { "id": "north-sea", "name": "NORTH SEA", "galleys": false, "tradeNode": "north-sea" } ],
-  "tradeNodes": [ { "id": "sevilla", "name": "Sevilla", "continent": 0, "adjacent": ["w-mediterranean", "c-atlantic"] } ] }
+Старый пример `map.json` удалён вместе с прежней географией. Новая игровая схема должна учитывать два года из `EU4/review/areas.md`; её реализация ещё не выполнена.
 
+```json
 // events-1.json
 { "id": "11A-1", "name": "Comet Sighted", "halfMark": "X",
   "a": { "text": "All players lose 1 [Stability]…", "steps": [ { "op": "stability", "value": -1, "who": "all" } ] },
@@ -451,40 +446,15 @@ Diplomacy называлась «стр. 12» вместо 11, Naval 13 вмес
   Monarch Power на ход бота, не утечку в счёт игрока; единственная мутация `monarch.*` в файле
   (`monarch.mil += WIN_POWER`) — внутри игрового (не бот-) пути победы в войне. Бага нет, долг
   закрыт без изменения кода. Оба долга удалены из реестра.
-- **V40 (сделано):** доп. кроп `Карта мира.jpg` закрыл три из семи имён `DEBT-AREA-1`: Qafsah
-  → **NORTH SAHARA** (не Tunisia — Muslim watermark остаётся у Sousse), Tripoli → новая
-  **TRIPOLITANIA**, Rijeka → **DALMATIA**, Zagreb/Bosnia/Hum → новая **CROATIA & BOSNIA**.
-  Обновлены `e1d`/`e1f`; `areas.json`/`EUData.js` перестроены извлекателем (ручная правка JSON
-  была замечена `eu-data.test.mjs` как дрейф и отменена). `DEBT-AREA-1` сужен 7→4, `DEBT-PROV-2`
-  сверен (25→6).
-- **V41 (сделано):** доп. кропы разобрали строку «(beyliks)» (e4) по месту — Kastamonu →
-  **NORTHERN ANATOLIA**, Trebizond → **RUM**, Konya/Karaman/Adana → **KARAMAN** — и сузили
-  AEGEAN ARCHIPELAGO до трёх островов (Naxos/Rhodes/Creta), отдав Athina/Morea в **GREECE**
-  (e2). Исправлен `isSeaArea()` в `tools/eu-extract.mjs`: единственное имя на поле, что
-  одновременно ярлык Sea Zone и Area (как CORSICA & SARDINIA/MACARONESIA), общий
-  keyword-фильтр резал его из таблицы Areas вместе с настоящими морями — точечное исключение.
-  Области 90→97, держав без земли **1 вместо 6** (Mazovia — законный, не долг). `DEBT-PROV-1`,
-  `DEBT-PROV-2`, `DEBT-AREA-1` закрыты и удалены из реестра.
+- **V40:** прежний разбор географии удалён; источники заменены `EU4/review/areas.md` и `EU4/review/adjacency.md`. Перенос в движок ещё не выполнен.
+- **V41:** прежний разбор географии удалён; источники заменены `EU4/review/areas.md` и `EU4/review/adjacency.md`. Перенос в движок ещё не выполнен.
 - **V41b (частично):** `DEBT-BOT-4` — `tools/eu-extract.mjs` считает `set` на каждой державе
   ('1618' ровно для 15 имён без 1444-присутствия и без setup-карты, иначе 'both'; Netherlands —
   исключение по `!setup`, не по `tax1444`, из-за Dutch Revolt); `pickRealm` отказывает по
   `r.set !== '1618'` явно, не как побочный эффект `!r.setup`. Долг сужен, не закрыт: вопроса
   «издание» в лобби и Age IV колод всё ещё нет, и не может появиться осмысленно без хотя бы одной
   `setup-1618-*` карты (их нет вовсе).
-- **V42 (сделано):** отдельный обход (`areasBook.province`/`uncertain` против setup-списков
-  `realms.json`) нашёл 18 стартовых провинций без печатной Area; 3 — ложное срабатывание
-  (Netherlands choice-текст режется по запятой), 15 — настоящие пробелы, все закрыты. Два бага
-  извлекателя: `parseAreas()` не разбирала строку, если в ней встречался экранированный `\|`
-  внутри ячейки (sentinel-swap фикс — закрыл Sandomierz + тот же паттерн ещё на 5 именах);
-  regex первой колонки heading-формата не включал польские диакритики (закрыл Poznań). Одна
-  опечатка транскрипции (MACARONESIA была прозой, не строкой таблицы — переведена в таблицу,
-  закрыла Madeira/Canarias). 10 реальных расхождений борт/карта сверены кропами `Карта мира.jpg`
-  (Pillow впервые установлен в песочнице): написания «Qahira»→Qahirah, «Vyatka»→Viatka,
-  «Sofia»→Sofya, «Vanya»→Yanya; атрибуции Area для Rzhev/Vladimir/Murom (→ MOSCOW & RYAZAN /
-  CENTRAL RUSSIA, обе ранее флагом) и Krain (→ VENETIA, ранее «вне areas.json»); две вовсе не
-  транскрибированные провинции — Österreich (AUSTRIA) и Izmir (новая Area AYDIN — «Aydin» раньше
-  по ошибке стояла как если бы сама была провинцией) и Lublin (MAZOVIA & MALOPOLSKA). Области
-  97→99, provinces 288→299. 441/441 тестов, `eu-data-check.mjs` 0/5, все 6 гейтов чисты.
+- **V42:** прежний разбор географии удалён; источники заменены `EU4/review/areas.md` и `EU4/review/adjacency.md`. Перенос в движок ещё не выполнен.
 - **Долги данных больше не живут здесь: `EU4/transcription/DEBTS.json`** (V35). Реестр
   машинно проверяется гейтом `debts` в `tools/eu-guard.mjs`: у каждой записи есть свидетель —
   имя провинции/области, которого нет в данных, пока долг открыт. Данные пришли → гейт красный
