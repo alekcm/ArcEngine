@@ -514,7 +514,7 @@ OPS['computer.start'] = (state, step) => {
         log(state, 'Колода компьютера перемешана. Новая карта: «' + COMPUTER_CARDS[state.computerCard].name + '».', 'info');
         next(state, back); return;
     }
-    const done = { op: 'computer.done', player: p.id, card, then: back };
+    const done = { op: 'computer.done', player: p.id, card, then: back, keepAsk: step.keepAsk };
     const opts = Object.entries(COMPUTER_CARDS[card].options).map(([id, text]) => {
         const why = computerOptionBlocked(state, p, id);
         return { id, label: text, disabled: !!why, desc: why || '' };
@@ -675,6 +675,13 @@ OPS['computer.malf'] = (state, step) => { placeMalfunction(state, step.answer, '
 OPS['computer.event'] = (state, step) => { if (step.answer === 'bottom') { state.eventDeck.push(state.eventDeck.shift()); log(state, 'Карта событий положена под низ колоды.', 'minor'); } else log(state, 'Карта событий оставлена сверху.', 'minor'); next(state, step.then); };
 OPS['computer.done'] = (state, step) => {
     const p = player(state, step.player);
+    // Neuralink (printed): "You may choose not to reveal a new Computer card."
+    if (step.keepAsk && !step.answer) {
+        ask(state, { kind: 'choice', player: p.id, title: 'Нейроинтерфейс: открыть новую карту компьютера?',
+            options: [{ id: 'reveal', label: 'Да, открыть новую' }, { id: 'keep', label: 'Нет, оставить текущую' }] }, step);
+        return;
+    }
+    if (step.keepAsk && step.answer === 'keep') { log(state, pname(p) + ': карта компьютера остаётся прежней.', 'info'); next(state, step.then); return; }
     revealComputerCard(state);
     log(state, 'Новая карта компьютера: «' + COMPUTER_CARDS[state.computerCard].name + '».', 'info');
     // 16.2: a Lockdown revealed AFTER a Computer Action is resolved right away: a malfunction in

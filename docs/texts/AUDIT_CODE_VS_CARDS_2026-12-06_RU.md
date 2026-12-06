@@ -13,6 +13,26 @@
 
 Синтаксис/импорт изменённых модулей проверен `node --check` и динамическим `import()` (это не тесты).
 
+## Этап 1 (второй проход): все 18 колод Redux по изображениям ActionDeck
+
+Просмотрены по картинкам и сверены с `cards.mjs` + обработчиками `card.*`: Soldier, Medic, Scout, Mechanic, Pilot, Hacker, Scientist, Janitor, CEO, Captain, Lab Rat, Psychologist, Sentry, Survivor, Xenobiologist, Android, Bounty Hunter, Convict.
+
+Исправлено:
+- Mechanic «Ingenuity» (support-вариант): требует и сбрасывает Плазменный резак (раньше работал без него).
+- Pilot «Knowledge of the Ship», Mechanic «Emergency Key»: «Open or Close 1 Door» — только двери своей комнаты (раньше — любой коридор корабля).
+- Hacker «Neuralink»: после использования компьютера новую карту компьютера можно НЕ открывать (на печати «you may»).
+- Scientist и Janitor «Duck and Cover»: добавлена половина-реакция (чужой атакует другого персонажа) — была только у Mechanic/Pilot/Convict.
+- CEO: карты со значком Робота (Demolition, Fast Repairs, Robotic Punch, Stop It!) теперь тратят 1 жетон энергии Робота и недоступны при 0 энергии (`robotEnergy`/`spendRobotEnergy` в core.mjs).
+- Captain «Authority»: НЕ даёт цели взять карту (брала как CEO «Command»); текст и обработчик `card.authority` разделены.
+- Psychologist «Would You Kindly?»: после приказа «переместиться» психолог может переместиться вместе с целью (без своего броска шума).
+- Lab Rat «Shriek»: выбор, какого взрослого отогнать (брался первый). «Weird Metabolism»: бросок шума, если съеден объект в Гнезде.
+- Xenobiologist «Vivisection» при нескольких целях наносила 1 ранение вместо N; теперь N ранений. Vivisection и Манипулятор-зонд при одной цели делали урон без проверки убийства — выровнено с «Field Experience» (обычный бросок боя).
+- Bounty Hunter «Tactical Move»: выбор оружия (патрон) и выбор чужого, которого увести (брались первые попавшиеся).
+- Convict «Short Temper»: без наручников бросок шума может делать другой персонаж в комнате.
+- Android «Self-Repair» и Convict «Catch This!»: убраны обращения к необъявленной переменной `o` (`removeCarnomorphMutation(state, o)`) — ReferenceError при розыгрыше карты.
+
+Проверено, совпадает: Android (Always Prepared, Computer Skills, Deactivation, Power Up, Protocol Override), Sentry (Defense Plan, Facility Tour, Security Control, Stun, Weak Spot), Survivor (Desperate Attack, Distraction, Obstinate, Vents), Captain (Covering Fire, Fanning, Reload, Motivation), Lab Rat (Feel of the Dark, Sensitive Hearing), Xeno (Overmind, Pheromones, Workspace Plan), Psych (Emotion Scanner, Lend a Hand), Bounty Hunter (Determination, Go Girl!), Convict (Bash!, Intimidate).
+
 ## Проверено и совпадает (выборочно, по изображениям)
 
 - **Атаки чужих Redux** (`ATTACK_CARDS` → `applyAttackEffects`): Укус/Когти/Ярость/Хвост/Заражение/Промах — ветки adult/drone/queen, `dieIf`, `furyRoom` (тяжелораненые гибнут, остальные по 1 травме), `followIfMoving`, перемешивание при промахе. Усиленная броня — выбор игрока и условие «здоровья хватает» (`health > 2`). Страж (Лайка) срабатывает только на летальные эффекты.

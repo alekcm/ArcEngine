@@ -1,4 +1,4 @@
-import { isAdultEquivalent } from './core.mjs';
+import { isAdultEquivalent, robotEnergy, spendRobotEnergy } from './core.mjs';
 // combat.mjs — intruder attacks, shooting, melee, hits and the Queen's health deck.
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, gainWound,
@@ -142,7 +142,7 @@ OPS['attack'] = (state, step) => {
     const find = eff => p.hand.find(c => (cardDef(state, c) || {}).effect === eff);
     const findR = eff => p.hand.find(c => (cardDef(state, c) || {}).reactionToo === eff);
     const nerves = find('preventAttack'), strafe = find('fdCircleStrafe'), panic = find('dontPanic'), deact = find('deactivation'), sentinel = find('sentinel');
-    const stopIt = find('stopIt');
+    const stopIt = find('stopIt') && robotEnergy(p) > 0 ? find('stopIt') : null;   // Robot icon: needs 1 Energy marker
     const pher = findR('pheromonesReaction'), duck = findR('duckReaction');
     const opts = [];
     if (nerves) opts.push({ id: 'card', label: 'Сыграть «Стальные нервы»' });
@@ -219,6 +219,7 @@ OPS['attack.reaction'] = (state, step) => {
     if (step.answer === 'sentinel' && step.sentinel) { play(step.sentinel, '«Страж»: Лайка предотвращает внезапную атаку.'); return; }
     if (step.answer === 'stopit' && step.stopIt) {
         removeCardFromGame(state, p, step.stopIt);
+        spendRobotEnergy(state, p);
         log(state, pname(p) + ' играет «Stop It!»: карта убрана из игры, атака проигнорирована.', 'good');
         return;
     }

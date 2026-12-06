@@ -1,4 +1,4 @@
-import { isAdultEquivalent, hasAttackTarget, taserTargets } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, taserTargets, robotEnergy, spendRobotEnergy } from './core.mjs';
 // turn.mjs — Player Phase: turns, the main action prompt and dispatch to the action procedures.
 
 import { OPS, ask, next, later, log, player, pname, removeCardFromGame, intrudersIn, inCombat, turnOrder, cardDef, isContam, payableCards,
@@ -167,6 +167,7 @@ function extraCost(d) {
 
 function cardRequirement(state, p, d) {
     const rs = room(state, p.room), tile = tileOf(state, p.room);
+    if (d.robot && robotEnergy(p) <= 0) return 'У Робота нет энергии';
     switch (d.effect) {
         case 'search': case 'scavenging': {
             const originalBase = state.rules === 'original' && state.enemySet === 'redux';
@@ -279,6 +280,7 @@ OPS['turn.do'] = (state, step) => {
         fx(state, { type: 'play', player: p.id, card: a.cardId });
         if (d.removeAfter) removeCardFromGame(state, p, a.cardId); else discardCard(state, p, a.cardId);
         log(state, pname(p) + ' играет карту «' + d.name + '».', 'action');
+        if (d.robot) spendRobotEnergy(state, p);
         spend();
         payCost(state, p, (d.cost || 1) - 1 + extraCost(d), interruptible(state, p, { op: 'card.effect', player: p.id, effect: d.effect, cardId: a.cardId }, 'играет карту «' + d.name + '»'), 'Доплата за карту «' + d.name + '»');
         return;

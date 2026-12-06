@@ -366,6 +366,17 @@ export function heavyCount(p) {
     }
     return n;
 }
+/** CEO (Redux): a card with the Robot icon costs 1 Energy marker of the Robot. */
+export function robotEnergy(p) {
+    const r = (p.items || []).find(i => i.item === 'robot');
+    return r ? (r.charge ?? ITEMS.robot.markers) : 0;
+}
+export function spendRobotEnergy(state, p) {
+    const r = (p.items || []).find(i => i.item === 'robot');
+    if (!r) return;
+    r.charge = Math.max(0, (r.charge ?? ITEMS.robot.markers) - 1);
+    log(state, '🤖 Робот тратит 1 жетон энергии (осталось ' + r.charge + ').', 'minor');
+}
 export function drawLimit(p) {
     // Robot bodyguard (printed): while it still holds markers, the effects of your Body Wounds are ignored.
     const robot = (p.items || []).find(i => i.item === 'robot');

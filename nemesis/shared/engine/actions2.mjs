@@ -60,7 +60,8 @@ OPS['card.knowledgeOfShip'] = (state, step) => {
     const p = player(state, step.player);
     const opts = [];
     if (!compHere(state, p)) useRoomOpt(state, p, opts);
-    opts.push(...doorOptions(state, null), ...unexploredOpts(state));
+    // Printed: "Open or Close 1 Door" (no "any Corridor on the Ship" like Computer Skills) — local doors only.
+    opts.push(...doorOptions(state, p.room), ...unexploredOpts(state));
     choice(state, p, 'Знание корабля', opts, 'card.generic.pick');
 };
 OPS['card.generic.pick'] = (state, step) => {
@@ -105,7 +106,7 @@ OPS['card.masterPlan.end'] = (state) => { state.noLockdownMalf = 0; next(state, 
 OPS['card.neuralink'] = (state, step) => {
     const p = player(state, step.player);
     if (!state.computerCard) { log(state, 'Нет карты компьютера.', 'minor'); next(state, BACK); return; }
-    next(state, { op: 'computer.start', player: p.id, then: BACK });
+    next(state, { op: 'computer.start', player: p.id, keepAsk: true, then: BACK });
 };
 OPS['card.override'] = (state, step) => {
     const p = player(state, step.player);
@@ -274,7 +275,8 @@ OPS['card.emergencyKey'] = (state, step) => {
     const p = player(state, step.player);
     const opts = [];
     if (state.ship.rooms[p.room].tech) opts.push({ id: 'tech', label: 'Перейти по тех. коридорам' });
-    opts.push(...doorOptions(state, null).slice(0, 40));
+    // Printed: "Open or Close 1 Door" — a door of the room you are in.
+    opts.push(...doorOptions(state, p.room));
     choice(state, p, 'Аварийный ключ', opts, 'card.emergencyKey.pick');
 };
 OPS['card.emergencyKey.pick'] = (state, step) => {
@@ -329,7 +331,8 @@ OPS['card.roboticPunch'] = (state, step) => {
 };
 OPS['card.roboticPunch.target'] = (state, step) => {
     const p = player(state, step.player); const r = markers(p, 'robot'); const charge = r ? (r.charge ?? ITEMS.robot.markers) : 0;
-    const opts = []; for (let k = 0; k <= charge; k++) opts.push({ id: String(k), label: 'Потратить ' + k + ' жетонов (' + (1 + k) + ' ранений)' });
+    // The Robot icon's own marker was already spent on play; these are the additional ones.
+    const opts = []; for (let k = 0; k <= charge; k++) opts.push({ id: String(k), label: 'Потратить ещё ' + k + ' жетонов (' + (1 + k) + ' ранений)' });
     ask(state, { kind: 'choice', player: p.id, title: 'Сколько жетонов энергии потратить?', options: opts }, { op: 'card.roboticPunch.hit', player: p.id, target: step.answer });
 };
 OPS['card.roboticPunch.hit'] = (state, step) => {
@@ -354,7 +357,7 @@ OPS['card.command'] = (state, step) => {
         if (opts.some(x => x.id === String(o.id))) continue;
         opts.push({ id: String(o.id), label: pname(o) + ' — ' + roomName(state, o.room) + ' (жетон связи)' });
     }
-    choice(state, p, 'Приказ: кому?', opts, 'card.command.who', { draw: step.effect !== 'wouldYouKindly' });
+    choice(state, p, 'Приказ: кому?', opts, 'card.command.who', { draw: !['wouldYouKindly', 'authority'].includes(step.effect), follow: step.effect === 'wouldYouKindly' });
 };
 OPS['card.command.who'] = (state, step) => {
     const p = player(state, step.player); const t = player(state, Number(step.answer));
@@ -363,13 +366,28 @@ OPS['card.command.who'] = (state, step) => {
     if (!intrudersIn(state, t.room).length) opts.push({ id: 'move', label: 'Переместиться' });
     if (intrudersIn(state, t.room).length && t.items.some(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken)) opts.push({ id: 'shoot', label: 'Стрелять' });
     if (!opts.length) { log(state, pname(t) + ' не может выполнить приказ.', 'minor'); next(state, BACK); return; }
-    ask(state, { kind: 'choice', player: p.id, title: 'Что делает ' + pname(t) + '?', options: opts }, { op: 'card.command.do', player: p.id, target: t.id });
+    ask(state, { kind: 'choice', player: p.id, title: 'Что делает ' + pname(t) + '?', options: opts }, { op: 'card.command.do', player: p.id, target: t.id, follow: step.follow });
 };
 OPS['card.command.do'] = (state, step) => {
     const t = player(state, step.target);
-    if (step.answer === 'move') next(state, { op: 'move.start', player: t.id, then: BACK });
+    // Would You Kindly? (printed): "If you made the Move, you may Move with them after they Noise roll."
+    const after = step.answer === 'move' && step.follow ? { op: 'card.command.follow', player: step.player, target: t.id, from: t.room } : BACK;
+    if (step.answer === 'move') next(state, { op: 'move.start', player: t.id, then: after });
     else next(state, { op: 'shoot.start', player: t.id, then: BACK });
 };
+OPS['card.command.follow'] = (state, step) => {
+    const p = player(state, step.player); const t = player(state, step.target);
+    if (step.answer === undefined) {
+        if (p.status !== 'active' || t.status !== 'active' || t.pod || t.room === step.from || t.room === p.room) { next(state, BACK); return; }
+        ask(state, { kind: 'choice', player: p.id, title: '«Будьте так любезны»: переместиться вместе с ' + pname(t) + ' в ' + roomName(state, t.room) + '?', options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] }, { ...step });
+        return;
+    }
+    if (step.answer !== 'yes' || t.room === p.room) { next(state, BACK); return; }
+    // Moving together: the Noise roll was already made by the commanded Character.
+    next(state, { op: 'move.direct', player: p.id, dest: t.room, noNoise: true, then: BACK });
+};
+// Authority (printed): like Command, but the chosen Character does not draw a card.
+OPS['card.authority'] = (state, step) => OPS['card.command'](state, { ...step, effect: 'authority' });
 OPS['card.wouldYouKindly'] = (state, step) => OPS['card.command'](state, { ...step, effectOnlyRoom: true, effect: 'wouldYouKindly' });
 OPS['card.fanning'] = (state, step) => {
     const p = player(state, step.player); const g = p.items.find(i => i.item === 'sixShooter' && !i.broken);
@@ -432,8 +450,13 @@ OPS['card.sensitiveHearing.pick'] = (state, step) => {
 };
 OPS['card.shriek'] = (state, step) => {
     const p = player(state, step.player);
-    const a = intrudersIn(state, p.room).find(i => isAdultEquivalent(state, i));
-    if (!a) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, BACK); return; }
+    const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
+    if (!adults.length) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, BACK); return; }
+    choice(state, p, 'Визг: кого отогнать?', adults.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'card.shriek.pick');
+};
+OPS['card.shriek.pick'] = (state, step) => {
+    const p = player(state, step.player); const a = state.intruders[step.answer];
+    if (!a) { next(state, BACK); return; }
     gainContamination(state, p, 1);
     repelIntruder(state, a);
     next(state, BACK);
@@ -451,10 +474,12 @@ OPS['card.weirdMetabolism.pick'] = (state, step) => {
     const rs = room(state, p.room); const idx = Number(step.answer.slice(4)); const o = rs.objects[idx];
     if (o) { rs.objects.splice(idx, 1); log(state, pname(p) + ' поглощает объект «' + HEAVY_NAMES[o.type] + '».', 'action'); }
     restoreHealth(state, p, 2);
-    if (p.wounds.length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] }, { op: 'card.removeWoundPick', player: p.id }); return; }
-    next(state, BACK);
+    // Printed: "(Noise roll if used on the Nest)".
+    const after = tileOf(state, p.room) === 'nest' ? [{ op: 'noise.roll', player: p.id, room: p.room }, BACK] : [BACK];
+    if (p.wounds.length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] }, { op: 'card.removeWoundPick', player: p.id, after }); return; }
+    next(state, ...after);
 };
-OPS['card.removeWoundPick'] = (state, step) => { if (step.answer !== 'none') removeWound(state, player(state, step.player), step.answer); next(state, BACK); };
+OPS['card.removeWoundPick'] = (state, step) => { if (step.answer !== 'none') removeWound(state, player(state, step.player), step.answer); next(state, ...(step.after || [BACK])); };
 
 // ---------------------------------------------------------------------------------------------
 // Sentry
@@ -606,7 +631,6 @@ OPS['card.selfRepair.pick'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'malf') { removeMalfunction(state, p.room); next(state, BACK); return; }
     const inst = p.items.find(i => i.uid === step.answer.slice(4));
-    removeCarnomorphMutation(state, o);
     if (inst) { p.items = p.items.filter(i => i !== inst); (state.itemDiscard[ITEMS[inst.item].deck] = state.itemDiscard[ITEMS[inst.item].deck] || []).push(inst.item); }
     restoreHealth(state, p, 2);
     if (p.wounds.length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] }, { op: 'card.removeWoundPick', player: p.id }); return; }
@@ -698,7 +722,6 @@ OPS['card.catchThis'] = (state, step) => {
 OPS['card.catchThis.pick'] = (state, step) => {
     const p = player(state, step.player);
     const inst = p.items.find(i => i.uid === step.answer);
-    removeCarnomorphMutation(state, o);
     if (inst) { p.items = p.items.filter(i => i !== inst); (state.itemDiscard[ITEMS[inst.item].deck] = state.itemDiscard[ITEMS[inst.item].deck] || []).push(inst.item); log(state, pname(p) + ' швыряет «' + ITEMS[inst.item].name + '».', 'action'); }
     next(state, { op: 'move.start', player: p.id, noAttacks: true, noNoise: !cuffsOn(p), then: BACK });
 };
@@ -728,11 +751,20 @@ OPS['card.shortTemper'] = (state, step) => {
 };
 OPS['card.shortTemper.pick'] = (state, step) => {
     const p = player(state, step.player);
-    const noise = { op: 'noise.roll', player: p.id, room: p.room };
-    if (step.answer === 'cuff') { dropCuffMarker(state, p); next(state, noise, BACK); return; }
+    if (step.answer === 'cuff') { dropCuffMarker(state, p); next(state, { op: 'card.shortTemper.noise', player: p.id }); return; }
     useRoomIgnoringMalf(state, p, { op: 'card.shortTemper.noise', player: p.id });
 };
-OPS['card.shortTemper.noise'] = (state, step) => { const p = player(state, step.player); next(state, { op: 'noise.roll', player: p.id, room: p.room }, BACK); };
+OPS['card.shortTemper.noise'] = (state, step) => {
+    const p = player(state, step.player);
+    // Printed: "If the Cuffs are removed, you may have another Character in the Room Noise roll, instead of you."
+    const who = cuffsRemoved(p) ? others(state, p, p.room) : [];
+    if (step.answer === undefined && who.length) {
+        ask(state, { kind: 'choice', player: p.id, title: 'Вспыльчивость: кто делает бросок шума?', options: [{ id: String(p.id), label: 'Вы сами' }, ...who.map(o => ({ id: String(o.id), label: pname(o) }))] }, { ...step });
+        return;
+    }
+    const roller = step.answer !== undefined ? (player(state, Number(step.answer)) || p) : p;
+    next(state, { op: 'noise.roll', player: roller.id, room: p.room }, BACK);
+};
 
 // ---------------------------------------------------------------------------------------------
 // Psychologist
@@ -901,13 +933,24 @@ OPS['laika.offer'] = (state, step) => {
 };
 OPS['card.tacticalMove'] = (state, step) => {
     const p = player(state, step.player);
-    const w = p.items.find(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken);
-    if (!w) { log(state, 'Нет патронов.', 'minor'); next(state, BACK); return; }
+    const guns = p.items.filter(i => ITEMS[i.item].weapon && i.ammo > 0 && !i.broken);
+    if (!guns.length) { log(state, 'Нет патронов.', 'minor'); next(state, BACK); return; }
+    const dests = neighbours(state, p.room).filter(r => state.ship.corridors[state.ship.rooms[p.room].exits.find(e => e.to === r).corridor].door !== 'closed');
+    if (!dests.length) { log(state, 'Нет открытого прохода в соседнюю комнату.', 'minor'); next(state, BACK); return; }
+    if (guns.length === 1) { OPS['card.tacticalMove.gun'](state, { ...step, answer: guns[0].uid, dests }); return; }
+    choice(state, p, 'Тактический манёвр: из какого оружия потратить патрон?', guns.map(g => ({ id: g.uid, item: g.item, label: ITEMS[g.item].name + ' (' + g.ammo + ')' })), 'card.tacticalMove.gun', { dests });
+};
+OPS['card.tacticalMove.gun'] = (state, step) => {
+    const p = player(state, step.player); const w = p.items.find(i => i.uid === step.answer);
+    if (!w || !(w.ammo > 0)) { next(state, BACK); return; }
     w.ammo--;
     const intr = intrudersIn(state, p.room);
-    const dests = neighbours(state, p.room).filter(r => state.ship.corridors[state.ship.rooms[p.room].exits.find(e => e.to === r).corridor].door !== 'closed');
-    if (!dests.length) { next(state, BACK); return; }
-    ask(state, { kind: 'room', player: p.id, title: 'Тактический манёвр: куда?', rooms: dests }, { op: 'card.tacticalMove.go', player: p.id, intr: intr.length ? intr[0].uid : null });
+    if (intr.length > 1) { choice(state, p, 'Тактический манёвр: какого чужого увести с собой?', intr.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'card.tacticalMove.intr', { dests: step.dests }); return; }
+    OPS['card.tacticalMove.intr'](state, { ...step, answer: intr.length ? intr[0].uid : null });
+};
+OPS['card.tacticalMove.intr'] = (state, step) => {
+    const p = player(state, step.player);
+    ask(state, { kind: 'room', player: p.id, title: 'Тактический манёвр: куда?', rooms: step.dests }, { op: 'card.tacticalMove.go', player: p.id, intr: step.answer || null });
 };
 OPS['card.tacticalMove.go'] = (state, step) => {
     const p = player(state, step.player);

@@ -340,7 +340,15 @@ OPS['card.ingenuity.pick'] = (state, step) => {
     if (step.answer === 'support') { payCost(state, p, 2, { op: 'card.ingenuity.support', player: p.id }, 'Смекалка: оплата'); return; }
     OPS['card.repairPick'](state, step);
 };
-OPS['card.ingenuity.support'] = (state, step) => { const p = player(state, step.player); keepOneOf(state, p, drawSupport(state, 3), 'support', BACK); };
+OPS['card.ingenuity.support'] = (state, step) => {
+    const p = player(state, step.player);
+    // Printed: "Discard 2 [A] and 1 Mechanic Quest Item" — the Plasma Torch leaves the game here.
+    const torch = p.items.find(i => i.item === 'plasmaTorch');
+    if (!torch) { log(state, 'Квестового предмета механика нет — карт поддержки не взять.', 'minor'); next(state, BACK); return; }
+    p.items = p.items.filter(i => i !== torch);
+    log(state, pname(p) + ' сбрасывает «' + ITEMS.plasmaTorch.name + '» (Смекалка).', 'action');
+    keepOneOf(state, p, drawSupport(state, 3), 'support', BACK);
+};
 OPS['card.techCorridors'] = (state, step) => {
     const p = player(state, step.player);
     if (!state.ship.rooms[p.room].tech) { log(state, 'Здесь нет входа в технические коридоры.', 'minor'); next(state, BACK); return; }
