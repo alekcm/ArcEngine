@@ -172,6 +172,16 @@ const EUEffects = {
         // "Then all players must choose:" is the card's lead-in to its own A/B
         // options: the choice is the option the player takes, not a step.
         if (/^(?:then\s+)?all\s+players\s+must\s+choose\b/i.test(bare)) return { steps: [] };
+        // "›Hungary, if an NPR, Declares War on the [Town]/[Vassal token] Owners" —
+        // a War whose target is not a Realm but the Owners of the Towns the card has
+        // just marked: the step keeps the words, and `EURules` finds the Owners.
+        const ownersWar = /^(?:then\s+|also\s+|and\s+)?›?([A-Z][A-Za-zÀ-Þ’' -]{1,30}?)\s*,\s*if\s+an?\s+NPR,\s*Declares?\s+War\s+on\s+the\s+\[Town\]\/\[Vassal token\]\s+Owners/i.exec(bare);
+        if (ownersWar) {
+            const who = EUEffects.realmKey(ownersWar[1]);
+            if (!who) return null;
+            return { steps: [{ who, field: 'warOnOwners', amount: 1, printed: raw,
+                onlyNpr: true, area: null }] };
+        }
         // "›Poland Declares War on ›Venice." — the war fact without "then/must".
         const justWar = /^›?([A-Z][^\[\]]+?)\s+Declares?\s+War\s+on\s+›?([^\[\]().]+?)\s*(?:[.(]|$)/i.exec(bare);
         if (justWar) {
@@ -638,11 +648,49 @@ const EUEffects = {
         const text = String(sentence || '').replace(/\*\*/g, '').trim();
         // "on ›Hungarian Core Provinces" / "in ›Lithuanian Areas" — the Realm whose
         // name the adjective prints.
-        const adj = /\b(?:on|in)\s+›?([A-Z][a-zà-þ]+)(?:ian|ese|ish|n|ic)?\s+(?:Core\s+)?(?:Provinces|Areas)\b/i.exec(text);
-        if (adj) return { kind: 'realm', of: EUEffects.realmKey(adj[1]) };
+        // "›Hungarian Core Provinces": the adjective is the Realm's name plus a
+        // suffix, so the stem is kept whole ("hungar" + "ian") and `realmKey` of the
+        // stem is tried as well as of the full word.
+        const adj = /\b(?:on|in)\s+›?([A-Z][a-zà-þ]+?)\s+(?:Core\s+)?(?:Provinces|Areas)\b/i.exec(text);
+        if (adj) {
+            // The card prints the ADJECTIVE ("Hungarian"), the Realm is its stem: the
+            // full word and the word without its suffix are both tried, and the
+            // answer is whichever the game's Realm table knows.
+            const word = adj[1];
+            // The suffix list is plain: "Hungarian" -> "Hungar" -> the Realm whose id
+            // starts with that stem ("hungary"). A name with no such Realm stays
+            // unresolved, and the caller speaks the word the card printed.
+            const stem = word.replace(/(?:i?an|ese|ish|ic|n)$/i, '');
+            const known = id => typeof EUNpr !== 'undefined' && EUNpr.realms().some(r => r.id === id);
+            let of = EUEffects.realmKey(word);
+            if (of && !known(of)) of = '';
+            if (!of) of = EUEffects.realmKey(stem);
+            if (of && !known(of)) of = '';
+            if (!of && typeof EUNpr !== 'undefined') {
+                const hit = EUNpr.realms().find(r => stem.length > 2 && r.id.startsWith(stem.toLowerCase()));
+                if (hit) of = hit.id;
+            }
+            return { kind: 'realm', of, word };
+        }
         if (/\bthe chosen Realm\b/i.test(text) || /\bthe chosen Realm\b/i.test(text)) {
             const named = /\bwith either\s+(?:the\s+|›)?([A-Za-zÀ-Þ][A-Za-zÀ-Þ .'’-]+?)\s+or\s+/i.exec(text);
             return { kind: 'chosen', of: named ? EUEffects.realmKey(named[1].trim()) : null };
+        }
+        // "in any ›Hungarian Areas" — the same adjective, with the word "any" in
+        // front of it and "Areas" after.
+        const anyAdj = /\bin\s+(?:any|all)\s+›?([A-Z][a-zà-þ]+?)\s+(?:Core\s+)?(?:Provinces|Areas)\b/i.exec(text);
+        if (anyAdj) {
+            const word = anyAdj[1];
+            const stem = word.replace(/(?:i?an|ese|ish|ic|n)$/i, '');
+            const known = id => typeof EUNpr !== 'undefined' && EUNpr.realms().some(r => r.id === id);
+            let of = EUEffects.realmKey(word);
+            if (!known(of)) of = '';
+            if (!of) {
+                const hit = typeof EUNpr !== 'undefined'
+                    ? EUNpr.realms().find(r => stem.length > 2 && r.id.startsWith(stem.toLowerCase())) : null;
+                if (hit) of = hit.id;
+            }
+            return { kind: 'realm', of, word };
         }
         const above = /\bone of the Areas? above\b/i.exec(text);
         if (above) return { kind: 'above' };
@@ -655,7 +703,7 @@ const EUEffects = {
         }
         // "in one of BOHEMIA, AUSTRIA, or ROYAL HUNGARY" — the card hands the table a
         // list to choose from, and the default is the first that the map prints.
-        const list = /\bin\s+one\s+of\s+([A-ZÀ-Þ][^.]*)$/i.exec(text);
+        const list = /\bin\s+one\s+of\s+([A-ZÀ-Þ][^.]*?)\s*\.?$/i.exec(text);
         if (list) {
             const names = list[1].split(/\s*,\s*(?:or\s+)?|\s+or\s+/)
                 .map(n => n.replace(/[.,;:]$/, '').trim()).filter(Boolean);
@@ -697,12 +745,17 @@ const EUEffects = {
         if (!/\[Royal Marriage/i.test(text)) return null;
         if (!/\[Disputed Succession\]/i.test(text)) return null;
         const step = { who: actor.who, field: 'dispute', amount: 1, printed: text };
-        const on = new RegExp('\\bon\\s+›?([A-Z][A-Za-zÀ-Þ .&’\'-]{1,' + NAME_LEN + '})').exec(text)
-            || new RegExp('\\bin\\s+›([A-Z][A-Za-zÀ-Þ .&’\'-]{1,' + NAME_LEN + '})').exec(text);
+        // "in BOHEMIA" (an Area, printed in capitals) or "on ›Hungary" (a Realm).
+        // The name ends where the card's own words begin again: "… in BOHEMIA to the
+        // [Disputed Succession] side" — the name is "BOHEMIA", not what follows it.
+        const on = new RegExp('\\b(?:in|on)\\s+›?([A-Z][A-Za-zÀ-Þ .&’\'-]{1,' + NAME_LEN + '}?)(?=\\s+(?:to|that|and|is|are|which)\\s|[.,;:]|$)').exec(text);
         if (on) {
             const name = on[1].replace(/[.,;:]$/, '').trim();
-            // An ALL-CAPS name is a map Area; a ›Name is a Realm.
-            if (/^[A-ZÀ-Þ0-9 .&’'-]+$/.test(name) && name.length > 3) step.area = name;
+            // An ALL-CAPS name is a map Area; a ›Name is a Realm. A name the map
+            // prints as an Area wins: "in BOHEMIA" is the Area, not a Realm.
+            const asArea = EUEffects.areaKey(name);
+            if (/^[A-ZÀ-Þ0-9 .&’'-]+$/.test(name) && name.length > 3) step.area = asArea || name;
+            else if (asArea) step.area = asArea;
             else step.realm = EUEffects.realmKey(name);
         }
         // "these [Royal Marriage tokens]" — the card has just said which ones; the
@@ -743,6 +796,9 @@ const EUEffects = {
             /\b(?:may\s+)?discard\s+up\s+to\s+\d+\s+Milestones\s+and(?:\/or)?\s+unpicked\s+non-Basic\s+Ideas\b/i,
             /^\s*(?:add|place|remove)\s+\[Unrest\]\s+(?:to|on)\s+\d+\s+\[Towns\](?:\/\[Vassal tokens\])?\s+in\s+each\s+Area\b/i,
             /^\s*choose\s+an?\s+Area\s+where\s+you\s+have\s+a\s+\[Town\]\s+without\s+\[Unrest\]\s*,/i,
+            // "… in one of BOHEMIA, AUSTRIA, or ROYAL HUNGARY" — the "or" is the
+            // card's list of places, not a choice of effects.
+            /\bin\s+one\s+of\s+[A-ZÀ-Þ]+\s*,/i,
         ].some(r => r.test(text));
         // "All players with [Town] in this Area": the predicate is the card's own
         // narrowing, and `actorOf` already resolved it to the seats that hold one —
@@ -798,9 +854,18 @@ const EUEffects = {
             }
             const step = { who: actor.who, field: resource.field, resource: resource.name,
                 kind: resource.kind, amount: sign * amount, printed: m[0] };
+            // "add [Unrest] to 2 [Towns]/[Vassal tokens]" (§14.1): the count stands
+            // between the verb and the Thing it lands on — one Unrest per Town, up to
+            // that count. The printed number is the number of Towns, not of Unrest.
+            const townsAfter = /^\s*(?:to|on)\s+(\d+)\s+\[Towns\]/i.exec(text.slice(m.index + m[0].length));
+            if (resource.field === 'unrest' && townsAfter) step.amount = sign * Number(townsAfter[1]);
             // "add [Unrest] to all [Towns] … in NAPLES" — the Towns of EVERY Realm in
             // that Area, not the actor's own: the card names the place, not the owner.
-            if (/\ball\s+\[Towns\]/i.test(text) && !/\byour\s+\[Towns\]/i.test(text)) {
+            // The same for "add [Unrest] to 2 [Towns]/[Vassal tokens]" — the Towns of
+            // that Area are whoever's they are; the card does not say \"yours\".
+            if (resource.field === 'unrest'
+                && (/\ball\s+\[Towns\]/i.test(text) || /\b\d+\s+\[Towns\](?:\/|\s+and)/i.test(text))
+                && !/\byour\s+\[Towns\]/i.test(text)) {
                 step.everyOwner = true;
             }
             // A token is placed somewhere the sentence names: an Area for Influence
@@ -1106,6 +1171,13 @@ const EUEffects = {
                     // A note that moves nothing ("Existing [Alliances] … remain.")
                     // states a fact the table already holds: nothing to apply.
                     if (!fact.steps.length) continue;
+                    // "Declares War on the [Town]/[Vassal token] Owners": the target is
+                    // not a Realm at all — it is read by `EURules` from the Areas the
+                    // card marked, so the pair check below does not apply.
+                    if (fact.steps.every(s => s.field === 'warOnOwners')) {
+                        for (const step of fact.steps) steps.push(step);
+                        continue;
+                    }
                     // A War may be between two Realms with no seat (§13): the card
                     // states it, and both are in the game's own realm table.
                     const inGame = id => (realmNames && realmNames[id])

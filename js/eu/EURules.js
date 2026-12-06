@@ -2107,6 +2107,15 @@ function answerPlace(state, mat, step) {
     // "on ›Hungarian Core Provinces" — the land the named Realm holds, read from
     // its mat when it sits here, else from the boards.
     if (place.kind === 'realm' || place.kind === 'chosen') {
+        // A ›Adjective the Realm table cannot resolve is still a word the map may
+        // print: the Area named after it is the answer (`word` carries it).
+        if (!place.of && place.word) {
+            const stem = String(place.word).toLowerCase().replace(/(?:i?an|ese|ish|ic|n)$/, '');
+            const areas = Object.keys(EURules.faiths(state)).filter(a =>
+                a.toLowerCase().split(/[^a-z]+/).includes(stem));
+            if (areas.length) return { area: areas.sort()[0], why: 'область на карте носит имя «' + place.word + '»' };
+            return null;
+        }
         // "any ›Hungarian Areas" — the ADJECTIVE of a Realm's name ("Hungary" is
         // printed as "Hungarian" in front of the noun). The Realm is the one whose
         // name starts with that word; a word that names no Realm stays as printed,
@@ -8351,7 +8360,7 @@ function applyEventStep(state, step) {
     // A printed War between two Realms (§16.3): neither side may be a seat, so it is
     // read before the mat is: the card says the War happened, and a War needs no
     // mat to exist.
-    if (step.field === 'war') return applyFactWar(state, step);
+    if (step.field === 'war' || step.field === 'warOnOwners') return applyFactWar(state, step);
     const target = Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
         .find(m => m && m.id === step.who);
     if (!target) return null;
@@ -8662,6 +8671,35 @@ function realmAtTable(state, raw) {
  *   printed:string, clamped:boolean, refused?:string}}
  */
 function applyFactWar(state, step) {
+    // "›Hungary, if an NPR, Declares War on the [Town]/[Vassal token] Owners": the
+    // target is not a Realm but whoever holds the Towns the card just marked. One
+    // War per Owner, declared by the named Realm (an NPR: `onlyNpr` skips a seat).
+    if (step.field === 'warOnOwners') {
+        const who = EUNpr.realmById(String(step.who)) ? step.who : null;
+        const skipSeat = step.onlyNpr && Object.values(state.mats || {}).some(m => m && m.id === step.who);
+        if (!who || skipSeat) {
+            return { field: 'war', who: step.who, target: null, amount: 0, before: 0, after: 0,
+                printed: step.printed, clamped: false,
+                refused: skipSeat ? 'держава «' + step.who + '» не NPR: условие карты не выполнено'
+                    : 'державы «' + step.who + '» нет ни за столом, ни без игрока' };
+        }
+        const areas = (state.eventTouched || []).map(a => String(a || '').toUpperCase());
+        const owners = [];
+        for (const { mat } of matsAtTable(state)) {
+            const holds = EURules.landOf(state, mat)
+                .some(p => areas.includes(String(p.area || '').toUpperCase())
+                    && (p.town || p.vassal || (mat.towns || []).some(t => String(t.area || '').toUpperCase() === String(p.area || '').toUpperCase())));
+            if (holds) owners.push(mat.id);
+        }
+        const done = [];
+        for (const owner of owners) {
+            const got = applyFactWar(state, { who: step.who, target: owner, printed: step.printed });
+            if (got && !got.refused) done.push(owner);
+        }
+        return { field: 'war', who: step.who, target: done, amount: done.length, before: 0,
+            after: done.length, printed: step.printed, clamped: false,
+            refused: done.length ? undefined : 'в названных областях нет держав с городами' };
+    }
     const norm = s => String(s || '').toLowerCase().replace(/[.’']/g, '').trim();
     const seats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
     const a = seats.find(m => m.id === step.who) ? step.who : step.who;
@@ -9003,7 +9041,10 @@ EURules.eventPlay = function eventPlay(state, card, option, seat) {
             return;
         }
         const applied = applyEventStep(state, Object.assign({}, step, { who: who || step.who }));
-        if (applied && applied.area) state.eventTouched.push(applied.area);
+        // Only an Area that actually took the token counts as \"affected\": a refused
+        // step touched nothing, and the \"Place N [Rebel Units] in the affected Areas\"
+        // after it must not read it as a place that happened.
+        if (applied && applied.area && !applied.refused) state.eventTouched.push(applied.area);
         // A token that found no Area on the map or no Realm at the table is a
         // refusal, not a step: the card says it, and nothing was written.
         if (applied && applied.refused) refused.push({ sentence: step.printed, why: applied.refused });
