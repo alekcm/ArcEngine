@@ -3990,6 +3990,55 @@ EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
 };
 
 /** The Mission hand of a Realm, filled to the printed size when it is empty. */
+/**
+ * §17.2 "Mission Prerequisites": the printed chain `1A → 2A` says which Missions
+ * of the same Realm must be completed before another one can be picked. The arrow
+ * splits the chain: IDs to its left are the prerequisites, IDs to its right are
+ * what this one unlocks. A bold mark in the source text is just emphasis.
+ * @param {string} chain the printed `chain` of a Mission face
+ * @returns {{before:string[], after:string[]}}
+ */
+function missionChain(chain) {
+    const text = String(chain || '');
+    if (!text.trim()) return { before: [], after: [] };
+    // The bold mark is the Mission's OWN ID; what stands to its left is the list
+    // of Missions that must be completed first, what stands to its right is what
+    // completing this one unlocks ("1A → **2A** → 3A" = needs 1A, unlocks 3A).
+    const parts = text.split(/→|->/);
+    const markIndex = Math.max(0, parts.findIndex(p => /\*\*/.test(p)));
+    const ids = str => String(str || '').replace(/\*/g, '').split(/,| or /i)
+        .map(x => x.trim().toUpperCase()).filter(x => /^\d[A-E]$/.test(x));
+    return {
+        before: ids(parts.slice(0, markIndex).join(',')),
+        after: ids(parts.slice(markIndex + 1).join(',')),
+    };
+}
+
+/** The printed `N A` mark of a Mission face, or null. */
+function missionMark(face) {
+    const hit = String((face && face.chain) || '').match(/\*\*(\d[A-E])\*\*/);
+    return hit ? hit[1].toUpperCase() : null;
+}
+
+/**
+ * May this Mission be picked now? §17.2: "Certain Missions require you to have
+ * completed at least 1 of the listed prerequisite Missions before they can be
+ * picked." A Mission with no prerequisites is always eligible.
+ */
+function missionEligible(face, doneFaces, all) {
+    const { before } = missionChain(face.chain);
+    if (!before.length) return true;
+    const doneMarks = new Set(doneFaces.map(id => {
+        const f = all.find(x => x.id === id);
+        return missionMark(f);
+    }).filter(Boolean));
+    const doneIds = new Set(doneFaces);
+    // "at least 1 of the listed" — the printed IDs are marks within the Realm's
+    // own chain, and a chain mark names the Mission that carries it.
+    return before.some(mark => doneMarks.has(mark)
+        || doneFaces.some(id => (missionChain((all.find(x => x.id === id) || {}).chain).after).includes(mark)));
+}
+
 function missionHand(state, mat) {
     if (!Array.isArray(mat.missions)) mat.missions = [];
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
@@ -4010,7 +4059,10 @@ function missionHand(state, mat) {
     const done = mat.missionsDone || [];
     const aside = mat.missionsAside || [];
     while (pool.length && mat.missions.length < EURulesData.CARDS.MISSIONS) {
-        const next = pool.find(m => !done.includes(m.id) && !aside.includes(m.id) && !mat.missions.some(x => x.id === m.id));
+        const next = pool.find(m => !done.includes(m.id) && !aside.includes(m.id)
+            && !mat.missions.some(x => x.id === m.id)
+            // §17.2: a Mission whose chain names a prerequisite waits for it.
+            && missionEligible(m, done, all));
         if (!next) break;
         mat.missions.push({ id: next.id, scored: false });
     }

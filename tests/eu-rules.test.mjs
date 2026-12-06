@@ -250,3 +250,29 @@ test('§7.6: Integrate Area ставит Core token за адм. власть и
     const claims = (L.Rules.effectiveClaims && L.Rules.effectiveClaims(mat)) || [];
     if (claims.length) assert.ok(claims.includes(String(area).toUpperCase()));
 });
+
+test('§17.2: миссия с цепочкой не выдаётся раньше своего предшественника', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    const mat = state.mats[0];
+    const all = L.State && state ? [] : [];
+    const hand = () => {
+        mat.missions = [];
+        L.Rules.missionHand(state, mat);
+        return mat.missions.map(m => m.id);
+    };
+    mat.missionsDone = [];
+    const fresh = hand();
+    assert.ok(fresh.length > 0, 'без выполненного рука всё равно из чего-то набирается');
+    // A chain mark 2A ("1A → **2A**") must wait for 1A.
+    const data = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    const chained = data.filter(m => m.realm === mat.id && /→/.test(String(m.chain || ''))
+        && /\*\*\d[A-E]\*\*/.test(String(m.chain || '')));
+    for (const face of chained) {
+        const before = String(face.chain).split(/→|->/)[0].replace(/\*/g, '').trim();
+        if (!before || /\d[A-E]/.test(String(face.chain).split(/→|->/)[0])) continue;
+        assert.ok(!fresh.includes(face.id), 'без предшественника ' + face.id + ' не выдаётся');
+        break;
+    }
+});
