@@ -1073,12 +1073,15 @@ function setupTown(text) {
 
 /** One 1618 card record of a Realm: the same fields a 1444 setup card has. */
 function card1618(realmId, card, source) {
+    // "All Provinces in X" is a whole Area the Realm holds, not a Town: it goes to
+    // `areas` the way `parseSetupCard` writes it, so a reader of a mat never has
+    // to tell a Town from a bare `{area}` entry in the same list.
     const provinces = (card.provinces || []).map(raw => {
         const [name, mark] = String(raw).split('\u0000');
         return { name, large: mark === 'L' };
     })
-        .concat((card.extra || []).map(setupTown))
-        .concat((card.areas || []).map(area => ({ area })));
+        .concat((card.extra || []).map(setupTown));
+    const areas = (card.areas || []).slice();
     const distant = (card.distant || []).map(setupTown);
     return {
         id: realmId,
@@ -1088,6 +1091,8 @@ function card1618(realmId, card, source) {
         religion: card.religion || '',
         provinces,
         distantProvinces: distant,
+        // The Areas the card names whole ("All Provinces in Moscow & Ryazan").
+        areas,
         provinceChoice: Boolean(card.provinceChoice),
         // A choice is a list of pairs of `{name, large}` Provinces, the same shape
         // `parseSetupCard` prints, so every reader of a mat reads one shape.
@@ -1177,10 +1182,13 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
                 // "Bohemia", "Royal Hungary": the card names an AREA here, because
                 // the map prints no Town of that name. A name that IS a Province
                 // (Tirol, Sundgau) stays a Province — the map's own answer decides.
-                if (!PROVINCE_KEYS.has(clean.toUpperCase()) && EUGeographyNames(clean)) {
+                // "Cusco" on S3-05's card is the map's `Cuzco`: the alias list
+                // decides, so the data holds the spelling every reader resolves.
+                const canon = PROVINCE_CANON.get(clean.toUpperCase()) || clean;
+                if (!PROVINCE_KEYS.has(canon.toUpperCase()) && EUGeographyNames(clean)) {
                     card.areas.push(EUGeographyNames(clean));
                 } else {
-                    card.provinces.push(large ? clean + '\u0000L' : clean);
+                    card.provinces.push(large ? canon + '\u0000L' : canon);
                 }
             }
         }
@@ -1257,7 +1265,10 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
                 // the board: the booklet's Bot rows put the deck's name where a
                 // player's row puts its Realm, and pieces stand on the Towns.
                 if (/Bot$/i.test(m[1].trim())) continue;
-                card.military.push([m[1].replace(/\s*\[[^\]]*\]/g, '').trim(), m[2].trim()]);
+                const whereRaw = m[1].replace(/\s*\[[^\]]*\]/g, '').trim();
+                // "Cusco (Army 1: …)" on S3-05's card names the map's `Cuzco`.
+                const whereCanon = PROVINCE_CANON.get(whereRaw.toUpperCase()) || whereRaw;
+                card.military.push([whereCanon, m[2].trim()]);
             }
         }
         if (choose) {
@@ -1328,11 +1339,21 @@ function EUGeographyNames(raw) {
 
 /** The printed Province names of the 1444 board, upper-cased. */
 let PROVINCE_KEYS = new Set();
+/** Printed Town name -> the spelling the map uses ("Cusco" is "Cuzco" there). */
+let PROVINCE_CANON = new Map();
 /** The printed Area names of the 1444 board, with the geography aliases. */
 let AREA_KEYS = new Map();
 function loadAreaKeys() {
     const book = buildGeography(ROOT);
     PROVINCE_KEYS = new Set(Object.keys(book.years[1444].provinces || {}).map(n => n.toUpperCase()));
+    // A Scenario card may spell a Town the way its own page does: S3-05's
+    // "Cusco/Inca" prints `Cusco` where the map prints `Cuzco`. The geography
+    // book's own alias list is the only authority for that, so it is applied —
+    // not guessed from a fuzzy match.
+    PROVINCE_CANON = new Map();
+    for (const [alias, target] of Object.entries(book.provinceAliases || {})) {
+        PROVINCE_CANON.set(String(alias).toUpperCase(), target);
+    }
     const map = new Map();
     for (const area of book.years[1444].areas) map.set(String(area.name).toUpperCase(), area.name);
     for (const [alias, target] of Object.entries(book.areaAliases || {})) {

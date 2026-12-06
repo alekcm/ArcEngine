@@ -185,7 +185,11 @@ const EUPlayers = {
         const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
         const yearly = EUGeography.snapshot(stateOrYear);
         const list = [];
-        for (const p of (s.provinces || []).concat(s.distantProvinces || [])) {
+        // A Scenario card writes "All Provinces in X" into `areas` rather than
+        // into `provinces`: every Province of that Area is a starting Town too.
+        const all = (s.provinces || []).concat(s.distantProvinces || [])
+            .concat((s.areas || []).map(area => ({ area })));
+        for (const p of all) {
             // "All in AUSTRIA, TIROL, …, plus Sundgau" — a Scenario table prints a
             // whole Area by name: every Province of that Area is a starting Town,
             // read from the Army book, never typed out a second time.
@@ -309,13 +313,14 @@ const EUPlayers = {
                 };
                 const location = EURulesData.ARMY.LAND.includes(type)
                     ? landPlace() : EUGeography.seaName(where);
-                // "… (L. Ship), not on the map" / "Not on Map (Army 1: …)": the unit
-                // stands in the Supply, so its place is printed as no place at all.
+                // "… (L. Ship), not on the map" / "Not on Map (Army 1: …)": the card
+                // prints the unit with no place, which is a place of its own — the
+                // Supply. It is kept with `where: null` so the mat's Reserve counts
+                // it and the panel can list it, instead of dropping the piece.
                 if (!location && !/not\s+on\s+(the\s+)?map/i.test(String(where))) {
                     throw new Error(realm.id + ': неизвестное место войск ' + where);
                 }
-                if (!location) continue;
-                out.push({ type, count, where: location, mercenary: false });
+                out.push({ type, count, where: location || null, mercenary: false });
             }
         }
         return out;

@@ -380,12 +380,12 @@ const EU_DATA = {
               {
                 "name": "Antwerpen",
                 "large": false
-              },
-              {
-                "area": "ARAGON"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "ARAGON"
+            ],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -651,21 +651,15 @@ const EU_DATA = {
               {
                 "name": "Zagreb",
                 "large": false
-              },
-              {
-                "area": "AUSTRIA"
-              },
-              {
-                "area": "TIROL"
-              },
-              {
-                "area": "BOHEMIA"
-              },
-              {
-                "area": "ROYAL HUNGARY"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "AUSTRIA",
+              "TIROL",
+              "BOHEMIA",
+              "ROYAL HUNGARY"
+            ],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -1306,6 +1300,7 @@ const EU_DATA = {
               }
             ],
             "distantProvinces": [],
+            "areas": [],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -1974,15 +1969,6 @@ const EU_DATA = {
               {
                 "name": "Canarias",
                 "large": false
-              },
-              {
-                "area": "CASTILE"
-              },
-              {
-                "area": "LEON"
-              },
-              {
-                "area": "ANDALUCIA"
               }
             ],
             "distantProvinces": [
@@ -2030,6 +2016,11 @@ const EU_DATA = {
                 "name": "Philippines",
                 "large": false
               }
+            ],
+            "areas": [
+              "CASTILE",
+              "LEON",
+              "ANDALUCIA"
             ],
             "provinceChoice": false,
             "vassals": [],
@@ -3020,18 +3011,14 @@ const EU_DATA = {
               {
                 "name": "Picardie",
                 "large": false
-              },
-              {
-                "area": "BRITTANY & NORMANDY"
-              },
-              {
-                "area": "AQUITAINE"
-              },
-              {
-                "area": "LOIRE"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "BRITTANY & NORMANDY",
+              "AQUITAINE",
+              "LOIRE"
+            ],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -3615,7 +3602,7 @@ const EU_DATA = {
             "card": "",
             "provinces": [
               {
-                "name": "Cusco",
+                "name": "Cuzco",
                 "large": true
               }
             ],
@@ -3628,7 +3615,7 @@ const EU_DATA = {
             "merchants": [],
             "military": [
               {
-                "where": "Cusco",
+                "where": "Cuzco",
                 "what": "Army 1: 1 Infantry"
               }
             ],
@@ -5284,11 +5271,7 @@ const EU_DATA = {
             "card": "011-2",
             "set": "1618",
             "religion": "Protestant",
-            "provinces": [
-              {
-                "area": "NETHERLANDS"
-              }
-            ],
+            "provinces": [],
             "distantProvinces": [
               {
                 "name": "Guyana",
@@ -5302,6 +5285,9 @@ const EU_DATA = {
                 "name": "Timor",
                 "large": false
               }
+            ],
+            "areas": [
+              "NETHERLANDS"
             ],
             "provinceChoice": false,
             "vassals": [],
@@ -6154,30 +6140,18 @@ const EU_DATA = {
               {
                 "name": "Zaporoze",
                 "large": false
-              },
-              {
-                "area": "MAZOVIA & MALOPOLSKA"
-              },
-              {
-                "area": "RED RUTHENIA"
-              },
-              {
-                "area": "LITHUANIA"
-              },
-              {
-                "area": "WHITE RUTHENIA"
-              },
-              {
-                "area": "WESTERN UKRAINE"
-              },
-              {
-                "area": "EASTERN UKRAINE"
-              },
-              {
-                "area": "KAZAN"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "MAZOVIA & MALOPOLSKA",
+              "RED RUTHENIA",
+              "LITHUANIA",
+              "WHITE RUTHENIA",
+              "WESTERN UKRAINE",
+              "EASTERN UKRAINE",
+              "KAZAN"
+            ],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -6574,33 +6548,19 @@ const EU_DATA = {
               {
                 "name": "Olonets",
                 "large": false
-              },
-              {
-                "area": "MOSCOW & RYAZAN"
-              },
-              {
-                "area": "CENTRAL RUSSIA"
-              },
-              {
-                "area": "NOVGOROD"
-              },
-              {
-                "area": "POMORYE"
-              },
-              {
-                "area": "VOLOGDA"
-              },
-              {
-                "area": "PERM"
-              },
-              {
-                "area": "KAZAN"
-              },
-              {
-                "area": "SARATOV"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "MOSCOW & RYAZAN",
+              "CENTRAL RUSSIA",
+              "NOVGOROD",
+              "POMORYE",
+              "VOLOGDA",
+              "PERM",
+              "KAZAN",
+              "SARATOV"
+            ],
             "provinceChoice": false,
             "vassals": [
               {
@@ -6966,7 +6926,7 @@ const EU_DATA = {
                 "large": false
               },
               {
-                "name": "Messina",
+                "name": "Mesina",
                 "large": false
               },
               {
@@ -7042,18 +7002,14 @@ const EU_DATA = {
               {
                 "name": "Oran",
                 "large": false
-              },
-              {
-                "area": "CASTILE"
-              },
-              {
-                "area": "LEON"
-              },
-              {
-                "area": "ARAGON"
               }
             ],
             "distantProvinces": [],
+            "areas": [
+              "CASTILE",
+              "LEON",
+              "ARAGON"
+            ],
             "provinceChoice": false,
             "vassals": [],
             "influence": [
@@ -53063,7 +53019,8 @@ const EU_DATA = {
         "berslagen": "Bergslagen",
         "lisbon": "Lisboa",
         "messina": "Mesina",
-        "cusco": "Cuzco"
+        "cusco": "Cuzco",
+        "smeredevo": "Smederevo"
       },
       "areaAliases": {
         "lombardi": "LOMBARDY",
@@ -69113,6 +69070,7 @@ const EU_DATA = {
                 }
               ],
               "distantProvinces": [],
+              "areas": [],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -69203,39 +69161,21 @@ const EU_DATA = {
                 {
                   "name": "Zaporoze",
                   "large": false
-                },
-                {
-                  "area": "MOSCOW & RYAZAN"
-                },
-                {
-                  "area": "CENTRAL RUSSIA"
-                },
-                {
-                  "area": "NOVGOROD"
-                },
-                {
-                  "area": "KARELIA"
-                },
-                {
-                  "area": "POMORYE"
-                },
-                {
-                  "area": "VOLOGDA"
-                },
-                {
-                  "area": "PERM"
-                },
-                {
-                  "area": "KAZAN"
-                },
-                {
-                  "area": "EASTERN UKRAINE"
-                },
-                {
-                  "area": "SARATOV"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "MOSCOW & RYAZAN",
+                "CENTRAL RUSSIA",
+                "NOVGOROD",
+                "KARELIA",
+                "POMORYE",
+                "VOLOGDA",
+                "PERM",
+                "KAZAN",
+                "EASTERN UKRAINE",
+                "SARATOV"
+              ],
               "provinceChoice": false,
               "vassals": [
                 {
@@ -69331,18 +69271,14 @@ const EU_DATA = {
                 {
                   "name": "Sundgau",
                   "large": false
-                },
-                {
-                  "area": "SEINE"
-                },
-                {
-                  "area": "AQUITAINE"
-                },
-                {
-                  "area": "LOIRE"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "SEINE",
+                "AQUITAINE",
+                "LOIRE"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -69437,18 +69373,14 @@ const EU_DATA = {
                 {
                   "name": "Oran",
                   "large": false
-                },
-                {
-                  "area": "CASTILE"
-                },
-                {
-                  "area": "LEON"
-                },
-                {
-                  "area": "ARAGON"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "CASTILE",
+                "LEON",
+                "ARAGON"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -69523,24 +69455,16 @@ const EU_DATA = {
                 {
                   "name": "Braunschweig",
                   "large": false
-                },
-                {
-                  "area": "EAST ANGLIA"
-                },
-                {
-                  "area": "WALES & WESSEX"
-                },
-                {
-                  "area": "NORTHUMBRIA"
-                },
-                {
-                  "area": "SCOTLAND"
-                },
-                {
-                  "area": "IRELAND"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "EAST ANGLIA",
+                "WALES & WESSEX",
+                "NORTHUMBRIA",
+                "SCOTLAND",
+                "IRELAND"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -69647,27 +69571,17 @@ const EU_DATA = {
                 {
                   "name": "Lwów",
                   "large": false
-                },
-                {
-                  "area": "AUSTRIA"
-                },
-                {
-                  "area": "TIROL"
-                },
-                {
-                  "area": "BOHEMIA"
-                },
-                {
-                  "area": "ROYAL HUNGARY"
-                },
-                {
-                  "area": "HUNGARIAN PLAIN"
-                },
-                {
-                  "area": "TRANSYLVANIA"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "AUSTRIA",
+                "TIROL",
+                "BOHEMIA",
+                "ROYAL HUNGARY",
+                "HUNGARIAN PLAIN",
+                "TRANSYLVANIA"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -70248,7 +70162,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Smeredevo",
+                  "name": "Smederevo",
                   "large": false
                 },
                 {
@@ -71826,7 +71740,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Messina",
+                  "name": "Mesina",
                   "large": false
                 },
                 {
@@ -71926,21 +71840,15 @@ const EU_DATA = {
                 {
                   "name": "Zagreb",
                   "large": false
-                },
-                {
-                  "area": "AUSTRIA"
-                },
-                {
-                  "area": "TIROL"
-                },
-                {
-                  "area": "BOHEMIA"
-                },
-                {
-                  "area": "ROYAL HUNGARY"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "AUSTRIA",
+                "TIROL",
+                "BOHEMIA",
+                "ROYAL HUNGARY"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -72023,6 +71931,7 @@ const EU_DATA = {
                 }
               ],
               "distantProvinces": [],
+              "areas": [],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -72085,33 +71994,19 @@ const EU_DATA = {
                 {
                   "name": "Olonets",
                   "large": false
-                },
-                {
-                  "area": "MOSCOW & RYAZAN"
-                },
-                {
-                  "area": "CENTRAL RUSSIA"
-                },
-                {
-                  "area": "NOVGOROD"
-                },
-                {
-                  "area": "POMORYE"
-                },
-                {
-                  "area": "VOLOGDA"
-                },
-                {
-                  "area": "PERM"
-                },
-                {
-                  "area": "KAZAN"
-                },
-                {
-                  "area": "SARATOV"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "MOSCOW & RYAZAN",
+                "CENTRAL RUSSIA",
+                "NOVGOROD",
+                "POMORYE",
+                "VOLOGDA",
+                "PERM",
+                "KAZAN",
+                "SARATOV"
+              ],
               "provinceChoice": false,
               "vassals": [
                 {
@@ -72195,30 +72090,18 @@ const EU_DATA = {
                 {
                   "name": "Zaporoze",
                   "large": false
-                },
-                {
-                  "area": "MAZOVIA & MALOPOLSKA"
-                },
-                {
-                  "area": "RED RUTHENIA"
-                },
-                {
-                  "area": "LITHUANIA"
-                },
-                {
-                  "area": "WHITE RUTHENIA"
-                },
-                {
-                  "area": "WESTERN UKRAINE"
-                },
-                {
-                  "area": "EASTERN UKRAINE"
-                },
-                {
-                  "area": "KAZAN"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "MAZOVIA & MALOPOLSKA",
+                "RED RUTHENIA",
+                "LITHUANIA",
+                "WHITE RUTHENIA",
+                "WESTERN UKRAINE",
+                "EASTERN UKRAINE",
+                "KAZAN"
+              ],
               "provinceChoice": false,
               "vassals": [
                 {
@@ -72610,7 +72493,7 @@ const EU_DATA = {
                   "large": false
                 },
                 {
-                  "name": "Poszony",
+                  "name": "Pozsony",
                   "large": false
                 },
                 {
@@ -72973,7 +72856,7 @@ const EU_DATA = {
               "card": "",
               "provinces": [
                 {
-                  "name": "Lisbon",
+                  "name": "Lisboa",
                   "large": true
                 },
                 {
@@ -73125,7 +73008,7 @@ const EU_DATA = {
               "card": "",
               "provinces": [
                 {
-                  "name": "Cusco",
+                  "name": "Cuzco",
                   "large": true
                 }
               ],
@@ -73138,7 +73021,7 @@ const EU_DATA = {
               "merchants": [],
               "military": [
                 {
-                  "where": "Cusco",
+                  "where": "Cuzco",
                   "what": "Army 1: 1 Infantry"
                 }
               ],
@@ -73990,12 +73873,11 @@ const EU_DATA = {
               "card": "011-2",
               "set": "1618",
               "religion": "Protestant",
-              "provinces": [
-                {
-                  "area": "NETHERLANDS"
-                }
-              ],
+              "provinces": [],
               "distantProvinces": [],
+              "areas": [
+                "NETHERLANDS"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -74090,6 +73972,7 @@ const EU_DATA = {
                 }
               ],
               "distantProvinces": [],
+              "areas": [],
               "provinceChoice": false,
               "vassals": [
                 {
@@ -74172,6 +74055,7 @@ const EU_DATA = {
                 }
               ],
               "distantProvinces": [],
+              "areas": [],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -74230,21 +74114,15 @@ const EU_DATA = {
                 {
                   "name": "Silesia",
                   "large": false
-                },
-                {
-                  "area": "AUSTRIA"
-                },
-                {
-                  "area": "TIROL"
-                },
-                {
-                  "area": "BOHEMIA"
-                },
-                {
-                  "area": "ROYAL HUNGARY"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "AUSTRIA",
+                "TIROL",
+                "BOHEMIA",
+                "ROYAL HUNGARY"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -74332,12 +74210,12 @@ const EU_DATA = {
                 {
                   "name": "Antwerpen",
                   "large": false
-                },
-                {
-                  "area": "ARAGON"
                 }
               ],
               "distantProvinces": [],
+              "areas": [
+                "ARAGON"
+              ],
               "provinceChoice": false,
               "vassals": [],
               "influence": [
@@ -74419,6 +74297,7 @@ const EU_DATA = {
                 }
               ],
               "distantProvinces": [],
+              "areas": [],
               "provinceChoice": false,
               "vassals": [],
               "influence": [

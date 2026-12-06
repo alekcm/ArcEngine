@@ -35,6 +35,9 @@ export const PROVINCE_ALIASES = {
     messina: 'Mesina',
     // S3-05 prints the Inca capital with an "s"; the board spells it CUZCO.
     cusco: 'Cuzco',
+    // S2-05's Ottomans row prints "Smeredevo" for the Serbian town the board
+    // spells SMEDEREVO — a letter swap in the same word, not another Province.
+    smeredevo: 'Smederevo',
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.

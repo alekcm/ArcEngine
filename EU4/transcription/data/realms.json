@@ -373,12 +373,12 @@
           {
             "name": "Antwerpen",
             "large": false
-          },
-          {
-            "area": "ARAGON"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "ARAGON"
+        ],
         "provinceChoice": false,
         "vassals": [],
         "influence": [
@@ -644,21 +644,15 @@
           {
             "name": "Zagreb",
             "large": false
-          },
-          {
-            "area": "AUSTRIA"
-          },
-          {
-            "area": "TIROL"
-          },
-          {
-            "area": "BOHEMIA"
-          },
-          {
-            "area": "ROYAL HUNGARY"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "AUSTRIA",
+          "TIROL",
+          "BOHEMIA",
+          "ROYAL HUNGARY"
+        ],
         "provinceChoice": false,
         "vassals": [],
         "influence": [
@@ -1299,6 +1293,7 @@
           }
         ],
         "distantProvinces": [],
+        "areas": [],
         "provinceChoice": false,
         "vassals": [],
         "influence": [
@@ -1967,15 +1962,6 @@
           {
             "name": "Canarias",
             "large": false
-          },
-          {
-            "area": "CASTILE"
-          },
-          {
-            "area": "LEON"
-          },
-          {
-            "area": "ANDALUCIA"
           }
         ],
         "distantProvinces": [
@@ -2023,6 +2009,11 @@
             "name": "Philippines",
             "large": false
           }
+        ],
+        "areas": [
+          "CASTILE",
+          "LEON",
+          "ANDALUCIA"
         ],
         "provinceChoice": false,
         "vassals": [],
@@ -3013,18 +3004,14 @@
           {
             "name": "Picardie",
             "large": false
-          },
-          {
-            "area": "BRITTANY & NORMANDY"
-          },
-          {
-            "area": "AQUITAINE"
-          },
-          {
-            "area": "LOIRE"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "BRITTANY & NORMANDY",
+          "AQUITAINE",
+          "LOIRE"
+        ],
         "provinceChoice": false,
         "vassals": [],
         "influence": [
@@ -3608,7 +3595,7 @@
         "card": "",
         "provinces": [
           {
-            "name": "Cusco",
+            "name": "Cuzco",
             "large": true
           }
         ],
@@ -3621,7 +3608,7 @@
         "merchants": [],
         "military": [
           {
-            "where": "Cusco",
+            "where": "Cuzco",
             "what": "Army 1: 1 Infantry"
           }
         ],
@@ -5277,11 +5264,7 @@
         "card": "011-2",
         "set": "1618",
         "religion": "Protestant",
-        "provinces": [
-          {
-            "area": "NETHERLANDS"
-          }
-        ],
+        "provinces": [],
         "distantProvinces": [
           {
             "name": "Guyana",
@@ -5295,6 +5278,9 @@
             "name": "Timor",
             "large": false
           }
+        ],
+        "areas": [
+          "NETHERLANDS"
         ],
         "provinceChoice": false,
         "vassals": [],
@@ -6147,30 +6133,18 @@
           {
             "name": "Zaporoze",
             "large": false
-          },
-          {
-            "area": "MAZOVIA & MALOPOLSKA"
-          },
-          {
-            "area": "RED RUTHENIA"
-          },
-          {
-            "area": "LITHUANIA"
-          },
-          {
-            "area": "WHITE RUTHENIA"
-          },
-          {
-            "area": "WESTERN UKRAINE"
-          },
-          {
-            "area": "EASTERN UKRAINE"
-          },
-          {
-            "area": "KAZAN"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "MAZOVIA & MALOPOLSKA",
+          "RED RUTHENIA",
+          "LITHUANIA",
+          "WHITE RUTHENIA",
+          "WESTERN UKRAINE",
+          "EASTERN UKRAINE",
+          "KAZAN"
+        ],
         "provinceChoice": false,
         "vassals": [],
         "influence": [
@@ -6567,33 +6541,19 @@
           {
             "name": "Olonets",
             "large": false
-          },
-          {
-            "area": "MOSCOW & RYAZAN"
-          },
-          {
-            "area": "CENTRAL RUSSIA"
-          },
-          {
-            "area": "NOVGOROD"
-          },
-          {
-            "area": "POMORYE"
-          },
-          {
-            "area": "VOLOGDA"
-          },
-          {
-            "area": "PERM"
-          },
-          {
-            "area": "KAZAN"
-          },
-          {
-            "area": "SARATOV"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "MOSCOW & RYAZAN",
+          "CENTRAL RUSSIA",
+          "NOVGOROD",
+          "POMORYE",
+          "VOLOGDA",
+          "PERM",
+          "KAZAN",
+          "SARATOV"
+        ],
         "provinceChoice": false,
         "vassals": [
           {
@@ -6959,7 +6919,7 @@
             "large": false
           },
           {
-            "name": "Messina",
+            "name": "Mesina",
             "large": false
           },
           {
@@ -7035,18 +6995,14 @@
           {
             "name": "Oran",
             "large": false
-          },
-          {
-            "area": "CASTILE"
-          },
-          {
-            "area": "LEON"
-          },
-          {
-            "area": "ARAGON"
           }
         ],
         "distantProvinces": [],
+        "areas": [
+          "CASTILE",
+          "LEON",
+          "ARAGON"
+        ],
         "provinceChoice": false,
         "vassals": [],
         "influence": [

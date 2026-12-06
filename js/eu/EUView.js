@@ -436,6 +436,11 @@ const EUView = {
             army: {
                 reserve: EUBudget.reserve(state.mats[seat] || {}),
                 mine: (state.mats[seat] && state.mats[seat].armies) || [],
+                // A Unit the setup card prints "Not on Map" stands in the Supply: it
+                // has no Army yet, so it is listed here rather than lost.
+                supply: ((state.mats[seat] || {}).units || [])
+                    .filter(u => !u.where && (u.count || 0) > 0)
+                    .map(u => ({ type: u.type, count: u.count })),
                 prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
                     .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary') }])),
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,

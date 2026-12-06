@@ -440,6 +440,10 @@ const EUApp = {
                     <span class="eu-res-dep"><b>${army.reserve.deployed}</b> в строю</span>
                     <span class="eu-res-cap">ёмкость ${army.reserve.capacity}</span>
                 </div>
+                ${(army.supply || []).length ? `<div class="eu-supply">
+                    <span class="eu-hint">В запасе (карта печатает «Not on Map»): ${army.supply
+                        .map(u => u.count + ' × ' + unitName(u.type)).join(', ')}</span>
+                </div>` : ''}
             </header>
             ${army.reserve.exhausted ? `<div class="eu-refresh-row">
                 <span class="eu-hint">Усталых ${army.reserve.exhausted}: вернуть в строй — 1 военная власть за ${EURulesData.ARMY.REFRESH_PER_POWER}, ход не тратится.</span>
