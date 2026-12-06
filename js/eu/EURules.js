@@ -4601,6 +4601,72 @@ function shipCount(mat, key, kind) {
         && (!kind || u.type === kind) ? u.count : 0), 0);
 }
 
+/**
+ * Tax Value the Realm holds across a list of Areas and Provinces ("in any of A, B",
+ * "among Kazan, or any Provinces in SARATOV"). An Area token counts all its Provinces;
+ * a Province token counts itself; each Province counts once. Null if a name is unread.
+ */
+function taxValueIn(state, mat, text, withVassals) {
+    const tokens = missionList(text).map(t => t.replace(/^any\s+(?:Provinces\s+in\s+)?/i, '').trim()).filter(Boolean);
+    if (!tokens.length) return null;
+    const names = new Set();
+    for (const token of tokens) {
+        const area = EUGeography.areaName(token, state);
+        if (area) { areaProvinces(state, area).forEach(n => names.add(n)); continue; }
+        const province = EUGeography.provinceName(token, state);
+        if (province) { names.add(province); continue; }
+        return null;
+    }
+    const owned = ownedProvinceNames(mat, withVassals);
+    const snapshot = EUGeography.snapshot(state);
+    let total = 0;
+    for (const n of names) if (owned.has(n)) total += Number(snapshot.provinces[n].tax) || 0;
+    return total;
+}
+
+/** Owned Provinces with a Port, in the listed Areas (or any Province when the list is null). */
+function ownedPortCount(state, mat, areaText, withVassals) {
+    const owned = ownedProvinceNames(mat, withVassals);
+    const snapshot = EUGeography.snapshot(state);
+    let names;
+    if (areaText === null) names = Object.keys(snapshot.provinces);
+    else {
+        const target = missionTargets(state, areaText, 'areas');
+        if (!target) return null;
+        names = target.areas.flatMap(name => areaProvinces(state, name));
+    }
+    return names.filter(n => owned.has(n) && (snapshot.provinces[n].ports || []).length > 0).length;
+}
+
+/**
+ * Distinct owned Provinces across a mixed list: an Area token counts its Provinces, a
+ * Province token counts itself, a Territory token counts 1 when a Colony stands in it.
+ * "any 2+ of Kazan, Volga, or any Provinces in SARATOV" counts the owned ones among all.
+ */
+function countDistinctOwned(state, mat, text, withVassals) {
+    const tokens = missionList(text).map(t => t.replace(/^any\s+(?:Provinces\s+in\s+)?/i, '').trim()).filter(Boolean);
+    if (!tokens.length) return null;
+    const names = new Set();
+    const territories = new Set();
+    for (const token of tokens) {
+        const area = EUGeography.areaName(token, state);
+        if (area && EUColonies.territoryNumber(area, state) !== null) { territories.add(EUColonies.upper(area)); continue; }
+        if (area) { areaProvinces(state, area).forEach(n => names.add(n)); continue; }
+        const province = EUGeography.provinceName(token, state);
+        if (province) { names.add(province); continue; }
+        return null;
+    }
+    const owned = ownedProvinceNames(mat, withVassals);
+    const held = ownedTerritoryNames(mat);
+    return [...names].filter(n => owned.has(n)).length + [...territories].filter(t => held.has(t)).length;
+}
+
+/** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
+function fleetCount(mat, kind) {
+    return (mat.armies || []).reduce((n, a) => n + (a.units || [])
+        .reduce((k, u) => k + (u.type === kind ? u.count : 0), 0), 0);
+}
+
 /** A Port is Friendly when the Realm holds its Town and its Area is on the table. */
 function friendlyPort(state, mat, port) {
     if (!mat || !port || !townOf(mat, port.province)) return false;
@@ -5000,26 +5066,36 @@ function missionList(text) {
 }
 
 /**
- * Resolve a list to canonical Provinces or Areas, or null if any name is not read.
- * `kind` is fixed by the requirement's wording: "Provinces in X" names Areas,
- * "of A, B" and "A, B" name Provinces (a name can be both: Basra is an Area and a Province).
+ * Resolve a list to canonical Provinces, Areas or Territories, or null if any name is
+ * not read. `kind` is fixed by the requirement's wording: "Provinces in X" names
+ * Areas, "of A, B" and "A, B" name Provinces (a name can be both: Basra is an Area and
+ * a Province). A Territory (a circled-number Area with no Province, §02 map board) is
+ * owned by a Colony — a Small Town on it (EUColonies), so it is read from `mat.colonies`.
  */
 function missionTargets(state, text, kind) {
     const tokens = missionList(text);
     if (!tokens.length || !EUGeography) return null;
-    const names = [];
+    const provinces = [], areas = [], territories = [];
     for (const token of tokens) {
         if (kind === 'areas') {
             const area = EUGeography.areaName(token, state);
             if (!area) return null;
-            names.push(area);
-        } else {
-            const province = EUGeography.province(token, state);
-            if (!province) return null;
-            names.push(province.name);
+            areas.push(area);
+            continue;
         }
+        const province = EUGeography.province(token, state);
+        if (province) { provinces.push(province.name); continue; }
+        const area = EUGeography.areaName(token, state);
+        if (area && EUColonies.territoryNumber(area, state) !== null) { territories.push(area); continue; }
+        return null;
     }
-    return kind === 'areas' ? { provinces: [], areas: names } : { provinces: names, areas: [] };
+    return { provinces, areas, territories };
+}
+
+/** Province names of one Area, read from its printed list in the snapshot. */
+function areaProvinces(state, areaName) {
+    const area = EUGeography.snapshot(state).areas.find(a => a.name === areaName);
+    return area ? [...area.provinces] : [];
 }
 
 function ownedProvinceNames(mat, withVassals) {
@@ -5028,50 +5104,39 @@ function ownedProvinceNames(mat, withVassals) {
     return names;
 }
 
+/** Territories this Realm holds: a Colony (Small Town) stands in each. */
+function ownedTerritoryNames(mat) {
+    return new Set((mat.colonies || []).map(c => EUColonies.upper(c.area)));
+}
+
 function countOwned(state, mat, text, withVassals, kind) {
     const target = missionTargets(state, text, kind);
     if (!target) return null;
+    if (target.areas.length) {
+        const owned = ownedProvinceNames(mat, withVassals);
+        const inAreas = new Set(target.areas.flatMap(name => areaProvinces(state, name)));
+        return [...inAreas].filter(n => owned.has(n)).length;
+    }
     const owned = ownedProvinceNames(mat, withVassals);
-    if (target.provinces.length) return target.provinces.filter(n => owned.has(n)).length;
-    const areaSet = new Set(target.areas);
-    const inAreas = [...owned].filter(n => {
-        const province = EUGeography.province(n, state);
-        return province && areaSet.has(province.area);
-    });
-    return inAreas.length;
+    const held = ownedTerritoryNames(mat);
+    return target.provinces.filter(n => owned.has(n)).length
+        + target.territories.filter(n => held.has(EUColonies.upper(n))).length;
 }
 
 function allOwned(state, mat, text, withVassals, kind) {
     const target = missionTargets(state, text, kind);
     if (!target) return null;
-    const owned = ownedProvinceNames(mat, withVassals);
-    if (target.provinces.length) return target.provinces.every(n => owned.has(n));
-    return target.areas.every(name => {
-        const area = EUGeography.snapshot(state).areas.find(a => a.name === name);
-        return !!area && area.provinces.every(n => owned.has(n));
-    });
-}
-
-/** Ships of one kind the Realm has, at sea or in a Port (§4 Ships are Army Units). */
-function fleetCount(mat, kind) {
-    let n = 0;
-    for (const army of mat.armies || []) {
-        for (const unit of army.units || []) if (unit.type === kind) n += unit.count || 0;
+    if (target.areas.length) {
+        const owned = ownedProvinceNames(mat, withVassals);
+        return target.areas.every(name => {
+            const list = areaProvinces(state, name);
+            return list.length > 0 && list.every(n => owned.has(n));
+        });
     }
-    return n;
-}
-
-/** Tax Value (the printed Ducats of each Province) of owned Provinces in the named Areas. */
-function taxValueIn(state, mat, text, withVassals) {
-    const target = missionTargets(state, text, 'areas');
-    if (!target) return null;
     const owned = ownedProvinceNames(mat, withVassals);
-    let sum = 0;
-    for (const name of owned) {
-        const province = EUGeography.province(name, state);
-        if (province && target.areas.includes(province.area)) sum += Number(province.tax) || 0;
-    }
-    return sum;
+    const held = ownedTerritoryNames(mat);
+    return target.provinces.every(n => owned.has(n))
+        && target.territories.every(n => held.has(EUColonies.upper(n)));
 }
 
 /** How many of the named Areas the Realm holds entirely (every Province, Towns and Vassals). */
@@ -5104,7 +5169,7 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
     { re: /^Be the current Emperor of the Holy Roman Empire\.?$/,
         test: (state, mat) => !!mat.emperor },
-    { re: /^Own or Vassalize (\d+)\+ Provinces in (.+)\.$/,
+    { re: /^Own or Vassalize (\d+)\+ Provinces in ((?:(?!, of which ).)+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of these Distant Provinces: (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
@@ -5114,11 +5179,37 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize Provinces with a total Tax Value of (\d+)\+ \[Ducats\] among (.+)\.$/,
+        test: (state, mat, m) => { const t = taxValueIn(state, mat, m[2], true); return t === null ? null : t >= Number(m[1]); } },
+    { re: /^Own or Vassalize (.+?) and at least one of (.+)\.$/,
+        test: (state, mat, m) => {
+            const all = countOwned(state, mat, m[1], true, 'provinces');
+            const any = countOwned(state, mat, m[2], true, 'provinces');
+            if (all === null || any === null) return null;
+            return all === missionList(m[1]).length && any >= 1;
+        } },
+    { re: /^Own or Vassalize (?:any )?(\d+)\+ (?:of |among )(.+)\.$/,
+        test: (state, mat, m) => { const n = countDistinctOwned(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize (\d+)\+ Provinces in (.+), of which (\d+)\+ must be Ports\.$/,
+        test: (state, mat, m) => {
+            const n = countOwned(state, mat, m[2], true, 'areas');
+            const ports = ownedPortCount(state, mat, m[2], true);
+            if (n === null || ports === null) return null;
+            return n >= Number(m[1]) && ports >= Number(m[3]);
+        } },
+    { re: /^Own (\d+)\+ Ports and (\d+)\+ Light Ships\.$/,
+        test: (state, mat, m) => ownedPortCount(state, mat, null, false) >= Number(m[1]) && fleetCount(mat, 'lightShip') >= Number(m[2]) },
+    { re: /^Have more Heavy Ships than each Opponent \(min\. (\d+)\)\.$/,
+        test: (state, mat, m) => {
+            const mine = fleetCount(mat, 'heavyShip');
+            if (mine < Number(m[1])) return false;
+            return Object.values(state.mats || {}).every(o => !o || o === mat || fleetCount(o, 'heavyShip') < mine);
+        } },
     { re: /^Own or Vassalize Provinces worth (\d+)\+ \[Ducats\] of Tax Value in any of (.+)\.$/,
         test: (state, mat, m) => { const t = taxValueIn(state, mat, m[2], true); return t === null ? null : t >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = fullAreas(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
-    { re: /^Own or Vassalize all Provinces in (.+)\.$/,
+    { re: /^Own or Vassalize all Provinces in (?:either )?(.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },

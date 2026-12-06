@@ -383,11 +383,16 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 4, 'две из шести — выполнено');
     mat.towns = towns(['Bengal']);
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна — мало');
-    // FRANCE-r01c09 names Americas territories (Canada, Hudson Bay, ...) that the geography does not hold as Provinces:
-    // it stays unchecked rather than guessed.
+    // FRANCE-r01c09: "Own 2+ of these Distant Provinces: Mississippi, Canada, Hudson Bay, Antilles, or Guyana." (prestige 2).
+    // These are Territories (circled numbers, §02): a Realm owns one by a Colony (Small Town) on it, read from mat.colonies.
     mat.towns = [];
+    mat.colonies = [{ area: 'CANADA' }];
     mat.missions = [{ id: 'FRANCE-r01c09', scored: false }];
-    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 1, 'территории Америки не провинции в данных — не угадываются');
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 0, 'территории читаются по колониям — не непроверяемо');
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна колония из двух — мало');
+    mat.colonies = [{ area: 'CANADA' }, { area: 'HUDSON BAY' }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 2, 'две территории Америки колониями — выполнено');
+    mat.colonies = [];
     // CASTILE-SPAIN-r02c02: "Own 2+ Provinces adjacent to the EAST INDIES Sea Zone." (prestige 4): a Province adjacent to a Sea Zone is one facing it by a Port.
     mat.towns = towns(['Malacca', 'Java']);
     mat.missions = [{ id: 'CASTILE-SPAIN-r02c02', scored: false }];
@@ -452,4 +457,54 @@ test('итог: вкладка «Итог» печатает подсчёт §4.
     assert.match(after, /Итог партии/);
     assert.match(after, /Победитель/);
     assert.match(after, /Слагаемые §4\.7/);
+});
+
+test('итог §4.7: «X and at least one of», смешанные списки «any N+ of … or any Provinces in …», «of which N+ must be Ports»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    // FRANCE-r01c06: "Own or Vassalize Savoie and at least one of Luxembourg, Namur, Lorraine, Sundgau, or Brugge."
+    const savoie = P.Geo.province('Savoie', state);
+    const lorraine = P.Geo.province('Lorraine', state);
+    assert.ok(savoie && lorraine, 'Савойя и Лотарингия читаются из географии');
+    mat.missions = [{ id: 'FRANCE-r01c06', scored: false }];
+    mat.towns = towns([savoie.name]);
+    assert.equal(unchecked(), 0, 'требование читается по владению, не отбрасывается');
+    assert.equal(parts(), 0, 'Савойя без одной из пяти — не выполнено');
+    mat.towns = towns([savoie.name, lorraine.name]);
+    assert.ok(parts() > 0, 'Савойя и Лотарингия — выполнено');
+    mat.towns = towns([lorraine.name]);
+    assert.equal(parts(), 0, 'без Савойи — не выполнено');
+    // MUSCOVY-RUSSIA-r01c03: "Own or Vassalize any 2+ of Kazan, Volga, or any Provinces in SARATOV."
+    const saratov = area('SARATOV').provinces;
+    assert.ok(saratov.length >= 1, 'в Саратове есть провинции');
+    mat.missions = [{ id: 'MUSCOVY-RUSSIA-r01c03', scored: false }];
+    mat.towns = towns(['Kazan']);
+    assert.equal(unchecked(), 0, 'смешанный список читается');
+    mat.towns = towns(['Kazan', 'Volga']);
+    assert.ok(parts() > 0, 'два из списка — выполнено');
+    mat.towns = towns(saratov.slice(0, 2));
+    assert.ok(parts() > 0, 'две провинции Саратова — выполнено');
+    mat.towns = towns(saratov.slice(0, 1));
+    assert.equal(parts(), 0, 'одна — мало');
+    // KALMAR-UNION-r01c09: "Own or Vassalize 3+ Provinces in KARELIA, ESTONIA & LIVONIA, or PRUSSIA, of which 2+ must be Ports."
+    const ports = ['KARELIA', 'ESTONIA & LIVONIA', 'PRUSSIA'].flatMap(name => {
+        const a = area(name);
+        return a ? a.provinces.filter(p => (P.Geo.province(p, state).ports || []).length > 0) : [];
+    });
+    const plain = ['KARELIA', 'ESTONIA & LIVONIA', 'PRUSSIA'].flatMap(name => {
+        const a = area(name);
+        return a ? a.provinces.filter(p => (P.Geo.province(p, state).ports || []).length === 0) : [];
+    });
+    mat.missions = [{ id: 'KALMAR-UNION-r01c09', scored: false }];
+    assert.ok(ports.length >= 2 && plain.length >= 2, 'в этих областях есть и порты, и не порты');
+    mat.towns = towns([ports[0], ports[1], plain[0]]);
+    assert.equal(unchecked(), 0, 'порты читаются по провинциям');
+    assert.ok(parts() > 0, 'три провинции, из них два порта — выполнено');
+    mat.towns = towns([ports[0], plain[0], plain[1]]);
+    assert.equal(parts(), 0, 'один порт — мало');
 });
