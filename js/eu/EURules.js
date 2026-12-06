@@ -4661,6 +4661,19 @@ function countDistinctOwned(state, mat, text, withVassals) {
     return [...names].filter(n => owned.has(n)).length + [...territories].filter(t => held.has(t)).length;
 }
 
+/** Influence the Realm holds in one Area (imperial Influence included: it sits in mat.influence). */
+function influenceIn(mat, areaName) {
+    return (mat.influence || []).filter(t => String(t.area).toUpperCase() === EUColonies.upper(areaName))
+        .reduce((n, t) => n + (Number(t.value) || 0), 0);
+}
+
+/** The Realm has the most Influence in the Area: at least 1, and more than every other Realm at the table. */
+function hasMostInfluence(state, mat, areaName) {
+    const mine = influenceIn(mat, areaName);
+    if (mine < 1) return false;
+    return Object.values(state.mats || {}).every(o => !o || o === mat || influenceIn(o, areaName) < mine);
+}
+
 /** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
 function fleetCount(mat, kind) {
     return (mat.armies || []).reduce((n, a) => n + (a.units || [])
@@ -5245,6 +5258,25 @@ const MISSION_CHECKS = [
             if (owned === null) return null;
             const large = (mat.towns || []).filter(t => t.size === 'large').length;
             return owned === missionList(m[1]).length && large >= Number(m[2]);
+        } },
+    { re: /^Have the most \[Influence\] in (\d+)\+ of (.+?), with (\d+)\+ \[Influence\] in each of these \d+ Areas\.$/,
+        test: (state, mat, m) => {
+            const target = missionTargets(state, m[2], 'areas');
+            if (!target) return null;
+            const ok = target.areas.filter(a => hasMostInfluence(state, mat, a) && influenceIn(mat, a) >= Number(m[3]));
+            return ok.length >= Number(m[1]);
+        } },
+    { re: /^In (\d+)\+ of (.+?), either have the most \[Influence\] \(min\. (\d+), no tie\) or Own all Provinces in the Area\.$/,
+        test: (state, mat, m) => {
+            const target = missionTargets(state, m[2], 'areas');
+            if (!target) return null;
+            const owned = ownedProvinceNames(mat, false);
+            const ok = target.areas.filter(a => {
+                const list = areaProvinces(state, a);
+                const most = influenceIn(mat, a) >= Number(m[3]) && hasMostInfluence(state, mat, a);
+                return most || (list.length > 0 && list.every(n => owned.has(n)));
+            });
+            return ok.length >= Number(m[1]);
         } },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },

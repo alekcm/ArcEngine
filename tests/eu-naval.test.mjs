@@ -285,11 +285,11 @@ test('итог §4.7: миссии из руки — выполненные да
     const state = party(P);
     const mat = state.mats[0];
     // "Decline of Hungary": a Base Tax Income of 11+, printed Prestige 1.
-    // "Secure Electors": a text the table does not check, so it must stay unchecked.
-    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'AUSTRIA-r01c01', scored: false }];
+    // "Occupy 5+ Trade Protection slots": a Trade Slot state the checker does not read yet, so it stays unchecked.
+    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'GENERIC-r01c06', scored: false }];
     const met = P.R.standings(state).find(r => r.seat === 0);
     assert.equal(met.parts.missions, 1, 'налог 12 ≥ 11 — миссия выполнена, престиж 1');
-    assert.equal(met.missionsUnchecked, 1, 'текст «Secure Electors» не проверяется — не угадывается');
+    assert.equal(met.missionsUnchecked, 1, 'текст «Occupy 5+ Trade Protection slots» не проверяется — не угадывается');
     mat.towns = [];
     mat.vassals = [];
     const unmet = P.R.standings(state).find(r => r.seat === 0);
@@ -603,4 +603,40 @@ test('итог §4.7: «Own X, and have N+ Large Towns»', () => {
     assert.ok(parts() > 0, 'Варшава и три крупных города — выполнено');
     mat.towns = [town('Warszawa', 'small'), town(others[0], 'large'), town(others[1], 'large'), town(others[2], 'large')];
     assert.ok(parts() > 0, 'размер самой Варшавы не важен: владеть ей и иметь три крупных города — два условия');
+});
+
+test('итог §4.7: влияние — «the most Influence» строго, без равенства; «Own all Provinces in the Area» как альтернатива', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const france = state.mats[1];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    const inf = (m, area, value) => { m.influence = (m.influence || []).concat([{ area, value }]); };
+    // AUSTRIA-r01c01: "Have the most [Influence] in 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, with 3+ [Influence] in each of these 3 Areas."
+    mat.missions = [{ id: 'AUSTRIA-r01c01', scored: false }];
+    mat.towns = [];
+    mat.influence = [];
+    france.influence = [];
+    inf(mat, 'RHINELAND', 3); inf(mat, 'SAXONY', 3);
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.equal(parts(), 0, 'две области — мало');
+    inf(mat, 'WESTPHALIA', 3);
+    assert.ok(parts() > 0, 'три области с наибольшим влиянием по 3 — выполнено');
+    inf(france, 'WESTPHALIA', 3);
+    assert.equal(parts(), 0, 'равенство во влиянии — наибольшего нет, не выполнено');
+    // GENERIC-r01c07: "In 3+ of RHINELAND, WESTPHALIA, SAXONY, BRANDENBURG, or BOHEMIA, either have the most [Influence] (min. 2, no tie) or Own all Provinces in the Area."
+    mat.influence = [{ area: 'RHINELAND', value: 2 }, { area: 'SAXONY', value: 2 }];
+    france.influence = [];
+    mat.missions = [{ id: 'GENERIC-r01c07', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.equal(parts(), 0, 'два места по влиянию — мало');
+    mat.towns = towns(P.Geo.snapshot(state).areas.find(a => a.name === 'BRANDENBURG').provinces);
+    assert.ok(parts() > 0, 'третья область — все провинции заняты — выполнено');
+    mat.towns = [];
+    france.influence = [{ area: 'RHINELAND', value: 2 }];
+    assert.equal(parts(), 0, 'в Рейнланде равенство (2 и 2) — не считается');
+    france.influence = [];
+    mat.influence = [];
 });
