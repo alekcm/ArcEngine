@@ -421,7 +421,7 @@ test('Original global malfunction events also affect matching unexplored Rooms',
     assert.equal(s.roomState[hiddenYellowComputer].malfunction, true);
 });
 
-test('Original Danger exploration token moves one adjacent non-combat Intruder instead of rolling Danger again', () => {
+test('Original Danger exploration token moves adjacent non-combat Intruders instead of rolling Danger again', () => {
     const s = originalGame(), p = s.players[0], dst = '002';
     p.room = dst;
     const exit = s.ship.rooms[dst].exits.find(e => e.corridor !== 'tech');
@@ -442,7 +442,7 @@ test('Original Danger exploration token moves one adjacent non-combat Intruder i
     assert.equal(s.queue.length, 0);
 });
 
-test('Original Silence with Slime uses the Danger effect and falls back to a normal Noise roll', () => {
+test('Original Silence with Slime uses the Danger effect: no die, Noise markers in every free corridor', () => {
     const s = originalGame(), p = s.players[0], dst = '002';
     p.room = dst; p.slime = true;
     s.roomState[dst].explored = false;
@@ -452,11 +452,11 @@ test('Original Silence with Slime uses the Danger effect and falls back to a nor
 
     OPS.explore(s, { room: dst, player: p.id, from: '001' });
     OPS['original.exploreDanger'](s, s.queue.shift());
-    assert.equal(s.queue[0].op, 'noise.roll');
-    assert.equal(s.queue[0].forced, undefined);
+    assert.equal(s.queue.length, 0);
+    for (const e of s.ship.rooms[dst].exits) if (e.corridor !== 'tech') assert.equal(s.ship.corridors[e.corridor].noise, true);
 });
 
-test('Original Noise-die Danger moves only one adjacent Intruder', () => {
+test('Original Noise-die Danger moves EVERY adjacent non-combat Intruder (p. 15)', () => {
     const s = originalGame(), p = s.players[0], dst = '002';
     p.room = dst;
     const exits = s.ship.rooms[dst].exits.filter(e => e.corridor !== 'tech');
@@ -470,11 +470,9 @@ test('Original Noise-die Danger moves only one adjacent Intruder', () => {
     OPS['noise.roll'](s, { player: p.id, room: dst, forced: 'danger' });
     assert.equal(s.queue[0].op, 'original.noiseDanger');
     OPS['original.noiseDanger'](s, s.queue.shift());
-    assert.equal(s.prompt.kind, 'choice');
-    const selected = s.prompt.options[0].id;
-    OPS['original.dangerChosen'](s, { room: dst, fallback: 'noiseTokens', answer: selected });
-    OPS['original.dangerMove'](s, s.queue.shift());
-    assert.equal(Object.values(s.intruders).filter(it => it.room === dst).length, 1);
+    assert.equal(s.prompt, null);
+    while (s.queue.length) OPS['original.dangerMove'](s, s.queue.shift());
+    assert.equal(Object.values(s.intruders).filter(it => it.room === dst).length, 2);
 });
 
 test('Original exploration data matches the checked-in token inventory transcription', () => {
@@ -683,6 +681,7 @@ test('Original Fire Damage step resolves Turret shots and ordinary room Fire sep
     const turret = placeTurret(s, turretRoom); turret.status = 'all';
     const turretLarva = spawnIntruder(s, 'larva', turretRoom);
     const fireLarva = spawnIntruder(s, 'larva', fireRoom);
+    s.queue = []; // the first Intruder also queued the first-contact Objective choice (p. 12)
 
     OPS['original.phaseFire'](s);
     assert.deepEqual(s.queue.map(step => step.op), ['turret.eventPhase', 'original.fireDamage']);
@@ -720,4 +719,94 @@ test('Original Eclosion spawns a Crawler rather than a Redux Adult', () => {
     eclosionProcedure(s, p);
     assert.ok(Object.values(s.intruders).some(i => i.type === 'crawler' && i.room === '011'));
     assert.ok(!Object.values(s.intruders).some(i => i.type === 'adult' && i.room === '011'));
+});
+
+// --- Base-rules audit 2026-12-06 (original rulebook pp. 8, 11, 12, 20, 24–25) ---------------------
+
+test('Original setup: blue Character Corpse lies in the Hibernatorium from the start (p. 8 step 20)', () => {
+    const s = originalGame();
+    const hib = Object.values(s.ship.rooms).find(r => r.kind === 'hibernatorium');
+    assert.ok(s.roomState[hib.id].objects.some(o => o.type === 'charCorpse'));
+});
+
+test('Original first contact: the first Intruder on the board forces every player to keep 1 Objective (p. 12)', () => {
+    const s = originalGame();
+    assert.ok(s.players.every(p => p.objectives.length === 2));
+    spawnIntruder(s, 'adult', '002');
+    assert.equal(s.queue.filter(st => st.op === 'objective.force').length, 2);
+    run(s);
+    assert.equal(s.prompt.kind, 'choice');
+    const pid = s.prompt.player;
+    answer(s, pid, s.prompt.id, s.prompt.options[0].id);
+    assert.equal(s.players[pid].objectives.length, 1);
+    // the second Intruder does not ask again
+    s.queue = []; spawnIntruder(s, 'adult', '003');
+    assert.equal(s.queue.filter(st => st.op === 'objective.force').length, 0);
+});
+
+test('Original infection: a second Larva kills the character and places a Crawler (p. 20)', () => {
+    const s = originalGame(), p = s.players[0]; p.room = '002'; p.larva = true; s.firstContact = true;
+    const before = Object.keys(s.intruders).length;
+    OPS['room.origScanHand'](s, { player: p.id, answer: 'yes', then: { op: 'noop' } });
+    assert.equal(p.status, 'active', 'no Contamination in hand — nothing happens');
+    p.hand.push('contam#t1'); s.secret.contamInfected['contam#t1'] = true;
+    OPS['room.origScanHand'](s, { player: p.id, answer: 'yes', then: { op: 'noop' } });
+    assert.equal(p.status, 'dead');
+    assert.equal(Object.values(s.intruders).filter(i => i.type === 'crawler' && i.room === '002').length, 1);
+    assert.equal(Object.keys(s.intruders).length, before + 1);
+});
+
+test('Original Surgery removes only INFECTED Contamination cards from deck/hand/discard, shuffles everything and passes (p. 25)', () => {
+    const s = originalGame(), p = s.players[0]; p.room = '002'; s.roomState['002'].tile = 'surgery';
+    s.current = p.id; s.phase = 'player';
+    p.hand.push('contam#a'); p.deck.push('contam#b'); p.discard.push('contam#c');
+    s.secret.contamInfected['contam#a'] = true; s.secret.contamInfected['contam#b'] = false; s.secret.contamInfected['contam#c'] = true;
+    p.larva = true;
+    const hp = p.health;
+    OPS['room.action'](s, { player: p.id, tile: 'surgery', then: { op: 'noop' } });
+    const all = [...p.hand, ...p.deck, ...p.discard];
+    assert.ok(!all.includes('contam#a') && !all.includes('contam#c'), 'infected cards removed');
+    assert.ok(p.deck.includes('contam#b'), 'a clean Contamination card stays in the deck');
+    assert.equal(p.hand.length, 0); assert.equal(p.discard.length, 0);
+    assert.equal(p.larva, false); assert.equal(p.health, hp - 1); assert.equal(p.passed, true);
+});
+
+test('Original Storage: pick one deck, draw 2, keep 1, no Noise roll (p. 25)', () => {
+    const s = originalGame(), p = s.players[0]; p.room = '002'; s.roomState['002'].tile = 'storage';
+    OPS['room.action'](s, { player: p.id, tile: 'storage', then: { op: 'noop' } });
+    assert.equal(s.prompt.kind, 'choice'); assert.equal(s.prompt.options.length, 3);
+    const before = s.itemDecks.red.length;
+    answer(s, p.id, s.prompt.id, 'red');
+    assert.equal(s.itemDecks.red.length, before - 2);
+    assert.equal(s.prompt.options.filter(o => o.id !== 'none').length, 2);
+    answer(s, p.id, s.prompt.id, '0');
+    assert.equal(p.items.length, 2);
+    assert.equal(s.itemDecks.red.length, before - 1, 'the other card goes back under the deck');
+    assert.ok(!s.queue.some(st => st.op === 'noise.roll'));
+});
+
+test('Original Laboratory keeps the researched Object (p. 24)', () => {
+    const s = originalGame(), p = s.players[0]; p.room = '002'; s.roomState['002'].tile = 'laboratory';
+    p.heavy.push({ type: 'egg' });
+    OPS['room.lab'](s, { player: p.id, answer: 'mine:0', then: { op: 'noop' } });
+    assert.equal(p.heavy.length, 1);
+    assert.equal(s.weaknesses.length, 1);
+});
+
+test('Original final infection check draws 4 from ALL cards without adding a Contamination card (p. 11)', () => {
+    const s = originalGame(), [a, b] = s.players;
+    for (const p of s.players) { p.objective = p.objectives[0]; p.objectives = [p.objective]; p.status = 'hibernating'; }
+    a.hand = []; a.deck = ['soldier.x#1', 'soldier.x#2', 'soldier.x#3', 'soldier.x#4', 'soldier.x#5']; a.discard = []; a.larva = true;
+    b.hand = []; b.deck = ['scout.x#1']; b.discard = [];
+    s.secret.engines.forEach(e => e.working = true);
+    s.secret.coordinates = 'coordA'; s.destination = 'A';   // Earth
+    OPS['game.end'](s, {});
+    const aAll = [...a.hand, ...a.deck, ...a.discard];
+    assert.equal(aAll.filter(c => String(c).startsWith('contam#')).length, 0, 'no Contamination card was added');
+    assert.equal(a.status, 'hibernating', 'four clean cards — survives the check');
+});
+
+test('Original character draft reveals 2 cards per pick (p. 8 step 17)', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'draft2', draft: true, players: [{ name: 'A' }, { name: 'B' }] });
+    assert.equal(s.prompt.options.length, 2);
 });

@@ -469,7 +469,20 @@ export function infectLarva(state, p, quiet) {
         return false;
     }
     if (state.enemySet === 'chytrids') return giveChySpore(state, p);
-    if (p.larva) { if (!quiet) log(state, pname(p) + ' уже носит личинку — вторая не добавляется.', 'minor'); return false; }
+    if (p.larva) {
+        // Original p. 20: «Если на вашем Планшете Персонажа уже есть Личинка, ваш Персонаж умирает —
+        // поместите 1 Крипера в Комнату, в которой он был.»
+        if (isOriginal(state) && state.enemySet === 'redux') {
+            const r = p.room;
+            log(state, pname(p) + ' уже носит личинку — вторая инфекция смертельна!', 'death');
+            killPlayer(state, p, 'вторая личинка');
+            const c = spawnIntruder(state, 'crawler', r);
+            if (!c) log(state, 'Ползун не выставлен: миниатюры закончились.', 'minor');
+            return true;
+        }
+        if (!quiet) log(state, pname(p) + ' уже носит личинку — вторая не добавляется.', 'minor');
+        return false;
+    }
     p.larva = true;
     log(state, pname(p) + ' заражён личинкой!', 'bad');
     return true;
@@ -776,6 +789,16 @@ export function spawnIntruder(state, type, roomId) {
     recordTurretEntry(state, 'intruder', uid, roomId);
     fx(state, { type: 'spawn', intruder: type, room: roomId });
     log(state, '👾 ' + INTRUDER_NAMES[type] + ' появляется: ' + roomName(state, roomId) + '.', 'event');
+    // Original p. 12 «Первый контакт»: the first Intruder miniature of any type on the board makes
+    // every player keep 1 of their 2 Objectives at once (Eggs are not Intruders).
+    if (origBase && !state.firstContact) {
+        state.firstContact = true;
+        const undecided = state.players.filter(p => p.objectives && p.objectives.length === 2 && p.status !== 'dead');
+        if (undecided.length) {
+            log(state, '⚠ Первый контакт: каждый игрок немедленно выбирает 1 из 2 целей.', 'event');
+            next(state, ...undecided.map(p => ({ op: 'objective.force', player: p.id })));
+        }
+    }
     return state.intruders[uid];
 }
 export function removeIntruder(state, uid, leaveCarcass) {

@@ -1,6 +1,6 @@
 // endgame.mjs — final checks: engines, destination, infection, objectives.
 
-import { OPS, ask, next, log, pname, isContam, isInfected, gainContamination } from './core.mjs';
+import { OPS, ask, next, log, pname, isContam, isInfected, gainContamination, isOriginal } from './core.mjs';
 import { eclosionProcedure } from './actions.mjs';
 import { shuffle } from '../rng.mjs';
 import { OBJECTIVES, COORDINATE_CARDS, DESTINATION_NAMES, ITEMS, FEATS, objectiveTextOf } from '../data/cards.mjs';
@@ -69,8 +69,10 @@ OPS['game.end'] = (state) => {
         const infected = p.larva || (state.enemySet === 'chytrids' && p.chySpore) || all.some(c => isInfected(state, c));
         log(state, pname(p) + ': проверка заражения — карт ' + all.length + (p.larva ? ', личинка' : '') + ' → ' + (infected ? 'ЗАРАЖЁН' : 'чист') + '.', infected ? 'bad' : 'good');
         if (!infected) continue;
-        gainContamination(state, p, 1);
-        p.deck = shuffle(state, [...p.deck, ...p.discard.splice(0)]);
+        // Original p. 11 step Б: shuffle ALL cards (Action + Contamination) into a new deck and draw
+        // 4 — no extra Contamination card is added; that is the Redux 23.3 procedure.
+        if (!(isOriginal(state) && state.enemySet === 'redux')) gainContamination(state, p, 1);
+        p.deck = shuffle(state, [...p.deck, ...p.hand.splice(0), ...p.discard.splice(0)]);
         const before = p.status;
         eclosionProcedure(state, p, { final: true });
         if (p.status === 'dead') {

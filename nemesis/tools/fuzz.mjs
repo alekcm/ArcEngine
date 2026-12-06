@@ -34,7 +34,7 @@ for (let s = 0; s < seeds; s++) {
     const chars = Array.from({ length: n }, (_, i) => ALL[(s * 5 + i * 7) % ALL.length]);
     let state;
     try {
-        state = createGame({ seed, mode, players: chars.map((c, i) => ({ name: 'P' + i, charId: c })) });
+        state = createGame({ seed, mode, rules: process.env.RULES || undefined, players: chars.map((c, i) => ({ name: 'P' + i, charId: c })) });
         let steps = 0;
         while (!state.result && steps < 5000) {
             if (!state.prompt) throw new Error('no prompt and no result; queue=' + JSON.stringify(state.queue.slice(0, 3)));

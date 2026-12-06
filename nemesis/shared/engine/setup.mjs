@@ -224,8 +224,10 @@ OPS['draft.next'] = (state) => {
     const d = state.draft;
     if (d.idx >= state.seating.length) { next(state, { op: 'setup.finish' }); return; }
     const p = state.players[state.seating[d.idx]];
-    const hand = d.pool.splice(0, 3);
-    ask(state, { kind: 'choice', player: p.id, title: 'Драфт персонажей (Игрок ' + p.number + '): выберите 1 из 3', options: hand.map(c => ({ id: c, label: CHARACTERS[c].name, desc: draftDesc(c) })) },
+    // Original p. 8, step 17: each player reveals 2 Character Draft cards; Redux 2.4 deals 3.
+    const perPick = state.rules === 'original' ? 2 : 3;
+    const hand = d.pool.splice(0, perPick);
+    ask(state, { kind: 'choice', player: p.id, title: 'Драфт персонажей (Игрок ' + p.number + '): выберите 1 из ' + perPick, options: hand.map(c => ({ id: c, label: CHARACTERS[c].name, desc: draftDesc(c) })) },
         { op: 'draft.pick', player: p.id, hand });
 };
 OPS['draft.pick'] = (state, step) => {
@@ -275,6 +277,12 @@ OPS['setup.finish'] = (state) => {
         for (let i = 0; i < 5; i++) p.hand.push(p.deck.shift());
     }
     delete state.draft; delete state.setupPlayers;
+    if (state.rules === 'original' && state.enemySet === 'redux') {
+        // Original p. 8, step 20: the blue Character Corpse token lies in the Hibernatorium from the
+        // start — a «Труп Персонажа» Object (Lab research of the corpse Weakness is possible at once).
+        const hib = roomOfKind(state.ship, 'hibernatorium');
+        if (hib) { state.roomState[hib.id].objects.push({ type: 'charCorpse', who: null }); log(state, 'В Гибернатории лежит тело члена экипажа (синий жетон Трупа Персонажа).', 'info'); }
+    }
     state.round = 1;
     log(state, 'Игра началась. Корабль: ' + (state.mode === 'random' ? 'случайная компоновка' : 'оригинальный «Немезида»') + '. Первый игрок — ' + pname(state.players[state.firstPlayer]) + ' (Игрок 1).', 'event');
     log(state, 'Все персонажи просыпаются в Гибернатории.', 'info');

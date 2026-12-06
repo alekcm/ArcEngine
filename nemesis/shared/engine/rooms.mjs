@@ -7,7 +7,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     gainKnowledge, restoreHealth, removeWound, removeFire, removeMalfunction, placeMalfunction, loseHealth, discardCard,
     removeCardFromGame, isContam, drawCards, spawnIntruder, HIBERNATION_TIME, handLimit, heavyCount, findRoomsByTile,
     clearNoiseAround, removeIntruder, corridorsOf, gainContamination, fx, intruderLabel, healthState, payableCards,
-    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll } from './core.mjs';
+    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva } from './core.mjs';
 import { dealHits, phosphateWound } from './combat.mjs';
 import { ROOM_TILES, engineRooms } from '../ship.mjs';
 import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, EVENT_CARDS, canLoadWith } from '../data/cards.mjs';
@@ -16,6 +16,7 @@ import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
 import { repelIntruder, checkNest } from './intruders.mjs';
 import { revealComputerCard } from './setup.mjs';
 import { drawSupport, keepOneOf } from './items.mjs';
+import { DECK_NAMES } from '../data/cards.mjs';
 
 export function roomActionCost() { return 2; }   // Dashboard: a normal Room Action costs two cards
 
@@ -116,6 +117,21 @@ OPS['room.action'] = (state, step) => {
                 { op: 'room.nest', player: p.id, then: back, noNoise: step.noNoise });
             return;
         case 'surgery':
+            if (isOriginal(state) && state.enemySet === 'redux') {
+                // Original p. 25: scan ALL Contamination cards (deck, hand, discard) and remove only the
+                // INFECTED ones; remove the Larva; 1 Light Wound; Pass; shuffle every Action card
+                // (hand included) back into the deck.
+                const all = [...p.hand, ...p.deck, ...p.discard].filter(isContam);
+                const bad = all.filter(c => isInfected(state, c));
+                for (const c of bad) removeCardFromGame(state, p, c);
+                log(state, pname(p) + ': операция — просканировано заражений ' + all.length + ', удалено с ИНФЕКЦИЕЙ — ' + bad.length + '.', bad.length ? 'bad' : 'good');
+                if (p.larva) { p.larva = false; log(state, 'Личинка удалена.', 'good'); }
+                p.deck = shuffle(state, [...p.deck, ...p.hand.splice(0), ...p.discard.splice(0)]);
+                log(state, pname(p) + ': все карты (включая руку) замешаны в колоду.', 'minor');
+                loseHealth(state, p, 1, 'операция');
+                if (p.status === 'active') { p.passed = true; log(state, pname(p) + ' пасует после операции.', 'action'); next(state, { op: 'turn.end' }); }
+                return;
+            }
             // Printed: discard ALL Action cards from your deck and hand, THEN remove every
             // Contamination card from your discard (without scanning), remove a Larva, lose 1 HP, Pass.
             for (const c of [...p.hand]) discardCard(state, p, c);
@@ -148,6 +164,15 @@ OPS['room.action'] = (state, step) => {
         }
         case 'cafeteria':
             if (state.enemySet === 'voidseeders') { restoreHealth(state, p, 1); next(state, { op: 'void.rest', player: p.id }, back); return; }
+            if (isOriginal(state) && state.enemySet === 'redux') {
+                // Original p. 25 «Столовая»: heal 1 Light Wound; you MAY scan the Contamination cards
+                // in hand — clean ones are removed, any INFECTED one gives a Larva (second Larva kills).
+                restoreHealth(state, p, 1);
+                ask(state, { kind: 'choice', player: p.id, title: 'Столовая: просканировать карты заражения в руке?',
+                    options: [{ id: 'yes', label: 'Сканировать (чистые удаляются, инфекция — личинка)' }, { id: 'no', label: 'Не сканировать' }] },
+                    { op: 'room.origScanHand', player: p.id, then: back });
+                return;
+            }
             restoreHealth(state, p, 2);
             removeOneContam(state, p);
             next(state, back); return;
@@ -189,6 +214,14 @@ OPS['room.action'] = (state, step) => {
             return;
         }
         case 'storage': {
+            if (isOriginal(state) && state.enemySet === 'redux') {
+                // Original p. 25 «Склад»: choose ONE Item deck, draw 2, keep 1, the other goes to the
+                // bottom. No Noise roll (that is the Redux tile).
+                ask(state, { kind: 'choice', player: p.id, title: 'Склад: из какой колоды предметов искать?',
+                    options: ['red', 'yellow', 'green'].map(d => ({ id: d, label: DECK_NAMES[d] || d })) },
+                    { op: 'room.origStorage', player: p.id, then: back });
+                return;
+            }
             const drawn = [];
             for (const d of ['green', 'red', 'yellow']) { const c = drawItem(state, d); if (c) drawn.push(c); }
             keepOneOf(state, p, drawn, 'items', { op: 'noise.roll', player: p.id, room: p.room, thenAfter: back });
@@ -289,6 +322,26 @@ OPS['room.fireControl'] = (state, step) => {
     for (const it of intrudersIn(state, r)) { repelIntruder(state, it); phosphateWound(state, it); }
     next(state, step.then);
 };
+/** Original Cafeteria / Shower scan: clean Contamination cards in hand are removed from the game,
+ *  an INFECTED one stays in hand and places a Larva (a second Larva kills, p. 20). */
+OPS['room.origScanHand'] = (state, step) => {
+    const p = player(state, step.player);
+    if (step.answer === 'yes' && p.status === 'active') {
+        const cards = p.hand.filter(isContam);
+        let bad = 0;
+        for (const c of cards) { if (isInfected(state, c)) bad++; else removeCardFromGame(state, p, c); }
+        log(state, pname(p) + ' сканирует заражения в руке: ' + cards.length + ' карт, с ИНФЕКЦИЕЙ — ' + bad + '; чистые удалены из игры.', bad ? 'bad' : 'good');
+        if (bad) infectLarva(state, p);
+    }
+    next(state, step.then);
+};
+OPS['room.origStorage'] = (state, step) => {
+    const p = player(state, step.player);
+    const d = String(step.answer);
+    const drawn = [];
+    for (let i = 0; i < 2; i++) { const c = drawItem(state, d); if (c) drawn.push(c); }
+    keepOneOf(state, p, drawn, 'items', step.then);
+};
 OPS['room.generator'] = (state, step) => { if (step.answer === 'start') startSelfDestruct(state); next(state, step.then); };
 OPS['room.lab'] = (state, step) => {
     const p = player(state, step.player);
@@ -299,8 +352,11 @@ OPS['room.lab'] = (state, step) => {
         next(state, step.then); return;
     }
     const list = where === 'mine' ? p.heavy : room(state, step.room || p.room).objects;
-    const h = list.splice(Number(idx), 1)[0];
-    gainKnowledge(state, p, 2);
+    // Original p. 24: «Объект не удаляется из игры после исследования» — only Redux consumes it.
+    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    const h = origBase ? list[Number(idx)] : list.splice(Number(idx), 1)[0];
+    if (!h) { next(state, step.then); return; }
+    if (!origBase) gainKnowledge(state, p, 2);
     if (h.type === 'egg') p.analyzedEgg = true;
     p.analyzed = p.analyzed || {}; p.analyzed[h.type] = true;
     log(state, pname(p) + ' анализирует объект «' + objName(h) + '».', 'good');

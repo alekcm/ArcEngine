@@ -226,28 +226,24 @@ function originalDangerTargets(state, roomId) {
     return targets;
 }
 
-function resolveOriginalDanger(state, step, fallback) {
+/** Original p. 15, «Опасность» (die face and exploration token alike): EVERY Intruder in an
+ *  adjacent Room that is not in Combat moves into this Room («Если таких Чужих несколько,
+ *  переместите их всех»). Only when none can come does a Noise marker go into every corridor
+ *  without one. The exploration token says explicitly «Не бросайте кубик Шума при этом
+ *  перемещении», so there is never a die roll here. */
+function resolveOriginalDanger(state, step) {
     const targets = originalDangerTargets(state, step.room);
     if (!targets.length) {
-        if (fallback === 'noise') {
-            next(state, { op: 'noise.roll', player: step.player, room: step.room, source: 'movement' });
-        } else {
-            for (const c of corridorsOf(state, step.room)) placeNoise(state, c.id);
-            log(state, 'Опасность: рядом нет чужих — шум во всех коридорах вокруг.', 'noise');
-        }
+        for (const c of corridorsOf(state, step.room)) placeNoise(state, c.id);
+        log(state, 'Опасность: рядом нет чужих вне боя — шум во всех свободных коридорах вокруг.', 'noise');
         return;
     }
-    const choose = target => next(state, { op: 'original.dangerMove', room: step.room, target });
-    if (step.target && targets.some(t => t.id === step.target)) { choose(step.target); return; }
-    if (targets.length === 1) { choose(targets[0].id); return; }
-    ask(state, { kind: 'choice', player: step.player, title: 'Опасность: какого чужого переместить в эту комнату?',
-        options: targets.map(t => ({ id: t.id, label: INTRUDER_NAMES[t.it.type] + ' из ' + roomName(state, t.from) })) },
-        { op: 'original.dangerChosen', room: step.room, fallback });
+    next(state, ...targets.map(t => ({ op: 'original.dangerMove', room: step.room, target: t.id })));
 }
 
-OPS['original.exploreDanger'] = (state, step) => resolveOriginalDanger(state, step, 'noise');
-OPS['original.noiseDanger'] = (state, step) => resolveOriginalDanger(state, step, 'noiseTokens');
-OPS['original.dangerChosen'] = (state, step) => resolveOriginalDanger(state, { ...step, target: step.answer }, step.fallback);
+OPS['original.exploreDanger'] = (state, step) => resolveOriginalDanger(state, step);
+OPS['original.noiseDanger'] = (state, step) => resolveOriginalDanger(state, step);
+OPS['original.dangerChosen'] = (state, step) => resolveOriginalDanger(state, step);
 OPS['original.dangerMove'] = (state, step) => {
     const target = originalDangerTargets(state, step.room).find(t => t.id === step.target);
     if (!target) return;
@@ -260,6 +256,7 @@ OPS['original.dangerMove'] = (state, step) => {
         return;
     }
     target.it.room = step.room;
+    recordTurretEntry(state, 'intruder', target.it.uid, step.room);
     log(state, 'Опасность: ' + INTRUDER_NAMES[target.it.type] + ' перемещается в ' + roomName(state, step.room) + '.', 'combat');
     turretOnIntruderEntry(state, target.it);
 };

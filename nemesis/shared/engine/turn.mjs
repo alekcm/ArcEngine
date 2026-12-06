@@ -426,6 +426,21 @@ OPS['react.interruptAns'] = (state, step) => {
 
 export function objectiveText(state, o) { return objectiveTextOf(OBJECTIVES[o.kind][o.id], state.players, state.enemySet); }
 
+/** First-contact forced choice (original p. 12): ask, then keep the chosen card without the Redux
+ *  Feat offer and without returning to the action menu (the interrupted flow continues). */
+OPS['objective.force'] = (state, step) => {
+    const p = player(state, step.player);
+    if (!p.objectives || p.objectives.length !== 2) return;
+    if (step.answer !== undefined) {
+        const keep = p.objectives.find(o => o.id === step.answer);
+        if (!keep) return;
+        p.objective = keep; p.objectives = [keep];
+        log(state, pname(p) + ' выбирает цель (первый контакт).', 'action');
+        return;
+    }
+    ask(state, { kind: 'choice', player: p.id, secret: true, title: 'Первый контакт! Выберите цель, которую оставите (вторая уходит из игры)',
+        options: p.objectives.map(o => ({ id: o.id, label: OBJECTIVES[o.kind][o.id].name, desc: objectiveText(state, o) })) }, step);
+};
 OPS['objective.pick'] = (state, step) => {
     const p = player(state, step.player);
     const keep = p.objectives.find(o => o.id === step.answer);
