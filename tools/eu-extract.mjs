@@ -827,6 +827,16 @@ const SCENARIO_OVERRIDES = {
                 { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
             ],
         },
+        // "If you want to start with DNPRs on the map board, we suggest using
+        // ›Denmark (pink), ›Portugal (green), and ›Mamluks (orange)." The colour is
+        // printed beside the Realm by ITSELF — the map board does not carry the
+        // colour table — so the Scenario's own line is the source of it, and the
+        // Event symbols (`effects.colours`) name the same palette.
+        dynamicNprs: [
+            { realm: 'denmark', colour: 'pink' },
+            { realm: 'portugal', colour: 'green' },
+            { realm: 'mamluks', colour: 'orange' },
+        ],
         // "1st Player Round 1: ›Ottomans" — read from the Key Information below.
         // The Event decks table ("Event Decks", per Age, 1st and 2nd half). Each
         // half is shuffled on its own and used for two Rounds of its Age. The
@@ -1201,6 +1211,7 @@ function parseScenarios(realms) {
             edition,
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
+            dynamicNprs: overrides.dynamicNprs || [],
             missions: {
             picks,
             substitutions: (overrides.missions && overrides.missions.substitutions) || [],

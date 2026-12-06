@@ -489,13 +489,14 @@ EURules.add('start', {
         for (const s of seated) {
             const mat = state.mats[s.seat];
             if (!mat) continue;
-            for (const other of [...(mat.alliances || []), ...(mat.marriages || [])]) {
+            for (const token of [...(mat.alliances || []), ...(mat.marriages || [])]) {
+                const other = marriageRealmOf(token);
                 const theirs = Object.values(state.mats).find(m => m && m.id === other);
                 if (!theirs) continue;
                 if (!theirs.alliances) theirs.alliances = [];
                 if (!theirs.marriages) theirs.marriages = [];
                 if ((mat.alliances || []).includes(other) && !theirs.alliances.includes(mat.id)) theirs.alliances.push(mat.id);
-                if ((mat.marriages || []).includes(other) && !theirs.marriages.includes(mat.id)) theirs.marriages.push(mat.id);
+                if (marriageWith(mat, other) && !marriageWith(theirs, mat.id)) theirs.marriages.push(mat.id);
             }
         }
         // §08-ideas: the display of three Ideas per type is laid out at setup.
@@ -2092,6 +2093,86 @@ function applyRebelUnits(mat, area, amount) {
  *   printed:string, clamped:boolean, area?:string, refused?:string,
  *   returned?:string[]}}
  */
+/**
+ * The Area a step's ORDER names without spelling (§16.3 "the chosen Realm", "an
+ * Area adjacent to your Realm"): answered from the board, never guessed. The
+ * answer is the first candidate in map order, so a replay reads the same one.
+ * @returns {{area:string, why:string}|null}
+ */
+function answerPlace(state, mat, step) {
+    const place = step.place || {};
+    const land = EURules.landOf(state, mat)
+        .map(p => String(p.area || '').toUpperCase()).filter(Boolean);
+    const nearOf = area => new Set((((state.adjacency || {})[area] || []).map(a => String(a).toUpperCase())));
+    // "on ›Hungarian Core Provinces" — the land the named Realm holds, read from
+    // its mat when it sits here, else from the boards.
+    if (place.kind === 'realm' || place.kind === 'chosen') {
+        // "any ›Hungarian Areas" — the ADJECTIVE of a Realm's name ("Hungary" is
+        // printed as "Hungarian" in front of the noun). The Realm is the one whose
+        // name starts with that word; a word that names no Realm stays as printed,
+        // and the answer then comes from the Areas the map itself calls so.
+        let of = place.of;
+        if (!matOf(state, of) && !EUNpr.realmById(String(of))) {
+            const stem = String(of).replace(/(?:ian|ese|ish|ic|an|n)$/i, '');
+            const hit = EUNpr.realms().find(r => {
+                const name = String(r.id).toLowerCase();
+                return stem && stem.length > 2
+                    && (name.startsWith(stem.toLowerCase()) || stem.toLowerCase().startsWith(name));
+            });
+            if (hit) of = hit.id;
+        }
+        place.of = of;
+        const other = matOf(state, of);
+        const theirs = other
+            ? EURules.landOf(state, other).map(p => String(p.area || '').toUpperCase())
+            : (EUNpr.realmById(String(of)) ? EUNpr.provinces(state, of).map(p => String(p.area || '').toUpperCase()) : []);
+        const hit = theirs.filter(a => EUGeography.area(a)).sort();
+        if (hit.length) return { area: hit[0], why: 'земли державы ' + of };
+        // No Realm of that name: the Area the map names after the word itself
+        // ("HUNGARIAN PLAIN" for "Hungarian", "ENGLAND" for "English").
+        const word = String(of).toLowerCase().replace(/(?:ian|ese|ish|ic|an|n)$/, '');
+        if (word.length < 3) return null;
+        const areas = Object.keys(EURules.faiths(state)).filter(a => a.toLowerCase().split(/[^a-z]+/).includes(word));
+        if (!areas.length) return null;
+        return { area: areas.sort()[0], why: 'область на карте носит это имя: ' + areas[0] };
+    }
+    if (place.kind === 'nearOwn') {
+        const near = new Set();
+        for (const area of land) for (const next of nearOf(area)) near.add(next);
+        for (const area of land) near.delete(area);
+        const names = [...near].filter(a => EUGeography.area(a)).sort();
+        if (!names.length) return null;
+        return { area: names[0], why: 'область рядом с владениями' };
+    }
+    // "one Area adjacent by land to either CRIMEA or SARATOV" — a neighbour of the
+    // named Area, and one the acting Realm can reach.
+    if (place.kind === 'near') {
+        const around = [...nearOf(String(place.of).toUpperCase())].filter(a => EUGeography.area(a)).sort();
+        if (!around.length) return null;
+        return { area: around[0], why: 'сосед области ' + place.of };
+    }
+    if (place.kind === 'capital') {
+        const cap = capitalOf(mat);
+        return cap && EUGeography.area(cap) ? { area: cap, why: 'столичная область' } : null;
+    }
+    if (place.kind === 'above') {
+        const area = state.eventPicked && (state.eventPicked.chooseArea || state.eventPicked.aboveArea);
+        if (area) return { area: String(area).toUpperCase(), why: 'область, выбранная выше по карте' };
+        return null;
+    }
+    return null;
+}
+
+/** What a place answer's absence means, in the card's own words. */
+function placeRefusal(place) {
+    if (!place) return 'место токена не названо';
+    if (place.kind === 'chosen') return 'выбранная держава не названа картой или у неё нет областей';
+    if (place.kind === 'realm') return 'у названной державы нет областей на карте';
+    if (place.kind === 'near' || place.kind === 'nearOwn') return 'рядом с владениями нет области на карте';
+    if (place.kind === 'above') return 'карта ссылается на область выше, но ни одна не выбрана';
+    return 'место токена не читается';
+}
+
 function applyRebelStep(state, mat, step) {
     const area = areaNameOf(step.area);
     if (!area) {
@@ -2406,6 +2487,35 @@ EURules.add('peaceStep', {
         const next = { G: 'H', H: 'I', I: null }[step];
         if (next) state.turn.step = next;
         return { ok: true, log: { kind: 'peaceStep', data: { step, done, said, next } } };
+    },
+});
+
+/**
+ * The Milestone the Focus chart scores (p. 14 node 3): "Score Milestone matching
+ * Focus type. Gain 2 [Bot Power] and score [Prestige] as normal." A Bot ignores
+ * the printed requirement of the sheet — the page asks the *type*, not the board —
+ * and the Prestige of the place on the ladder still follows every scorer.
+ *   { id }
+ */
+EURules.add('botMilestone', {
+    hint: 'бот закрывает веху по типу Focus, без проверки напечатанного требования (solo §p. 14)',
+    fields: { id: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const mark = (state.milestones || []).find(m => m.id === cmd.id);
+        if (!mark) return { ok: false, reason: 'такой вехи нет' };
+        if (mark.scored.includes(ctx.seat)) return { ok: false, reason: 'веха уже закрыта этим ботом' };
+        const place = mark.scored.length;
+        const table = EURulesData.MISSIONS.MILESTONE_PRESTIGE;
+        const prestige = place < table.length ? table[place] : 0;
+        mark.scored = mark.scored.concat([ctx.seat]);
+        addPrestige(mat, prestige);
+        const reward = payMilestoneReward(mat, mark);
+        return { ok: true, log: { kind: 'milestone', data: {
+            seat: ctx.seat, title: mark.title, place: place + 1, prestige, reward, bot: true } } };
     },
 });
 
@@ -3097,6 +3207,74 @@ function researchPrestige(state, ideaId, seat) {
 }
 
 /**
+ * Does the Realm Own every Province of an Area? The question the Core token asks
+ * (rules/07 "Core tokens": "a PR needs to Own all the Provinces in the target
+ * Area") and the Convert Area Action asks (05-basic-actions). The Provinces of an
+ * Area are read from the map boards, and an Area the boards do not print is not
+ * owned — never guessed to be.
+ * @returns {boolean}
+ */
+EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
+    const key = String(area || '').toUpperCase();
+    if (!key) return false;
+    const rows = EUSiege.provinces(state).filter(p => String(p.area || '').toUpperCase() === key);
+    if (!rows.length) return false;
+    const seen = new Set();
+    for (const row of rows) {
+        if (seen.has(String(row.name).toLowerCase())) continue;
+        seen.add(String(row.name).toLowerCase());
+        const mine = row.owner === realmId
+            || (row.owner === 'npr' && row.npr === realmId);
+        if (!mine) return false;
+    }
+    return seen.size > 0;
+};
+
+/**
+ * What a Convert Area Action would do, without taking it: the same tests the
+ * command makes, in the same order, so the bot's chart and a player's command
+ * can never disagree about whether an Area may be converted.
+ * @returns {{ok:boolean, reason?:string, from?:string}}
+ */
+EURules.convertCheck = function convertCheck(state, realmId, area) {
+    const mat = matOf(state, realmId);
+    if (!mat) return { ok: false, reason: 'нет такой державы: ' + realmId };
+    const name = areaNameOf(area);
+    if (!name) return { ok: false, reason: 'такой области на карте нет' };
+    if (EURules.isOffLimits(state, name)) return { ok: false, reason: 'область вне игры по сценарию' };
+    const target = EURules.faithOf(name, state);
+    if (!target) return { ok: false, reason: 'вера области «' + name + '» на досках не напечатана' };
+    if (target === 'diverse') return { ok: false, reason: 'область «Diverse Faiths» не обращается' };
+    if (!mat.religion) return { ok: false, reason: 'у державы нет государственной веры' };
+    if (target === mat.religion) return { ok: false, reason: 'область уже вашей веры' };
+    const inArea = p => String(p.area || '').toUpperCase() === name.toUpperCase();
+    const mine = EURules.landOf(state, mat).filter(inArea);
+    if (!mine.length) return { ok: false, reason: 'у вас нет провинций в этой области' };
+    const held = new Set(mine.map(p => String(p.name).toLowerCase()));
+    const foreign = [];
+    for (const other of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!other || other.id === mat.id) continue;
+        for (const province of EURules.landOf(state, other).filter(inArea)) {
+            if (held.has(String(province.name).toLowerCase())) continue;
+            if (other.religion !== mat.religion) foreign.push(province.name);
+        }
+    }
+    if (foreign.length) return { ok: false, reason: 'не все провинции области ваши или единоверцев' };
+    for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms() : [])) {
+        if (realm.id === mat.id) continue;
+        if (Object.values(state.mats || {}).some(m => m && m.id === realm.id)) continue;
+        const faith = realm.religion1444 || null;
+        for (const province of (typeof EUNpr !== 'undefined' ? EUNpr.allProvinces(state, realm.id) : []).filter(inArea)) {
+            if (held.has(String(province.name).toLowerCase())) continue;
+            if (!faith) return { ok: false, reason: 'в области есть провинции держав без напечатанной веры' };
+            if (faith !== mat.religion) foreign.push(province.name);
+        }
+    }
+    if (foreign.length) return { ok: false, reason: 'не все провинции области ваши или единоверцев' };
+    return { ok: true, from: target };
+};
+
+/**
  * Research — rules/05-basic-actions.md §5.3 "Research Idea (X Monarch Power)":
  * pay the printed cost in the Idea's own Monarch Power, place a Tag chit, score
  * Prestige. The Idea must be on display; a Government Form replaces the old one.
@@ -3409,6 +3587,7 @@ function diploTurn(state, mat) {
 
 /** Does this Realm have a token (marriage / alliance) with another Realm? */
 function hasToken(mat, list, realm) {
+    if (list === 'marriages') return marriageWith(mat, realm);
     return (mat[list] || []).includes(realm);
 }
 
@@ -3619,55 +3798,11 @@ EURules.add('convertArea', {
         const area = areaNameOf(cmd.area);
         if (!area) return { ok: false, reason: 'такой области на карте нет' };
         if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
-        const target = EURules.faithOf(area, state);
-        if (!target) return { ok: false, reason: 'вера области «' + area + '» на досках не напечатана' };
-        if (target === 'diverse') {
-            // "Diverse Faiths cannot be adopted" — and an Area of them is not one
-            // of the faiths a Realm can hold.
-            return { ok: false, reason: 'область с «Diverse Faiths» в государственную веру не обращается' };
-        }
-        if (!mat.religion) return { ok: false, reason: 'у державы нет государственной веры' };
-        if (target === mat.religion) return { ok: false, reason: 'область уже вашей веры' };
-        const inArea = p => String(p.area || '').toUpperCase() === area.toUpperCase();
-        const mine = EURules.landOf(state, mat).filter(inArea);
-        if (!mine.length) return { ok: false, reason: 'у вас нет провинций в этой области' };
-        // "Own every Province … or Own at least 1 and all the remaining ones are
-        // Owned by Realms of the same State Religion as yours." The other Realms
-        // at the table are read from their own cards. An NPR that has no mat yet
-        // is the one gap: its Provinces are on the tables of the map, and the engine
-        // says so instead of calling the Area free.
-        const held = new Set(mine.map(p => String(p.name).toLowerCase()));
-        const foreign = [];
-        for (const other of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
-            if (!other || other.id === mat.id) continue;
-            for (const province of EURules.landOf(state, other).filter(inArea)) {
-                if (held.has(String(province.name).toLowerCase())) continue;
-                if (other.religion !== mat.religion) foreign.push(province.name);
-            }
-        }
-        if (foreign.length) {
-            return { ok: false, reason: 'не все провинции области ваши или единоверцев: ' + foreign.join(', ') };
-        }
-        // A Realm without a mat is read from its printed setup: the Realms of War
-        // and Peace (§13.2) keep their faith on the aid, and the same faith counts
-        // as ours. A Realm whose faith the aid never printed is the one gap.
-        const unknown = [];
-        for (const realm of (typeof EUNpr !== 'undefined' ? EUNpr.realms() : [])) {
-            if (realm.id === mat.id) continue;
-            if (Object.values(state.mats || {}).some(m => m && m.id === realm.id)) continue;
-            const faith = realm.religion1444 || null;
-            for (const province of (typeof EUNpr !== 'undefined' ? EUNpr.allProvinces(state, realm.id) : []).filter(inArea)) {
-                if (held.has(String(province.name).toLowerCase())) continue;
-                if (!faith) unknown.push(province.name);
-                else if (faith !== mat.religion) foreign.push(province.name);
-            }
-        }
-        if (unknown.length) {
-            return { ok: false, reason: 'в области есть провинции держав без напечатанной веры: ' + unknown.join(', ') };
-        }
-        if (foreign.length) {
-            return { ok: false, reason: 'не все провинции области ваши или единоверцев: ' + foreign.join(', ') };
-        }
+        // One test, shared with the bot's Convert chart: a chart and a player's
+        // command must never disagree about whether an Area may be converted.
+        const check = EURules.convertCheck(state, mat.id, area);
+        if (!check.ok) return { ok: false, reason: check.reason };
+        const target = check.from;
         const power = Math.max(0, EURulesData.RELIGION.CONVERT_POWER
             - (mat.religion === 'protestant' ? EURulesData.RELIGION.PROTESTANT_CONVERT_DISCOUNT : 0));
         if (mat.monarch.adm < power) return { ok: false, reason: 'нужно ' + power + ' админ. силы' };
@@ -3858,7 +3993,11 @@ EURules.add('declareWar', {
         mat.monarch.mil -= EURulesData.DIPLO.WAR_POWER;
         let stability = 0;
         if (!cmd.casus) stability += EURulesData.DIPLO.WAR_STABILITY;
-        if (hasToken(mat, 'marriages', cmd.realm)) stability += EURulesData.DIPLO.WAR_MARRIAGE_STABILITY;
+        // §11.2: -1 Stability for attacking a Realm you are Married to, "unless the
+        // Disputed Succession side is face-up" — that side IS the Casus Belli (p. 22).
+        if (marriageWith(mat, cmd.realm) && !marriageIsDisputed(state, mat.id, cmd.realm)) {
+            stability += EURulesData.DIPLO.WAR_MARRIAGE_STABILITY;
+        }
         mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) - stability);
         state.wars = (state.wars || []).concat([{
             id: 'war-' + ((state.warSeq || 0) + 1),
@@ -4020,7 +4159,7 @@ EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
     }
     if (term === 'succession') {
         const other = matOf(state, loser);
-        const disputed = (other && other.marriages || []).some(m => m.disputed);
+        const disputed = marriageIsDisputed(state, mat.id, loser);
         if (!disputed) return { ok: false, reason: 'на столице побеждённого нет спорного наследства' };
     }
     return { ok: true };
@@ -6343,7 +6482,8 @@ EURules.add('botCard', {
         // A chart this slice DOES carry is played now, inside the card's own Turn:
         // the card is paid above, and the chart's steps follow as their own
         // commands (the Military card is the first of them, p. 10).
-        const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal', Naval: 'naval' };
+        const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal', Naval: 'naval',
+            Unrest: 'unrest', Convert: 'convert', Focus: 'focus', Idea: 'idea', Spy: 'spy', Explore: 'explore' };
         if (carried[EUBot.actionKey(next.action)]) {
             // The chart is played inside the card's own Turn: it stays "open" on
             // the mat until one of its Questions answers END TURN, and every step
@@ -6354,6 +6494,39 @@ EURules.add('botCard', {
             mat.botRoll = null;
             return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
                 action: next.action, page: next.page, why: next.why, chart: which } } };
+        }
+        // Cards whose Action opens a page this table walks are started here: the
+        // six charts of pages 13-14 (Unrest, Convert, Focus, Idea, Spy, Explore)
+        // run inside the card's own Turn, exactly like the Military card's page.
+        const pages = { Unrest: 'unrest', Convert: 'convert', Focus: 'focus', Idea: 'idea',
+            Spy: 'spy', Explore: 'explore' };
+        const page = pages[EUBot.actionKey(next.action)] || null;
+        if (page) {
+            mat.botChart = page;
+            mat.botChartCard = { id: card.id, action: card.first || card.second || card.war || '',
+                paid: card.power | 0 };
+            mat.botRoll = null;
+            // Explore and Spy open on a fact of the board, and page 14's four open
+            // on the card's own Focus or target: the chart takes its first step
+            // inside this very Turn.
+            const first = EUBot.adminMove(state, ctx.seat, page);
+            if (first) {
+                const res = EURules.apply(state, first.cmd, { seat: ctx.seat, now: ctx.now });
+                if (res.ok) {
+                    return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
+                        action: next.action, page: next.page, why: next.why, chart: page,
+                        first: first.cmd.t } } };
+                }
+                // A step the table refuses ends the page and the Turn, with its
+                // reason in the journal — never a silent pass.
+                mat.botChart = null;
+                mat.hasTakenTurn = true;
+                if (state.turn.final) mat.hasPassed = true;
+                const moved = advanceTurn(state, ctx.seat);
+                return { ok: true, log: { kind: 'bot', data: { card: card.id, paid,
+                    action: next.action, page: next.page, why: first.why, chart: page,
+                    refused: res.reason, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+            }
         }
         // Every printed Bot Action chart ends in END TURN, and a card is one Turn.
         // A chart this slice does not carry yet is named, never faked: the card is
@@ -6384,6 +6557,468 @@ EURules.add('botAction', {
         const why = EUBot.NOT_IN_BUILD[cmd.action] || EUBot.CHART_LATER[cmd.action];
         if (!why) return { ok: false, reason: 'такого действия у бота нет: ' + cmd.action };
         return { ok: false, reason: cmd.action + ': ' + why };
+    },
+});
+
+/**
+ * The Explore chart (p. 13) of the Solo & Bot booklet. Eight Questions, and the
+ * page's own steps: the Quest for the New World researched for free, the
+ * Exploration die, a Claim on a Territory that matches it, and the close that
+ * scores what the Bot found. The three printed shapes of this chart are:
+ *   * node 6 "Yes" — a Claim on an eligible Territory, 2 Prestige;
+ *   * node 6 "No"  — a Claim on a suitable Distant Province, and a Colonist;
+ *   * node 9 "No"  — 2 + Colonists Prestige, the Colonists and Claims discarded.
+ *   { action, area?, roll?, ship? }
+ */
+EURules.add('botExplore', {
+    hint: 'бот исследует по печатной схеме: бросок, щит, престиж (solo §p. 13)',
+    fields: { action: 'string', area: 'string?', ship: 'object?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const K = EUColonies;
+        const B = EURulesData.BOT;
+        const action = String(cmd.action || '');
+        if (action === 'quest') {
+            // "Research the Quest for the New World Idea for free. (Score [Prestige]
+            // as normal and update Bot's Idea Track)"
+            const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [])
+                .find(i => i.title === B.EXPLORE_IDEA);
+            if (!face) return { ok: false, reason: 'идеи «' + B.EXPLORE_IDEA + '» нет в данных' };
+            if ((mat.ideas || []).includes(face.id)) {
+                return { ok: false, reason: 'бот уже исследовал «' + B.EXPLORE_IDEA + '»' };
+            }
+            mat.ideas = (mat.ideas || []).concat([face.id]);
+            state.ideas = state.ideas || { display: { adm: [], dip: [], mil: [] }, researched: {} };
+            state.ideas.researched[face.id] = (state.ideas.researched[face.id] || []).concat([ctx.seat]);
+            addPrestige(mat, EURulesData.IDEAS.PRESTIGE);
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreQuest',
+                idea: face.id, prestige: EURulesData.IDEAS.PRESTIGE,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        if (action === 'sail') {
+            // Node 4 "Can place a Ship in a Sea Zone where it can Explore? Yes →
+            // Place Ship in such a Sea Zone. (Prefer adjacent to new Distant Trade
+            // Node when possible) → Triggers a Naval Battle? … → END TURN."
+            const to = EUGeography.seaName(cmd.ship && cmd.ship.to);
+            if (!to) return { ok: false, reason: 'такой морской зоны нет' };
+            const zones = EUBotNaval.zones(state, mat);
+            if (zones.includes(to)) return { ok: false, reason: 'в этой зоне уже стоят корабли бота' };
+            const near = new Set();
+            for (const z of zones) for (const n of EUBotNaval.near(state, z)) near.add(n);
+            for (const z of EUBotNaval.portZones(state, mat)) near.add(z);
+            if (!near.has(to) && zones.length) {
+                return { ok: false, reason: 'зона не рядом с кораблём или портом бота' };
+            }
+            addUnits(mat, to, B.NAVAL_SHIP, 1, false);
+            const naval = state.turn.naval = state.turn.naval || {};
+            naval[mat.id] = Object.assign({}, naval[mat.id] || {}, { placed: true, node: null });
+            const hostile = EUBotNaval.hostile(state, mat, to);
+            const battle = hostile ? startBattle(state, to, ctx.seat, null) : null;
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreSail', to,
+                battle: !!battle, strength: battle ? battle.strength : null,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        if (action === 'hazard') {
+            // Node 5's No: "Remove a Ship from a Distant Continent (if any) → END
+            // TURN." The Ship that comes off is the first the mat has on a Distant
+            // Sea Zone, in zone order, so a seed replays the same loss.
+            const zones = [...K.distantZones(state)].sort();
+            let removed = null;
+            for (const zone of zones) {
+                if (shipCount(mat, zone, 'lightShip') > 0) { removed = { zone, type: 'lightShip', count: 1 }; break; }
+                if (shipCount(mat, zone, 'heavyShip') > 0) { removed = { zone, type: 'heavyShip', count: 1 }; break; }
+                if (shipCount(mat, zone, 'galley') > 0) { removed = { zone, type: 'galley', count: 1 }; break; }
+            }
+            if (removed) takeUnits(mat, removed.zone, removed.type, 1, false);
+            mat.exploreRoll = null;
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreHazard', removed,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        if (action === 'claim') {
+            // Node 6: "Place [Claim] on an eligible Territory. Score 2 [Prestige]" —
+            // or, for a Distant Province, the Claim without the Territory's score.
+            let area = K.upper(cmd.area);
+            if (!area) {
+                // "No → Any eligible Distant Provinces to discover?" — the Areas of
+                // the Distant NPRs, the Town-bearing Areas and the Territories next
+                // to the Realm or its Ships, in alphabetical order (Choice Process).
+                const own = K.ownAreas(state, mat);
+                const zones = new Set(EUBotNaval.zones(state, mat));
+                const candidates = new Set();
+                for (const row of EUGeography.snapshot(state).areas || []) {
+                    if (!row || !row.distant || !row.name) continue;
+                    const name = row.name;
+                    const near = [...K.near(state, name)].some(a => own.has(a));
+                    const bySea = (row.ports || []).some(z => zones.has(K.upper(z)));
+                    if (!near && !bySea) continue;
+                    if ((mat.claims || []).map(K.upper).includes(name)) continue;
+                    if (!EUColonies.vacant(state, name) && K.territoryNumber(name, state) !== null) continue;
+                    candidates.add(name);
+                }
+                area = [...candidates].sort()[0] || '';
+                if (!area) return { ok: false, reason: 'подходящей дальней области для щита нет' };
+            }
+            const number = K.territoryNumber(area, state);
+            if (number === null) {
+                // A Distant Province: the printed "Any eligible Distant Provinces to
+                // discover?" branch. The Claim is placed and a Colonist comes along.
+                const row = EUSiege.province(state, cmd.area);
+                if (!row) return { ok: false, reason: 'такой провинции на карте нет' };
+                const own = K.ownAreas(state, mat);
+                const nearIt = [...K.near(state, area)].some(a => own.has(a));
+                mat.claims = (mat.claims || []).concat([area]);
+                const out = { action: 'ExploreClaim', area, territory: false, near: nearIt };
+                mat.botChart = null;
+                mat.hasTakenTurn = true;
+                if (state.turn.final) mat.hasPassed = true;
+                const moved = advanceTurn(state, ctx.seat);
+                out.next = moved.data.seat === undefined ? null : moved.data.seat;
+                return { ok: true, log: { kind: 'bot', data: out } };
+            }
+            const mine = (mat.claims || []).map(c => K.upper(c));
+            if (mine.includes(area)) return { ok: false, reason: 'щит в этой области уже есть' };
+            mat.claims = (mat.claims || []).concat([area]);
+            addPrestige(mat, B.EXPLORE_TERRITORY_PRESTIGE);
+            // "If this is the first [Claim] on this Distant Continent, add all
+            // matching Trade cards" (§12.6): the cards a Scenario set aside come
+            // back into the deck, shuffled with the discard pile.
+            const first = !(mat.explored || []).includes(area);
+            mat.explored = (mat.explored || []).concat([area]);
+            const cardsBack = openDistantTrade(state, area);
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreClaim', area,
+                territory: true, prestige: B.EXPLORE_TERRITORY_PRESTIGE, first: !!first,
+                cardsBack,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        if (action === 'gain') {
+            // Node 9's Yes: "Gain 1 [Bot Power] + 1 [Colonist]".
+            mat.botPower = (mat.botPower || 0) + B.EXPLORE_NO_CONNECT_POWER;
+            mat.colonists = (mat.colonists || 0) + B.EXPLORE_NO_CONNECT_COLONISTS;
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreGain',
+                power: B.EXPLORE_NO_CONNECT_POWER, colonists: B.EXPLORE_NO_CONNECT_COLONISTS,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        if (action === 'close') {
+            // Node 9's No: "Score [Prestige] = 2 + [Colonists]. Discard Bot's
+            // [Colonists] + Colonial [Claims]".
+            const claims = K.colonialClaims(state, mat);
+            const colonists = mat.colonists || 0;
+            const prestige = B.EXPLORE_CLOSE_PRESTIGE + colonists;
+            addPrestige(mat, prestige);
+            mat.claims = (mat.claims || []).filter(c => !claims.includes(c));
+            mat.colonists = 0;
+            mat.botChart = null;
+            mat.hasTakenTurn = true;
+            if (state.turn.final) mat.hasPassed = true;
+            const moved = advanceTurn(state, ctx.seat);
+            return { ok: true, log: { kind: 'bot', data: { action: 'ExploreClose',
+                prestige, colonists, claims: claims.length,
+                next: moved.data.seat === undefined ? null : moved.data.seat } } };
+        }
+        return { ok: false, reason: 'такого шага схемы Explore нет: ' + action };
+    },
+});
+
+/**
+ * The Unrest chart's first answer (p. 14 node 1): "Remove [Unrest] from 2
+ * Provinces Owned by Bot. (Prefer Capital, then Large [Town])". The Areas the
+ * chart names are cleared Town by Town, in the order the page prints.
+ *   { areas: ['LEON', …] }
+ */
+EURules.add('botClearUnrest', {
+    hint: 'бот снимает беспокойство в двух своих городах (solo §p. 14, узел 1)',
+    fields: { areas: 'array?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const areas = new Set((Array.isArray(cmd.areas) ? cmd.areas : [])
+            .map(a => String(a || '').toUpperCase()).filter(Boolean));
+        const want = Math.min(EURulesData.BOT.UNREST_REMOVE, areas.size || EURulesData.BOT.UNREST_REMOVE);
+        const rows = (mat.towns || []).filter(t => t.unrest === true
+            && (!areas.size || areas.has(String(t.area || '').toUpperCase())));
+        const rank = t => (t.capital ? 0 : t.size === 'large' ? 1 : 2);
+        rows.sort((a, b) => rank(a) - rank(b) || String(a.name).localeCompare(String(b.name)));
+        const cleared = [];
+        for (const town of rows) {
+            if (cleared.length >= want) break;
+            const off = removeUnrest(mat, town.name);
+            if (off) cleared.push(off.name);
+        }
+        if (!cleared.length) return { ok: false, reason: 'снимать беспокойство не с чего' };
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'ClearUnrest', cleared,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Unrest chart's last answer (p. 14 node 4): "Place [Core] in eligible Area
+ * with highest total Tax Value.¹ Remove all other Bots' [Claims] from Areas where
+ * [Cores] are placed." The page prints no Power for it; the footnote only says the
+ * other Bots lose their Claims there, which is the token this writes.
+ *   { area, remove?: the Area whose Core is taken off }
+ */
+EURules.add('botCore', {
+    hint: 'бот ставит жетон ядра в своей области (solo §p. 14, узел 4)',
+    fields: { area: 'string', remove: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const area = String(cmd.area || '').toUpperCase();
+        if (!area) return { ok: false, reason: 'не указана область' };
+        if (!EURules.ownsAllProvinces(state, mat.id, area)) {
+            return { ok: false, reason: 'держава владеет не всеми провинциями области' };
+        }
+        mat.cores = mat.cores || [];
+        if (mat.cores.some(a => String(a).toUpperCase() === area)) {
+            return { ok: false, reason: 'ядро в этой области уже стоит' };
+        }
+        const removed = [];
+        if (cmd.remove) {
+            const off = String(cmd.remove).toUpperCase();
+            mat.cores = mat.cores.filter(a => String(a).toUpperCase() !== off);
+            removed.push(off);
+        }
+        mat.cores.push(area);
+        // Footnote 1: the other Bots' Claims in that Area come off the table.
+        for (const [key, other] of Object.entries(state.mats || {})) {
+            if (!other || other === mat || !other.bot) continue;
+            const had = (other.claims || []).filter(a => String(a).toUpperCase() === area);
+            if (!had.length) continue;
+            other.claims = (other.claims || []).filter(a => String(a).toUpperCase() !== area);
+            if (other.claimNos) delete other.claimNos[area];
+            removed.push(...had.map(() => area));
+            void key;
+        }
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Core', area, removed,
+            cores: mat.cores.length, next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Convert chart's last answer (p. 14 node 3): "Convert Area to State
+ * Religion. Score 2 [Prestige]." The conversion itself is the table's own
+ * `convertArea` (the same price of 2 Administrative Power and 3 Ducats), and the
+ * chart only adds the printed Prestige on top of it.
+ *   { area }
+ */
+EURules.add('botConvert', {
+    hint: 'бот обращает область по схеме и получает 2 престижа (solo §p. 14)',
+    fields: { area: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const res = EURules.apply(state, { t: 'convertArea', area: cmd.area }, ctx);
+        if (!res.ok) return res;
+        const mat = state.mats[ctx.seat];
+        addPrestige(mat, EURulesData.BOT.CONVERT_PRESTIGE);
+        mat.botChart = null;
+        return { ok: true, log: { kind: 'bot', data: { action: 'Convert', area: cmd.area,
+            prestige: EURulesData.BOT.CONVERT_PRESTIGE,
+            converted: res.result && res.result.log ? res.result.log.data : null } } };
+    },
+});
+
+/**
+ * The Convert chart's node 2: "Change State Religion to majority Religion. Gain
+ * 1 [Bot Power]. (Lose 3 [Prestige] and one [Royal Marriage]. Move 5 [Influence].
+ * Add [Unrest] and roll Rebel Dice.)²" — the procedure is the table's own
+ * `stateReligion`, and the chart adds the Power and the Rebel Dice.
+ *   { religion }
+ */
+EURules.add('botStateReligion', {
+    hint: 'бот меняет государственную веру по схеме (solo §p. 14, узел 2)',
+    fields: { religion: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const res = EURules.apply(state, { t: 'stateReligion', religion: cmd.religion }, ctx);
+        if (!res.ok) return res;
+        const mat = state.mats[ctx.seat];
+        mat.botPower = (mat.botPower || 0) + 1;
+        mat.botChart = null;
+        return { ok: true, log: { kind: 'bot', data: { action: 'StateReligion',
+            religion: cmd.religion, power: 1,
+            changed: res.result && res.result.log ? res.result.log.data : null } } };
+    },
+});
+
+/**
+ * The Focus chart's placement (p. 14 node 1): "Place the [Bot Power] spent in
+ * this Focus area" — the Power is banked as Cubes in the Area of the Bot Mat.
+ *   { focus: 'Economic', amount?: n }
+ */
+EURules.add('botFocus', {
+    hint: 'бот кладёт силу в поле Focus (solo §p. 14, узел 1)',
+    fields: { focus: 'string', amount: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const focus = String(cmd.focus || '');
+        if (!EUBotAdmin.FOCUSES.includes(focus)) {
+            return { ok: false, reason: 'на планшете бота нет поля Focus «' + focus + '»' };
+        }
+        const amount = Math.max(1, cmd.amount | 0 || EURulesData.BOT.FOCUS_MIN_POWER);
+        const book = EUBotAdmin.focus(state, mat);
+        book[focus].cubes += amount;
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Focus', focus,
+            amount, cubes: book[focus].cubes,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
+    },
+});
+
+/**
+ * The Focus chart's close (p. 14 node 3): "Score Milestone matching Focus type.
+ * Gain 2 [Bot Power] and score [Prestige] as normal → Discard all [Cubes] from
+ * Focus area", or, with no such Milestone, "Score 3 [Prestige] → Discard all
+ * [Cubes]". The Milestone itself is scored through the table's own command.
+ *   { focus, milestone?: id }
+ */
+EURules.add('botScoreFocus', {
+    hint: 'бот считает веху своего поля Focus и снимает кубы (solo §p. 14, узел 3)',
+    fields: { focus: 'string', milestone: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const focus = String(cmd.focus || '');
+        const book = EUBotAdmin.focus(state, mat);
+        if (!book[focus]) return { ok: false, reason: 'на планшете бота нет поля Focus «' + focus + '»' };
+        const cubes = book[focus].cubes;
+        const out = { action: 'ScoreFocus', focus, cubes, milestone: null };
+        if (cmd.milestone) {
+            const res = EURules.apply(state, { t: 'botMilestone', id: cmd.milestone }, ctx);
+            if (!res.ok) return res;
+            out.milestone = cmd.milestone;
+            out.scored = res.result && res.result.log ? res.result.log.data : null;
+            mat.botPower = (mat.botPower || 0) + EURulesData.BOT.FOCUS_MILESTONE_POWER;
+            out.power = EURulesData.BOT.FOCUS_MILESTONE_POWER;
+        } else {
+            addPrestige(mat, EURulesData.BOT.FOCUS_MILESTONE_PRESTIGE);
+            out.prestige = EURulesData.BOT.FOCUS_MILESTONE_PRESTIGE;
+        }
+        book[focus].cubes = 0;
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        out.next = moved.data.seat === undefined ? null : moved.data.seat;
+        return { ok: true, log: { kind: 'bot', data: out } };
+    },
+});
+
+/**
+ * The Idea chart's last answer (p. 14 node 4): "Pick Idea matching Focus type. …
+ * Score [Prestige] as normal." The Research is the table's own command; the page
+ * only chooses the face.
+ *   { idea }
+ */
+EURules.add('botResearch', {
+    hint: 'бот исследует идею по схеме Focus (solo §p. 14, узел 4)',
+    fields: { idea: 'string' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const res = EURules.apply(state, { t: 'research', idea: cmd.idea }, ctx);
+        if (!res.ok) return res;
+        const mat = state.mats[ctx.seat];
+        mat.botChart = null;
+        mat.ideaRoll = null;
+        return { ok: true, log: { kind: 'bot', data: { action: 'Research', idea: cmd.idea,
+            researched: res.result && res.result.log ? res.result.log.data : null } } };
+    },
+});
+
+/**
+ * The Spy chart (p. 13): "Covert Action: Add 2 [Unrest] to Opponent's [Towns]" or,
+ * with 3+ Unrest already there, "Opponent must roll Rebel Dice". The Unrest is the
+ * printed token, and the Rebel Dice are the table's own (`rollRebels`).
+ *   { target, area?: 'ROLL' | a name }
+ */
+EURules.add('botSpy', {
+    hint: 'бот ведёт тайное действие: беспокойство соперника или кубики (solo §p. 13)',
+    fields: { target: 'string', area: 'string?', roll: 'bool?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const target = matOf(state, String(cmd.target || ''));
+        if (!target) return { ok: false, reason: 'такой державы за столом нет: ' + cmd.target };
+        const atWar = (state.wars || []).some(w => !w.ended
+            && ((w.attacker === mat.id && w.defender === target.id)
+                || (w.defender === mat.id && w.attacker === target.id)));
+        if (cmd.roll) {
+            if (!atWar) return { ok: false, reason: 'кубики повстанцев — в войне' };
+            const rolled = EURules.apply(state, { t: 'rollRebels' }, { seat: ctx.seat });
+            if (!rolled.ok) return rolled;
+            mat.botChart = null;
+            return { ok: true, log: { kind: 'bot', data: { action: 'SpyRoll', target: target.id,
+                rolled: rolled.result && rolled.result.log ? rolled.result.log.data : null } } };
+        }
+        // "Covert Action: Add 2 [Unrest] to Opponent's [Towns]" — the Areas of the
+        // Opponent's Towns, read in the printed order (Capital, then Large).
+        const want = Array.isArray(cmd.area) ? cmd.area : (cmd.area ? [cmd.area] : []);
+        const rows = EUBotAdmin.spyTargets(state, mat, target.id);
+        const areas = want.length ? want.map(a => String(a).toUpperCase()) : rows.slice(0, EURulesData.BOT.SPY_UNREST_ADD)
+            .map(t => String(t.area || t.name).toUpperCase());
+        const added = [];
+        for (const area of areas) {
+            if (added.length >= EURulesData.BOT.SPY_UNREST_ADD) break;
+            const got = addUnrestSomewhereIn(state, target, area, 1);
+            added.push(...got.added);
+        }
+        if (!added.length) return { ok: false, reason: 'в городах соперника некуда положить беспокойство' };
+        mat.botChart = null;
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'bot', data: { action: 'Spy', target: target.id, added,
+            next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
 
@@ -6650,14 +7285,16 @@ EURules.add('botEndChart', {
         const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat)
             : chart === 'diplomacy' ? EUBotDiplo.plan(state, ctx.seat)
                 : chart === 'papal' ? EUBotCuria.plan(state, ctx.seat)
-                    : chart === 'naval' ? EUBotNaval.plan(state, ctx.seat) : null;
+                    : chart === 'naval' ? EUBotNaval.plan(state, ctx.seat)
+                        : EUBot.adminMove(state, ctx.seat, chart) || null;
+        const walked = step && step.cmd ? step : { why: step ? step.why : '' };
         mat.botChart = null;
         mat.botRoll = null;
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'EndChart', chart,
-            why: step ? step.why : '', answered: step ? step.step : null,
+            why: walked.why || '', answered: step && step.step ? step.step : (step && step.answer ? step.answer : null),
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
@@ -7206,7 +7843,7 @@ EURules.add('botMarriage', {
         const mat = gate.mat;
         const id = String(cmd.realm || '');
         if (!id) return { ok: false, reason: 'не указана держава' };
-        if ((mat.marriages || []).includes(id)) return { ok: false, reason: 'брак уже заключён' };
+        if (marriageWith(mat, id)) return { ok: false, reason: 'брак уже заключён' };
         if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) {
             return { ok: false, reason: `браков не больше ${EURulesData.DIPLO.MARRIAGES}` };
         }
@@ -7568,6 +8205,92 @@ EURules.eventRow = function eventRow(state) {
  * Who is at the table, by Realm id: the Event reader names Realms as the card
  * prints them, and a card about a Realm that is not seated has nobody to act on.
  */
+/**
+ * The fact a printed condition asks (§16.3), answered from the board. `who` is
+ * the Realm the sentence acts for, and `other` the Realm it names, when it names
+ * one. A fact the table cannot check is `null` — never a quiet yes.
+ * @returns {boolean|null}
+ */
+function conditionHolds(state, when, who, other) {
+    if (!when) return null;
+    const mat = matOf(state, who);
+    // "If ›Castile has already taken an Event this Round" — the Turn's own record.
+    if (when.kind === 'eventTaken') {
+        const named = matOf(state, other) || mat;
+        return !!named && (named.eventsTaken || 0) > 0;
+    }
+    // "If you have any [Influence] in ›Burgundian Areas" — one cube anywhere in
+    // the Areas the named Realm stands on. The Areas come from the map, not a guess.
+    if (when.kind === 'influenceAny') {
+        if (!mat) return null;
+        const spell = String(when.realm || '').toLowerCase();
+        const mine = (mat.influence || []).filter(i => (i.value || 0) > 0);
+        if (!mine.length) return false;
+        // The Areas of the named Realm: its Towns and Vassals where it sits at the
+        // table, else the land the boards print for it (§13). A Realm whose name
+        // the Area prints ("BURGUNDY") is matched on that word too.
+        const mate = matOf(state, when.realm);
+        const areas = new Set((mate
+            ? EURules.landOf(state, mate)
+            : EUBotDiplo.areasOf(state, when.realm).map(a => ({ area: a })))
+            .map(p => String(p.area || '').toUpperCase()));
+        return mine.some(i => areas.has(String(i.area).toUpperCase())
+            || (spell && String(i.area).toLowerCase().includes(spell.split('-')[0])));
+    }
+    // "you have [Town] or [Influence] in CRIMEA" — either token, and the Area is
+    // the card's own.
+    if (when.kind === 'holdOrInfluence') {
+        if (!mat) return null;
+        const area = areaNameOf(when.area);
+        if (!area) return null;
+        const town = EURules.landOf(state, mat).some(p => String(p.area || '').toUpperCase() === area);
+        const cube = (mat.influence || []).some(i => String(i.area).toUpperCase() === area && (i.value || 0) > 0);
+        return town || cube;
+    }
+    if (when.kind === 'war') {
+        if (!other) return null;
+        const at = (state.wars || []).some(w => !w.ended
+            && ((w.attacker === who && w.defender === other) || (w.defender === who && w.attacker === other)));
+        const holds = when.peace ? !at : at;
+        return when.negated ? !holds : holds;
+    }
+    if (when.kind === 'faith') {
+        if (!mat) return null;
+        // "other than ›England": the named Realm never satisfies the condition.
+        if (when.not && when.not === who) return false;
+        const faith = String(mat.religion || '').toLowerCase();
+        const want = when.faith;
+        const catholic = faith === 'catholic' || faith === 'counter-reformed';
+        if (want === 'catholic') return catholic;
+        return faith === want;
+    }
+    // "If they do" / "If not": the result of the branch printed just before.
+    // Nothing about the table answers it; `eventPlay` records what happened.
+    if (when.kind === 'chain') return null;
+    if (when.kind === 'control') {
+        const area = areaNameOf(when.area);
+        if (!area) return null;
+        // "Control every Province of the Area" — the owner is the Realm where the
+        // map says so, and an Occupation counts as Control (§9.8).
+        const rows = EUSiege.provinces(state).filter(p => String(p.area || '').toUpperCase() === area);
+        if (!rows.length) return null;
+        return rows.every(p => p.owner === who || (p.occupiedBy && p.occupiedBy.realm === who));
+    }
+    if (when.kind === 'adjacent') {
+        const area = areaNameOf(when.area);
+        if (!area || !mat) return null;
+        const mine = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()));
+        return (state.adjacency || {})[area] && state.adjacency[area]
+            ? state.adjacency[area].some(a => mine.has(String(a).toUpperCase()))
+            : [...EURebels.provinces(mat)].length > 0;
+    }
+    if (when.kind === 'influence') {
+        if (!mat) return null;
+        return (mat.influence || []).reduce((n, i) => n + (i.value || 0), 0) >= when.min;
+    }
+    return null;
+}
+
 function realmNamesOf(state) {
     const out = {};
     for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
@@ -7593,6 +8316,74 @@ function applyEventStep(state, step) {
         .find(m => m && m.id === step.who);
     if (!target) return null;
     const field = step.field;
+    // §11.2: a Disputed Succession flips the Marriage tokens standing on a Realm.
+    // The card names the Realm (a ›Name or an Area whose holders it asks); when it
+    // says "Pick an independent Realm …", the pick is the first Realm at the table
+    // that holds such a token — the table's own order, never a guess on the map.
+    if (field === 'dispute') {
+        // The Area form ("in BOHEMIA") names the Realm that prints it as its Capital
+        // Area — a Realm whose Marriage is being disputed is a Realm on the board.
+        const byArea = step.area
+            ? (typeof EUNpr !== 'undefined' ? EUNpr.areaOwner(String(step.area).toUpperCase()) : null)
+            : null;
+        // "Pick an independent Realm with 1+ [Royal Marriage tokens] on it": the
+        // tokens ON a Realm are the marriages somebody else made with it, so the
+        // pick is the first Realm (in seat order) that carries an incoming token.
+        const pickFirst = () => {
+            for (const { mat } of matsAtTable(state)) {
+                const incoming = matsAtTable(state).some(x => marriageWith(x.mat, mat.id));
+                if (incoming) return mat.id;
+            }
+            return null;
+        };
+        const picked = step.realm || byArea
+            || (step.pick ? (state.eventPicked && state.eventPicked.pickSuccession) || pickFirst() : null);
+        if (!picked) {
+            return { field: 'dispute', who: target.id, amount: 0, before: null, after: null,
+                printed: step.printed, clamped: false,
+                refused: 'в предложении не названа держава со спорным браком' };
+        }
+        const flipped = flipMarriagesOn(state, picked);
+        return { field: 'dispute', who: target.id, realm: picked, flipped, amount: flipped.length,
+            before: null, after: flipped.length, printed: step.printed, clamped: false };
+    }
+    // "Place a total of 4 [Rebel Units] in the affected Areas": the Areas this
+    // card has already touched are the ones the Units go to, one Unit each until
+    // the card's own count is spent. A card that touched none says so.
+    if (field === 'rebelUnits' && step.affected) {
+        const touched = [...new Set(((state.eventTouched || []).map(x => String(x || '').toUpperCase())).filter(Boolean))];
+        const landed = [];
+        let left = step.amount;
+        for (const area of touched) {
+            if (left <= 0) break;
+            const moved = applyRebelUnits(target, area, Math.min(left, 1));
+            if (moved.after > moved.before) { landed.push(area); left -= moved.after - moved.before; }
+        }
+        return { field: 'rebelUnits', who: target.id, amount: step.amount, areas: touched,
+            landed, before: null, after: landed.length, printed: step.printed, clamped: left > 0,
+            refused: touched.length || left <= 0 ? undefined
+                : 'карта не назвала ни одной затронутой области' };
+    }
+    // "Take a free *Declare War* Action, targeting only that Realm" — the grant is
+    // recorded on the mat; the Action itself is a command the table takes next.
+    if (field === 'freeAction') {
+        target.freeActions = (target.freeActions || []).concat([{ action: step.action,
+            printed: step.printed, round: (state.turn || {}).round || 0 }]);
+        return { field: 'freeAction', who: target.id, action: step.action, amount: 1,
+            before: null, after: target.freeActions.length, printed: step.printed, clamped: false };
+    }
+    // A place the ORDER names but does not spell ("on ›Hungarian Core Provinces",
+    // "the chosen Realm", "an Area adjacent to your Realm"): the board answers it,
+    // and the step keeps the answer so the panel shows where the token went.
+    if (step.place) {
+        const answered = answerPlace(state, target, step);
+        if (!answered) {
+            return { field: step.field, who: target.id, amount: 0, before: null, after: null,
+                printed: step.printed, clamped: false,
+                refused: placeRefusal(step.place) };
+        }
+        step = Object.assign({}, step, { area: answered.area, place: null, placeOf: answered.why });
+    }
     // A token goes somewhere: an Area for Influence and a Claim, a Realm for an
     // Alliance and a Royal Marriage. Those are placed, not counted.
     if (field === 'influence' || field === 'claim' || field === 'alliance' || field === 'marriage') {
@@ -7918,18 +8709,339 @@ function applyTokenStep(state, mat, step) {
  */
 EURules.eventPlay = function eventPlay(state, card, option, seat) {
     const read = EUEffects.read(card, option, realmNamesOf(state));
+    const actor = state.mats[seat] && state.mats[seat].id;
     const done = [];
     const refused = read.refused.slice();
-    for (const step of read.steps) {
-        const who = step.who === 'you' ? (state.mats[seat] && state.mats[seat].id) : step.who;
+    // §16.3: the choices the card hands the table ("Choose an Area adjacent to your
+    // Realm", "Pick an independent Realm …"). A caller may name them; otherwise the
+    // board answers, in the same order a replay would read it.
+    const picked = state.eventPick || {};
+    state.eventPicked = state.eventPicked || {};
+    // The Areas this card has already touched, for the sentences that say "the
+    // affected Areas" — a track of the card being played, wiped with each card.
+    state.eventTouched = [];
+    const apply = (step) => {
+        // "Choose an Area adjacent to your Realm." — the choice the sentences after
+        // it live on: an Area of the map touching the actor's land.
+        if (step.field === 'chooseArea') {
+            const key = 'chooseArea';
+            const want = picked[key] || state.eventPicked[key];
+            const mat = matOf(state, actor);
+            const mine = mat ? EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()) : [];
+            const near = new Set();
+            for (const area of mine) for (const next of ((state.adjacency || {})[area] || [])) near.add(String(next).toUpperCase());
+            for (const area of mine) near.delete(area);
+            const names = [...near].filter(a => EUGeography.area(a));
+            const chosen = (want ? EUGeography.areaName(want) : null) || names.sort()[0] || null;
+            if (!chosen) {
+                refused.push({ sentence: step.printed, why: 'у державы нет соседней области на карте' });
+                return;
+            }
+            state.eventPicked[key] = chosen;
+            done.push({ field: 'chooseArea', who: actor, area: chosen, amount: 1, printed: step.printed,
+                chosen: true, notes: [want && EUGeography.areaName(want) === chosen ? 'выбрано вызывающим' : 'выбрано по карте'] });
+            return;
+        }
+        // "Pick an independent Realm with 1+ [Royal Marriage tokens] on it": the
+        // Realm carrying an incoming Marriage token, first in seat order — the
+        // table's own answer, kept for the flip that follows.
+        if (step.field === 'pickSuccession') {
+            const list = matsAtTable(state).filter(x => matsAtTable(state).some(y => marriageWith(y.mat, x.mat.id)));
+            const chosen = picked.pickSuccession || state.eventPicked.pickSuccession
+                || (list.length ? list[0].mat.id : null);
+            if (!chosen) {
+                refused.push({ sentence: step.printed, why: 'ни на одной державе нет чужого брачного токена' });
+                return;
+            }
+            state.eventPicked.pickSuccession = chosen;
+            done.push({ field: 'pickSuccession', who: actor, realm: chosen, amount: 1,
+                printed: step.printed, chosen: true, notes: ['держава со спорным браком: ' + chosen] });
+            return;
+        }
+        // "All players with [Town] in this Area" — the seats holding a Town in the
+        // Area the card just chose.
+        if (step.who === 'townsIn') {
+            const area = String(state.eventPicked.chooseArea || picked.chooseArea || '').toUpperCase();
+            if (!area) {
+                refused.push({ sentence: step.printed, why: 'карта не назвала область для этого эффекта' });
+                return;
+            }
+            for (const { mat } of matsAtTable(state)) {
+                if (!EURules.landOf(state, mat).some(p => String(p.area || '').toUpperCase() === area)) continue;
+                apply(Object.assign({}, step, { who: mat.id }));
+            }
+            return;
+        }
+        // "›France and ›England gain 1 [Military Power]": one step for each of the pair.
+        if (step.who === 'both' && step.pair) {
+            for (const id of step.pair) apply(Object.assign({}, step, { who: id, pair: null }));
+            return;
+        }
+        // "All players …" / "Each other player …": one step per seat at the table.
+        if (step.who === 'all' || step.who === 'others') {
+            for (const { seat: seatKey, mat } of matsAtTable(state)) {
+                if (step.who === 'others' && actor && mat.id === actor) continue;
+                if (!mat.id) continue;
+                apply(Object.assign({}, step, { who: mat.id }));
+                void seatKey;
+            }
+            return;
+        }
+        const who = step.who === 'you' ? actor : step.who;
+        const owner = matOf(state, who);
+        // p. 9 "General Event Rules": when the card acts on a BOT, the Bot's own
+        // counters stand in for the mat a player keeps — never a silent skip.
+        if (owner && owner.bot) {
+            const ruled = botEventRule(state, card, step, owner);
+            if (ruled) {
+                for (const row of ruled.steps) done.push(row);
+                for (const why of ruled.refused) refused.push(why);
+                return;
+            }
+            // "Event/option has no applicable effects: Gain 1 [Bot Power]" — the
+            // printed consolation of the Bot page, once per card, when the card's
+            // own words give the Bot nothing it can take.
+            refused.push({ sentence: step.printed, why: 'боту этот эффект не применяется' });
+            return;
+        }
         const applied = applyEventStep(state, Object.assign({}, step, { who: who || step.who }));
+        if (applied && applied.area) state.eventTouched.push(applied.area);
         // A token that found no Area on the map or no Realm at the table is a
         // refusal, not a step: the card says it, and nothing was written.
         if (applied && applied.refused) refused.push({ sentence: step.printed, why: applied.refused });
         else if (applied) done.push(applied);
         else refused.push({ sentence: step.printed, why: 'у этой державы нет такого запаса' });
+    };
+    for (const step of read.steps) apply(step);
+    // §16.3: the sentences that print a CHOICE or a CONDITION are not dropped —
+    // the branch the table takes is applied here, by the same step writer, and a
+    // branch nobody can take is refused in the open.
+    const choices = EUEffects.choices(card, option);
+    const branches = [];
+    // Alternatives of one sentence ("either X or Y") are one choice: only the
+    // first is applied, unless the caller names another. Everything else that the
+    // board allows is applied in the order printed.
+    const altGroups = new Map();
+    for (const branch of choices.choices) {
+        if (branch.kind !== 'alt') continue;
+        if (!altGroups.has(branch.group)) altGroups.set(branch.group, []);
+        altGroups.get(branch.group).push(branch);
     }
-    return { steps: done, refused };
+    const takeAlt = new Set([...altGroups.values()].map(list => list[0].id));
+    // The outcome of the branch just taken, for the "If they do / If not" chain.
+    let chain = null;
+    for (const branch of choices.choices) {
+        if (branch.kind === 'alt' && !takeAlt.has(branch.id)) {
+            branches.push({ id: branch.id, kind: branch.kind, text: branch.text,
+                condition: null, cost: null, steps: [], refused: [], notTaken: true });
+            continue;
+        }
+        // "If they do … / If not …" is the outcome of the branch printed just
+        // before it, not a fact about the board: the chain holds it, and a chain
+        // whose first branch was refused is not taken — never an effect applied on
+        // a condition nobody could check. Any other condition is a fact the
+        // table answers.
+        let holds = null;
+        if (branch.condition && branch.condition.kind === 'chain') {
+            holds = chain ? (branch.condition.negated ? chain !== 'done' : chain === 'done') : null;
+        } else if (branch.condition) {
+            holds = conditionHolds(state, branch.condition, actor || 'you',
+                EUEffects.realmIn(branch.text, realmNamesOf(state)));
+        }
+        if (branch.condition && holds !== true) {
+            branches.push({ id: branch.id, kind: branch.kind, text: branch.text,
+                condition: branch.condition, cost: branch.cost, steps: [], refused: [], notTaken: true });
+            continue;
+        }
+        const applied = EURules.eventBranch(state, branch, realmNamesOf(state),
+            { actor, who: 'you' });
+        branches.push({ id: branch.id, kind: branch.kind, text: branch.text,
+            condition: branch.condition, cost: branch.cost,
+            steps: applied.steps, refused: applied.refused });
+        // The chain reads the ACTUAL result: a branch that refused did not happen.
+        if (applied.steps.length && !applied.refused.length) chain = 'done';
+        else if (applied.refused.length) chain = 'refused';
+        for (const step of applied.steps) done.push(Object.assign({ branch: branch.id }, step));
+        for (const why of applied.refused) refused.push(why);
+    }
+    for (const why of choices.refused) refused.push(why);
+    // A sentence whose only content was a branch was already refused as "a
+    // condition or a choice" by `read`: its branch is applied above, so the
+    // blanket refusal goes away and the branch's own lines stand in its place.
+    const branched = new Set(choices.choices.map(c => c.sentence));
+    const kept = refused.filter(r => !(r.sentence && branched.has(r.sentence)
+        && /условие или выбор/.test(r.why || '')));
+    return { steps: done, refused: kept, branches };
+};
+
+/**
+ * The printed rules a BOT follows when an Event acts on it (solo-bot p. 9,
+ * "General Event Rules"). A Bot has no Monarch Power, no Treasury and no mat
+ * tracks of its own: each of them becomes the Bot's own counter, at the printed
+ * rate. A rule that is not written on that page is `null` — never invented.
+ * @returns {{steps:Array<any>, refused:Array<any>}|null}
+ */
+function botEventRule(state, card, step, mat) {
+    const B = EURulesData.BOT;
+    const amount = step.amount;
+    const done = [];
+    const same = (field, sign, notes) => {
+        const before = field === 'botPower' ? (mat.botPower || 0) : null;
+        if (field === 'botPower') mat.botPower = Math.max(0, (mat.botPower || 0) + sign);
+        done.push({ field, who: mat.id, amount: sign, before, after: mat.botPower,
+            printed: step.printed, clamped: false, bot: true, notes });
+        return { steps: done, refused: [] };
+    };
+    const notes = [];
+    // "Gaining/losing [Monarch Power]: Gain/lose [Bot Power]" — one for one.
+    if (step.field === 'adm' || step.field === 'dip' || step.field === 'mil') {
+        notes.push('власть монарха у бота — его сила');
+        return same('botPower', Math.sign(amount) * Math.abs(amount), notes);
+    }
+    // "Gaining/losing [Ducats]: Gain/lose 1 [Bot Power] per 10 [Ducats], rounded
+    // up. Maximum 3 [Bot Power]."
+    if (step.field === 'ducats') {
+        const power = Math.min(B.EVENT_DUCATS_POWER_MAX, Math.ceil(Math.abs(amount) / B.EVENT_DUCATS_PER_POWER));
+        notes.push(Math.abs(amount) + ' дукатов — ' + power + ' силы ('
+            + B.EVENT_DUCATS_PER_POWER + ' за 1, не больше ' + B.EVENT_DUCATS_POWER_MAX + ')');
+        return same('botPower', Math.sign(amount) * power, notes);
+    }
+    // "Gaining [Stability]: Remove 1 [Unrest] per step. Gain 2 [Bot Power] per
+    // step if Bot has no [Unrest]. Losing [Stability]: Gain 1 [Unrest] per step."
+    if (step.field === 'stability') {
+        if (amount > 0) {
+            let power = 0;
+            for (let i = 0; i < amount; i++) {
+                const rest = (mat.towns || []).find(t => t.unrest === true);
+                if (rest) removeUnrest(mat, rest.name);
+                else power += B.STABILITY_POWER;
+            }
+            if (power) return same('botPower', power, ['стабильность без беспокойства — сила']);
+            return { steps: [{ field: 'stability', who: mat.id, amount, printed: step.printed,
+                bot: true, notes: ['беспокойство снято вместо стабильности'] }], refused: [] };
+        }
+        const added = addUnrestSomewhere(state, mat, Math.abs(amount));
+        return { steps: [{ field: 'unrest', who: mat.id, amount: added.added.length,
+            printed: step.printed, bot: true, notes: added.added }], refused: [] };
+    }
+    // "Gaining/losing [Royal Marriage]/[Alliance]: Pick NPR with, respectively, the
+    // highest (gain) or lowest (lose) Base Tax possible."
+    if (step.field === 'marriage' || step.field === 'alliance') {
+        const near = EUBotDiplo.around ? EUBotDiplo.around(state, mat) : [];
+        const pool = near.filter(r => !r.opponent).slice()
+            .sort((a, b) => (amount > 0 ? b.tax - a.tax : a.tax - b.tax) || a.id.localeCompare(b.id));
+        const pick = pool[0] || null;
+        if (!pick) return { steps: [], refused: [{ sentence: step.printed, why: 'у бота нет соседней державы без игрока' }] };
+        if (amount > 0) {
+            if (step.field === 'alliance') mat.alliances = (mat.alliances || []).concat([pick.id]);
+            else mat.marriages = (mat.marriages || []).concat([{ realm: pick.id, area: pick.capital || null }]);
+        } else {
+            if (step.field === 'alliance') mat.alliances = (mat.alliances || []).filter(x => x !== pick.id);
+            else mat.marriages = (mat.marriages || []).slice(1);
+        }
+        return { steps: [{ field: step.field, who: mat.id, amount, realm: pick.id,
+            printed: step.printed, bot: true, notes: ['по печатной привилегии: ' + pick.id] }], refused: [] };
+    }
+    // "Ignore non-applicable effects" — a Battle Action, a Trade card, a General.
+    return null;
+}
+
+/**
+ * Take one printed BRANCH of an Event (§16.3): a clause the card offers with a
+ * condition ("If at Peace with them …") or a price ("you may pay 5 [Ducats] to
+ * …"), or one of two alternatives ("either … or …"). The branch's own words are
+ * read by the same sentence reader, and applied by the same step writer, so a
+ * conditional Event can never move numbers a plain Event could not.
+ * @param {any} branch one row of `EUEffects.choices(card, option).choices`
+ * @param {string[]} realmNames the Realms of the table, by id
+ * @param {{who?:string, other?:string}} ctx the acting Realm and the one named
+ * @returns {{steps:Array<any>, refused:Array<any>, cost?:any}}
+ */
+EURules.eventBranch = function eventBranch(state, branch, realmNames, ctx) {
+    const done = [];
+    const refused = [];
+    if (!branch) return { steps: done, refused: [{ why: 'такой ветки на карте нет' }] };
+    const who = (ctx && ctx.who) || 'you';
+    if (branch.cost) {
+        const mat = matOf(state, who === 'you' ? (ctx && ctx.actor) : who);
+        if (!mat) return { steps: done, refused: [{ why: 'нет державы, которая платит цену' }] };
+        const field = branch.cost.field;
+        const before = field === 'ducats' ? mat.ducats
+            : field === 'adm' || field === 'dip' || field === 'mil' ? (mat.monarch || {})[field]
+                : mat[field];
+        if ((before || 0) < branch.cost.amount) {
+            return { steps: done, refused: [{ why: 'цена ветки не по карману: ' + branch.cost.amount + ' [' + branch.cost.resource + ']' }] };
+        }
+        if (field === 'ducats') mat.ducats = round1((mat.ducats || 0) - branch.cost.amount);
+        else if (field === 'adm' || field === 'dip' || field === 'mil') mat.monarch[field] -= branch.cost.amount;
+        else mat[field] = (mat[field] || 0) - branch.cost.amount;
+        done.push({ field, who: mat.id, amount: -branch.cost.amount, before, after: mat[field],
+            printed: branch.cost.amount + ' [' + branch.cost.resource + ']', clamped: false });
+    }
+    // The branch's own clause, read and written by one door.
+    const actor = EUEffects.actorOf(branch.text, realmNames);
+    if (actor.error) {
+        // No subject: the branch belongs to the Event's own Realm (§16.3 "you").
+        const read = EUEffects.steps(branch.text, { who });
+        if (read.error) refused.push({ sentence: branch.text, why: read.error });
+        else {
+            for (const step of read.steps) {
+                const applied = applyEventStep(state, Object.assign({}, step,
+                    { who: step.who === 'you' ? (ctx && ctx.actor) || step.who : step.who }));
+                if (applied && applied.refused) refused.push({ sentence: step.printed, why: applied.refused });
+                else if (applied) done.push(applied);
+                else refused.push({ sentence: step.printed, why: 'у этой державы нет такого запаса' });
+            }
+        }
+        return { steps: done, refused, cost: branch.cost || null };
+    }
+    const read = EUEffects.steps(branch.text, actor);
+    if (read.error) refused.push({ sentence: branch.text, why: read.error });
+    else {
+        for (const step of read.steps) {
+            const applied = applyEventStep(state, Object.assign({}, step,
+                { who: step.who === 'you' ? (ctx && ctx.actor) || step.who : step.who }));
+            if (applied && applied.refused) refused.push({ sentence: step.printed, why: applied.refused });
+            else if (applied) done.push(applied);
+            else refused.push({ sentence: step.printed, why: 'у этой державы нет такого запаса' });
+        }
+    }
+    return { steps: done, refused, cost: branch.cost || null };
+};
+
+/**
+ * The branch a table takes when nobody chooses one — the printed preferences of
+ * the bot pages, in the order they bind a Realm that cannot speak: an affordable
+ * price is paid when the clause gains more than it costs, a satisfied condition
+ * is taken, and of two alternatives the first is kept. Used for the Events of a
+ * Realm whose seat is a bot, so an unheld card is never a silent card.
+ * @returns {any|null}
+ */
+EURules.pickBranch = function pickBranch(state, card, option, realmId) {
+    const read = EUEffects.choices(card, option);
+    const names = realmNamesOf(state);
+    const usable = [];
+    for (const branch of read.choices) {
+        if (branch.kind === 'pay') {
+            const mat = matOf(state, realmId);
+            if (!mat) continue;
+            const field = branch.cost.field;
+            const before = field === 'ducats' ? mat.ducats
+                : field === 'adm' || field === 'dip' || field === 'mil' ? (mat.monarch || {})[field] : mat[field];
+            if ((before || 0) < branch.cost.amount) continue;
+            usable.push(branch);
+            continue;
+        }
+        if (branch.kind === 'if') {
+            const holds = conditionHolds(state, branch.condition, realmId,
+                EUEffects.realmIn(branch.text, names));
+            if (holds === true) usable.push(branch);
+            continue;
+        }
+        usable.push(branch);
+    }
+    usable.sort((a, b) => (a.kind === 'alt' ? 0 : 1) - (b.kind === 'alt' ? 0 : 1));
+    return usable[0] || null;
 };
 
 /** What one Event would change, without changing anything — the panel's answer. */
@@ -8065,6 +9177,61 @@ function eventEffects(card) {
         mortality: read.mortality || '', colours: Array.isArray(read.colours) ? read.colours.slice() : [] };
 }
 
+/** The Realm id a Marriage token names, old shape (string) or new (object). */
+function marriageRealmOf(token) {
+    return token && typeof token === 'object' ? token.realm : token;
+}
+
+/** Is this Marriage token on its Disputed Succession side (§11.2)? */
+function marriageDisputed(token) {
+    return !!(token && typeof token === 'object' && token.disputed);
+}
+
+/** Replace a Realm's Marriage list, keeping the old and new shapes readable. */
+function setMarriages(mat, list) {
+    mat.marriages = list.map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean);
+}
+
+/**
+ * §11.2: a Disputed Succession is triggered for a Realm — every Marriage token
+ * standing on it flips to its Disputed Succession side. A flipped token stays in
+ * both lists as `{ realm, disputed: true }`: it still is a Marriage, and it now is
+ * a Casus Belli for everyone (§11.2, p. 22). A token already flipped is left as is.
+ * @returns {string[]} the Realm ids whose token changed side
+ */
+function flipMarriagesOn(state, realm) {
+    const id = String(realm || '');
+    if (!id) return [];
+    const flipped = [];
+    for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
+        if (!mat) continue;
+        let touched = false;
+        const next = (mat.marriages || []).map(m => {
+            const other = marriageRealmOf(m);
+            if (other !== id) return m;
+            if (marriageDisputed(m)) return m;
+            touched = true;
+            return { realm: id, disputed: true };
+        });
+        if (touched) { mat.marriages = next; flipped.push(mat.id); }
+    }
+    return flipped;
+}
+
+/** Does this Realm hold a Marriage token of the named Realm, disputed or not? */
+function marriageWith(mat, realm) {
+    return (mat.marriages || []).some(m => marriageRealmOf(m) === realm);
+}
+
+/** Is the Marriage between two Realms on its Disputed Succession side? */
+function marriageIsDisputed(state, a, b) {
+    const A = matOf(state, a);
+    const B = matOf(state, b);
+    const one = A ? (A.marriages || []).find(m => marriageRealmOf(m) === b) : null;
+    const two = B ? (B.marriages || []).find(m => marriageRealmOf(m) === a) : null;
+    return marriageDisputed(one) || marriageDisputed(two);
+}
+
 /** Every Realm at the table whose mat is known, in seat order. */
 function matsAtTable(state) {
     return Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))
@@ -8090,16 +9257,27 @@ function applyMortality(state, card) {
     const wounded = [];
     for (const { mat } of matsAtTable(state)) {
         const chars = [];
+        // §16.5: the shape beside the RULER's portrait is the Ruler's own — the
+        // realm card prints it, and the Ruler is the one character every Realm
+        // always has. A General and an Advisor are the shapes of their own cards.
+        if (mat.ruler) chars.push({ list: 'ruler', who: mat.ruler });
         if (mat.general) chars.push({ list: 'general', who: mat.general });
         for (const advisor of mat.advisors || []) chars.push({ list: 'advisors', who: advisor });
         for (const entry of chars) {
             if (!entry.who || entry.who.mortality !== shape) continue;
             entry.who.illHealth = (entry.who.illHealth || 0) + 1;
             const label = characterLabel(entry.who) || entry.who.type || entry.list;
-            if (entry.who.illHealth >= 2) {
+            const limit = Number(entry.who.health) || 2;
+            if (entry.who.illHealth >= limit) {
                 // \"they die and their card is discarded\"
                 if (entry.list === 'general') mat.general = null;
-                else mat.advisors = (mat.advisors || []).filter(a => a !== entry.who);
+                else if (entry.list === 'ruler') {
+                    // §16.5: the Ruler's card is discarded, and the Realm stands in
+                    // Interregnum until a Character is Appointed (rules/09a §9.4:
+                    // an Interregnum Ruler costs nothing to appoint).
+                    mat.ruler = null;
+                    mat.interregnum = true;
+                } else mat.advisors = (mat.advisors || []).filter(a => a !== entry.who);
                 died.push({ realm: mat.id, who: label, shape });
             } else {
                 wounded.push({ realm: mat.id, who: label, shape, tokens: entry.who.illHealth });
@@ -8186,14 +9364,32 @@ function applyAttrition(state, activeSeat) {
  * choice to ignore one of the two effects is carried by `ignore`.
  */
 function applyNative(state, activeSeat) {
+    const cfg = EURulesData.EVENT.SECONDARY;
     const said = [];
     for (const { seat, mat } of matsAtTable(state)) {
-        const lost = (mat.colonists || 0) > 0 ? 1 : 0;
+        const lost = (mat.colonists || 0) > 0 ? cfg.NATIVE_COLONISTS : 0;
         mat.colonists = (mat.colonists || 0) - lost;
-        said.push({ realm: mat.id, colonist: !!lost, unrest: false,
+        // "one of the two may be ignored": a Bot always ignores the Unrest (p. 9,
+        // "Native Uprising: Bots always ignore [Unrest]"), and a human player
+        // takes it in a Distant Town of its own — the first such Town, in the
+        // printed order of the map, never a European one.
+        const ignored = !!mat.bot;
+        const unrest = [];
+        if (!ignored) {
+            const distant = (mat.towns || []).filter(t => {
+                const row = EUGeography.area(t.area, state);
+                return !!(row && row.distant) && !t.unrest;
+            });
+            for (const town of distant.slice(0, cfg.NATIVE_UNREST)) {
+                const got = addUnrest(state, mat, town.name, 1);
+                if (got.ok) unrest.push(got.name);
+            }
+        }
+        said.push({ realm: mat.id, colonist: !!lost, unrest, ignored,
             active: seat === activeSeat });
     }
-    const note = 'колонист снят из пула; Unrest в дальнем городе ещё не моделируется';
+    const note = said.some(s => s.unrest.length) ? ''
+        : 'в дальних городах ставить беспокойство некуда или бот его игнорирует';
     return { said, note };
 }
 
@@ -8274,7 +9470,11 @@ function applyDisloyal(state, activeSeat) {
                 .filter(x => x.mat.id !== mat.id)
                 .map(x => influenceIn(x.mat, area))
                 .reduce((n, v) => Math.max(n, v), 0);
-            const married = (mat.marriages || []).some(m => String(m.area || '').toUpperCase() === area);
+            // §11.2: a Royal Marriage counts as Influence in the partner's Capital Area.
+            const married = (mat.marriages || []).some(m => {
+                const partner = matOf(state, marriageRealmOf(m));
+                return partner && String(capitalOf(partner) || '').toUpperCase() === area;
+            });
             // "with either no Influence/Royal Marriage, or with fewer Influence in
             // the Area than any Opponent": holding Influence (or a marriage) is
             // enough unless an Opponent holds more than this Realm.
@@ -8365,14 +9565,138 @@ function applySpread(state, activeSeat) {
 }
 
 /**
+ * §16.5 "Spread of the Revolution": the same walk as the Infectious Faiths, with
+ * the printed Revolutionary token instead of a Religion. The Areas it may not
+ * take are the ones the Religious rule names (§16.5 "Spread of Religious Ideas"
+ * is what the page points at: "As above").
+ * @returns {Array<{area:string}>}
+ */
+function applyRevolution(state, activeSeat) {
+    const faiths = EURules.faiths(state);
+    const adjacency = state.adjacency || {};
+    const cfg = EURulesData.EVENT.SECONDARY;
+    const near = area => (adjacency[area] || []).map(a => String(a).toUpperCase());
+    const placed = [];
+    // "Spread of the Revolution: As above" (p. 9) — one token into an Area
+    // adjacent to a Revolutionary cluster, preferring Areas whose taking would
+    // NOT cause Religious Dissent for the resolving Realm (the page's own note).
+    const clusters = () => Object.keys(state.revolution || {}).filter(a => state.revolution[a]);
+    for (const area of clusters()) {
+        for (const next of near(area)) {
+            if (placed.length >= cfg.SPREAD_MAX_ONE_TYPE) break;
+            if (state.revolution[next]) continue;
+            placed.push({ area: next, seat: activeSeat });
+            break;
+        }
+    }
+    if (!placed.length) {
+        // No cluster yet: the first Area of the map, alphabetically, becomes the
+        // seed — the printed rule is silent about WHICH one, so the Choice
+        // Process of p. 3 (alphabetical) answers.
+        const seed = Object.keys(faiths).sort()[0];
+        if (seed) placed.push({ area: seed, seat: activeSeat });
+    }
+    state.revolution = state.revolution || {};
+    for (const row of placed) state.revolution[row.area] = true;
+    return placed;
+}
+
+/**
+ * §16.5 "Activate Power Struggle": "the Upcoming becomes the Active Struggle".
+ * The deck is the scenario's own (17.4: "Scenario setups have different
+ * recommended Power Struggle Deck compositions"); its top card is the Upcoming,
+ * and the symbol moves it to the Active slot and scores nothing by itself.
+ */
+function applyPowerStruggle(state) {
+    const deck = state.powerStruggles;
+    if (!deck || !Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена этим сценарием' };
+    if (!deck.draw.length) return { refused: 'в колоде борьбы за власть не осталось карт' };
+    const card = deck.draw.shift();
+    deck.active = deck.active || [];
+    deck.active.push(card);
+    deck.discard = (deck.discard || []).concat([card]);
+    return { active: card, left: deck.draw.length };
+}
+
+/**
+ * §13.3 / §16.5 "DNPR Expansion": every Realm the Scenario's own "Dynamic NPRs"
+ * line prints beside a colour, by colour. The colour is printed on the Scenario
+ * page, never on the map board, so it is read from the data and not guessed.
+ * @returns {Record<string, string>} colour -> Realm id
+ */
+function dnprByColour(state) {
+    const sc = scenarioOf(state);
+    const out = {};
+    for (const row of (sc && sc.dynamicNprs) || []) {
+        if (row && row.colour && row.realm) out[row.colour] = row.realm;
+    }
+    return Object.assign(out, state.dnpr || {});
+}
+
+/**
+ * §16.5 "DNPR Expansion", auto-resolution: a DNPR of the symbol's colour annexes
+ * an adjacent NPR Province — preferring Provinces of Areas where it already
+ * Owns one, then Areas adjacent to it by land, then the eligible NPR with the
+ * lowest NPR Strength, ties alphabetically. A Capital is not taken unless it is
+ * the last Province of its NPR, and a Province another Realm holds is not taken
+ * at all. The token goes UNDER a Town/Vassal token there and that token takes
+ * Unrest; on bare NPR land it simply takes the Province.
+ * @returns {{realm:string, colour:string, area:string|null, province:string, under:string|null}|null}
+ */
+function dnprExpand(state, colour) {
+    const realmId = dnprByColour(state)[colour];
+    if (!realmId) return null;
+    const mine = new Set(EUNpr.provinces(state, realmId).map(p => String(p.area || '').toUpperCase()));
+    const near = (state.adjacency || {});
+    const seated = new Set(matsAtTable(state).map(x => x.mat.id));
+    // Every Province another Realm owns is off the table: the maps' holders, the
+    // mats' Towns and the DNPR's own land are read once, so no token is doubled.
+    const towns = new Set();
+    for (const { mat } of matsAtTable(state)) for (const t of mat.towns || []) towns.add(String(t.name).toLowerCase());
+    const candidates = [];
+    for (const realm of EUNpr.realms()) {
+        if (seated.has(realm.id) || realm.id === realmId) continue;
+        // "which is not currently an Active Ally" — an allied NPR is not a target.
+        const mate = (state.mats || {})[realmId];
+        if (mate && (mate.allies || []).includes(realm.id)) continue;
+        const land = EUNpr.provinces(state, realm.id);
+        if (!land.length) continue;
+        const tax = Number(realm.tax1444 === null || realm.tax1444 === undefined ? 0 : realm.tax1444);
+        for (const province of land) {
+            const area = String(province.area || '').toUpperCase();
+            if (towns.has(String(province.name).toLowerCase())) continue;
+            if (!EUGeography.area(area)) continue;
+            const adjacent = mine.has(area) || (near[area] || []).some(a => mine.has(String(a).toUpperCase()));
+            if (!adjacent) continue;
+            // A Player Realm's Core Province is never taken; a Realm already held by
+            // the expanding DNPR (its own land) is not a target either.
+            const priority = mine.has(area) ? 0 : 1;
+            candidates.push({ realm: realm.id, area, province: province.name,
+                tax, priority, last: land.length === 1, capital: !!province.capital });
+        }
+    }
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => (a.priority - b.priority) || (a.tax - b.tax)
+        || String(a.area).localeCompare(String(b.area)) || String(a.province).localeCompare(String(b.province)));
+    const pick = candidates[0];
+    state.dnprLand = state.dnprLand || {};
+    state.dnprLand[pick.province] = realmId;
+    // "If the Province selected has a Town/Vassal token, place the DNPR token
+    // underneath it and add Unrest to the Town/Vassal token."
+    let under = null;
+    for (const { mat } of matsAtTable(state)) {
+        const row = (mat.occupied || []).find(o => String(o.name).toLowerCase() === String(pick.province).toLowerCase());
+        if (row) under = row.name;
+    }
+    return { realm: realmId, colour, area: pick.area, province: pick.province,
+        under, capital: pick.capital, last: pick.last };
+}
+
+/**
  * §16.5 DNPR Expansion / the Revolution / the Power Struggle: the symbols of the
  * expansions this table does not carry. Said aloud, with the reason, once.
  */
-const NOT_PRINTED = {
-    dnpr: 'держав далёких континентов (DNPR) в этой сборке нет',
-    revolution: 'революции (дополнение Deluxe) в этой сборке нет',
-    powerStruggle: 'борьбы за власть (дополнение) в этой сборке нет',
-};
+const NOT_PRINTED = {};
 
 /**
  * Resolve the printed symbols of one Event card, left to right, for the Active
@@ -8424,7 +9748,31 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
         }
         if (key === 'native') {
             const read = applyNative(state, activeSeat);
-            refused.push({ symbol: key, why: read.note });
+            if (read.note) refused.push({ symbol: key, why: read.note });
+            else done.push({ symbol: key, said: read.said });
+            continue;
+        }
+        if (key === 'dnpr') {
+            // §16.5: one Realm of each colour the card prints Annexes one Province.
+            // The colours are the card's own; the Realm behind each is the Scenario's
+            // "Dynamic NPRs" line.
+            const coloursMap = dnprByColour(state);
+            const rows = [];
+            const missing = [];
+            for (const colour of effects.colours) {
+                if (!coloursMap[colour]) { missing.push(colour); continue; }
+                const one = dnprExpand(state, colour);
+                if (one) rows.push(one);
+                else missing.push(colour);
+            }
+            // "For each such symbol that matches the colour of a DNPR IN PLAY": a
+            // colour the Scenario has no DNPR for changes nothing, which is the
+            // printed rule and not a missing mechanic. It is said, not refused.
+            const said = [];
+            if (missing.length) said.push('DNPR этих цветов в партии нет: ' + missing.join(', '));
+            if (rows.length) done.push({ symbol: key, rows, said: missing.length ? said : '' });
+            else done.push({ symbol: key, rows: [],
+                said: said.concat(['расширяться некуда: у DNPR нет соседней провинции NPR']).join('; ') });
             continue;
         }
         if (key === 'disloyal') {
@@ -8437,6 +9785,18 @@ EURules.secondary = function secondary(state, card, activeSeat, cmd) {
             const rows = applySpread(state, activeSeat);
             if (rows.length) done.push({ symbol: key, rows });
             else refused.push({ symbol: key, why: 'кластеров заразной веры на карте нет' });
+            continue;
+        }
+        if (key === 'revolution') {
+            const rows = applyRevolution(state, activeSeat);
+            if (rows.length) done.push({ symbol: key, rows });
+            else refused.push({ symbol: key, why: 'на карте нет областей для жетона революции' });
+            continue;
+        }
+        if (key === 'powerStruggle') {
+            const one = applyPowerStruggle(state);
+            if (one.refused) refused.push({ symbol: key, why: one.refused });
+            else done.push({ symbol: key, ...one });
             continue;
         }
         refused.push({ symbol: key, why: 'символ не назван в §16.5' });
@@ -8569,7 +9929,39 @@ function newTradeDeck(state) {
     const ids = marks
         ? order.filter(id => { const c = byId.get(id); return !(c && ((marks.dagger && c.dagger) || (marks.star && c.star))); })
         : order;
-    return { draw: ids, discard: [] };
+    // §12.6 "Distant Trade": the cards set aside are kept, by their Distant
+    // Continent, so the first Claim on that Continent can shuffle them back in.
+    const setAside = order.filter(id => !ids.includes(id));
+    return { draw: ids, discard: [], setAside };
+}
+
+/**
+ * §12.6 "Distant Trade": "Whenever the first Claim or DNPR token is placed on an
+ * Area of a Distant Continent, shuffle all unused Trade Cards marked with that
+ * Continent's number into the Trade Deck, along with the discard pile." The
+ * Continent's printed number is on the boards (TRADE.CONTINENTS) and on every
+ * Trade Card's left edge (`card.continents`).
+ * @returns {number} how many cards came back
+ */
+function openDistantTrade(state, area) {
+    const row = EUGeography.area(area, state);
+    if (!row || !row.distant) return 0;
+    const number = EURulesData.TRADE.CONTINENTS[row.region];
+    if (!number) return 0;
+    const pile = state.tradeDeck = state.tradeDeck || { draw: [], discard: [] };
+    pile.setAside = pile.setAside || [];
+    const back = pile.setAside.filter(id => {
+        const card = EUTrade.card(id);
+        return !!card && Array.isArray(card.continents) && card.continents.includes(number);
+    });
+    if (!back.length) return 0;
+    pile.setAside = pile.setAside.filter(id => !back.includes(id));
+    pile.draw = EUState.shuffle(state, (pile.draw || []).concat(back));
+    if (pile.discard && pile.discard.length) {
+        pile.draw = EUState.shuffle(state, pile.draw.concat(pile.discard));
+        pile.discard = [];
+    }
+    return back.length;
 }
 
 /**

@@ -68,8 +68,11 @@ const EUPlayers = {
             interest: [],
             prestige: 0,
             monarch: { adm: EURulesData.SETUP.MONARCH, dip: EURulesData.SETUP.MONARCH, mil: EURulesData.SETUP.MONARCH },
+            // §16.5 Character Mortality prints a shape beside the Ruler's portrait;
+            // the mat keeps it, so the card that prints the same shape sickens him.
             ruler: ruler.abilities
-                ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null }
+                ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null,
+                    mortality: ruler.mortality || null, health: ruler.health || null }
                 : null,
             interregnum: Boolean(ruler.interregnum || ruler.council),
             papalController: false,

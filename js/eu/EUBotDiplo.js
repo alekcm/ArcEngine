@@ -67,7 +67,9 @@ const EUBotDiplo = {
         // "Base Tax" of a Realm: the printed tax of its setup row (an NPR prints a
         // Capital Area and a Base Tax — §13), never a sum invented here.
         const tax = Number((realm && realm['tax' + EUGeography.year(state)]) || 0);
-        const married = (mat.marriages || []).includes(id);
+        // §11.2: a Marriage token may sit as a string (old shape) or an object with
+        // its Disputed Succession side up — either way the Realm is Married to it.
+        const married = (mat.marriages || []).some(m => (m && typeof m === 'object' ? m.realm : m) === id);
         const ally = (mat.alliances || []).includes(id);
         let spaces = 0;
         for (const a of list) spaces += Math.max(0, EURulesData.DIPLO.INFLUENCE_MAX - EUBotDiplo.cubesIn(state, mat, a));

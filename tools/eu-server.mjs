@@ -53,7 +53,7 @@ const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\
 function loadLayer() {
     const ctx = vm.createContext({ console, Math, JSON, Number, String, Array, Object, Error, isNaN });
     const files = ['EUData.js', 'EUGeography.js', 'EUIcons.js', 'EURulesData.js', 'EUPlayers.js', 'EUBudget.js',
-        'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUColonies.js', 'EUState.js', 'EUBotTarget.js', 'EUBotDiplo.js', 'EUBotCuria.js', 'EUBotNaval.js', 'EUBot.js', 'EURules.js', 'EUView.js'];
+        'EUTrade.js', 'EUEffects.js', 'EURebels.js', 'EUNpr.js', 'EUSiege.js', 'EUColonies.js', 'EUState.js', 'EUBotTarget.js', 'EUBotDiplo.js', 'EUBotCuria.js', 'EUBotNaval.js', 'EUBotAdmin.js', 'EUBot.js', 'EURules.js', 'EUView.js'];
     for (const file of files) {
         const full = path.join(ROOT, 'js', 'eu', file);
         vm.runInContext(fs.readFileSync(full, 'utf8'), ctx, { filename: 'js/eu/' + file });

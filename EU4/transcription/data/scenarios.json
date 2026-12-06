@@ -24,6 +24,7 @@
         "star": true
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -59,6 +60,7 @@
         "star": true
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -115,6 +117,7 @@
         "star": true
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -166,6 +169,7 @@
         "star": true
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -215,6 +219,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -268,6 +273,7 @@
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -318,6 +324,7 @@
         "star": true
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -380,6 +387,20 @@
         "MONGOLIA",
         "MANCHU",
         "FURDAN"
+      ],
+      "dynamicNprs": [
+        {
+          "realm": "denmark",
+          "colour": "pink"
+        },
+        {
+          "realm": "portugal",
+          "colour": "green"
+        },
+        {
+          "realm": "mamluks",
+          "colour": "orange"
+        }
       ],
       "missions": {
         "picks": 2,
@@ -563,6 +584,7 @@
         "star": false
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -600,6 +622,7 @@
         "star": false
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -632,6 +655,7 @@
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -667,6 +691,7 @@
         "star": false
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -700,6 +725,7 @@
         "star": false
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -731,6 +757,7 @@
         "star": false
       },
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -763,6 +790,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -813,6 +841,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -856,6 +885,7 @@
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -892,6 +922,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -921,6 +952,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -951,6 +983,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],
@@ -983,6 +1016,7 @@
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": 2,
         "substitutions": [],
@@ -1016,6 +1050,7 @@
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
+      "dynamicNprs": [],
       "missions": {
         "picks": null,
         "substitutions": [],

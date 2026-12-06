@@ -779,7 +779,10 @@ const EUApp = {
             </section>
             <section class="eu-ties">
                 <div class="eu-tie"><h3>Браки · ${d.marriages.length}/${d.maxMarriages}</h3>
-                    <p>${d.marriages.length ? d.marriages.map(nameOf).join(', ') : '—'}</p></div>
+                    <p>${d.marriages.length ? d.marriages.map(m => {
+                        const id = m && typeof m === 'object' ? m.realm : m;
+                        return nameOf(id) + (m && typeof m === 'object' && m.disputed ? ' (спорное)' : '');
+                    }).join(', ') : '—'}</p></div>
                 <div class="eu-tie"><h3>Союзы · ${d.alliances.length}/${d.maxAlliances}</h3>
                     <p>${d.alliances.length ? d.alliances.map(nameOf).join(', ') : '—'}</p></div>
                 <div class="eu-tie"><h3>Влияние</h3>

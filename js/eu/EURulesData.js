@@ -92,6 +92,32 @@ const EURulesData = {
             NAVAL: {
                 START: 1, EMPTY_ZONE: 2, FIVE_SHIPS: 3, PIRATES: 4, TRADE: 5, PLACED_SHIP: 6,
             },
+            // Page 13, the Explore Action. The page's own numbers, including the
+            // ten nodes its arrows visit — 1…9 answered by the board, 5 is the
+            // Exploration roll, and 10 places the Ship the chart asks for.
+            EXPLORE: {
+                START: 1, VACANT_ONE: 2, QUEST: 3, VACANT_SHIP: 4, ROLL: 5, MATCH: 6,
+                SPREAD: 7, SHIP_HELP: 8, CONNECTED: 9, PLACE: 10,
+            },
+            // Page 13, the Spy Action: three Questions, each answered by the board.
+            SPY: { START: 1, WAR_OPPONENT: 2, WAR_NPR: 3 },
+            // Page 14, the Unrest Action.
+            UNREST: { START: 1, CORES: 2, SWAP: 3, PLACE_CORE: 4 },
+            // Page 14, the Convert Action.
+            CONVERT: { START: 1, RELIGION: 2, AREA: 3 },
+            // Page 14, the Focus Action.
+            FOCUS: { START: 1, CUBES: 2, MILESTONE: 3, DISCARD: 4 },
+            // Page 14, the Idea Action.
+            IDEA: { START: 1, FOCUS_MATCH: 2, ROLL: 3, PICK: 4 },
+            // Page 15, the Bot Peace Resolution. The page numbers its steps
+            // irregularly (7 skips to 8, 11 to 14, 15 to 17), exactly as printed.
+            PEACE: {
+                START: 1, VICTORY: 2, HUMAN: 3, SURRENDER: 4, GIVEBACK: 5, BOT_WAR: 6,
+                NPR_WAR: 7, WHITE: 8, OCCUPY_MORE: 9, OFFER_KEEP: 10, UNREST: 11,
+                CAPITAL: 14, SWAP: 15, END_WAR: 17, CLOSE: 18, NEXT_WAR: 20,
+            },
+            // Page 16, the Bot Land Battle Resolution.
+            LAND_BATTLE: { START: 1, REMAIN: 2, ATTACKER: 4, IN_REALM: 5, DICE: 6, REMAIN2: 7, VICTORY: 8 },
         },
         // Node 8 of p. 10: "Target's strength >= 2x Bot's strength?" — the War is
         // refused while the target stands at twice the Bot's army.
@@ -167,6 +193,113 @@ const EURulesData = {
         DEFEND_POWER: 2,
         // "Reshuffle half of the remaining used Bot Cards (round up)."
         RESHUFFLE_HALF: 0.5,
+        // --- pages 13-14, the five charts this build walks -------------------
+        // page 13, Explore node 1: "Has 3+ Colonial [Claims]?" — a count of the
+        // Claims the Bot's own chart placed on vacant Territories.
+        EXPLORE_CLAIM_LIMIT: 3,
+        // page 13, Explore node 3: the Idea the chart researches for free.
+        EXPLORE_IDEA: 'Quest for the New World',
+        // page 13, Explore node 5: the Exploration roll — "1 or 2 → node 6;
+        // 2 [skull] or 3 [skull] → pay 1 [Bot Power]".
+        EXPLORE_LOW_ROLL: 2,
+        EXPLORE_HAZARD_POWER: 1,
+        // page 13, Explore node 6: "Roll matches eligible Territory? … Score 2
+        // [Prestige]", and node 9's close: "Score [Prestige] = 2 + [Colonists]".
+        EXPLORE_TERRITORY_PRESTIGE: 2,
+        EXPLORE_CLOSE_PRESTIGE: 2,
+        // page 13, Explore node 9: "Gain 1 [Bot Power] + 1 [Colonist]".
+        EXPLORE_NO_CONNECT_POWER: 1,
+        EXPLORE_NO_CONNECT_COLONISTS: 1,
+        // page 13, Explore node 8: "Could placing a Ship bring Bot within 3 spaces
+        // of a new Explorable Sea Zone?" — how many Sea spaces the guess looks over.
+        EXPLORE_SHIP_REACH: 3,
+        // page 13, Spy node 1: "Opponent has 3+ [Unrest]?" and the 2 Unrest a
+        // Covert Action adds to the Opponent's Towns.
+        SPY_UNREST_LIMIT: 3,
+        SPY_UNREST_ADD: 2,
+        // page 14, Unrest nodes 2-4: "Has < 2 [Cores] in play", and the Core the
+        // chart places costs 1 [Bot Power] only when the Annexation footnote says
+        // so; the Unrest chart itself prints no price.
+        UNREST_CORES: 2,
+        UNREST_CORE_POWER: 0,
+        // page 14, Unrest node 1: "Remove [Unrest] from 2 Provinces Owned by Bot".
+        UNREST_REMOVE: 2,
+        // page 14, Convert node 3: "Convert Area to State Religion. Score 2
+        // [Prestige]" — the same area the table's own `convertArea` prices.
+        CONVERT_PRESTIGE: 2,
+        // page 14, Focus node 2: "Now has 2/3 [Cubes] in this Focus area?" — the
+        // difficulty rows print the number (2 or 3); 3 is the Hard row this build
+        // defaults a bot to.
+        FOCUS_CUBES: 2,
+        FOCUS_CUBES_HARD: 3,
+        // page 14, Focus node 3: "Score Milestone matching Focus type. Gain 2 [Bot
+        // Power] and score [Prestige] as normal", or "Score 3 [Prestige]".
+        FOCUS_MILESTONE_POWER: 2,
+        FOCUS_MILESTONE_PRESTIGE: 3,
+        // page 13, Explore node 5: 1 or 2 on the Exploration Die is a real find;
+        // the two skull faces (2 [skull], 3 [skull]) are read from the die sheet by
+        // `EUColonies.DIE_FACES`, so the chart only reads the first branch.
+        // page 13, Explore node 3's footnote 2: the Event the chart may take for a
+        // free Research of QftNW, by the number the card prints.
+        EXPLORE_QUEST_EVENT: 'Christopher Columbus',
+        // page 14, Focus node 1: the Bot Power spent in a Focus Area is the card's
+        // own cost; a card that prints none spends the minimum of 1.
+        FOCUS_MIN_POWER: 1,
+        // The four Focus Areas of the Bot Mat, in the order the mat prints them.
+        FOCUS_AREAS: ['Economic', 'Expansion', 'Politics', 'Warfare'],
+        // page 14, Focus node 3: "Score Milestone matching Focus type" — a Focus
+        // Area scores the Milestone deck of the same meaning (the mat prints the
+        // four Areas, and the Milestone sheets print four decks of their own).
+        FOCUS_MILESTONE: { Economic: 'economics', Expansion: 'expansion', Politics: 'politics', Warfare: 'warfare' },
+        // page 14, Idea node 2: "Any available Ideas matching this Focus type?" —
+        // the Focus Area of a Bot Mat and the Monarch Power of an Idea are printed
+        // under these two names.
+        FOCUS_DECK: { Economic: 'adm', Expansion: 'dip', Politics: 'dip', Warfare: 'mil' },
+        // page 14, Idea node 3: "1–2: Administrative, 3–4: Diplomatic, 5–6: Military"
+        // — the two faces of a die per Focus type.
+        IDEA_ROLL_FACES: 2,
+        // --- page 15, the Bot Peace Resolution ------------------------------
+        // Nodes 4-5: "Bot gains and Enemy loses 2 [Prestige], plus 2 [Prestige] per
+        // Tax Value returned by Bot to Enemy (max. 12 [Prestige])", and the 5 Tax
+        // Value the Giveback step returns.
+        PEACE_SURRENDER_PRESTIGE: 2,
+        PEACE_RETURN_PER_TAX: 2,
+        PEACE_RETURN_MAX: 12,
+        PEACE_GIVEBACK_TAX: 5,
+        // Node 5: "Enemy PR currently has Tax Income lower than 8".
+        PEACE_ENEMY_TAX: 8,
+        // Node 11: "Has 2+ [Unrest] in Areas without [Claim]?" — the Bot offers a
+        // White Peace when its own board is that restless.
+        PEACE_UNREST: 2,
+        // Node 18: "For each [Claim] removed, remove 2 [Unrest] from the [Claim]'s
+        // Area and score 2 [Prestige]".
+        PEACE_CLAIM_UNREST: 2,
+        PEACE_CLAIM_PRESTIGE: 2,
+        // Node 14: "Any Bot returning Capital to Enemy gains 2 [Prestige] and 4
+        // [Bot Power]."
+        PEACE_CAPITAL_PRESTIGE: 2,
+        PEACE_CAPITAL_POWER: 4,
+        // --- page 16, the Bot Land Battle Resolution -------------------------
+        // "Bot(s) roll: Mil. Ideas 0 → 5 Infantry Dice, 1+ → 6". The Bot rolls its
+        // own dice; the humans' General takes an Ill Health per pair of doubles.
+        LAND_BATTLE_DICE: { none: 5, ideas: 6 },
+        // "Remove [Rebel Units] = ½ initial # of Units in Bot's Army" — rounded
+        // down, the half the page prints.
+        LAND_BATTLE_HALF: 2,
+        // p. 9, "General Event Rules": "Gaining [Stability] … Gain 2 [Bot Power]
+        // per step if Bot has no [Unrest]."
+        STABILITY_POWER: 2,
+        // p. 9, "General Event Rules": "Gaining/losing [Ducats]: Gain/lose 1 [Bot
+        // Power] per 10 [Ducats], rounded up. Maximum 3 [Bot Power]." These are
+        // the EVENT constants — page 16's treasury conversion (5 Ducats a Power,
+        // at most 5) is a different counter and keeps its own numbers.
+        EVENT_DUCATS_PER_POWER: 10,
+        EVENT_DUCATS_POWER_MAX: 3,
+        // "Pay X to do Y: If able to pay cost, do it" — the printed preference of
+        // a bot faced with the price of an Event branch.
+        // "Resolving Bot receives 1 [Bot Power] if it is their first Battle
+        // victory this Turn."
+        LAND_BATTLE_POWER: 1,
         // --- page 10, the Military Action ------------------------------------
         // "If Army < 3 Units: Increase Army size to 3 Units" (node 10), and the
         // "Army ≥ 2x target's strength" of node 11.
@@ -755,6 +888,15 @@ const EURulesData = {
         // 1 Administrative Power or 1 Interest token.
         GOLD_DIVISOR: 2,
         GOLD_AP: 1,
+        // §12.6 "Distant Trade": the printed numbers of the four Distant
+        // Continents (boards/e0: "America — 1; Africa — 2; India & Arabia — 3;
+        // Far East — 4"), keyed by the map's own region names.
+        CONTINENTS: {
+            'Америка': 1,
+            'Африка — дальняя карта': 2,
+            'Индия и Аравия': 3,
+            'Дальний Восток и Австралия': 4,
+        },
         // §12.1 "Slaves": using the card in Age III or IV loses 1 Prestige.
         SLAVES_AGE: 3,
         SLAVES_PRESTIGE: 1,

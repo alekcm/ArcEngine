@@ -200,6 +200,11 @@ const EUState = {
             // §20.2 is named on the lobby (`opts.twoPlayers`); the copy here is
             // what the panel reads without knowing about the lobby.
             twoPlayers: false,
+            // §13.3 Dynamic NPRs: the Realm a DNPR token of a colour belongs to, as
+            // the Scenario's own "Dynamic NPRs" line prints it — `{ pink: 'denmark' }`.
+            // The map board carries the tokens, not the colour table, so this is a
+            // fact of the Scenario page and lives in its data.
+            dnpr: {},
             unpickedResolved: null,
             bots: {},
             missionPicks: {},

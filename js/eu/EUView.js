@@ -31,7 +31,8 @@ const EUView = {
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'cardinal', 'papalAction'],
+            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction'],
         player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
@@ -46,7 +47,8 @@ const EUView = {
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'cardinal', 'papalAction'],
+            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction'],
         spectator: [],
     },
 
@@ -463,7 +465,13 @@ const EUView = {
                         atkUnits: atk ? atk.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0,
                         defUnits: def ? def.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0 };
                 }),
-                marriages: (state.mats[seat] && state.mats[seat].marriages) || [],
+                // §11.2: a token may be on its Disputed Succession side; the panel
+                // keeps the Realm's name and says which tokens are disputed.
+                marriages: ((state.mats[seat] && state.mats[seat].marriages) || [])
+                    .map(m => (m && typeof m === 'object' ? m.realm : m)).filter(Boolean),
+                disputed: ((state.mats[seat] && state.mats[seat].marriages) || [])
+                    .filter(m => m && typeof m === 'object' && m.disputed)
+                    .map(m => m.realm),
                 alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
                 maxMarriages: EURulesData.DIPLO.MARRIAGES,
                 maxAlliances: EURulesData.DIPLO.ALLIANCES,

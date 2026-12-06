@@ -259,17 +259,24 @@ test('Боты: «чего нет в сборке» названо причин�
     assert.equal(P.Bot.CHART_LATER.Diplomacy, undefined);
     // Naval is carried now (p. 12), so it is a chart, not a refusal.
     assert.equal(P.Bot.CHART_LATER.Naval, undefined);
-    assert.ok(P.Bot.CHART_LATER.Unrest);
-    assert.ok(P.Bot.NOT_IN_BUILD.Explore);
+    // Every chart of the booklet is carried: pages 10-14 by their own commands,
+    // and Peace/Battle by `botPeace` and the Battle commands. The two tables stay
+    // for the screen, and are empty — a page is never "not in this build".
+    assert.deepEqual(Object.keys(P.Bot.CHART_LATER), []);
+    assert.deepEqual(Object.keys(P.Bot.NOT_IN_BUILD), []);
+    assert.equal(P.Bot.CHART_LATER.Unrest, undefined);
+    assert.equal(P.Bot.NOT_IN_BUILD.Explore, undefined);
     assert.equal(P.Bot.CHART_LATER.Colonize, undefined);
     // Diplomacy IS carried now (V31), so it is a chart, not a refusal: asking
     // for it as a missing action is itself an error.
     const carried = P.R.apply(state, { t: 'botAction', action: 'Diplomacy' }, { seat: 2 });
     assert.equal(carried.ok, false);
     assert.match(carried.reason, /такого действия у бота нет/);
+    // Unrest is walked by its own page now: asking for it as a missing Action is
+    // an error of the caller, not a hole in the build.
     const later = P.R.apply(state, { t: 'botAction', action: 'Unrest' }, { seat: 2 });
     assert.equal(later.ok, false);
-    assert.match(later.reason, /следующая веха/);
+    assert.match(later.reason, /такого действия у бота нет/);
 });
 
 // --- the Targeting Charts (p. 6, boards/bot-targeting-*) --------------------

@@ -230,6 +230,25 @@ function actionStep(bot, mat) {
     return { action: 'Card', page: PAGE.TURN, why: 'карта бота ' + id, card, id };
 }
 
+/**
+ * The Action a Bot Card itself names, as the chart it opens — the page the
+ * booklet prints for it, or null when the card's Action is not one of the pages
+ * this file walks. `EUBot.move` reads this to open the page inside the card's own
+ * Turn, so a card whose Action is Unrest walks page 14 rather than a Turn that
+ * merely pays for it.
+ * @returns {string|null}
+ */
+EUBot.chartOf = function chartOf(state, seat, card) {
+    if (!card) return null;
+    const mat = state.mats[seat];
+    if (!mat) return null;
+    const next = EUBot.cardAction(state, seat, card);
+    const key = EUBot.actionKey(next.action);
+    const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal', Naval: 'naval',
+        Unrest: 'unrest', Convert: 'convert', Focus: 'focus', Idea: 'idea', Spy: 'spy', Explore: 'explore' };
+    return carried[key] || null;
+};
+
 /** Node 2 of the chart: the Event Action, or the Pass once it is taken. */
 EUBot._eventStep = function _eventStep(state, mat, seat) {
     if (pickedEvent(state, mat)) {
@@ -456,8 +475,8 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
         //    [Disputed Succession] is valid (Prefer Opponent) -> 7." A Disputed
         //    Succession IS in this build, as `marriages[].disputed`; several at
         //    once favour a seated Realm over an NPR, same as nodes 1-3.
-        const disputed = (mat.marriages || []).filter(m => m && m.disputed)
-            .map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean)
+        const disputed = (mat.marriages || []).filter(m => m && typeof m === 'object' && m.disputed)
+            .map(m => m.realm).filter(Boolean)
             .sort((a, b) => (isOpponent(state, b) ? 1 : 0) - (isOpponent(state, a) ? 1 : 0));
         if (disputed.length) {
             const area = claimedAreaOf(state, mat, disputed[0]);
@@ -897,15 +916,19 @@ EUBot.move = function move(state, seat) {
     // A chart a card opened is finished first: its remaining Questions come
     // before any new card, and its own END TURN closes it.
     if (mat.botChart) {
+        const admin = ['unrest', 'convert', 'focus', 'idea', 'spy', 'explore'].includes(mat.botChart);
         const step = mat.botChart === 'military' ? this.militaryPlan(state, seat)
             : mat.botChart === 'diplomacy' ? this.diploPlan(state, seat)
                 : mat.botChart === 'papal' ? EUBotCuria.plan(state, seat)
-                    : mat.botChart === 'naval' ? EUBotNaval.plan(state, seat) : { step: 'end' };
+                    : mat.botChart === 'naval' ? EUBotNaval.plan(state, seat)
+                        : admin ? EUBotAdmin.plan(state, seat, mat.botChart)
+                            : { step: 'end', why: 'такой схемы у бота нет: ' + mat.botChart };
         if (step.step === 'end') return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
         const cmd = mat.botChart === 'military' ? this.militaryMove(state, seat, step)
             : mat.botChart === 'diplomacy' ? this.diploMove(state, seat, step)
                 : mat.botChart === 'naval' ? this.navalMove(state, seat, step)
-                    : this.curiaMove(state, seat, step);
+                    : admin ? this.adminMove(state, seat, mat.botChart, step)
+                        : this.curiaMove(state, seat, step);
         if (cmd) return cmd;
         return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
     }
@@ -957,6 +980,35 @@ EUBot.move = function move(state, seat) {
         // command: a place for a Ship, a Pirate hunt, or the Trade it reads.
         case 'Naval':
             return this.navalMove(state, seat, EUBotNaval.plan(state, seat));
+        // The five administrative charts of pages 13-14, walked the same way. The
+        // card that names them opens the page and stays on the mat while it runs.
+        case 'Unrest':
+        case 'Convert':
+        case 'Focus':
+        case 'Idea':
+        case 'Spy':
+        case 'Explore': {
+            const which = plan.action.toLowerCase();
+            if (this.CHART_LATER[plan.action] || this.NOT_IN_BUILD[plan.action]) {
+                return { cmd: { t: 'botAction', action: plan.action }, action: plan.action, why: plan.why };
+            }
+            mat.botChartCard = { id: plan.card ? plan.card.id : null,
+                action: plan.card ? (plan.card.first || plan.card.second || plan.card.war || '') : '',
+                paid: plan.card ? (plan.card.power | 0) : 0 };
+            if (which === 'explore' || which === 'spy') {
+                // A page whose first Question is a fact of the board (Explore's
+                // Claims, Spy's Wars) takes its Turn directly.
+                const cmd = this.adminMove(state, seat, which);
+                return cmd || { cmd: { t: 'botEndChart' }, action: 'EndChart', why: plan.why };
+            }
+            // The other four are opened by their card, and the card's own Turn
+            // pays for them: the chart then runs inside that Turn.
+            const card = plan.card || null;
+            if (!card) return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: plan.why };
+            mat.botChart = which;
+            mat.botRoll = null;
+            return { cmd: { t: 'botCard', id: card.id }, action: plan.action, why: plan.why };
+        }
         default:
             return null;
     }
@@ -1143,18 +1195,82 @@ EUBot.navalMove = function navalMove(state, seat, plan) {
     }
 };
 
-EUBot.CHART_LATER = {
-    // Papal Curia is carried since V34: it is a chart of the table now.
-    Unrest: chartLater('Unrest'),
-    Convert: chartLater('Convert'),
-    Focus: chartLater('Focus'),
-    Idea: chartLater('Idea'),
+// Every chart of the booklet is carried: the pages of 10-14 are walked by their
+// own commands, and the Peace and Battle pages of 15-16 by `botPeace` and the
+// Battle commands. The two tables stay because the screen reads them (a page that
+// ever falls out of the build must still be named), and they are empty.
+EUBot.CHART_LATER = {};
+EUBot.NOT_IN_BUILD = {};
+
+/**
+ * Turn one step of an administrative chart (Unrest, Convert, Focus, Idea, Spy,
+ * Explore — pages 13-14) into the command the table accepts. A step the table
+ * refuses is not a step: `move` returns null and `botTurn` writes the refusal into
+ * the journal, so a missing piece is named, never faked.
+ * @returns {{cmd:any, action:string, why:string}|null}
+ */
+EUBot.adminMove = function adminMove(state, seat, chart, plan) {
+    const mat = state.mats[seat];
+    if (!mat) return null;
+    const which = String(chart || '').toLowerCase();
+    const step = plan || EUBotAdmin.plan(state, seat, which);
+    if (!step) return null;
+    const why = step.why;
+    const cmd = (() => {
+        switch (step.step) {
+            case 'placeCube':
+                return { t: 'botFocus', focus: step.focus, amount: step.amount || 1 };
+            case 'scoreFocus':
+                return { t: 'botScoreFocus', focus: step.focus, milestone: step.milestone || undefined };
+            case 'clearUnrest':
+                return { t: 'botClearUnrest', areas: step.areas || [] };
+            case 'placeCore':
+                return { t: 'botCore', area: step.area };
+            case 'swapCore':
+                return { t: 'botCore', area: step.place, remove: step.remove };
+            case 'convertArea':
+                return { t: 'botConvert', area: step.area };
+            case 'changeReligion':
+                return { t: 'botStateReligion', religion: step.religion };
+            case 'research':
+                return { t: 'botResearch', idea: step.idea };
+            case 'quest':
+                return { t: 'botExplore', action: 'quest' };
+            case 'sail': {
+                // The page says "Place Ship in such a Sea Zone" — the naval command
+                // places it, and a Battle the Zone holds is the table's own.
+                const zone = step.zone || step.to;
+                return { t: 'botExplore', action: 'sail', ship: { to: zone } };
+            }
+            case 'claim':
+                return { t: 'botExplore', action: 'claim', area: step.area || undefined };
+            case 'hazard':
+                return { t: 'botExplore', action: 'hazard' };
+            case 'gain':
+                return { t: 'botExplore', action: 'gain' };
+            case 'close':
+                return { t: 'botExplore', action: 'close' };
+            case 'spyUnrest':
+                return { t: 'botSpy', target: step.target, area: step.areas || [] };
+            case 'spyRoll':
+                return { t: 'botSpy', target: step.target, roll: true };
+            case 'military':
+                // The Spy chart's Yes: "At War with NPR → MILITARY" — the page
+                // hands the Turn to the Military chart, which the card opens.
+                mat.botChart = 'military';
+                mat.botRoll = null;
+                return { t: 'botEndChart' };
+            default:
+                return null;
+        }
+    })();
+    // The arrow of the step is the node the chart stands on next.
+    if (cmd && EUBotAdmin.N[which.toUpperCase()]) EUBotAdmin.advance(state, mat, which, step);
+    return cmd ? { cmd, action: EUBot.PAGE_NAME[which] || which, why } : null;
 };
 
-// Colonize is carried now: the chain of Towns and Light Ships and the command of
-// rules/05 p. 14 both exist, so the Colonize chart is walked like the others.
-EUBot.NOT_IN_BUILD = {
-    Explore: 'география импортирована; морская часть Explore и её схема бота ещё не реализованы',
-    Spy: 'нет жетонов шпионажа в разметке буклета',
+/** The printed name of each chart page, for a log line. */
+EUBot.PAGE_NAME = {
+    unrest: 'Unrest', convert: 'Convert', focus: 'Focus', idea: 'Idea', spy: 'Spy', explore: 'Explore',
 };
 
