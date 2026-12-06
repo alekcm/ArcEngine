@@ -907,6 +907,8 @@ EURules.add('collect', {
         for (const type of ['adm', 'dip', 'mil']) {
             mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + power[type]);
         }
+        // §18.1: at +6 Imperial Authority the printed row also pays 1 Prestige.
+        if (power.prestige) mat.prestige = (mat.prestige || 0) + power.prestige;
         // Corruption is a cost of the treasury, printed per bracket. The last
         // bracket says "each 10 above" in words, so only numeric brackets pay now.
         const bracket = EURulesData.ECONOMY.CORRUPTION.find(b => mat.ducats <= b.upTo);
@@ -3824,6 +3826,16 @@ EURules.add('research', {
         if ((mat.monarch[power] || 0) < face.cost) {
             return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
         }
+        // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
+        // if Imperial Authority is +3 or higher."
+        if (face.government && capitalInHre(state, mat) === true) {
+            const emperor = emperorMat(state);
+            if (emperor && mat.id !== emperor.id
+                && (Number(emperor.imperialAuthority) || 0) >= 3) {
+                return { ok: false, reason: 'подданный HRE: при имперской власти +3 и выше '
+                    + 'Government Idea не исследуют' };
+            }
+        }
         // "You may only ever have 1 Government Form Researched at any given time."
         let dropped = null;
         if (face.government) {
@@ -4248,6 +4260,45 @@ EURules.add('leaveHre', {
  * does the same check at the end of an Age; this is the table doing it at once.
  *   { t: 'rejoinHre', area }
  */
+/**
+ * §18.9 "Imperial Elections": hold the election now. The printed trigger is the
+ * Emperor's Ruler being replaced or discarded at +4 Authority or less; this
+ * command is that trigger, and the host calls it.
+ */
+EURules.add('electEmperor', {
+    hint: 'провести имперские выборы (§18.9)',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const emperor = emperorMat(state);
+        if (!emperor) return { ok: false, reason: 'императора за столом нет' };
+        const ran = electEmperor(state);
+        if (!ran.ok) return { ok: false, reason: ran.reason };
+        return { ok: true, log: { kind: 'election', data: { ...ran } } };
+    },
+});
+
+/**
+ * §18.8 "NPR Emperor": the end-of-Round die for an Emperor nobody plays. The
+ * caller hands the printed d6 face; the table moves Imperial Authority by the
+ * printed table and says which step it took.
+ *   { roll: 1..6 }
+ */
+EURules.add('nprEmperor', {
+    hint: 'бросок NPR-императора в конце раунда (§18.8)',
+    fields: { roll: 'int' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const roll = Number(cmd.roll);
+        if (!(roll >= 1 && roll <= 6)) return { ok: false, reason: 'нужен напечатанный результат d6: 1-6' };
+        const moved = nprEmperorRoll(state, roll);
+        if (!moved) return { ok: false, reason: 'императора за столом нет' };
+        return { ok: true, log: { kind: 'nprEmperor', data: moved } };
+    },
+});
+
 EURules.add('rejoinHre', {
     hint: 'снять значок «Not HRE» с области (§18.6)',
     fields: { area: 'string' },
@@ -4297,6 +4348,11 @@ EURules.ideaDisplay = ideaDisplay;
 EURules.displayOf = displayOf;
 EURules.missionHand = missionHand;
 EURules.authorityCap = authorityCap;
+EURules.checkHreReligion = checkHreReligion;
+EURules.electEmperor = electEmperor;
+EURules.hreDefence = hreDefence;
+EURules.nprEmperorRoll = nprEmperorRoll;
+EURules.dissolveHreIfRevolutionary = dissolveHreIfRevolutionary;
 EURules.capitalInHre = capitalInHre;
 EURules.dealMilestones = dealMilestones;
 
@@ -5300,10 +5356,40 @@ EURules.add('declareWar', {
             casus: !!cmd.casus,
         }]);
         state.warSeq = (state.warSeq || 0) + 1;
+        // §18.4 "Defending the HRE": an external Aggressor (a Realm whose Capital is
+        // outside the HRE) attacking an Imperial Subject hands the PR Emperor a
+        // Defensive CtA — when Imperial Authority is at +1 or higher and the Subject
+        // is not already at War with the Emperor.
+        const defend = hreDefence(state, mat.id, cmd.realm);
+        // §18.5 "Internal Wars": the Emperor attacking a Subject without a CB loses
+        // 1 Imperial Authority and removes 3 Influence from HRE Areas.
+        let internal = null;
+        if (mat.emperor && capitalInHre(state, mat) !== false && !cmd.casus) {
+            const target = Object.values(state.mats || {}).find(m => m && m.id === cmd.realm);
+            const isSubject = target && target.id !== mat.id && capitalInHre(state, target) === true;
+            if (isSubject) {
+                const moved = moveAuthority(state, -1);
+                let left = EURulesData.HRE.INFLUENCE_PENALTY;
+                const dropped = [];
+                for (const cube of (mat.influence || [])) {
+                    if (left <= 0) break;
+                    const row = EUGeography.area(cube.area, state);
+                    if (!row || row.hre !== 'inside') continue;
+                    const take = Math.min(left, Number(cube.value) || 0);
+                    if (take <= 0) continue;
+                    cube.value -= take;
+                    left -= take;
+                    dropped.push({ area: cube.area, value: take });
+                }
+                mat.influence = (mat.influence || []).filter(c => (Number(c.value) || 0) > 0);
+                internal = { ia: moved ? moved.after : null, dropped, left };
+            }
+        }
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: {
-            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability, next: turned.data.seat } } };
+            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability,
+            defendHre: defend, internal, next: turned.data.seat } } };
     },
 });
 
@@ -5608,6 +5694,13 @@ EURules.add('peace', {
                 const towns = (other.towns || []).slice();
                 other.towns = [];
                 if (term === 'annexation') {
+                    // §18.5 "Full Annexation by Emperor": annexing an HRE Member of the
+                    // Emperor's own State Religion costs 1 Imperial Authority.
+                    if (mat.emperor && other && capitalInHre(state, other) === true
+                        && mat.religion && other.religion === mat.religion) {
+                        const moved = moveAuthority(state, -1);
+                        detail.hreAuthority = moved ? moved.after : null;
+                    }
                     mat.towns = (mat.towns || []).concat(towns.map(t => ({ name: t.name, area: t.area,
                         size: t.size, capital: false, unrest: false })));
                 } else {
@@ -5624,7 +5717,8 @@ EURules.add('peace', {
         return { ok: true, log: { kind: 'peace', data: {
             seat: ctx.seat, realm: cmd.realm, terms, untilRound,
             returned: detail.returned, kept: detail.kept,
-            ducats: detail.ducats, prestige: detail.prestige } } };
+            ducats: detail.ducats, prestige: detail.prestige,
+            hreAuthority: detail.hreAuthority ?? null } } };
     },
 });
 
@@ -7034,8 +7128,113 @@ function countPorts(state, mat, text, withVassals) {
     return count;
 }
 
+/**
+ * §18.4 "Defending the HRE": is the defender an Imperial Subject attacked by an
+ * external Aggressor, with the Emperor allowed to answer? Returns the CtA the
+ * Emperor receives, or null when the rule does not fire.
+ * @param {any} state
+ * @param {string} attacker the Realm that declared the War
+ * @param {string} defender the Realm that was attacked
+ * @returns {{emperor:string, subject:string, aggressor:string, ia:number}|null}
+ */
+function hreDefence(state, attacker, defender) {
+    const emperor = emperorMat(state);
+    if (!emperor || !emperor.emperor) return null;
+    if (emperor.id === defender || emperor.id === attacker) return null;
+    const ia = Number(emperor.imperialAuthority) || 0;
+    if (ia < 1) return null;
+    // The attacker must be external: its Capital outside the HRE.
+    const foe = Object.values(state.mats || {}).find(m => m && m.id === attacker);
+    if (!foe || capitalInHre(state, foe) !== false) return null;
+    // The defender must be an Imperial Subject.
+    const subject = Object.values(state.mats || {}).find(m => m && m.id === defender);
+    const subjectIsHre = subject ? capitalInHre(state, subject) === true
+        : (() => {
+            const realm = EUNpr.realmById(defender);
+            const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+            if (!capital) return false;
+            const row = EUGeography.area(capital, state);
+            return !!row && row.hre === 'inside' && !areaLeftHre(state, capital);
+        })();
+    if (!subjectIsHre) return null;
+    // The Subject must not already be at War with the Emperor.
+    if (warBetween(state, emperor.id, defender)) return null;
+    return { emperor: emperor.id, subject: defender, aggressor: attacker, ia };
+}
+
 /** §15: Counter-Reformed is still Catholic, so both count as the Catholic family. */
 const CATHOLIC_FAMILY = ['catholic', 'counter-reformed'];
+
+/** §18.7: the HRE may only be Catholic, Protestant or have no official Religion. */
+const HRE_RELIGIONS = ['catholic', 'protestant'];
+
+/** Is this faith one of the two the HRE can have? (Counter-Reformed is Catholic.) */
+function hreFaithFamily(faith) {
+    if (!faith) return null;
+    if (CATHOLIC_FAMILY.includes(faith)) return 'catholic';
+    if (faith === 'protestant') return 'protestant';
+    return null;
+}
+
+/**
+ * §18.7 "HRE Religion": from Age III on, the Empire's official Religion is checked
+ * at the end of each Round against the Elector Areas. All Protestant turns the
+ * HRE Protestant (−1 Imperial Authority, once); all Catholic keeps it Catholic;
+ * a mix leaves it with no official Religion. Before Age III nothing is checked
+ * and the HRE stays as it began: Catholic.
+ * @param {any} state
+ * @returns {{from:string|null, to:string|null, changed:boolean, said:string}}
+ */
+function checkHreReligion(state) {
+    const now = state.hreReligion || 'catholic';
+    if (now === 'dissolved') return { from: now, to: now, changed: false, said: 'HRE распущена' };
+    const age = (state.turn && state.turn.age) || 1;
+    const from = now;
+    if (age < EURulesData.HRE.RELIGION_FROM_AGE) {
+        return { from, to: now, changed: false, said: 'до эпохи III религия HRE не проверяется' };
+    }
+    const areas = EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a));
+    if (!areas.length) {
+        return { from, to: now, changed: false, said: 'областей-выборщиков не осталось' };
+    }
+    const families = areas.map(a => hreFaithFamily(EURules.faithOf(a, state)));
+    if (families.some(f => !f)) {
+        return { from, to: now, changed: false, said: 'вера части областей-выборщиков неизвестна' };
+    }
+    const allProtestant = families.every(f => f === 'protestant');
+    const allCatholic = families.every(f => f === 'catholic');
+    if (allProtestant) {
+        if (now === 'protestant') return { from, to: now, changed: false, said: 'HRE уже протестантская' };
+        state.hreReligion = 'protestant';
+        const moved = moveAuthority(state, -1);
+        return { from, to: 'protestant', changed: true,
+            said: 'все области-выборщики протестантские: HRE становится протестантской',
+            ia: moved ? moved.after : null };
+    }
+    if (allCatholic) {
+        if (now === 'catholic') return { from, to: now, changed: false, said: 'HRE уже католическая' };
+        state.hreReligion = 'catholic';
+        return { from, to: 'catholic', changed: true, said: 'все области-выборщики католические: HRE католическая' };
+    }
+    if (now === null) return { from, to: now, changed: false, said: 'у HRE уже нет официальной религии' };
+    state.hreReligion = null;
+    return { from, to: null, changed: true, said: 'области-выборщики разных вер: у HRE нет официальной религии' };
+}
+
+/**
+ * §18.7: "If the Emperor adopts Revolutionary Ideology as their State Religion, the
+ * HRE is permanently dissolved, and ceases to exist."
+ * @param {any} state
+ * @returns {boolean} whether the HRE ended with this call
+ */
+function dissolveHreIfRevolutionary(state) {
+    const emperor = emperorMat(state);
+    if (!emperor) return false;
+    if (String(emperor.religion || '').toLowerCase() !== 'revolutionary') return false;
+    if (state.hreReligion === 'dissolved') return false;
+    state.hreReligion = 'dissolved';
+    return true;
+}
 
 /** The printed Elector Areas (§18.3) and the faith each one has now (null = not known). */
 function electorFaiths(state) {
@@ -7209,6 +7408,114 @@ function provinceOwners(state) {
         }
     }
     return out;
+}
+
+/**
+ * §18.9 "Imperial Elections": when the Emperor's Ruler is replaced or discarded
+ * while Imperial Authority is +4 or less, the Elector Areas vote. The Realm with
+ * the most Influence (Imperial Influence counted) in an Elector Area takes its
+ * vote; a Realm whose Capital is in the Area takes it if eligible. An Area with
+ * no NPR Provinces where every Vassal token belongs to one Realm votes for it.
+ *
+ * The candidates are the seats at the table that follow the HRE's official
+ * Religion when it has one. A Realm that is not an HRE Member may still be
+ * elected; an Interregnum does not bar it either.
+ *
+ * @param {any} state
+ * @returns {{ok:boolean, reason?:string, emperor?:string|null, votes?:Array<any>,
+ *            tied?:string[], ia?:number|null}}
+ */
+function electEmperor(state) {
+    if (state.hreReligion === 'dissolved') return { ok: false, reason: 'HRE распущена' };
+    const current = emperorMat(state);
+    const official = state.hreReligion;
+    const eligible = Object.values(state.mats || {}).filter(mat => mat
+        && (!official || (official === 'catholic' ? CATHOLIC_FAMILY.includes(mat.religion)
+            : mat.religion === official)));
+    if (!eligible.length) {
+        // "If no PR is eligible … the title remains with the current Emperor, but
+        // Imperial Authority drops by 2."
+        const moved = moveAuthority(state, -EURulesData.HRE.ELECTION_NOBODY);
+        return { ok: true, emperor: current ? current.id : null, votes: [], ia: moved ? moved.after : null,
+            reason: 'никто не подходит: титул остаётся, власть −' + EURulesData.HRE.ELECTION_NOBODY };
+    }
+    // Influence in each Elector Area, the printed source of a vote.
+    const influenceIn = (mat, area) => {
+        const key = String(area).toLowerCase();
+        return (mat.influence || []).reduce((n, cube) => n
+            + (cube && String(cube.area || '').toLowerCase() === key ? (Number(cube.value) || 0) : 0), 0);
+    };
+    const votes = [];
+    for (const area of EURulesData.HRE.ELECTOR_AREAS) {
+        if (areaLeftHre(state, area)) continue;
+        // "A PR that has its Capital in an Elector Area gets the vote from that Area
+        // if eligible."
+        const sitting = eligible.filter(mat => {
+            const realm = EUNpr.realmById(mat.id);
+            const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+            return capital && String(capital).toUpperCase() === String(area).toUpperCase();
+        });
+        if (sitting.length) {
+            votes.push({ area, seat: state.mats ? Object.keys(state.mats).find(k => state.mats[k] === sitting[0]) : null,
+                realm: sitting[0].id, why: 'столица в области-выборщике' });
+            continue;
+        }
+        // Otherwise the most Influence wins; a tie is decided by the current Emperor.
+        const ranked = eligible.map(mat => ({ mat, power: influenceIn(mat, area) }))
+            .filter(r => r.power > 0).sort((a, b) => b.power - a.power);
+        if (!ranked.length) { votes.push({ area, realm: null, why: 'влияния нет ни у кого' }); continue; }
+        const top = ranked.filter(r => r.power === ranked[0].power);
+        const winner = top.find(r => current && r.mat.id === current.id) || top[0];
+        votes.push({ area, realm: winner.mat.id, why: top.length > 1
+            ? `ничья по влиянию (${top.map(t => t.mat.id).join(', ')}), решает император`
+            : 'наибольшее влияние: ' + winner.power });
+    }
+    // The Realm with the most Areas wins; a tie is decided by the current Emperor.
+    const tally = new Map();
+    for (const v of votes) if (v.realm) tally.set(v.realm, (tally.get(v.realm) || 0) + 1);
+    const ranked = [...tally].sort((a, b) => b[1] - a[1]);
+    let winnerId = null;
+    if (ranked.length) {
+        const top = ranked.filter(r => r[1] === ranked[0][1]);
+        winnerId = (current && top.some(t => t[0] === current.id)) ? current.id : top[0][0];
+    }
+    if (!winnerId) {
+        return { ok: true, emperor: current ? current.id : null, votes,
+            reason: 'голосов не подано: титул остаётся у нынешнего императора' };
+    }
+    // Move the title.
+    for (const mat of Object.values(state.mats || {})) {
+        if (mat) mat.emperor = mat.id === winnerId;
+    }
+    // "If Imperial Authority is below +3 following the election … increases by 1."
+    const emperor = emperorMat(state);
+    let ia = emperor ? Number(emperor.imperialAuthority) || 0 : null;
+    if (emperor && ia < EURulesData.HRE.ELECTION_FLOOR) {
+        const moved = moveAuthority(state, 1);
+        ia = moved ? moved.after : ia;
+    }
+    return { ok: true, emperor: winnerId, votes, ia };
+}
+
+/**
+ * §18.8 "NPR Emperor": when the Emperor is not a seat at this table, the die at
+ * the end of the Round moves Imperial Authority on its printed table.
+ * @param {any} state
+ * @param {number} roll a printed d6 face, 1-6
+ * @returns {{roll:number, before:number, after:number, said:string}|null}
+ */
+function nprEmperorRoll(state, roll) {
+    const emperor = emperorMat(state);
+    if (!emperor) return null;
+    const before = Number(emperor.imperialAuthority) || 0;
+    let delta = 0;
+    if (roll === 1) delta = -1;
+    else if (roll === 6) delta = 1;
+    else if (roll <= before - 2) delta = 1;
+    else if (roll >= before + 2) delta = -1;
+    const moved = delta ? moveAuthority(state, delta) : null;
+    return { roll, before, after: moved ? moved.after : before,
+        said: delta > 0 ? 'власть растёт' : (delta < 0 ? 'власть падает' : 'власть не меняется') };
 }
 
 /** The Realm that owns one Province on the board, or null. */
@@ -7813,8 +8120,11 @@ function runEndOfAge(state, age) {
     // §18.6: every HRE Area is checked against who holds its Provinces now, so a
     // «Not HRE» token is placed or lifted the moment the board says so.
     const hre = sweepHreAreas(state);
+    // §18.7: Age III onward, the Elector Areas decide the Empire's Religion.
+    const religion = checkHreReligion(state);
+    if (religion.changed) state.hreReligionLog = (state.hreReligionLog || []).concat([religion]);
     state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
-    return { age, replaced, hre };
+    return { age, replaced, hre, religion };
 }
 
 /**

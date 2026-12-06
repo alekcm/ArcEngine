@@ -784,6 +784,31 @@ const EURulesData = {
         // §18.3: "the 5 Elector Areas are Saxony, Westphalia, Brandenburg, Bohemia,
         // Rhineland" — the cap takes 1 + how many of them still count.
         CAP_BASE: 1,
+        // §18.7 "HRE Religion": "The HRE's Religion cannot change until Age III,
+        // from which point onwards it is checked at the end of each Round".
+        RELIGION_FROM_AGE: 3,
+        // §18.1 table: "If below +3 Imperial Authority upon Election" → +1, and
+        // §18.9: "If Imperial Authority is below +3 following the election of a new
+        // Emperor, Imperial Authority increases by 1".
+        ELECTION_FLOOR: 3,
+        // §18.9: "If the Emperor has +4 Imperial Authority or less when their current
+        // Ruler is replaced or discarded, an Imperial Election must be held".
+        ELECTION_MAX_AUTHORITY: 4,
+        // §18.9: "If no PR is eligible to become Emperor … Imperial Authority drops
+        // by 2".
+        ELECTION_NOBODY: 2,
+        // §18.5: "they will lose 1 Imperial Authority and must remove 3 Influence
+        // from HRE Areas".
+        INFLUENCE_PENALTY: 3,
+        // §18.1 "Additional Bonuses", the printed table: at +1 or higher the Emperor
+        // may use Defending the HRE; +2/+3 is +1 Diplomatic Power; +4/+5 adds +1
+        // Military Power; +6 adds +1 Prestige on top. Each row is a threshold.
+        BONUS_ROWS: [
+            { at: 1, dip: 0, mil: 0, prestige: 0, defend: true },
+            { at: 2, dip: 1, mil: 0, prestige: 0 },
+            { at: 4, dip: 1, mil: 1, prestige: 0 },
+            { at: 6, dip: 2, mil: 1, prestige: 1 },
+        ],
     },
 
     /**

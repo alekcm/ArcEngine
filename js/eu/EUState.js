@@ -119,6 +119,10 @@ const EUState = {
         // token — `{ 'BURGUNDY': true }`. A printed token on the map, so the whole
         // table sees it; `create` starts it empty.
         hreLeft: 'public',
+        // §18.7 "HRE Religion": the official Religion of the Empire — `null` (no
+        // official Religion), `'catholic'`, `'protestant'`, or `'dissolved'` when a
+        // Revolutionary Emperor ended it for good. It starts Catholic.
+        hreReligion: 'public',
     },
 
     /**
@@ -185,6 +189,8 @@ const EUState = {
             // §18.6: no «Not HRE» token is on the map until the rule or an Event
             // places one — every Area starts inside the printed border.
             hreLeft: {},
+            // §18.7: the Empire starts Catholic (the Status Mat prints it).
+            hreReligion: 'catholic',
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
             wars: [],
             warSeq: 0,
