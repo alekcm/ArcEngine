@@ -568,3 +568,39 @@ test('итог §4.7: «any N+ Provinces in», «England has no Towns in», и �
     mat.missions = [{ id: 'ENGLAND-r01c04', scored: false }];
     assert.equal(unchecked(), 1, 'фраза про мятежи не читается — миссия не засчитывается и не отбрасывается молча');
 });
+
+test('итог §4.7: «at least +N Stability, while also having Researched N+ Ideas»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    // GENERIC-r03c07: "Have at least +2 [Stability], while also having Researched 4+ Ideas."
+    mat.missions = [{ id: 'GENERIC-r03c07', scored: false }];
+    mat.towns = [];
+    mat.stability = 2;
+    mat.ideas = ['a', 'b', 'c'];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 0, 'требование читается');
+    assert.equal(parts(), 0, 'три идеи — мало');
+    mat.ideas = ['a', 'b', 'c', 'd'];
+    assert.ok(parts() > 0, 'стабильность +2 и четыре идеи — выполнено');
+    mat.stability = 1;
+    assert.equal(parts(), 0, 'стабильность +1 — мало');
+});
+
+test('итог §4.7: «Own X, and have N+ Large Towns»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    // POLAND-r01c03: "Own Warszawa, and have 3+ Large [Towns]." — Warszawa held, and three Large Towns in the Realm.
+    const others = Object.keys(P.Geo.snapshot(state).provinces).filter(n => n !== 'Warszawa').slice(0, 3);
+    const town = (name, size) => ({ name, area: P.Geo.province(name, state).area, size, capital: false, unrest: false });
+    mat.missions = [{ id: 'POLAND-r01c03', scored: false }];
+    mat.towns = [town('Warszawa', 'large'), town(others[0], 'large')];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 0, 'требование читается');
+    assert.equal(parts(), 0, 'два крупных города — мало');
+    mat.towns = [town('Warszawa', 'large'), town(others[0], 'large'), town(others[1], 'large')];
+    assert.ok(parts() > 0, 'Варшава и три крупных города — выполнено');
+    mat.towns = [town('Warszawa', 'small'), town(others[0], 'large'), town(others[1], 'large'), town(others[2], 'large')];
+    assert.ok(parts() > 0, 'размер самой Варшавы не важен: владеть ей и иметь три крупных города — два условия');
+});

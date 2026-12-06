@@ -5227,6 +5227,10 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },
+    { re: /^Have at least \+(\d+) \[Stability\]\.$/,
+        test: (state, mat, m) => (mat.stability || 0) >= Number(m[1]) },
+    { re: /^Have at least \+(\d+) \[Stability\], while also having Researched (\d+)\+ Ideas\.$/,
+        test: (state, mat, m) => (mat.stability || 0) >= Number(m[1]) && (mat.ideas || []).length >= Number(m[2]) },
     { re: /^Have all your \[Manpower\] Deployed\.$/,
         test: (state, mat) => { const r = EUBudget.reserve(mat); return r.available === 0 && r.exhausted === 0; } },
     { re: /^Have (\d+)\+ Heavy Ships and (\d+)\+ Light Ships\.$/,
@@ -5235,6 +5239,13 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], false); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], /^Own or Vassalize/.test(m[0])); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own (.+?), and have (\d+)\+ Large \[Towns\]\.$/,
+        test: (state, mat, m) => {
+            const owned = countOwned(state, mat, m[1], false, 'provinces');
+            if (owned === null) return null;
+            const large = (mat.towns || []).filter(t => t.size === 'large').length;
+            return owned === missionList(m[1]).length && large >= Number(m[2]);
+        } },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,
