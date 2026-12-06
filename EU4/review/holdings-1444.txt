@@ -1,0 +1,292 @@
+Владения провинций — карта 1444 (Делюкс 1444.jpg)
+Источник: EU4/review/holdings-1444.md (владельцы по доске).
+Формат: Провинция — держава (id из realms.json). Владельцы сверены по щитам на доске и по полям 1444 (capitalArea1444, printed); территории без щита записаны как none.
+Всего строк: 255.
+
+
+БРИТАНИЯ И ИРЛАНДИЯ
+Northumberland — england
+York — england
+Lancashire — england
+Shrewsbury — england
+Wales — england
+Oxford — england
+Essex — england
+London — england
+Wessex — england
+Pale — england
+Perth — scotland
+Aberdeen — scotland
+Lothian — scotland
+Ayrshire — scotland
+Laighin — leinster
+Ulaidh — tyrone
+Mhumhain — desmond
+
+ФРАНЦИЯ И НИДЕРЛАНДЫ
+Paris — france
+Champagne — france
+Orléans — france
+Berry — france
+Bourbon — france
+Poitou — france
+Saintonge — france
+Limousin — france
+Armagnac — france
+Toulouse — france
+Lyon — france
+Montpellier — france
+Normandie — england
+Caux — england
+Maine — england
+Bordeaux — england
+Rennes — brittany
+Nantes — brittany
+Picardie — burgundy
+Artois — burgundy
+Namur — burgundy
+Luxembourg — burgundy
+Bourgogne — burgundy
+Franche-Comté — burgundy
+Savoie — savoy
+Genève — savoy
+Avignon — papal-states
+
+СКАНДИНАВИЯ
+Trondheim — norway
+Bergenhus — norway
+Akershus — norway
+Borgarsysla — norway
+Hälsingland — sweden
+Bergslagen — sweden
+Stockholm — sweden
+Östergötland — sweden
+Vestjylland — denmark
+Østjylland — denmark
+København — denmark
+Lund — denmark
+Gotland — denmark
+
+ГЕРМАНИЯ, АВСТРИЯ, БОГЕМИЯ, ПОЛЬША, ВЕНГРИЯ
+Wien — austria
+Österreich — austria
+Steiermark — austria
+Kärnten — austria
+Lienz — austria
+Tirol — austria
+Praha — bohemia
+Budejovice — bohemia
+Olomouc — bohemia
+Rudohori — bohemia
+Berlin — brandenburg
+Potsdam — brandenburg
+Altmark — brandenburg
+Poznań — poland
+Kalisz — poland
+Sieradz — poland
+Lublin — poland
+Sandomierz — poland
+Kraków — poland
+Pozsony — hungary
+Sopron — hungary
+Szepes — hungary
+Pest — hungary
+Szabolcs — hungary
+München — bavaria
+Landshut — bavaria
+
+ИБЕРИЯ
+Burgos — castile
+Madrid — castile
+Salamanca — castile
+Badajoz — castile
+Porto — portugal
+Beira — portugal
+Lisboa — portugal
+Zaragoza — aragon
+Barcelona — aragon
+València — aragon
+Baleares — aragon
+Navarra — navarra
+
+ИТАЛИЯ И БАЛКАНЫ
+Milano — milan
+Cremona — milan
+Brescia — venice
+Treviso — venice
+Verona — venice
+Venezia — venice
+Zara — venice
+Genova — genoa
+Mantova — mantua
+Ferrara — ferrara
+Firenze — florence
+Siena — siena
+Ancona — papal-states
+Roma — papal-states
+Napoli — naples
+Bari — naples
+Salerno — naples
+Zagreb — croatia
+Bosnia — bosnia
+Hum — bosnia
+Ragusa — ragusa
+Albania — albania
+Yanya — ottomans
+Selanik — ottomans
+
+ВОСТОЧНАЯ ЕВРОПА И БАЛКАНЫ
+Pozsony — hungary
+Sopron — hungary
+Szepes — hungary
+Szabolcs — hungary
+Pest — hungary
+Beograd — hungary
+Sieradz — poland
+Sandomierz — poland
+Lublin — poland
+Lwów — poland
+Podole — poland
+Kijevas — lithuania
+Suceava — moldavia
+Basarabia — moldavia
+Silistre — ottomans
+Sofya — ottomans
+Smederevo — serbia
+
+АНАТОЛИЯ, КАВКАЗ И ЛЕВАНТ
+Edirne — ottomans
+Hüdavendigar — ottomans
+Ankara — ottomans
+Kütahya — ottomans
+Izmir — ottomans
+Menteşe — ottomans
+Teke — ottomans
+Amasya — ottomans
+Sivas — ottomans
+Constantinople — byzantium
+Konya — karaman
+Karaman — karaman
+Athina — athens
+Naxos — naxos
+Rhodes — knights
+Morea — byzantium
+Circassia — circassia
+Imereti — imereti
+Shirvan — shirvan
+Trebizond — trebizond
+Tblisi — georgia
+
+РОССИЯ И БАЛТИКА
+Hälsingland — sweden
+Österbotten — sweden
+Åbo — sweden
+Nyland — sweden
+Reval — livonian-order
+Livland — livonian-order
+Pskov — pskov
+Novgorod — novgorod
+
+СЕВЕРНАЯ АФРИКА
+Tlemcen — tlemcen
+Tunis — tunis
+Fez — morocco
+Gharb — morocco
+Marrakech — morocco
+Sus — morocco
+Tafilalt — morocco
+Tangiers — morocco
+Ceuta — portugal
+Oran — tlemcen
+Mitidja — tlemcen
+Kabylia — tlemcen
+Bizerte — tunis
+Sousse — tunis
+Qafsah — djerid
+Malta — aragon
+
+АФРИКА
+Timbuktu — timbuktu
+Songhai — songhai
+Katsina — katsina
+Mali — mali
+Benin — benin
+Kongo — kongo
+Kilwa — kilwa
+Mutapa — mutapa
+Ethiopia — ethiopia
+Adal — adal
+Ajuuraan — ajuuraan
+Madagascar — madagascar
+Upper Egypt — mamluks
+Central Africa — c-africa
+Gold Coast — none (территория с числом в круге, без щита)
+Angola — none (территория с числом в круге, без щита)
+Cape of Good Hope — none (территория с числом в круге, без щита)
+Natal — none (территория с числом в круге, без щита)
+
+СЕВЕРНАЯ И ЦЕНТРАЛЬНАЯ АЗИЯ (ВРЕЗКА)
+Nogai — nogai
+Oirat — oirat
+Chagatai — chagatai
+Mongolia — mongolia
+Manchu — manchu
+Volga — great-horde
+Tyumen — uzbek
+Furdan — manchu
+Kazakhstan — kazakh
+Perm — perm
+Vologda — muscovy
+Viatka — muscovy
+Beloozero — beloozero
+Ural, West Siberia, East Siberia, Okhotsk — none (территория с числом в круге, без щита)
+
+АЗИЯ: СРЕДНЯЯ АЗИЯ, ИРАН, АРАВИЯ, ИНДИЯ
+Samarkand — transoxiana
+Khiva — transoxiana
+Herat — timurids
+Balkh — timurids
+Isfahan — aq-qoyunlu
+Basra — aq-qoyunlu
+Fars — fars
+Hormuz — hormuz
+Baluchistan — baluchistan
+Najd — najd
+Hejaz — hejaz
+Yemen — yemen
+Gujarat — gujarat
+Delhi — delhi
+Doab — delhi
+Bengal — bengal
+Deccan — vijayanagar
+Coromandel — vijayanagar
+Goa — bijapur
+
+ДАЛЬНИЙ ВОСТОК
+Beijing — ming
+Xi'an — ming
+Chengdu — ming
+Hangzhou — ming
+Canton — ming
+Korea — korea
+Honshu — japan
+Kyushu — japan
+Burma — ava
+Siam — ayutthaya
+Malacca — malacca
+Aceh — aceh
+Brunei — brunei
+Java — majapahit
+Philippines, Moluccas, Timor, South Sumatra, Vogelkop, Papua, Western Australia, Eastern Australia, Southern Australia — none (территория с числом в круге, без щита)
+
+АМЕРИКА
+Mexico — aztec
+Central America — c-america
+Cuzco — inca
+Quito — inca
+Charcas — inca
+Chile — inca
+Антильские, Флорида, Виргиния, Канада и др. — none (территория с числом в круге, без щита)
+
+НЕ ПРОЧИТАНО
+Galicia — castile
