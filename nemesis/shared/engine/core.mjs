@@ -235,8 +235,8 @@ export const ORIGINAL_INTRUDERS = Object.freeze({
 });
 /** The Battle die a character rolls under the current ruleset. */
 export function combatDieFor(state, p) {
-    // Original Carnomorphs change the death check, not the base game's battle die.
-    if (isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'carnomorphs' || state.enemySet === 'chytrids')) return ORIGINAL_COMBAT_DIE;
+    // Under the original rules every expansion keeps the original Battle die and changes only the death check.
+    if (isOriginal(state)) return ORIGINAL_COMBAT_DIE;
     return p && p.armor && p.armor.item === 'battleSuit' ? BLUE_DIE : COMBAT_DIE;
 }
 /** The Noise die of the current ruleset (the original game only owns the twelve-face die). */

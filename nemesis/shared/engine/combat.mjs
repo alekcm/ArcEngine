@@ -928,6 +928,17 @@ export function dealHits(state, p, it, hits, mod, opts = {}) {
             },
         });
     }
+    if (isOriginal(state) && state.enemySet === 'voidseeders') {
+        // Voidseeders p. 4–5 under the original rules: the original Battle die decides the Wounds,
+        // the Nightmare Attack cards decide the kill (Lair: better of two, arrows protect it).
+        return originalDealHits(state, p, it, hits, mod, { ...opts,
+            damageCheck: wounds => {
+                const result = voidPowerCheck(state, it, wounds);
+                if (result && result.result === 'killed') { onKill(state, p, opts); return true; }
+                return false;
+            },
+        });
+    }
     if (isOriginal(state) && state.enemySet === 'chytrids') {
         // Lockdown p. 6–7 under the original rules: the original Battle die decides the Wounds, the
         // Chytrid Attack cards decide the kill. «Предсказуемость движений»: the blank face counts as

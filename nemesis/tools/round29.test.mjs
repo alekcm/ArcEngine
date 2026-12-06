@@ -159,3 +159,38 @@ test('expansion kill thresholds count dressed Serious Wounds too (original p. 21
     assert.equal(woundTotal(p), 2);
     assert.ok(chytridAttackEffects(CHYTRID_ATTACK_CARDS.find(c => c.effect === 'blow'), { type: 'stinkhorn' }, p).some(e => e.op === 'chyKill'));
 });
+
+// ---- Voidseeders under the original rules: original Battle die + Nightmare card check ----
+import { dealHits } from '../shared/engine/combat.mjs';
+import { spawnVoid } from '../shared/engine/voidseeders.mjs';
+import { VOID_ATTACK_CARDS } from '../shared/data/voidseeders.mjs';
+import { combatDieFor, ORIGINAL_COMBAT_DIE } from '../shared/engine/core.mjs';
+
+test('Voidseeders under the original rules: original Battle die, Lair hit only on the Adult face or better, kill by the best of two cards', () => {
+    const s = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'void-die', players: [{ name: 'А', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.intruders = {};
+    const p = s.players[0]; p.status = 'active'; p.room = '011';
+    assert.deepEqual(combatDieFor(s, p), ORIGINAL_COMBAT_DIE);
+    const lair = spawnVoid(s, 'lair', '011');
+    const vLow = VOID_ATTACK_CARDS.filter(c => c.toughness === 2).map(c => c.id), vHigh = VOID_ATTACK_CARDS.filter(c => c.toughness === 6).map(c => c.id);
+    s.attackDeck = [vLow[0], vLow[0]]; s.attackDiscard = [];
+    // Small-figure face: no damage to a Lair, no card drawn.
+    assert.equal(dealHits(s, p, lair, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'small' }), false);
+    assert.equal(lair.hits, 0); assert.equal(s.attackDeck.length, 2);
+    // Adult face: 1 Wound; the better of two cards (6) keeps it alive.
+    s.attackDeck = [vLow[0], vHigh[0]];
+    assert.equal(dealHits(s, p, lair, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'adult' }), false);
+    assert.equal(lair.hits, 1);
+    // Double crosshair: 2 more Wounds → 3 ≥ the best card 2 → destroyed, carcass left.
+    s.attackDeck = [vLow[0], vLow[0]];
+    assert.equal(dealHits(s, p, lair, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'two' }), true);
+    assert.ok(!s.intruders[lair.uid]);
+    assert.equal(s.voidLairsDestroyed, 1);
+    // A Lurker is hit by the small-figure face; a Whisperer is not.
+    const lurker = spawnVoid(s, 'lurker', '011'); s.attackDeck = [vHigh[0], vHigh[0]];
+    dealHits(s, p, lurker, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'small' });
+    assert.equal(lurker.hits, 1);
+    const wh = spawnVoid(s, 'whisperer', '011'); s.attackDeck = [vHigh[0]];
+    dealHits(s, p, wh, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'small' });
+    assert.equal(wh.hits, 0);
+});

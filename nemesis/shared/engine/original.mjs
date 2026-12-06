@@ -44,8 +44,10 @@ export function intruderToughness(state, type) {
 /** How many Wounds one Battle die face deals to this target when Shooting (original rules, p. 18). */
 export function originalShootWounds(target, face) {
     const type = target && target.type;
-    const small = type === 'larva' || type === 'crawler' || type === 'metagorger';
-    const adult = small || type === 'adult' || type === 'shambler' || type === 'stinkhorn';   // Lockdown: a Stinkhorn follows the Drone (Adult) rules
+    // Voidseeders: the Nightmare board pairs the Lurker with the Creeper/Larva faces and the
+    // Whisperer with the Adult; a Lair is damaged only on the Adult face or better (p. 4).
+    const small = type === 'larva' || type === 'crawler' || type === 'metagorger' || type === 'lurker';
+    const adult = small || type === 'adult' || type === 'shambler' || type === 'stinkhorn' || type === 'whisperer' || type === 'lair';   // Lockdown: a Stinkhorn follows the Drone (Adult) rules
     if (face === 'two') return 2;
     if (face === 'one') return 1;
     if (face === 'adult') return adult ? 1 : 0;
