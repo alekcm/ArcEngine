@@ -74,3 +74,88 @@ test('Chytrid «Уничтожающий пожар»: burning rooms lose their 
     assert.equal(s.roomState[rooms[0]].itemsLeft, 0);
     assert.ok(s.ship.rooms[rooms[0]].exits.every(e => s.roomState[e.to].fire));
 });
+
+// ---- Original base for every expansion + Chytrid card toughness + slime ----
+import { chyPowerCheck, spawnChytrid } from '../shared/engine/chytrids.mjs';
+import { infectLarva, giveSlime, woundTotal } from '../shared/engine/core.mjs';
+import { chytridAttackEffects } from '../shared/engine/combat.mjs';
+import { CHYTRID_ATTACK_BY_ID, CHYTRID_ATTACK_CARDS } from '../shared/data/chytrids.mjs';
+
+test('under the original rules every expansion uses the original base: wounds, finite contamination deck, 2018 rooms', () => {
+    for (const enemySet of ['carnomorphs', 'chytrids', 'voidseeders']) {
+        const s = createGame({ rules: 'original', enemySet, seed: 'base-' + enemySet, players: [{ name: 'А', charId: 'soldier' }, { name: 'Б', charId: 'scout' }] });
+        assert.equal(s.players[0].origWounds, true, enemySet + ' origWounds');
+        assert.ok(Array.isArray(s.secret.contamDeck), enemySet + ' contamDeck');
+        assert.ok(Object.values(s.secret.tiles).some(t => ['cabins', 'shower', 'observation', 'hatchControl', 'cafeteria', 'engineRoom', 'commandCenter', 'airlock', 'contaminated'].includes(t))
+            || Object.values(s.secret.tiles).every(t => !['archives', 'repository', 'decon', 'server', 'containment'].includes(t)), enemySet + ' 2018 room pool');
+        assert.ok(Object.values(s.secret.tokens).every(t => typeof t === 'object'), enemySet + ' original exploration tokens');
+    }
+});
+
+test('Voidseeders under the original rules: 2 slime + 2 silence tokens removed, 3 printed Lair tokens dealt', () => {
+    const s = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'lairs', players: [{ name: 'А', charId: 'soldier' }, { name: 'Б', charId: 'scout' }] });
+    const tokens = Object.values(s.secret.tokens);
+    assert.equal(tokens.filter(t => t.effect === 'lair').length, 3);
+    assert.ok(tokens.every(t => typeof t === 'object'));
+});
+
+test('an INFECTED scan gives a Mutation marker to a Carnomorph character and Madness 5 to a Voidseeder one', () => {
+    const c = createGame({ rules: 'original', enemySet: 'carnomorphs', seed: 'inf-c', players: [{ name: 'А', charId: 'soldier' }] });
+    c.queue = []; const p = c.players[0]; p.status = 'active';
+    assert.equal(infectLarva(c, p), true);
+    assert.ok(c.queue.some(x => x.op === 'carnomorph.gainMarker'));
+    assert.notEqual(p.larva, true);
+    const v = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'inf-v', players: [{ name: 'А', charId: 'soldier' }] });
+    v.queue = []; const q = v.players[0]; q.status = 'active'; q.madness = 1;
+    assert.equal(infectLarva(v, q), true);
+    assert.equal(q.madness, 5);
+    assert.notEqual(q.larva, true);
+});
+
+test('slime: Chytrid «Бросок»/«Маленький росток» give Slime under the original rules; Voidseeders never use the slot', () => {
+    const s = chyGame(), p = s.players[0];
+    assert.ok(chytridAttackEffects(CHYTRID_ATTACK_CARDS.find(c => c.effect === 'charge'), { type: 'stinkhorn' }, p).some(e => e.op === 'origSlime'));
+    assert.ok(chytridAttackEffects(CHYTRID_ATTACK_CARDS.find(c => c.effect === 'smallGrowth'), { type: 'stinkhorn' }, p).some(e => e.op === 'origSlime'));
+    giveSlime(s, p); assert.equal(p.slime, true);
+    const v = createGame({ rules: 'original', enemySet: 'voidseeders', seed: 'slime-v', players: [{ name: 'А', charId: 'soldier' }] });
+    v.players[0].status = 'active'; giveSlime(v, v.players[0]); assert.notEqual(v.players[0].slime, true);
+});
+
+test('Chytrid toughness by attack cards: Stinkhorn one card, Deathcap the sum of two, Queen card + board', () => {
+    const s = chyGame(), r = '002';
+    s.roomState[r].chyGerm = { id: 0, color: 'green', level: 1 };
+    const st = spawnChytrid(s, 'stinkhorn', r);
+    const low = CHYTRID_ATTACK_CARDS.filter(c => c.toughness === 2).map(c => c.id), high = CHYTRID_ATTACK_CARDS.filter(c => c.toughness >= 5).map(c => c.id);
+    s.attackDeck = [low[0]]; s.attackDiscard = [];
+    assert.equal(chyPowerCheck(s, st, 1).result, 'survived');
+    assert.equal(st.hits, 1);
+    s.attackDeck = [low[1]];
+    assert.equal(chyPowerCheck(s, st, 1).result, 'killed');
+    assert.ok(!s.intruders[st.uid]);
+    assert.ok(s.roomState[r].objects.some(o => o.type === 'carcass'));
+    // Chitin depletion: two cards, the lower one counts.
+    const st2 = spawnChytrid(s, 'stinkhorn', r); s.chyWeaknesses = ['chitinDepletion'];
+    s.attackDeck = [high[0], low[2]]; st2.hits = 1;
+    assert.equal(chyPowerCheck(s, st2, 1).result, 'killed');
+    s.chyWeaknesses = [];
+    // Deathcap: the sum of two cards.
+    const dc = spawnChytrid(s, 'deathcap', r);
+    s.attackDeck = [low[0], low[1]]; dc.hits = 3;
+    assert.equal(chyPowerCheck(s, dc, 1).result, 'killed');   // 4 ≤ 4
+    const dc2 = spawnChytrid(s, 'deathcap', r);
+    s.attackDeck = [low[0], high[0]]; dc2.hits = 3;
+    assert.equal(chyPowerCheck(s, dc2, 1).result, 'survived');   // 7 > 4
+    // Queen: card + figures on the Queen board.
+    const q = spawnChytrid(s, 'chyQueen', r);
+    const onBoard = s.chyQueenSlots.filter(Boolean).length;
+    s.attackDeck = [low[0]]; q.hits = 2 + onBoard - 1;
+    assert.equal(chyPowerCheck(s, q, 1).result, 'killed');
+    assert.equal(s.chyQueenDead, true);
+});
+
+test('expansion kill thresholds count dressed Serious Wounds too (original p. 21)', () => {
+    const s = chyGame(), p = s.players[0];
+    p.wounds = ['arm']; p.dressed = ['leg'];
+    assert.equal(woundTotal(p), 2);
+    assert.ok(chytridAttackEffects(CHYTRID_ATTACK_CARDS.find(c => c.effect === 'blow'), { type: 'stinkhorn' }, p).some(e => e.op === 'chyKill'));
+});

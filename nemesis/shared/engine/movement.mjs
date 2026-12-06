@@ -120,7 +120,7 @@ OPS['explore'] = (state, step) => {
         case 'slime': if (p) giveSlime(state, p); break;
         case 'silence':
             rs.skipMoveNoise = true;
-            if (p && p.slime && isOriginal(state) && state.enemySet === 'redux') {
+            if (p && p.slime && isOriginal(state)) {
                 log(state, '🟢 Слизь: жетон «Тишина» разыгрывается как «Опасность»!', 'bad');
                 next(state, { op: 'original.exploreDanger', player: p.id, room: step.room });
             } else if (p && p.slime) {
@@ -134,7 +134,7 @@ OPS['explore'] = (state, step) => {
             rs.skipMoveNoise = true;
             if (p) {
                 log(state, 'Жетон разведки «Опасность»!', 'event');
-                if (isOriginal(state) && state.enemySet === 'redux') next(state, { op: 'original.exploreDanger', player: p.id, room: step.room });
+                if (isOriginal(state)) next(state, { op: 'original.exploreDanger', player: p.id, room: step.room });
                 else next(state, { op: 'noise.roll', player: p.id, room: step.room, forced: 'danger', rerolled: true, source: 'movement' });
             }
             break;
@@ -308,7 +308,7 @@ OPS['noise.roll'] = (state, step) => {
         return;
     }
     if (r === 'danger') {
-        if (isOriginal(state) && state.enemySet === 'redux') {
+        if (isOriginal(state)) {
             next(state, { op: 'original.noiseDanger', player: p.id, room: roomId });
             return;
         }

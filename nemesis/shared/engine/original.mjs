@@ -45,7 +45,7 @@ export function intruderToughness(state, type) {
 export function originalShootWounds(target, face) {
     const type = target && target.type;
     const small = type === 'larva' || type === 'crawler' || type === 'metagorger';
-    const adult = small || type === 'adult' || type === 'shambler';
+    const adult = small || type === 'adult' || type === 'shambler' || type === 'stinkhorn';   // Lockdown: a Stinkhorn follows the Drone (Adult) rules
     if (face === 'two') return 2;
     if (face === 'one') return 1;
     if (face === 'adult') return adult ? 1 : 0;
@@ -377,7 +377,7 @@ export function originalDrawPhase(state) {
         const t = tileOf(state, p.room);
         // Original p. 25 «Каюты»: +1 card when you start the Player Phase there with no Intruder and no
         // Malfunction. The Redux Cafeteria passive belongs to the Redux tile pool only.
-        if (state.enemySet === 'redux' ? t === 'cabins' : t === 'cafeteria') {
+        if (t === 'cabins') {
             if (!room(state, p.room).malfunction && !inCombat(state, p)) limit++;
         }
         const need = Math.max(0, limit - p.hand.length);

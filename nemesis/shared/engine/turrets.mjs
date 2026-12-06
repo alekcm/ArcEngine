@@ -7,7 +7,7 @@ import { originalApplyWounds } from './original.mjs';
 
 const STATUS_LABELS = { inactive: 'Неактивна', all: 'Цель: все', intruders: 'Цель: пришельцы' };
 export const turretStatusLabel = status => STATUS_LABELS[status] || 'Статус скрыт';
-const originalBase = state => state.rules === 'original' && state.enemySet === 'redux';
+const originalBase = state => state.rules === 'original';
 
 export function placeTurret(state, roomId) {
     const roomState = state.roomState[roomId];

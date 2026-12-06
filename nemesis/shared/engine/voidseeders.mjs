@@ -7,6 +7,7 @@ export { addVoidToken } from './void-bag.mjs';
 import { VOID_TYPES, VOID_LIMITS, VOID_LEVEL_TYPES, VOID_ATTACK_CARDS, VOID_ATTACK_BY_ID,
     VOID_PANIC_CARDS, VOID_EVENT_CARDS, VOID_WEAKNESSES } from '../data/voidseeders.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
+import { woundTotal } from './core.mjs';
 import { log, pname, killPlayer, spawnIntruder, removeIntruder, room, playersInRoom, corridorsOf, placeNoise, fx } from './core.mjs';
 
 /** Initialize the pack, including the agreed replacements for three exploration tokens. */
@@ -21,10 +22,14 @@ export function initVoidseeders(state) {
     state.secret.voidWeaknesses = { madness: selected[0], carcass: selected[1], egg: selected[2] };
     state.voidWeaknesses = []; state.voidAnalyzed = { madness: false, carcass: false, egg: false };
     state.voidLairsDestroyed = 0; state.voidDespoilerDead = false; state.nestEggs = 5;
-    const malfunctionRooms = shuffle(state, Object.keys(state.secret.tokens).filter(id => state.secret.tokens[id] === 'malfunction'));
-    const doorRooms = shuffle(state, Object.keys(state.secret.tokens).filter(id => state.secret.tokens[id] === 'door'));
-    if (malfunctionRooms.length < 2 || doorRooms.length < 1) throw new Error('Not enough Redux exploration tokens for Voidseeders');
-    for (const id of [...malfunctionRooms.slice(0, 2), doorRooms[0]]) state.secret.tokens[id] = 'lair';
+    const printedLairs = Object.values(state.secret.tokens).some(t => t && typeof t === 'object' && t.effect === 'lair');
+    if (!printedLairs) {
+        // Redux token set has no Lair tokens: the agreed replacement is two Malfunction and one Door token.
+        const malfunctionRooms = shuffle(state, Object.keys(state.secret.tokens).filter(id => state.secret.tokens[id] === 'malfunction'));
+        const doorRooms = shuffle(state, Object.keys(state.secret.tokens).filter(id => state.secret.tokens[id] === 'door'));
+        if (malfunctionRooms.length < 2 || doorRooms.length < 1) throw new Error('Not enough Redux exploration tokens for Voidseeders');
+        for (const id of [...malfunctionRooms.slice(0, 2), doorRooms[0]]) state.secret.tokens[id] = 'lair';
+    }
     state.adaptations = []; state.weaknessMode = false; state.weaknesses = [];
     delete state.secret.weaknesses;
     for (const p of state.players) p.madness = 1;
@@ -140,10 +145,10 @@ export function voidAttackEffects(card, it, p) {
         case 'frenzy': return [{ op: 'voidFrenzy' }];
         case 'intimidation': return [{ op: 'contam' }, { op: 'voidPanic' }];
         case 'division': return [{ op: 'voidSpawn' }];
-        case 'devourMind': return [p.wounds.length >= 1 ? { op: 'voidKill' } : { op: 'wound', n: 2 }];
+        case 'devourMind': return [woundTotal(p) >= 1 ? { op: 'voidKill' } : { op: 'wound', n: 2 }];
         case 'cut': return [{ op: 'dmg', n: 1 }, { op: 'contam' }];
         case 'horror': return [{ op: 'wound', n: 1 }, { op: 'voidPanic' }];
-        case 'bite': return [p.wounds.length >= 2 ? { op: 'voidKill' } : { op: 'wound', n: 1 }];
+        case 'bite': return [woundTotal(p) >= 2 ? { op: 'voidKill' } : { op: 'wound', n: 1 }];
         default: throw new Error('Invalid Voidseeder attack effect');
     }
 }

@@ -1,4 +1,4 @@
-import { OPS, next, log, room, tileOf, playersInRoom, intrudersIn, placeMalfunction, placeFire, gainContamination,
+import { OPS, next, log, room, tileOf, playersInRoom, intrudersIn, placeMalfunction, placeFire, gainContamination, giveSlime,
     killPlayer, drawCards, discardCard, isContam, isInfected, gainWound, findRoomsByTile } from './core.mjs';
 import { moveIntrudersByCorridor, checkNest } from './intruders.mjs';
 import { startSelfDestruct } from './events.mjs';
@@ -62,12 +62,24 @@ OPS['chy.eventEffect'] = (state, step) => {
                 placeMalfunction(state, id, 'сбой жизнеобеспечения');
             }
             break;
-        case 'shortCircuit': case 'server': case 'powerSurge': case 'airborne':
+        case 'shortCircuit': case 'server': case 'powerSurge':
             log(state, ev.text, 'minor'); break;
+        case 'airborne': {
+            // Printed: a spore in every compartment with a slimed character; everyone there gets Slime + 1 Contamination.
+            const rooms = [...new Set(state.players.filter(p => p.status === 'active' && !p.pod && p.slime).map(p => p.room))]
+                .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+            for (const id of rooms) {
+                if (state.shipDestroyed) return;
+                placeChySpore(state, id);
+                for (const o of playersInRoom(state, id)) { giveSlime(state, o); gainContamination(state, o, 1); }
+            }
+            break;
+        }
         case 'inside':
             for (const p of state.players.filter(p=>p.status==='active' && !p.pod)) {
                 if (state.shipDestroyed) return;
                 if (p.chySpore) { const id=p.room; killPlayer(state,p,'споры внутри'); placeGerminator(state,id); continue; }
+                if (p.slime) { giveChySpore(state, p); continue; }   // printed: a slimed character gets the spore outright
                 const old = p.hand.length; drawCards(state,p,4,true); const drawn = p.hand.slice(old);
                 const infected = drawn.some(c=>isContam(c) && isInfected(state,c));
                 for(const c of drawn) discardCard(state,p,c);
@@ -107,7 +119,7 @@ OPS['chy.eventEffect'] = (state, step) => {
             else { state.nestEggs--; checkNest(state); for(const id of ids) { if(state.shipDestroyed) return; if(state.ship.rooms[id].tech) placeChySpore(state,id); } }
             break;
         case 'darkGrowth':
-            for(const p of state.players.filter(p=>p.status==='active' && !p.pod && room(state,p.room).chyGerm)) gainContamination(state,p,1);
+            for(const p of state.players.filter(p=>p.status==='active' && !p.pod && room(state,p.room).chyGerm)) { giveSlime(state, p); gainContamination(state,p,1); }
             for(const id of ids) { if(state.shipDestroyed) return; if(room(state,id).chyGerm) { if(playersInRoom(state,id).length) placeMycelium(state,id); else growChyColorSingle(state,id); } }
             break;
         case 'creepingDeath':
@@ -115,7 +127,7 @@ OPS['chy.eventEffect'] = (state, step) => {
             break;
         case 'infectedAir':
             for(const p of state.players.filter(p=>p.status==='active' && !p.pod)) {
-                if(room(state,p.room).chyGerm || room(state,p.room).chyMycelium) gainContamination(state,p,1);
+                if(room(state,p.room).chyGerm || room(state,p.room).chyMycelium) { giveSlime(state, p); gainContamination(state,p,1); }
             }
             for(const id of ids) { if(state.shipDestroyed) return; if(playersInRoom(state,id).length) placeChySpore(state,id); }
             break;

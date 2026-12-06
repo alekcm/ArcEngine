@@ -94,7 +94,7 @@ export function searchRoom(state, p, then, roomId = p.room, { scavenging = false
     const tile = tileOf(state, roomId);
     const icons = tile ? ROOM_TILES[tile].items : [];
     const drawn = [];
-    const originalBase = state.rules === 'original' && state.enemySet === 'redux';
+    const originalBase = state.rules === 'original';
     const rs = state.roomState[roomId];
     if (originalBase) {
         if (!rs || !(rs.itemsLeft > 0) || tile === 'contaminated') {

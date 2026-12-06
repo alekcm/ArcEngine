@@ -91,15 +91,27 @@ export function createGame(config) {
     state.ship = state.mode === 'random' ? randomShip(state) : originalShip();
 
     // Room tiles
-    const origRooms = rules === 'original' && state.enemySet === 'redux';
+    const origRooms = rules === 'original';
     // Original pp. 24–25: the 2018 tile set (11 Basic + 5 of 9 Additional); Redux tables deal the Redux pool.
     const basic = shuffle(state, [...(origRooms ? ORIGINAL_BASIC_TILES : BASIC_TILES)]);
     const aftermathRooms = origRooms && !!config.aftermathRooms;
     state.aftermathRooms = aftermathRooms;
     const additional = shuffle(state, [...(origRooms ? ORIGINAL_ADDITIONAL_TILES : ADDITIONAL_TILES)]).slice(0, aftermathRooms ? ADDITIONAL_IN_PLAY - 1 : ADDITIONAL_IN_PLAY);
     if (aftermathRooms) additional.push('defense');
-    const tokens = shuffle(state, [...(rules === 'original' && state.enemySet === 'redux' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)]);
-    if (rules === 'original' && state.enemySet === 'redux') {
+    let tokenPool = [...(rules === 'original' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)];
+    if (rules === 'original' && state.enemySet === 'voidseeders') {
+        // Voidseeders p. 4, step 4: remove 2 «Slime» and 2 «Silence» tokens from the supply and add
+        // the 3 «Lair» tokens (each carries its own Search counter; the printed numbers are not
+        // legible in the scan — 2/3/3 is an assumption recorded in the audit).
+        const drop = { slime: 2, silence: 2 };
+        tokenPool = tokenPool.filter(t => { if (drop[t.effect] > 0) { drop[t.effect]--; return false; } return true; });
+        tokenPool.push(...[2, 3, 3].map(items => ({ effect: 'lair', items, label: 'Логово (' + items + ' предм.)' })));
+    }
+    const tokens = shuffle(state, tokenPool);
+    // The pool is larger than the board: keep the three Lairs among the dealt tokens (the pack's
+    // objectives count on all three being on the ship) — `pop()` deals from the end.
+    for (let i = tokens.length - 1; i >= 0; i--) if (tokens[i] && tokens[i].effect === 'lair') tokens.push(...tokens.splice(i, 1));
+    if (rules === 'original') {
         buildContamDeck(state);   // p. 20: one finite Contamination deck (25 cards, 5 INFECTED)
         // Each physical Turret has its own stack containing one of each Status; the top token is
         // therefore an independent random choice, not a shared pool assigning one of each to the 3 Turrets.
@@ -126,7 +138,7 @@ export function createGame(config) {
     state.eventDeck = shuffle(state, (rules === 'original' ? ORIGINAL_EVENT_CARDS : EVENT_CARDS).map(e => e.id));
     // Original Serious Wound deck (Nemesis_Injuries sheet): Arm, Leg, Multiple Injuries («body»),
     // Bleeding, Hand — the Eyes / Guts / Knee cards are Redux additions.
-    const woundKinds = rules === 'original' && state.enemySet === 'redux' ? ['arm', 'leg', 'body', 'bleeding', 'hand'] : Object.keys(WOUNDS);
+    const woundKinds = rules === 'original' ? ['arm', 'leg', 'body', 'bleeding', 'hand'] : Object.keys(WOUNDS);
     for (const w of woundKinds) for (let i = 0; i < 3; i++) state.woundDeck.push(w);
     shuffle(state, state.woundDeck);
     for (const [key, it] of Object.entries(ITEMS)) {
@@ -254,7 +266,7 @@ function assignCharacter(state, p, charId) {
     const sp = state.setupPlayers[p.id];
     p.charId = charId; p.health = ch.health; p.tissue = charId === 'xeno' ? 1 : 0;
     if (charId === 'ceo') { p.wounds.push('body'); p.health = Math.min(p.health, 7); }   // the Robot starts with a Body Wound
-    if (state.rules === 'original' && state.enemySet === 'redux') {
+    if (state.rules === 'original') {
         // Original wound model (p. 21): a two-slot Light Wound counter and Serious Wound cards; no HP.
         p.origWounds = true; p.light = 0; p.dressed = [];
         syncOrigHealth(p);
@@ -292,7 +304,7 @@ OPS['setup.finish'] = (state) => {
         for (let i = 0; i < 5; i++) p.hand.push(p.deck.shift());
     }
     delete state.draft; delete state.setupPlayers;
-    if (state.rules === 'original' && state.enemySet === 'redux') {
+    if (state.rules === 'original') {
         // Original p. 8, step 20: the blue Character Corpse token lies in the Hibernatorium from the
         // start — a «Труп Персонажа» Object (Lab research of the corpse Weakness is possible at once).
         const hib = roomOfKind(state.ship, 'hibernatorium');

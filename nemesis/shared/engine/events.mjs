@@ -590,7 +590,7 @@ OPS['event.finish'] = (state, step) => {
 OPS['phase.cleanup'] = (state) => {
     // Original Turrets shoot before the Event Phase, so entries made by the Event card or Hive
     // Development are already too late for this round's Fire Damage and expire at turn cleanup.
-    if (isOriginal(state) && state.enemySet === 'redux') state.turretEntries = [];
+    if (isOriginal(state)) state.turretEntries = [];
     state.phase = 'cleanup';
     log(state, '— Фаза уборки —', 'phase');
     const n = state.players.length;

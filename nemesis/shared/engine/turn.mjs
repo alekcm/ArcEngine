@@ -174,7 +174,7 @@ function cardRequirement(state, p, d) {
     if (d.robot && robotEnergy(p) <= 0) return 'У Робота нет энергии';
     switch (d.effect) {
         case 'search': case 'scavenging': {
-            const originalBase = state.rules === 'original' && state.enemySet === 'redux';
+            const originalBase = state.rules === 'original';
             const hasOriginalSearch = r => !!(r && state.roomState[r] && state.roomState[r].itemsLeft > 0 && tileOf(state, r) !== 'contaminated');
             if (originalBase && !hasOriginalSearch(p.room)
                 && !(p.charId === 'bounty' && hasOpenQuest(p, 'canineUpgrades') && p.laika && p.laika !== 'board' && hasOriginalSearch(p.laika))) return 'В комнате закончились предметы';

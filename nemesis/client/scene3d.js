@@ -5031,7 +5031,8 @@ export class Scene3D {
         if (tile === 'server') return 'originalServer';
         // Original base game deals the 2018 pool: Radio Room and the Slime-covered Room reuse the
         // Redux keys `comms` / `contaminated` in the engine, so swap in their printed models.
-        if (view.enemySet === 'redux') { if (tile === 'comms') return 'radioRoom'; if (tile === 'contaminated') return 'slimeRoom'; }
+        if (tile === 'comms') return 'radioRoom';
+        if (tile === 'contaminated') return 'slimeRoom';
         return tile;
     }
 

@@ -98,7 +98,7 @@ OPS['card.demolition'] = (state, step) => {
     const opts = [];
     if (!room(state, p.room).malfunction) opts.push({ id: 'malf', label: 'Поставить поломку в комнате' });
     for (const c of Object.values(state.ship.corridors)) if (c.door === 'closed') opts.push({ id: 'door:' + c.id, label: 'Уничтожить закрытую дверь ' + c.id });
-    if (state.rules === 'original' && state.enemySet === 'redux')
+    if (state.rules === 'original')
         for (const t of state.turrets || []) if (!t.destroyed) opts.push({ id: 'turret:' + t.id, label: 'Уничтожить турель в ' + roomName(state, t.room) });
     choice(state, p, 'Подрыв', opts, 'card.demolition.pick');
 };

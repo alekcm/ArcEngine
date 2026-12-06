@@ -236,7 +236,7 @@ export const ORIGINAL_INTRUDERS = Object.freeze({
 /** The Battle die a character rolls under the current ruleset. */
 export function combatDieFor(state, p) {
     // Original Carnomorphs change the death check, not the base game's battle die.
-    if (isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'carnomorphs')) return ORIGINAL_COMBAT_DIE;
+    if (isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'carnomorphs' || state.enemySet === 'chytrids')) return ORIGINAL_COMBAT_DIE;
     return p && p.armor && p.armor.item === 'battleSuit' ? BLUE_DIE : COMBAT_DIE;
 }
 /** The Noise die of the current ruleset (the original game only owns the twelve-face die). */
@@ -309,7 +309,7 @@ export function playersInRoom(state, roomId) { return state.players.filter(p => 
 export function intrudersIn(state, roomId) { return Object.values(state.intruders).filter(i => i.room === roomId); }
 /** Record a figure entering a room so active Aftermath Turrets can resolve entrants in the Fire Damage step. */
 export function recordTurretEntry(state, kind, id, roomId) {
-    if (state.rules !== 'original' || state.enemySet !== 'redux' || !roomId) return;
+    if (state.rules !== 'original' || !roomId) return;
     state.turretEntries ||= [];
     if (!state.turretEntries.some(e => e.kind === kind && e.id === id && e.room === roomId))
         state.turretEntries.push({ kind, id, room: roomId });
@@ -345,7 +345,7 @@ export function healthState(p) {
     return 'heavy';
 }
 /** Does this table play the original (2018) wound model: Light-Wound counter + Serious Wound cards? */
-export function origWounds(state) { return isOriginal(state) && state.enemySet === 'redux'; }
+export function origWounds(state) { return isOriginal(state); }
 /** Serious Wounds in play on this character — active (`wounds`) plus dressed (`dressed`). Both count
  *  towards the «3 Serious Wounds + any wound = death» limit (original p. 21). */
 export function woundTotal(p) { return p.wounds.length + (p.dressed || []).length; }
@@ -536,10 +536,19 @@ export function infectLarva(state, p, quiet) {
         return false;
     }
     if (state.enemySet === 'chytrids') return giveChySpore(state, p);
+    // Carnomorphs p. 5: an INFECTED result gives a Mutation marker (or the Mutation card first)
+    // instead of a Larva. Voidseeders: the pack has no Larva either — Madness goes to 5.
+    if (state.enemySet === 'carnomorphs') { next(state, { op: 'carnomorph.gainMarker', player: p.id }); return true; }
+    if (state.enemySet === 'voidseeders') {
+        if (p.status === 'dead') return false;
+        const before = p.madness; p.madness = 5;
+        if (before !== 5) log(state, '🧠 ' + pname(p) + ': заражение устанавливает безумие на 5.', 'bad');
+        return true;
+    }
     if (p.larva) {
         // Original p. 20: «Если на вашем Планшете Персонажа уже есть Личинка, ваш Персонаж умирает —
         // поместите 1 Крипера в Комнату, в которой он был.»
-        if (isOriginal(state) && state.enemySet === 'redux') {
+        if (isOriginal(state)) {
             const r = p.room;
             log(state, pname(p) + ' уже носит личинку — вторая инфекция смертельна!', 'death');
             killPlayer(state, p, 'вторая личинка');
@@ -566,7 +575,7 @@ export function buildContamDeck(state) {
     state.secret.contamDeck = shuffle(state, deck);
 }
 function drawContamInfected(state) {
-    if (!(isOriginal(state) && state.enemySet === 'redux')) return rand(state) < 0.3;
+    if (!(isOriginal(state))) return rand(state) < 0.3;
     if (!state.secret.contamDeck || !state.secret.contamDeck.length) {
         if (state.secret.contamDeck) log(state, 'Колода заражения закончилась — собрана заново.', 'minor');
         buildContamDeck(state);
@@ -921,12 +930,12 @@ export function intruderLabel(state, it) {
     return INTRUDER_NAMES[it.type] + (!isOriginal(state) && it.type === 'queen' ? ' (ранений ' + state.queenHits + ')' : it.hits ? ' (ранений ' + it.hits + ')' : '');
 }
 export function giveSlime(state, p) {
-    if (!isOriginal(state) || !['redux', 'carnomorphs'].includes(state.enemySet) || !p || p.status !== 'active' || p.slime) return;
+    if (!isOriginal(state) || state.enemySet === 'voidseeders' || !p || p.status !== 'active' || p.slime) return;   // Voidseeders p. 5: the Slime slot is never used
     p.slime = true;
     log(state, '🟢 ' + pname(p) + ' получает маркер слизи.', 'bad');
 }
 export function removeSlime(state, p) {
-    if (!isOriginal(state) || !['redux', 'carnomorphs'].includes(state.enemySet) || !p || !p.slime) return false;
+    if (!isOriginal(state) || state.enemySet === 'voidseeders' || !p || !p.slime) return false;
     delete p.slime;
     log(state, '🟢 ' + pname(p) + ': маркер слизи удалён.', 'good');
     return true;

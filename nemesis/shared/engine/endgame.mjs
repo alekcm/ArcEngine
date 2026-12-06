@@ -71,7 +71,7 @@ OPS['game.end'] = (state) => {
         if (!infected) continue;
         // Original p. 11 step Б: shuffle ALL cards (Action + Contamination) into a new deck and draw
         // 4 — no extra Contamination card is added; that is the Redux 23.3 procedure.
-        if (!(isOriginal(state) && state.enemySet === 'redux')) gainContamination(state, p, 1);
+        if (!(isOriginal(state))) gainContamination(state, p, 1);
         p.deck = shuffle(state, [...p.deck, ...p.hand.splice(0), ...p.discard.splice(0)]);
         const before = p.status;
         eclosionProcedure(state, p, { final: true });

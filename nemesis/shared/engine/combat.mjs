@@ -1,4 +1,4 @@
-import { isAdultEquivalent, robotEnergy, spendRobotEnergy } from './core.mjs';
+import { isAdultEquivalent, robotEnergy, spendRobotEnergy, ORIGINAL_FACE_TEXT } from './core.mjs';
 // combat.mjs — intruder attacks, shooting, melee, hits and the Queen's health deck.
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, gainWound,
@@ -7,7 +7,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     handSlots, dropHeavy, dieId, breakWeapon, isContam, giveSlime, drawBagToken, spawnIntruder, recordTurretEntry } from './core.mjs';
 import { repelIntruder, moveOneToward, hyperAttackStep } from './intruders.mjs';
 import { countAvailable } from './movement.mjs';
-import { originalDealHits, originalApplyWounds, originalAttackEffects } from './original.mjs';
+import { originalDealHits, originalApplyWounds, originalAttackEffects, originalShootWounds, originalMeleeWounds } from './original.mjs';
 import { ATTACK_CARDS, ITEMS, dropLocked, hasOpenQuest, connectedTo, QUEEN_CARDS, INTRUDER_NAMES } from '../data/cards.mjs';
 import { ORIGINAL_ATTACK_CARDS } from '../data/original-cards.mjs';
 import { CARNOMORPH_ATTACK_CARDS } from '../data/carnomorphs.mjs';
@@ -18,7 +18,7 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 import { voidPowerCheck, voidAttackEffects, spawnVoid, killVoid, hasVoidWeakness } from './voidseeders.mjs';
 import { VOID_ATTACK_CARDS } from '../data/voidseeders.mjs';
 import { CHYTRID_ATTACK_CARDS } from '../data/chytrids.mjs';
-import { hasChyWeakness, giveChySpore, placeGerminator, placeMycelium, spawnChytrid, killChytrid, damageGerminator } from './chytrids.mjs';
+import { hasChyWeakness, giveChySpore, placeGerminator, placeMycelium, spawnChytrid, killChytrid, damageGerminator, chyPowerCheck } from './chytrids.mjs';
 
 /** A kill printed on an Attack card. Augmented Body (Redux Convict): "You only die from Attacks when
  *  your Health marker reaches the skull; ignore effects from Attacks that would immediately kill you
@@ -282,10 +282,10 @@ export function chytridAttackEffects(card, it, p) {
     if (!card.targets.includes(it.type)) return [{ op: 'chyMiss' }];
     switch (card.effect) {
         case 'infection': return [{ op: 'chyInfection' }];
-        case 'blow': return [p.wounds.length >= 2 ? { op: 'chyKill' } : { op: 'wound', n: 1 }];
+        case 'blow': return [woundTotal(p) >= 2 ? { op: 'chyKill' } : { op: 'wound', n: 1 }];
         case 'cut': return [{ op: 'dmg', n: 1 }, { op: 'contam' }];
-        case 'charge': return [{ op: 'dmg', n: 2 }];
-        case 'smallGrowth': return [{ op: 'chyGrowth' }];
+        case 'charge': return [{ op: 'dmg', n: 2 }, { op: 'origSlime' }];
+        case 'smallGrowth': return [{ op: 'chyGrowth' }, { op: 'origSlime' }];
         case 'entangle': return [{ op: 'chyEntangle' }];
         case 'pseudopod': return [{ op: 'chyPseudopod' }];
         case 'spikes': return [{ op: 'chySpikes' }];
@@ -380,10 +380,10 @@ function lethalEffect(state, effects, p) {
             case 'furyRoom': if (hs === 'heavy') return true; break;
             case 'origKill': case 'carnoKill': case 'voidKill': case 'chyKill': return true;
             case 'origFrenzy': if (woundTotal(p) >= 2) return true; break;
-            case 'chyEntangle': if (p.wounds.length || p.health <= state.chyQueenSlots.filter(Boolean).length) return true; break;
+            case 'chyEntangle': if (woundTotal(p) || p.health <= state.chyQueenSlots.filter(Boolean).length) return true; break;
             case 'chyInfection': if (p.chySpore) return true; break;
-            case 'chySpikes': if (p.wounds.length >= 2) return true; break;
-            case 'voidFrenzy': if (p.wounds.length >= 2) return true; break;
+            case 'chySpikes': if (woundTotal(p) >= 2) return true; break;
+            case 'voidFrenzy': if (woundTotal(p) >= 2) return true; break;
             case 'wound': if (woundTotal(p) + e.n > 3) return true; break;
         }
     }
@@ -444,7 +444,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             case 'chyEntangle':
                 placeMycelium(state, p.room);
                 if (p.status === 'active') {
-                    if (p.wounds.length) killByAttack(state, p, 'опутывание');
+                    if (woundTotal(p)) killByAttack(state, p, 'опутывание');
                     else loseHealth(state, p, state.chyQueenSlots.filter(Boolean).length, 'опутывание');
                 }
                 break;
@@ -454,13 +454,13 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 break;
             case 'chySpikes':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killByAttack(state, o, 'шипы хитрида');
+                    if (woundTotal(o) >= 2) killByAttack(state, o, 'шипы хитрида');
                     else gainWound(state, o, 1);
                 }
                 break;
             case 'voidFrenzy':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killByAttack(state, o, 'бешенство кошмара');
+                    if (woundTotal(o) >= 2) killByAttack(state, o, 'бешенство кошмара');
                     else gainWound(state, o, 1);
                 }
                 break;
@@ -775,7 +775,14 @@ OPS['chy.germShoot'] = (state, step) => {
     if(wd.firstShotBonus&&!p.firstShotUsed){hits++;p.firstShotUsed=true;}
     if(wd.plusOn5 && natural===5) hits++;
     if(w.item==='flamethrower' && hasChyWeakness(state,'fireVulnerability')) hits++;
-    damageGerminator(state,id,hits);
+    if (isOriginal(state)) {
+        // Lockdown p. 6: a growth is damaged only on the Adult face or better of the original Battle
+        // die (blank and the small-figure face miss); «2 Wounds» removes two levels.
+        const base = originalShootWounds({ type: 'stinkhorn' }, natural);
+        if (base <= 0) { log(state, '🎲 Выстрел по наросту: ' + (ORIGINAL_FACE_TEXT[natural] || natural) + ' — без эффекта.', 'combat'); hits = 0; }
+        else hits += base - 1;
+    }
+    if (hits > 0) damageGerminator(state,id,hits);
     if(wd.fire || (wd.fireOn && wd.fireOn.includes(natural))) placeFire(state,p.room,'огнемёт');
     if(wd.malfOn && wd.malfOn.includes(natural)) placeMalfunction(state,p.room,'звуковая пушка');
     if(wd.plasma && [2,6].includes(natural)){ const m=w.charge||0;if(m)loseHealth(state,p,2*m,'перегрев плазмы');w.charge=m+1; }
@@ -796,7 +803,7 @@ OPS['shoot.fire'] = (state, step) => {
     const it = state.intruders[step.target];
     const then = step.then || { op: 'turn.choose' };
     if (!w || !it || !canFire(p, w)) { next(state, then); return; }
-    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    const origBase = isOriginal(state);
     const needsRoll = origBase || it.type !== 'larva';
     const sdie = shootDie(state,p), sdieId = dieId(sdie);
     if (sdieId === 'blue') step.blue = true;
@@ -921,6 +928,20 @@ export function dealHits(state, p, it, hits, mod, opts = {}) {
             },
         });
     }
+    if (isOriginal(state) && state.enemySet === 'chytrids') {
+        // Lockdown p. 6–7 under the original rules: the original Battle die decides the Wounds, the
+        // Chytrid Attack cards decide the kill. «Предсказуемость движений»: the blank face counts as
+        // the Adult face against a Stinkhorn. «Уязвимость к огню»: +1 Wound from a flamethrower or explosive.
+        return originalDealHits(state, p, it, hits, mod, { ...opts,
+            faceModifier: face => face === 'miss' && it.type === 'stinkhorn' && hasChyWeakness(state, 'predictableMovements') ? 'adult' : face,
+            damageCheck: wounds => {
+                if (hasChyWeakness(state, 'fireVulnerability') && (opts.explosive || (opts.weapon && opts.weapon.item === 'flamethrower'))) { wounds++; log(state, '🔥 Уязвимость к огню: +1 рана.', 'good'); }
+                const result = chyPowerCheck(state, it, wounds);
+                if (result && result.result === 'killed') { onKill(state, p, opts); return true; }
+                return false;
+            },
+        });
+    }
     if (it.type === 'larva') { log(state, 'Личинка погибает.', 'good'); removeIntruder(state, it.uid, false); return true; }
     // Energy Vulnerability: an Energy-weapon attack that deals at least 1 Injury deals +1.
     if (hits >= 1 && opts.weapon && ITEMS[opts.weapon.item].weapon.energy && hasWeak(state, 'energyVuln')) { hits += 1; log(state, '⚡ Уязвимость к энергии: +1 ранение.', 'good'); }
@@ -1037,6 +1058,10 @@ export function applyHitsNoRoll(state, it, n) {
     }
     if (state.enemySet === 'carnomorphs') {
         const result = isOriginal(state) ? carnPowerCheck(state, it, n) : carnDiceCheck(state, it, n, [roll(state, COMBAT_DIE), roll(state, COMBAT_DIE)]);
+        return !!result && result.result === 'killed';
+    }
+    if (isOriginal(state) && state.enemySet === 'chytrids') {
+        const result = chyPowerCheck(state, it, n);
         return !!result && result.result === 'killed';
     }
     if (it.type === 'larva') { removeIntruder(state, it.uid, false); log(state, 'Личинка погибает.', 'good'); return; }
@@ -1199,8 +1224,13 @@ OPS['chy.germMelee'] = (state, step) => {
     const hatchet=p.items.find(i=>ITEMS[i.item].hatchet && !i.charge && !i.broken);
     if(!hatchet && needDice(state,step,'combat',p.id,'Бросок боя — нарост'))return;
     if(!step.noContam && !step.contamFaces)gainContamination(state,p,1);
-    if(hatchet){hatchet.broken=true;hatchet.charge=1;} else { const value=roll(state,COMBAT_DIE); if(step.contamFaces?.includes(value))gainContamination(state,p,1); }
-    const hits=(hatchet?2:1)+(step.bonusHits||0);damageGerminator(state,id,hits);
+    let hits=(hatchet?2:1)+(step.bonusHits||0);
+    if(hatchet){hatchet.broken=true;hatchet.charge=1;} else {
+        const value=roll(state,combatDieFor(state,p)); if(step.contamFaces?.includes(value))gainContamination(state,p,1);
+        // Lockdown p. 6: a missed melee attack on a growth costs no Serious Wound.
+        if (isOriginal(state) && originalMeleeWounds({ type: 'stinkhorn' }, value) <= 0) { log(state, '🎲 Удар по наросту: ' + (ORIGINAL_FACE_TEXT[value] || value) + ' — промах.', 'combat'); hits = 0; }
+    }
+    if (hits > 0) damageGerminator(state,id,hits);
     log(state,'🗡 Нарост получает '+hits+' ранений.','combat');next(state,then);
 };
 OPS['melee.hit'] = (state, step) => {
@@ -1208,7 +1238,7 @@ OPS['melee.hit'] = (state, step) => {
     const it = state.intruders[step.target];
     const then = step.then || { op: 'turn.choose' };
     if (!it) { next(state, then); return; }
-    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    const origBase = isOriginal(state);
     const mdie = combatDieFor(state);
     const mdieId = dieId(mdie);
     // The Tactical Hatchet's printed effect replaces the combat roll entirely, so the die is not

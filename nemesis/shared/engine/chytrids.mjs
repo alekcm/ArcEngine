@@ -1,7 +1,7 @@
 // Physical Chytrid colony primitives, kept behind the DLC guard until full integration.
 import { initialExpansionBag } from '../dlc.mjs';
 import { shuffle, randInt } from '../rng.mjs';
-import { CHYTRID_ATTACK_CARDS, CHYTRID_EVENT_CARDS, CHYTRID_GERMINATOR_ORDER, CHYTRID_LIMITS, CHYTRID_WEAKNESSES } from '../data/chytrids.mjs';
+import { CHYTRID_ATTACK_CARDS, CHYTRID_ATTACK_BY_ID, CHYTRID_EVENT_CARDS, CHYTRID_GERMINATOR_ORDER, CHYTRID_LIMITS, CHYTRID_WEAKNESSES } from '../data/chytrids.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { log, pname, room, roomName, playersInRoom, spawnIntruder, removeIntruder, killPlayer, destroyShip, next, fx } from './core.mjs';
 
@@ -212,4 +212,50 @@ export function developChyBag(state, token) {
         return { noise: false };
     }
     return { noise: true };
+}
+
+/** Lockdown p. 7, damage check by Chytrid Attack cards (original rules only): a Stinkhorn draws one
+ *  card («Истощение хитина»: two cards, the lower number); a Deathcap draws two and adds both
+ *  numbers; the Queen draws one and adds the lowest number shown on the open area of the Queen
+ *  board. The scan of the board is not legible, so the open-area number is taken as the count of
+ *  Stinkhorn figures still standing on the board (0–8), which keeps the printed intent: the more
+ *  figures on the board, the harder she is to kill. The Chytrid dies when the total is ≤ its
+ *  Injury markers. */
+function drawChyAttackCard(state) {
+    if (!state.attackDeck.length) state.attackDeck = shuffle(state, state.attackDiscard.splice(0));
+    const id = state.attackDeck.shift();
+    const card = CHYTRID_ATTACK_BY_ID[id];
+    if (!card) throw new Error('Missing Chytrid attack card: ' + id);
+    state.attackDiscard.push(id);
+    return card;
+}
+export function chyPowerCheck(state, it, wounds) {
+    if (!it || !state.intruders[it.uid] || !['stinkhorn', 'deathcap', 'chyQueen'].includes(it.type)) return null;
+    if (!Number.isInteger(wounds) || wounds < 1) throw new RangeError('Damage must be a positive integer');
+    it.hits += wounds;
+    const cards = [];
+    let required, detail;
+    if (it.type === 'stinkhorn') {
+        cards.push(drawChyAttackCard(state));
+        if (hasChyWeakness(state, 'chitinDepletion')) {
+            cards.push(drawChyAttackCard(state));
+            required = Math.min(cards[0].toughness, cards[1].toughness);
+            detail = 'карты ' + cards.map(c => c.toughness).join(' и ') + ', «Истощение хитина» — меньшая';
+        } else { required = cards[0].toughness; detail = 'карта ' + required; }
+    } else if (it.type === 'deathcap') {
+        cards.push(drawChyAttackCard(state), drawChyAttackCard(state));
+        required = cards[0].toughness + cards[1].toughness;
+        detail = 'две карты ' + cards[0].toughness + ' + ' + cards[1].toughness;
+    } else {
+        cards.push(drawChyAttackCard(state));
+        const board = state.chyQueenSlots.filter(Boolean).length;
+        required = cards[0].toughness + board;
+        detail = 'карта ' + cards[0].toughness + ' + планшет королевы ' + board;
+    }
+    const killed = required <= it.hits;
+    const description = 'Проверка стойкости: ' + INTRUDER_NAMES[it.type] + ' · урон ' + it.hits + ' · стойкость ' + required + ' (' + detail + ') → ' + (killed ? 'убит' : 'выжил') + '.';
+    fx(state, { type: 'attack', check: true, card: cards[0].id, name: cards[0].name, intruder: it.type, effect: description });
+    log(state, description, 'combat');
+    if (killed) { log(state, INTRUDER_NAMES[it.type] + ' погибает.', 'good'); killChytrid(state, it); return { cards: cards.map(c => c.id), result: 'killed' }; }
+    return { cards: cards.map(c => c.id), result: 'survived' };
 }

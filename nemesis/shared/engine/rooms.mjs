@@ -25,7 +25,7 @@ export function roomActionAvailable(state, p, opts = {}) {
     const tile = tileOf(state, roomId), rs = room(state, roomId);
     if (!tile) return { ok: false, reason: 'Комната не разведана' };
     if (inCombat(state, p)) return { ok: false, reason: 'Нельзя в бою' };
-    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    const origBase = isOriginal(state);
     // Original p. 25: the Engine Room may be read even with a Malfunction marker in it.
     if (rs.malfunction && tile !== 'engine' && !opts.allowMalfunction && !(origBase && tile === 'engineRoom')) return { ok: false, reason: 'Поломка в комнате' };
     switch (tile) {
@@ -72,7 +72,7 @@ export function roomActionAvailable(state, p, opts = {}) {
         case 'hatchControl': return { ok: true };
         case 'server': return { ok: true };
         case 'storage': return { ok: true };
-        case 'defense': return state.rules === 'original' && state.enemySet === 'redux' && (state.turrets || []).some(t => !t.destroyed)
+        case 'defense': return state.rules === 'original' && (state.turrets || []).some(t => !t.destroyed)
             ? { ok: true } : { ok: false, reason: 'На поле нет турелей' };
         case 'cockpit': return { ok: true };
         case 'hibernatorium': return state.time <= HIBERNATION_TIME ? { ok: true } : { ok: false, reason: 'Гибернация недоступна (время > ' + HIBERNATION_TIME + ')' };
@@ -135,7 +135,7 @@ OPS['room.action'] = (state, step) => {
                 { op: 'room.nest', player: p.id, then: back, noNoise: step.noNoise });
             return;
         case 'surgery':
-            if (isOriginal(state) && state.enemySet === 'redux') {
+            if (isOriginal(state)) {
                 // Original p. 25: scan ALL Contamination cards (deck, hand, discard) and remove only the
                 // INFECTED ones; remove the Larva; 1 Light Wound; Pass; shuffle every Action card
                 // (hand included) back into the deck.
@@ -144,6 +144,10 @@ OPS['room.action'] = (state, step) => {
                 for (const c of bad) removeCardFromGame(state, p, c);
                 log(state, pname(p) + ': операция — просканировано заражений ' + all.length + ', удалено с ИНФЕКЦИЕЙ — ' + bad.length + '.', bad.length ? 'bad' : 'good');
                 if (p.larva) { p.larva = false; log(state, 'Личинка удалена.', 'good'); }
+                removeSlime(state, p);
+                if (state.enemySet === 'chytrids' && removeChySpore(state, p)) log(state, 'Спора удалена.', 'good');
+                removeCarnomorphMutation(state, p);
+                if (state.enemySet === 'voidseeders' && p.madness > 3) alterMadness(state, p, 3 - p.madness);
                 p.deck = shuffle(state, [...p.deck, ...p.hand.splice(0), ...p.discard.splice(0)]);
                 log(state, pname(p) + ': все карты (включая руку) замешаны в колоду.', 'minor');
                 loseHealth(state, p, 1, 'операция');
@@ -181,7 +185,7 @@ OPS['room.action'] = (state, step) => {
                 { op: 'room.origScanHand', player: p.id, then: back });
             return;
         case 'airlock': {
-            const origBase = isOriginal(state) && state.enemySet === 'redux';
+            const origBase = isOriginal(state);
             const rooms = Object.keys(state.ship.rooms).filter(r => origBase
                 ? r !== roomId && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed')
                 : state.ship.rooms[r].tech && intrudersIn(state, r).length && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
@@ -196,7 +200,7 @@ OPS['room.action'] = (state, step) => {
         }
         case 'cafeteria':
             if (state.enemySet === 'voidseeders') { restoreHealth(state, p, 1); next(state, { op: 'void.rest', player: p.id }, back); return; }
-            if (isOriginal(state) && state.enemySet === 'redux') {
+            if (isOriginal(state)) {
                 // Original p. 25 «Столовая»: heal 1 Light Wound; you MAY scan the Contamination cards
                 // in hand — clean ones are removed, any INFECTED one gives a Larva (second Larva kills).
                 restoreHealth(state, p, 1);
@@ -246,7 +250,7 @@ OPS['room.action'] = (state, step) => {
             return;
         }
         case 'storage': {
-            if (isOriginal(state) && state.enemySet === 'redux') {
+            if (isOriginal(state)) {
                 // Original p. 25 «Склад»: choose ONE Item deck, draw 2, keep 1, the other goes to the
                 // bottom. No Noise roll (that is the Redux tile).
                 ask(state, { kind: 'choice', player: p.id, title: 'Склад: из какой колоды предметов искать?',
@@ -391,7 +395,7 @@ OPS['room.lab'] = (state, step) => {
     }
     const list = where === 'mine' ? p.heavy : room(state, step.room || p.room).objects;
     // Original p. 24: «Объект не удаляется из игры после исследования» — only Redux consumes it.
-    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    const origBase = isOriginal(state);
     const h = origBase ? list[Number(idx)] : list.splice(Number(idx), 1)[0];
     if (!h) { next(state, step.then); return; }
     if (!origBase) gainKnowledge(state, p, 2);
@@ -434,7 +438,7 @@ OPS['adaptation.remove'] = (state, step) => {
 OPS['room.nest'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'take') { state.nestEggs--; p.heavy.push({ type: 'egg' }); log(state, pname(p) + ' берёт яйцо из Гнезда (осталось ' + state.nestEggs + ').', 'action'); }
-    else if (state.rules === 'original' && state.enemySet === 'redux') {
+    else if (state.rules === 'original') {
         next(state, { op: 'room.nestMelee', player: p.id, then: step.then, noNoise: step.noNoise });
         return;
     } else { state.nestEggs--; log(state, pname(p) + ' уничтожает яйцо (осталось ' + state.nestEggs + ').', 'action'); }
@@ -467,7 +471,7 @@ OPS['room.observation'] = (state, step) => {
 };
 OPS['room.airlock'] = (state, step) => {
     const r = step.answer;
-    if (isOriginal(state) && state.enemySet === 'redux' && room(state, r).fire) removeFire(state, r);   // original: the Fire there goes out
+    if (isOriginal(state) && room(state, r).fire) removeFire(state, r);   // original: the Fire there goes out
     // Printed: close all nearby Doors and place the Airlock Procedure token; characters there are
     // Unpassed. The room is vented at the END of the Player Phase, not immediately.
     for (const c of corridorsOf(state, r)) if (c.id !== 'tech' && state.ship.corridors[c.id].door === 'open') state.ship.corridors[c.id].door = 'closed';
@@ -856,7 +860,7 @@ export function giveItem(state, p, itemKey, ammo) {
         p.items.push(inst);
         log(state, pname(p) + ' получает предмет «' + def.name + '».', 'good');
     }
-    if (tileOf(state, p.room) === 'contaminated' && !(state.rules === 'original' && state.enemySet === 'redux')) gainContamination(state, p, 1);
+    if (tileOf(state, p.room) === 'contaminated' && !(state.rules === 'original')) gainContamination(state, p, 1);
     if (def.kind === 'heavy' && heavyCount(p) > handLimit(p)) next(state, { op: 'wound.armCheck', player: p.id });
     return inst;
 }

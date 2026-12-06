@@ -9,6 +9,7 @@ import { initialExpansionBag, isReduxCarnomorphs } from '../dlc.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { roomOfKind } from '../ship.mjs';
 import { faceValue } from './original.mjs';
+import { woundTotal } from './core.mjs';
 import { OPS, ask, log, next, intrudersIn, playersInRoom, room, roomName, tileOf, spawnIntruder, removeIntruder, loseHealth, gainContamination, killPlayer, turnOrder, corridorsOf, placeNoise, cardDef, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, fx } from './core.mjs';
 
 const RANK = { butcher: 0, breeder: 1, shambler: 2, metagorger: 3 };
@@ -238,9 +239,9 @@ export function carnomorphAttackEffects(card, it, p) {
     switch (card.effect) {
         case 'vomit': return [{ op: 'origSlime' }, { op: 'contam' }, { op: 'carnoCarcass' }];
         case 'powerful': return [{ op: 'wound', n: 1 }, { op: 'contam' }];
-        case 'devour': return [{ op: 'carnoHeal' }, p.wounds.length >= 1 ? { op: 'carnoKill' } : { op: 'wound', n: 1 }];
+        case 'devour': return [{ op: 'carnoHeal' }, woundTotal(p) >= 1 ? { op: 'carnoKill' } : { op: 'wound', n: 1 }];
         case 'multiply': return [{ op: 'carnoSpawn' }, { op: 'origSlime' }];
-        case 'bite': return [p.wounds.length >= 2 ? { op: 'carnoKill' } : { op: 'wound', n: 1 }];
+        case 'bite': return [woundTotal(p) >= 2 ? { op: 'carnoKill' } : { op: 'wound', n: 1 }];
         case 'lash': return [{ op: 'dmg', n: 2 }, { op: 'contam' }];
         case 'scratch': return [{ op: 'dmg', n: 1 }, { op: 'contam' }];
         default: throw new Error('Invalid Carnomorph attack effect');
