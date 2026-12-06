@@ -627,7 +627,19 @@ EURules.add('collect', {
         const budget = EUBudget.budget(mat);
         const power = EUBudget.monarchPower(mat);
 
-        mat.ducats = round1(mat.ducats + budget.total);
+        let ducats = round1(mat.ducats + budget.total);
+        // 07 Loans: a Realm that cannot cover its expenses is forced to take Loans
+        // (5 Ducats and one Interest token each) until the Treasury is back at 0, or it
+        // holds the 5 tokens of the limit. Only then is it Bankrupt (07 Bankruptcy).
+        const forced = [];
+        while (ducats < 0 && mat.interest.length < EURulesData.ECONOMY.LOAN_LIMIT) {
+            mat.interest.push({ from: state.turn.round, forced: true });
+            ducats = round1(ducats + EURulesData.ECONOMY.LOAN_DUCATS);
+            forced.push(state.turn.round);
+        }
+        mat.ducats = ducats;
+        const went = mat.ducats < 0;
+        if (went) bankrupt(state, mat);
         for (const type of ['adm', 'dip', 'mil']) {
             mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + power[type]);
         }
@@ -647,6 +659,8 @@ EURules.add('collect', {
             total: budget.total,
             ducats: round1(mat.ducats),
             corruption: apCost,
+            forcedLoans: forced.length,
+            bankrupt: went,
         });
         // Every seat collects in the same pass; the step closes when the last one has.
         const seats = state.seats.filter(s => s.realm).map(s => s.seat);
@@ -2079,11 +2093,26 @@ function rebelTake(state, mat, name, units) {
 }
 
 /** Going Bankrupt (§7.4, §14.2): the printed penalties, once. */
+/**
+ * 07 Bankruptcy, in the printed order: pays as many Ducats as it can (so none are
+ * left), loses 3 Stability and 5 Prestige, discards 3 Interest tokens, disbands its
+ * Mercenaries, fires all Advisors, and loses half of its Monarch Power of each type
+ * (rounded up, at most 3 of one type — 02 "Rounding up").
+ */
 function bankrupt(state, mat) {
     const E = EURulesData.ECONOMY;
+    mat.ducats = 0;
     mat.stability = Math.max(EURulesData.STABILITY.MIN, (mat.stability || 0) + E.BANKRUPTCY_STABILITY);
     mat.prestige = Math.max(0, (mat.prestige || 0) + E.BANKRUPTCY_PRESTIGE);
     mat.interest = (mat.interest || []).slice(Math.min(E.BANKRUPTCY_DISCARD_INTEREST, (mat.interest || []).length));
+    mat.units = (mat.units || []).filter(u => !u.mercenary);
+    for (const army of mat.armies || []) army.units = (army.units || []).filter(u => !u.mercenary);
+    mat.armies = (mat.armies || []).filter(army => army.units.length > 0);
+    mat.advisors = [];
+    for (const type of ['adm', 'dip', 'mil']) {
+        const lose = Math.min(E.BANKRUPTCY_MONARCH_MAX, Math.ceil((mat.monarch[type] || 0) / 2));
+        mat.monarch[type] = Math.max(0, (mat.monarch[type] || 0) - lose);
+    }
     mat.bankrupt = (mat.bankrupt || 0) + 1;
     state.bankruptcies = (state.bankruptcies || 0) + 1;
 }
@@ -4969,7 +4998,12 @@ function finishGame(state, reason) {
  */
 function finalReason(state) {
     const pile = state.eventDeck;
-    if (state.turn.age >= EURulesData.ROUND.AGES && pile && !pile.draw.length) return 'events';
+    // §4.7: "no more Event Cards remaining in the decks". A Scenario that prints its
+    // decks in halves (S2-01) still has the second half of the Age to deal while the
+    // first half is empty, so only the last half counts as the end of the decks.
+    const sc = scenarioOf(state);
+    const lastHalf = !(sc && sc.eventDecks) || (pile && pile.half === 2);
+    if (state.turn.age >= EURulesData.ROUND.AGES && pile && !pile.draw.length && lastHalf) return 'events';
     const mats = Object.values(state.mats || {}).filter(Boolean);
     for (const mat of mats) {
         const others = mats.filter(m => m !== mat).map(m => m.prestige || 0);
@@ -5786,8 +5820,9 @@ EURules.add('botPass', {
         const reward = place === 0 ? EURulesData.BOT.PASS_FIRST
             : (place === 1 ? EURulesData.BOT.PASS_SECOND : 0);
         const ducats = mat.ducats;
-        // The last Turn of the Round with no Bot Power left: there is no Action to pay
-        // for and the table refuses a Pass, so the Turn is spent without a reward.
+        // The bot's last Turn of the Round, with no Bot Power left to pay for an Action:
+        // there is nothing to spend it on, so the Turn is passed without any reward
+        // (a Pass gives no Power by itself). The Turn still ends, marked `forfeit`.
         const left = (mat.botPower || 0) - (mat.botSpent || 0);
         if (state.turn.final && left < 1) {
             mat.hasPassed = true;

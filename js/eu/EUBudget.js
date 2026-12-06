@@ -17,10 +17,16 @@ const EUBudget = {
         const small = (realm.towns || []).filter(t => t.size === 'small').length;
         const large = (realm.towns || []).filter(t => t.size === 'large').length;
         const vassals = (realm.vassals || []).length;
+        // Vassals pay in pairs, as the table plays it (confirmed by the owner of the
+        // game): an odd Vassal adds nothing until its pair comes, so 7 Vassals pay as 6.
+        // This is the only place the Vassal Tax is counted: §4.7 reads it from here too.
+        const pair = EURulesData.ECONOMY.VASSAL_PAIR;
+        const vassalsTaxed = vassals - (vassals % pair);
         // Each Small Town is 1 Ducat, each Large Town 2 (07-governing §7.5); the
         // tax table of the mat only grows when towns are placed back on the map.
-        const ducats = small * 1 + large * 2 + vassals * EURulesData.ECONOMY.VASSAL_TAX;
-        return { small, large, vassals, ducats: round1(ducats) };
+        const E = EURulesData.ECONOMY;
+        const ducats = small * E.SMALL_TOWN_TAX + large * E.LARGE_TOWN_TAX + vassalsTaxed * E.VASSAL_TAX;
+        return { small, large, vassals, vassalsTaxed, ducats: round1(ducats) };
     },
 
     /**
@@ -129,7 +135,7 @@ const EUBudget = {
         // Town-only row here is `tax.ducats` minus the Vassal half printed right
         // below it — two full-amount rows would count Vassals twice into `total`,
         // which is what a Round actually pays into `mat.ducats`.
-        const vassalTax = round1(tax.vassals * EURulesData.ECONOMY.VASSAL_TAX);
+        const vassalTax = round1(tax.vassalsTaxed * EURulesData.ECONOMY.VASSAL_TAX);
         rows.push({ id: 'tax', label: 'Налог с городов', value: round1(tax.ducats - vassalTax) });
         rows.push({ id: 'vassalTax', label: 'Налог с вассалов', value: vassalTax });
         // §18.1: the Emperor's Tax Income bonus — Imperial Authority added once,

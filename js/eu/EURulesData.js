@@ -236,6 +236,10 @@ const EURulesData = {
         STABILITY_INCOME: 2,           // +/- 2 ducats at +1 / -1 stability or better/worse
         INTEREST_PER_TOKEN: 1,         // 1 ducat per Interest token
         VASSAL_TAX: 0.5,               // each Vassal provides ½ Ducat (07-governing §7.5)
+        // The table counts Vassals in pairs (confirmed by the owner): an odd Vassal adds nothing.
+        VASSAL_PAIR: 2,
+        SMALL_TOWN_TAX: 1,             // 07-governing §7.5: a Small Town is 1 Ducat
+        LARGE_TOWN_TAX: 2,             // … and a Large Town 2 Ducats
         ADVISOR_UPKEEP_MAX: 4,
         LOAN_DUCATS: 5,                // a Loan gives 5 Ducats…
         LOAN_REPAY: 6,                 // …and costs 6 to repay
@@ -243,6 +247,8 @@ const EURulesData = {
         BANKRUPTCY_STABILITY: -3,
         BANKRUPTCY_PRESTIGE: -5,
         BANKRUPTCY_DISCARD_INTEREST: 3,
+        // 07 Bankruptcy: half of each type of Monarch Power, rounded up, at most 3.
+        BANKRUPTCY_MONARCH_MAX: 3,
         // Corruption table: treasury upper bound -> monarch power to pay.
         CORRUPTION: [
             { upTo: 49, ap: 0 },

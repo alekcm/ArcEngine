@@ -401,6 +401,20 @@ test('События S2-01: колоды по эпохам и половинам
     assert.ok(age4.first.includes('44A-1'), '44-1 в первой половине Эпохи IV — это 44A-1');
 });
 
+test('итог §4.7: колоды кончились только после второй половины Эпохи IV, а не после первой', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    // Age IV, first half exhausted, second half still to be dealt (Rounds 4.3–4.4).
+    state.turn.age = 4;
+    state.turn.round = 3;
+    state.eventDeck = { age: 4, half: 1, draw: [] };
+    assert.equal(P.R.endReason(state), null, 'вторая половина Эпохи IV ещё не разыграна');
+    // Only when the last half is exhausted do the decks run out (§4.7).
+    state.turn.round = 4;
+    state.eventDeck = { age: 4, half: 2, draw: [] };
+    assert.equal(P.R.endReason(state), 'events', 'колоды кончились — конец по событиям');
+});
+
 test('События S2-01: игра не берёт Realm-Events держав вне стола', () => {
     const P = page();
     const state = started(P, 'S2-01', S2_REALMS);
