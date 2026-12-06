@@ -816,10 +816,12 @@ const SCENARIO_OVERRIDES = {
         missions: {
             // "›Poland, instead of their native Mission 3A, has the generic Mission
             // 2F" — 3A is POLAND-r01c07 ("Break the Rus", requiring Provinces
-            // adjacent to MOSCOW & RYAZAN, off-limits above), 2F is the pooled
-            // Secondary-Realms deck's SECONDARY-REALMS-r01c03 ("Baltic Ports").
+            // adjacent to MOSCOW & RYAZAN, off-limits above). Generic 2F is
+            // GENERIC-r02c06 ("Dominate Trade", cards/missions-generic.md). The
+            // Secondary Realms sheet is not a deck of any scenario's text, so it
+            // is not used here.
             substitutions: [
-                { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
+                { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
             ],
         },
         // "1st Player Round 1: ›Ottomans" (Key Information) — the first seat of the

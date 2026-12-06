@@ -64921,7 +64921,7 @@ const EU_DATA = {
               {
                 "realm": "poland",
                 "remove": "POLAND-r01c07",
-                "add": "SECONDARY-REALMS-r01c03"
+                "add": "GENERIC-r02c06"
               }
             ]
           },

@@ -99,6 +99,8 @@ const EUState = {
         // V28 (S2-01): the starting Missions each seat chose in the lobby, `{ seat: [id…] }`.
         // Each seat's choice is secret until the table starts.
         missionPicks: 'secret',
+        // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
+        provinceChoices: 'secret',
     },
 
     /**
@@ -191,6 +193,7 @@ const EUState = {
             unpickedResolved: null,
             bots: {},
             missionPicks: {},
+            provinceChoices: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

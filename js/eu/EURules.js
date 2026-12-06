@@ -23,6 +23,7 @@ const EURules = {
     scenarioOf: null,
     isOffLimits: null,
     missionChoiceOf: null,
+    provinceChoiceOf: null,
 
     /**
      * What the Action Phase looks like from outside; filled in below, once the
@@ -347,6 +348,7 @@ EURules.add('pickRealm', {
         seat.realm = cmd.realm;
         seat.ready = false;
         if (old !== cmd.realm && state.missionPicks) delete state.missionPicks[ctx.seat];
+        if (old !== cmd.realm && state.provinceChoices) delete state.provinceChoices[ctx.seat];
         // A free Realm goes back to the pool: sealed in the state, nothing else.
         if (old && old !== cmd.realm) delete state.realms[old];
         state.realms[cmd.realm] = { seat: ctx.seat };
@@ -391,8 +393,13 @@ EURules.add('start', {
             return { ok: false, reason: 'География 1618 импортирована, но полный старт и колоды 1618 ещё не подключены (DEBT-BOT-4)' };
         }
         const seated = state.seats.filter(s => s.realm);
-        const choice = seated.find(s => (EUPlayers.realm(s.realm)?.setup || {}).provinceChoice);
-        if (choice) return { ok: false, reason: 'Для ' + choice.realm + ' нужен выбор стартовых провинций; выбор в лобби ещё не реализован' };
+        // §03: a Realm whose setup prints alternative pairs of Provinces starts with the
+        // pair its player chose in the lobby (DEBT-SETUP-1). Nothing is guessed.
+        const unchosen = seated.filter(s => (EUPlayers.realm(s.realm)?.setup || {}).provinceChoice
+            && (state.provinceChoices || {})[s.seat] === undefined);
+        if (unchosen.length) {
+            return { ok: false, reason: 'выберите стартовые провинции: ' + unchosen.map(s => realmTitle(s.realm)).join(', ') };
+        }
         // The printed roster is the table, unless the two-player variant (§20.2)
         // is on: that variant is a way of playing a Scenario with fewer seats.
         if (sc && sc.realms && !state.opts.twoPlayers) {
@@ -424,7 +431,11 @@ EURules.add('start', {
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
-            if (realm) state.mats[s.seat] = EUPlayers.mat(realm, undefined, state);
+            const pair = realm && realm.setup && realm.setup.provinceChoice
+                ? realm.setup.provinceOptions[(state.provinceChoices || {})[s.seat]] : null;
+            // The chosen pair is the Realm's setup for this table; the rest of the mat is printed.
+            const setUp = pair ? { ...realm, setup: { ...realm.setup, provinces: pair, provinceChoice: false } } : realm;
+            if (realm) state.mats[s.seat] = EUPlayers.mat(setUp, undefined, state);
             const mat = state.mats[s.seat];
             if (!mat) continue;
             if (picks) {
@@ -3117,10 +3128,52 @@ EURules.add('pickMissions', {
 });
 
 /**
+ * Lobby only, secret: which of a Realm's alternative starting Province pairs the seat
+ * takes (§03 setup; Netherlands). `state.provinceChoices[seat]` is the index in the
+ * printed `setup.provinceOptions`. Nothing is written past the lobby.
+ *   { index: number }
+ */
+EURules.add('pickProvinces', {
+    hint: 'выбрать стартовую пару провинций (тайно, до старта)',
+    fields: { index: 'number' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
+        const seat = EUState.seatOf(state, ctx.seat);
+        if (!seat) return { ok: false, reason: 'вы не за столом' };
+        if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
+        const setup = (EUPlayers.realm(seat.realm) || {}).setup || {};
+        if (!setup.provinceChoice) return { ok: false, reason: 'у этой державы стартовая пара провинций одна' };
+        const options = setup.provinceOptions || [];
+        const index = Number(cmd.index);
+        if (!Number.isInteger(index) || index < 0 || index >= options.length) {
+            return { ok: false, reason: 'такой стартовой пары у державы нет' };
+        }
+        state.provinceChoices = state.provinceChoices || {};
+        state.provinceChoices[ctx.seat] = index;
+        return { ok: true };
+    },
+});
+
+/**
  * What the lobby shows a seat about its starting Missions: how many it must pick,
  * the candidates (printed title, prestige, requirement) and its picks so far.
  * Null when the table's Scenario does not let players pick.
  */
+/**
+ * What the lobby shows a seat about its starting Province pair: the printed options
+ * (names only) and the index picked so far. Null for a Realm with one fixed pair.
+ */
+EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
+    const me = EUState.seatOf(state, seat);
+    const setup = me && me.realm ? (EUPlayers.realm(me.realm) || {}).setup || {} : {};
+    if (!setup.provinceChoice || state.phase !== 'lobby') return null;
+    const picked = (state.provinceChoices || {})[seat];
+    return {
+        picked: picked === undefined ? null : picked,
+        options: (setup.provinceOptions || []).map(pair => pair.map(p => p.name)),
+    };
+};
+
 EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
     const sc = scenarioOf(state);
     const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;

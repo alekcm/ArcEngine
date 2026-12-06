@@ -268,6 +268,7 @@ const EUApp = {
             }
             wrap.appendChild(bar);
             if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
+            if (v.provinceChoice) wrap.appendChild(this.provincePick(v.provinceChoice));
         }
 
         if (v.phase === 'play') {
@@ -1534,6 +1535,9 @@ const EUApp = {
         if (v.missionChoice && v.missionChoice.chosen.length < v.missionChoice.picks) {
             return `Выберите стартовые миссии: ${v.missionChoice.chosen.length} из ${v.missionChoice.picks}.`;
         }
+        if (v.provinceChoice && v.provinceChoice.picked === null) {
+            return 'Выберите стартовую пару провинций вашей державы.';
+        }
         if (seated.some(s => !s.ready)) return 'Ждём готовности всех за столом.';
         return v.you.role === 'host' ? 'Все готовы — можно начинать.' : 'Все готовы. Партию начинает хозяин стола.';
     },
@@ -1560,6 +1564,23 @@ const EUApp = {
                 else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
                 this.cmd('pickMissions', { ids });
             });
+        }
+        return box;
+    },
+
+    /**
+     * The printed alternative starting Province pairs of this seat's Realm (DEBT-SETUP-1).
+     * One click picks a pair; the server keeps it secret until the table starts.
+     */
+    provincePick(pc) {
+        const box = document.createElement('section');
+        box.className = 'eu-province-pick';
+        box.innerHTML = `<h3>Стартовая пара провинций</h3>
+            <p class="eu-hint">Выберите одну из пар. Выбор тайный, до начала партии.</p>
+            <div class="eu-mission-options">${pc.options.map((pair, i) => `<button type="button" class="eu-mission-option${pc.picked === i ? ' on' : ''}" data-pair="${i}">
+                <b>${esc(pair.join(' и '))}</b></button>`).join('')}</div>`;
+        for (const btn of this.all(box, '[data-pair]')) {
+            btn.addEventListener('click', () => this.cmd('pickProvinces', { index: Number(btn.dataset.pair) }));
         }
         return box;
     },

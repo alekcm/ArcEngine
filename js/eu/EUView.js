@@ -17,7 +17,7 @@ const EUView = {
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
-        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'start', 'say', 'undo',
+        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
@@ -32,7 +32,7 @@ const EUView = {
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
             'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
             'botSpendInfluence', 'cardinal', 'papalAction'],
-        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'say',
+        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
@@ -67,6 +67,7 @@ const EUView = {
             // The starting Missions this seat chooses from before the start (S2-01):
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
+            provinceChoice: own ? EURules.provinceChoiceOf(state, seat) : null,
             seats: state.seats.map(s => ({
                 seat: s.seat,
                 name: s.name,
@@ -606,5 +607,5 @@ const EUView = {
         'battles', 'adjacency', 'protection', 'final', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
 };
