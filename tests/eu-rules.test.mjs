@@ -196,3 +196,36 @@ test('откат: команда undo говорит серверу, на ско
     assert.equal(L.State.hash(state), before, 'сама undo ничего не меняет — это делает сервер по снимку');
     assert.equal(L.Rules.apply(state, { t: 'undo', steps: 0 }, { seat: 0 }).ok, false);
 });
+
+test('§9.2: Military Capacity ограничивает набор регулярных отрядов в область', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    mat.ducats = 200;
+    mat.monarch = { adm: 9, dip: 9, mil: 9 };
+    mat.armies = [];
+    mat.units = [];
+    mat.manpowerAvailable = 20;
+    state.mcOverride = { NAVARRE: 3 };
+    const fits = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 3 }] },
+        { seat: 0 });
+    assert.equal(fits.ok, true);
+    mat.monarch.mil = 9;
+    mat.hasTakenTurn = false;
+    state.turn.seat = 0;
+    const over = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 1 }] },
+        { seat: 0 });
+    assert.equal(over.ok, false);
+    assert.match(over.reason, /Military Capacity/);
+    // «Mercenaries are not limited by MC» (§9.2).
+    mat.monarch.mil = 9;
+    mat.hasTakenTurn = false;
+    state.turn.seat = 0;
+    mat.ducats = 200;
+    const merc = L.Rules.apply(state, { t: 'recruit',
+        lines: [{ where: 'NAVARRE', type: 'infantry', count: 3, mercenary: true }] }, { seat: 0 });
+    assert.equal(merc.ok, true, merc.reason);
+});

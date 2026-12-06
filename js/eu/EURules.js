@@ -3135,6 +3135,29 @@ EURules.add('recruit', {
         if (mercenaries > EURulesData.ARMY.MERCENARY_PER_TURN) {
             return { ok: false, reason: `наёмников набирают не больше ${EURulesData.ARMY.MERCENARY_PER_TURN} за ход` };
         }
+        // §9.2 "Military Capacity … is used to determine how many Regular and
+        // Allied Units a PR can place into an Area during a Recruit Units Action
+        // (Mercenaries are not limited by MC)." Capacity is per Area, counts the
+        // Realm's own and Vassal Provinces in and adjacent to it, and a Province
+        // pays into only one Area per Turn — the Area being recruited into here.
+        const regularByArea = new Map();
+        for (const line of planned) {
+            if (line.mercenary || !EURulesData.ARMY.LAND.includes(line.type)) continue;
+            regularByArea.set(line.where, (regularByArea.get(line.where) || 0) + line.count);
+        }
+        for (const [area, count] of regularByArea) {
+            // A hand-drawn board (the tests set their own `state.adjacency`) has no
+            // Provinces to read a Tax Value from; `state.mcOverride` lets such a
+            // board state what the printed map would give, and never fires in play.
+            const capacity = (state.mcOverride && Number.isFinite(state.mcOverride[area]))
+                ? Number(state.mcOverride[area])
+                : EUNpr.mc(state, mat.id, area);
+            const standing = landUnitsIn(mat, area);
+            if (standing + count > capacity) {
+                return { ok: false, reason: `в ${area} помещается ${capacity} отрядов по Military Capacity`
+                    + (standing ? ` (уже стоит ${standing})` : '') };
+            }
+        }
         if (men > reserve.available) return { ok: false, reason: `в резерве только ${reserve.available} отрядов` };
         if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
 
@@ -5668,6 +5691,18 @@ function portList(state) {
 /** The Ports that face a Sea Zone. */
 function portsFacing(state, zone) {
     return portList(state).filter(p => (p.seas || []).includes(zone));
+}
+
+/**
+ * Regular and Allied Land Units standing in one Area (§9.2: MC limits how many
+ * a Recruit Units Action may place there). Mercenaries are counted out.
+ * @returns {number}
+ */
+function landUnitsIn(mat, area) {
+    const army = armyAt(mat, area);
+    if (!army) return 0;
+    return army.units.reduce((n, u) => n + (EURulesData.ARMY.LAND.includes(u.type) && !u.mercenary
+        ? u.count : 0), 0);
 }
 
 /** Ships of one Army (a Sea Zone or a Port): of one kind, or any kind when null. */
