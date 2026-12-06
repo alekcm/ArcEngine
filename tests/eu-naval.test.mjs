@@ -377,6 +377,17 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 5, 'налог 7 и больше — выполнено');
     mat.towns = towns(picked.slice(0, -1));
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'налога меньше семи — не выполнено');
+    // FRANCE-r02c02: "Own 2+ of these Distant Provinces: Bengal, Deccan, Coromandel, Malacca, Burma, or Siam." (prestige 4)
+    mat.towns = towns(['Bengal', 'Deccan']);
+    mat.missions = [{ id: 'FRANCE-r02c02', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 4, 'две из шести — выполнено');
+    mat.towns = towns(['Bengal']);
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна — мало');
+    // FRANCE-r01c09 names Americas territories (Canada, Hudson Bay, ...) that the geography does not hold as Provinces:
+    // it stays unchecked rather than guessed.
+    mat.towns = [];
+    mat.missions = [{ id: 'FRANCE-r01c09', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 1, 'территории Америки не провинции в данных — не угадываются');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
