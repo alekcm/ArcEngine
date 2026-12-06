@@ -75,11 +75,41 @@ const EUGeography = {
         return this.snapshot(stateOrYear).areas.find(a => a.name === name) || null;
     },
 
+    /**
+     * The board side a printed calendar year is played on: the latest side the
+     * book has that is not after the year, else the earliest (a 1783 Scenario is
+     * the 1618 map, whose board covers every later Age of the box).
+     * @param {number} year
+     * @returns {number}
+     */
+    sideOfYear(year) {
+        const sides = Object.keys(this.book().years).map(Number).sort((a, b) => a - b);
+        const notAfter = sides.filter(s => s <= Number(year));
+        return notAfter.length ? notAfter[notAfter.length - 1] : sides[0];
+    },
+
     /** Capital AREA from the realm aid. This never invents a capital PROVINCE. */
     capitalArea(realm, stateOrYear) {
         if (!realm) return null;
         const year = this.year(stateOrYear), field = 'capitalArea' + year;
         const raw = Object.hasOwn(realm, field) ? realm[field] : realm.capitalArea;
+        return raw ? this.areaName(raw, year) : null;
+    },
+
+    /**
+     * The capital AREA a Realm's card shows on one side of the board. It is the
+     * aid's own column for that year; when the aid lists the power only under
+     * another name (`Spain*` is Castile's 1618 row), the Realm's own printed
+     * Area stands, since that is the same board Area.
+     * @param {any} realm
+     * @param {any} [stateOrYear]
+     * @returns {string|null}
+     */
+    capitalAreaFor(realm, stateOrYear) {
+        const year = this.year(stateOrYear);
+        const own = this.capitalArea(realm, year);
+        if (own) return own;
+        const raw = realm && realm.capitalArea ? realm.capitalArea : '';
         return raw ? this.areaName(raw, year) : null;
     },
 

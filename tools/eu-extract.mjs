@@ -84,7 +84,9 @@ const REALM_ALIAS = {
     // the word-by-word match in parseCuria's `named()` cannot split a hyphenated
     // single token, so the short form is listed here instead.
     'prussia': 'brandenburg-prussia',
-    'polish-lith-c': 'polish-lithuania', 'teutonic-o': 'teutonic-order',
+    'polish-lith-c': 'polish-lithuania', 'p-l-commonwealth': 'polish-lithuania',
+    'polish-lith c': 'polish-lithuania',
+    'teutonic-o': 'teutonic-order',
     'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
 };
 
@@ -603,7 +605,8 @@ function parseEventOptions(body) {
 function realmIdOfName(name, realms) {
     // A slash names the same card across Realm identities, not a hyphenated aid
     // record. Keep Brandenburg/Prussia attached to Brandenburg's continuing
-    // 1444 game; full 1618 deck selection remains DEBT-BOT-4. Likewise Savoy/Piedmont.
+    // 1444 game; the 1618 side seats it as `brandenburg-prussia`. Likewise
+    // Savoy/Piedmont.
     if (name.includes('/')) for (const part of name.split('/')) {
         const id = realmIdOfName(part.trim(), realms);
         if (realms.some(r => r.id === id)) return id;
@@ -824,9 +827,7 @@ const SCENARIO_OVERRIDES = {
                 { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
             ],
         },
-        // "1st Player Round 1: ›Ottomans" (Key Information) — the first seat of the
-        // clockwise order Player Realms are printed in.
-        firstPlayer: 'ottomans',
+        // "1st Player Round 1: ›Ottomans" — read from the Key Information below.
         // The Event decks table ("Event Decks", per Age, 1st and 2nd half). Each
         // half is shuffled on its own and used for two Rounds of its Age. The
         // printed `44-1` of Age IV, 1st half, is the A-Event `44A-1` (every half
@@ -845,6 +846,223 @@ const SCENARIO_OVERRIDES = {
     },
 };
 
+
+// ---------------------------------------------------------------------------
+//  1618 starting positions
+// ---------------------------------------------------------------------------
+// The 1618 Setup Cards (001-2 … 018-2) are not in the corpus as card text; their
+// statistics ARE printed in the Scenario books' "Player Realm Setups" tables, and
+// the S3-03 table prints those cards without changes ("Items that differ … have
+// been underlined in red"), while S1-05 prints its four cards in full. A card is
+// therefore read from a printed Scenario table, and `SUPERSET_CARDS` says which
+// Scenario table is the card itself. A Realm with no readable card stays
+// unplayable in 1618: a mat is never assembled from a guess.
+//
+// The units of a card that a Scenario rewords (S3-03 Austria prints only an
+// Army, no Ship) keep the card's own Military line: S3-03 prints the cards
+// "as is" and underlines only Provinces, Influence and Claims.
+const SETUP_1618 = {
+    // S1-05 "Player Realm Setups": the four cards of that Scenario, in full.
+    'S1-05': {
+        card: '1444-2',
+        cards: {
+            austria: {
+                card: '001-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
+                extra: ['Sundgau', 'Zagreb', 'Rijeka', 'Krain', 'Silesia'],
+                influence: [['LOMBARDY', 1], ['CENTRAL ITALY', 1], ['BAVARIA & SWABIA', 1],
+                    ['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
+                imperialInfluence: [['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
+                relations: '[Alliance]: ›Bavaria; [Royal Marriage]: ›Spain I, ›Tuscany',
+                merchants: ['Wien', 'Adriatic Sea'],
+                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ADRIATIC SEA', 'L. Ship']],
+            },
+            castile: {
+                card: '002-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['CASTILE', 'LEON', 'ANDALUCIA'],
+                extra: ['Canarias'],
+                distant: ['Mexico (L)', 'C. America (L)', 'Cuzco (L)', 'Florida', 'Antilles',
+                    'New Granada', 'Quito', 'Charcas', 'Chile', 'La Plata', 'Philippines'],
+                influence: [['PORTUGAL', 2], ['CENTRAL ITALY', 1]],
+                relations: '[Alliance] + [Royal Marriage]: ›Portugal; [Alliance]: ›Spain II; '
+                    + '[Royal Marriage]: ›Austria, ›France',
+                merchants: ['Sevilla', 'N. America'],
+                military: [['CASTILE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['CENTRAL ATLANTIC', 'L. Ship'], ['CARIBBEAN SEA', 'L. Ship'],
+                    ['S.W. ATLANTIC', 'L. Ship'], ['S.E. PACIFIC', 'L. Ship'],
+                    ['EAST INDIES', 'L. Ship']],
+            },
+            netherlands: {
+                card: '011-2', religion: 'Protestant',
+                provinces: [], areas: ['NETHERLANDS'],
+                distant: ['Guyana', 'Moluccas', 'Timor'],
+                influence: [['JUTLAND', 1], ['WESTPHALIA', 1], ['LOWER SAXONY', 1], ['RHINELAND', 1],
+                    ['EAST ANGLIA', 2]],
+                relations: '[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; '
+                    + '[Claim]: Cape of Good Hope',
+                merchants: ['Eng. Ch.', 'N. Amer.', 'E. Indies'],
+                // "1 L. Ship in each of: …" — one Ship per printed Zone.
+                military: [['NETHERLANDS', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ENGLISH CH.', 'L. Ship'], ['NORTH SEA', 'L. Ship'], ['EAST. ATL.', 'L. Ship'],
+                    ['CARIB. SEA', 'L. Ship'], ['S.E. ATL.', 'L. Ship'],
+                    ['EAST AFR. COAST', 'L. Ship'], ['INDIAN OCN.', 'L. Ship'],
+                    ['EAST INDIES', 'L. Ship']],
+            },
+            france: {
+                card: '004-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['BRITTANY & NORMANDY', 'AQUITAINE', 'LOIRE'],
+                extra: ['Paris (L)', 'Champagne (L)', 'Provence (L)', 'Lyon (L)', 'Bourgogne (L)',
+                    'Toulouse', 'Montpellier', 'Picardie'],
+                influence: [['SVEALAND', 1], ['SCOTLAND', 1], ['LOMBARDY', 1], ['RHINELAND', 1]],
+                relations: '[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY; [Claim]: SEINE; '
+                    + '[Claim]: Canada; [Claim]: New England',
+                merchants: ['Champ.', 'Bordeaux'],
+                colonists: 2,
+                military: [['SEINE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['GULF OF LION', 'L. Ship'], ['BAY OF BISCAY', 'L. Ship, Fleet: H. Ship'],
+                    ['E. ATL.', 'L. Ship'], ['N.W. ATL.', 'L. Ship']],
+            },
+        },
+    },
+    // S3-03 "Player Realm Setups": the same 1618 Setup Cards 001-2 / 013-2 /
+    // 005-2 / 007-2, printed with that Scenario's differences only (no HRE
+    // mechanics, Influences of the Scenario). A card here is the card itself.
+    'S3-03': {
+        card: '1444-2',
+        cards: {
+            austria: {
+                card: '001-2', religion: 'Counter-Reformed', setupOnlyInScenario: true,
+                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
+                extra: ['Silesia', 'Krain', 'Rijeka', 'Zagreb'],
+                influence: [['SAXONY', 2]],
+                relations: '[Claim]: MAZOVIA & MALOPOLSKA',
+                merchants: ['Wien', 'Adriatic Sea'],
+                // The card's own Military: S3-03 prints the cards with that line unchanged.
+                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ADRIATIC SEA', 'L. Ship']],
+            },
+            'brandenburg-prussia': {
+                card: '013-2', religion: 'Protestant',
+                // Osterode is printed on the card but has no Province on the 1618
+                // side of this build's map (geography.json): it is not written here.
+                provinces: ['Berlin (L)', 'Potsdam (L)', 'Altmark (L)', 'Neumark', 'Kleve',
+                    'Königsberg'],
+                influence: [['LOWER SAXONY', 2], ['POMERANIA', 1], ['SAXONY', 1]],
+                relations: '[Claim]: POMERANIA; [Claim]: PRUSSIA',
+                merchants: ['Saxony', 'Lübeck'],
+                military: [['BRANDENBURG', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['BALTIC SEA', 'L. Ship']],
+            },
+            russia: {
+                card: '005-2', religion: 'Orthodox',
+                provinces: [], areas: ['MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'NOVGOROD',
+                    'POMORYE', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV'],
+                extra: ['Sarai', 'Astrakhan', 'Ladoga', 'Olonets'],
+                vassals: ['Majar'],
+                influence: [['CRIMEA', 1], ['CIRCASSIA', 1]],
+                relations: '[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE',
+                merchants: ['Kazan', 'Novgorod'],
+                military: [['MOSCOW & RYAZAN', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery']],
+            },
+            'polish-lithuania': {
+                card: '007-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['MAZOVIA & MALOPOLSKA', 'RED RUTHENIA', 'LITHUANIA',
+                    'WHITE RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE', 'KAZAN'],
+                extra: ['Danzig', 'Kulm', 'Poznan', 'Kalisz', 'Sieradz', 'Livland', 'Riga',
+                    'Goldingen', 'Edisanas', 'Zaporoze'],
+                influence: [['ESTONIA & LIVONIA', 1], ['MOLDAVIA', 1], ['CRIMEA', 1]],
+                merchants: ['Kiev'],
+                military: [['', 'Army 1: 4 Units'], ['BALTIC SEA', 'Ship']],
+            },
+        },
+    },
+};
+
+/** "Wien (L)" -> { name: 'Wien', large: true } */
+function setupTown(text) {
+    const large = /\(L\)/.test(text);
+    return { name: String(text).replace(/\s*\(L\)\s*/gi, '').trim(), large };
+}
+
+/** One 1618 card record of a Realm: the same fields a 1444 setup card has. */
+function card1618(realmId, card, source) {
+    const provinces = (card.provinces || []).map(setupTown)
+        .concat((card.extra || []).map(setupTown))
+        .concat((card.areas || []).map(area => ({ area })));
+    const distant = (card.distant || []).map(setupTown);
+    return {
+        id: realmId,
+        name: card.name || realmId,
+        card: card.card,
+        set: '1618',
+        religion: card.religion || '',
+        provinces,
+        distantProvinces: distant,
+        provinceChoice: false,
+        vassals: (card.vassals || []).map(name => ({ name, large: false })),
+        influence: (card.influence || []).map(([area, value]) => ({ area, value })),
+        imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
+        relations: card.relations || '',
+        merchants: (card.merchants || []).slice(),
+        // The Military line of a setup card is one entry per place, where each
+        // entry may hold several Units or Fleets: the 1444 parser reads that
+        // shape, so the 1618 one is written into it rather than a second one.
+        military: (card.military || []).filter(([where]) => where)
+            .map(([where, what]) => ({ where, what })),
+        colonists: card.colonists || 0,
+        // The rulers of a 1618 card are printed on the cards themselves, not in
+        // the Scenario tables: a mat without one opens as an interregnum, and no
+        // name or skill is invented here.
+        ruler: { interregnum: true, name: null, abilities: null },
+        source,
+    };
+}
+
+/**
+ * Attach `setup1618` to every Realm a printed 1618 table gives a card for. S3-03
+ * prints the cards themselves; S1-05 prints its four in full. A Realm named by
+ * both keeps the card of the later source (S3-03 prints the card as is).
+ */
+function attachSetup1618(realms) {
+    for (const [scenario, book] of Object.entries(SETUP_1618)) {
+        for (const [realmId, card] of Object.entries(book.cards)) {
+            const realm = realms.find(r => r.id === realmId);
+            if (!realm) continue;
+            realm.setup1618 = card1618(realmId, card, `scenarios/scenarios-...-${scenario}.md › ${card.card} 1618`);
+            realm.set1618Scenario = scenario;
+        }
+    }
+}
+
+
+/**
+ * The underlined starting Missions of a Scenario's Missions block, per Realm:
+ * "**›Austria:** <u>2A</u>, <u>2C</u>, <u>2D</u>, 3A, 3C (completed: …)" -> the
+ * numbers inside the `<u>…</u>` tags, in the printed order. A Scenario that
+ * underlines nothing leaves the map empty, and `start` then deals the green
+ * Missions as usual (§17.2).
+ * @returns {Record<string, string[]>}
+ */
+function printedMissions(text, named) {
+    const section = /###\s*Missions\s*\n+([^#]+)/.exec(text);
+    const out = {};
+    if (!section) return out;
+    for (const line of section[1].split('\n')) {
+        if (!/^\s*-\s/.test(line)) continue;
+        const realm = /^[\s\-*]*›([^*:<,]+)[^:]*:/.exec(line);
+        if (!realm) continue;
+        const id = named(realm[1].trim().replace(/\s*\(.*$/, ''));
+        if (!id) continue;
+        const labels = [...line.matchAll(/<u>\s*([0-9][A-Z])\s*<\/u>/g)].map(m => m[1]);
+        if (labels.length) out[id] = labels;
+        // "**›Spain I (Castile):** None" — the page names the Realm only to say
+        // it has no Mission hand at all, and an empty entry is what keeps the
+        // engine from dealing it the green fallback deck.
+        else if (/:\**\s*None\b/i.test(line)) out[id] = [];
+    }
+    return out;
+}
 /**
  * The "Key Information" and a handful of "Setup Instructions" facts of every
  * Scenario book (rules/03-game-setup.md is the generic 1444 setup; a Scenario
@@ -854,11 +1072,11 @@ const SCENARIO_OVERRIDES = {
  * Only the facts a Scenario page prints as a clean, single-line fact are read
  * here (Number of Players, Player Realms, the Area-board edition, which Trade
  * Card marks are set aside): a Realm name this build cannot match to a *playable*
- * setup for the Scenario's board edition (the complete 1618 setup is not wired —
- * DEBT-BOT-4 — and some Scenario books name a merged faction like "Protestant
- * League" that is not a Realm of the 1444 roster at all) leaves `realms` null, so
- * pickRealm keeps today's unrestricted behaviour there instead of enforcing a
- * list this build cannot fill. Everything a page prints in prose instead of a table (an exact
+ * setup for the Scenario's board edition (a Scenario that prints its Realm table
+ * for the 1618 side carries the card set this build reads for it; some books name
+ * a merged faction like "Protestant League" that is not a Realm of either
+ * roster) leaves `realms` null, so pickRealm keeps the side's card rule instead
+ * of enforcing a list this build cannot fill. Everything a page prints in prose instead of a table (an exact
  * Milestone list, an Idea/Action Card removal list, a per-Realm starting Mission
  * table) is deliberately left out: `SCENARIO_OVERRIDES` is where a verified
  * reading of those paragraphs belongs, one Scenario at a time.
@@ -880,6 +1098,9 @@ function scenarioBoardEdition(text) {
 
 function parseScenarios(realms) {
     const playableIds = new Set(realms.filter(r => r.setup && r.set !== '1618').map(r => r.id));
+    // A Scenario of the 1618 side is seated from the 1618 setup cards, which the
+    // Scenario tables print (`setup1618`); the 1444 roster does not apply there.
+    const playable1618 = new Set(realms.filter(r => r.setup1618).map(r => r.id));
     const dir = 'scenarios';
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     const out = [];
@@ -927,11 +1148,11 @@ function parseScenarios(realms) {
                 .filter(Boolean);
         }
         const resolved = realmsRaw.map(printed => ({ printed, id: named(printed) }));
-        // This build has only 1444 Realm starts. Even a name that maps to a
-        // 1444 Realm must not make a 1618 Scenario look playable with the wrong
-        // setup; keep that Scenario's roster unenforced until 1618 setups exist.
-        const unresolved = resolved.filter(r => edition === '1618' || !r.id || !playableIds.has(r.id))
-            .map(r => r.printed);
+        // A Scenario's roster is enforced only when every printed name has a
+        // setup card for that Scenario's own board side: a Realm with no card is
+        // not dealt a mat, and no 1444 card is used for a 1618 table.
+        const playable = edition === '1618' ? playable1618 : playableIds;
+        const unresolved = resolved.filter(r => !r.id || !playable.has(r.id)).map(r => r.printed);
         const realmIds = unresolved.length ? null : resolved.map(r => r.id);
 
         // "### Trade Deck" + "Take out all cards that are marked with a †[...]"
@@ -949,6 +1170,26 @@ function parseScenarios(realms) {
         const picks = picksMatch ? (WORD_NUM[picksMatch[1].toLowerCase()] || Number(picksMatch[1]) || null) : null;
 
         const overrides = SCENARIO_OVERRIDES[head[1]] || {};
+        // "1st Player Round 1: ›Austria" is a clean single-line fact of every
+        // Key Information block, so it is read, not copied per Scenario.
+        // "Time Period: 1618 – 1720 (Age III)" opens the game in that Age, so its
+        // Events, Ideas and Rounds are that Age's, not Age I's.
+        const timeLine = lines.find(l => /Time Period/i.test(l)) || '';
+        const timeYear = /(\d{4})/.exec(timeLine);
+        const startYear = timeYear ? Number(timeYear[1]) : null;
+        const ageNamed = /Age\s+(I{1,3}V?|IV)\b/i.exec(timeLine);
+        const AGE_NUMBER = { I: 1, II: 2, III: 3, IV: 4 };
+        const startAge = ageNamed ? AGE_NUMBER[ageNamed[1].toUpperCase()] || null : null;
+        // A Scenario that prints its own display size ("place only 4 Events on
+        // display … even if it has 4 players") overrides the generic +1.
+        const displayLine = lines.find(l => /Events? on display/i.test(l)) || '';
+        const displayNamed = /place only (\d+) Events? on display/i.exec(displayLine);
+        const eventDisplay = displayNamed ? Number(displayNamed[1]) : null;
+        const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
+        // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
+        // label and the name, so the whole remainder after the colon is matched.
+        const firstNamed = /1st Player Round 1[:\s]*\**\s*›?\s*([^\n,()*]+)/i.exec(firstLine);
+        const printedFirst = firstNamed ? named(firstNamed[1]) : '';
         out.push({
             id: head[1],
             title: head[2].trim(),
@@ -960,8 +1201,19 @@ function parseScenarios(realms) {
             edition,
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
-            missions: { picks, substitutions: (overrides.missions && overrides.missions.substitutions) || [] },
-            firstPlayer: overrides.firstPlayer || null,
+            missions: {
+            picks,
+            substitutions: (overrides.missions && overrides.missions.substitutions) || [],
+            // "**›Austria:** <u>2A</u>, <u>2C</u>, …" — the Missions a Scenario
+            // underlines as the ones its players may pick (S1-05 prints one line
+            // per Realm of its table). A Mission number with no underline is named
+            // but not pickable, so only the underlined part is kept.
+            printed: printedMissions(text, named),
+        },
+            firstPlayer: overrides.firstPlayer || printedFirst || null,
+            startAge: overrides.startAge || startAge || null,
+            startYear: overrides.startYear || startYear || null,
+            eventDisplay: overrides.eventDisplay || eventDisplay || null,
             eventDecks: overrides.eventDecks || null,
         });
     }
@@ -1627,7 +1879,7 @@ export function build() {
     const realms = [...byId.values()].map(r => {
         const tax1444 = r.y1444 ? r.y1444.tax : null;
         const setup = r.setup || null;
-        // DEBT-BOT-4: a Realm with no 1444 tax AND no 1444 setup card never sat at
+        // A Realm with no 1444 tax AND no 1444 setup card never sat at
         // the 1444 table at all — it is a `*` Realm the aid itself foots as "only
         // present on the 1618 map" (e.g. Spain, Russia, Polish-Lithuania). The
         // Netherlands is the one name that looks the same (tax1444 === null) but
@@ -1653,11 +1905,15 @@ export function build() {
             overlord1618: r.y1618 ? r.y1618.overlord : null,
             printed: { y1444: r.y1444 ? r.y1444.printed : null, y1618: r.y1618 ? r.y1618.printed : null },
             setup,
+            // The 1618 card of the same Realm, when a Scenario table prints it.
+            setup1618: r.setup1618 || null,
             set,
             source: r.source,
         };
     }).sort((a, b) => a.id.localeCompare(b.id));
 
+    // The 1618 Setup Cards, as the Scenario tables print them.
+    attachSetup1618(realms);
     // `→ Burgundy` in the aid is a printed name: link it to an id when one exists.
     for (const r of realms) {
         for (const year of [1444, 1618]) {

@@ -27211,7 +27211,27 @@
     },
     "aliases": {
       "caribbean": "CARIBBEAN SEA",
-      "gulf of lyon": "GULF OF LION"
+      "carib sea": "CARIBBEAN SEA",
+      "gulf of lyon": "GULF OF LION",
+      "s w atlantic": "SOUTHWESTERN ATLANTIC",
+      "s e atlantic": "SOUTHEASTERN ATLANTIC",
+      "s w atl": "SOUTHWESTERN ATLANTIC",
+      "s e atl": "SOUTHEASTERN ATLANTIC",
+      "n w atl": "NORTHWESTERN ATLANTIC",
+      "n e atl": "NORTHEASTERN ATLANTIC",
+      "s e pacific": "SOUTHEASTERN PACIFIC",
+      "n w atlantic": "NORTHWESTERN ATLANTIC",
+      "n e atlantic": "NORTHEASTERN ATLANTIC",
+      "north sea": "NORTH SEA",
+      "baltic sea": "BALTIC SEA",
+      "red sea": "EAST AFRICAN COAST",
+      "indian ocn": "INDIAN OCEAN",
+      "indian ocean": "INDIAN OCEAN",
+      "east indies": "EAST INDIES",
+      "east afr coast": "EAST AFRICAN COAST",
+      "c mediterranean": "CENTRAL MEDITERRANEAN",
+      "eastern mediterranean": "EASTERN MEDITERRANEAN",
+      "western mediterranean": "WESTERN MEDITERRANEAN"
     },
     "tradeNodeAliases": {
       "north america": "n-america",
@@ -27231,7 +27251,8 @@
     "new granada": "New Grenada",
     "tbilisi": "Tblisi",
     "tafilalt": "Tafiltalt",
-    "nizhny novgor": "Nizhny Novgorod"
+    "nizhny novgor": "Nizhny Novgorod",
+    "c america": "Central America"
   },
   "areaAliases": {
     "lombardi": "LOMBARDY",

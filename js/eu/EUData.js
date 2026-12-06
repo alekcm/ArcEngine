@@ -32,6 +32,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:74",
           "overlordId1444": null,
@@ -60,6 +61,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:22",
           "overlordId1444": null,
@@ -88,6 +90,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:60",
           "overlordId1444": null,
@@ -116,6 +119,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:24",
           "overlordId1444": null,
@@ -144,6 +148,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:38",
           "overlordId1444": null,
@@ -172,6 +177,7 @@ const EU_DATA = {
             "y1618": "M 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:35",
           "overlordId1444": null,
@@ -200,6 +206,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:63",
           "overlordId1444": null,
@@ -228,6 +235,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
           "overlordId1444": null,
@@ -256,6 +264,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:19",
           "overlordId1444": "byzantium",
@@ -284,6 +293,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:46",
           "overlordId1444": null,
@@ -427,8 +437,78 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 001-1 Austria 1444"
           },
+          "setup1618": {
+            "id": "austria",
+            "name": "austria",
+            "card": "001-2",
+            "set": "1618",
+            "religion": "Counter-Reformed",
+            "provinces": [
+              {
+                "name": "Silesia",
+                "large": false
+              },
+              {
+                "name": "Krain",
+                "large": false
+              },
+              {
+                "name": "Rijeka",
+                "large": false
+              },
+              {
+                "name": "Zagreb",
+                "large": false
+              },
+              {
+                "area": "AUSTRIA"
+              },
+              {
+                "area": "TIROL"
+              },
+              {
+                "area": "BOHEMIA"
+              },
+              {
+                "area": "ROYAL HUNGARY"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "SAXONY",
+                "value": 2
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Claim]: MAZOVIA & MALOPOLSKA",
+            "merchants": [
+              "Wien",
+              "Adriatic Sea"
+            ],
+            "military": [
+              {
+                "where": "AUSTRIA",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "ADRIATIC SEA",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S3-03.md › 001-2 1618"
+          },
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:88",
+          "set1618Scenario": "S3-03",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -455,6 +535,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:78",
           "overlordId1444": null,
@@ -483,6 +564,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:85",
           "overlordId1444": null,
@@ -511,6 +593,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:13",
           "overlordId1444": null,
@@ -539,6 +622,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:47",
           "overlordId1444": null,
@@ -567,6 +651,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:86",
           "overlordId1444": null,
@@ -595,6 +680,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:48",
           "overlordId1444": null,
@@ -623,6 +709,7 @@ const EU_DATA = {
             "y1618": "C 3"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:47",
           "overlordId1444": null,
@@ -651,6 +738,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:41",
           "overlordId1444": "muscovy",
@@ -679,6 +767,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:50",
           "overlordId1444": null,
@@ -707,6 +796,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:25",
           "overlordId1444": null,
@@ -735,6 +825,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:55",
           "overlordId1444": null,
@@ -763,6 +854,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:64",
           "overlordId1444": "qara-qoyunlu",
@@ -791,6 +883,7 @@ const EU_DATA = {
             "y1618": "C 6"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:50",
           "overlordId1444": null,
@@ -819,6 +912,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:108",
           "overlordId1444": null,
@@ -847,6 +941,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:55",
           "overlordId1444": "burgundy",
@@ -952,6 +1047,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 013-1 Brandenburg 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:51",
           "overlordId1444": null,
@@ -981,8 +1077,82 @@ const EU_DATA = {
             "y1618": "P 7"
           },
           "setup": null,
+          "setup1618": {
+            "id": "brandenburg-prussia",
+            "name": "brandenburg-prussia",
+            "card": "013-2",
+            "set": "1618",
+            "religion": "Protestant",
+            "provinces": [
+              {
+                "name": "Berlin",
+                "large": true
+              },
+              {
+                "name": "Potsdam",
+                "large": true
+              },
+              {
+                "name": "Altmark",
+                "large": true
+              },
+              {
+                "name": "Neumark",
+                "large": false
+              },
+              {
+                "name": "Kleve",
+                "large": false
+              },
+              {
+                "name": "Königsberg",
+                "large": false
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "LOWER SAXONY",
+                "value": 2
+              },
+              {
+                "area": "POMERANIA",
+                "value": 1
+              },
+              {
+                "area": "SAXONY",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Claim]: POMERANIA; [Claim]: PRUSSIA",
+            "merchants": [
+              "Saxony",
+              "Lübeck"
+            ],
+            "military": [
+              {
+                "where": "BRANDENBURG",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "BALTIC SEA",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S3-03.md › 013-2 1618"
+          },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
+          "set1618Scenario": "S3-03",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -1009,6 +1179,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:59",
           "overlordId1444": null,
@@ -1037,6 +1208,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:14",
           "overlordId1444": null,
@@ -1065,6 +1237,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:77",
           "overlordId1444": null,
@@ -1093,6 +1266,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:60",
           "overlordId1444": null,
@@ -1121,6 +1295,7 @@ const EU_DATA = {
             "y1618": "3D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:63",
           "overlordId1444": null,
@@ -1149,6 +1324,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:53",
           "overlordId1444": null,
@@ -1263,6 +1439,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-016-017.md › 016-1 Byzantium 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:22",
           "overlordId1444": null,
@@ -1291,6 +1468,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:26",
           "overlordId1444": null,
@@ -1319,6 +1497,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:11",
           "overlordId1444": null,
@@ -1347,6 +1526,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:65",
           "overlordId1444": null,
@@ -1476,8 +1656,128 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 002-1 Castile 1444"
           },
+          "setup1618": {
+            "id": "castile",
+            "name": "castile",
+            "card": "002-2",
+            "set": "1618",
+            "religion": "Counter-Reformed",
+            "provinces": [
+              {
+                "name": "Canarias",
+                "large": false
+              },
+              {
+                "area": "CASTILE"
+              },
+              {
+                "area": "LEON"
+              },
+              {
+                "area": "ANDALUCIA"
+              }
+            ],
+            "distantProvinces": [
+              {
+                "name": "Mexico",
+                "large": true
+              },
+              {
+                "name": "C. America",
+                "large": true
+              },
+              {
+                "name": "Cuzco",
+                "large": true
+              },
+              {
+                "name": "Florida",
+                "large": false
+              },
+              {
+                "name": "Antilles",
+                "large": false
+              },
+              {
+                "name": "New Granada",
+                "large": false
+              },
+              {
+                "name": "Quito",
+                "large": false
+              },
+              {
+                "name": "Charcas",
+                "large": false
+              },
+              {
+                "name": "Chile",
+                "large": false
+              },
+              {
+                "name": "La Plata",
+                "large": false
+              },
+              {
+                "name": "Philippines",
+                "large": false
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "PORTUGAL",
+                "value": 2
+              },
+              {
+                "area": "CENTRAL ITALY",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Alliance] + [Royal Marriage]: ›Portugal; [Alliance]: ›Spain II; [Royal Marriage]: ›Austria, ›France",
+            "merchants": [
+              "Sevilla",
+              "N. America"
+            ],
+            "military": [
+              {
+                "where": "CASTILE",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "CENTRAL ATLANTIC",
+                "what": "L. Ship"
+              },
+              {
+                "where": "CARIBBEAN SEA",
+                "what": "L. Ship"
+              },
+              {
+                "where": "S.W. ATLANTIC",
+                "what": "L. Ship"
+              },
+              {
+                "where": "S.E. PACIFIC",
+                "what": "L. Ship"
+              },
+              {
+                "where": "EAST INDIES",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S1-05.md › 002-2 1618"
+          },
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:15",
+          "set1618Scenario": "S1-05",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -1504,6 +1804,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:97",
           "overlordId1444": null,
@@ -1532,6 +1833,7 @@ const EU_DATA = {
             "y1618": "O 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:57",
           "overlordId1444": null,
@@ -1560,6 +1862,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:77",
           "overlordId1444": null,
@@ -1588,6 +1891,7 @@ const EU_DATA = {
             "y1618": "C 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:78",
           "overlordId1444": null,
@@ -1616,6 +1920,7 @@ const EU_DATA = {
             "y1618": "M 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:14",
           "overlordId1444": null,
@@ -1644,6 +1949,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:109",
           "overlordId1444": "hungary",
@@ -1672,6 +1978,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:59",
           "overlordId1444": null,
@@ -1700,6 +2007,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:52",
           "overlordId1444": null,
@@ -1728,6 +2036,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:81",
           "overlordId1444": null,
@@ -1862,6 +2171,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 008-1 Denmark 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:25",
           "overlordId1444": null,
@@ -1890,6 +2200,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:18",
           "overlordId1444": null,
@@ -1918,6 +2229,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:38",
           "overlordId1444": null,
@@ -2071,6 +2383,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 003-1 England 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:17",
           "overlordId1444": null,
@@ -2099,6 +2412,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:27",
           "overlordId1444": null,
@@ -2127,6 +2441,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:54",
           "overlordId1444": "timurids",
@@ -2155,6 +2470,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:89",
           "overlordId1444": null,
@@ -2183,6 +2499,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:56",
           "overlordId1444": "burgundy",
@@ -2211,6 +2528,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:90",
           "overlordId1444": null,
@@ -2356,8 +2674,115 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 004-1 France 1444"
           },
+          "setup1618": {
+            "id": "france",
+            "name": "france",
+            "card": "004-2",
+            "set": "1618",
+            "religion": "Counter-Reformed",
+            "provinces": [
+              {
+                "name": "Paris",
+                "large": true
+              },
+              {
+                "name": "Champagne",
+                "large": true
+              },
+              {
+                "name": "Provence",
+                "large": true
+              },
+              {
+                "name": "Lyon",
+                "large": true
+              },
+              {
+                "name": "Bourgogne",
+                "large": true
+              },
+              {
+                "name": "Toulouse",
+                "large": false
+              },
+              {
+                "name": "Montpellier",
+                "large": false
+              },
+              {
+                "name": "Picardie",
+                "large": false
+              },
+              {
+                "area": "BRITTANY & NORMANDY"
+              },
+              {
+                "area": "AQUITAINE"
+              },
+              {
+                "area": "LOIRE"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "SVEALAND",
+                "value": 1
+              },
+              {
+                "area": "SCOTLAND",
+                "value": 1
+              },
+              {
+                "area": "LOMBARDY",
+                "value": 1
+              },
+              {
+                "area": "RHINELAND",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY; [Claim]: SEINE; [Claim]: Canada; [Claim]: New England",
+            "merchants": [
+              "Champ.",
+              "Bordeaux"
+            ],
+            "military": [
+              {
+                "where": "SEINE",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "GULF OF LION",
+                "what": "L. Ship"
+              },
+              {
+                "where": "BAY OF BISCAY",
+                "what": "L. Ship, Fleet: H. Ship"
+              },
+              {
+                "where": "E. ATL.",
+                "what": "L. Ship"
+              },
+              {
+                "where": "N.W. ATL.",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 2,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S1-05.md › 004-2 1618"
+          },
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:24",
+          "set1618Scenario": "S1-05",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -2384,6 +2809,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:79",
           "overlordId1444": null,
@@ -2412,6 +2838,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:63",
           "overlordId1444": null,
@@ -2440,6 +2867,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:33",
           "overlordId1444": null,
@@ -2468,6 +2896,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:55",
           "overlordId1444": null,
@@ -2496,6 +2925,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:64",
           "overlordId1444": null,
@@ -2525,6 +2955,7 @@ const EU_DATA = {
             "y1618": "CR 3"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:94",
           "overlordId1444": null,
@@ -2553,6 +2984,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:67",
           "overlordId1444": null,
@@ -2581,6 +3013,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:11",
           "overlordId1444": null,
@@ -2609,6 +3042,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:37",
           "overlordId1444": null,
@@ -2637,6 +3071,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:56",
           "overlordId1444": null,
@@ -2665,6 +3100,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:61",
           "overlordId1444": null,
@@ -2693,6 +3129,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:57",
           "overlordId1444": "mamluks",
@@ -2721,6 +3158,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:65",
           "overlordId1444": "burgundy",
@@ -2749,6 +3187,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:58",
           "overlordId1444": "denmark",
@@ -2777,6 +3216,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:59",
           "overlordId1444": null,
@@ -2806,6 +3246,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:107",
           "overlordId1444": null,
@@ -2834,6 +3275,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:58",
           "overlordId1444": null,
@@ -2862,6 +3304,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:12",
           "overlordId1444": null,
@@ -2890,6 +3333,7 @@ const EU_DATA = {
             "y1618": "3D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:80",
           "overlordId1444": null,
@@ -2918,6 +3362,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:36",
           "overlordId1444": null,
@@ -2946,6 +3391,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:28",
           "overlordId1444": null,
@@ -2974,6 +3420,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:61",
           "overlordId1444": null,
@@ -3002,6 +3449,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:29",
           "overlordId1444": null,
@@ -3030,6 +3478,7 @@ const EU_DATA = {
             "y1618": "3D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:98",
           "overlordId1444": null,
@@ -3059,6 +3508,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:20",
           "overlordId1444": null,
@@ -3087,6 +3537,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:61",
           "overlordId1444": null,
@@ -3115,6 +3566,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:30",
           "overlordId1444": null,
@@ -3144,6 +3596,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:98",
           "overlordId1444": null,
@@ -3172,6 +3625,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:31",
           "overlordId1444": null,
@@ -3200,6 +3654,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:83",
           "overlordId1444": null,
@@ -3228,6 +3683,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:16",
           "overlordId1444": null,
@@ -3256,6 +3712,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:19",
           "overlordId1444": null,
@@ -3284,6 +3741,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:57",
           "overlordId1444": null,
@@ -3312,6 +3770,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:21",
           "overlordId1444": null,
@@ -3340,6 +3799,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:17",
           "overlordId1444": null,
@@ -3368,6 +3828,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:72",
           "overlordId1444": null,
@@ -3396,6 +3857,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:67",
           "overlordId1444": null,
@@ -3424,6 +3886,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:32",
           "overlordId1444": null,
@@ -3452,6 +3915,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:62",
           "overlordId1444": null,
@@ -3480,6 +3944,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:73",
           "overlordId1444": null,
@@ -3508,6 +3973,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:82",
           "overlordId1444": null,
@@ -3536,6 +4002,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:84",
           "overlordId1444": null,
@@ -3564,6 +4031,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:34",
           "overlordId1444": null,
@@ -3704,6 +4172,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 015-1 Mamluks 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:60",
           "overlordId1444": null,
@@ -3732,6 +4201,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:99",
           "overlordId1444": null,
@@ -3760,6 +4230,7 @@ const EU_DATA = {
             "y1618": "CR 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:95",
           "overlordId1444": null,
@@ -3788,6 +4259,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:24",
           "overlordId1444": "poland",
@@ -3816,6 +4288,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:68",
           "overlordId1444": null,
@@ -3844,6 +4317,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:96",
           "overlordId1444": null,
@@ -3872,6 +4346,7 @@ const EU_DATA = {
             "y1618": "10D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:76",
           "overlordId1444": null,
@@ -3900,6 +4375,7 @@ const EU_DATA = {
             "y1618": "O 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:27",
           "overlordId1444": "poland",
@@ -3928,6 +4404,7 @@ const EU_DATA = {
             "y1618": "3D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:100",
           "overlordId1444": "oirat",
@@ -3956,6 +4433,7 @@ const EU_DATA = {
             "y1618": "M 5"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:37",
           "overlordId1444": null,
@@ -3984,6 +4462,7 @@ const EU_DATA = {
             "y1618": "8D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:53",
           "overlordId1444": null,
@@ -4012,6 +4491,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:80",
           "overlordId1444": null,
@@ -4154,6 +4634,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-001-005.md › 005-1 Muscovy 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:28",
           "overlordId1444": null,
@@ -4182,6 +4663,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:49",
           "overlordId1444": null,
@@ -4210,6 +4692,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:35",
           "overlordId1444": null,
@@ -4238,6 +4721,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:62",
           "overlordId1444": null,
@@ -4266,6 +4750,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:99",
           "overlordId1444": "aragon",
@@ -4294,6 +4779,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:13",
           "overlordId1444": null,
@@ -4322,6 +4808,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:11",
           "overlordId1444": "venice",
@@ -4452,8 +4939,111 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 011-1 Netherlands 1444"
           },
+          "setup1618": {
+            "id": "netherlands",
+            "name": "netherlands",
+            "card": "011-2",
+            "set": "1618",
+            "religion": "Protestant",
+            "provinces": [
+              {
+                "area": "NETHERLANDS"
+              }
+            ],
+            "distantProvinces": [
+              {
+                "name": "Guyana",
+                "large": false
+              },
+              {
+                "name": "Moluccas",
+                "large": false
+              },
+              {
+                "name": "Timor",
+                "large": false
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "JUTLAND",
+                "value": 1
+              },
+              {
+                "area": "WESTPHALIA",
+                "value": 1
+              },
+              {
+                "area": "LOWER SAXONY",
+                "value": 1
+              },
+              {
+                "area": "RHINELAND",
+                "value": 1
+              },
+              {
+                "area": "EAST ANGLIA",
+                "value": 2
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; [Claim]: Cape of Good Hope",
+            "merchants": [
+              "Eng. Ch.",
+              "N. Amer.",
+              "E. Indies"
+            ],
+            "military": [
+              {
+                "where": "NETHERLANDS",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "ENGLISH CH.",
+                "what": "L. Ship"
+              },
+              {
+                "where": "NORTH SEA",
+                "what": "L. Ship"
+              },
+              {
+                "where": "EAST. ATL.",
+                "what": "L. Ship"
+              },
+              {
+                "where": "CARIB. SEA",
+                "what": "L. Ship"
+              },
+              {
+                "where": "S.E. ATL.",
+                "what": "L. Ship"
+              },
+              {
+                "where": "EAST AFR. COAST",
+                "what": "L. Ship"
+              },
+              {
+                "where": "INDIAN OCN.",
+                "what": "L. Ship"
+              },
+              {
+                "where": "EAST INDIES",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S1-05.md › 011-2 1618"
+          },
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:66",
+          "set1618Scenario": "S1-05",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -4481,6 +5071,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:54",
           "overlordId1444": null,
@@ -4509,6 +5100,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:27",
           "overlordId1444": null,
@@ -4537,6 +5129,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:33",
           "overlordId1444": null,
@@ -4565,6 +5158,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:75",
           "overlordId1444": null,
@@ -4593,6 +5187,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:29",
           "overlordId1444": null,
@@ -4621,6 +5216,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:102",
           "overlordId1444": null,
@@ -4769,6 +5365,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 006-1 Ottomans 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:113",
           "overlordId1444": null,
@@ -4890,6 +5487,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 012-1 Papal States 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:91",
           "overlordId1444": null,
@@ -4918,6 +5516,7 @@ const EU_DATA = {
             "y1618": "CR 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:97",
           "overlordId1444": null,
@@ -4946,6 +5545,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:75",
           "overlordId1444": null,
@@ -4974,6 +5574,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:35",
           "overlordId1444": "muscovy",
@@ -5002,6 +5603,7 @@ const EU_DATA = {
             "y1618": "10D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:66",
           "overlordId1444": null,
@@ -5137,6 +5739,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 007-1 Poland 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:111",
           "overlordId1444": null,
@@ -5166,8 +5769,114 @@ const EU_DATA = {
             "y1618": "C 22+v"
           },
           "setup": null,
+          "setup1618": {
+            "id": "polish-lithuania",
+            "name": "polish-lithuania",
+            "card": "007-2",
+            "set": "1618",
+            "religion": "Counter-Reformed",
+            "provinces": [
+              {
+                "name": "Danzig",
+                "large": false
+              },
+              {
+                "name": "Kulm",
+                "large": false
+              },
+              {
+                "name": "Poznan",
+                "large": false
+              },
+              {
+                "name": "Kalisz",
+                "large": false
+              },
+              {
+                "name": "Sieradz",
+                "large": false
+              },
+              {
+                "name": "Livland",
+                "large": false
+              },
+              {
+                "name": "Riga",
+                "large": false
+              },
+              {
+                "name": "Goldingen",
+                "large": false
+              },
+              {
+                "name": "Edisanas",
+                "large": false
+              },
+              {
+                "name": "Zaporoze",
+                "large": false
+              },
+              {
+                "area": "MAZOVIA & MALOPOLSKA"
+              },
+              {
+                "area": "RED RUTHENIA"
+              },
+              {
+                "area": "LITHUANIA"
+              },
+              {
+                "area": "WHITE RUTHENIA"
+              },
+              {
+                "area": "WESTERN UKRAINE"
+              },
+              {
+                "area": "EASTERN UKRAINE"
+              },
+              {
+                "area": "KAZAN"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "ESTONIA & LIVONIA",
+                "value": 1
+              },
+              {
+                "area": "MOLDAVIA",
+                "value": 1
+              },
+              {
+                "area": "CRIMEA",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "",
+            "merchants": [
+              "Kiev"
+            ],
+            "military": [
+              {
+                "where": "BALTIC SEA",
+                "what": "Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S3-03.md › 007-2 1618"
+          },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:112",
+          "set1618Scenario": "S3-03",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -5194,6 +5903,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:69",
           "overlordId1444": null,
@@ -5299,6 +6009,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 010-1 Portugal 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:22",
           "overlordId1444": null,
@@ -5327,6 +6038,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:21",
           "overlordId1444": null,
@@ -5355,6 +6067,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:34",
           "overlordId1444": "muscovy",
@@ -5383,6 +6096,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:68",
           "overlordId1444": null,
@@ -5411,6 +6125,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:110",
           "overlordId1444": null,
@@ -5439,6 +6154,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:62",
           "overlordId1444": null,
@@ -5467,6 +6183,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:18",
           "overlordId1444": null,
@@ -5496,8 +6213,95 @@ const EU_DATA = {
             "y1618": "O 29+v"
           },
           "setup": null,
+          "setup1618": {
+            "id": "russia",
+            "name": "russia",
+            "card": "005-2",
+            "set": "1618",
+            "religion": "Orthodox",
+            "provinces": [
+              {
+                "name": "Sarai",
+                "large": false
+              },
+              {
+                "name": "Astrakhan",
+                "large": false
+              },
+              {
+                "name": "Ladoga",
+                "large": false
+              },
+              {
+                "name": "Olonets",
+                "large": false
+              },
+              {
+                "area": "MOSCOW & RYAZAN"
+              },
+              {
+                "area": "CENTRAL RUSSIA"
+              },
+              {
+                "area": "NOVGOROD"
+              },
+              {
+                "area": "POMORYE"
+              },
+              {
+                "area": "VOLOGDA"
+              },
+              {
+                "area": "PERM"
+              },
+              {
+                "area": "KAZAN"
+              },
+              {
+                "area": "SARATOV"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [
+              {
+                "name": "Majar",
+                "large": false
+              }
+            ],
+            "influence": [
+              {
+                "area": "CRIMEA",
+                "value": 1
+              },
+              {
+                "area": "CIRCASSIA",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE",
+            "merchants": [
+              "Kazan",
+              "Novgorod"
+            ],
+            "military": [
+              {
+                "where": "MOSCOW & RYAZAN",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-...-S3-03.md › 005-2 1618"
+          },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
+          "set1618Scenario": "S3-03",
           "overlordId1444": null,
           "overlordId1618": null
         },
@@ -5524,6 +6328,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:31",
           "overlordId1444": null,
@@ -5552,6 +6357,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:48",
           "overlordId1444": null,
@@ -5580,6 +6386,7 @@ const EU_DATA = {
             "y1618": "CR 3"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:54",
           "overlordId1444": null,
@@ -5608,6 +6415,7 @@ const EU_DATA = {
             "y1618": "P 3"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:76",
           "overlordId1444": null,
@@ -5636,6 +6444,7 @@ const EU_DATA = {
             "y1618": "P 4"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:23",
           "overlordId1444": null,
@@ -5664,6 +6473,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:39",
           "overlordId1444": null,
@@ -5692,6 +6502,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:56",
           "overlordId1444": null,
@@ -5720,6 +6531,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:92",
           "overlordId1444": null,
@@ -5748,6 +6560,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:82",
           "overlordId1444": "bohemia",
@@ -5776,6 +6589,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:37",
           "overlordId1444": null,
@@ -5806,6 +6620,7 @@ const EU_DATA = {
             "y1618": "CR 52"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:16",
           "overlordId1444": null,
@@ -5834,6 +6649,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:70",
           "overlordId1444": null,
@@ -5952,6 +6768,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-006-010.md › 009-1 Sweden 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:26",
           "overlordId1444": null,
@@ -5980,6 +6797,7 @@ const EU_DATA = {
             "y1618": "P 3"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:100",
           "overlordId1444": null,
@@ -6008,6 +6826,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:79",
           "overlordId1444": null,
@@ -6037,6 +6856,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:114",
           "overlordId1444": null,
@@ -6065,6 +6885,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:74",
           "overlordId1444": null,
@@ -6093,6 +6914,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:38",
           "overlordId1444": null,
@@ -6121,6 +6943,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:58",
           "overlordId1444": null,
@@ -6149,6 +6972,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:36",
           "overlordId1444": null,
@@ -6177,6 +7001,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:64",
           "overlordId1444": "timurids",
@@ -6205,6 +7030,7 @@ const EU_DATA = {
             "y1618": "P 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:40",
           "overlordId1444": null,
@@ -6233,6 +7059,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:66",
           "overlordId1444": null,
@@ -6261,6 +7088,7 @@ const EU_DATA = {
             "y1618": "C 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:81",
           "overlordId1444": null,
@@ -6289,6 +7117,7 @@ const EU_DATA = {
             "y1618": "M 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:39",
           "overlordId1444": null,
@@ -6317,6 +7146,7 @@ const EU_DATA = {
             "y1618": "M 4"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:40",
           "overlordId1444": null,
@@ -6345,6 +7175,7 @@ const EU_DATA = {
             "y1618": "CR 4"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:93",
           "overlordId1444": null,
@@ -6373,6 +7204,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:32",
           "overlordId1444": null,
@@ -6401,6 +7233,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:20",
           "overlordId1444": null,
@@ -6494,6 +7327,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-016-017.md › 017-1 Ulm 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:49",
           "overlordId1444": null,
@@ -6522,6 +7356,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:103",
           "overlordId1444": null,
@@ -6657,6 +7492,7 @@ const EU_DATA = {
             },
             "source": "EU4/transcription/cards/setup-1444-011-015.md › 014-1 Venice 1444"
           },
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:101",
           "overlordId1444": null,
@@ -6685,6 +7521,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:51",
           "overlordId1444": null,
@@ -6713,6 +7550,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:42",
           "overlordId1444": null,
@@ -6741,6 +7579,7 @@ const EU_DATA = {
             "y1618": "1D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:23",
           "overlordId1444": null,
@@ -6769,6 +7608,7 @@ const EU_DATA = {
             "y1618": "P 1"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:71",
           "overlordId1444": null,
@@ -6797,6 +7637,7 @@ const EU_DATA = {
             "y1618": "2D"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:104",
           "overlordId1444": null,
@@ -6825,6 +7666,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:13",
           "overlordId1444": "muscovy",
@@ -6853,6 +7695,7 @@ const EU_DATA = {
             "y1618": null
           },
           "setup": null,
+          "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:65",
           "overlordId1444": null,
@@ -6881,6 +7724,7 @@ const EU_DATA = {
             "y1618": "O 2"
           },
           "setup": null,
+          "setup1618": null,
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:15",
           "overlordId1444": null,
@@ -50050,7 +50894,27 @@ const EU_DATA = {
         },
         "aliases": {
           "caribbean": "CARIBBEAN SEA",
-          "gulf of lyon": "GULF OF LION"
+          "carib sea": "CARIBBEAN SEA",
+          "gulf of lyon": "GULF OF LION",
+          "s w atlantic": "SOUTHWESTERN ATLANTIC",
+          "s e atlantic": "SOUTHEASTERN ATLANTIC",
+          "s w atl": "SOUTHWESTERN ATLANTIC",
+          "s e atl": "SOUTHEASTERN ATLANTIC",
+          "n w atl": "NORTHWESTERN ATLANTIC",
+          "n e atl": "NORTHEASTERN ATLANTIC",
+          "s e pacific": "SOUTHEASTERN PACIFIC",
+          "n w atlantic": "NORTHWESTERN ATLANTIC",
+          "n e atlantic": "NORTHEASTERN ATLANTIC",
+          "north sea": "NORTH SEA",
+          "baltic sea": "BALTIC SEA",
+          "red sea": "EAST AFRICAN COAST",
+          "indian ocn": "INDIAN OCEAN",
+          "indian ocean": "INDIAN OCEAN",
+          "east indies": "EAST INDIES",
+          "east afr coast": "EAST AFRICAN COAST",
+          "c mediterranean": "CENTRAL MEDITERRANEAN",
+          "eastern mediterranean": "EASTERN MEDITERRANEAN",
+          "western mediterranean": "WESTERN MEDITERRANEAN"
         },
         "tradeNodeAliases": {
           "north america": "n-america",
@@ -50070,7 +50934,8 @@ const EU_DATA = {
         "new granada": "New Grenada",
         "tbilisi": "Tblisi",
         "tafilalt": "Tafiltalt",
-        "nizhny novgor": "Nizhny Novgorod"
+        "nizhny novgor": "Nizhny Novgorod",
+        "c america": "Central America"
       },
       "areaAliases": {
         "lombardi": "LOMBARDY",
@@ -64680,9 +65545,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
           "firstPlayer": null,
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64711,9 +65580,34 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "france": [
+                "1A",
+                "1B",
+                "1C"
+              ],
+              "castile": [
+                "1A",
+                "1B",
+                "1C"
+              ],
+              "england": [
+                "1A",
+                "1B",
+                "1C"
+              ],
+              "austria": [
+                "1A",
+                "1B",
+                "1C"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "france",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64742,9 +65636,29 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "papal-states": [
+                "1F",
+                "1A",
+                "1C"
+              ],
+              "netherlands": [
+                "1D",
+                "1C",
+                "1F"
+              ],
+              "brandenburg": [
+                "1C",
+                "1A",
+                "1F"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "papal-states",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64773,9 +65687,30 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "france": [
+                "2A",
+                "2B"
+              ],
+              "castile": [
+                "1A",
+                "1C"
+              ],
+              "england": [
+                "1A",
+                "1B"
+              ],
+              "portugal": [
+                "1B",
+                "1D"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "portugal",
+          "startAge": 1,
+          "startYear": 1492,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64801,9 +65736,34 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "austria": [
+                "1A",
+                "2B",
+                "2C"
+              ],
+              "france": [
+                "2A",
+                "2B",
+                "2C"
+              ],
+              "castile": [
+                "2B",
+                "2C",
+                "3A"
+              ],
+              "england": [
+                "1B",
+                "1C",
+                "2A"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "austria",
+          "startAge": 2,
+          "startYear": 1511,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64811,27 +65771,48 @@ const EU_DATA = {
           "title": "The Bourbonic Plague (4 players)",
           "source": "scenarios/scenarios-i-s1-05.md",
           "players": 4,
-          "realms": null,
+          "realms": [
+            "austria",
+            "castile",
+            "netherlands",
+            "france"
+          ],
           "realmsRaw": [
             "Austria",
             "Spain I",
             "Netherlands",
             "France"
           ],
-          "unresolved": [
-            "Austria",
-            "Spain I",
-            "Netherlands",
-            "France"
-          ],
+          "unresolved": [],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "austria": [
+                "2A",
+                "2C",
+                "2D"
+              ],
+              "castile": [],
+              "france": [
+                "2A",
+                "2B",
+                "2C"
+              ],
+              "netherlands": [
+                "1D",
+                "1C",
+                "1F"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "austria",
+          "startAge": 3,
+          "startYear": 1618,
+          "eventDisplay": 4,
           "eventDecks": null
         },
         {
@@ -64858,9 +65839,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "brandenburg",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -64923,9 +65908,13 @@ const EU_DATA = {
                 "remove": "POLAND-r01c07",
                 "add": "GENERIC-r02c06"
               }
-            ]
+            ],
+            "printed": {}
           },
           "firstPlayer": "ottomans",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": [
             {
               "age": 1,
@@ -65095,9 +66084,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "ottomans",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65128,9 +66121,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "venice",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65148,21 +66145,21 @@ const EU_DATA = {
             "Austria"
           ],
           "unresolved": [
-            "Prussia",
-            "Russia",
-            "France",
             "Spain",
-            "Great Britain",
-            "Austria"
+            "Great Britain"
           ],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "brandenburg-prussia",
+          "startAge": 4,
+          "startYear": 1783,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65191,9 +66188,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "england",
+          "startAge": 2,
+          "startYear": 1515,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65220,9 +66221,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "byzantium",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65247,9 +66252,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "ulm",
+          "startAge": null,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65275,9 +66284,34 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "netherlands": [
+                "1D",
+                "1C",
+                "1F"
+              ],
+              "sweden": [
+                "1A",
+                "1B",
+                "1C"
+              ],
+              "venice": [
+                "1F",
+                "1A",
+                "1D"
+              ],
+              "portugal": [
+                "1F",
+                "1B",
+                "1C"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "netherlands",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65300,9 +66334,24 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {
+              "papal-states": [
+                "1F",
+                "1B",
+                "1C"
+              ],
+              "venice": [
+                "1F",
+                "1A",
+                "1D"
+              ]
+            }
           },
-          "firstPlayer": null,
+          "firstPlayer": "france",
+          "startAge": 1,
+          "startYear": 1494,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65310,27 +66359,31 @@ const EU_DATA = {
           "title": "Same Sejm, But Different (3 players + 1 Bot)",
           "source": "scenarios/scenarios-iii-s3-03.md",
           "players": 3,
-          "realms": null,
+          "realms": [
+            "austria",
+            "brandenburg-prussia",
+            "russia",
+            "polish-lithuania"
+          ],
           "realmsRaw": [
             "Austria",
             "Prussia",
             "Russia",
             "P.-L. Commonwealth"
           ],
-          "unresolved": [
-            "Austria",
-            "Prussia",
-            "Russia",
-            "P.-L. Commonwealth"
-          ],
+          "unresolved": [],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "austria",
+          "startAge": 3,
+          "startYear": 1618,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65360,9 +66413,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "england",
+          "startAge": 1,
+          "startYear": 1490,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65385,9 +66442,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "france",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65411,9 +66472,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "sweden",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65439,9 +66504,13 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "missions": {
             "picks": 2,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "portugal",
+          "startAge": 1,
+          "startYear": 1444,
+          "eventDisplay": null,
           "eventDecks": null
         },
         {
@@ -65459,21 +66528,22 @@ const EU_DATA = {
             "France"
           ],
           "unresolved": [
-            "Netherlands",
             "Denmark",
             "Sweden",
-            "Austria",
-            "Spain II",
-            "France"
+            "Spain II"
           ],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
           "missions": {
             "picks": null,
-            "substitutions": []
+            "substitutions": [],
+            "printed": {}
           },
-          "firstPlayer": null,
+          "firstPlayer": "netherlands",
+          "startAge": 3,
+          "startYear": 1618,
+          "eventDisplay": null,
           "eventDecks": null
         }
       ]
@@ -84153,6 +85223,374 @@ const EU_DATA = {
         "Kargopol": "novgorod",
         "Tambov": "great-horde",
         "Creta": "venice"
+      }
+    },
+    holdings1618: {
+      "year": "1618",
+      "source": "EU4/review/holdings-1618.txt",
+      "provinces": {
+        "Florida": "spain",
+        "Mexico": "spain",
+        "Central America": "spain",
+        "Antilles": "spain",
+        "New Grenada": "spain",
+        "Quito": "spain",
+        "Cuzco": "spain",
+        "Charcas": "spain",
+        "Chile": "spain",
+        "La Plata": "spain",
+        "Guyana": "netherlands",
+        "Pernambuco": "portugal",
+        "Bahia": "portugal",
+        "Rio de Janeiro": "portugal",
+        "Aberdeen": "scotland",
+        "Perth": "scotland",
+        "Lothian": "scotland",
+        "Ayrshire": "scotland",
+        "Northumberland": "england",
+        "York": "england",
+        "Lancashire": "england",
+        "Ulaith": "england",
+        "Pale": "england",
+        "Vestjylland": "denmark",
+        "Bergenhus": "denmark",
+        "Trondheim": "denmark",
+        "Akershus": "denmark",
+        "Borgarsysla": "denmark",
+        "Østjylland": "denmark",
+        "Lund": "denmark",
+        "København": "denmark",
+        "Gotland": "denmark",
+        "Slesvig": "denmark",
+        "Hälsingland": "sweden",
+        "Bergslagen": "sweden",
+        "Stockholm": "sweden",
+        "Östergötland": "sweden",
+        "Österbotten": "sweden",
+        "Åbo": "sweden",
+        "Nyland": "sweden",
+        "Reval": "sweden",
+        "Livland": "polish-lithuania",
+        "Riga": "polish-lithuania",
+        "Goldingen": "kurland",
+        "Zemaitija": "polish-lithuania",
+        "Königsberg": "brandenburg-prussia",
+        "Holstein": "denmark",
+        "Arkhangelsk": "russia",
+        "Olonets": "russia",
+        "Ladoga": "russia",
+        "Neva": "sweden",
+        "Pskov": "russia",
+        "Novgorod": "russia",
+        "Tver": "russia",
+        "Moskva": "russia",
+        "Beloozero": "russia",
+        "Vologda": "russia",
+        "Vladimir": "russia",
+        "Yaroslavl": "russia",
+        "Suzdal": "russia",
+        "Murom": "russia",
+        "Nizhny Novgorod": "russia",
+        "Perm": "russia",
+        "Viatka": "russia",
+        "Kazan": "russia",
+        "Volga": "russia",
+        "Ural": "russia",
+        "Tyumen": "russia",
+        "West Siberia": "russia",
+        "Polockas": "polish-lithuania",
+        "Nogai": "nogai",
+        "Kazakhstan": "kazakh",
+        "Oirat": "oirat",
+        "Mongolia": "mongolia",
+        "Manchu": "manchu",
+        "Furdan": "manchu",
+        "Timbuktu": "timbuktu",
+        "Songhai": "songhai",
+        "Mali": "mali",
+        "Gold Coast": "portugal",
+        "Katsina": "katsina",
+        "Benin": "benin",
+        "Kongo": "kongo",
+        "Angola": "portugal",
+        "Central Africa": "c-africa",
+        "Kilwa": "kilwa",
+        "Mutapa": "mutapa",
+        "Ethiopia": "ethiopia",
+        "Adal": "adal",
+        "Ajuuraan": "ajuuraan",
+        "Upper Egypt": "ottomans",
+        "Madagascar": "madagascar",
+        "Khiva": "khiva",
+        "Samarkand": "bukhara",
+        "Balkh": "bukhara",
+        "Isfahan": "persia",
+        "Herat": "persia",
+        "Basra": "basra",
+        "Fars": "fars",
+        "Baluchistan": "baluchistan",
+        "Najd": "najd",
+        "Hormuz": "portugal",
+        "Goa": "portugal",
+        "Delhi": "mughals",
+        "Doab": "mughals",
+        "Bengal": "bengal",
+        "Gujarat": "gujarat",
+        "Deccan": "bijapur",
+        "Hejaz": "hejaz",
+        "Mhumhain": "england",
+        "Laighin": "leinster",
+        "Wales": "england",
+        "Shrewsbury": "england",
+        "Oxford": "england",
+        "London": "england",
+        "Essex": "england",
+        "Wessex": "england",
+        "Amsterdam": "netherlands",
+        "Zeeland": "netherlands",
+        "Gelre": "netherlands",
+        "Friesland": "netherlands",
+        "Breda": "netherlands",
+        "Brugge": "spain",
+        "Gent": "spain",
+        "Antwerpen": "spain",
+        "Namur": "spain",
+        "Luxembourg": "spain",
+        "Artois": "spain",
+        "Liège": "liege",
+        "Picardie": "france",
+        "Caux": "france",
+        "Normandie": "france",
+        "Rennes": "france",
+        "Nante": "france",
+        "Maine": "france",
+        "Anjou": "france",
+        "Saintonge": "france",
+        "Bordeaux": "france",
+        "Poitou": "france",
+        "Orléans": "france",
+        "Berry": "france",
+        "Bourbon": "france",
+        "Limousin": "france",
+        "Armagnac": "france",
+        "Paris": "france",
+        "Champagne": "france",
+        "Lyon": "france",
+        "Bourgogne": "france",
+        "Franche-Comté": "spain",
+        "Avignon": "papal-states",
+        "Savoie": "savoy",
+        "Piemonte": "savoy",
+        "Genève": "switzerland",
+        "Bern": "switzerland",
+        "Sundgau": "austria",
+        "Lorraine": "lorraine",
+        "Pfalz": "the-palatinate",
+        "Trier": "trier",
+        "Köln": "cologne",
+        "Münster": "munster",
+        "Kleve": "cleves",
+        "Stettin": "stettin",
+        "Hamburg": "hamburg",
+        "Lübeck": "lubeck",
+        "Hannover": "brunswick",
+        "Braunschweig": "brunswick",
+        "Magdeburg": "magdeburg",
+        "Altmark": "brandenburg-prussia",
+        "Berlin": "brandenburg-prussia",
+        "Potsdam": "brandenburg-prussia",
+        "Neumark": "brandenburg-prussia",
+        "Kulm": "polish-lithuania",
+        "Poznań": "polish-lithuania",
+        "Kalisz": "polish-lithuania",
+        "Sieradz": "polish-lithuania",
+        "Warszawa": "polish-lithuania",
+        "Kraków": "polish-lithuania",
+        "Lublin": "polish-lithuania",
+        "Lwów": "polish-lithuania",
+        "Voluine": "polish-lithuania",
+        "Vilnius": "polish-lithuania",
+        "Silesia": "bohemia",
+        "Olomouc": "bohemia",
+        "Praha": "bohemia",
+        "Rudohori": "bohemia",
+        "Budejovice": "bohemia",
+        "Dresden": "saxony",
+        "Leipzig": "saxony",
+        "Wittenberg": "saxony",
+        "Nürnberg": "nuremberg",
+        "Regensburg": "bavaria",
+        "Landshut": "bavaria",
+        "München": "bavaria",
+        "Augsburg": "augsburg",
+        "Ulm": "ulm",
+        "Salzburg": "salzburg",
+        "Österreich": "austria",
+        "Wien": "austria",
+        "Tirol": "austria",
+        "Lienz": "austria",
+        "Karnten": "austria",
+        "Steiermark": "austria",
+        "Krain": "austria",
+        "Zagreb": "austria",
+        "Pozsony": "austria",
+        "Szepes": "austria",
+        "Sopron": "austria",
+        "Rijeka": "austria",
+        "Pest": "ottomans",
+        "Szabolcs": "ottomans",
+        "Bosnia": "ottomans",
+        "Beograd": "ottomans",
+        "Torda": "transylvania",
+        "Hunyad": "transylvania",
+        "Tirgoviste": "wallachia",
+        "Treviso": "venice",
+        "Brescia": "venice",
+        "Verona": "venice",
+        "Venezia": "venice",
+        "Cremona": "spain",
+        "Mantova": "mantua",
+        "Parma": "parma",
+        "Ferrara": "papal-states",
+        "Danzig": "polish-lithuania",
+        "Minskas": "polish-lithuania",
+        "Smolenskas": "polish-lithuania",
+        "Cernigovas": "polish-lithuania",
+        "Kijevas": "polish-lithuania",
+        "Podole": "polish-lithuania",
+        "Poltava": "polish-lithuania",
+        "Odoyev": "russia",
+        "Tambov": "russia",
+        "Saratov": "russia",
+        "Sarai": "russia",
+        "Astrakhan": "russia",
+        "Majar": "nogai",
+        "Terek": "gazikumukh",
+        "Circassia": "circassia",
+        "Zaporoze": "zaporozhie",
+        "Edisanas": "zaporozhie",
+        "Crimea": "crimea",
+        "Kyzyl-Yar": "crimea",
+        "Azov": "ottomans",
+        "Caffa": "ottomans",
+        "Basarabia": "ottomans",
+        "Suceava": "moldavia",
+        "Buzau": "wallachia",
+        "Beijing": "ming",
+        "Xi'an": "ming",
+        "Chengdu": "ming",
+        "Hangzhou": "ming",
+        "Canton": "ming",
+        "Korea": "korea",
+        "Honshu": "japan",
+        "Kyushu": "japan",
+        "Burma": "taungu",
+        "Siam": "ayutthaya",
+        "Malacca": "portugal",
+        "Aceh": "aceh",
+        "Brunei": "brunei",
+        "South Sumatra": "banten",
+        "Java": "demak",
+        "Moluccas": "netherlands",
+        "Timor": "netherlands",
+        "Philippines": "spain",
+        "Coromandel": "vijayanagar",
+        "Lisboa": "portugal",
+        "Porto": "portugal",
+        "Madeira": "portugal",
+        "Canarias": "spain",
+        "Navarra": "spain",
+        "Burgos": "spain",
+        "Salamanca": "spain",
+        "Madrid": "spain",
+        "Badajoz": "spain",
+        "Córdoba": "spain",
+        "Sevilla": "spain",
+        "Granada": "spain",
+        "Murcia": "spain",
+        "Zaragoza": "spain",
+        "Barcelona": "spain",
+        "València": "spain",
+        "Baleares": "spain",
+        "Gibraltar": "spain",
+        "Oran": "spain",
+        "Tlemcen": "spain",
+        "Mitidja": "algiers",
+        "Qafsah": "tunis",
+        "Tangiers": "portugal",
+        "Ceuta": "portugal",
+        "Beira": "portugal",
+        "Fez": "morocco",
+        "Gharb": "morocco",
+        "Sus": "morocco",
+        "Tafiltalt": "morocco",
+        "Provence": "france",
+        "Montpellier": "france",
+        "Toulouse": "france",
+        "Corsica": "genoa",
+        "Sardenya": "spain",
+        "Firenze": "tuscany",
+        "Pisa": "tuscany",
+        "Siena": "tuscany",
+        "Roma": "papal-states",
+        "Ancona": "papal-states",
+        "Napoli": "spain",
+        "Bari": "spain",
+        "Salerno": "spain",
+        "Palermo": "spain",
+        "Mesina": "spain",
+        "Malta": "knights",
+        "Ragusa": "ragusa",
+        "Zara": "venice",
+        "Creta": "venice",
+        "Kosovo": "ottomans",
+        "Albania": "ottomans",
+        "Yanya": "ottomans",
+        "Selanik": "ottomans",
+        "Edirne": "ottomans",
+        "Sofya": "ottomans",
+        "Athina": "ottomans",
+        "Morea": "ottomans",
+        "Naxos": "ottomans",
+        "Bangazi": "ottomans",
+        "Tunis": "tunis",
+        "Sousse": "tunis",
+        "Tripolis": "tripoli",
+        "Constantinople": "ottomans",
+        "Hüdavendigar": "ottomans",
+        "Kastamonu": "ottomans",
+        "Ankara": "ottomans",
+        "Amasya": "ottomans",
+        "Trebizond": "ottomans",
+        "Erzurum": "ottomans",
+        "Mush": "ottomans",
+        "Urfa": "ottomans",
+        "Mosul": "ottomans",
+        "Kirkuk": "ottomans",
+        "Tikrit": "ottomans",
+        "Baghdad": "ottomans",
+        "Halab": "ottomans",
+        "Tarabulus": "ottomans",
+        "Dimashq": "ottomans",
+        "Jaffa": "ottomans",
+        "Gazzah": "ottomans",
+        "Al-Quds": "ottomans",
+        "Qahirah": "ottomans",
+        "Iskandariyya": "ottomans",
+        "Dumyat": "ottomans",
+        "Adana": "ottomans",
+        "Karaman": "ottomans",
+        "Teke": "ottomans",
+        "Izmir": "ottomans",
+        "Menteşe": "ottomans",
+        "Rhodes": "ottomans",
+        "Cyprus": "ottomans",
+        "Tabriz": "persia",
+        "Tblisi": "georgia",
+        "Yerevan": "georgia",
+        "Shirvan": "shirvan",
+        "Imereti": "imereti",
+        "Guria": "imereti"
       }
     },
 };

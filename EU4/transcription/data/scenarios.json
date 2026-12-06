@@ -26,9 +26,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
       "firstPlayer": null,
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -57,9 +61,34 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "france": [
+            "1A",
+            "1B",
+            "1C"
+          ],
+          "castile": [
+            "1A",
+            "1B",
+            "1C"
+          ],
+          "england": [
+            "1A",
+            "1B",
+            "1C"
+          ],
+          "austria": [
+            "1A",
+            "1B",
+            "1C"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "france",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -88,9 +117,29 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "papal-states": [
+            "1F",
+            "1A",
+            "1C"
+          ],
+          "netherlands": [
+            "1D",
+            "1C",
+            "1F"
+          ],
+          "brandenburg": [
+            "1C",
+            "1A",
+            "1F"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "papal-states",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -119,9 +168,30 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "france": [
+            "2A",
+            "2B"
+          ],
+          "castile": [
+            "1A",
+            "1C"
+          ],
+          "england": [
+            "1A",
+            "1B"
+          ],
+          "portugal": [
+            "1B",
+            "1D"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "portugal",
+      "startAge": 1,
+      "startYear": 1492,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -147,9 +217,34 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "austria": [
+            "1A",
+            "2B",
+            "2C"
+          ],
+          "france": [
+            "2A",
+            "2B",
+            "2C"
+          ],
+          "castile": [
+            "2B",
+            "2C",
+            "3A"
+          ],
+          "england": [
+            "1B",
+            "1C",
+            "2A"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "austria",
+      "startAge": 2,
+      "startYear": 1511,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -157,27 +252,48 @@
       "title": "The Bourbonic Plague (4 players)",
       "source": "scenarios/scenarios-i-s1-05.md",
       "players": 4,
-      "realms": null,
+      "realms": [
+        "austria",
+        "castile",
+        "netherlands",
+        "france"
+      ],
       "realmsRaw": [
         "Austria",
         "Spain I",
         "Netherlands",
         "France"
       ],
-      "unresolved": [
-        "Austria",
-        "Spain I",
-        "Netherlands",
-        "France"
-      ],
+      "unresolved": [],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "austria": [
+            "2A",
+            "2C",
+            "2D"
+          ],
+          "castile": [],
+          "france": [
+            "2A",
+            "2B",
+            "2C"
+          ],
+          "netherlands": [
+            "1D",
+            "1C",
+            "1F"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "austria",
+      "startAge": 3,
+      "startYear": 1618,
+      "eventDisplay": 4,
       "eventDecks": null
     },
     {
@@ -204,9 +320,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "brandenburg",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -269,9 +389,13 @@
             "remove": "POLAND-r01c07",
             "add": "GENERIC-r02c06"
           }
-        ]
+        ],
+        "printed": {}
       },
       "firstPlayer": "ottomans",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": [
         {
           "age": 1,
@@ -441,9 +565,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "ottomans",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -474,9 +602,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "venice",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -494,21 +626,21 @@
         "Austria"
       ],
       "unresolved": [
-        "Prussia",
-        "Russia",
-        "France",
         "Spain",
-        "Great Britain",
-        "Austria"
+        "Great Britain"
       ],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "brandenburg-prussia",
+      "startAge": 4,
+      "startYear": 1783,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -537,9 +669,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "england",
+      "startAge": 2,
+      "startYear": 1515,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -566,9 +702,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "byzantium",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -593,9 +733,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "ulm",
+      "startAge": null,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -621,9 +765,34 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "netherlands": [
+            "1D",
+            "1C",
+            "1F"
+          ],
+          "sweden": [
+            "1A",
+            "1B",
+            "1C"
+          ],
+          "venice": [
+            "1F",
+            "1A",
+            "1D"
+          ],
+          "portugal": [
+            "1F",
+            "1B",
+            "1C"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "netherlands",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -646,9 +815,24 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {
+          "papal-states": [
+            "1F",
+            "1B",
+            "1C"
+          ],
+          "venice": [
+            "1F",
+            "1A",
+            "1D"
+          ]
+        }
       },
-      "firstPlayer": null,
+      "firstPlayer": "france",
+      "startAge": 1,
+      "startYear": 1494,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -656,27 +840,31 @@
       "title": "Same Sejm, But Different (3 players + 1 Bot)",
       "source": "scenarios/scenarios-iii-s3-03.md",
       "players": 3,
-      "realms": null,
+      "realms": [
+        "austria",
+        "brandenburg-prussia",
+        "russia",
+        "polish-lithuania"
+      ],
       "realmsRaw": [
         "Austria",
         "Prussia",
         "Russia",
         "P.-L. Commonwealth"
       ],
-      "unresolved": [
-        "Austria",
-        "Prussia",
-        "Russia",
-        "P.-L. Commonwealth"
-      ],
+      "unresolved": [],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "austria",
+      "startAge": 3,
+      "startYear": 1618,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -706,9 +894,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "england",
+      "startAge": 1,
+      "startYear": 1490,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -731,9 +923,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "france",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -757,9 +953,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "sweden",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -785,9 +985,13 @@
       "offLimitsAreas": [],
       "missions": {
         "picks": 2,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "portugal",
+      "startAge": 1,
+      "startYear": 1444,
+      "eventDisplay": null,
       "eventDecks": null
     },
     {
@@ -805,21 +1009,22 @@
         "France"
       ],
       "unresolved": [
-        "Netherlands",
         "Denmark",
         "Sweden",
-        "Austria",
-        "Spain II",
-        "France"
+        "Spain II"
       ],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
       "missions": {
         "picks": null,
-        "substitutions": []
+        "substitutions": [],
+        "printed": {}
       },
-      "firstPlayer": null,
+      "firstPlayer": "netherlands",
+      "startAge": 3,
+      "startYear": 1618,
+      "eventDisplay": null,
       "eventDecks": null
     }
   ]

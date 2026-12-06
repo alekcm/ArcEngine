@@ -53,10 +53,19 @@ test('edition сценария: читается из основного раз�
     assert.equal(edition('S3-02'), '1444', 'формулировка в буклете — «1444 side» без слова setup');
     assert.equal(edition('S3-03'), '1618', 'формулировка в буклете — «1618 side» без слова setup');
     assert.equal(edition('S3-06'), '1444', '1618 side встречается лишь в альтернативном старте');
-    for (const id of ['S1-05', 'S2-04', 'S3-03', 'S3-08']) {
+    // A 1618 Scenario is seated from the 1618 setup cards the Scenario tables
+    // print (S1-05 and S3-03 print all four of theirs); one whose Realms have no
+    // 1618 card in this build yet keeps `realms` null, so pickRealm stays open
+    // there instead of enforcing a roster the table cannot fill.
+    for (const id of ['S1-05', 'S3-03']) {
         const scenario = scenarios.find(s => s.id === id);
-        assert.equal(scenario.realms, null, `${id} нельзя ограничивать 1444 ростером`);
-        assert.ok(scenario.unresolved.length > 0, `${id} пока не имеет применимого 1618 setup`);
+        assert.ok(Array.isArray(scenario.realms), `${id} разыгрывается по своим 1618-картам`);
+        assert.deepEqual([...scenario.unresolved], [], `${id}: все печатные державы имеют 1618-карту`);
+    }
+    for (const id of ['S2-04', 'S3-08']) {
+        const scenario = scenarios.find(s => s.id === id);
+        assert.equal(scenario.realms, null, `${id} пока не имеет применимого 1618 setup`);
+        assert.ok(scenario.unresolved.length > 0, `${id}: названы державы без 1618-карты`);
     }
 });
 
@@ -81,14 +90,19 @@ test('pickRealm: сценарий S2-01 разыгрывают только 6 п
     assert.match(rejected.reason, /S2-01/);
 });
 
-test('pickRealm: без сценария (или со сценарием без разрешённого списка держав) ограничений нет', () => {
+test('pickRealm: без сценария нет списка держав, но карта стороны всё равно нужна', () => {
     const P = page();
     const open = lobby(P, '', 4);
     assert.equal(P.R.apply(open, { t: 'pickRealm', realm: 'venice' }, { seat: 0 }).ok, true);
-    // S2-04 names Realms this build cannot resolve to a playable 1444 setup
-    // card (1618-only) — its own `realms` is null, so pickRealm stays open.
+    // S2-04 opens on the 1618 side (its Time Period is 1783–1821, the 1618 map).
+    // Its own roster is not enforced — no 1618 card is read for its Realms — but
+    // the side still seats only Realms with a 1618 card: a 1444-only Realm
+    // (Venice) is refused by the card rule, not by the Scenario's list.
     const unresolved = lobby(P, 'S2-04', 4);
-    assert.equal(P.R.apply(unresolved, { t: 'pickRealm', realm: 'venice' }, { seat: 0 }).ok, true);
+    assert.equal(unresolved.opts.startYear, 1618);
+    const told = P.R.apply(unresolved, { t: 'pickRealm', realm: 'venice' }, { seat: 0 });
+    assert.equal(told.ok, false, 'венгерская 1444-карта не годится столу 1783 года');
+    assert.match(told.reason, /нет такой державы/);
 });
 
 /**
@@ -458,4 +472,28 @@ test('DEBT-SETUP-1: Netherlands выбирает одну из трёх пар �
     assert.equal(started.ok, true, started.reason);
     const nl = state.mats[0];
     assert.deepEqual([...nl.towns.map(t => t.name).sort()], ['Brugge', 'Gent'], 'в мате две выбранные Towns');
+});
+
+test('старт 1618 (S1-05): стол из четырёх карт 1618, Age III, свои миссии и 4 события', () => {
+    const P = page();
+    const state = started(P, 'S1-05', ['austria', 'castile', 'netherlands', 'france']);
+    assert.equal(state.turn.age, 3, 'Time Period 1618–1720 — Age III');
+    assert.equal(state.mats[0].religion, 'Counter-Reformed');
+    assert.equal(state.mats[2].religion, 'Protestant');
+    // The printed cards, not the 1444 ones: Austria's 1618 map towns include
+    // Silesia and Krajina, and Spain I carries its Distant Provinces.
+    assert.ok(state.mats[1].towns.some(t => t.name === 'Mexico'), 'у Испании дальние города');
+    assert.ok(state.mats[0].towns.some(t => t.name === 'Silesia'));
+    // "place only 4 Events on display … even if it has 4 players".
+    assert.equal(state.eventDisplay.length, 4);
+    // The Mission block underlines each Realm's own starting Missions.
+    assert.deepEqual([...state.mats[0].missions.map(m => m.id)],
+        ['AUSTRIA-r01c04', 'AUSTRIA-r01c06', 'AUSTRIA-r01c07']);
+    assert.deepEqual([...state.mats[3].missions.map(m => m.id)],
+        ['FRANCE-r01c04', 'FRANCE-r01c05', 'FRANCE-r01c06']);
+    // Spain I is printed with "None": it has no Mission hand to score.
+    assert.equal(state.mats[1].missions.length, 0);
+    // Its first player is the printed ›Austria, and the seating is clockwise.
+    assert.equal(state.turn.seat, 0);
+    assert.deepEqual([...state.turn.seating], [0, 1, 2, 3]);
 });

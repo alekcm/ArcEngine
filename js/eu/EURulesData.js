@@ -317,6 +317,11 @@ const EURulesData = {
         DUCATS: 15,
         MONARCH: 3,
         STABILITY: 0,
+        // The two sides the boards print (§3): each has its own setup cards, its
+        // own Provinces and its own starting position. A year is a board side,
+        // not a label: `setup` is the 1444 card of a Realm, `setup1618` the 1618 one.
+        SIDES: [1444, 1618],
+        SIDE_1618: 1618,
     },
 
     /**

@@ -529,7 +529,7 @@ test('NPR: карта настройки державы — не заявка п
     //
     // DEBT-DC-1 (closed): every landless Realm left is one the boards print
     // ONLY on the 1618 map (`set === '1618'`, no 1444 Capital Area to resolve
-    // at all — 29 of them, DEBT-BOT-4's own list) plus Netherlands (a 1444
+    // at all — 29 of them) plus Netherlands (a 1444
     // setup card of its own, but the 3 Towns it names sit nowhere on the
     // printed Areas — a separate, already-known gap). No Realm with a real
     // 1444 Capital Area is landless any more.

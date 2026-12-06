@@ -21,6 +21,9 @@ export const PROVINCE_ALIASES = {
     ulaidh: 'Ulaith', nantes: 'Nante', canaries: 'Canarias', sardegna: 'Sardenya',
     iskandariya: 'Iskandariyya', tripoli: 'Tripolis', 'new granada': 'New Grenada',
     tbilisi: 'Tblisi', tafilalt: 'Tafiltalt', 'nizhny novgor': 'Nizhny Novgorod',
+    // The setup cards abbreviate compass words ("C. America", "N. America") where
+    // the board prints them in full; nameKey splits "C." into a bare "c".
+    'c america': 'Central America',
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.
@@ -33,7 +36,25 @@ const TRADE_NODE_ALIASES = {
     'indian ocn': 'indian-ocean',
 };
 export const tradeNodeId = raw => TRADE_NODE_ALIASES[nameKey(raw)] || nameKey(raw).replaceAll(' ', '-');
-const SEA_ALIASES = { caribbean: 'CARIBBEAN SEA', 'gulf of lyon': 'GULF OF LION' };
+// Printed short forms of a Zone on the setup cards ("S.W. ATL.", "S.E. PACIFIC.",
+// "CARIB. SEA", "INDIAN OCN.") are the same Zone as the Sea table's full name.
+// Each pair is a spelling of the card, not a guess: the card and the table print
+// the two names for one Zone.
+const SEA_ALIASES = {
+    caribbean: 'CARIBBEAN SEA', 'carib sea': 'CARIBBEAN SEA', 'gulf of lyon': 'GULF OF LION',
+    // nameKey keeps single letters apart ("S.W." -> "s w"), so the card's
+    // compass abbreviations are listed in that shape.
+    's w atlantic': 'SOUTHWESTERN ATLANTIC', 's e atlantic': 'SOUTHEASTERN ATLANTIC',
+    's w atl': 'SOUTHWESTERN ATLANTIC', 's e atl': 'SOUTHEASTERN ATLANTIC',
+    'n w atl': 'NORTHWESTERN ATLANTIC', 'n e atl': 'NORTHEASTERN ATLANTIC',
+    's e pacific': 'SOUTHEASTERN PACIFIC', 'n w atlantic': 'NORTHWESTERN ATLANTIC',
+    'n e atlantic': 'NORTHEASTERN ATLANTIC', 'north sea': 'NORTH SEA',
+    'baltic sea': 'BALTIC SEA', 'red sea': 'EAST AFRICAN COAST',
+    'indian ocn': 'INDIAN OCEAN', 'indian ocean': 'INDIAN OCEAN',
+    'east indies': 'EAST INDIES', 'east afr coast': 'EAST AFRICAN COAST',
+    'c mediterranean': 'CENTRAL MEDITERRANEAN', 'eastern mediterranean': 'EASTERN MEDITERRANEAN',
+    'western mediterranean': 'WESTERN MEDITERRANEAN',
+};
 const MAIN_REGIONS = new Set(['Британия и Ирландия', 'Скандинавия и Финляндия', 'Франция и Нидерланды',
     'Иберия и Атлантические острова', 'Германия и Альпы', 'Италия и острова', 'Польша, Литва и Прибалтика',
     'Венгрия и Балканы', 'Восточная Европа и Поволжье', 'Кавказ', 'Анатолия, Левант и Египет', 'Северная Африка']);

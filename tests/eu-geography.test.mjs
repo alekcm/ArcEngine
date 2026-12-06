@@ -237,22 +237,30 @@ test('серверные комнаты и клиент: граф общий п�
     assert.throws(() => loadScripts(['js/eu/EUGeography.js']).get('EUGeography').book(), /не импортирована/);
 });
 
-test('старт 1618 и невыбранная пара Netherlands не маскируются под готовый старт', () => {
+test('старт 1618: держава без карты 1618 не садится, невыбранная пара Netherlands ждёт выбора', () => {
     const P = page(), rules = P.env.get('EURules');
-    for (const opts of [{ startYear: 1618 }, { scenario: 'S3-03' }]) {
+    // A 1618 table whose only seat holds a Realm this build has no 1618 card for
+    // is refused by the card rule, and nothing is written (§3).
+    for (const opts of [{ startYear: 1618 }, { scenario: 'S3-08' }]) {
         const state = P.State.create(opts);
         state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'france', ready: true });
         const before = JSON.stringify(state);
         const result = rules.apply(state, { t: 'start' }, { seat: 0 });
-        assert.equal(result.ok, false);
-        assert.match(result.reason, /1618.*DEBT-BOT-4/);
+        assert.equal(result.ok, false, JSON.stringify(opts));
         assert.equal(JSON.stringify(state), before);
     }
+    // The mat of a Realm with no card for the side throws; the 1444 mat of the
+    // same Realm builds as before, and NPR land is a fact of that side.
     const france = P.env.get('EUPlayers').realmById('france');
-    assert.throws(() => P.env.get('EUPlayers').mat(france, undefined, 1618), /стартов 1618/);
+    // France has a 1618 card (S1-05 prints it), so its 1618 mat builds; the
+    // Realm with no card of that side is the one that throws (Venice).
+    assert.ok(P.env.get('EUPlayers').mat(france, undefined, 1618).towns.length > 0);
+    const venice = P.env.get('EUPlayers').realmById('venice');
+    assert.throws(() => P.env.get('EUPlayers').mat(venice, undefined, 1618), /комплекта стартов/);
     const npr = P.env.get('EUNpr');
     assert.ok(npr.allProvinces(P.State.create(), 'france').length > 0);
     assert.equal(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').length, 0);
+    // A 1444 table with the Dutch still asks for the printed Province pair.
     const state = P.State.create();
     state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'netherlands', ready: true });
     assert.match(rules.apply(state, { t: 'start' }, { seat: 0 }).reason, /выберите стартовые провинции/);

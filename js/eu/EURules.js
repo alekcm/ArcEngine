@@ -343,16 +343,14 @@ EURules.add('pickRealm', {
         if (state.phase !== 'lobby') return { ok: false, reason: 'партия уже началась' };
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
-        // DEBT-BOT-4: every scenario this engine can start is the 1444 one (no
-        // 1618 setup card has been transcribed, so `set: '1618'` Realms — Spain,
-        // Russia, Polish-Lithuania… — have no starting Provinces to deal them).
-        // `r.setup` alone used to be the only filter; it happened to exclude the
-        // same 15 names today only because none of them has a setup card yet.
-        // The `r.set !== '1618'` check makes that exclusion a named rule instead
-        // of a coincidence, so a future setup-card addition for the 1618 map
-        // cannot silently leak a 1618-only Realm into a 1444 lobby.
+        // A Realm is playable when it has a printed setup card for THIS table's
+        // board side: `setup` (1444) or `setup1618`. The 1618 cards are read from
+        // the Scenario tables (S1-05, S3-03), so a 1618-only Realm — Spain,
+        // Russia, Polish-Lithuania — is seated by the Scenario that prints it,
+        // and a 1444-only Realm cannot leak into a 1618 lobby, or the reverse.
+        const side = EUGeography.year(state);
         const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
-            .some(r => r.id === cmd.realm && r.setup && r.set !== '1618');
+            .some(r => r.id === cmd.realm && !!EUPlayers.setupOf(r, side));
         if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         // A named Scenario with a resolved Player Realms list (`data/scenarios.json`)
         // only seats the Realms it prints — S2-01 is 6 named Realms, not any 17.
@@ -408,13 +406,18 @@ EURules.add('start', {
     apply(state) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'уже начато' };
         const sc = scenarioOf(state);
-        if (EUGeography.year(state) !== EUGeography.book().defaultYear || (sc && sc.edition === '1618')) {
-            return { ok: false, reason: 'География 1618 импортирована, но полный старт и колоды 1618 ещё не подключены (DEBT-BOT-4)' };
-        }
         const seated = state.seats.filter(s => s.realm);
+        // Every side of the board starts only from printed setup cards: a Realm
+        // this build has no card for cannot be dealt a mat (§3).
+        const side = EUGeography.year(state);
+        const endless = seated.filter(s => !EUPlayers.setupOf(EUPlayers.realm(s.realm), side));
+        if (endless.length) {
+            return { ok: false, reason: `нет стартовой карты ${side} года: `
+                + endless.map(s => realmTitle(s.realm)).join(', ') };
+        }
         // §03: a Realm whose setup prints alternative pairs of Provinces starts with the
         // pair its player chose in the lobby (DEBT-SETUP-1). Nothing is guessed.
-        const unchosen = seated.filter(s => (EUPlayers.realm(s.realm)?.setup || {}).provinceChoice
+        const unchosen = seated.filter(s => (EUPlayers.setupOf(EUPlayers.realm(s.realm), side) || {}).provinceChoice
             && (state.provinceChoices || {})[s.seat] === undefined);
         if (unchosen.length) {
             return { ok: false, reason: 'выберите стартовые провинции: ' + unchosen.map(s => realmTitle(s.realm)).join(', ') };
@@ -450,10 +453,14 @@ EURules.add('start', {
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
-            const pair = realm && realm.setup && realm.setup.provinceChoice
-                ? realm.setup.provinceOptions[(state.provinceChoices || {})[s.seat]] : null;
+            const card = EUPlayers.setupOf(realm, side);
+            const pair = card && card.provinceChoice
+                ? card.provinceOptions[(state.provinceChoices || {})[s.seat]] : null;
             // The chosen pair is the Realm's setup for this table; the rest of the mat is printed.
-            const setUp = pair ? { ...realm, setup: { ...realm.setup, provinces: pair, provinceChoice: false } } : realm;
+            const setUp = pair ? { ...realm,
+                [side === EURulesData.SETUP.SIDE_1618 ? 'setup1618' : 'setup']:
+                    { ...card, provinces: pair, provinceChoice: false } }
+                : realm;
             if (realm) state.mats[s.seat] = EUPlayers.mat(setUp, undefined, state);
             const mat = state.mats[s.seat];
             if (!mat) continue;
@@ -464,6 +471,12 @@ EURules.add('start', {
                 const pool = startingMissions(state, s.realm).map(m => m.id);
                 mat.missions = chosen.map(id => ({ id, scored: false }));
                 mat.missionsAside = pool.filter(id => !chosen.includes(id));
+            } else if (sc && sc.missions && sc.missions.printed
+                && Object.hasOwn(sc.missions.printed, s.realm)) {
+                // A Scenario that underlines its starting Missions deals exactly
+                // those (S1-05: Austria 2A, 2C, 2D; Spain I none at all).
+                mat.missions = EUPlayers.printedMissionPool(state, s.realm)
+                    .map(id => ({ id, scored: false }));
             } else {
                 // §17.2: the Realm opens with its starting Missions in hand, so a
                 // player never has to ask the table to deal them.
@@ -502,9 +515,11 @@ EURules.add('start', {
         state.tradeDeck = newTradeDeck(state);
         // §12.4: the Merchants stand where the setup cards print them, from Round one.
         merchantTable(state, true);
-        // The Round opens where the printed sequence opens: the Draw Phase.
+        // The Round opens where the printed sequence opens: the Draw Phase. A
+        // Scenario whose Time Period starts in a later Age (1618 opens in Age
+        // III) opens the clock there, with that Age's own Event deck (§16.2).
         state.turn = {
-            age: 1, round: 1, phase: 'draw', seat: first.seat, step: '',
+            age: (sc && sc.startAge) || 1, round: 1, phase: 'draw', seat: first.seat, step: '',
             first: first.seat,            // who holds the First Player token
             order: [],                    // seats in pass order, filled while passing
             seating: order.map(s => s.seat), // the clockwise order of play
@@ -1433,8 +1448,10 @@ EURules.resolveUnpicked = null;
  * table with no Scenario named plays exactly as it always has.
  * @returns {{id: string, realms: string[]|null, offLimitsAreas: string[],
  *   edition?: string, firstPlayer?: string, eventDecks?: Array<{age:number,first:string[],second:string[]}>,
- *   tradeDeck: {dagger: boolean, star: boolean}|null,
- *   missions: {picks: number|null, substitutions: Array<{realm:string,remove:string,add:string}>}}|null}
+ *   tradeDeck: {dagger: boolean, star: boolean}|null, startAge?: number|null,
+ *   startYear?: number|null, eventDisplay?: number|null,
+ *   missions: {picks: number|null, substitutions: Array<{realm:string,remove:string,add:string}>,
+ *     printed?: Record<string, string[]>}}|null}
  */
 function scenarioOf(state) {
     const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : null);
@@ -3206,7 +3223,7 @@ EURules.add('pickProvinces', {
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
         if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
-        const setup = (EUPlayers.realm(seat.realm) || {}).setup || {};
+        const setup = EUPlayers.setupOf(EUPlayers.realm(seat.realm), EUGeography.year(state)) || {};
         if (!setup.provinceChoice) return { ok: false, reason: 'у этой державы стартовая пара провинций одна' };
         const options = setup.provinceOptions || [];
         const index = Number(cmd.index);
@@ -3230,7 +3247,8 @@ EURules.add('pickProvinces', {
  */
 EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
     const me = EUState.seatOf(state, seat);
-    const setup = me && me.realm ? (EUPlayers.realm(me.realm) || {}).setup || {} : {};
+    const realm = me && me.realm ? EUPlayers.realm(me.realm) : null;
+    const setup = (realm && EUPlayers.setupOf(realm, EUGeography.year(state))) || {};
     if (!setup.provinceChoice || state.phase !== 'lobby') return null;
     const picked = (state.provinceChoices || {})[seat];
     return {
@@ -6970,8 +6988,11 @@ EURules.add('botSeat', {
             return { ok: false, reason: 'такой сложности буклет не печатает: ' + cmd.level };
         }
         if (cmd.realm) {
+            // A bot sits down like a player: only a Realm with a setup card for
+            // this table's side of the board (the 1618 side of a 1618 table).
             const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
-                .some(r => r.id === cmd.realm && r.setup);
+                .some(r => r.id === cmd.realm
+                    && EUPlayers.setupOf(r, EUGeography.year(state)));
             if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
             if (state.seats.some(s => s.seat !== seat.seat && s.realm === cmd.realm)) {
                 return { ok: false, reason: 'держава уже занята' };
@@ -7453,12 +7474,16 @@ EURules.eventDeck = function eventDeck(state, age, half) {
  */
 EURules.dealEvents = function dealEvents(state) {
     const seated = state.seats.filter(s => s.realm).length;
-    // §20.2: "reveal Events as in a 4-player game" — five cards, not three.
-    const size = (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
-        + EURulesData.EVENT.DISPLAY_EXTRA;
+    // §20.2: "reveal Events as in a 4-player game" — five cards, not three. A
+    // Scenario that prints its own display size (S1-05: "place only 4 Events on
+    // display … even if it has 4 players") overrides the generic +1.
+    const sc = scenarioOf(state);
+    const size = sc && sc.eventDisplay
+        ? sc.eventDisplay
+        : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
+            + EURulesData.EVENT.DISPLAY_EXTRA;
     const age = state.turn.age;
     // Two Rounds per half of an Age where the Scenario prints its halves.
-    const sc = scenarioOf(state);
     const half = sc && sc.eventDecks ? (state.turn.round <= 2 ? 1 : 2) : 0;
     const pile = state.eventDeck && state.eventDeck.age === age && (state.eventDeck.half || 0) === half
         ? state.eventDeck

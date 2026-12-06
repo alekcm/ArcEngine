@@ -72,42 +72,40 @@ test('команды: неизвестная, чужая роль и плохо�
     assert.equal(JSON.stringify(state), frozen, 'отказы не меняют состояние ни на байт');
 });
 
-test('DEBT-BOT-4: ровно 15 держав помечены set=1618, Netherlands — нет; pickRealm их не берёт', () => {
+test('1618: держава берётся в лобби, только если у неё есть стартовая карта её стороны', () => {
     const page = loadScripts(LAYER);
-    const L = { State: page.get('EUState'), Rules: page.get('EURules'), View: page.get('EUView') };
+    const L = { State: page.get('EUState'), Rules: page.get('EURules') };
     const EU_DATA = page.get('EU_DATA');
     const only1618 = [...EU_DATA.realms.realms].filter(r => r.set === '1618').map(r => String(r.id)).sort();
-    // DEBT-DC-1 (closed): the Distant Continents realm aid prints economy as
-    // "2D"/"Muslim 15D+v", not WE/EE's "C 9+v" — once the importer reads that
-    // format too, 15 more DC Realms with no 1444 table row at all join this
-    // list (Aceh, Banten, Basra, Bukhara, Demak, Fulo, Jenne, Kanem Bornu,
-    // Kazakh, Khiva, Mughals, Persia, Taungu, Warsangali, Yarkand) — and Nogai,
-    // previously miscounted as 1618-only by the very same parsing bug, now
-    // correctly reads `both` (its own 1444 row is "2D").
-    assert.deepEqual(only1618, ['aceh', 'algiers', 'banten', 'basra', 'brandenburg-prussia',
-        'bukhara', 'demak', 'fulo', 'gazikumukh', 'jenne', 'kanem-bornu', 'kazakh', 'khiva',
-        'kurland', 'mughals', 'parma', 'persia', 'polish-lithuania', 'russia', 'spain', 'stettin',
-        'taungu', 'transylvania', 'tripoli', 'tuscany', 'warsangali', 'wolgast', 'yarkand',
-        'zaporozhie']);
+    // The 1618 side of the aid: a Realm with no 1444 tax and no 1444 card. Its
+    // playability is now its 1618 card, so the list stays what the aid says and
+    // the lobby rule becomes the card, not the flag.
+    assert.equal(only1618.length, 29);
+    assert.ok(only1618.includes('spain') && only1618.includes('russia'));
     assert.equal(EU_DATA.realms.realms.find(r => r.id === 'netherlands').set, 'both',
         'Netherlands имеет 1444-карту (Dutch Revolt), хоть tax1444 и пуст — не 1618-только');
-    const state = L.State.create({ seed: 1 });
-    state.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
+
+    // A 1444 table: a Realm with no 1444 card (and no 1618 card of this table's
+    // side either) is not seated.
+    const y1444 = L.State.create({ seed: 1 });
+    y1444.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
     for (const realm of only1618) {
-        assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm }, { seat: 0 }).ok, false,
-            realm + ': 1618-только держава не выбирается в 1444-партии');
+        assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm }, { seat: 0 }).ok, false,
+            realm + ': держава без 1444-карты не выбирается в 1444-партии');
     }
-    // The guard is a named rule (`r.set !== '1618'`), not a coincidence of
-    // `r.setup` being empty: a Realm that somehow got BOTH a setup card and the
-    // 1618 flag must still be refused.
-    const franceEntry = EU_DATA.realms.realms.find(r => r.id === 'france');
-    const savedSet = franceEntry.set;
-    franceEntry.set = '1618';
-    assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, false,
-        'set=1618 отказывает, даже когда setup-карта есть');
-    franceEntry.set = savedSet;
-    assert.equal(L.Rules.apply(state, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, true,
-        'france снова берётся после возврата set=both');
+    assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, true);
+
+    // A 1618 table: the four Realms whose 1618 cards the Scenario tables print
+    // are seated, and a 1444-only Realm is refused there.
+    const y1618 = L.State.create({ seed: 2, scenario: 'S1-05' });
+    y1618.seats.push({ seat: 0, name: 'Боря', realm: null, ready: false, host: true, connected: true });
+    assert.equal(y1618.opts.startYear, 1618);
+    for (const realm of ['austria', 'castile', 'netherlands', 'france']) {
+        assert.equal(L.Rules.apply(y1618, { t: 'pickRealm', realm }, { seat: 0 }).ok, true, realm);
+        L.Rules.apply(y1618, { t: 'pickRealm', realm: 'england' }, { seat: 0 });
+    }
+    assert.equal(L.Rules.apply(y1618, { t: 'pickRealm', realm: 'england' }, { seat: 0 }).ok, false,
+        'England без 1618-карты в этой сборке не садится за стол 1618');
 });
 
 test('команды: seq растёт только при изменении, журнал пишется один раз', () => {

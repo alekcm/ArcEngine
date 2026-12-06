@@ -1602,7 +1602,7 @@ const EUApp = {
             </header>
             <div class="eu-seat-realm">
                 <b>${realm ? esc(realm.name.replace('*', '')) : 'держава не выбрана'}</b>
-                ${realm ? `<span>${esc(EUGeography.capitalArea(realm, v) || '')}</span>` : ''}
+                ${realm ? `<span>${esc(EUGeography.capitalAreaFor(realm, v) || '')}</span>` : ''}
             </div>
             <footer>${s.realm ? (s.ready ? 'готов' : 'не готов') : '—'}</footer>`;
 
@@ -1615,11 +1615,12 @@ const EUApp = {
             mine.value = '';
             mine.textContent = '— выбрать державу —';
             picker.appendChild(mine);
-            for (const r of playableRealms(v.opts && v.opts.scenario)) {
+            for (const r of playableRealms(v.opts && v.opts.scenario, v.opts && v.opts.startYear)) {
                 if (taken.has(r.id)) continue;
                 const o = document.createElement('option');
                 o.value = r.id;
-                o.textContent = r.name.replace('*', '') + ' · ' + (r.tax1444 == null ? '?' : r.tax1444) + ' дукатов';
+                const tax = r['tax' + EUGeography.year(v.opts && v.opts.startYear)];
+                o.textContent = r.name.replace('*', '') + ' · ' + (tax == null ? '?' : tax) + ' дукатов';
                 if (r.id === s.realm) o.selected = true;
                 picker.appendChild(o);
             }
@@ -1813,13 +1814,14 @@ const EUApp = {
 
     // --- tab: the 17 starting positions -----------------------------------
     renderRealms() {
+        const year = EUGeography.year(this.view && this.view.opts && this.view.opts.startYear);
         const wrap = document.createElement('div');
         wrap.className = 'eu-realms';
-        wrap.innerHTML = '<p class="eu-lede">Семнадцать держав, с которых начинается партия 1444 года: ' +
-            'столичная область, стартовый налог, религия, провинции, влияние, армия и правитель.</p>';
+        wrap.innerHTML = '<p class="eu-lede">Державы, с которых начинается партия ' + esc(String(year))
+            + ' года: столичная область, стартовый налог, религия, провинции, влияние, армия и правитель.</p>';
         const grid = document.createElement('div');
         grid.className = 'eu-grid';
-        for (const r of playableRealms()) grid.appendChild(this.realmCard(r));
+        for (const r of playableRealms('', year)) grid.appendChild(this.realmCard(r, year));
         wrap.appendChild(grid);
         this.body.appendChild(wrap);
     },
@@ -1828,8 +1830,9 @@ const EUApp = {
      * One Realm card: the face a player sees on the table.
      * @param {any} r record from EU_DATA.realms.realms
      */
-    realmCard(r) {
-        const s = r.setup || {};
+    realmCard(r, year) {
+        const s = realmSetup(r, year);
+        const side = EUGeography.year(year);
         const el = document.createElement('article');
         el.className = 'eu-card';
         const ruler = s.ruler || {};
@@ -1843,16 +1846,16 @@ const EUApp = {
         const military = (s.military || []).map(m =>
             `<li><span>${esc(m.where)}</span><em>${esc(m.what)}</em></li>`).join('');
         const merchants = (s.merchants || []).map(m => `<li>${EUApp.ico('trade-node', 14)}${esc(m)}</li>`).join('');
-        const rel = religionLabel(r.religion1444);
+        const rel = religionLabel(r['religion' + side] || r.religion1444);
 
         el.innerHTML = `
             <div class="eu-card-head">
                 <h2>${esc(r.name.replace('*', ''))}</h2>
-                <div class="eu-money">${EUApp.ico('ducats', 18)}<b>${r.tax1444 == null ? '—' : r.tax1444}</b></div>
+                <div class="eu-money">${EUApp.ico('ducats', 18)}<b>${r['tax' + side] == null ? '—' : r['tax' + side]}</b></div>
             </div>
             <div class="eu-card-sub">
                 <span class="eu-rel">${EUApp.ico(rel.icon, 14)}${rel.title}</span>
-                <span class="eu-cap">${esc(EUGeography.capitalArea(r) || '—')}</span>
+                <span class="eu-cap">${esc(EUGeography.capitalAreaFor(r, side) || '—')}</span>
             </div>
             <div class="eu-ruler">
                 <span class="eu-ruler-name">${esc(title)}</span>
@@ -1869,7 +1872,7 @@ const EUApp = {
             </div>
             <div class="eu-card-foot">
                 ${s.colonists ? EUApp.ico('colonist', 14) + `<span>колонистов: ${s.colonists}</span>` : ''}
-                ${r.marker1444 ? `<span class="eu-marker">${esc(r.marker1444)}</span>` : ''}
+                ${r['marker' + side] ? `<span class="eu-marker">${esc(r['marker' + side])}</span>` : ''}
             </div>`;
         return el;
     },
@@ -2090,9 +2093,16 @@ const EUApp = {
     power(id, value) { return `<span class="eu-pw">${EUApp.ico(id, 15)}<b>${value}</b></span>`; },
 };
 
-/** Every playable Realm of the 1444 side, in the order of the setup cards. */
-function playableRealms(scenarioId) {
-    const all = (EU_DATA.realms.realms || []).filter(r => r.setup);
+/**
+ * Every playable Realm of one side of the board, in the order of the setup
+ * cards: the 1444 side is every Realm with `setup` (the book's default), the
+ * 1618 side every Realm whose Scenario table prints a 1618 card.
+ * @param {string} [scenarioId]
+ * @param {number} [year]
+ */
+function playableRealms(scenarioId, year) {
+    const side = EUGeography.year(year);
+    const all = (EU_DATA.realms.realms || []).filter(r => EUPlayers.setupOf(r, side));
     const list = (EU_DATA.scenarios && EU_DATA.scenarios.scenarios) || [];
     const sc = scenarioId ? list.find(s => s.id === scenarioId) : null;
     // A Scenario with a resolved Player Realms list only offers those Realms in
@@ -2100,6 +2110,17 @@ function playableRealms(scenarioId) {
     // Scenario's Key Information); a Scenario this build could not resolve
     // (realms: null) offers every playable Realm, exactly as an unnamed table does.
     return sc && sc.realms ? all.filter(r => sc.realms.includes(r.id)) : all;
+}
+
+/**
+ * The setup card a Realm shows on the board of `year`: the 1618 table of a
+ * 1618 side, the printed 1444 card otherwise.
+ * @param {any} r
+ * @param {number} [year]
+ */
+function realmSetup(r, year) {
+    const side = EUGeography.year(year);
+    return EUPlayers.setupOf(r, side) || r.setup || {};
 }
 
 /** One Realm record by id (or null). */
