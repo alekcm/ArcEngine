@@ -615,3 +615,43 @@ test('§13.4: NPR обороняет морскую зону флотом по �
     assert.equal(battle.nprUnits, 5);
     assert.equal(battle.sea, true);
 });
+
+test('§11.3/§5.2: зов союзника — влияние, активный союз и союзные отряды', () => {
+    const P = page();
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    const state = P.State.create({ seed: 91, scenario: 'S2-01' });
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            R(P).apply(state, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+                { seat: seat.seat });
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    const eng = Object.values(state.mats).find(m => m.id === 'england');
+    const seat = Number(Object.keys(state.mats).find(k => state.mats[k] === eng));
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    eng.monarch = { adm: 5, dip: 5, mil: 5 };
+    eng.influence = [{ area: 'PORTUGAL', value: 3 }];
+    eng.ducats = 100;
+    assert.equal(R(P).apply(state, { t: 'declareWar', realm: 'castile', casus: true }, { seat }).ok, true);
+    const war = state.wars.filter(w => w.attacker === 'england').slice(-1)[0];
+    state.pendingWar = { of: 'england', war: war.id, defender: 'castile' };
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    const Budget = P.env.get('EUBudget');
+    const before = { mp: eng.monarch.mil, avail: Budget.reserve(eng).available };
+    const cta = R(P).apply(state, { t: 'callToArms', realm: 'portugal',
+        influence: [{ area: 'PORTUGAL', count: 2 }] }, { seat });
+    assert.equal(cta.ok, true, cta.reason);
+    // ½ of Portugal's printed Tax Value 6, capped at 5, arrives as Allied Units.
+    assert.equal(log(cta).units, 3);
+    // \"Gain 1 Military Power if the NPR Ally is adjacent to a new Enemy.\"
+    assert.equal(eng.monarch.mil, before.mp + 1);
+    assert.equal(Budget.reserve(eng).available, before.avail + 3);
+    assert.ok(eng.activeAllies.includes('portugal'));
+    assert.ok(state.wars.some(w => w.attacker === 'portugal' && w.defender === 'castile'));
+});

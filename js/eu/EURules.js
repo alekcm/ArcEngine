@@ -4849,6 +4849,194 @@ EURules.add('alliance', {
 });
 
 /**
+ * Call to Arms — rules/05 §5.2 "Call to Arms (0–2 Influence per Alliance)" and
+ * rules/11 §11.3. An NPR Ally answers by rule: the token flips to the Active
+ * Ally side, ½ of its Tax Value (max 5) arrives in your Available Manpower as
+ * Allied Units, and 1 Military Power comes back when it borders a new Enemy.
+ * Costs: 2 Influence (Offensive CtA) or 1 (Defensive CtA) for each NPR Ally.
+ *   {realm, defensive?: bool, influence?: [{area, count}]}
+ */
+EURules.add('callToArms', {
+    hint: 'позвать союзника в войну: NPR — за влияние, PR — бесплатно (реакция)',
+    fields: { realm: 'string', defensive: 'bool?', influence: 'array?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const ally = matOf(state, cmd.realm);
+        const isNpr = EUNpr.isNpr(state, cmd.realm);
+        if (!ally && !isNpr) return { ok: false, reason: 'такой державы нет' };
+        if (!hasToken(mat, 'alliances', cmd.realm)) {
+            return { ok: false, reason: 'с этой державой нет союза' };
+        }
+        const war = state.pendingWar && state.pendingWar.of === mat.id ? state.pendingWar : null;
+        const defensive = !!cmd.defensive;
+        if (!war && !defensive) {
+            return { ok: false, reason: 'CtA отправляют вместе со своей войной или в ответ на нападение' };
+        }
+        // A PR answer is the receiver's own Reaction (`ctaAnswer`), never this one.
+        if (ally && !isNpr) return { ok: false, reason: 'игрока зовут отдельно: он отвечает сам' };
+
+        // "They are at Peace." A called NPR must not already be in a War.
+        const inWar = state.wars.some(w => !w.ended && (w.attacker === cmd.realm || w.defender === cmd.realm));
+        if (inWar) return { ok: false, reason: 'этот союзник уже в войне' };
+        // "adjacent either to your Realm, or to a new Enemy".
+        const enemy = defensive
+            ? (state.pendingWar && state.wars.find(w => w.id === state.pendingWar.war) && state.wars.find(w => w.id === state.pendingWar.war).attacker)
+            : (cmd.casus === undefined ? (war && war.defender) : cmd.defender);
+        const adjacent = (realm, other) => {
+            if (!other) return false;
+            const mine = new Set(EUNpr.areaNames(state, realm).map(a => String(a).toUpperCase()));
+            const theirs = new Set([...(EUNpr.areaNames(state, other).map(a => String(a).toUpperCase())),
+                ...(state.adjacency && Object.keys(state.adjacency).filter(k => (state.adjacency[k] || [])
+                    .some(a => String(a).toUpperCase() === other.toUpperCase())) || [])]);
+            for (const a of mine) {
+                if (theirs.has(a)) return true;
+                for (const n of (state.adjacency[a] || [])) {
+                    if (theirs.has(String(n).toUpperCase())) return true;
+                }
+            }
+            return false;
+        };
+        const nearEnemy = !!enemy && adjacent(cmd.realm, enemy);
+        if (!nearEnemy && !adjacent(cmd.realm, mat.id)) {
+            return { ok: false, reason: 'союзник не граничит ни с вами, ни с новым врагом' };
+        }
+
+        // The Influence price: 2 Offensive, 1 Defensive, per NPR Ally.
+        const price = defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
+        const named = new Set((Array.isArray(cmd.influence) ? cmd.influence : [])
+            .map(row => String(EUGeography.areaName(row.area, state) || '').toUpperCase())
+            .filter(Boolean));
+        if (named.size) {
+            const held = (mat.influence || [])
+                .filter(i => named.has(String(i.area).toUpperCase()))
+                .reduce((n, i) => n + (i.value || 0), 0);
+            if (held < price) {
+                return { ok: false, reason: `в названных областях только ${held} влияния, нужно ${price}` };
+            }
+        }
+        const paid = removeInfluence(state, mat, price, named.size ? named : null);
+        if (paid.removed < price) {
+            return { ok: false, reason: `нужно ${price} влияния за союзника` };
+        }
+
+        // "Flip the Alliance token to the Active Ally side."
+        mat.activeAllies = (mat.activeAllies || []).includes(cmd.realm)
+            ? mat.activeAllies : (mat.activeAllies || []).concat([cmd.realm]);
+        // "Add NPR Units to your Available Manpower equal to ½ of the Tax Value of
+        // all Provinces Owned by that NPR Ally and their Vassals (max. 5 Units)."
+        const tax = EUNpr.strength(state, cmd.realm);
+        const units = Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.floor(tax * EURulesData.DIPLO.CTA_HALF));
+        // The Allied Units land in Available Manpower; the Reserve is read from
+        // the mat, and an untouched mat has no number of its own yet (EUBudget
+        // falls back to the printed setup), so the gain is applied to that number.
+        const reserve = EUBudget.reserve(mat);
+        mat.alliedUnits = (mat.alliedUnits || 0) + units;
+        mat.manpowerAvailable = reserve.available + units;
+        // "Gain 1 Military Power if the NPR Ally is adjacent to a new Enemy."
+        const mp = nearEnemy ? EURulesData.DIPLO.CTA_ADJACENT_MP : 0;
+        mat.monarch.mil = (mat.monarch.mil || 0) + mp;
+
+        // The NPR joins the War on your side: War tokens against the Enemy.
+        const foes = defensive
+            ? (state.wars || []).filter(w => !w.ended && w.defender === mat.id).map(w => w.attacker)
+            : (war ? [war.defender] : []);
+        for (const foe of [...new Set(foes)]) {
+            if (warBetween(state, cmd.realm, foe)) continue;
+            state.wars = (state.wars || []).concat([{
+                id: 'war-' + ((state.warSeq || 0) + 1),
+                attacker: cmd.realm, defender: foe,
+                since: { age: state.turn.age, round: state.turn.round },
+                casus: true, allyOf: mat.id,
+            }]);
+            state.warSeq = (state.warSeq || 0) + 1;
+        }
+        return { ok: true, log: { kind: 'cta', data: {
+            seat: ctx.seat, ally: cmd.realm, defensive, price, spent: paid.areas, units, tax, mp,
+            active: true, adjacent: nearEnemy } } };
+    },
+});
+
+/**
+ * Answering a CtA — rules/11 §11.3 "Receiving a CtA", "Accepting a CtA" and
+ * "Refusing a CtA". The caller is the Realm that was called; `accept` joins the
+ * War on the sender's side, `accept: false` runs the refusal steps: the Alliance
+ * ends, and a Refused Defensive CtA costs 2 Prestige and 5 Influence.
+ *   {from, accept, war?: id, token?: bool}
+ */
+EURules.add('ctaAnswer', {
+    hint: 'ответ на зов в войну: принять или отказаться (реакция, правила §11.3)',
+    fields: { from: 'string', accept: 'bool', token: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        // The sender may be a PR at this table or an NPR the Realm is Allied to;
+        // only a Realm's own Alliance list can carry the token, so the NPR side is
+        // a record with that one list.
+        const caller = matOf(state, cmd.from) || (EUNpr.isNpr(state, cmd.from)
+            ? { id: cmd.from, alliances: [mat.id] } : null);
+        if (!caller) return { ok: false, reason: 'зовущей державы нет' };
+        if (!hasToken(mat, 'alliances', cmd.from)) {
+            return { ok: false, reason: 'с этой державой нет союза' };
+        }
+        const accept = !!cmd.accept;
+        const defensive = !!cmd.defensive || (state.pendingWar && state.pendingWar.of === cmd.from
+            && state.wars.some(w => w.id === state.pendingWar.war && w.defender === cmd.from));
+        if (!accept) {
+            // "When you refuse a CtA, the Alliance with the sender is terminated."
+            mat.alliances = (mat.alliances || []).filter(a => a !== cmd.from);
+            caller.alliances = (caller.alliances || []).filter(a => a !== mat.id);
+            mat.activeAllies = (mat.activeAllies || []).filter(a => a !== cmd.from);
+            // "If this is a Defensive CtA, you lose 2 Prestige and must remove 5
+            // Influence from your former Ally's Areas."
+            let prestige = 0;
+            let influence = 0;
+            if (defensive) {
+                mat.prestige = (mat.prestige || 0) - EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
+                prestige = EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
+                // "remove 5 Influence from your former Ally's Areas" — only there,
+                // so 5 is the most it can take; when the Ally's Areas hold fewer,
+                // the removal stops at what they hold and no other Area is touched.
+                const areas = new Set(EUNpr.areaNames(state, cmd.from).map(a => String(a).toUpperCase()));
+                const paid = removeInfluence(state, mat, EURulesData.DIPLO.CTA_REFUSE_INFLUENCE,
+                    areas.size ? areas : null);
+                influence = paid.removed;
+            }
+            // "If your former Ally is an NPR … you must place a Truce token on their
+            // Capital (and if a PR, they must on yours)."
+            if (EURulesData.DIPLO.CTA_REFUSE_TRUCE) {
+                state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.from,
+                    untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
+            }
+            return { ok: true, log: { kind: 'ctaRefused', data: {
+                seat: ctx.seat, from: cmd.from, defensive, prestige, influence } } };
+        }
+        // Accepting: join the War on the caller's side.
+        const foe = state.wars.find(w => !w.ended && w.id === (cmd.war || (state.pendingWar && state.pendingWar.war)))
+            || state.wars.find(w => !w.ended && w.defender === cmd.from && w.attacker !== mat.id)
+            || state.wars.find(w => !w.ended && w.attacker === cmd.from && w.defender !== mat.id);
+        if (!foe) return { ok: false, reason: 'войны, к которой зовут, нет' };
+        const enemy = foe.attacker === cmd.from ? foe.defender : foe.attacker;
+        if (enemy === mat.id) return { ok: false, reason: 'это ваша собственная война' };
+        if (!warBetween(state, mat.id, enemy)) {
+            state.wars = (state.wars || []).concat([{
+                id: 'war-' + ((state.warSeq || 0) + 1),
+                attacker: mat.id, defender: enemy,
+                since: { age: state.turn.age, round: state.turn.round },
+                casus: true, joined: foe.id,
+            }]);
+            state.warSeq = (state.warSeq || 0) + 1;
+        }
+        // "Return to the appropriate step of the Declare War Action sequence" — no
+        // Turn is spent by answering; the War itself already spent the caller's.
+        return { ok: true, log: { kind: 'ctaAccepted', data: {
+            seat: ctx.seat, from: cmd.from, defensive, war: foe.id, enemy } } };
+    },
+});
+
+/**
  * Declare War — 05-basic-actions §5.5 "Declare War", 09a §9.1: 1 Military Power,
  * War tokens on both capitals, −2 Stability without a Casus Belli and −1 more
  * against a Realm you are Married to. An Ally or a Realm under Truce cannot be

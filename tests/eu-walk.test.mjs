@@ -518,6 +518,82 @@ test('обход: четыре раунда всеми командами, ка�
             put('action');
             if (act(0, { t: 'defendNpr', where: area, npr: npr.id }, { must: false })) fought = true;
             clearBattles();
+            // §13.4 "NPRs defending Sea Zones": the same fight when the Ships sail
+            // in — a War with an NPR whose Ports face a Zone that holds this
+            // Realm's Ships.
+            // §13.4 "NPRs defending Sea Zones": a War with an NPR whose Ports face a
+            // Zone that holds this Realm's Ships. The NPR is called by name, so the
+            // walk asks every NPR at War whether it has NC in any Zone where the
+            // Realm keeps Ships, and fights the first such answer.
+            // The NPR the walk fights at sea must actually hold Ports on that Sea,
+            // so when nobody at War has NC there, the walk Declares War on one that
+            // does — that is what a table would have to do to reach this battle.
+            const EUNPR = P.env.get('EUNpr');
+            const myZones = [...new Set((state.mats[0].armies || [])
+                .map(a => String(a.where || '').toUpperCase())
+                .filter(k => k && !k.startsWith('PORT:')))];
+            const findSeaFoe = () => {
+                const holders = Object.values(state.mats).filter(Boolean).map(m => m.id);
+                for (const realm of EUNPR.realms()) {
+                    if (holders.includes(realm.id)) continue;
+                    const atWar = (state.wars || []).some(w => !w.ended
+                        && ((w.attacker === state.mats[0].id && w.defender === realm.id)
+                            || (w.defender === state.mats[0].id && w.attacker === realm.id)));
+                    if (!atWar) continue;
+                    for (const zone of myZones) {
+                        if (EUNPR.nc(state, realm.id, zone).nc > 0) return { npr: realm.id, zone };
+                    }
+                }
+                return null;
+            };
+            let zoneFoe = findSeaFoe();
+            if (!zoneFoe) {
+                const holders = Object.values(state.mats).filter(Boolean).map(m => m.id);
+                const seaNpr = EUNPR.realms().find(realm => !holders.includes(realm.id)
+                    && myZones.some(zone => EUNPR.nc(state, realm.id, zone).nc > 0));
+                if (seaNpr) {
+                    put('action');
+                    if (act(0, { t: 'warOnNpr', realm: seaNpr.id, casus: true }, { must: false })) zoneFoe = findSeaFoe();
+                }
+            }
+            put('action');
+            if (zoneFoe) act(0, { t: 'defendNprSea', where: zoneFoe.zone, npr: zoneFoe.npr }, { must: false });
+            clearBattles();
+            // §5.2 "Call to Arms" and §11.3 "Receiving a CtA": the influence price
+            // and the answering of a call, as a Reaction.
+            // An Alliance must exist before either CtA command has anything to do;
+            // the walk grants it the way the board would (the Alliance Action costs
+            // the Turn the walk is not spending here).
+            if (!(state.mats[0].alliances || []).includes(npr.id)) {
+                state.mats[0].alliances = (state.mats[0].alliances || []).concat([npr.id]);
+            }
+            // A CtA is a Reaction to a War: the walk marks the War the mat is in so
+            // the command has its printed trigger, then clears the mark.
+            const myWar = (state.wars || []).find(w => !w.ended && w.attacker === state.mats[0].id);
+            // "NPR Allies can only be Called to Arms if … They are at Peace", so the
+            // walk allies itself with an NPR that is not already fighting.
+            // "adjacent either to your Realm, or to a new Enemy": the walk picks one
+            // that borders the seat's own Areas, as a real table would have to.
+            const myAreas = new Set(P.env.get('EUNpr').areaNames(state, state.mats[0].id)
+                .map(a => String(a).toUpperCase()));
+            const borders = id => P.env.get('EUNpr').areaNames(state, id)
+                .some(a => myAreas.has(String(a).toUpperCase())
+                    || (state.adjacency[String(a).toUpperCase()] || [])
+                        .some(n => myAreas.has(String(n).toUpperCase())));
+            const peaceful = P.env.get('EUNpr').realms()
+                .filter(r => r.id !== npr.id && borders(r.id))
+                .find(r => !state.wars.some(w => !w.ended && (w.attacker === r.id || w.defender === r.id)));
+            if (peaceful) {
+                if (!(state.mats[0].alliances || []).includes(peaceful.id)) {
+                    state.mats[0].alliances = (state.mats[0].alliances || []).concat([peaceful.id]);
+                }
+                state.pendingWar = myWar ? { of: state.mats[0].id, war: myWar.id, defender: myWar.defender } : null;
+                put('action');
+                if (act(0, { t: 'callToArms', realm: peaceful.id, influence: [] }, { must: false })) {
+                    act(0, { t: 'ctaAnswer', from: peaceful.id, accept: false }, { must: false });
+                }
+            }
+            state.pendingWar = null;
         }
         // The Invasion, Phase 3 step B: the rule names the Area or says why not.
         put('peace');

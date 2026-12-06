@@ -867,6 +867,21 @@ const EURulesData = {
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
     DIPLO: {
+        // rules/05 §5.2 "Call to Arms (0–2 Influence per Alliance)": 2 Influence
+        // for an Offensive CtA, 1 for a Defensive one; ½ of the NPR Ally's Tax
+        // Value arrives as Allied Units, capped at 5, and 1 Military Power comes
+        // with an Ally that borders a new Enemy (rules/05, rules/11 §11.3).
+        CTA_OFFENSIVE: 2,
+        CTA_DEFENSIVE: 1,
+        CTA_HALF: 0.5,
+        CTA_MAX_UNITS: 5,
+        CTA_ADJACENT_MP: 1,
+        // rules/11 §11.3 "Refusing a CtA": a refused Defensive CtA costs 2 Prestige
+        // and 5 Influence from the former Ally's Areas, and puts a Truce on the
+        // Capital of a former NPR Ally (and on both when it is a PR).
+        CTA_REFUSE_PRESTIGE: 2,
+        CTA_REFUSE_INFLUENCE: 5,
+        CTA_REFUSE_TRUCE: true,
         // 11.1: no Area holds more than 5 Influence, and a single Turn adds at
         // most 2 there; the first Influence of a Turn costs Diplomacy, the rest
         // may be paid in Ducats (05-basic-actions "Influence").
