@@ -192,10 +192,16 @@ test('Миссии: выбор двух из зелёных стартовых �
     assert.equal(choice.picks, 2);
     assert.deepEqual(JSON.parse(JSON.stringify(choice.options.map(o => o.id))), ['OTTOMANS-r01c01', 'OTTOMANS-r01c02', 'OTTOMANS-r01c03'],
         'зелёные стартовые — миссии с номером 1 (1A, 1B, 1C)');
-    // Only two of the three; never a Mission of another Realm, never a repeat.
-    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01'] }, { seat: ottomans }).ok, false);
+    // A click picks ONE card, so the seat builds its choice card by card:
+    // one Mission is a legal step, never a repeat, never a Mission of another Realm,
+    // and never more than the printed count.
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01'] }, { seat: ottomans }).ok, true,
+        'один щелчок — один выбор: стол не требует обе миссии сразу');
+    assert.deepEqual(JSON.parse(JSON.stringify(P.R.missionChoiceOf(state, ottomans).chosen)), ['OTTOMANS-r01c01']);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01', 'OTTOMANS-r01c01'] }, { seat: ottomans }).ok, false);
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['POLAND-r01c01', 'OTTOMANS-r01c02'] }, { seat: ottomans }).ok, false);
+    assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01', 'OTTOMANS-r01c02', 'OTTOMANS-r01c03'] }, { seat: ottomans }).ok, false,
+        'больше печатного числа миссий взять нельзя');
     assert.equal(P.R.apply(state, { t: 'pickMissions', ids: ['OTTOMANS-r01c01', 'OTTOMANS-r01c03'] }, { seat: ottomans }).ok, true);
     // The choice is secret: the seat's own view shows it, another seat's view does not.
     const mine = P.View.build(state, ottomans);

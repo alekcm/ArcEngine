@@ -3936,7 +3936,10 @@ EURules.add('pickMissions', {
         if (!picks) return { ok: false, reason: 'в этом сценарии стартовые миссии раздаются без выбора' };
         const ids = (Array.isArray(cmd.ids) ? cmd.ids : []).map(String);
         if (new Set(ids).size !== ids.length) return { ok: false, reason: 'миссия выбрана дважды' };
-        if (ids.length !== picks) return { ok: false, reason: `выберите ровно ${picks} миссии` };
+        // A click picks ONE card: the seat builds its choice card by card, so the
+        // command takes any number up to the printed count. `start` is where the
+        // full set is required — it names the seats that still owe one.
+        if (ids.length > picks) return { ok: false, reason: `выбрать можно не больше ${picks}` };
         const pool = startingMissions(state, seat.realm).map(m => m.id);
         const foreign = ids.filter(id => !pool.includes(id));
         if (foreign.length) return { ok: false, reason: 'такой стартовой миссии у державы нет: ' + foreign[0] };
