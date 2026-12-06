@@ -149,6 +149,10 @@ const EUColonies = {
         const queue = [start];
         while (queue.length) {
             const here = queue.shift();
+            // The target is the end of the chain: an Area reached through the sea
+            // is the claim's own Area, and its neighbours were printed as the
+            // chain already. Without this the long leg over water never lands.
+            if (here === target) return true;
             const land = this.near(state, here);
             if (land.has(target)) return true;
             for (const next of land) {
@@ -185,7 +189,12 @@ const EUColonies = {
         const book = EUGeography.book();
         const ports = [];
         for (const [name, entry] of Object.entries(EUGeography.snapshot(state).ports || {})) {
-            ports.push({ name, province: entry.province, area: entry.area, seas: (entry.seas || []).slice(), island: !!entry.island });
+            // A Territory is a Port of its own: the Port table keys it by the Area
+            // name and prints no Province, so the key is the Area in that case.
+            // Without this fallback every overseas Port has no Area and the sea
+            // chain of §05 "Colonize" can never reach a Colonial Claim.
+            ports.push({ name, province: entry.province || name, area: entry.area || name,
+                seas: (entry.seas || []).slice(), island: !!entry.island });
         }
         return { ports, adjacency: book.seas.adjacency };
     },

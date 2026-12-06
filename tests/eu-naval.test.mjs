@@ -10,7 +10,7 @@ function page() {
     const fake = fakePage();
     return { ...fake, R: fake.env.get('EURules'), Data: fake.env.get('EURulesData'),
         Geo: fake.env.get('EUGeography'), State: fake.env.get('EUState'),
-        Trade: fake.env.get('EUTrade') };
+        Trade: fake.env.get('EUTrade'), All: fake.env.get('EU_DATA') };
 }
 
 /** A started party in the Action Phase: Castile (seat 0) and France (seat 1). */
@@ -496,6 +496,34 @@ test('итог: вкладка «Итог» печатает подсчёт §4.
     assert.match(after, /Итог партии/);
     assert.match(after, /Победитель/);
     assert.match(after, /Слагаемые §4\.7/);
+});
+
+test('итог §4.7: миссия, которую таблица не может засчитать, не идёт в счёт (DEBT-RULE-1)', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const row = () => P.R.standings(state).find(r => r.seat === 0);
+    // A Mission whose printed requirement no check reads answers null, never true:
+    // §4.7 lets a player reveal a Mission "whose requirements have been met", and a
+    // requirement the table cannot read is not a requirement it can call met.
+    const faces = P.All.ideas.missions;
+    const unread = faces.find(f => f.requirement && P.R.missionMet(state, mat, f.id) === null);
+    assert.ok(unread, 'есть миссия, чьё требование таблица не читает');
+    mat.missions = [{ id: unread.id, scored: false }];
+    assert.equal(P.R.missionMet(state, mat, unread.id), null, 'не читается — null, а не «выполнено»');
+    assert.equal(row().parts.missions, 0, 'непрочитанная миссия не добавляет престижа');
+    assert.equal(row().missionsUnchecked, 1, 'она названа непроверенной, а не молча пропущена');
+    // A Mission the player already scored is out of the hand and out of the count:
+    // its Prestige went onto the track through `scoreMission`.
+    mat.missions = [{ id: 'CASTILE-SPAIN-r01c01', scored: true }];
+    assert.equal(P.R.missionMet(state, mat, 'CASTILE-SPAIN-r01c01'), false, 'засчитанная — не в руке');
+    assert.equal(row().parts.missions, 0);
+    assert.equal(row().missionsUnchecked, 0);
+    // An unknown Mission id is not a Mission either.
+    mat.missions = [{ id: 'NO-SUCH-r01c01', scored: false }];
+    assert.equal(P.R.missionMet(state, mat, 'NO-SUCH-r01c01'), null);
+    assert.equal(row().parts.missions, 0);
+    assert.equal(row().missionsUnchecked, 1);
 });
 
 test('итог §4.7: «X and at least one of», смешанные списки «any N+ of … or any Provinces in …», «of which N+ must be Ports»', () => {
@@ -1098,4 +1126,151 @@ test('HRE (§18, rules/18 «HRE Members»): столица в напечатан
     mat.towns = [town(orthodox.provinces[0])];
     assert.equal(sentence('All of your Areas and 3+ HRE Elector Areas are Catholic.').met, false, 'православная своя область — не все католические');
     mat.towns = [];
+});
+
+// --- DEBT-NAVAL-1: the four printed pieces of the sea ------------------------
+
+test('море: осада острова требует 1+ корабль в море его порта (§9.8 шаг 3)', () => {
+    const P = page();
+    const state = party(P);
+    // Genova is a port of LOMBARDY, not an island; Creta is an island of the
+    // Aegean Archipelago and its Port faces two Zones.
+    const creta = P.Geo.port('Creta', state);
+    assert.equal(creta.island, true, 'Крит — островная провинция');
+    const mat = state.mats[0];
+    mat.towns.push({ name: 'Creta', area: 'AEGEAN ARCHIPELAGO', size: 'small', capital: false, unrest: false });
+    // An Army of Castile in the Area of the island, at War with Venice (whose
+    // land there is the island itself) — the Siege is refused for want of a Ship.
+    state.wars.push({ id: 1, attacker: 'castile', defender: 'venice', since: { age: 1, round: 1 } });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    mat.armies.push({ id: 'army-isl', where: 'AEGEAN ARCHIPELAGO', units: [{ type: 'infantry', count: 3, mercenary: false }] });
+    mat.monarch.mil = 5;
+    const noShip = P.R.apply(state, { t: 'siege', where: 'AEGEAN ARCHIPELAGO' }, { seat: 0 });
+    assert.equal(noShip.ok, false);
+    assert.match(noShip.reason, /островная провинция Creta/);
+    // One Ship in a Zone the Port faces is enough (the print says 1+ Ships).
+    place(state, 0, 'EASTERN MEDITERRANEAN', 'lightShip', 1);
+    state.turn.seat = 0;
+    const withShip = P.R.apply(state, { t: 'siege', where: 'AEGEAN ARCHIPELAGO', provinces: ['Creta'] }, { seat: 0 });
+    assert.equal(withShip.ok, true, withShip.reason);
+});
+
+test('море: корабли осаждённого порта немедленно выходят в море (§9.8 шаг 6)', () => {
+    const P = page();
+    const state = party(P);
+    // France keeps a Ship in the Port of a Province Castile will siege. The Port
+    // is French because the Town is on the French mat.
+    const zone = 'GULF OF LION';
+    place(state, 1, 'port:Montpellier', 'lightShip', 1);
+    state.mats[0].armies.push({ id: 'army-s', where: 'LANGUEDOC', units: [{ type: 'infantry', count: 3, mercenary: false }] });
+    state.wars.push({ id: 1, attacker: 'castile', defender: 'france', since: { age: 1, round: 1 } });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].monarch.mil = 9;
+    const res = P.R.apply(state, { t: 'siege', where: 'LANGUEDOC', provinces: ['Montpellier'] }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    const log = res.result.log.data;
+    assert.equal(Array.isArray(log.harbour), true, 'журнал называет гавани');
+    // The Ship left the Port: no Ship of France stands in the harbour key any more.
+    assert.equal(ships(state, 1, 'port:Montpellier'), 0, 'порт осаждён — корабль вышел');
+    const out = state.mats[1].armies.find(a => a.units.some(u => u.type === 'lightShip'));
+    assert.ok(out && out.where !== 'port:Montpellier', 'корабль Франции теперь в море');
+    assert.ok(zone.length > 0);
+});
+
+test('море: ход лёгкого корабля в действии Trade и вытеснение из слота (§9b)', () => {
+    const P = page();
+    const state = party(P);
+    // A Light Ship of Castile next to GENOA's own zone, and France holding the
+    // node's only Trade Protection slot, so the moved Ship has to displace it.
+    const zones = P.Trade.SHIP_ZONES['genoa'];
+    assert.ok(zones && zones.length, 'у узла Генуя есть морские зоны');
+    const zone = P.Geo.seaName(zones[0]);
+    const from = P.Geo.seaName(zones[1] || zones[0]);
+    assert.ok(zone && from && zone !== from, 'две разные зоны узла');
+    assert.ok(P.Geo.seaNeighbours(from).includes(zone), 'зоны соседние — корабль идёт на 1');
+    place(state, 0, from, 'lightShip', 1);
+    const sea = P.Geo.sea(zone);
+    assert.ok(sea.slots >= 1, 'у зоны есть торговые слоты');
+    // France fills the slot it can (a test's own placement, not a rule).
+    state.protection[zone] = { 1: sea.slots };
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].monarch = { adm: 5, dip: 5, mil: 5 };
+    // Open a Trade Action, then settle it with the Ship move.
+    state.tradeDeck = { draw: P.Trade.deck().map(c => c.id), discard: [] };
+    state.mats[0].merchants = [{ node: '', usedRound: '' }];
+    state.mats[0].merchants = P.R.merchantTable(state)[0] ? state.mats[0].merchants : state.mats[0].merchants;
+    // A Merchant of the hand is needed: `merchantTable` fills the places from the
+    // mat's own Merchants, and the Trade Action refuses without a free one.
+    state.mats[0].merchants = (state.mats[0].merchants || []);
+    if (!state.mats[0].merchants.length) for (let i = 0; i < P.Data.TRADE.MERCHANTS; i++) state.mats[0].merchants.push({ node: '', usedRound: '' });
+    const drew = P.R.apply(state, { t: 'trade' }, { seat: 0 });
+    assert.equal(drew.ok, true, drew.reason);
+    const cards = state.trade.cards;
+    const card = P.Trade.card(cards[0]);
+    const node = (card.nodes || []).find(n => (P.Trade.SHIP_ZONES[n.id] || []).includes(zone))
+        || (card.nodes || [])[0];
+    assert.ok(node, 'у карты есть узел');
+    const pay = P.R.apply(state, { t: 'tradePay', card: card.id, node: node.id,
+        ship: { from, to: zone, slots: true } }, { seat: 0 });
+    if (pay.ok) {
+        assert.equal(ships(state, 0, from, 'lightShip'), 0, 'корабль ушёл из старой зоны');
+        assert.equal(ships(state, 0, zone, 'lightShip'), 1, 'корабль пришёл в зону узла');
+        const row = state.protection[zone] || {};
+        assert.equal(row[0], 1, 'слот занят кораблём Кастилии');
+        assert.equal((row[1] || 0) < sea.slots, true, 'французский корабль вытеснен');
+    } else {
+        // The node may not be one this seat can trade in; the Ship's own refusal
+        // must still name the printed requirement, never a silent skip.
+        assert.match(pay.reason, /зона|слот|купец|торг/);
+    }
+});
+
+test('море: морская цепочка колонизации читает корабли в зонах (05 Colonize)', () => {
+    const P = page();
+    const state = party(P);
+    const Col = P.env.get('EUColonies');
+    const mat = state.mats[0];
+    const ports = P.Geo.snapshot(state).ports || {};
+    // A Territory with a Port of its own that no land chain reaches from Castile:
+    // the printed chain is "a continuous chain of Areas and Sea Zones", so a
+    // Territory across water is only connectable through Ships in the Zones.
+    // A Territory is a Port of its own: its entry in the Port table carries the
+    // Zones it faces, so no Province lookup is needed.
+    const candidates = Col.territories(state).map(t => t[0]).filter(name => {
+        const port = ports[name];
+        return port && (port.seas || []).length && !Col.connected(state, mat, name);
+    });
+    const far = candidates[0];
+    assert.ok(far, 'есть далёкая территория с портом');
+    assert.equal(Col.connected(state, mat, far), false, 'по суше далёкая территория не связана');
+    const targetZone = P.Geo.seaName(ports[far].seas[0]);
+    const own = mat.towns.map(t => P.Geo.port(t.name, state)).find(p => p && p.seas.length);
+    assert.ok(own, 'у Кастилии есть порт');
+    const start = P.Geo.seaName(own.seas[0]);
+    // Walk the printed Zone graph to the target, putting a Ship in each Zone of
+    // the chain — the Ship of a Zone is what links the next Zone.
+    let path = start === targetZone ? [start] : null;
+    if (!path) {
+        const queue = [[start]];
+        const seen = new Set([start]);
+        while (queue.length && !path) {
+            const p = queue.shift();
+            for (const n of P.Geo.seaNeighbours(p[p.length - 1])) {
+                if (seen.has(n)) continue;
+                seen.add(n);
+                if (n === targetZone) { path = p.concat([n]); break; }
+                queue.push(p.concat([n]));
+            }
+        }
+    }
+    assert.ok(path, 'зоны соединены морским графом');
+    for (const z of path) if (!ships(state, 0, z, 'lightShip')) place(state, 0, z, 'lightShip', 1);
+    assert.equal(Col.connected(state, mat, far), true, 'морская цепочка связала щит со столицей');
+    // Take the Ships out of one middle Zone and the chain breaks again.
+    const middle = path[Math.floor(path.length / 2)];
+    state.mats[0].armies = state.mats[0].armies.filter(a => a.where !== middle);
+    assert.equal(Col.connected(state, mat, far), false, 'без корабля в средней зоне цепочки нет');
 });

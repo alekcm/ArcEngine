@@ -487,8 +487,11 @@ const EUView = {
                 hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
                     const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
                         .find(m => m.id === h.id) || null;
+                    // §4.7: a Mission in hand is shown with the table's own verdict
+                    // of its requirement — the player reveals the ones that hold.
+                    const met = seat >= 0 && state.mats[seat] ? EURules.missionMet(state, state.mats[seat], h.id) : null;
                     return { id: h.id, scored: h.scored, title: face ? face.title : h.id,
-                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '' };
+                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met };
                 }),
                 size: EURulesData.CARDS.MISSIONS,
                 milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,

@@ -60,9 +60,12 @@ const EUBotNaval = {
         const seen = new Set();
         for (const town of mat.towns || []) {
             const port = EUGeography.port(town.name, state);
-            if (!port || seen.has(port.province)) continue;
-            seen.add(port.province);
-            out.push({ province: port.province, area: port.area, seas: (port.seas || []).slice() });
+            // A Territory is a Port of its own: the table keys it by the Area and
+            // prints no Province, so the Town's own name stands in for both.
+            const province = port ? (port.province || town.name) : null;
+            if (!province || seen.has(province)) continue;
+            seen.add(province);
+            out.push({ province, area: (port && port.area) || town.name, seas: ((port && port.seas) || []).slice() });
         }
         return out.sort((a, b) => String(a.province).localeCompare(String(b.province)));
     },

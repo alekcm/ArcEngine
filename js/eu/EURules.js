@@ -53,6 +53,12 @@ const EURules = {
     researchPrestige: null,
     /** The Mission hand of a Realm, filled to the printed size (§17.2). */
     missionHand: null,
+    /**
+     * §4.7: the verdict of one Mission's printed requirement — met, not met, or
+     * unreadable (null, never guessed into the score).
+     * @type {(state:any, mat:any, id:string)=>boolean|null}
+     */
+    missionMet: null,
     /** The four Milestones of the Age, dealt from the data (§17.3). */
     dealMilestones: null,
     /** The Trade table of one node, read from the data (§12.5) — what the panel draws. */
@@ -3510,7 +3516,7 @@ EURules.add('colonize', {
         const claim = K.colonialClaims(state, mat).find(c => K.upper(c) === area);
         if (!claim) return { ok: false, reason: 'у вас нет колониального щита на вакантной территории' };
         if (!K.connected(state, mat, area)) {
-            return { ok: false, reason: 'щит не связан с столицей цепью ваших городов (морские связи пока не на карте)' };
+            return { ok: false, reason: 'щит не связан с столицей цепью городов и морских зон с вашими лёгкими кораблями' };
         }
         const pool = mat.colonists || 0;
         const useColonists = Math.max(0, Math.min(pool, K.C.COLONIZE_COST, cmd.colonists | 0));
@@ -5831,6 +5837,28 @@ function requirementVerdict(state, mat, text) {
     return all;
 }
 
+/**
+ * §4.7 "Players may reveal and score any Missions in their hands whose
+ * requirements have been met": the verdict of one Mission's printed requirement
+ * on this table. `true` — met; `false` — not met; `null` — the table cannot read
+ * the requirement, so the Mission is never guessed into the score.
+ * A Mission the player already completed (`scored`) answers false: it left the
+ * hand when it was scored, and its Prestige is already on the track.
+ * @param {any} state
+ * @param {any} mat
+ * @param {string} id the printed Mission id
+ * @returns {boolean|null}
+ */
+function missionMet(state, mat, id) {
+    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    const face = all.find(f => f.id === id);
+    if (!face) return null;
+    const held = (mat.missions || []).find(m => m.id === id);
+    if (held && held.scored) return false;
+    return requirementVerdict(state, mat, face.requirement || '');
+}
+EURules.missionMet = missionMet;
+
 function missionsInHand(state, mat) {
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
     const met = [];
@@ -5839,7 +5867,7 @@ function missionsInHand(state, mat) {
         if (held.scored) continue;
         const face = all.find(f => f.id === held.id);
         if (!face) { unchecked++; continue; }
-        const verdict = requirementVerdict(state, mat, face.requirement || '');
+        const verdict = missionMet(state, mat, face.id);
         if (verdict === null || verdict === undefined) unchecked++;
         else if (verdict) met.push({ id: face.id, prestige: Number(face.prestige) || 0 });
     }

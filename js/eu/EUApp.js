@@ -1252,7 +1252,10 @@ const EUApp = {
                 ${missions.hand.length ? missions.hand.map(m => `<article class="eu-mission">
                     <header><b>${esc(m.title)}</b><span>+${m.prestige}</span></header>
                     <p>${esc(CardText(m.requirement))}</p>
-                    <footer><button type="button" class="eu-mini" data-mission="${esc(m.id)}">Выполнено</button></footer>
+                    <footer>${m.met === true ? '<span class="eu-hint">§4.7: требование выполнено — миссию можно открыть в подсчёте</span>'
+                        : m.met === false ? '<span class="eu-hint">§4.7: требование не выполнено</span>'
+                            : '<span class="eu-hint">§4.7: требование не читается таблицей — в подсчёт не идёт</span>'}
+                        <button type="button" class="eu-mini" data-mission="${esc(m.id)}">Выполнено</button></footer>
                 </article>`).join('') : '<p class="eu-hint">Миссий в руке нет.</p>'}
             </section>
             ${this.roundsBox(v)}
