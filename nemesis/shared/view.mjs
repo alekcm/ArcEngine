@@ -1,3 +1,4 @@
+import { ORIGINAL_INTRUDER_ACTION_BY_ID } from './data/original-cards.mjs';
 import { bagTokenCounts } from './bag-tokens.mjs';
 // view.mjs — builds the per-player view of the game state (hidden information removed).
 // The server sends only views to clients; the full state never leaves the host process.
@@ -29,6 +30,14 @@ export function viewFor(state, viewer, logFrom = 0) {
     const fxEnd = fxSequenceEnd(state);
     v.fx = effects.map((f, i) => ({ ...f, seq: fxEnd - effects.length + i + 1 }));
     v.bagCount = state.bag.length;
+    // Original p. 27 «Игра за Чужого»: who steers the Intruders and how many cards they hold; the
+    // hand itself is visible to that player only.
+    v.intruderPlayerMode = !!state.intruderPlayerMode;
+    if (state.intruderPlayer) {
+        const ip = state.intruderPlayer;
+        v.intruderPlayer = { id: ip.id, active: ip.active, handCount: ip.hand.length, deckCount: ip.deck.length, discardCount: ip.discard.length,
+            hand: viewer === ip.id ? ip.hand.map(id => ({ ...ORIGINAL_INTRUDER_ACTION_BY_ID[id] })) : undefined };
+    }
     v.bagKnown = bagTokenCounts(state.bag);
     v.decks = {
         event: state.eventDeck.length, attack: state.attackDeck.length,

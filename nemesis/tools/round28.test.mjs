@@ -162,3 +162,117 @@ test('Original: Contamination cards come from one finite 25-card deck with a fix
     const r = reduxGame();
     assert.equal(r.secret.contamDeck, undefined, 'Redux keeps its endless deck');
 });
+
+// ---- D: «Игра за Чужого» (Intruder player) ---------------------------------------------------
+import { killPlayer, answer, orderIndex } from '../shared/engine/core.mjs';
+import { ORIGINAL_INTRUDER_ACTION_BY_ID } from '../shared/data/original-cards.mjs';
+
+function ipGame() {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'round28-ip', intruderPlayer: true,
+        players: [{ name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' }, { name: 'C', charId: 'mechanic' }] });
+    s.queue = []; s.prompt = null; s.resume = null; s.firstContact = true;
+    return s;
+}
+function ipHand(s, ...ids) { s.intruderPlayer.hand = ids; }
+
+test('Intruder player: the first dead Character owner takes the Intruders from the next Player Phase', () => {
+    const s = ipGame(), a = s.players[0], b = s.players[1];
+    assert.equal(s.intruderPlayerMode, true); assert.equal(s.intruderPlayer, null);
+    killPlayer(s, a, 'тест');
+    assert.equal(s.intruderPlayer.id, a.id); assert.equal(s.intruderPlayer.active, false, 'the current round finishes normally');
+    assert.equal(s.intruderPlayer.deck.length, 10);
+    killPlayer(s, b, 'тест');
+    assert.equal(s.intruderPlayer.id, a.id, 'only one Intruder player');
+    s.round = 2;
+    OPS['phase.player'](s);
+    assert.equal(s.intruderPlayer.active, true); assert.equal(s.intruderPlayer.hand.length, 3); assert.equal(a.passed, false);
+    const v = viewFor(s, a.id); assert.equal(v.intruderPlayer.hand.length, 3);
+    assert.equal(viewFor(s, b.id).intruderPlayer.hand, undefined, 'the hand is private');
+    const r = reduxGame(); assert.equal(r.intruderPlayerMode, false);
+});
+
+test('Intruder player: one action per turn — Move an Intruder through the printed corridor, then Pass keeping one card', () => {
+    const s = ipGame(), a = s.players[0], c = s.players[2];
+    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    const it = spawnIntruder(s, 'adult', '002'); s.queue = [];
+    const exit = s.ship.rooms['002'].exits[0];
+    const num = (exit.nums || [exit.num])[0];
+    const card = Object.values(ORIGINAL_INTRUDER_ACTION_BY_ID).find(k => k.dir === num) || ORIGINAL_INTRUDER_ACTION_BY_ID.ia1;
+    ipHand(s, card.id, 'ia10');
+    s.current = a.id; s.phase = 'player'; a.passed = false; s.turnCursor = orderIndex(s, a);
+    OPS['ip.turn'](s);
+    assert.equal(s.prompt.player, a.id);
+    assert.ok(s.prompt.options.some(o => o.id === 'move:' + card.id));
+    answer(s, a.id, s.prompt.id, 'move:' + card.id);
+    assert.ok(s.prompt.options.some(o => o.id === it.uid + ':' + exit.corridor));
+    answer(s, a.id, s.prompt.id, it.uid + ':' + exit.corridor);
+    assert.equal(it.room, exit.to, 'the Intruder moved');
+    assert.deepEqual(s.intruderPlayer.hand, ['ia10']); assert.ok(s.intruderPlayer.discard.includes(card.id));
+    // the turn ended after a single action: the next prompt belongs to a living character
+    assert.ok(s.prompt && s.prompt.player !== a.id, 'turn passed to a Character');
+    s.prompt = null; s.queue = [];
+    ipHand(s, 'ia1', 'ia2', 'ia3');
+    OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'pass');
+    assert.equal(s.prompt.player, a.id); answer(s, a.id, s.prompt.id, 'ia2');
+    assert.deepEqual(s.intruderPlayer.hand, ['ia2']); assert.equal(a.passed, true);
+    assert.ok(c.status === 'active');
+});
+
+test('Intruder player: Attack draws N Attack cards, plays the chosen one, the rest go under the deck', () => {
+    const s = ipGame(), a = s.players[0], b = s.players[1];
+    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    b.room = '002'; const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null;
+    ipHand(s, 'ia1');   // Chase: draw 3 Attack cards
+    s.attackDeck = ['origAtk1', 'origAtk5', 'origAtk8', 'origAtk14']; s.attackDiscard = [];
+    s.current = a.id; s.phase = 'player';
+    OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'attack:ia1');
+    answer(s, a.id, s.prompt.id, it.uid + ':' + b.id);
+    assert.equal(s.prompt.options.length, 3, 'three Attack cards offered');
+    answer(s, a.id, s.prompt.id, 'origAtk5');   // Claws: two Light Wounds
+    assert.equal(b.light, 2);
+    assert.deepEqual(s.attackDeck, ['origAtk14', 'origAtk1', 'origAtk8'], 'unplayed cards under the deck');
+    assert.ok(s.attackDiscard.includes('origAtk5'));
+});
+
+test('Intruder player: Special effects — Regenerate, Chase, Pack Hunt, Metamorphosis', () => {
+    const s = ipGame(), a = s.players[0], b = s.players[1], c = s.players[2];
+    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true; s.current = a.id; s.phase = 'player';
+    const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null; it.hits = 3;
+    ipHand(s, 'ia10'); OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'fx:ia10'); answer(s, a.id, s.prompt.id, it.uid);
+    assert.equal(it.hits, 1, 'Regenerate removes 2 Injuries');
+    s.prompt = null; s.queue = [];
+    ipHand(s, 'ia1'); OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'fx:ia1');
+    assert.ok(s.prompt.options.some(o => o.id === String(b.id)));
+    answer(s, a.id, s.prompt.id, String(b.id));
+    assert.ok(s.log.some(l => l.text.includes('Погоня')) , 'Chase resolved a Noise roll for the chosen Character');
+    s.prompt = null; s.queue = [];
+    // Pack Hunt: the Adult moves into an adjacent room holding a Character
+    const exit = s.ship.rooms[it.room].exits[0]; s.ship.corridors[exit.corridor].door = 'open';
+    b.room = exit.to; c.room = exit.to;
+    ipHand(s, 'ia5'); OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'fx:ia5');
+    assert.equal(it.room, exit.to, 'Pack Hunt moved the Adult next to the Characters');
+    s.prompt = null; s.queue = [];
+    // Metamorphosis: a Character with a Larva dies and leaves a Crawler; the others draw 4 and scan.
+    b.larva = true; const crawlersBefore = Object.values(s.intruders).filter(i => i.type === 'crawler').length;
+    c.hand.push('contam#z'); s.secret.contamInfected['contam#z'] = true; const cHand = c.hand.length;
+    ipHand(s, 'ia9'); OPS['ip.turn'](s); answer(s, a.id, s.prompt.id, 'fx:ia9'); run(s);
+    assert.equal(b.status, 'dead');
+    assert.equal(Object.values(s.intruders).filter(i => i.type === 'crawler').length, crawlersBefore + 1);
+    assert.equal(c.larva, true, 'an INFECTED card in hand places a Larva');
+    assert.equal(c.hand.length, cHand, 'the four drawn cards were discarded again');
+});
+
+test('Intruder player: the Event Phase keeps only Time and Fire Damage', () => {
+    const s = ipGame(), a = s.players[0], b = s.players[1];
+    killPlayer(s, a, 'тест'); s.intruderPlayer.active = true;
+    b.room = '002'; const it = spawnIntruder(s, 'adult', '002'); s.queue = []; s.prompt = null;
+    s.roomState['003'].fire = true; const burning = spawnIntruder(s, 'adult', '003'); s.queue = [];
+    const time = s.time, evDeck = s.eventDeck.length, bag = s.bag.length;
+    OPS['phase.intruder'](s); run(s);
+    assert.equal(s.time, time - 1, 'Time moved');
+    assert.equal(burning.hits, 1, 'Fire Damage dealt');
+    assert.equal(b.light, 0, 'no Intruder Attacks');
+    assert.equal(s.eventDeck.length, evDeck, 'no Event card');
+    assert.equal(s.bag.length, bag, 'no Hive Development');
+    assert.ok(it.room === '002');
+});

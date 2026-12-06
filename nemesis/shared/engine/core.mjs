@@ -750,6 +750,9 @@ export function dropHeavy(state, p, id) {
     }
 }
 
+/** Modules may register `(state, p) => void` callbacks that run after a Character dies
+ *  (the Intruder-player mode watches the first death). */
+export const deathHooks = [];
 export function killPlayer(state, p, reason) {
     if (p.status === 'dead') return;
     p.status = 'dead';
@@ -763,6 +766,7 @@ export function killPlayer(state, p, reason) {
     p.items = []; p.armor = null; p.pod = null;
     if (!state.podsUnlocked) { state.podsUnlocked = true; for (const pod of state.pods) pod.locked = false; log(state, 'Первая смерть: все спасательные капсулы разблокированы.', 'event'); }
     if (state.prompt && state.prompt.player === p.id) { state.prompt = null; state.resume = null; }
+    for (const h of deathHooks) h(state, p);
 }
 
 // ---------------------------------------------------------------------------------------------

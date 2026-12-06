@@ -388,6 +388,12 @@ function renderLobby() {
         $('aftermathRoomsSelect').value = L.settings.aftermathRooms ? '1' : '0';
         $('aftermathRoomsSelect').disabled = !app.host || !available;
     }
+    if ($('intruderPlayerRow')) {
+        const available = rules === 'original' && (!pick || pick.value === 'redux');
+        $('intruderPlayerRow').classList.toggle('hidden', !available);
+        $('intruderPlayerSelect').value = L.settings.intruderPlayer ? '1' : '0';
+        $('intruderPlayerSelect').disabled = !app.host || !available;
+    }
     if ($('adaptSelect')) $('adaptSelect').value = L.settings.adaptations !== undefined ? String(L.settings.adaptations) : '3';
     if ($('alienModeSelect')) $('alienModeSelect').value = L.settings.alienMode === 'weaknesses' ? 'weaknesses' : 'evolutions';
     if ($('noiseDieSelect')) $('noiseDieSelect').value = L.settings.noiseVariant ? 'safe' : 'standard';
@@ -646,6 +652,7 @@ const sendSettings = () => net.send({ t: 'lobby', settings: {
     undoAnyone: $('undoAnyoneSelect') ? $('undoAnyoneSelect').value === 'all' : false,
     noiseVariant: $('noiseDieSelect') ? $('noiseDieSelect').value === 'safe' : false,
     aftermathRooms: $('aftermathRoomsSelect') ? $('aftermathRoomsSelect').value === '1' : false,
+    intruderPlayer: $('intruderPlayerSelect') ? $('intruderPlayerSelect').value === '1' : false,
 } });
 for (const el of document.querySelectorAll('#rulesPick .rules-opt')) {
     el.onclick = () => {
@@ -663,6 +670,7 @@ if ($('adaptSelect')) $('adaptSelect').onchange = sendSettings;
 if ($('alienModeSelect')) $('alienModeSelect').onchange = sendSettings;
 if ($('noiseDieSelect')) $('noiseDieSelect').onchange = sendSettings;
 if ($('aftermathRoomsSelect')) $('aftermathRoomsSelect').onchange = sendSettings;
+if ($('intruderPlayerSelect')) $('intruderPlayerSelect').onchange = sendSettings;
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
 $('restartBtn').onclick = () => { if (app.host) net.send({ t: 'restart' }); else $('endOverlay').classList.add('hidden'); };
 
@@ -933,7 +941,8 @@ function renderSelfHud() {
         const isMe = me.id === app.me;
         if (me.origWounds) {
             const total = (me.wounds || []).length + (me.dressed || []).length;
-            const st0 = me.status && me.status !== 'active' ? statusName(me) : total ? 'ранен' : 'здоров';
+            const ip = v.intruderPlayer && v.intruderPlayer.active && v.intruderPlayer.id === me.id ? v.intruderPlayer : null;
+            const st0 = ip ? '👾 играет за Чужих · карт действий Чужих: ' + ip.handCount : me.status && me.status !== 'active' ? statusName(me) : total ? 'ранен' : 'здоров';
             const handC0 = me.handCount ?? (me.hand ? me.hand.length : 0);
             const armor0 = me.armor ? ' · 🛡 ' + esc(itemLabel(me.armor)) : '';
             return '<div class="sh-player' + (isMe ? ' is-me' : '') + (me.status === 'dead' ? ' dead' : '') + '" data-player-id="' + me.id + '" title="' + esc(me.charName || me.name) + ' — нажмите, чтобы открыть планшет">' +

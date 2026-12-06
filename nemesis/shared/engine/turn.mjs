@@ -12,6 +12,7 @@ import { tileName } from '../ship.mjs';
 import { canFire } from './combat.mjs';
 import { mutationActionAvailability } from './carnomorph-mutations.mjs';
 import { isOriginal, originalDrawPhase } from './original.mjs';
+import { intruderPlayerPhaseStart, isIntruderPlayer } from './intruder-player.mjs';
 import { roomActionAvailable, roomActionCost } from './rooms.mjs';
 
 OPS['phase.player'] = (state) => {
@@ -21,6 +22,7 @@ OPS['phase.player'] = (state) => {
     log(state, '— Раунд ' + state.round + ': фаза игроков —', 'phase');
     // Original rules, p. 10: the round opens with every character drawing up to five cards.
     if (isOriginal(state) && state.round > 1) originalDrawPhase(state);
+    intruderPlayerPhaseStart(state);
     next(state, { op: 'turn.start' });
 };
 
@@ -32,12 +34,13 @@ OPS['turn.start'] = (state) => {
     for (let k = 1; k <= order.length; k++) {
         const idx = (state.turnCursor + k) % order.length;
         const p = order[idx];
-        if (p.status === 'active' && !p.passed) { found = idx; break; }
+        if ((p.status === 'active' || isIntruderPlayer(state, p)) && !p.passed) { found = idx; break; }
     }
     if (found === null) { next(state, { op: 'phase.intruder' }); return; }
     state.turnCursor = found;
     const p = order[found];
     state.current = p.id;
+    if (isIntruderPlayer(state, p)) { log(state, 'Ход: ' + pname(p) + ' (за Чужих).', 'turn'); next(state, { op: 'ip.turn' }); return; }
     // "First Shot in your Turn" (Soldier's Gun, Sawed-Off) and "once per Turn" (Scout's Rifle)
     // are per turn, not per round: a player takes several turns in a round.
     p.firstShotUsed = false; p.rifleDrawUsed = false;

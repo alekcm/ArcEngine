@@ -31,6 +31,7 @@ import './actions.mjs';
 import './actions2.mjs';
 import './actions3.mjs';
 import './original-decks.mjs';
+import './intruder-player.mjs';
 import { ORIGINAL_CHARACTERS } from '../data/original-characters.mjs';
 import './feats.mjs';
 import './fielddata.mjs';
@@ -82,6 +83,8 @@ export function createGame(config) {
         // Event card waits for everybody's "Ready". Tests and bots keep the engine-only defaults.
         ui: { bagClick: !!(config.ui && config.ui.bagClick), eventAck: !!(config.ui && config.ui.eventAck) },
         bagSeq: 0, bagLast: null, lastEvent: null, lastEventN: 0,
+        // Original p. 27 «Игра за Чужого»: optional; the first dead Character's player takes the Intruders.
+        intruderPlayerMode: rules === 'original' && (config.enemySet || 'redux') === 'redux' && !!config.intruderPlayer, intruderPlayer: null,
         result: null,
     };
 

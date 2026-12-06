@@ -7,6 +7,7 @@ import { distances, roomOfKind } from '../ship.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { countAvailable, fieldExpAsk } from './movement.mjs';
 import { isOriginal, originalBagDevelopment, originalBagTokenMeaning, originalTimeStep } from './original.mjs';
+import { intruderPlayerActive } from './intruder-player.mjs';
 import { VOID_TYPES } from '../data/voidseeders.mjs';
 import { addVoidToken } from './void-bag.mjs';
 import { addCarnomorphToken, hasCarnomorphAdaptation } from './carnomorphs.mjs';
@@ -21,6 +22,12 @@ OPS['phase.intruder'] = (state) => {
         // Original base-game rules, p. 10: 4. Time -> 5. Intruder Attacks -> 6. Fire Damage -> 7. Event Card -> 8. Hive Development.
         // Expansion sets keep their own (Redux-adapted or printed) phase order.
         if (originalTimeStep(state)) return;
+        if (intruderPlayerActive(state)) {
+            // p. 27: with an Intruder player only Time and Fire Damage remain of the Event Phase.
+            log(state, '👾 Игра за Чужого: атаки, карта события и развитие улья пропускаются.', 'info');
+            next(state, { op: 'original.phaseFire' }, { op: 'phase.cleanup' });
+            return;
+        }
         const steps = [];
         const byPosition = (a, b) => (state.ship.rooms[a].y - state.ship.rooms[b].y) || (state.ship.rooms[a].x - state.ship.rooms[b].x) || a.localeCompare(b);
         for (const id of Object.keys(state.ship.rooms).sort(byPosition)) {

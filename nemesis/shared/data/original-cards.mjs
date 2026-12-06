@@ -96,3 +96,29 @@ const ATTACK_ROWS = [
 export const ORIGINAL_ATTACK_CARDS = ATTACK_ROWS.map(([id, effect, name, wound, targets, art, text]) =>
     Object.freeze({ id, effect, name, wound, toughness: wound, targets: Object.freeze(targets), art, text }));
 export const ORIGINAL_ATTACK_BY_ID = Object.fromEntries(ORIGINAL_ATTACK_CARDS.map(c => [c.id, c]));
+
+// ---------------------------------------------------------------------------------------------
+// Intruder Action cards (sheet «Действия чужих.jpg», 10 cards) — «Игра за Чужого», rulebook p. 27.
+// `dir`: the corridor number this card may move an Intruder through ('any' = any corridor);
+// `draw`: how many Attack cards the Intruder player draws when attacking with this card (plays 1).
+// ---------------------------------------------------------------------------------------------
+const IA_TEXT = {
+    chase:         'Погоня: выберите 1 персонажа — он бросает кубик шума.',
+    packHunt:      'Охота стаей: переместите каждую Взрослую особь в соседнюю комнату с персонажем (если таких несколько — с наименьшим номером).',
+    prepare:       'Подготовка: возьмите 3 карты событий и разыграйте 1 из них.',
+    metamorphosis: 'Метаморфоза: каждый персонаж с личинкой умирает (ползун в его комнате). Каждый персонаж берёт 4 карты и сканирует заражения на руке: при инфекции — личинка. Взятые карты сбрасываются.',
+    regenerate:    'Восстановление: сбросьте 2 раны с 1 выбранного чужого.',
+};
+export const ORIGINAL_INTRUDER_ACTION_CARDS = [
+    ['ia1',  'Погоня',         'any', 3, 'chase'],
+    ['ia2',  'Погоня',         1,     3, 'chase'],
+    ['ia3',  'Погоня',         2,     3, 'chase'],
+    ['ia4',  'Погоня',         3,     3, 'chase'],
+    ['ia5',  'Охота стаей',    3,     1, 'packHunt'],
+    ['ia6',  'Охота стаей',    4,     1, 'packHunt'],
+    ['ia7',  'Подготовка',     'any', 1, 'prepare'],
+    ['ia8',  'Подготовка',     4,     1, 'prepare'],
+    ['ia9',  'Метаморфоза',    1,     1, 'metamorphosis'],
+    ['ia10', 'Восстановление', 2,     1, 'regenerate'],
+].map(([id, name, dir, draw, effect]) => Object.freeze({ id, name, dir, draw, effect, text: IA_TEXT[effect] }));
+export const ORIGINAL_INTRUDER_ACTION_BY_ID = Object.fromEntries(ORIGINAL_INTRUDER_ACTION_CARDS.map(c => [c.id, c]));

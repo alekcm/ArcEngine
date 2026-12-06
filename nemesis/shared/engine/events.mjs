@@ -118,9 +118,9 @@ OPS['event.reveal'] = (state, step) => {
     if (state.ui && state.ui.eventAck) {
         const waiting = state.players.filter(p => p.status === 'active' || p.status === 'hibernating').map(p => p.id);
         if (askAck(state, { title: 'Событие: «' + ev.name + '»', text, event: id, players: waiting },
-            { op: 'event.movement', id })) return;
+            { op: 'event.movement', id, then: step.then })) return;
     }
-    next(state, { op: 'event.movement', id });
+    next(state, { op: 'event.movement', id, then: step.then });
 };
 
 /** 1. Intruder movement printed on the card. */
@@ -146,7 +146,9 @@ OPS['event.movement'] = (state, step) => {
         next(state, ...attacks, { op: 'carnomorph.eventEffect', id }, { op: 'event.noise', id }, { op: 'event.finish', id }, { op: 'phase.cleanup' });
         return;
     }
-    next(state, ...attacks, { op: 'event.effect', id }, { op: 'event.noise', id }, { op: 'event.finish', id }, { op: 'phase.cleanup' });
+    // `then` replaces the Cleanup continuation when a card is played outside the Event Phase
+    // (the Intruder player's «Подготовка»).
+    next(state, ...attacks, { op: 'event.effect', id }, { op: 'event.noise', id }, { op: 'event.finish', id }, step.then || { op: 'phase.cleanup' });
 };
 
 OPS['event.effect'] = (state, step) => {
