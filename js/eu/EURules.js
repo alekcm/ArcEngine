@@ -4674,6 +4674,27 @@ function hasMostInfluence(state, mat, areaName) {
     return Object.values(state.mats || {}).every(o => !o || o === mat || influenceIn(o, areaName) < mine);
 }
 
+/** "either X or Y": all Provinces of one of the Areas (not of every one). */
+function anyAreaAllOwned(state, mat, text, withVassals) {
+    const target = missionTargets(state, text, 'areas');
+    if (!target) return null;
+    return target.areas.some(a => allOwned(state, mat, a, withVassals, 'areas') === true);
+}
+
+/** Any Rebel Units or Rebel Towns in one Area, of any Realm at the table (§14). */
+function rebelsInArea(state, areaName) {
+    const key = EUColonies.upper(areaName);
+    return Object.values(state.mats || {}).some(o => o && (
+        EURebels.rebelUnits(o, areaName) > 0
+        || EURebels.provinces(o).some(p => p.rebel && p.area && EUColonies.upper(p.area) === key)));
+}
+
+/** Any Rebel Units or Rebel Towns in the Realm's own mat (§14). */
+function rebelsInOwnRealm(mat) {
+    const units = (mat.rebelUnits || []).reduce((n, u) => n + (u.count || 0), 0);
+    return units > 0 || EURebels.provinces(mat).some(p => p.rebel);
+}
+
 /** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
 function fleetCount(mat, kind) {
     return (mat.armies || []).reduce((n, a) => n + (a.units || [])
@@ -5178,6 +5199,25 @@ function countPorts(state, mat, text, withVassals) {
 }
 
 const MISSION_CHECKS = [
+    // Compound texts first: a general pattern below would read the second sentence as part of its list.
+    { re: /^Own all Provinces in (.+?)\. Have no \[Rebel Units\] or \[Rebel Towns\] in any of these Areas\.$/,
+        test: (state, mat, m) => {
+            const target = missionTargets(state, m[1], 'areas');
+            if (!target) return null;
+            return allOwned(state, mat, m[1], false, 'areas') === true && !target.areas.some(a => rebelsInArea(state, a));
+        } },
+    { re: /^Own or Vassalize all Provinces in either (.+?)\. Have no \[Rebel Units\] or \[Rebel Towns\] in own Realm\.$/,
+        test: (state, mat, m) => {
+            const one = anyAreaAllOwned(state, mat, m[1], true);
+            if (one === null) return null;
+            return one === true && !rebelsInOwnRealm(mat);
+        } },
+    { re: /^Own or Vassalize all Provinces in (.+?)\. Have no \[Rebel Units\] or \[Rebel Towns\] in own Realm\.$/,
+        test: (state, mat, m) => {
+            const all = allOwned(state, mat, m[1], true, 'areas');
+            if (all === null) return null;
+            return all === true && !rebelsInOwnRealm(mat);
+        } },
     { re: /^Have a Base Tax Income of (\d+)\+ \[Ducats\]\.?$/,
         test: (state, mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
     { re: /^Be the current Emperor of the Holy Roman Empire\.?$/,
@@ -5236,7 +5276,9 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const t = taxValueIn(state, mat, m[2], true); return t === null ? null : t >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = fullAreas(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
-    { re: /^Own or Vassalize all Provinces in (?:either )?(.+)\.$/,
+    { re: /^Own or Vassalize all Provinces in either (.+)\.$/,
+        test: (state, mat, m) => anyAreaAllOwned(state, mat, m[1], true) },
+    { re: /^Own or Vassalize all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },

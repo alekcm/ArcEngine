@@ -564,9 +564,9 @@ test('итог §4.7: «any N+ Provinces in», «England has no Towns in», и �
     assert.equal(parts3(), 0, 'у Англии есть город в Аквитании — не выполнено');
     englandMat.towns = [];
     assert.ok(parts3() > 0, 'у Англии нет городов в этих областях — выполнено');
-    // Two sentences: a Rebel clause the state does not read keeps the whole unchecked.
+    // Two sentences: the Rebel clause is read from the state too, so the mission is checked.
     mat.missions = [{ id: 'ENGLAND-r01c04', scored: false }];
-    assert.equal(unchecked(), 1, 'фраза про мятежи не читается — миссия не засчитывается и не отбрасывается молча');
+    assert.equal(unchecked(), 0, 'фраза про мятежи читается по состоянию — миссия проверяется');
 });
 
 test('итог §4.7: «at least +N Stability, while also having Researched N+ Ideas»', () => {
@@ -639,4 +639,36 @@ test('итог §4.7: влияние — «the most Influence» строго, б
     assert.equal(parts(), 0, 'в Рейнланде равенство (2 и 2) — не считается');
     france.influence = [];
     mat.influence = [];
+});
+
+test('итог §4.7: мятежи — «Own all … Have no Rebel Units or Rebel Towns» по областям и по своему царству', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    // CASTILE-SPAIN-r01c04: "Own all Provinces in ARAGON, ANDALUCIA, LEON, and CASTILE. Have no [Rebel Units] or [Rebel Towns] in any of these Areas."
+    const four = ['ARAGON', 'ANDALUCIA', 'LEON', 'CASTILE'];
+    const all = four.flatMap(n => area(n).provinces);
+    mat.towns = towns(all);
+    mat.vassals = [];
+    mat.rebelUnits = [];
+    mat.missions = [{ id: 'CASTILE-SPAIN-r01c04', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.ok(parts() > 0, 'все провинции и никаких мятежей — выполнено');
+    mat.towns = towns(all).map((t, i) => (i === 0 ? { ...t, rebel: true } : t));
+    assert.equal(parts(), 0, 'мятежный город в одной из областей — не выполнено');
+    mat.towns = towns(all);
+    mat.rebelUnits = [{ where: 'LEON', count: 1 }];
+    assert.equal(parts(), 0, 'повстанческий юнит в Леоне — не выполнено');
+    // ENGLAND-r01c04: "Own or Vassalize all Provinces in either SCOTLAND or IRELAND. Have no [Rebel Units] or [Rebel Towns] in own Realm."
+    const scot = area('SCOTLAND').provinces;
+    mat.towns = towns(scot);
+    mat.rebelUnits = [];
+    mat.missions = [{ id: 'ENGLAND-r01c04', scored: false }];
+    assert.ok(parts() > 0, 'Шотландия вся, своих мятежей нет — выполнено');
+    mat.towns = towns(scot).map((t, i) => (i === 1 ? { ...t, rebel: true } : t));
+    assert.equal(parts(), 0, 'мятежный город у себя — не выполнено');
 });
