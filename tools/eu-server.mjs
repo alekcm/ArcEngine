@@ -25,6 +25,7 @@ import path from 'node:path';
 import url from 'node:url';
 import vm from 'node:vm';
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const argOf = (name, fallback) => {
@@ -33,6 +34,8 @@ const argOf = (name, fallback) => {
 };
 const PORT = Number(argOf('port', /^\d+$/.test(process.env.EU_PORT || '') ? process.env.EU_PORT : 8090));
 const HOST = argOf('host', process.env.EU_HOST || '0.0.0.0');
+// A launcher opens the browser for the player; --no-open keeps it to the console.
+const NO_OPEN = process.argv.includes('--no-open') || process.env.EU_NO_OPEN === '1';
 const MAX_HISTORY = 80;          // snapshots kept for undo
 const MAX_UNDO = 20;             // how far back a host may roll
 
@@ -432,4 +435,16 @@ server.listen(PORT, HOST, () => {
     console.log(`  ${C.grn}слушает${C.r}   http://${HOST}:${PORT}`);
     for (const ip of lan) console.log(`  ${C.grn}в сети${C.r}     http://${ip}:${PORT}`);
     console.log(`  ${C.dim}${Object.keys(Rules.INTENTS).length} команд · состояние, история и откат — здесь${C.r}\n`);
+    console.log(`  ${C.grn}${C.b}Игра: http://localhost:${PORT}/${C.r} ${C.dim}← открывайте этот адрес${C.r}\n`);
+    if (!NO_OPEN) {
+        // The page IS the game: the browser lands on the table, no address to type.
+        const addr = `http://localhost:${PORT}/`;
+        const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
+        const args = process.platform === 'win32' ? ['/c', 'start', '', addr] : [addr];
+        try {
+            execFile(cmd, args, () => {});
+        } catch {
+            // A headless box has no browser: the printed address is the answer.
+        }
+    }
 });

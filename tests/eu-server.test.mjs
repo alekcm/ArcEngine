@@ -126,7 +126,12 @@ test('сервер: статус, раздача страницы, запрет 
     const page = await fetch(URL_HTTP() + '/');
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type'), /text\/html/);
-    assert.match(await page.text(), /<canvas id="world3d">/);
+    // The page IS the game now: it loads the EU layer and opens the table itself,
+    // with no 3D demo underneath and no flag to type (the "waha" launcher shape).
+    const html = await page.text();
+    assert.match(html, /js\/eu\/EUApp\.js/);
+    assert.match(html, /EUApp\.init\(\)\.openPanel\(\)/);
+    assert.doesNotMatch(html, /id="world3d"/, 'страница больше не показывает 3D-демо');
     const escape = await fetch(URL_HTTP() + '/../../etc/passwd');
     assert.notEqual(escape.status, 200);
 });

@@ -65,7 +65,8 @@ const EUApp = {
 
         const saved = (typeof Store !== 'undefined' && Store.get('euTab')) || 'table';
         this.show(this.TABS.some(t => t[0] === saved) ? saved : 'table');
-        if (/[?&]eu(=|&|$)/.test(location.search)) this.openPanel();
+        // The page opens the table itself (index.html calls openPanel), so the
+        // old ?eu flag is not needed; keeping it would only open the panel twice.
         return this;
     },
 
