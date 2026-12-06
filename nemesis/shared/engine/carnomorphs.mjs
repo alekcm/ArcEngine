@@ -104,9 +104,15 @@ export function killCarnomorph(state, it) {
 /** Find the highest-priority edible object. Eggs on the Nest board count as eggs in that room. */
 function foodInRoom(state, roomId, feeder, onlyHeavy = false) {
     const objects = room(state, roomId).objects;
-    for (const type of ['charCorpse', 'egg', 'carcass', 'metagorger', 'corpse']) {
-        const i = objects.findIndex(o => o.type === type);
-        if (i >= 0) return { kind: 'object', index: i, type };
+    // Printed priority (p. 6): red Character Corpse (a dead character) → Egg → Carcass → Metagorger
+    // → blue Character Corpse. The blue token is the crew corpse that lies in the Hibernatorium
+    // (`charCorpse` without `who`); the Redux exploration-token corpse ranks with it.
+    const matches = (o, type) => type === 'redCorpse' ? o.type === 'charCorpse' && o.who != null
+        : type === 'blueCorpse' ? o.type === 'corpse' || (o.type === 'charCorpse' && o.who == null)
+        : o.type === type;
+    for (const type of ['redCorpse', 'egg', 'carcass', 'metagorger', 'blueCorpse']) {
+        const i = objects.findIndex(o => matches(o, type));
+        if (i >= 0) return { kind: 'object', index: i, type: objects[i].type };
         if (type === 'egg' && tileOf(state, roomId) === 'nest' && state.nestEggs > 0)
             return { kind: 'nestEgg', type };
         if (type === 'metagorger' && !onlyHeavy) {

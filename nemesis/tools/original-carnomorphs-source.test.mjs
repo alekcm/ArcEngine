@@ -157,3 +157,76 @@ test('Butcher selects lowest player number on a tie and skips an inactive first 
     a.slime = b.slime = false; b.status = 'dead';
     assert.equal(developCarnomorphBag(s, { type: 'butcher', value: 4 })[0].player, a.id);
 });
+
+// ---- DLC audit (original Carnomorphs rulebook p. 6 and the event sheet) ----
+import { feedCarnomorphs } from '../shared/engine/carnomorphs.mjs';
+import { origRoomColor } from '../shared/engine/carnomorph-events.mjs';
+
+function setTile(s, id, tile, items) {
+    const rs = s.roomState[id];
+    rs.tile = tile; rs.explored = true; rs.itemsLeft = items; rs.fire = false; rs.malfunction = false;
+}
+function tileRooms(s) { return Object.keys(s.ship.rooms).filter(id => !['cockpit', 'hibernatorium', 'engine'].includes(s.ship.rooms[id].kind)).sort(); }
+
+test('feeding priority: red character corpse first, blue crew corpse last (p. 6)', () => {
+    const s = game(), r = '002';
+    for (const p of s.players) p.room = '011';
+    const it = spawnCarnomorph(s, 'shambler', r);
+    s.roomState[r].objects = [{ type: 'charCorpse', who: null }, { type: 'corpse' }, { type: 'carcass' }, { type: 'charCorpse', who: 1 }];
+    feedCarnomorphs(s);
+    assert.equal(it.type, 'breeder');
+    assert.deepEqual(s.roomState[r].objects.map(o => o.type + ':' + (o.who ?? '-')), ['charCorpse:-', 'corpse:-', 'carcass:-']);
+    const m = spawnCarnomorph(s, 'metagorger', r);
+    s.roomState[r].objects = [{ type: 'charCorpse', who: null }, { type: 'corpse' }];
+    s.intruders = { [m.uid]: m };
+    feedCarnomorphs(s);
+    assert.equal(s.roomState[r].objects.length, 1);   // one blue corpse eaten, the other still lies there
+});
+
+test('room colour for the original event cards: uniform icons = colour, mixed or none = white', () => {
+    const s = game();
+    const [a, b, c, d] = tileRooms(s);
+    setTile(s, a, 'armory', 3); setTile(s, b, 'generator', 2); setTile(s, c, 'comms', 1); setTile(s, d, 'nest', 0);
+    assert.equal(origRoomColor(s, a), 'red');
+    assert.equal(origRoomColor(s, b), 'yellow');
+    assert.equal(origRoomColor(s, c), 'white');
+    assert.equal(origRoomColor(s, d), 'white');
+    s.roomState[d].explored = false;
+    assert.equal(origRoomColor(s, d), null);
+    assert.equal(origRoomColor(s, Object.keys(s.ship.rooms).find(id => s.ship.rooms[id].kind === 'cockpit')), null);
+});
+
+test('«Детонация амуниции»: lowest red room loses its items and burns with its neighbours', () => {
+    const s = game();
+    const rooms = tileRooms(s);
+    const red = rooms[rooms.length - 1], red2 = rooms[0];
+    setTile(s, red, 'armory', 3); setTile(s, red2, 'storage', 2);
+    for (const e of s.ship.rooms[red2].exits) s.ship.corridors[e.corridor].door = 'open';
+    OPS['carnomorph.eventEffect'](s, { id: 'carnoEvent15' });
+    assert.equal(s.roomState[red2].itemsLeft, 0);
+    assert.equal(s.roomState[red2].fire, true);
+    assert.equal(s.roomState[red].itemsLeft, 3);
+    assert.ok(s.ship.rooms[red2].exits.every(e => s.roomState[e.to].fire));
+});
+
+test('«Аварийная разгерметизация»: airlock procedure in the highest yellow room', () => {
+    const s = game();
+    const rooms = tileRooms(s);
+    setTile(s, rooms[0], 'generator', 1); setTile(s, rooms[1], 'fireControl', 1);
+    for (const e of s.ship.rooms[rooms[1]].exits) s.ship.corridors[e.corridor].door = 'open';
+    OPS['carnomorph.eventEffect'](s, { id: 'carnoEvent17' });
+    assert.equal(s.roomState[rooms[1]].airlock, true);
+    assert.notEqual(s.roomState[rooms[0]].airlock, true);
+    assert.ok(s.ship.rooms[rooms[1]].exits.every(e => e.corridor === 'tech' || s.ship.corridors[e.corridor].door === 'closed'));
+});
+
+test('«Структурная уязвимость»: malfunction in every explored white room only', () => {
+    const s = game();
+    const rooms = tileRooms(s);
+    setTile(s, rooms[0], 'comms', 1); setTile(s, rooms[1], 'armory', 1); setTile(s, rooms[2], 'hatchControl', 1);
+    s.roomState[rooms[2]].explored = false;
+    OPS['carnomorph.eventEffect'](s, { id: 'carnoEvent18' });
+    assert.equal(s.roomState[rooms[0]].malfunction, true);
+    assert.equal(s.roomState[rooms[1]].malfunction, false);
+    assert.equal(s.roomState[rooms[2]].malfunction, false);
+});

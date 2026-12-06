@@ -217,7 +217,18 @@ OPS['rx.deEvolve'] = (state, step) => {
     next(state, step.then);
 };
 OPS['rx.shapeshift'] = (state, step) => next(state,
-    { op: 'move.direct', player: step.player, dest: step.answer, noNoise: true, then: { op: 'turn.pass', player: step.player, then: step.then } });
+    { op: 'move.direct', player: step.player, dest: step.answer, noNoise: true, then: { op: 'rx.shapeshiftPass', player: step.player, then: step.then } });
+/** Printed «…затем спасуйте»: the forced Pass still goes through the ordinary Pass discard. */
+OPS['rx.shapeshiftPass'] = (state, step) => {
+    const p = player(state, step.player);
+    if (p && p.status === 'active' && !p.passed) {
+        p.passed = true;
+        log(state, '🧬 Смена формы: ' + pname(p) + ' пасует.', 'action');
+        next(state, { op: 'pass.discard', player: p.id });   // ends the turn like the Pass action
+        return;
+    }
+    next(state, step.then);
+};
 
 OPS['mutation.effect'] = (state, step) => {
     const p = player(state, step.player), then = step.then;

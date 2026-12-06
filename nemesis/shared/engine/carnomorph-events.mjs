@@ -44,6 +44,19 @@ function hasHeavy(state, id) {
         playersInRoom(state, id).some(p => p.heavy.some(o => heavy.has(o.type)));
 }
 
+/** Colour of an explored compartment for the original Carnomorph event cards («красный / жёлтый /
+ *  белый отсек»). The 2018 tiles carry one item colour each; this engine stores item icons per
+ *  tile, so a compartment is red/yellow/green when all its icons share that colour, and white when
+ *  it has no icons or mixed ones. The three starting rooms (Cockpit, Hibernatorium, Engines) are
+ *  not coloured compartments. Unexplored rooms have no colour yet. */
+export function origRoomColor(state, id) {
+    const rs = room(state, id);
+    if (!rs || !rs.explored || !rs.tile || !ROOM_TILES[rs.tile] || ROOM_TILES[rs.tile].slot === 'special') return null;
+    const icons = ROOM_TILES[rs.tile].items || [];
+    if (!icons.length) return 'white';
+    return icons.every(c => c === icons[0]) ? icons[0] : 'white';
+}
+
 const rxRooms = state => Object.keys(state.ship.rooms).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
 const rxActionCards = p => p.hand.filter(c => !String(c).startsWith('contam#'));
 function rxHeavyIn(state, id) {
@@ -182,7 +195,7 @@ function rxEventEffect(state, ev) {
                 if ([c.a, c.b].some(id => playersInRoom(state, id).some(p => p.mutationCard))) c.door = 'closed';
             }
             break;
-        case 'rampantMutation':
+        case 'rampantMutation': case 'rampantMutationB':
             for (const p of state.players.filter(o => o.status === 'active' && !o.pod)) {
                 const before = p.hand.length;
                 drawCards(state, p, 4, true);
@@ -354,16 +367,14 @@ OPS['carnomorph.eventEffect'] = (state, step) => {
             break;
         }
         case 'detonation': {
-            // Printed (Redux wording): fire in the lowest-numbered compartment with three red item
-            // symbols and in every compartment next to it. Fire does not spread through closed
-            // doors or technical corridors — a technical corridor is not a room exit, so only the
-            // door check matters here.
-            const target = Object.keys(state.ship.rooms).sort().find(id => {
-                const printed = tileOf(state, id);
-                return printed && ROOM_TILES[printed] && ROOM_TILES[printed].items.filter(x => x === 'red').length >= 3;
-            });
-            if (!target) { log(state, 'Детонация амуниции: отсека с тремя красными значками нет — эффект пропущен.', 'minor'); break; }
-            log(state, 'Детонация амуниции: огонь в ' + roomName(state, target) + ' и в соседних отсеках.', 'event');
+            // Printed: the item counter of the lowest-numbered RED compartment goes to 0, then Fire
+            // there and in every adjacent compartment; Fire does not pass closed Doors (a technical
+            // corridor is not a room exit). Room colour: see origRoomColor().
+            const target = rooms.find(id => origRoomColor(state, id) === 'red');
+            if (!target) { log(state, 'Детонация амуниции: красного отсека на поле нет — эффект пропущен.', 'minor'); break; }
+            const rs = room(state, target);
+            if (typeof rs.itemsLeft === 'number') { rs.itemsLeft = 0; rs.itemsDepleted = true; }
+            log(state, 'Детонация амуниции: ' + roomName(state, target) + ' — предметов больше нет, огонь там и в соседних отсеках.', 'event');
             placeFire(state, target, 'Детонация амуниции');
             for (const exit of state.ship.rooms[target].exits) {
                 if (state.shipDestroyed) break;
@@ -372,8 +383,21 @@ OPS['carnomorph.eventEffect'] = (state, step) => {
             }
             break;
         }
-        case 'decompression': case 'structuralWeakness':
-            log(state, 'Цвет отсека и счётчик предметов отсутствуют в Redux: эффект события пропущен.', 'minor');
+        case 'decompression': {
+            // Printed: start the Airlock Procedure in the highest-numbered YELLOW compartment — the
+            // same token the Airlock Control room places (doors close, vented at the end of the
+            // Player Phase, characters inside are unpassed).
+            const target = rooms.filter(id => origRoomColor(state, id) === 'yellow').at(-1);
+            if (!target) { log(state, 'Аварийная разгерметизация: жёлтого отсека на поле нет — эффект пропущен.', 'minor'); break; }
+            rxStartAirlock(state, target);
+            break;
+        }
+        case 'structuralWeakness':
+            // Printed: a Malfunction in every explored WHITE compartment.
+            for (const id of rooms.filter(x => origRoomColor(state, x) === 'white')) {
+                if (state.shipDestroyed) break;
+                placeMalfunction(state, id, 'структурная уязвимость');
+            }
             break;
         default: throw new Error('Unknown Carnomorph event effect: ' + ev.effect);
     }
