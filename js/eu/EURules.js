@@ -4789,6 +4789,11 @@ function distinctNodes(zones) {
     return new Set(zones.flatMap(z => z.nodes)).size;
 }
 
+/** Provinces the Realm Occupies: an Occupation token of its own on another Realm's Town (§05 Suppress). */
+function occupiedBy(state, mat) {
+    return EUSiege.provinces(state).filter(p => p.occupiedBy && p.occupiedBy.realm === mat.id).map(p => p.name);
+}
+
 /** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
 function fleetCount(mat, kind) {
     return (mat.armies || []).reduce((n, a) => n + (a.units || [])
@@ -5485,6 +5490,15 @@ const MISSION_CHECKS = [
         } },
     { re: /^Have Light Ships adjacent to (\d+)\+ Maritime Trade Nodes\.$/,
         test: (state, mat, m) => distinctNodes(lightShipZones(mat)) >= Number(m[1]) },
+    { re: /^Occupy, Own, or Vassalize (\d+)\+ Provinces in (.+)\.$/,
+        test: (state, mat, m) => {
+            const target = missionTargets(state, m[2], 'areas');
+            if (!target) return null;
+            const names = new Set([...ownedProvinceNames(mat, true), ...occupiedBy(state, mat)]);
+            const snapshot = EUGeography.snapshot(state);
+            const inArea = [...names].filter(n => snapshot.provinces[n] && target.areas.some(a => EUColonies.upper(a) === EUColonies.upper(snapshot.provinces[n].area)));
+            return inArea.length >= Number(m[1]);
+        } },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

@@ -836,3 +836,32 @@ test('итог §4.7: торговые слоты — «Occupy N+ Trade Protecti
     mat.armies = [];
     assert.ok(lightNodes >= 1, 'узлы у морских зон посчитаны');
 });
+
+test('итог §4.7: «Occupy, Own, or Vassalize N+ Provinces in X» — своя оккупация считается, без двойного счёта', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const other = state.mats[1];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    // OTTOMANS-r01c08: "Occupy, Own, or Vassalize 4+ Provinces in SYRIA or PALESTINE."
+    const pool = [...area('SYRIA').provinces, ...area('PALESTINE').provinces];
+    assert.ok(pool.length >= 4, 'в Сирии и Палестине достаточно провинций');
+    const town = (name, extra = {}) => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false, ...extra });
+    mat.towns = [];
+    mat.vassals = [];
+    other.towns = [];
+    other.vassals = [];
+    mat.missions = [{ id: 'OTTOMANS-r01c08', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается');
+    other.towns = pool.slice(0, 3).map(p => town(p, { occupiedBy: { realm: mat.id } }));
+    assert.equal(parts(), 0, 'три оккупированные — мало');
+    other.towns = pool.slice(0, 4).map(p => town(p, { occupiedBy: { realm: mat.id } }));
+    assert.ok(parts() > 0, 'четыре оккупированные — выполнено');
+    // Owned plus occupied, no double count: the same Province held twice counts once.
+    mat.towns = [town(pool[0])];
+    other.towns = pool.slice(0, 3).map(p => town(p, { occupiedBy: { realm: mat.id } }));
+    assert.equal(parts(), 0, 'одна провинция у себя и та же оккупирована — 3 различных, мало');
+    other.towns = [];
+});
