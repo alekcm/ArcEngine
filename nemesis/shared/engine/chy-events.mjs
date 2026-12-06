@@ -3,6 +3,7 @@ import { OPS, next, log, room, tileOf, playersInRoom, intrudersIn, placeMalfunct
 import { moveIntrudersByCorridor, checkNest } from './intruders.mjs';
 import { startSelfDestruct } from './events.mjs';
 import { CHYTRID_EVENT_BY_ID } from '../data/chytrids.mjs';
+import { origRoomColor } from './carnomorph-events.mjs';
 import { spreadChySpores, growChyColor, moveLargeChytrid, placeChySpore, placeGerminator, placeMycelium, giveChySpore, spawnChytrid } from './chytrids.mjs';
 
 const actionCards = p => p.hand.filter(c => !isContam(c)).length;
@@ -53,7 +54,15 @@ OPS['chy.eventEffect'] = (state, step) => {
                 for (const p of playersInRoom(state,id)) if (!actionCards(p)) gainWound(state,p);
             }
             break;
-        case 'lifeSupport': case 'shortCircuit': case 'server': case 'powerSurge': case 'airborne':
+        case 'lifeSupport':
+            // Printed: a Malfunction in every explored GREEN compartment (room colour as for the
+            // Carnomorph events: all item icons of one colour).
+            for (const id of ids.filter(id => origRoomColor(state, id) === 'green')) {
+                if (state.shipDestroyed) return;
+                placeMalfunction(state, id, 'сбой жизнеобеспечения');
+            }
+            break;
+        case 'shortCircuit': case 'server': case 'powerSurge': case 'airborne':
             log(state, ev.text, 'minor'); break;
         case 'inside':
             for (const p of state.players.filter(p=>p.status==='active' && !p.pod)) {
@@ -74,6 +83,8 @@ OPS['chy.eventEffect'] = (state, step) => {
             break;
         case 'fire': {
             const burning = ids.filter(id=>room(state,id).fire), dest = new Set();
+            // Printed: the item counter of every burning compartment goes to 0 first.
+            for (const id of burning) { const rs = room(state, id); if (typeof rs.itemsLeft === 'number') { rs.itemsLeft = 0; rs.itemsDepleted = true; } }
             for (const id of burning) for(const e of state.ship.rooms[id].exits) if(state.ship.corridors[e.corridor].door!=='closed') dest.add(e.to);
             for (const id of dest) { if (state.shipDestroyed) return; placeFire(state,id,'событие'); }
             break;

@@ -2,6 +2,7 @@
 import { initialExpansionBag } from '../dlc.mjs';
 import { shuffle, randInt } from '../rng.mjs';
 import { CHYTRID_ATTACK_CARDS, CHYTRID_EVENT_CARDS, CHYTRID_GERMINATOR_ORDER, CHYTRID_LIMITS, CHYTRID_WEAKNESSES } from '../data/chytrids.mjs';
+import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { log, pname, room, roomName, playersInRoom, spawnIntruder, removeIntruder, killPlayer, destroyShip, next, fx } from './core.mjs';
 
 export function initChytrids(state) {
@@ -183,7 +184,10 @@ export function moveLargeChytrid(state, it, to) {
 export function burnChytrids(state) {
     for (const [id, rs] of Object.entries(state.roomState)) if (rs.fire) {
         clearChySpore(state, id); damageGerminator(state, id);
-        for (const it of Object.values(state.intruders)) if (it.room === id && ['stinkhorn','deathcap','chyQueen'].includes(it.type)) it.hits++;
+        for (const it of Object.values(state.intruders)) if (it.room === id && ['stinkhorn','deathcap','chyQueen'].includes(it.type)) {
+            it.hits++;
+            log(state, INTRUDER_NAMES[it.type] + ' в ' + roomName(state, id) + ' получает ранение от огня (' + it.hits + ').', 'combat');
+        }
     }
 }
 /** One already-drawn token in the event phase; caller queues noise rolls for returned types. */
