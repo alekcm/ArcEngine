@@ -5052,6 +5052,15 @@ function allOwned(state, mat, text, withVassals, kind) {
     });
 }
 
+/** Ships of one kind the Realm has, at sea or in a Port (§4 Ships are Army Units). */
+function fleetCount(mat, kind) {
+    let n = 0;
+    for (const army of mat.armies || []) {
+        for (const unit of army.units || []) if (unit.type === kind) n += unit.count || 0;
+    }
+    return n;
+}
+
 /** Owned Towns (and Vassalized Provinces) that are Ports facing any of the named Sea Zones. */
 function countPorts(state, mat, text, withVassals) {
     const seas = missionList(text).map(token => EUGeography.seaName(token));
@@ -5080,6 +5089,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },
+    { re: /^Have (\d+)\+ Heavy Ships and (\d+)\+ Light Ships\.$/,
+        test: (state, mat, m) => fleetCount(mat, 'heavyShip') >= Number(m[1]) && fleetCount(mat, 'lightShip') >= Number(m[2]) },
     { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], /^Own or Vassalize/.test(m[0])); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

@@ -332,6 +332,13 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 3, 'четыре порта на Адриатике — выполнено');
     mat.towns = towns(adriatic.slice(0, 3));
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'три порта — мало');
+    // ENGLAND-r01c02: "Have 2+ Heavy Ships and 4+ Light Ships." (prestige 1) — ships at sea or in port alike.
+    mat.towns = [];
+    mat.armies = [{ where: 'port:Venezia', units: [{ type: 'heavyShip', count: 2 }, { type: 'lightShip', count: 4 }] }];
+    mat.missions = [{ id: 'ENGLAND-r01c02', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 1, '2 тяжёлых и 4 лёгких — выполнено');
+    mat.armies[0].units[1].count = 3;
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'три лёгких — мало');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
