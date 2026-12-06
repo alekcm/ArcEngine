@@ -223,3 +223,22 @@ test('Chytrids under the original rules follow the original Event Phase order: t
     assert.equal(s.time, time - 1);
     assert.ok(s.queue.some(x => x.op === 'original.phaseFire'));
 });
+
+// ---- Laika / Canine Upgrades ----
+import { laikaOptions } from '../shared/engine/actions2.mjs';
+import { spawnIntruder } from '../shared/engine/core.mjs';
+
+test('Canine Upgrades: the 1-Hit option replaces a move only while Laika is with the Bounty Hunter', () => {
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'laika', players: [{ name: 'А', charId: 'bounty' }, { name: 'Б', charId: 'scout' }] });
+    s.queue = []; s.prompt = null; s.intruders = {};
+    const p = s.players[0]; p.status = 'active'; p.room = '011';
+    p.items.push({ uid: 'q-canine', item: 'canineUpgrades' });
+    spawnIntruder(s, 'adult', '011');
+    p.laika = 'board';
+    const withHunter = laikaOptions(s, p).some(o => o.id === 'upgrade');
+    const away = s.ship.rooms['011'].exits[0].to;
+    p.laika = away;
+    const apart = laikaOptions(s, p).some(o => o.id === 'upgrade');
+    assert.equal(withHunter, true);
+    assert.equal(apart, false);
+});

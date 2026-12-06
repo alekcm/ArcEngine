@@ -866,9 +866,9 @@ OPS['card.lendAHand.discard'] = (state, step) => {
 /** Laika's movement options: to a nearby explored room (from her current position) or back to the hunter. */
 export function laikaOptions(state, p) {
     const opts = [];
-    // Canine Upgrades (printed): when Laika should move, deal 1 Hit to an Intruder in the Hunter's
-    // Room instead of moving her.
-    if (hasOpenQuest(p, 'canineUpgrades') && intrudersIn(state, p.room).length) {
+    // Canine Upgrades (printed): «When Laika should move from the Room the Bounty Hunter is in,
+    // you can deal 1 Hit to any Intruder in that Room instead of moving» — only while she is with him.
+    if (hasOpenQuest(p, 'canineUpgrades') && (!p.laika || p.laika === 'board') && intrudersIn(state, p.room).length) {
         opts.push({ id: 'upgrade', label: 'Апгрейды Лайки: 1 ранение чужому вместо перемещения' });
     }
     if (p.laika && p.laika !== 'board') opts.push({ id: 'back', label: 'Отозвать Лайку (на свой планшет)' });
