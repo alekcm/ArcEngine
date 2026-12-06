@@ -37,6 +37,9 @@ OPS['turn.start'] = (state) => {
     state.turnCursor = found;
     const p = order[found];
     state.current = p.id;
+    // "First Shot in your Turn" (Soldier's Gun, Sawed-Off) and "once per Turn" (Scout's Rifle)
+    // are per turn, not per round: a player takes several turns in a round.
+    p.firstShotUsed = false; p.rifleDrawUsed = false;
     state.actionsLeft = 2;
     p.adrenalineTurn = false;
     log(state, 'Ход: ' + pname(p) + '.', 'turn');

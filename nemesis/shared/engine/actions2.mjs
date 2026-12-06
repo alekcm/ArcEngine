@@ -229,9 +229,17 @@ OPS['card.neurotoxicGas.pick'] = (state, step) => {
 };
 OPS['card.neurotoxicGas.go'] = (state, step) => { next(state, { ...step.go, companion: step.answer === 'none' ? undefined : Number(step.answer) }); };
 OPS['card.neurotoxicGas.after'] = (state, step) => {
+    // Printed: "Any other Character still in the Room discards 1 [Action card] if possible."
+    // Contamination is not an Action card, and the owner picks which card goes.
     const p = player(state, step.player);
-    for (const o of others(state, p, step.from)) if (o.hand.length) { discardCard(state, o, o.hand[0]); log(state, pname(o) + ' сбрасывает карту от газа.', 'minor'); }
-    next(state, BACK);
+    const steps = others(state, p, step.from).filter(o => payableCards(o).length)
+        .map(o => ({ op: 'card.neurotoxicGas.payOne', player: o.id }));
+    next(state, ...steps, BACK);
+};
+OPS['card.neurotoxicGas.payOne'] = (state, step) => {
+    const o = player(state, step.player);
+    if (!o || o.status !== 'active' || !payableCards(o).length) return;
+    payCost(state, o, 1, undefined, 'Нейротоксин: сбросьте 1 карту действия');
 };
 OPS['card.synthesizedDrugs'] = (state, step) => {
     const p = player(state, step.player);
