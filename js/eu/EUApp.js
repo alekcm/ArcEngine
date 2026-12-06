@@ -267,6 +267,7 @@ const EUApp = {
                 bar.appendChild(start);
             }
             wrap.appendChild(bar);
+            if (v.scenarioLobby) wrap.appendChild(this.scenarioLobby(v.scenarioLobby));
             if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
             if (v.provinceChoice) wrap.appendChild(this.provincePick(v.provinceChoice));
         }
@@ -1574,6 +1575,80 @@ const EUApp = {
                 else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
                 this.cmd('pickMissions', { ids });
             });
+        }
+        return box;
+    },
+
+    /**
+     * The Scenario's lobby (S2-01 prints all three): which DNPRs start and in what
+     * colour, whether the page's own variant is played (Muscovy instead of Austria),
+     * and who sits in every printed seat — a person or a Bot. Each control sends one
+     * command; the server owns the rules, this only shows the page's own text.
+     */
+    scenarioLobby(L) {
+        const box = document.createElement('section');
+        box.className = 'eu-scenario-lobby';
+        const host = L.canChoose;
+        const colours = L.dnprs.printed.map(r => r.colour).filter(Boolean);
+        const chosen = new Map(L.dnprs.chosen.map(r => [r.realm, r.colour]));
+        const send = (cmd) => this.cmd(cmd.t, cmd);
+        const dnprRow = L.roster.map(r => r.realm);
+        box.innerHTML = `<h3>Стол сценария ${esc(L.id)}</h3>
+            <p class="eu-hint">${esc(L.title || '')}</p>
+            <section class="eu-lobby-dnpr">
+                <b>Стартовые DNPR</b>
+                <p class="eu-hint">Страница предлагает: ${L.dnprs.printed
+                    .map(r => esc(r.realm) + (r.colour ? ' (' + esc(r.colour) + ')' : '')).join(', ') || '—'}.</p>
+                ${L.dnprs.printed.map(r => {
+                    const on = chosen.has(r.realm);
+                    const colour = chosen.get(r.realm) || r.colour || '';
+                    return `<label class="eu-dnpr-one">
+                        <input type="checkbox" data-dnpr="${esc(r.realm)}"${on ? ' checked' : ''}${host ? '' : ' disabled'}>
+                        <span>${esc(r.realm)}</span>
+                        <select data-colour="${esc(r.realm)}"${host ? '' : ' disabled'}>
+                            ${colours.map(c => `<option${c === colour ? ' selected' : ''}>${esc(c)}</option>`).join('')}
+                        </select></label>`;
+                }).join('')}
+            </section>
+            ${L.variant ? `<section class="eu-lobby-variant">
+                <b>${esc(L.variant.title || 'Вариант')}</b>
+                <p class="eu-hint">${esc(L.variant.replaces || '')} заменяется на ${esc(L.variant.with || '')}${
+                    L.variant.card ? ' (карта ' + esc(L.variant.card) + ')' : ''}; ${L.variant.swaps.length} замен событий.</p>
+                <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-variant="${L.variant.on ? 'off' : 'on'}"
+                    ${host ? '' : ' disabled'}>${L.variant.on ? 'Играем вариант' : 'Играть вариант'}</button>
+            </section>` : ''}
+            <section class="eu-lobby-roster">
+                <b>Кто за кого</b>
+                <p class="eu-hint">Каждая напечатанная держава — человек или бот; остальные садятся ботом.</p>
+                <ul>${L.roster.map(r => `<li data-realm="${esc(r.realm)}">
+                    <span>${esc(r.realm)}</span>
+                    <span class="eu-hint">${r.seat === null ? 'не за столом' : (r.bot ? 'бот' : 'человек')}</span>
+                </li>`).join('')}</ul>
+                ${host ? `<button type="button" class="eu-btn" data-roster-fill>Раздать: я — ${
+                    esc(dnprRow[0] || '')}, остальные боты</button>` : ''}
+            </section>`;
+        for (const cb0 of this.all(box, '[data-dnpr]')) {
+            cb0.addEventListener('change', () => {
+                const pick = [];
+                for (const cb of this.all(box, '[data-dnpr]')) {
+                    if (!cb.checked) continue;
+                    const sel = this.all(box, `[data-colour="${cb.dataset.dnpr}"]`)[0];
+                    pick.push({ realm: cb.dataset.dnpr, colour: sel ? sel.value : null });
+                }
+                send({ t: 'setDnprs', on: pick.length > 0, dnprs: pick.map(p => p.realm),
+                    colours: Object.fromEntries(pick.map(p => [p.realm, p.colour])) });
+            });
+        }
+        const variant = this.all(box, '[data-variant]')[0];
+        if (variant) {
+            variant.addEventListener('click', () => send({ t: 'setVariant', on: variant.dataset.variant === 'on' }));
+        }
+        const fill = this.all(box, '[data-roster-fill]')[0];
+        if (fill) {
+            const mine = (L.roster.find(r => r.seat !== null && !r.bot) || L.roster[0] || {}).realm;
+            const seat = (L.roster.find(r => r.realm === mine) || {}).seat;
+            fill.addEventListener('click', () => send({ t: 'seatRoster', level: 'normal',
+                humans: mine === undefined ? [] : [{ seat: seat === null ? 0 : seat, realm: mine }] }));
         }
         return box;
     },

@@ -297,6 +297,45 @@ const EUView = {
                     said: seats.length ? '' : 'за столом нет ботов: их сажают в лобби',
                 };
             })(),
+            // The Scenario's lobby (S2-01 prints all three): what its page offers and
+            // what this table chose. Everything here is the page's own text, so a
+            // player who has the book in hand can check it word for word.
+            scenarioLobby: (() => {
+                const sc = typeof EURules !== 'undefined' && EURules.tableScenario
+                    ? EURules.tableScenario(state) : null;
+                if (!sc) return null;
+                const opts = state.opts || {};
+                const chosen = new Map(((opts.dnprs) || []).map(r => [r.realm, r.colour]));
+                const printed = (sc.dynamicNprs || []).map(r => ({ realm: r.realm, colour: r.colour }));
+                return {
+                    id: sc.id,
+                    title: sc.title,
+                    canChoose: state.phase === 'lobby',
+                    // "we suggest using ›Denmark (pink), ›Portugal (green), and
+                    // ›Mamluks (orange)" — the suggested set, and the chosen one.
+                    dnprs: { printed, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
+                        on: !!(opts.dnprs && opts.dnprs.length) },
+                    // "You can replace ›Austria with ›Muscovy, using Setup Card 005-1":
+                    // read from the PAGE (not the table's copy), so the offer stands
+                    // even while the choice is still off.
+                    variant: (() => {
+                        const page = (typeof EURules !== 'undefined' && EURules.scenarioOf)
+                            ? EURules.scenarioOf(state) : null;
+                        const v = page && page.variant;
+                        if (!v) return null;
+                        return { offered: true, on: opts.variant === true, title: v.title || null,
+                            replaces: v.replaces || null, with: v.with || null, card: v.card || null,
+                            swaps: (v.eventSwaps || []).slice() };
+                    })(),
+                    // Who plays whom: the printed roster, each seat a person or a Bot.
+                    roster: (sc.realms || []).map(realm => {
+                        const seat = (state.seats || []).find(x => x.realm === realm);
+                        return { realm, seat: seat ? seat.seat : null,
+                            bot: !!(seat && state.bots && state.bots[seat.seat]) };
+                    }),
+                    maxSeats: (state.opts || {}).maxSeats,
+                };
+            })(),
             retired: (state.retired || []).map(r => ({
                 realm: r.realm, name: r.name, round: r.round,
                 towns: r.towns.length, vassals: r.vassals.length,

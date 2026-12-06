@@ -462,3 +462,31 @@ test('панель: вкладка «Державы» показывает ст�
     assert.match(russia.innerHTML, /православие/);
     assert.match(russia.innerHTML, /MOSCOW &amp; RYAZAN|MOSCOW & RYAZAN/);
 });
+
+test('S2-01: панель лобби показывает DNPR, вариант и состав стола', () => {
+    const P = page();
+    const R = P.env.get('EURules');
+    const st = P.State.create({ seed: 71, scenario: 'S2-01' });
+    st.seats.push({ seat: 0, name: 'Хозяин', realm: null, ready: false, host: true, connected: true });
+    R.apply(st, { t: 'setDnprs', on: true, dnprs: ['Denmark', 'Mamluks'],
+        colours: { denmark: 'pink', mamluks: 'orange' } }, { seat: 0 });
+    R.apply(st, { t: 'setVariant', on: true }, { seat: 0 });
+    R.apply(st, { t: 'seatRoster', humans: [{ seat: 0, realm: 'ottomans' }], level: 'normal' },
+        { seat: 0 });
+    P.Net.code = 'TEST01'; P.Net.token = 'tok'; P.Net.state = 'open';
+    P.App.view = P.View.build(st, 0);
+    P.App.init();
+    P.App.tab = 'table';
+    P.made.length = 0;
+    P.App.render();
+    const html = P.made.map(e => e.innerHTML || '').join('|') + P.stub('.eu-body').innerHTML;
+    // The three choices the page prints are on the screen, with the values this
+    // table chose — the host sees what will be dealt before the deal happens.
+    for (const probe of ['Стол сценария', 'eu-lobby-dnpr', 'data-variant', 'eu-lobby-roster',
+        'data-roster-fill', 'data-dnpr="denmark"', 'data-dnpr="mamluks"', 'data-colour="denmark"']) {
+        assert.ok(html.includes(probe), 'панель лобби: нет ' + probe);
+    }
+    // A table without a Scenario shows no Scenario lobby at all.
+    const plain = P.State.create({ seed: 72 });
+    assert.equal(P.View.build(plain, 0).scenarioLobby, null);
+});
