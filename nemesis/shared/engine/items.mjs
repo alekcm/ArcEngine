@@ -1,5 +1,5 @@
 import { removeChySpore, killChytrid } from './chytrids.mjs';
-import { isAdultEquivalent, hasAttackTarget, taserTargets } from './core.mjs';
+import { isAdultEquivalent, hasAttackTarget, taserTargets, origWounds } from './core.mjs';
 import { killCarnomorph, removeCarnomorphMutation } from './carnomorphs.mjs';
 import { killVoid } from './voidseeders.mjs';
 // items.mjs — item actions, searching, the support deck.
@@ -174,7 +174,11 @@ OPS['item.use'] = (state, step) => {
             removeCarnomorphMutation(state, p);
             log(state, pname(p) + ': автодок удалил все заражения.', 'good');
             p.passed = true; next(state, { op: 'turn.end' }); return;
-        case 'medkit': consume(); healChoice(state, p, 3, back, 2); return;   // Serious Wound and/or 3 Health
+        case 'medkit':
+            consume();
+            // Original «Аптечка»: dress 1 Serious Wound OR heal 1 dressed one — no Light-Wound healing.
+            if (origWounds(state)) { healChoice(state, p, 0, back, 1); return; }
+            healChoice(state, p, 3, back, 2); return;   // Serious Wound and/or 3 Health
         case 'woundOrHeal2':
             consume();
             if (inst.item === 'stapler') removeSlime(state, p);

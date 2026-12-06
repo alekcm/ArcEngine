@@ -894,7 +894,21 @@ function hpCell(p, si, n) {
 }
 /** The skull closes the track at the right, exactly as on the board: 10 on the left, death on the right. */
 function hpSkull(p) { return '<span class="hp-skull' + (p.health <= 1 ? ' near' : '') + '">☠</span>'; }
+/** Original (2018) wound panel: a two-slot Light Wound counter and up to three Serious Wound cards
+ *  (a dressed card is shown face down — its effect is off, but it still counts). */
+function origWoundBar(p) {
+    const light = [1, 2].map(n => '<i class="' + (p.light >= n ? 'on heavy' : '') + '" title="Лёгкая травма ' + n + '"></i>').join('');
+    const cards = [];
+    for (const w of p.wounds || []) cards.push('<span class="ow-card" data-wound="' + esc(w) + '" title="' + esc(woundText(w)) + '">' + esc(woundShort(w)) + '</span>');
+    for (const w of p.dressed || []) cards.push('<span class="ow-card dressed" data-wound="' + esc(w) + '" title="Обработана: ' + esc(woundText(w)) + '">' + esc(woundShort(w)) + ' ✚</span>');
+    while (cards.length < 3) cards.push('<span class="ow-card empty"></span>');
+    const total = (p.wounds || []).length + (p.dressed || []).length;
+    return '<div class="hp ow" title="Лёгкие травмы: ' + (p.light || 0) + '/2 · Тяжёлые: ' + total + '/3">' +
+        '<span class="hp-sec">' + light + '</span>' + cards.join('') + '<span class="hp-skull' + (total >= 3 ? ' near' : '') + '">☠</span></div>';
+}
+function woundText(w) { return WOUNDS[w] ? WOUNDS[w].name + ' — ' + WOUNDS[w].text : w; }
 function hpBar(p) {
+    if (p.origWounds) return origWoundBar(p);
     const groups = HP_SECTIONS.map((sec, si) => '<span class="hp-sec">' + sec.map(n => hpCell(p, si, n)).join('') + '</span>').join('');
     return '<div class="hp" title="Здоровье: ' + p.health + ' / 10' + (p.health === 0 ? ' — при смерти' : '') + '">' +
         groups + '<span class="hp-sec hp-last">' + LAST_CELL(p) + '</span>' + hpSkull(p) + '</div>';
@@ -917,6 +931,17 @@ function renderSelfHud() {
     el.classList.remove('hidden');
     el.innerHTML = active.map(me => {
         const isMe = me.id === app.me;
+        if (me.origWounds) {
+            const total = (me.wounds || []).length + (me.dressed || []).length;
+            const st0 = me.status && me.status !== 'active' ? statusName(me) : total ? 'ранен' : 'здоров';
+            const handC0 = me.handCount ?? (me.hand ? me.hand.length : 0);
+            const armor0 = me.armor ? ' · 🛡 ' + esc(itemLabel(me.armor)) : '';
+            return '<div class="sh-player' + (isMe ? ' is-me' : '') + (me.status === 'dead' ? ' dead' : '') + '" data-player-id="' + me.id + '" title="' + esc(me.charName || me.name) + ' — нажмите, чтобы открыть планшет">' +
+                '<div class="sh-head"><b>' + esc(me.charName || me.name) + (isMe ? ' (Вы)' : '') + '</b>' + larvaBadge(me) + slimeBadge(me, app.view.rules) +
+                '<small>' + esc(st0) + ' · 🩹 ' + (me.light || 0) + '/2 · 🂠 ' + handC0 + ' в руке' + armor0 + '</small></div>' +
+                '<div class="sh-hp">' + origWoundBar(me) + '</div>' +
+                '</div>';
+        }
         const st = me.status && me.status !== 'active' ? statusName(me) : (me.health >= 8 ? 'здоров' : me.health >= 5 ? 'ранен' : 'тяжело ранен');
         const wounds = me.wounds || [];
         const armorAt = me.armor && wounds.length < HP_SECTIONS.length ? HP_SECTIONS.length - 1 : -1;
@@ -2202,7 +2227,8 @@ function openSheet(quiet, targetPlayerId) {
     const armor = me.armor ? sheetItemHtml(me.armor, picks, picks.has('item:' + me.armor.uid) ? null : actForItem(me.armor)) : '';
     const weapons = items.filter(i => ITEMS[i.item] && ITEMS[i.item].weapon);
     const gear = items.filter(i => !(ITEMS[i.item] && (ITEMS[i.item].quest || ITEMS[i.item].weapon)));
-    const wounds = (me.wounds || []).map(w => '<div class="sheet-wound"><b>' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + '</b><small>' + esc(WOUNDS[w] ? WOUNDS[w].text : '') + '</small></div>').join('');
+    const wounds = (me.wounds || []).map(w => '<div class="sheet-wound"><b>' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + '</b><small>' + esc(WOUNDS[w] ? WOUNDS[w].text : '') + '</small></div>').join('')
+        + (me.dressed || []).map(w => '<div class="sheet-wound dressed"><b>' + esc(WOUNDS[w] ? WOUNDS[w].name : w) + ' (обработана)</b><small>Эффект снят; карта считается до излечения.</small></div>').join('');
     const objs = isMine
         ? ((me.objectives || []).map(o => '<div class="sheet-goal" style="background-image:url(' + objectiveArt(o.kind) + ')"><b>🎯 ' + esc(OBJECTIVES[o.kind][o.id].name) + ' · ' + (o.kind === 'corporate' ? 'корпоративная' : 'личная') + '</b><span>' + esc(objectiveTextOf(OBJECTIVES[o.kind][o.id], v.players, v.enemySet)) + '</span></div>').join('') || '<div class="empty">Цель ещё не выбрана — выберите бесплатным действием.</div>')
         : '<div class="empty">🔒 Карты целей скрыты.</div>';

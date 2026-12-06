@@ -337,9 +337,76 @@ export function orderIndex(state, p) { return turnOrder(state).indexOf(p); }
 // character dies immediately (13.1, Dashboard).
 export function healthSections() { return [[10, 9, 8], [7, 6, 5], [4, 3, 2], [1]]; }
 export function healthState(p) {
+    // Original wound model (p. 21): there is no Health track and no «Heavily Injured» section —
+    // armour is never shed and may always be put on; only the Serious Wound cards matter.
+    if (p.origWounds) return woundTotal(p) ? 'injured' : 'healthy';
     if (p.health >= 8) return 'healthy';
     if (p.health >= 5) return 'injured';
     return 'heavy';
+}
+/** Does this table play the original (2018) wound model: Light-Wound counter + Serious Wound cards? */
+export function origWounds(state) { return isOriginal(state) && state.enemySet === 'redux'; }
+/** Serious Wounds in play on this character — active (`wounds`) plus dressed (`dressed`). Both count
+ *  towards the «3 Serious Wounds + any wound = death» limit (original p. 21). */
+export function woundTotal(p) { return p.wounds.length + (p.dressed || []).length; }
+/** Keep the legacy `health` number meaningful under the original model so previews («would this
+ *  attack kill?») and the HUD can still read it: wounds left before death, 12 at full health. */
+export function syncOrigHealth(p) {
+    if (!p.origWounds) return;
+    p.health = p.status === 'dead' ? 0 : Math.max(0, (3 - woundTotal(p)) * 3 + (3 - (p.light || 0)));
+}
+/** One Light Wound (original p. 21): the third Light Wound clears the counter and draws a Serious Wound. */
+export function gainLightWound(state, p, n = 1, reason) {
+    for (let i = 0; i < n; i++) {
+        if (p.status !== 'active') return;
+        p.light = (p.light || 0) + 1;
+        if (p.light >= 3) {
+            p.light = 0;
+            log(state, pname(p) + ': третья лёгкая травма' + (reason ? ' (' + reason + ')' : '') + ' — становится тяжёлой!', 'bad');
+            gainWound(state, p, 1);
+        } else {
+            log(state, pname(p) + ' получает лёгкую травму' + (reason ? ' (' + reason + ')' : '') + ' (' + p.light + '/2).', 'bad');
+        }
+        syncOrigHealth(p);
+    }
+    if (n > 0) fx(state, { type: 'damage', player: p.id, n });
+}
+/** «Обработать» a Serious Wound (original p. 21): flip it — its effect is ignored, but it still
+ *  counts towards the 3-wound limit until it is healed. */
+export function dressWound(state, p, w) {
+    const i = p.wounds.indexOf(w);
+    if (i < 0) return false;
+    p.wounds.splice(i, 1);
+    (p.dressed = p.dressed || []).push(w);
+    log(state, pname(p) + ': тяжёлая травма «' + WOUNDS[w].name + '» обработана (эффект снят, карта остаётся).', 'good');
+    return true;
+}
+/** «Вылечить» a dressed Serious Wound: the card leaves the character. */
+export function cureDressed(state, p, w) {
+    const i = (p.dressed || []).indexOf(w);
+    if (i < 0) return false;
+    p.dressed.splice(i, 1);
+    state.woundDiscard.push(w);
+    log(state, pname(p) + ': обработанная травма «' + WOUNDS[w].name + '» вылечена.', 'good');
+    syncOrigHealth(p);
+    return true;
+}
+/** Choice list for a heal effect. Redux: discard a Serious Wound (`prefix + key`). Original: dress an
+ *  active one (`prefix + key`) or cure a dressed one (`prefix + 'd:' + key`). */
+export function woundChoiceOptions(state, p, prefix = '', suffix = '') {
+    const opts = [];
+    if (origWounds(state)) {
+        for (const w of new Set(p.wounds)) opts.push({ id: prefix + w, label: 'Обработать травму: ' + WOUNDS[w].name + suffix });
+        for (const w of new Set(p.dressed || [])) opts.push({ id: prefix + 'd:' + w, label: 'Вылечить обработанную: ' + WOUNDS[w].name + suffix });
+    } else {
+        for (const w of new Set(p.wounds)) opts.push({ id: prefix + w, label: 'Вылечить травму: ' + WOUNDS[w].name + suffix });
+    }
+    return opts;
+}
+/** Apply a key produced by woundChoiceOptions. */
+export function applyWoundChoice(state, p, key) {
+    if (String(key).startsWith('d:')) return cureDressed(state, p, String(key).slice(2));
+    return removeWound(state, p, key);
 }
 export const HEALTH_STATE_NAMES = { healthy: 'здоров', injured: 'ранен', heavy: 'тяжело ранен' };
 /** Highest HP the marker may stand on given covered sections. */
@@ -523,6 +590,7 @@ OPS['pay.done'] = (state, step) => {
 export function loseHealth(state, p, n, reason) {
     if (p.status !== 'active') return;
     if (p.armor && ITEMS[p.armor.item].heavyArmor && n > 0 && reason === 'атака') n = Math.max(0, n - 1);
+    if (p.origWounds) { gainLightWound(state, p, n, reason); return; }
     for (let i = 0; i < n; i++) {
         p.health--;
         if (p.health < 0) break;
@@ -537,6 +605,15 @@ export function loseHealth(state, p, n, reason) {
     if (p.health <= 0) killPlayer(state, p, reason || 'ранения');
 }
 export function restoreHealth(state, p, n) {
+    if (p.origWounds) {
+        // Original: healing «n Health» of a Redux text means Light Wounds. Every printed original
+        // effect heals ALL Light Wounds, so anything of 2+ clears the counter; 1 heals one.
+        const before = p.light || 0;
+        p.light = n >= 2 ? 0 : Math.max(0, before - n);
+        syncOrigHealth(p);
+        log(state, pname(p) + ': вылечено лёгких травм — ' + (before - p.light) + ' (осталось ' + p.light + ').', 'good');
+        return;
+    }
     const cap = maxAllowedHealth(p);
     const before = p.health;
     p.health = Math.min(cap, p.health + n);
@@ -550,7 +627,7 @@ export function gainWound(state, p, n = 1) {
             loseHealth(state, p, ITEMS[p.armor.item].woundToHp, 'усиленная броня');
             continue;
         }
-        if (p.wounds.length >= 3) { killPlayer(state, p, 'четвёртая тяжёлая травма'); return; }
+        if (woundTotal(p) >= 3) { killPlayer(state, p, 'четвёртая тяжёлая травма'); return; }
         if (!state.woundDeck.length) state.woundDeck = shuffle(state, state.woundDiscard.splice(0));
         const w = state.woundDeck.shift();
         // The Wheelchair (printed): a Leg or Knee Serious Wound is discarded, but its Health cost stays.
@@ -565,6 +642,7 @@ export function gainWound(state, p, n = 1) {
         p.wounds.push(w);
         log(state, pname(p) + ' получает тяжёлую травму: ' + WOUNDS[w].name + (dup ? ' (повторно — эффект не суммируется)' : '') + '.', 'bad');
         if (w === 'arm') next(state, { op: 'wound.armCheck', player: p.id });
+        if (p.origWounds) { syncOrigHealth(p); continue; }
         const cap = maxAllowedHealth(p);
         if (p.health > cap) {
             p.health = cap;
@@ -575,8 +653,14 @@ export function gainWound(state, p, n = 1) {
     }
 }
 export function removeWound(state, p, w) {
+    if (p.origWounds) {
+        // Original p. 21: a Serious Wound is first dressed, then (by another effect) healed.
+        if (p.wounds.includes(w)) return dressWound(state, p, w);
+        return cureDressed(state, p, w);
+    }
     const i = p.wounds.indexOf(w);
-    if (i >= 0) { p.wounds.splice(i, 1); state.woundDiscard.push(w); log(state, pname(p) + ': травма «' + WOUNDS[w].name + '» вылечена.', 'good'); }
+    if (i >= 0) { p.wounds.splice(i, 1); state.woundDiscard.push(w); log(state, pname(p) + ': травма «' + WOUNDS[w].name + '» вылечена.', 'good'); return true; }
+    return false;
 }
 OPS['wound.armCheck'] = (state, step) => {
     const p = player(state, step.player);

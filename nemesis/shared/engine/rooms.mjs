@@ -7,7 +7,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     gainKnowledge, restoreHealth, removeWound, removeFire, removeMalfunction, placeMalfunction, loseHealth, discardCard,
     removeCardFromGame, isContam, drawCards, spawnIntruder, HIBERNATION_TIME, handLimit, heavyCount, findRoomsByTile,
     clearNoiseAround, removeIntruder, corridorsOf, gainContamination, fx, intruderLabel, healthState, payableCards,
-    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva } from './core.mjs';
+    askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva, origWounds, woundChoiceOptions, applyWoundChoice, dressWound, cureDressed } from './core.mjs';
 import { dealHits, phosphateWound } from './combat.mjs';
 import { ROOM_TILES, engineRooms } from '../ship.mjs';
 import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, EVENT_CARDS, canLoadWith } from '../data/cards.mjs';
@@ -86,6 +86,16 @@ OPS['room.action'] = (state, step) => {
         case 'comms':
             p.signal = true; log(state, '📡 ' + pname(p) + ' отправляет сигнал!', 'good'); next(state, back); return;
         case 'emergency':
+            if (origWounds(state)) {
+                // Original «Лазарет»: dress ALL your Serious Wounds OR heal 1 dressed one OR heal all Light Wounds.
+                const opts = [];
+                if (p.wounds.length) opts.push({ id: 'dressAll', label: 'Обработать все тяжёлые травмы (' + p.wounds.length + ')' });
+                for (const w of new Set(p.dressed || [])) opts.push({ id: 'cure:' + w, label: 'Вылечить обработанную: ' + WOUNDS[w].name });
+                if (p.light) opts.push({ id: 'light', label: 'Вылечить все лёгкие травмы' });
+                if (!opts.length) { log(state, 'Лечить нечего.', 'minor'); next(state, back); return; }
+                ask(state, { kind: 'choice', player: p.id, title: 'Лазарет: первая помощь', options: opts }, { op: 'room.origEmergency', player: p.id, then: back });
+                return;
+            }
             healChoice(state, p, 3, back); return;
         case 'evacA': case 'evacB': {
             next(state, { op: 'noise.roll', player: p.id, room: p.room }, { op: 'pod.enter', player: p.id, section: tile === 'evacA' ? 'A' : 'B', then: back });
@@ -257,15 +267,20 @@ OPS['noop'] = (state, step) => { if (step.then) next(state, step.then); };
 
 export function objName(h) { return ({ corpse: 'человеческий труп', charCorpse: 'труп персонажа', carcass: 'туша чужого', egg: 'яйцо' })[h.type] || 'объект'; }
 
+/** Label of the «restore N Health» option: under the original model it heals Light Wounds. */
+function healLabel(state, hp) {
+    return origWounds(state) ? (hp >= 2 ? 'Вылечить все лёгкие травмы' : 'Вылечить 1 лёгкую травму') : 'Восстановить ' + hp + ' здоровья';
+}
 export function healChoice(state, p, hp, back, maxEffects = 1) {
     // 14.8: healing items may also target another consenting character in the room
     const targets = [p, ...playersInRoom(state, p.room).filter(o => o.id !== p.id && o.status === 'active')];
     const opts = [];
     for (const t of targets) {
         const who = t === p ? '' : ' — ' + pname(t);
-        opts.push({ id: 'heal:' + t.id, label: 'Восстановить ' + hp + ' здоровья' + who });
-        for (const w of new Set(t.wounds)) opts.push({ id: 'w:' + t.id + ':' + w, label: 'Вылечить травму: ' + WOUNDS[w].name + who });
+        if (hp > 0) opts.push({ id: 'heal:' + t.id, label: healLabel(state, hp) + who });
+        opts.push(...woundChoiceOptions(state, t, 'w:' + t.id + ':', who));
     }
+    if (!opts.length) { log(state, 'Лечить нечего.', 'minor'); next(state, back); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Лечение', options: opts }, { op: 'heal.choice', player: p.id, hp, then: back, maxEffects });
 }
 OPS['heal.choice'] = (state, step) => {
@@ -273,21 +288,21 @@ OPS['heal.choice'] = (state, step) => {
     const parts = step.answer.split(':');
     const t = player(state, parts[1]);
     if (t.id !== p.id && !step.consent) {
-        ask(state, { kind: 'choice', player: t.id, title: pname(p) + ' хочет вылечить вас (' + (parts[0] === 'heal' ? step.hp + ' здоровья' : WOUNDS[parts[2]].name) + '). Согласны?',
+        ask(state, { kind: 'choice', player: t.id, title: pname(p) + ' хочет вылечить вас (' + (parts[0] === 'heal' ? healLabel(state, step.hp) : WOUNDS[parts.slice(2).join(':').replace(/^d:/, '')].name) + '). Согласны?',
             options: [{ id: 'yes', label: 'Да' }, { id: 'no', label: 'Нет' }] }, { op: 'heal.consent', player: p.id, hp: step.hp, choice: step.answer, then: step.then });
         return;
     }
     const healed = parts[0] === 'heal', wounded = !healed;
     if (healed) restoreHealth(state, t, step.hp);
-    else removeWound(state, t, parts[2]);
+    else applyWoundChoice(state, t, parts.slice(2).join(':'));
     // "…and/or…" cards (Medkit) may apply a second, different effect in the same use.
     const used = step.used || {};
     used[healed ? 'heal' : 'wound'] = true;
     const left = (step.maxEffects || 1) - (used.heal ? 1 : 0) - (used.wound ? 1 : 0);
     if (left > 0 && !(used.heal && used.wound) && t.status === 'active') {
         const opts = [];
-        if (!used.heal) opts.push({ id: 'heal:' + t.id, label: 'Восстановить ' + step.hp + ' здоровья' + (t === p ? '' : ' — ' + pname(t)) });
-        if (!used.wound) for (const w of new Set(t.wounds)) opts.push({ id: 'w:' + t.id + ':' + w, label: 'Вылечить травму: ' + WOUNDS[w].name });
+        if (!used.heal && step.hp > 0) opts.push({ id: 'heal:' + t.id, label: healLabel(state, step.hp) + (t === p ? '' : ' — ' + pname(t)) });
+        if (!used.wound) opts.push(...woundChoiceOptions(state, t, 'w:' + t.id + ':'));
         if (opts.length) {
             ask(state, { kind: 'choice', player: p.id, title: 'Лечение: ещё один эффект?', options: [...opts, { id: 'stop', label: 'Достаточно' }], cancel: true },
                 { op: 'heal.choice2', player: p.id, hp: step.hp, then: step.then, maxEffects: step.maxEffects, used, consent: true });
@@ -306,8 +321,9 @@ OPS['heal.consent'] = (state, step) => {
     next(state, { op: 'heal.choice', player: p.id, hp: step.hp, answer: step.choice, consent: true, then: step.then });
 };
 function healChoiceSelf(state, p, hp, back) {
-    const opts = [{ id: 'heal:' + p.id, label: 'Восстановить ' + hp + ' здоровья' }];
-    for (const w of new Set(p.wounds)) opts.push({ id: 'w:' + p.id + ':' + w, label: 'Вылечить травму: ' + WOUNDS[w].name });
+    const opts = hp > 0 ? [{ id: 'heal:' + p.id, label: healLabel(state, hp) }] : [];
+    opts.push(...woundChoiceOptions(state, p, 'w:' + p.id + ':'));
+    if (!opts.length) { next(state, back); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Лечение', options: opts }, { op: 'heal.choice', player: p.id, hp, then: back });
 }
 export function removeOneContam(state, p) {
@@ -813,3 +829,11 @@ export function giveItem(state, p, itemKey, ammo) {
     if (def.kind === 'heavy' && heavyCount(p) > handLimit(p)) next(state, { op: 'wound.armCheck', player: p.id });
     return inst;
 }
+
+OPS['room.origEmergency'] = (state, step) => {
+    const p = player(state, step.player); const a = String(step.answer);
+    if (a === 'dressAll') { for (const w of [...p.wounds]) dressWound(state, p, w); }
+    else if (a === 'light') restoreHealth(state, p, 99);
+    else if (a.startsWith('cure:')) cureDressed(state, p, a.slice(5));
+    next(state, step.then);
+};

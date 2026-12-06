@@ -3,6 +3,7 @@
 import { seedFromString, shuffle, randInt, pick } from '../rng.mjs';
 import { playableEnemySet, enemySetAllowed, rulesModeOf, normalizeEnemySet } from '../dlc.mjs';
 import { bindAttackCards } from './original.mjs';
+import { syncOrigHealth } from './core.mjs';
 import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
@@ -117,7 +118,10 @@ export function createGame(config) {
     }
     shuffle(state, state.attackDeck);
     state.eventDeck = shuffle(state, (rules === 'original' ? ORIGINAL_EVENT_CARDS : EVENT_CARDS).map(e => e.id));
-    for (const w of Object.keys(WOUNDS)) for (let i = 0; i < 3; i++) state.woundDeck.push(w);
+    // Original Serious Wound deck (Nemesis_Injuries sheet): Arm, Leg, Multiple Injuries («body»),
+    // Bleeding, Hand — the Eyes / Guts / Knee cards are Redux additions.
+    const woundKinds = rules === 'original' && state.enemySet === 'redux' ? ['arm', 'leg', 'body', 'bleeding', 'hand'] : Object.keys(WOUNDS);
+    for (const w of woundKinds) for (let i = 0; i < 3; i++) state.woundDeck.push(w);
     shuffle(state, state.woundDeck);
     for (const [key, it] of Object.entries(ITEMS)) {
         if (!state.itemDecks[it.deck]) continue;
@@ -244,6 +248,11 @@ function assignCharacter(state, p, charId) {
     const sp = state.setupPlayers[p.id];
     p.charId = charId; p.health = ch.health; p.tissue = charId === 'xeno' ? 1 : 0;
     if (charId === 'ceo') { p.wounds.push('body'); p.health = Math.min(p.health, 7); }   // the Robot starts with a Body Wound
+    if (state.rules === 'original' && state.enemySet === 'redux') {
+        // Original wound model (p. 21): a two-slot Light Wound counter and Serious Wound cards; no HP.
+        p.origWounds = true; p.light = 0; p.dressed = [];
+        syncOrigHealth(p);
+    }
     p.colors = sp && sp.charId === charId ? sp.colors : {};
     p.parts = characterParts(charId, sp && sp.charId === charId ? sp.parts : null);
     // Original rules: the 2018 Action deck of the character (ten cards, the CEO's thirteen).

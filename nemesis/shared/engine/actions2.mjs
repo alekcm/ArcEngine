@@ -6,7 +6,7 @@ import { isAdultEquivalent } from './core.mjs';
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeFire,
     removeMalfunction, placeMalfunction, drawCards, discardCard, isContam, payCost, placeNoise, corridorsOf, secretTile,
-    payableCards, gainContamination, gainWound, removeWound, loseHealth, intruderLabel, HEAVY_NAMES, computerHere, breakWeapon, cardDef, removeSlime, recordTurretEntry,
+    payableCards, gainContamination, gainWound, removeWound, woundChoiceOptions, applyWoundChoice, loseHealth, intruderLabel, HEAVY_NAMES, computerHere, breakWeapon, cardDef, removeSlime, recordTurretEntry,
     isInfected, removeCardFromGame, infectLarva } from './core.mjs';
 import { ITEMS, dropLocked, canLoadWith, hasOpenQuest, connectedTo, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS, EVENT_CARDS } from '../data/cards.mjs';
 import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
@@ -182,12 +182,12 @@ const greenHere = (state, p) => { const t = tileOf(state, p.room); return !!(t &
 OPS['card.fieldSurgery'] = (state, step) => {
     const p = player(state, step.player);
     const opts = [];
-    for (const o of [p, ...others(state, p, p.room)]) for (const w of o.wounds) opts.push({ id: o.id + ':' + w, label: pname(o) + ' — ' + WOUNDS[w].name });
+    for (const o of [p, ...others(state, p, p.room)]) opts.push(...woundChoiceOptions(state, o, o.id + ':', ' — ' + pname(o)));
     choice(state, p, 'Полевая хирургия: какую травму убрать?', opts, 'card.fieldSurgery.pick');
 };
 OPS['card.fieldSurgery.pick'] = (state, step) => {
-    const [pid, w] = step.answer.split(':'); const t = player(state, Number(pid));
-    removeWound(state, t, w);
+    const a = String(step.answer); const i = a.indexOf(':'); const t = player(state, Number(a.slice(0, i)));
+    applyWoundChoice(state, t, a.slice(i + 1));
     const opts = [{ id: 'contam', label: 'Получить заражение' }];
     if (t.hand.length) opts.push({ id: 'discard', label: 'Сбросить 1 карту' });
     ask(state, { kind: 'choice', player: t.id, title: 'Полевая хирургия: плата', options: opts }, { op: 'card.fieldSurgery.pay', player: t.id });
@@ -477,10 +477,10 @@ OPS['card.weirdMetabolism.pick'] = (state, step) => {
     restoreHealth(state, p, 2);
     // Printed: "(Noise roll if used on the Nest)".
     const after = tileOf(state, p.room) === 'nest' ? [{ op: 'noise.roll', player: p.id, room: p.room }, BACK] : [BACK];
-    if (p.wounds.length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] }, { op: 'card.removeWoundPick', player: p.id, after }); return; }
+    if (woundChoiceOptions(state, p).length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...woundChoiceOptions(state, p)] }, { op: 'card.removeWoundPick', player: p.id, after }); return; }
     next(state, ...after);
 };
-OPS['card.removeWoundPick'] = (state, step) => { if (step.answer !== 'none') removeWound(state, player(state, step.player), step.answer); next(state, ...(step.after || [BACK])); };
+OPS['card.removeWoundPick'] = (state, step) => { if (step.answer !== 'none') applyWoundChoice(state, player(state, step.player), step.answer); next(state, ...(step.after || [BACK])); };
 
 // ---------------------------------------------------------------------------------------------
 // Sentry
@@ -634,7 +634,7 @@ OPS['card.selfRepair.pick'] = (state, step) => {
     const inst = p.items.find(i => i.uid === step.answer.slice(4));
     if (inst) { p.items = p.items.filter(i => i !== inst); (state.itemDiscard[ITEMS[inst.item].deck] = state.itemDiscard[ITEMS[inst.item].deck] || []).push(inst.item); }
     restoreHealth(state, p, 2);
-    if (p.wounds.length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...p.wounds.map(w => ({ id: w, label: WOUNDS[w].name }))] }, { op: 'card.removeWoundPick', player: p.id }); return; }
+    if (woundChoiceOptions(state, p).length) { ask(state, { kind: 'choice', player: p.id, title: 'Убрать тяжёлую травму?', options: [{ id: 'none', label: 'Нет' }, ...woundChoiceOptions(state, p)] }, { op: 'card.removeWoundPick', player: p.id }); return; }
     next(state, BACK);
 };
 

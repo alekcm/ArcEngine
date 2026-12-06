@@ -350,12 +350,12 @@ test('Original physical Attack effects resolve through the production attack ope
     }
     {
         const { p } = attack('origAtk1', 'adult');
-        assert.equal(p.health, 9, 'Scratch: one Light Wound is one health');
+        assert.equal(p.light, 1, 'Scratch: one Light Wound');
         assert.equal(p.discard.filter(c => String(c).startsWith('contam#')).length, 1);
     }
     {
         const { p } = attack('origAtk5', 'drone');
-        assert.equal(p.health, 8, 'Claws: two Light Wounds');
+        assert.equal(p.light, 2, 'Claws: two Light Wounds');
         assert.equal(p.discard.filter(c => String(c).startsWith('contam#')).length, 1);
     }
     {
@@ -571,15 +571,15 @@ test('A real character move reveals a Target: All Turret; its Light Wound resolv
     OPS['move.go'](s, { player: p.id, dest: r, noNoise: true, then: { op: 'noop' } });
     run(s);
     assert.equal(turret.status, 'all');
-    assert.equal(p.health, 10, 'turret shooting is not immediate on entry');
+    assert.equal(p.light, 0, 'turret shooting is not immediate on entry');
     assert.equal(p.wounds.length, 0);
     assert.equal(viewFor(s, p.id).turrets[0].status, 'all');
 
     s.prompt = null; // this fixture has not advanced through the rest of the Player Phase
     OPS['original.phaseFire'](s); run(s);
-    assert.equal(p.health, 9, 'Target: All causes one Light Wound at Fire Damage');
+    assert.equal(p.light, 1, 'Target: All causes one Light Wound at Fire Damage');
     OPS['original.phaseFire'](s); run(s);
-    assert.equal(p.health, 9, 'a character who stayed in the Room is not shot again without re-entering');
+    assert.equal(p.light, 1, 'a character who stayed in the Room is not shot again without re-entering');
 });
 
 test('Aftermath Defense Room action changes a selected Turret status', () => {
@@ -643,11 +643,11 @@ test('Turrets hit figures that entered earlier in the turn even if they have sin
     const turret = placeTurret(s, r); turret.status = 'all';
     p.room = r; turretOnCharacterEntry(s, p, r); p.room = '003';
     const it = spawnIntruder(s, 'adult', r); it.room = '003';
-    assert.equal(p.health, 10);
+    assert.equal(p.light, 0);
     assert.equal(it.hits, 0);
 
     OPS['original.phaseFire'](s); run(s);
-    assert.equal(p.health, 9, 'Target: All shoots a Character recorded as having entered this turn');
+    assert.equal(p.light, 1, 'Target: All shoots a Character recorded as having entered this turn');
     assert.equal(it.hits, 1, 'the entry-triggered shot resolves even after the Intruder moved away');
 });
 
@@ -689,7 +689,7 @@ test('Original Fire Damage step resolves Turret shots and ordinary room Fire sep
     assert.equal(turret.destroyed, true);
     assert.equal(s.intruders[turretLarva.uid], undefined, 'the Turret shoots the Larva that spawned in its Room');
     assert.equal(s.intruders[fireLarva.uid], undefined, 'ordinary Room Fire independently burns the other Larva');
-    assert.equal(p.health, 10, 'a Character already standing in the Room is not an entrant');
+    assert.equal(p.light, 0, 'a Character already standing in the Room is not an entrant');
 });
 
 test('Fire Damage does not repeatedly shoot standing occupants; active Turrets are destroyed by any Intruder in-room', () => {
@@ -700,7 +700,7 @@ test('Fire Damage does not repeatedly shoot standing occupants; active Turrets a
     const intruder = spawnIntruder(s, 'adult', r);
     s.turretEntries = []; // model an Intruder that was already in the room before this turn
     OPS['turret.eventPhase'](s);
-    assert.equal(p.health, 10, 'standing Characters are not shot');
+    assert.equal(p.light, 0, 'standing Characters are not shot');
     assert.equal(intruder.hits, 0, 'standing Intruders are not shot');
     assert.equal(active.destroyed, true, 'the Intruder destroys an active Turret in its Room');
 

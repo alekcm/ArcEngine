@@ -387,7 +387,7 @@ OPS['event.effect'] = (state, step) => {
             break;
         }
         case 'scentOfPrey':
-            for (const p of state.players) if (p.status === 'active' && !p.pod && p.wounds.length) for (const c of corridorsOf(state, p.room)) placeNoise(state, c.id);
+            for (const p of state.players) if (p.status === 'active' && !p.pod && (p.wounds.length || (p.dressed || []).length)) for (const c of corridorsOf(state, p.room)) placeNoise(state, c.id);
             break;
         case 'shortCircuit': for (const r of roomsWithIcons('yellow', 3)) placeMalfunction(state, r, 'событие'); break;
         case 'systemFailure': for (const r of roomsWithIcons('red', 3)) placeMalfunction(state, r, 'событие'); break;

@@ -958,3 +958,9 @@ body.tb-collapsed #tableToggle { bottom: 4px; }
 .rules-opt:disabled { cursor: default; opacity: 0.75; }
 .rules-opt.locked[aria-checked="true"] { opacity: 1; }
 #rulesHint { margin: 8px 0 0; line-height: 1.45; }
+
+/* Original (2018) wound panel: Light Wound counter + Serious Wound cards */
+.hp.ow .ow-card { display: inline-block; min-width: 34px; padding: 0 4px; height: 13px; line-height: 13px; font-size: 9px; border-radius: 3px; background: var(--red); color: #fff; margin-left: 4px; text-align: center; }
+.hp.ow .ow-card.dressed { background: #7f8c8d; }
+.hp.ow .ow-card.empty { background: #2b3a4d; }
+.sheet-wound.dressed { opacity: .65; }

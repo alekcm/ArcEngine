@@ -2,7 +2,7 @@ import { isAdultEquivalent, robotEnergy, spendRobotEnergy } from './core.mjs';
 // combat.mjs — intruder attacks, shooting, melee, hits and the Queen's health deck.
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, healthState, loseHealth, gainWound,
-    gainContamination, killPlayer, discardCard, COMBAT_DIE, BLUE_DIE, roll, fmtRoll, needDice, fx, removeIntruder, intruderLabel, INTRUDER_RANK, combatDieFor, isOriginal,
+    gainContamination, killPlayer, discardCard, COMBAT_DIE, BLUE_DIE, roll, fmtRoll, needDice, fx, removeIntruder, intruderLabel, INTRUDER_RANK, combatDieFor, isOriginal, woundTotal,
     drawCards, placeFire, placeNoise, cardDef, orderIndex, hasAdapt, hasWeak, placeMalfunction, removeCardFromGame, infectLarva, heavyCount, handLimit,
     handSlots, dropHeavy, dieId, breakWeapon, isContam, giveSlime, drawBagToken, spawnIntruder, recordTurretEntry } from './core.mjs';
 import { repelIntruder, moveOneToward, hyperAttackStep } from './intruders.mjs';
@@ -379,12 +379,12 @@ function lethalEffect(state, effects, p) {
             case 'if': if (lethalEffect(state, (e.state === 'injured' ? hs === 'injured' : hs === e.state) ? e.then : e.else, p)) return true; break;
             case 'furyRoom': if (hs === 'heavy') return true; break;
             case 'origKill': case 'carnoKill': case 'voidKill': case 'chyKill': return true;
-            case 'origFrenzy': if (p.wounds.length >= 2) return true; break;
+            case 'origFrenzy': if (woundTotal(p) >= 2) return true; break;
             case 'chyEntangle': if (p.wounds.length || p.health <= state.chyQueenSlots.filter(Boolean).length) return true; break;
             case 'chyInfection': if (p.chySpore) return true; break;
             case 'chySpikes': if (p.wounds.length >= 2) return true; break;
             case 'voidFrenzy': if (p.wounds.length >= 2) return true; break;
-            case 'wound': if (p.wounds.length + e.n > 3) return true; break;
+            case 'wound': if (woundTotal(p) + e.n > 3) return true; break;
         }
     }
     return false;
@@ -541,7 +541,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             }
             case 'origFrenzy':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killByAttack(state, o, 'ярость чужого');
+                    if (woundTotal(o) >= 2) killByAttack(state, o, 'ярость чужого');
                     else gainWound(state, o, 1);
                 }
                 break;

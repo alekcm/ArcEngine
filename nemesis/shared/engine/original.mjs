@@ -8,7 +8,7 @@
 
 import { NOISE_DIE, COMBAT_DIE, BLUE_DIE, intruderLabel, log, next, roll, removeIntruder, OPS,
     turnOrder, inCombat, playersInRoom, intrudersIn, drawCards, drawLimit, room, roomName, tileOf,
-    gainWound, gainContamination, hasWeak, pname, spawnIntruder, canDestroyDoor, orderIndex,
+    gainWound, gainContamination, hasWeak, pname, woundTotal, spawnIntruder, canDestroyDoor, orderIndex,
     ORIGINAL_COMBAT_DIE, ORIGINAL_FACE_TEXT, ORIGINAL_BAG_MEANING, isOriginal, combatDieFor,
     noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry } from './core.mjs';
 import { INTRUDER_NAMES, ITEMS, EVENT_CARDS } from '../data/cards.mjs';
@@ -258,12 +258,12 @@ export function originalAttackEffects(state, card, it, p) {
         case 'claws':   return [{ op: 'dmg', n: 2 }, { op: 'contam' }];
         case 'bite':
             if (it.type === 'adult' && hasWeak(state, 'attackHabits')) return [{ op: 'dmg', n: 1 }];
-            return [p.wounds.length >= 2 ? { op: 'origKill' } : { op: 'wound', n: 1 }];
+            return [woundTotal(p) >= 2 ? { op: 'origKill' } : { op: 'wound', n: 1 }];
         case 'slime':     return [{ op: 'origSlime' }, { op: 'contam' }];
         case 'summon':    return [{ op: 'origSummon' }];
         case 'transform': return [{ op: 'origTransform' }];
         case 'frenzy':    return [{ op: 'origFrenzy' }];
-        case 'tail':      return [p.wounds.length >= 1 ? { op: 'origKill' } : { op: 'wound', n: 1 }];
+        case 'tail':      return [woundTotal(p) >= 1 ? { op: 'origKill' } : { op: 'wound', n: 1 }];
         default:          return [{ op: 'origMiss' }];
     }
 }

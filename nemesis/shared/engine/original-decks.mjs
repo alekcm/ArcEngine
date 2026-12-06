@@ -6,7 +6,7 @@
 // "dressed" wound state): "bandage a Serious Wound" removes the wound, "heal Light Wounds" restores
 // Health, and the Medic's injector ammo is the Needle Gun's.
 
-import { OPS, ask, next, log, player, pname, intrudersIn, room, roomName, drawCards, restoreHealth, removeWound,
+import { OPS, ask, next, log, player, pname, intrudersIn, room, roomName, drawCards, restoreHealth, removeWound, woundChoiceOptions, applyWoundChoice,
     placeMalfunction, removeMalfunction, computerHere, gainContamination, discardCard, roll, fmtRoll, combatDieFor,
     secretTile, askEngineKnown, intruderLabel, needDice, dieId } from './core.mjs';
 import { choice, doorOptions } from './actions.mjs';
@@ -287,14 +287,14 @@ OPS['card.origSelfRecovery.pick'] = (state, step) => {
 };
 /** "Bandage 1 Serious Wound OR heal all Light Wounds" of `t`, chosen by `p`. */
 function healOrBandage(state, p, t, then, draw) {
-    const opts = [{ id: 'light', label: 'Вылечить все лёгкие раны' + (t.id !== p.id ? ' (' + pname(t) + ')' : '') }];
-    for (const w of t.wounds) opts.push({ id: 'wound:' + w, label: 'Перевязать тяжёлую рану: ' + WOUNDS[w].name + (t.id !== p.id ? ' (' + pname(t) + ')' : '') });
+    const opts = [{ id: 'light', label: 'Вылечить все лёгкие травмы' + (t.id !== p.id ? ' (' + pname(t) + ')' : '') }];
+    opts.push(...woundChoiceOptions(state, t, 'wound:', t.id !== p.id ? ' (' + pname(t) + ')' : ''));
     ask(state, { kind: 'choice', player: p.id, title: 'Лечение', options: opts }, { op: 'card.origHeal.pick', player: p.id, target: t.id, then, draw });
 }
 OPS['card.origHeal.pick'] = (state, step) => {
     const t = player(state, step.target); const a = String(step.answer);
     if (a === 'light') restoreHealth(state, t, 99);
-    else removeWound(state, t, a.slice(6));
+    else applyWoundChoice(state, t, a.slice(6));
     if (step.draw) drawCards(state, t, 1);
     next(state, step.then || BACK);
 };
@@ -400,13 +400,14 @@ const greenHere = (state, p) => { const t = tileOf(state, p.room); return !!(t &
 OPS['card.origHealer'] = (state, step) => {
     const p = player(state, step.player);
     const opts = [];
-    for (const o of [p, ...others(state, p, p.room)]) for (const w of o.wounds) opts.push({ id: o.id + ':' + w, label: pname(o) + ' — ' + WOUNDS[w].name });
-    choice(state, p, 'Лекарь: какую тяжёлую рану лечить?', opts, 'card.origHealer.pick');
+    for (const o of [p, ...others(state, p, p.room)]) opts.push(...woundChoiceOptions(state, o, o.id + ':', ' — ' + pname(o)));
+    choice(state, p, 'Лекарь: обработать тяжёлую травму или вылечить обработанную?', opts, 'card.origHealer.pick');
 };
 OPS['card.origHealer.pick'] = (state, step) => {
     const p = player(state, step.player);
-    const [pid, w] = String(step.answer).split(':'); const t = player(state, Number(pid));
-    removeWound(state, t, w);
+    const a = String(step.answer); const i = a.indexOf(':');
+    const t = player(state, Number(a.slice(0, i)));
+    applyWoundChoice(state, t, a.slice(i + 1));
     if (greenHere(state, p)) drawCards(state, t, 1);
     next(state, BACK);
 };
