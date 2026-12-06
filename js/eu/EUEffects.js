@@ -159,6 +159,16 @@ const EUEffects = {
         // "Existing [Alliances]/[Royal Marriages] in NAPLES remain." — a card note
         // that nothing is removed; it moves no number and is not a step.
         if (/^(?:existing|any)\b.*\bremain\b/i.test(bare)) return { steps: [] };
+        // "Then all players must choose:" is the card's lead-in to its own A/B
+        // options: the choice is the option the player takes, not a step.
+        if (/^(?:then\s+)?all\s+players\s+must\s+choose\b/i.test(bare)) return { steps: [] };
+        // "›Poland Declares War on ›Venice." — the war fact without "then/must".
+        const justWar = /^›?([A-Z][^\[\]]+?)\s+Declares?\s+War\s+on\s+›?([^\[\]().]+?)\s*(?:[.(]|$)/i.exec(bare);
+        if (justWar) {
+            const names = pair(justWar[1].replace(lead, ''), justWar[2]);
+            if (names) return { steps: [{ who: names.first, target: names.second, field: 'war',
+                amount: 1, printed: raw, fact: true }] };
+        }
         return null;
     },
 
@@ -218,8 +228,17 @@ const EUEffects = {
      * not a guess.
      * @returns {{who?:string, error?:string}}
      */
-    actorOf(sentence, realmNames) {
+    actorOf(sentence, realmNames, before) {
         const text = String(sentence).replace(/\*\*/g, '');
+        // "›England must Exhaust 2 [Manpower] … They then gain 1 [Military Power]."
+        // The pronoun continues the Realm the card named in the sentence before;
+        // the caller hands that Realm over as `before`.
+        if (/^\s*(?:they\s+both|they)\b/i.test(text) && before) {
+            if (/^\s*they\s+both\b/i.test(text) && Array.isArray(before)) {
+                return { who: 'both', pair: before };
+            }
+            if (!Array.isArray(before)) return { who: before };
+        }
         // "All players lose 1 [Stability]." — the card speaks of the whole table,
         // not of one Realm. 'all' is every seat, 'others' every seat but the one
         // that played the card; `EURules.eventPlay` writes the step for each.
@@ -241,8 +260,8 @@ const EUEffects = {
         // "›France and ›England gain 1 [Military Power]." — a shared verb and a
         // shared number: the step is written for each Realm of the pair, and a
         // Realm of the pair that is not at the table is refused by the caller.
-        const pair = /^(?:›)?([A-Z][^,.;:]*?)\s+and\s+(?:›)?([A-Z][^,.;:]*?)\s+(?:both\s+)?(?:gains?|loses?|gets?|pays?|enters?|takes?)\b/.exec(text.trim());
-        if (pair) {
+        const pair = /^(?:›)?([A-Z][a-z][^,.;:]*?)\s+and\s+(?:›)?([A-Z][a-z][^,.;:]*?)\s+(?:both\s+)?(?:gains?|loses?|gets?|pays?|enters?|takes?|is|are|do|does)\b/.exec(text.trim());
+        if (pair && !/^(they|you|it|he|she|we|each|all|every)\b/i.test(pair[1].trim())) {
             const one = EUEffects.realmKey(pair[1]);
             const two = EUEffects.realmKey(pair[2].replace(/\b(?:both|then|must|also)\b.*$/i, '').trim());
             // A shared verb between two Realms is a step for each of them; the ones
@@ -256,8 +275,28 @@ const EUEffects = {
         // "›Aragon loses …", "Scotland may …", "›Aragonese [Towns] …" — the name of a
         // Realm in front of a verb; the verb itself only picks the actor, it is
         // read again below.
-        const named = /›([A-Z][^,.;:]*?)\s+(?:gains?|loses?|pays?|may|must|is|are|has|have|adds?|enters?)\b/.exec(text)
-            || /^([A-Z][A-Za-z' .]{2,}?)\s+(?:gains?|loses?|pays?|may|must|enters?)\b/.exec(text);
+        // A NAME is a short run of words: "›Crimea", "the ›Great Horde", "›France
+        // and ›England" is two names and is handled before this. A run that carries
+        // "and", "or", "if" or a pronoun is not one name.
+        const NAME = "[A-Z][A-Za-zÀ-Þ'’.&-]*(?:\\s+(?:of\\s+|the\\s+)?[A-Z][A-Za-zÀ-Þ'’.&-]*){0,2}";
+        // "They both gain 1 [Military Power]" — the pair the previous sentence named.
+        if (/^\s*they\s+both\b/i.test(text) && realmNames && realmNames.thenBoth) {
+            return { who: 'both', pair: realmNames.thenBoth };
+        }
+        // A pronoun in front of a verb is never a name.
+        const PRO = /^(you|they|it|he|she|we|each|all|every|any|opponents?|players?|this|these|those|then)\b/i;
+        const named = PRO.test(text.trim()) ? null
+            : new RegExp("›(" + NAME + ")\\s+(?:gains?|loses?|pays?|may|must|is|are|has|have|adds?|enters?)", '')
+            .exec(text)
+            || new RegExp("^(" + NAME + ")\\s+(?:gains?|loses?|pays?|may|must|enters?)", '').exec(text);
+        // "›England, if at Peace, may cede Maine …" — the Realm stands before the
+        // comma; what follows it is the card's condition and order.
+        const lead = new RegExp("^(?:›)?(" + NAME + "),\\s").exec(text);
+        if (lead) {
+            const key = EUEffects.realmKey(lead[1]);
+            if (key && realmNames && realmNames[key]) return { who: key };
+            if (key) return { error: 'держава «' + lead[1].trim() + '» не за столом' };
+        }
         // "You gain …" looks like a named Realm; it is the pronoun, not a name.
         if (named && /^(you|they|it|he|she|we|each|all|every|any|opponents?|players?)$/i.test(named[1].trim())) {
             if (/\b(you|your)\b/i.test(text)) return { who: 'you' };
@@ -265,6 +304,14 @@ const EUEffects = {
             const key = EUEffects.realmKey(named[1]);
             if (!realmNames || !realmNames[key]) return { error: 'держава «' + named[1].trim() + '» не за столом' };
             return { who: key };
+        }
+        // "They then gain 1 [Military Power]" — the pronoun continues the Realm the
+        // card named in the sentence before, which the caller passes as `then`.
+        if (/^\s*(?:they|they\s+both)\b/i.test(text) && realmNames && realmNames.then) {
+            if (/^\s*they\s+both\b/i.test(text) && realmNames.thenBoth) {
+                return { who: 'both', pair: realmNames.thenBoth };
+            }
+            return { who: realmNames.then };
         }
         if (/\b(you|your)\b/i.test(text)) return { who: 'you' };
         if (/\b(all|each|any|every|opponents?|players?)\b/i.test(text)) return { error: 'эффект касается не одной державы' };
@@ -274,7 +321,7 @@ const EUEffects = {
         // An order with no subject is the card actor's order (§16.3). §18.1 prints
         // its own verbs ("Increase/Reduce [Imperial Authority] by 1"), so they count
         // as orders too — the step itself decides whose counter it moves.
-        if (/^(gain|gains|pay|pays|lose|loses|remove|removes|add|adds|increase|increases|reduce|reduces|decrease|decreases|raise|raises)\b/i.test(text)) {
+        if (/^(gain|gains|pay|pays|lose|loses|remove|removes|add|adds|increase|increases|reduce|reduces|decrease|decreases|raise|raises|declare|declares|place|places|cede|cedes)\b/i.test(text)) {
             return { who: 'you' };
         }
         return { error: 'в предложении не сказано, к кому оно относится' };
@@ -416,7 +463,18 @@ const EUEffects = {
         if (may) {
             const before = raw.slice(0, may.index).replace(/[,;]\s*$/, '').trim();
             if (before) out.plain.push(before);
-            out.branches.push({ kind: 'may', text: may[1].trim() });
+            // "… if you have [Influence] in an Area of the chosen Realm": what the
+            // card asks for the permission is the branch's own condition.
+            const body = may[1].trim();
+            const when = /\s+(if\s+.+)$/i.exec(body);
+            if (when && EUEffects.condition(when[1].replace(/^if\s+/i, ''))) {
+                out.branches.push({ kind: 'if', condition: when[1].replace(/^if\s+/i, ''),
+                    text: body.slice(0, when.index).trim() });
+            } else if (when) {
+                // A condition this reader does not answer: the branch keeps its words
+                // and the refusal names the condition, not a broken step.
+                out.branches.push({ kind: 'may', text: body });
+            } else out.branches.push({ kind: 'may', text: body });
             return out;
         }
         out.plain.push(raw);
@@ -570,6 +628,18 @@ const EUEffects = {
             const b = EUEffects.areaKey(either[2]);
             if (a || b) return { kind: 'near', of: a || b };
         }
+        // "in one of BOHEMIA, AUSTRIA, or ROYAL HUNGARY" — the card hands the table a
+        // list to choose from, and the default is the first that the map prints.
+        const list = /\bin\s+one\s+of\s+([A-ZÀ-Þ][^.]*)$/i.exec(text);
+        if (list) {
+            const names = list[1].split(/\s*,\s*(?:or\s+)?|\s+or\s+/)
+                .map(n => n.replace(/[.,;:]$/, '').trim()).filter(Boolean);
+            for (const name of names) {
+                const area = EUEffects.areaKey(name);
+                if (area) return { kind: 'oneOf', list: names, of: area };
+            }
+            return { kind: 'oneOf', list: names };
+        }
         if (/\b(?:an?|any)\s+Area\s+adjacent\s+to\s+your\s+Realm\b/i.test(text)) return { kind: 'nearOwn' };
         if (/\bin\s+adjacent\s+Areas\b/i.test(text)) return { kind: 'nearOwn' };
         if (/\bCapital Area\b/i.test(text)) return { kind: 'capital' };
@@ -666,6 +736,11 @@ const EUEffects = {
             }
             const step = { who: actor.who, field: resource.field, resource: resource.name,
                 kind: resource.kind, amount: sign * amount, printed: m[0] };
+            // "add [Unrest] to all [Towns] … in NAPLES" — the Towns of EVERY Realm in
+            // that Area, not the actor's own: the card names the place, not the owner.
+            if (/\ball\s+\[Towns\]/i.test(text) && !/\byour\s+\[Towns\]/i.test(text)) {
+                step.everyOwner = true;
+            }
             // A token is placed somewhere the sentence names: an Area for Influence
             // and a Claim, a Realm for an Alliance and a Royal Marriage. A sentence
             // that names none of them is refused, not guessed.
@@ -809,10 +884,32 @@ const EUEffects = {
     readByClause(sentence, actor) {
         const steps = [];
         const refused = [];
+        let verb = '';
         for (const clause of EUEffects.clauses(sentence)) {
             const read = EUEffects.steps(clause, actor);
-            if (read.error) refused.push({ sentence: clause, why: read.error });
-            else for (const step of read.steps) steps.push(step);
+            if (!read.error) {
+                for (const step of read.steps) steps.push(step);
+                // The verb of a clause that worked is what a later fragment needs:
+                // "›England loses 1 [Prestige], their rightmost [Cardinal], and 4
+                // [Influence] from Catholic Areas." — the last clause shares "loses".
+                const found = /\b(gain|gains|pay|pays|lose|loses|remove|removes|add|adds|place|places|discard|discards)\b/i.exec(clause);
+                if (found) verb = found[1].toLowerCase();
+                continue;
+            }
+            // A fragment that names only a place ("and NAPLES.") belongs to the list
+            // the clause before it printed, not to a step of its own: the list is a
+            // place, and a place with no verb moves nothing.
+            if (/^(?:and\s+|then\s+)?[A-ZÀ-Þ0-9][A-ZÀ-Þ0-9 .&’'-]*[.,;:]?$/.test(clause.trim())) continue;
+            // A fragment with a number and a title but no verb shares the verb of the
+            // clause before it — the card joins them with "and".
+            if (verb && /^(?:and\s+|then\s+)?(?:\d+|a|an|one|their|his|her)\b/i.test(clause)) {
+                const joined = EUEffects.steps(verb + ' ' + clause.replace(/^(?:and|then)\s+/i, ''), actor);
+                if (!joined.error) {
+                    for (const step of joined.steps) steps.push(step);
+                    continue;
+                }
+            }
+            if (!/предложение не двигает/.test(read.error)) refused.push({ sentence: clause, why: read.error });
         }
         return { steps, refused };
     },
@@ -933,6 +1030,9 @@ const EUEffects = {
         if (taken && taken.text) parts.push(taken.text);
         const steps = [];
         const refused = [];
+        // The Realm of the sentence before, for a sentence that says "they": the
+        // card names the Realm once and then keeps talking about it.
+        let before = null;
         for (const part of parts) {
             for (const sentence of EUEffects.sentences(part)) {
                 // A printed fact about two Realms is read before the actor: the
@@ -966,8 +1066,12 @@ const EUEffects = {
                     .exec(String(sentence).replace(/\*\*/g, ''));
                 const actor = order
                     ? { who: 'you' }
-                    : EUEffects.actorOf(sentence, realmNames);
+                    : EUEffects.actorOf(sentence, realmNames, before);
                 if (actor.error) { refused.push({ sentence, why: actor.error }); continue; }
+                if (actor.who && actor.who !== 'you' && actor.who !== 'all'
+                    && actor.who !== 'others' && actor.who !== 'townsIn') {
+                    before = actor.who === 'both' ? actor.pair : actor.who;
+                }
                 // "Place a total of 4 [Rebel Units] in the affected Areas." — the
                 // Areas this card already touched; the step remembers the count and
                 // `EURules` puts the Units there (or says where they are not).

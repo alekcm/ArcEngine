@@ -2136,6 +2136,17 @@ function answerPlace(state, mat, step) {
         if (!areas.length) return null;
         return { area: areas.sort()[0], why: 'область на карте носит это имя: ' + areas[0] };
     }
+    // "in one of BOHEMIA, AUSTRIA, or ROYAL HUNGARY" — the choice is the card's, and
+    // the table's default is the first Area of the list the map prints. A caller
+    // that names one (`eventPick.chooseArea`) gets its own.
+    if (place.kind === 'oneOf') {
+        const named = state.eventPicked && state.eventPicked.chooseArea;
+        if (named && (!place.list || place.list.some(n => String(n).toUpperCase() === String(named).toUpperCase()))) {
+            return { area: String(named).toUpperCase(), why: 'область выбрана по карте' };
+        }
+        if (place.of) return { area: place.of, why: 'первая из областей, названных картой' };
+        return null;
+    }
     if (place.kind === 'nearOwn') {
         const near = new Set();
         for (const area of land) for (const next of nearOf(area)) near.add(next);
@@ -2174,6 +2185,24 @@ function placeRefusal(place) {
 }
 
 function applyRebelStep(state, mat, step) {
+    // "Add [Unrest] to all [Towns] … in NAPLES": the token goes on the Towns of
+    // every Realm standing there, one per Realm, and each is written on its own mat.
+    if (step.everyOwner) {
+        const area = areaNameOf(step.area);
+        if (!area) {
+            return { field: step.field, who: mat.id, amount: 0, before: 0, after: 0,
+                printed: step.printed, clamped: false, refused: 'на карте нет области «' + step.area + '»' };
+        }
+        const rows = [];
+        for (const { mat: owner } of matsAtTable(state)) {
+            const got = applyRebelStep(state, owner, Object.assign({}, step, { everyOwner: false }));
+            if (!got.refused) rows.push({ realm: owner.id, ...got });
+        }
+        return { field: step.field, who: mat.id, area, amount: step.amount, before: null,
+            after: rows.length, printed: step.printed, clamped: false,
+            rows, refused: rows.length ? undefined
+                : 'в области «' + area + '» ни у кого нет городов под беспокойство' };
+    }
     const area = areaNameOf(step.area);
     if (!area) {
         return { field: step.field, who: mat.id, amount: 0, before: 0, after: 0,
