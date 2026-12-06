@@ -2730,7 +2730,9 @@ EURules.add('placeRebels', {
 
 /** Take Influence off a mat of a Realm, last token first; never below 0 (§11.1). */
 function removeInfluence(state, mat, count, from) {
-    let left = Math.max(0, count | 0);
+    // `count | 0` truncated anything past 2^31 and turned "all of it" into 0; the
+    // printed rules ask for "all Influence" in more than one place.
+    let left = Math.max(0, Math.floor(Number(count) || 0));
     const taken = [];
     // Only the Areas the caller names take the loss (the Areas of a faith being
     // abandoned); no list means any Area.
@@ -3827,6 +3829,245 @@ EURules.add('influence', {
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'influence', data: {
             seat: ctx.seat, area, count, power: inPower, ducats, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Change National Focus (rules/05 p. 16): a Turn's Action, once a Round.
+ *  1. Move up to 2 Monarch Power, at most 1 out of each of the other two pools.
+ *  2. Discard up to 3 Action Cards and draw one fewer, from any Action Decks.
+ * The optional pick from the top 5 discards of a deck costs 1 Monarch Power
+ * (of that deck's kind) and 2 Ducats.
+ * A Realm that takes this Action uses its Turn: the card is its Action.
+ *   { t: 'changeFocus', to?: 'adm'|'dip'|'mil', discard?: [instance…], deck?: id, pick?: true }
+ */
+EURules.add('changeFocus', {
+    hint: 'сменить национальный фокус (раз в раунд): до 2 власти и до 3 карт (стоит хода)',
+    fields: { to: 'string?', discard: 'array?', deck: 'string?', pick: 'bool?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const cfg = EURulesData.FOCUS_ACTION;
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (mat.focusTakenRound === mark) {
+            return { ok: false, reason: 'фокус в этом раунде уже меняли: действие — раз в раунд' };
+        }
+        const discard = (cmd.discard || []).map(String).filter(Boolean);
+        if (discard.length > cfg.DISCARD_MAX) {
+            return { ok: false, reason: 'сбросить можно не больше ' + cfg.DISCARD_MAX + ' карт' };
+        }
+        const to = cmd.to ? String(cmd.to).toLowerCase() : '';
+        if (to && !cfg.POWERS.includes(to)) return { ok: false, reason: 'неизвестный вид власти: ' + cmd.to };
+        // Every card the caller names must be in the hand BEFORE anything moves: a
+        // refusal leaves the mat exactly as it was.
+        const hand = handOf(state, ctx.seat);
+        for (const instance of discard) {
+            if (!hand.some(c => c.instance === instance)) {
+                return { ok: false, reason: 'в руке нет карты ' + instance };
+            }
+        }
+        // Option 1: the moves out of the other pools, at most 1 from each.
+        const from = [];
+        if (to) {
+            const others = cfg.POWERS.filter(k => k !== to);
+            for (const kind of others) {
+                const room = Math.min(cfg.FROM_EACH_MAX, Math.max(0, (mat.monarch[kind] || 0)));
+                if (room > 0) from.push({ kind, take: room });
+            }
+            const total = from.reduce((n, x) => n + x.take, 0);
+            if (total < 1 && !discard.length) {
+                return { ok: false, reason: 'переносить нечего: в двух других пулах нет власти' };
+            }
+            const move = Math.min(cfg.MOVE_MAX, total);
+            let left = move;
+            for (const row of from) {
+                const take = Math.min(row.take, left);
+                row.take = take;
+                left -= take;
+            }
+            for (const row of from) mat.monarch[row.kind] -= row.take;
+            const gained = from.reduce((n, x) => n + x.take, 0);
+            mat.monarch[to] = (mat.monarch[to] || 0) + gained;
+        } else if (!discard.length && !cmd.pick) {
+            return { ok: false, reason: 'фокус не меняется: не указан ни перенос власти, ни сброс карт' };
+        }
+        // Whatever the card is, it leaves the hand and joins that deck's discard pile.
+        const gone = [];
+        for (const instance of discard) {
+            const at = hand.findIndex(c => c.instance === instance);
+            if (at < 0) return { ok: false, reason: 'в руке нет карты ' + instance };
+            const [card] = hand.splice(at, 1);
+            const pile = state.decks[deckOf(cardById(card.id))];
+            if (pile) pile.discard.push(card.id);
+            gone.push({ instance, id: card.id });
+        }
+        // Option 2: draw one fewer than discarded, from any Action Decks. A deck
+        // the caller names is the one drawn from; otherwise the first card's own.
+        const drawn = [];
+        if (gone.length) {
+            const want = gone.length - 1;
+            const named = String(cmd.deck || '').toUpperCase();
+            const deck = state.decks[named] ? named : deckOf(cardById(gone[0].id));
+            for (let i = 0; i < want; i++) {
+                const id = drawOne(state, deck, hand);
+                if (!id) break;
+                drawn.push(id);
+            }
+        }
+        // The optional pick: the newest cards of a deck's discard remain, and one
+        // may be bought for 1 Monarch Power of that deck and 2 Ducats.
+        let picked = null;
+        if (cmd.pick) {
+            const deckKey = String(cmd.deck || '').toUpperCase();
+            const pile = state.decks[deckKey];
+            if (!pile) return { ok: false, reason: 'укажите колоду для покупки карты из сброса' };
+            const kind = deckKey === 'ADM' ? 'adm' : deckKey === 'DIP' ? 'dip' : 'mil';
+            const window = pile.discard.slice(-cfg.PICK_WINDOW);
+            if (!window.length) return { ok: false, reason: 'в сбросе этой колоды нет карт' };
+            if ((mat.monarch[kind] || 0) < cfg.PICK_POWER) {
+                return { ok: false, reason: 'нужна 1 ' + kind + '-власть на выбор из сброса' };
+            }
+            if ((mat.ducats || 0) < cfg.PICK_DUCATS) return { ok: false, reason: 'нужно 2 дуката' };
+            const id = window.pop();
+            const at = pile.discard.lastIndexOf(id);
+            if (at >= 0) pile.discard.splice(at, 1);
+            mat.monarch[kind] -= cfg.PICK_POWER;
+            mat.ducats = round1(mat.ducats - cfg.PICK_DUCATS);
+            state.cardSeq = (state.cardSeq || 0) + 1;
+            hand.push({ instance: id + '#' + state.cardSeq, id, paid: false });
+            picked = id;
+        }
+        if (!to && !gone.length && !picked) {
+            return { ok: false, reason: 'фокус не меняется: ничего не сделано' };
+        }
+        mat.focusTakenRound = mark;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'focus', data: {
+            seat: ctx.seat, to: to || null, moved: from, discarded: gone, drawn, picked,
+            next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Cut Ties (rules/05 p. 16, minor Action): return any number of Influence or Claims
+ * to the Supply and end any number of Alliances. Ending an Alliance through this
+ * Action discards 5 Influence from the former Ally's Areas and places a Truce token
+ * on their Capital (p. 33). With that Ally at War it also costs 2 Stability and all
+ * the Influence from their Areas, and an Active Ally's Units leave with it.
+ *   { t: 'cutTies', influence?: [area…], claims?: [area…], alliances?: [realm…] }
+ */
+EURules.add('cutTies', {
+    hint: 'разорвать связи: вернуть влияние и щиты, расторгнуть союзы (малое действие)',
+    fields: { influence: 'array?', claims: 'array?', alliances: 'array?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const cfg = EURulesData.CUT_TIES;
+        const returned = { influence: [], claims: [] };
+        const ended = [];
+        // Influence comes back to the Supply, one Area at a time.
+        for (const raw of (cmd.influence || [])) {
+            const area = String(raw || '').toUpperCase();
+            const token = (mat.influence || []).find(i => String(i.area).toUpperCase() === area);
+            if (!token) return { ok: false, reason: 'у вас нет влияния в области ' + raw };
+            mat.influence = mat.influence.filter(i => i !== token);
+            returned.influence.push({ area, value: token.value });
+        }
+        for (const raw of (cmd.claims || [])) {
+            const area = String(raw || '').toUpperCase();
+            const at = mat.claims.findIndex(c => String(c).toUpperCase() === area);
+            if (at < 0) return { ok: false, reason: 'у вас нет щита в области ' + raw };
+            mat.claims.splice(at, 1);
+            returned.claims.push(area);
+        }
+        for (const raw of (cmd.alliances || [])) {
+            const partner = String(raw || '').toLowerCase();
+            if (!(mat.alliances || []).includes(partner)) {
+                return { ok: false, reason: 'союза с ' + raw + ' нет' };
+            }
+            const row = { realm: partner, atWar: false, influence: 0, truce: false, stability: 0, units: 0 };
+            // "…discarding 5 Influence from Areas belonging to your former Ally, and
+            // then placing a Truce token on their Capital."
+            const allyLand = new Set();
+            const allyMat = matOf(state, partner);
+            if (allyMat) {
+                for (const one of EURules.landOf(state, allyMat)) {
+                    if (one.area) allyLand.add(String(one.area).toUpperCase());
+                }
+            } else if (typeof EUNpr !== 'undefined' && EUNpr) {
+                for (const one of EUNpr.provinces(state, partner)) {
+                    if (one.area) allyLand.add(String(one.area).toUpperCase());
+                }
+            }
+            const atWar = (state.wars || []).some(w => w.attacker === partner || w.defender === partner);
+            row.atWar = atWar;
+            // An Ally at War: ALL the Influence in its Areas, and 2 Stability.
+            const want = atWar ? Infinity : cfg.INFLUENCE;
+            const taken = removeInfluence(state, mat, want, allyLand);
+            row.influence = taken.removed;
+            if (atWar) {
+                mat.stability = Math.max(EURulesData.STABILITY.MIN,
+                    (mat.stability || 0) - cfg.STABILITY_AT_WAR);
+                row.stability = -cfg.STABILITY_AT_WAR;
+                // An Active Ally's Units leave the Manpower Reserve with it.
+                const strength = Number(allyMat && allyMat.activeAllyStrength || 0);
+                if (strength) {
+                    const reserve = EUBudget.reserve(mat);
+                    const take = Math.max(0, Math.min(reserve.available, Math.ceil(strength / 2)));
+                    mat.manpowerAvailable = reserve.available - take;
+                    row.units = take;
+                }
+            }
+            mat.alliances = (mat.alliances || []).filter(x => x !== partner);
+            // The Truce token on the former Ally's Capital.
+            const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
+            state.truces = (state.truces || []).concat([{ a: mat.id, b: partner, untilRound }]);
+            row.truce = true;
+            ended.push(row);
+        }
+        if (!returned.influence.length && !returned.claims.length && !ended.length) {
+            return { ok: false, reason: 'нечего рвать: не указано ни влияния, ни щитов, ни союзов' };
+        }
+        return { ok: true, log: { kind: 'cutTies', data: { seat: ctx.seat, returned, ended } } };
+    },
+});
+
+/**
+ * Increase Stability (rules/05 §5.3): 5 Administrative Power +/– the current
+ * Stability — from −3 to −2 costs 2, from +1 to +2 costs 6. At +3 the Action is
+ * not available: §7.3 turns the gained step into Administrative Power instead.
+ *   { t: 'increaseStability' }
+ */
+EURules.add('increaseStability', {
+    hint: 'повысить стабильность: админ. власть по шкале §5.3 плюс текущая стабильность',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const cfg = EURulesData.STABILITY;
+        if ((mat.stability || 0) >= cfg.MAX) {
+            return { ok: false, reason: 'стабильность уже на пределе ' + cfg.MAX };
+        }
+        const power = cfg.INCREASE_BASE + (mat.stability || 0);
+        if (power < 0) return { ok: false, reason: 'повышение не стоит ничего: так быть не должно' };
+        if ((mat.monarch.adm || 0) < power) {
+            return { ok: false, reason: `нужно ${power} административной власти` };
+        }
+        mat.monarch.adm -= power;
+        mat.stability = (mat.stability || 0) + 1;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'stability', data: {
+            seat: ctx.seat, power, stability: mat.stability, next: turned.data.seat } } };
     },
 });
 

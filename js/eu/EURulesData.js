@@ -442,6 +442,33 @@ const EURulesData = {
     },
 
     /**
+     * p. 16 "Change National Focus": once a Round, up to 2 Monarch Power moved (at
+     * most 1 out of each of the other two pools), and up to 3 Action Cards swapped
+     * for one fewer drawn. The optional pick from the top 5 discards costs 1
+     * Monarch Power and 2 Ducats.
+     */
+    FOCUS_ACTION: {
+        POWERS: ['adm', 'dip', 'mil'],
+        MOVE_MAX: 2,
+        FROM_EACH_MAX: 1,
+        DISCARD_MAX: 3,
+        PICK_POWER: 1,
+        PICK_DUCATS: 2,
+        PICK_WINDOW: 5,
+    },
+
+    /**
+     * p. 16 "Cut Ties": Influence/Claims return to the Supply and Alliances end;
+     * ending one through this Action discards 5 Influence from the former Ally's
+     * Areas and places a Truce token on their Capital (p. 33 "Ending an
+     * Alliance"). An Ally at War costs 2 Stability and all that Influence.
+     */
+    CUT_TIES: {
+        INFLUENCE: 5,
+        STABILITY_AT_WAR: 2,
+    },
+
+    /**
      * Starting position — rules/03-game-setup.md: "each player puts 3 Monarch
      * Power in each of their pools and 15 Ducats in their Treasury". The setup
      * card of a Realm gives towns and units, not these numbers.
