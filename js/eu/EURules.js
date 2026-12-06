@@ -5081,6 +5081,8 @@ const MISSION_CHECKS = [
         test: (state, mat) => !!mat.emperor },
     { re: /^Own or Vassalize (\d+)\+ Provinces in (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own (\d+)\+ Provinces in (.+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'areas'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of (.+)\.$/,

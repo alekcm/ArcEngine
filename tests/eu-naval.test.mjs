@@ -348,6 +348,16 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'в резерве остались двое — не выполнено');
     mat.manpowerAvailable = 0;
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 1, 'резерв пуст — выполнено');
+    // GENERIC-r04c02: "Own 15+ Provinces in LOMBARDY, VENETIA, CENTRAL ITALY, NAPLES, SICILY, or CORSICA & SARDINIA." (prestige 8)
+    const italy = ['LOMBARDY', 'VENETIA', 'CENTRAL ITALY', 'NAPLES', 'SICILY', 'CORSICA & SARDINIA'];
+    const pool = italy.flatMap(name => area(name).provinces);
+    assert.ok(pool.length >= 15, 'в шести областях хватает провинций для проверки порога');
+    mat.towns = towns(pool.slice(0, 14));
+    mat.vassals = [];
+    mat.missions = [{ id: 'GENERIC-r04c02', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'четырнадцать — мало');
+    mat.towns = towns(pool.slice(0, 15));
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 8, 'пятнадцать — выполнено, престиж 8');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
