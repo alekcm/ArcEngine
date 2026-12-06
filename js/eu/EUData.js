@@ -50064,6 +50064,7 @@ const EU_DATA = {
         "ulaidh": "Ulaith",
         "nantes": "Nante",
         "canaries": "Canarias",
+        "sardegna": "Sardenya",
         "iskandariya": "Iskandariyya",
         "tripoli": "Tripolis",
         "new granada": "New Grenada",

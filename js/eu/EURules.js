@@ -5221,6 +5221,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], false); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], /^Own or Vassalize/.test(m[0])); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own (?!or |all |\d)([^.]+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'provinces') },
 ];

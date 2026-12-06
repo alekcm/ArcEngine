@@ -508,3 +508,20 @@ test('итог §4.7: «X and at least one of», смешанные списки
     mat.towns = towns([ports[0], plain[0], plain[1]]);
     assert.equal(parts(), 0, 'один порт — мало');
 });
+
+test('итог §4.7: «Own X and Y» по территориям — колония на территории (§02 карта, §05 колонии)', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    // MUSCOVY-RUSSIA-r02c01: "Own East Siberia and Okhotsk." Both are Territories (circled numbers).
+    mat.towns = [];
+    mat.missions = [{ id: 'MUSCOVY-RUSSIA-r02c01', scored: false }];
+    mat.colonies = [{ area: 'EAST SIBERIA' }];
+    assert.equal(unchecked(), 0, 'территории читаются — не непроверяемо');
+    assert.equal(parts(), 0, 'одна колония из двух — не выполнено');
+    mat.colonies = [{ area: 'EAST SIBERIA' }, { area: 'OKHOTSK' }];
+    assert.ok(parts() > 0, 'колонии на обеих территориях — выполнено');
+    mat.colonies = [];
+});

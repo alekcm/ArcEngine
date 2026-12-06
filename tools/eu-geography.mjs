@@ -18,7 +18,7 @@ const FAITHS = {
 // Spelling correspondences, not a second geography. Targets are names in the
 // approved list; diacritics/case are handled by nameKey, not individual aliases.
 export const PROVINCE_ALIASES = {
-    ulaidh: 'Ulaith', nantes: 'Nante', canaries: 'Canarias',
+    ulaidh: 'Ulaith', nantes: 'Nante', canaries: 'Canarias', sardegna: 'Sardenya',
     iskandariya: 'Iskandariyya', tripoli: 'Tripolis', 'new granada': 'New Grenada',
     tbilisi: 'Tblisi', tafilalt: 'Tafiltalt', 'nizhny novgor': 'Nizhny Novgorod',
 };
