@@ -631,6 +631,33 @@ const EURulesData = {
     /**
      * The Papal Curia — rules/19-papal-curia.md §19.1-19.3.
      */
+    /**
+     * §17.4 Power Struggles (advanced rules). The deck is dealt face-up: the top
+     * card is the Upcoming Power Struggle; the Event symbol moves it to the Active
+     * space, and the next card becomes Upcoming. An Active card is scored in Phase 4
+     * Step E and discarded.
+     */
+    POWER_STRUGGLE: {
+        // §17.4 "Scoring Battleground Areas": 1 Prestige per Tax Value Controlled
+        // (a Vassal counts as half), 1 for being the only PR with Towns there (Main
+        // Map only), 1 for having at least one Alliance/Royal Marriage there.
+        PRESTIGE_PER_TAX: 1,
+        VASSAL_TAX_HALF: 2,
+        SOLE_PRESENCE: 1,
+        DIPLOMACY_THERE: 1,
+        // Claims in a Battleground Area of the Active or Upcoming card cost this
+        // (§17.4 "Claims in Battleground Areas"), not the normal price.
+        CLAIM_DIP_COST: 1,
+    },
+
+    /**
+     * p. 15 "Fabricate Claims": 2 Diplomatic Power per Claim. §17.4 lowers it to
+     * POWER_STRUGGLE.CLAIM_DIP_COST inside a Battleground Area.
+     */
+    FABRICATE: {
+        DIP_PER_CLAIM: 2,
+    },
+
     CURIA: {
         // §19.1: "a minimum of 2 Cardinals" for Uncontested Control, and the track
         // numbers its regular slots 1-6.

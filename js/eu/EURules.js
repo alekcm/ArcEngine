@@ -1893,9 +1893,16 @@ EURules.add('scorePrestige', {
             rows.push({ reason: 'отлучение снято', realm: state.excommunicated, prestige: 0 });
             state.excommunicated = null;
         }
+        // 5. §17.4: any Active Power Struggle is scored here and discarded.
+        const struggles = scorePowerStruggles(state);
+        for (const row of struggles.rows) {
+            rows.push({ reason: 'борьба за власть: ' + row.why, realm: row.realm,
+                prestige: row.prestige, area: row.area });
+        }
         state.prestigeScoredRound = mark;
         return { ok: true, log: { kind: 'prestige', data: { round: mark, rows,
-            controller: control.realm, uncontested: control.uncontested, catholics } } };
+            controller: control.realm, uncontested: control.uncontested, catholics,
+            struggles: struggles.cards } } };
     },
 });
 
@@ -3824,6 +3831,100 @@ EURules.add('influence', {
 });
 
 /**
+ * Fabricate Claims (rules/05 p. 15): a Covert Action — 2 Diplomatic Power per Claim
+ * in an Area adjacent to the Realm, at Peace, not in an Area that already has the
+ * Realm's Claim or is wholly its own. §17.4 lowers the price to 1 Diplomatic Power
+ * per Claim inside any Area named by the Active or the Upcoming Power Struggle.
+ * A Distant Area needs the Realm next to it by land and a Province/Vassal/Town of
+ * an NPR in it.
+ *   { t: 'fabricateClaims', area: name, count?: n }
+ */
+EURules.add('fabricateClaims', {
+    hint: 'фабриковать щиты в соседних областях; в области борьбы за власть — дешевле (§17.4)',
+    fields: { area: 'string', count: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = EUGeography.areaName(cmd.area) || String(cmd.area || '').toUpperCase();
+        if (!area) return { ok: false, reason: 'не указана область' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
+        const row = EUGeography.area(area, state);
+        if (!row) return { ok: false, reason: 'такой области нет на карте: ' + cmd.area };
+        // "You must be at Peace to Fabricate Claims."
+        if (atWarEverywhere(state, mat)) return { ok: false, reason: 'щиты куют только в мире: держава воюет' };
+        // "You cannot place Claims in Areas where you have Claims or you Own all
+        // the Provinces."
+        mat.claims = mat.claims || [];
+        if (mat.claims.some(c => String(c).toUpperCase() === area)) {
+            return { ok: false, reason: 'щит в этой области уже стоит' };
+        }
+        if (EURules.ownsAllProvinces(state, mat.id, area)) {
+            return { ok: false, reason: 'вы владеете всеми провинциями области: щит не нужен' };
+        }
+        // "Areas adjacent to your Realm": the whole land the Realm holds, plus the
+        // Sea Zones a claim may border through a Port, is not printed here — the
+        // rule says Areas adjacent to the Realm, so the Realm's Areas and the Areas
+        // touching them are read.
+        const own = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()).filter(Boolean));
+        const near = new Set();
+        for (const one of own) {
+            near.add(one);
+            for (const other of ((state.adjacency || {})[one] || [])) near.add(String(other).toUpperCase());
+        }
+        if (!near.has(area)) return { ok: false, reason: 'область не соседствует с вашей державой' };
+        // A Distant Area: "adjacent to your Realm by Land, and contain an NPR
+        // Province, Vassal, or Town."
+        if (row.distant) {
+            const touchesLand = [...own].some(one => ((state.adjacency || {})[one] || [])
+                .map(a => String(a).toUpperCase()).includes(area));
+            if (!touchesLand) return { ok: false, reason: 'дальняя область не граничит с вашей державой по земле' };
+            // An NPR Province: any Province of the Area the map gives a Realm
+            // that is not the claimant. A Vassal or a Town: a token of one there.
+            const holds = (row.provinces || []).some(name => {
+                const holder = EUNpr.holderOf(name);
+                return holder && holder !== mat.id;
+            })
+                || [...matsAtTable(state)].some(x => x.mat.id !== mat.id
+                    && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
+                        .some(p => String(p.area || '').toUpperCase() === area))
+                || (typeof EUNpr !== 'undefined' && EUNpr
+                    ? EUNpr.realms().some(realm => realm && realm.id !== mat.id
+                        && EUNpr.provinces(state, realm.id)
+                            .some(p => String(p.area || '').toUpperCase() === area))
+                    : false);
+            if (!holds) return { ok: false, reason: 'в дальней области нет провинции, вассала или города другой державы' };
+        }
+        const count = Math.max(1, cmd.count | 0 || 1);
+        // §17.4: a Battleground Area of the Active OR the Upcoming Power Struggle
+        // costs 1 Diplomatic Power per Claim.
+        const bg = new Set((state.battleground || []).map(a => String(a).toUpperCase()));
+        if (state.powerStruggles) {
+            const up = powerStruggleById(state.powerStruggles.upcoming);
+            for (const name of (up && up.battleground) || []) {
+                const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+                if (key) bg.add(String(key).toUpperCase());
+            }
+        }
+        const cfg = EURulesData.POWER_STRUGGLE;
+        const each = bg.has(area) ? cfg.CLAIM_DIP_COST : EURulesData.FABRICATE.DIP_PER_CLAIM;
+        const dip = count * each;
+        if ((mat.monarch.dip || 0) < dip) {
+            return { ok: false, reason: `нужно ${dip} дипломатии (щитов ${count} по ${each})` };
+        }
+        mat.monarch.dip -= dip;
+        for (let i = 0; i < count; i++) mat.claims.push(area);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'fabricateClaims', data: {
+            seat: ctx.seat, area, count, each, dip, battleground: bg.has(area),
+            next: turned.data.seat } } };
+    },
+});
+
+/**
  * Explore (rules/05 p. 12): 1 Diplomatic Power and 1 Military Power. The Exploration
  * Die is rolled; a re-roll costs 1 Diplomatic Power, at most twice, and the last roll
  * counts. A roll that matches a Territory next to the Realm places a Claim on it. A
@@ -5294,6 +5395,19 @@ function portRoom(mat, port) {
     return town && town.size === 'large' ? EURulesData.ARMY.PORT_SHIPS_LARGE : EURulesData.ARMY.PORT_SHIPS;
 }
 
+/**
+ * The Ports this Realm holds, as space keys (a Port is keyed by its Province). A
+ * Port is the Realm's when its Town stands on the mat and an off-limits Area does
+ * not withdraw it — the same test `friendlyPort` makes for a destination.
+ * @returns {string[]}
+ */
+EURules.portsOf = function portsOf(state, mat) {
+    if (!mat) return [];
+    return portList(state)
+        .filter(p => friendlyPort(state, mat, p))
+        .map(p => portKeyOf(p));
+};
+
 /** A Sea Zone holds Ships of another Realm, or faces a Port of an NPR at War with the seat. */
 function hostileZone(state, seat, zone) {
     for (const [key, mat] of Object.entries(state.mats || {})) {
@@ -5506,7 +5620,11 @@ function syncSlots(state, zone, seat) {
  */
 EURules.add('naval', {
     hint: 'морская активация: корабли до двух пространств к морю или порту (1 военная власть)',
-    fields: { to: 'string', lines: 'array', slots: 'int?' },
+    // "lines" is a default, not a demand: with none given, one line is the whole
+    // garrison of the nearest Friendly Port that can reach `to` — the Action still
+    // names WHERE the Ships go, and the panel's own list fills `lines` when it has
+    // one. A caller that sends `lines` gets exactly that.
+    fields: { to: 'string', lines: 'array?', slots: 'int?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -5524,8 +5642,32 @@ EURules.add('naval', {
         }
         const cost = EURulesData.NAVAL.ACTIVATION_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
-        const lines = Array.isArray(cmd.lines) ? cmd.lines : [];
-        if (!lines.length) return { ok: false, reason: 'укажите, какие корабли плывут' };
+        let lines = Array.isArray(cmd.lines) && cmd.lines.length ? cmd.lines : null;
+        if (!lines) {
+            // Ships stand either in a Port of this Realm or already at Sea (a Fleet
+            // that sailed last turn): both are places the Action may start from. The
+            // nearest one with Ships wins; ties go to the stronger Fleet.
+            const froms = [];
+            for (const where of EURules.portsOf(state, mat)) froms.push(where);
+            for (const army of mat.armies || []) {
+                const key = spaceKeyOf(state, army.where);
+                if (key && shipCount(mat, key, null) > 0) froms.push(key);
+            }
+            const viable = [...new Set(froms)].filter(place => place !== toKey
+                && shipCount(mat, place, null) > 0
+                && navalRoute(state, ctx.seat, mat, place, toKey));
+            viable.sort((a, b) => shipCount(mat, b, null) - shipCount(mat, a, null)
+                || String(a).localeCompare(String(b)));
+            if (!viable.length) {
+                return { ok: false, reason: 'корабли есть, но до этого места им не дойти за один ход' };
+            }
+            const from = viable[0];
+            lines = [];
+            for (const type of EURulesData.ARMY.SEA) {
+                const count = shipCount(mat, from, type);
+                if (count > 0) lines.push({ from, type, count });
+            }
+        }
 
         // Plan every line before a single Ship moves: a refusal changes nothing.
         const planned = [];
@@ -8176,6 +8318,24 @@ EURules.add('botSpendInfluence', {
     },
 });
 
+/**
+ * §17.4 "Activating Power Struggles": a player may not take this on their own — it
+ * is the Event symbol's job — but a Scenario or a table setting up its deck needs
+ * a way to deal the first card. The command is the host's, and a table that never
+ * uses Power Struggles never sends it.
+ */
+EURules.add('activatePowerStruggle', {
+    hint: '§17.4: разложить/активировать карту борьбы за власть (верхняя карта -> активная)',
+    fields: { card: 'string?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const one = activatePowerStruggle(state, cmd.card);
+        if (!one || one.refused) return { ok: false, reason: one ? one.refused : 'карта не найдена' };
+        return { ok: true, log: { kind: 'powerStruggle', data: one } };
+    },
+});
+
 EURules.add('pass', {
     hint: 'спасовать: получить дукаты за порядок паса и закончить ходы в раунде',
     fields: {},
@@ -9820,12 +9980,46 @@ function applyNative(state, activeSeat) {
                 if (got.ok) unrest.push(got.name);
             }
         }
+        // A seat with no Distant Town of its own is not the end of the symbol: the
+        // card says the Uprising hits the table, so the unrest goes to an NPR's
+        // Distant Town as well — the board carries it (`state.nprUnrest`), and the
+        // sentence names whose Town took it. A Bot still ignores it (p. 9).
+        const npr = ignored ? [] : nprDistantUnrest(state, cfg.NATIVE_UNREST);
         said.push({ realm: mat.id, colonist: !!lost, unrest, ignored,
-            active: seat === activeSeat });
+            active: seat === activeSeat, npr });
     }
-    const note = said.some(s => s.unrest.length) ? ''
-        : 'в дальних городах ставить беспокойство некуда или бот его игнорирует';
+    // The symbol is refused only when NOTHING anywhere could take the Uprising:
+    // no seat's Town, no NPR's Town, and every human seat already in Unrest there.
+    const anySeat = said.some(s => s.unrest.length);
+    const anyNpr = said.some(s => (s.npr || []).length);
+    const everyIgnored = said.every(s => s.ignored);
+    const note = (anySeat || anyNpr || everyIgnored) ? ''
+        : 'в дальних городах ставить беспокойство некуда';
     return { said, note };
+}
+
+/**
+ * §16.5 Native Uprising on a Realm with no mat: the Unrest goes to the Distant
+ * Towns an NPR owns, in map order, until the printed count is spent. Nothing is
+ * invented: a board with no Distant NPR Town answers with an empty list.
+ * @returns {Array<{realm:string, town:string}>}
+ */
+function nprDistantUnrest(state, limit) {
+    if (typeof EUNpr === 'undefined' || !(limit > 0)) return [];
+    const out = [];
+    const seated = new Set(matsAtTable(state).map(x => x.mat.id));
+    for (const realm of EUNpr.realms()) {
+        if (seated.has(realm.id)) continue;
+        for (const province of EUNpr.provinces(state, realm.id)) {
+            if (out.length >= limit) return out;
+            const row = EUGeography.area(province.area, state);
+            if (!row || !row.distant) continue;
+            if (applyNprUnrest(state, realm.id, province.name, true)) {
+                out.push({ realm: realm.id, town: province.name });
+            }
+        }
+    }
+    return out;
 }
 
 /**
@@ -10042,15 +10236,173 @@ function applyRevolution(state, activeSeat) {
  * recommended Power Struggle Deck compositions"); its top card is the Upcoming,
  * and the symbol moves it to the Active slot and scores nothing by itself.
  */
-function applyPowerStruggle(state) {
+/**
+ * The Power Struggle cards the data holds (§17.4), by id.
+ * @returns {Array<any>}
+ */
+function powerStruggleCards() {
+    const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : null);
+    return (data && data.powerstruggles && data.powerstruggles.cards) || [];
+}
+
+/** The Power Struggle a step names, by id ("PS-3") or by number ("3"). */
+function powerStruggleById(id) {
+    const want = String(id || '').trim().toUpperCase();
+    return powerStruggleCards().find(c => String(c.id).toUpperCase() === want
+        || String(c.number) === want.replace(/^PS-/, ''));
+}
+
+/**
+ * §17.4 "Activating Power Struggles": the Upcoming card moves to the Active space,
+ * its Battleground Areas are marked on the board, and the next card of the deck
+ * becomes Upcoming. A deck that was never dealt is dealt first (the Scenario's own
+ * order, else the sheet's order) — a card that prints the symbol must be able to
+ * do what it says.
+ * @returns {{active:any, upcoming:any, areas:string[], left:number, refused?:string}|null}
+ */
+function activatePowerStruggle(state, pick) {
+    if (!state.powerStruggles) {
+        state.powerStruggles = { draw: [], active: [], upcoming: null, discard: [], dealt: false };
+    }
     const deck = state.powerStruggles;
-    if (!deck || !Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена этим сценарием' };
-    if (!deck.draw.length) return { refused: 'в колоде борьбы за власть не осталось карт' };
-    const card = deck.draw.shift();
-    deck.active = deck.active || [];
-    deck.active.push(card);
-    deck.discard = (deck.discard || []).concat([card]);
-    return { active: card, left: deck.draw.length };
+    if (!deck.dealt) {
+        // First use: the deck is the sheet's order, face-up (§17.4).
+        deck.draw = powerStruggleCards().map(c => c.id);
+        deck.upcoming = deck.draw[0] || null;
+        deck.dealt = true;
+    }
+    if (!Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена' };
+    // "The top-most card" is the Upcoming one when the deck was dealt; otherwise the
+    // first of the draw pile is revealed as Upcoming and immediately activated.
+    let card = null;
+    if (pick) card = powerStruggleById(pick);
+    if (!card && deck.upcoming) card = powerStruggleById(deck.upcoming);
+    if (!card && deck.draw.length) card = powerStruggleById(deck.draw[0]);
+    if (!card) return { refused: 'в колоде борьбы за власть не осталось карт' };
+    deck.draw = deck.draw.filter(id => id !== card.id);
+    deck.active = (deck.active || []).concat([card.id]);
+    // The Areas the card prints are marked on the board; a card whose Areas are a
+    // RULE ("all Areas adjacent to SAXONY") marks the Areas the rule names, and the
+    // sentence it could not turn into Areas is kept on the card, not guessed at.
+    const areas = [];
+    for (const name of card.battleground || []) {
+        // A Battleground may be a Land Area or a Sea Zone (PS-1 names three Sea
+        // Zones); both are marked on the board the same way.
+        const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+        if (key) areas.push(key);
+    }
+    state.battleground = (state.battleground || []).concat(areas.filter(a => !(state.battleground || []).includes(a)));
+    deck.upcoming = deck.draw.length ? deck.draw[0] : null;
+    return { active: card.id, title: card.title, areas, upcoming: deck.upcoming,
+        left: deck.draw.length, raw: card.battlegroundRaw || '' };
+}
+
+/**
+ * §16.5 "Activate Power Struggle": "the Upcoming becomes the Active Struggle".
+ * The deck is the Scenario's own (17.4 notes that setups recommend different
+ * compositions); this is the symbol's entry point, and it scores nothing itself.
+ */
+function applyPowerStruggle(state) {
+    const one = activatePowerStruggle(state, null);
+    if (!one || one.refused) return { refused: one ? one.refused : 'карта не найдена' };
+    return { active: one.active, title: one.title, areas: one.areas,
+        left: one.left, upcoming: one.upcoming };
+}
+
+/**
+ * §17.4 "Scoring Battleground Areas": for each Battleground Area a Realm scores
+ * 1 Prestige per Tax Value of the Provinces it Controls there (a Vassal's Province
+ * counts as half), 1 for being the only PR with Towns/Vassals there (Main Map
+ * Areas), and 1 for having an Alliance or Royal Marriage with a Realm there.
+ * @returns {Array<{realm:string, area:string, prestige:number, why:string}>}
+ */
+function scoreBattleground(state, area, cfg) {
+    const rows = [];
+    const key = String(area || '').toUpperCase();
+    if (!key) return rows;
+    const seated = matsAtTable(state);
+    for (const { mat } of seated) {
+        let tax = 0;
+        for (const province of EURules.landOf(state, mat)) {
+            if (String(province.area || '').toUpperCase() !== key) continue;
+            const row = EUGeography.province(province.name);
+            const value = row ? (row.tax || (row.size === 'large' ? 2 : 1)) : 1;
+            tax += value;
+        }
+        for (const vassal of (mat.vassals || [])) {
+            if (String(vassal.area || '').toUpperCase() !== key) continue;
+            tax += 1 / cfg.VASSAL_TAX_HALF;
+        }
+        let total = 0;
+        if (tax > 0) {
+            total += Math.ceil(tax) * cfg.PRESTIGE_PER_TAX;
+            rows.push({ realm: mat.id, area: key, prestige: Math.ceil(tax) * cfg.PRESTIGE_PER_TAX,
+                why: 'налог в области: ' + tax });
+        }
+        // "Only PR with Towns/Vassals there": the Main Map Areas only — a Distant
+        // Area prints its own restriction and is not counted here.
+        const areaRow = EUGeography.area(key, state);
+        const others = seated.filter(x => x.mat.id !== mat.id
+            && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
+                .some(p => String(p.area || '').toUpperCase() === key));
+        if (areaRow && !areaRow.distant && total > 0 && !others.length) {
+            total += cfg.SOLE_PRESENCE;
+            rows.push({ realm: mat.id, area: key, prestige: cfg.SOLE_PRESENCE, why: 'единственная держава в области' });
+        }
+        // "At least 1 Alliance/Royal Marriage there": a partner of this Realm that
+        // holds something in the Area.
+        const partners = [...(mat.alliances || []), ...(mat.marriages || [])];
+        const there = partners.some(id => {
+            const other = matsAtTable(state).find(x => x.mat.id === id);
+            if (other) {
+                return [...EURules.landOf(state, other.mat), ...(other.mat.vassals || [])]
+                    .some(p => String(p.area || '').toUpperCase() === key);
+            }
+            // A partner with no mat (§13) is read from the boards, the same way.
+            return typeof EUNpr !== 'undefined' && EUNpr
+                ? EUNpr.allProvinces(state, id).some(p => String(p.area || '').toUpperCase() === key)
+                : false;
+        });
+        if (total > 0 && there) {
+            total += cfg.DIPLOMACY_THERE;
+            rows.push({ realm: mat.id, area: key, prestige: cfg.DIPLOMACY_THERE, why: 'союз или брак в области' });
+        }
+    }
+    return rows;
+}
+
+/**
+ * §17.4: score every Active Power Struggle and discard it — Phase 4 Step E. The
+ * additional criteria BELOW the line are printed per card and are not arithmetic
+ * this build invents: the Areas are scored, and the criteria stay printed on the
+ * card for the table to read.
+ */
+function scorePowerStruggles(state) {
+    const deck = state.powerStruggles;
+    if (!deck || !(deck.active || []).length) return { rows: [], cards: [] };
+    const cfg = EURulesData.POWER_STRUGGLE;
+    const rows = [];
+    const cards = [];
+    for (const id of deck.active) {
+        const card = powerStruggleById(id);
+        if (!card) continue;
+        const areas = (card.battleground || [])
+            .map(n => EUGeography.areaName(n) || EUGeography.seaName(n)).filter(Boolean);
+        const scored = [];
+        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
+        for (const row of scored) {
+            const mat = matOf(state, row.realm);
+            if (!mat) continue;
+            mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
+        }
+        rows.push(...scored);
+        cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [] });
+    }
+    deck.discard = (deck.discard || []).concat(deck.active);
+    deck.active = [];
+    // "remove all Battleground Area tokens" (§4.4 E) once no Active card names them.
+    state.battleground = [];
+    return { rows, cards };
 }
 
 /**

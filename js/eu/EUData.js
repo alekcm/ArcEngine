@@ -65543,6 +65543,7 @@ const EU_DATA = {
             "star": true
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -65578,6 +65579,7 @@ const EU_DATA = {
             "star": true
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -65634,6 +65636,7 @@ const EU_DATA = {
             "star": true
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -65685,6 +65688,7 @@ const EU_DATA = {
             "star": true
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -65734,6 +65738,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -65787,6 +65792,7 @@ const EU_DATA = {
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -65837,6 +65843,7 @@ const EU_DATA = {
             "star": true
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -65899,6 +65906,20 @@ const EU_DATA = {
             "MONGOLIA",
             "MANCHU",
             "FURDAN"
+          ],
+          "dynamicNprs": [
+            {
+              "realm": "denmark",
+              "colour": "pink"
+            },
+            {
+              "realm": "portugal",
+              "colour": "green"
+            },
+            {
+              "realm": "mamluks",
+              "colour": "orange"
+            }
           ],
           "missions": {
             "picks": 2,
@@ -66082,6 +66103,7 @@ const EU_DATA = {
             "star": false
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66119,6 +66141,7 @@ const EU_DATA = {
             "star": false
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66151,6 +66174,7 @@ const EU_DATA = {
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66186,6 +66210,7 @@ const EU_DATA = {
             "star": false
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66219,6 +66244,7 @@ const EU_DATA = {
             "star": false
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66250,6 +66276,7 @@ const EU_DATA = {
             "star": false
           },
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66282,6 +66309,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66332,6 +66360,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66375,6 +66404,7 @@ const EU_DATA = {
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66411,6 +66441,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66440,6 +66471,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66470,6 +66502,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -66502,6 +66535,7 @@ const EU_DATA = {
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -66535,6 +66569,7 @@ const EU_DATA = {
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
+          "dynamicNprs": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -84839,6 +84874,110 @@ const EU_DATA = {
             ]
           },
           "source": "boards/bot-targeting-novgorod-lithuania-bohemia.md"
+        }
+      ]
+    },
+    powerstruggles: {
+      "version": 1,
+      "source": "cards/dd-power-struggles.md (§17.4)",
+      "cards": [
+        {
+          "id": "PS-1",
+          "number": 1,
+          "title": "Barbary Pirate Menace",
+          "battleground": [
+            "WESTERN MEDITERRANEAN",
+            "CENTRAL MEDITERRANEAN",
+            "GULF OF LION"
+          ],
+          "battlegroundRaw": "WESTERN MEDITERRANEAN, CENTRAL MEDITERRANEAN, and GULF OF LION",
+          "criteria": [
+            "[Prestige] for Ships in and other items adjacent to [Battleground]:",
+            "**Ports:** [1 Prestige] per Tax Value Controlled, ignoring own starting Provinces ([Vassal tokens] count as ½).",
+            "**Per Merchant:** [2 Prestige].",
+            "**Per Pirate:** Christian PRs lose [2 Prestige], Muslim PRs score [2 Prestige].",
+            "**Per Ship:** [1 Prestige]."
+          ],
+          "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PS-2",
+          "number": 2,
+          "title": "Imperial Balance of Power",
+          "battleground": [
+            "POMERANIA",
+            "SWITZERLAND",
+            "LOMBARDY",
+            "CENTRAL ITALY",
+            "SAXONY"
+          ],
+          "battlegroundRaw": "POMERANIA, SWITZERLAND, LOMBARDY, CENTRAL ITALY, SAXONY, and all Areas adjacent to SAXONY",
+          "criteria": [
+            "PRs score [1 Prestige] for each NPR in Battleground Areas where they are the only PR to have 3+ [Influence]. PRs do not score any [Prestige] for their own starting Core Provinces."
+          ],
+          "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PS-3",
+          "number": 3,
+          "title": "Defying Destiny",
+          "battleground": [
+            "RHINELAND",
+            "WESTPHALIA",
+            "BOHEMIA",
+            "AUSTRIA",
+            "ROYAL HUNGARY",
+            "CROATIA & BOSNIA",
+            "LOMBARDY",
+            "C. ITALY"
+          ],
+          "battlegroundRaw": "RHINELAND, WESTPHALIA, BOHEMIA, AUSTRIA, ROYAL HUNGARY, CROATIA & BOSNIA, LOMBARDY, and C. ITALY",
+          "criteria": [
+            "PRs ignore their starting Provinces. If the Tax Value of [Towns] scored ≥ starting Tax Income Age II: ×1, Age III: ×2, Age IV: ×3, that PR scores [3 Prestige] extra, and if not, they lose [3 Prestige]."
+          ],
+          "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PS-4",
+          "number": 4,
+          "title": "Silk Route Rivalry",
+          "battleground": [
+            "Samarkand",
+            "Khiva"
+          ],
+          "battlegroundRaw": "Samarkand, Khiva, and all Areas adjacent to them, on the INDIA & ARABIA and NORTHERN & CENTRAL ASIA maps",
+          "criteria": [
+            "The PR with the most Units in the Battleground Areas scores [3 Prestige]. If ›Great Horde or ›Persia have fewer than 3 [Towns], or ›Muscovy fewer than 2 [Towns], in these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PS-5",
+          "number": 5,
+          "title": "Race For El Dorado",
+          "battleground": [
+            "AFRICA"
+          ],
+          "battlegroundRaw": "All Distant Areas with Gold Provinces (all of them are on the AMERICA, AFRICA, and INDIA & ARABIA maps)",
+          "criteria": [
+            "Score [3 Prestige] for having the most Heavy Ships in the Distant Continents and [3 Prestige] for most [Ducats] in the Treasury (deduct 6 [Ducats] per [Interest token]). Lose [3 Prestige] for having the least of any of those."
+          ],
+          "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PS-6",
+          "number": 6,
+          "title": "Lord of the Pontic Steppes",
+          "battleground": [
+            "ASTRAKHAN",
+            "MOLDAVIA",
+            "EASTERN UKRAINE"
+          ],
+          "battlegroundRaw": "ASTRAKHAN, MOLDAVIA, EASTERN UKRAINE, and all Areas adjacent to EASTERN UKRAINE",
+          "criteria": [
+            "PRs ignore their own starting Core Provinces. If ›Muscovy, ›Novgorod, ›Lithuania, ›Poland, or ›Great Horde has valid [Towns] in fewer than 2 of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/dd-power-struggles.md"
         }
       ]
     },

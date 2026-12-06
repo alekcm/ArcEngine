@@ -1550,6 +1550,49 @@ function parseEvents(realms) {
     return cards;
 }
 
+/**
+ * §17.4 Power Struggle cards: `cards/dd-power-struggles.md`. Each card prints its
+ * Battleground Areas above the line and its scoring criteria below it. The file is
+ * the transcription of the Deluxe overview sheet; the numbers are the card's own.
+ * @returns {Array<{id:string, title:string, battleground:string[], criteria:string[]}>}
+ */
+function parsePowerStruggles() {
+    const rel = 'cards/dd-power-struggles.md';
+    if (!fs.existsSync(files(rel))) return [];
+    const text = read(rel);
+    const out = [];
+    for (const part of text.split(/^## /m).slice(1)) {
+        const lines = part.split('\n');
+        // "1 — Barbary Pirate Menace": the number is the sheet position.
+        const m = /^(\d+)\s+—\s+(.+)$/.exec(lines[0].trim());
+        if (!m) continue;
+        const body = lines.slice(1).join('\n');
+        const battlegroundLine = /\*\*Battleground:\*\*\s*([^\n]+)/.exec(body);
+        if (!battlegroundLine) continue;
+        // The Areas are printed as names — a printed Region ("AFRICA") or a map Area
+        // in capitals — separated by commas and "and". A name like "all Areas
+        // adjacent to SAXONY" is a RULE, not an Area: it is kept in the criterion
+        // text and NOT guessed into a list of Areas. The delivered `battleground`
+        // key is read by the rules; `battlegroundRaw` keeps the card's own sentence
+        // whole, so a rule shape is never lost.
+        const rawBg = battlegroundLine[1].trim();
+        const battleground = rawBg
+            .split(/\s*,\s*(?:and\s+)?|\s+and\s+/)
+            .map(x => x.trim().replace(/\.$/, ''))
+            .filter(x => x && !/\badjacent\b|\bAll\b|\bwith\b/i.test(x)
+                && /^([A-ZÀ-Þ0-9 .&'’-]+|[A-Z][a-z]+)$/.test(x));
+        // Everything under "Battleground" is the criterion list: bullets and the
+        // prose line that introduces them.
+        const criteria = body.slice(battlegroundLine.index + battlegroundLine[0].length)
+            .split('\n')
+            .map(x => x.replace(/^[-\s]+/, '').trim())
+            .filter(x => x && !/^\*\*Battleground/.test(x));
+        out.push({ id: 'PS-' + m[1], number: Number(m[1]), title: m[2].trim(),
+            battleground, battlegroundRaw: rawBg, criteria, source: rel });
+    }
+    return out;
+}
+
 function parseIdeasAndMissions() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir));
@@ -2055,6 +2098,8 @@ export function build() {
             bots: targeting.bots },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
+        'powerstruggles.json': { version: 1, source: 'cards/dd-power-struggles.md (§17.4)',
+            cards: parsePowerStruggles() },
         'report-extract.json': report,
     };
 }

@@ -19,10 +19,10 @@ const EUView = {
     ACTIONS: {
         host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn',
+            'pass', 'takeEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
@@ -39,7 +39,7 @@ const EUView = {
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
@@ -625,6 +625,8 @@ const EUView = {
         // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
         // the board, and the panel shows who suffers it.
         'nprUnrest',
+        // §17.4: the face-up deck and the Battleground Areas are on the table.
+        'powerStruggles', 'battleground',
         'curia', 'excommunicated', 'prestigeScoredRound',
         'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
 };
