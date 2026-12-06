@@ -66,16 +66,17 @@ test('Печатная стартовая курия сценариев проч
     const phoenix = book.find(s => s.id === 'S2-06');
     assert.equal(phoenix.cards.map(c => c.printed + '#' + c.slot).join(', '),
         'Venice#1, Venice#2');
-    // Every printed card lands on a Realm the aid names, except S2-05's own
-    // "›Habsburgs": a composite PR unique to that Scenario (Austria+Castile, one
-    // player), never a single Realm of `realms.json` — left unresolved on purpose,
-    // not a guess (see tools/eu-extract.mjs's `named()`).
+    // Every printed card lands on a Realm the aid names. S2-05's own "›Habsburgs"
+    // is that Scenario's name for the Realm its card 102-2 prints (the Castile
+    // start of Fernando V), so the Scenario alias resolves it like S3-08's Spain II.
     for (const s of book) {
         // [...array] first: `s.cards` crosses the vm-sandbox boundary, and a plain
         // Array built there is not `deepEqual`-comparable to one built here.
         const bad = [...s.cards].filter(c => !c.realm).map(c => c.printed);
-        assert.deepEqual(bad, s.id === 'S2-05' ? ['Habsburgs'] : [], s.id);
+        assert.deepEqual(bad, [], s.id);
     }
+    const stand = book.find(s => s.id === 'S2-05');
+    assert.equal(stand.cards.find(c => c.printed === 'Habsburgs').realm, 'castile');
 });
 
 test('Курия: кардинал в слот 1, трек сдвигается, крайний уходит домой', () => {

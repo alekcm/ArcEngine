@@ -348,13 +348,12 @@ EURules.add('pickRealm', {
         // the Scenario tables (S1-05, S3-03), so a 1618-only Realm — Spain,
         // Russia, Polish-Lithuania — is seated by the Scenario that prints it,
         // and a 1444-only Realm cannot leak into a 1618 lobby, or the reverse.
-        const side = EUGeography.year(state);
-        const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
-            .some(r => r.id === cmd.realm && !!EUPlayers.setupOf(r, side));
-        if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         // A named Scenario with a resolved Player Realms list (`data/scenarios.json`)
         // only seats the Realms it prints — S2-01 is 6 named Realms, not any 17.
         const sc = scenarioOf(state);
+        const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
+            .some(r => r.id === cmd.realm && !!EUPlayers.setupFor(r, state, sc));
+        if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         if (sc && sc.realms && !sc.realms.includes(cmd.realm)) {
             return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${cmd.realm}` };
         }
@@ -410,14 +409,14 @@ EURules.add('start', {
         // Every side of the board starts only from printed setup cards: a Realm
         // this build has no card for cannot be dealt a mat (§3).
         const side = EUGeography.year(state);
-        const endless = seated.filter(s => !EUPlayers.setupOf(EUPlayers.realm(s.realm), side));
+        const endless = seated.filter(s => !EUPlayers.setupFor(EUPlayers.realm(s.realm), state, sc));
         if (endless.length) {
             return { ok: false, reason: `нет стартовой карты ${side} года: `
                 + endless.map(s => realmTitle(s.realm)).join(', ') };
         }
         // §03: a Realm whose setup prints alternative pairs of Provinces starts with the
         // pair its player chose in the lobby (DEBT-SETUP-1). Nothing is guessed.
-        const unchosen = seated.filter(s => (EUPlayers.setupOf(EUPlayers.realm(s.realm), side) || {}).provinceChoice
+        const unchosen = seated.filter(s => (EUPlayers.setupFor(EUPlayers.realm(s.realm), state, sc) || {}).provinceChoice
             && (state.provinceChoices || {})[s.seat] === undefined);
         if (unchosen.length) {
             return { ok: false, reason: 'выберите стартовые провинции: ' + unchosen.map(s => realmTitle(s.realm)).join(', ') };
@@ -453,7 +452,7 @@ EURules.add('start', {
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
-            const card = EUPlayers.setupOf(realm, side);
+            const card = EUPlayers.setupFor(realm, state, sc);
             const pair = card && card.provinceChoice
                 ? card.provinceOptions[(state.provinceChoices || {})[s.seat]] : null;
             // The chosen pair is the Realm's setup for this table; the rest of the mat is printed.
@@ -3537,6 +3536,33 @@ function startingMissions(state, realmId) {
         const replacement = all.find(m => m.id === sub.add);
         if (replacement) own = own.map(m => (m.id === sub.remove ? replacement : m));
     }
+    // A Scenario that COMPOSES the Realm's deck (S3-07: "›Portugal: Native: 1F, 2B,
+    // …") names its cards by the green number and the deck they come from, so the
+    // pool is those cards and not the Realm's own printed deck.
+    const composed = sc && sc.missions && sc.missions.decks && sc.missions.decks[realmId];
+    if (Array.isArray(composed) && composed.length) {
+        const picked = [];
+        for (const row of composed) {
+            // A composed deck is drawn from the Realm's own sheet when it has one
+            // (S3-07's ›Aragon prints "Gen:": its generic-looking missions are the
+            // Realm-specific DD cards) and from the Generic deck otherwise.
+            const own = all.filter(m => String(m.realm) === realmId && String(m.deck).startsWith('dd-'));
+            const pools = String(row.deck) === 'native'
+                ? [all.filter(m => String(m.realm) === 'generic')]
+                : (own.length ? [own, all.filter(m => String(m.realm) === 'generic')]
+                    : [all.filter(m => String(m.realm) === 'generic')]);
+            // The printed `chain` lists every step ("**1B** → 2B, 2D."): a label the
+            // Scenario names may sit anywhere in it, bold or plain.
+            const label = new RegExp('(^|[\\s,>*])' + row.label + '(?=[\\s,.<]|$)');
+            for (const pool of pools) {
+                const hit = pool.find(m => label.test(String(m.chain || '')));
+                if (hit) { if (!picked.includes(hit)) picked.push(hit); break; }
+            }
+        }
+        // A composed pool is the printed one even when a label finds no card: the
+        // number the Scenario prints is the fact, and a missing card stays missing.
+        if (picked.length) return picked;
+    }
     const pool = own.length ? own : all.filter(m => m.realm === 'generic');
     return pool.filter(m => {
         const label = /\*\*(\d[A-Z])\*\*/.exec(String(m.chain || ''));
@@ -3588,7 +3614,7 @@ EURules.add('pickProvinces', {
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
         if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
-        const setup = EUPlayers.setupOf(EUPlayers.realm(seat.realm), EUGeography.year(state)) || {};
+        const setup = EUPlayers.setupFor(EUPlayers.realm(seat.realm), state) || {};
         if (!setup.provinceChoice) return { ok: false, reason: 'у этой державы стартовая пара провинций одна' };
         const options = setup.provinceOptions || [];
         const index = Number(cmd.index);
@@ -3613,7 +3639,7 @@ EURules.add('pickProvinces', {
 EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
     const me = EUState.seatOf(state, seat);
     const realm = me && me.realm ? EUPlayers.realm(me.realm) : null;
-    const setup = (realm && EUPlayers.setupOf(realm, EUGeography.year(state))) || {};
+    const setup = (realm && EUPlayers.setupFor(realm, state)) || {};
     if (!setup.provinceChoice || state.phase !== 'lobby') return null;
     const picked = (state.provinceChoices || {})[seat];
     return {
@@ -4678,8 +4704,10 @@ EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
         }
     }
     if (term === 'succession') {
-        const other = matOf(state, loser);
-        const disputed = marriageIsDisputed(state, mat.id, loser);
+        // "The Victor has a Disputed Marriage on Loser's Capital" (10-peace-terms.md):
+        // the disputed marriage is the one between the two belligerents, asked of
+        // the Victor's mat — the Loser's is not in scope here.
+        const disputed = marriageIsDisputed(state, victorId, loser);
         if (!disputed) return { ok: false, reason: 'на столице побеждённого нет спорного наследства' };
     }
     return { ok: true };
@@ -8186,7 +8214,7 @@ EURules.add('botSeat', {
             // this table's side of the board (the 1618 side of a 1618 table).
             const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
                 .some(r => r.id === cmd.realm
-                    && EUPlayers.setupOf(r, EUGeography.year(state)));
+                    && EUPlayers.setupFor(r, state, scenarioOf(state)));
             if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
             if (state.seats.some(s => s.seat !== seat.seat && s.realm === cmd.realm)) {
                 return { ok: false, reason: 'держава уже занята' };

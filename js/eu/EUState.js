@@ -103,6 +103,10 @@ const EUState = {
         // V25 (§21): the bottom edge of the additional Unpicked Event, resolved
         // for the Round because a Realm left the table.
         unpickedResolved: 'public',
+        // §13.3: which Realm a Dynamic NPR's colour belongs to, as the Scenario's
+        // own "Dynamic NPRs" line prints it (`{ pink: 'denmark' }`). `create`
+        // starts it empty and a Scenario fills it, so it belongs to the contract.
+        dnpr: 'public',
         // V27 (§solo-bot): the seats run by a bot — `{ seat: { realm, level } }`.
         // A bot is a player at this table, so its place and level are open.
         bots: 'public',

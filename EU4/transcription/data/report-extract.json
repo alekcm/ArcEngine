@@ -1,6 +1,6 @@
 {
   "realms": 184,
-  "playable": 17,
+  "playable": 21,
   "symbols": 50,
   "tokens": 160,
   "tokensTotal": 5635,
@@ -36,7 +36,7 @@
   "tradeGoods": 26,
   "tradeNodes": 26,
   "ideas": 30,
-  "missions": 142,
+  "missions": 211,
   "milestones": 64,
   "curiaScenarios": 21,
   "botCards": 24,
@@ -64,10 +64,17 @@
     "S2-01",
     "S2-02",
     "S2-03",
+    "S2-04",
+    "S2-05",
     "S2-06",
+    "S2-07",
     "S3-01",
+    "S3-02",
     "S3-03",
     "S3-04",
-    "S3-06"
+    "S3-05",
+    "S3-06",
+    "S3-07",
+    "S3-08"
   ]
 }

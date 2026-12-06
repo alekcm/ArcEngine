@@ -98,6 +98,7 @@ Realm setups are also described on the Setup Cards, which should be handed to th
 | ›Portugal (Setup card 010-1) | t: Lisboa (L), Porto, Beira, Ceuta, Madeira | Aragon (2), Central Italy (1) | State Religion: Catholic; A & M: ›England; G: Gold Coast | Sevilla [Trade Node], Bordeaux [Trade Node] | Portugal (Army 1: 2 Infantry), Central Atlantic (2 L. Ships) |
 
 Примечания: «L» в скобках у Province = Large Town (как напечатано); «L. Ship» = Light Ship (терминология main rules); 4-я колонка содержит State Religion, Alliance (A), Royal Marriage (M), Claims (G).
+- ›Netherlands, t: «Vlaanderen» — печатно в таблице; печатная Setup Card 011-1 в том же выборе даёт **Brugge** (`cards/setup-1444-011-015.md`: «Amsterdam and Zeeland, or Brugge and Gent, or Antwerpen and Breda»). «Vlaanderen» — не Province карты (есть только Area FLANDERS & WALLONIA), поэтому стартовые пары читаются с карты.
 
 ## Event Decks
 

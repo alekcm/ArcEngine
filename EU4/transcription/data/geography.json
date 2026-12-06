@@ -27252,11 +27252,17 @@
     "tbilisi": "Tblisi",
     "tafilalt": "Tafiltalt",
     "nizhny novgor": "Nizhny Novgorod",
-    "c america": "Central America"
+    "c america": "Central America",
+    "poszony": "Pozsony",
+    "berslagen": "Bergslagen",
+    "lisbon": "Lisboa",
+    "messina": "Mesina",
+    "cusco": "Cuzco"
   },
   "areaAliases": {
     "lombardi": "LOMBARDY",
     "yarkand": "CHAGATAI",
-    "c russia": "CENTRAL RUSSIA"
+    "c russia": "CENTRAL RUSSIA",
+    "moscov ryazan": "MOSCOW & RYAZAN"
   }
 }

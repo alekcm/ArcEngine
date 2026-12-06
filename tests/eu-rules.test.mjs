@@ -89,9 +89,20 @@ test('1618: держава берётся в лобби, только если �
     // side either) is not seated.
     const y1444 = L.State.create({ seed: 1 });
     y1444.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
-    for (const realm of only1618) {
+    // A Realm flagged 1618-only by the aid MAY still be dealt a 1444-side card by a
+    // Scenario that prints one: S3-02 (1494, 1444 side) seats a SpainBot, and that
+    // row is Spain's card on this side. The rule is the CARD, so those seats pass.
+    const card1444 = id => Boolean((EU_DATA.realms.realms.find(r => r.id === id) || {}).setup);
+    const refused = only1618.filter(id => !card1444(id));
+    const allowed = only1618.filter(card1444);
+    assert.ok(allowed.includes('spain'), 'Spain играется в S3-02 на 1444-стороне');
+    for (const realm of refused) {
         assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm }, { seat: 0 }).ok, false,
             realm + ': держава без 1444-карты не выбирается в 1444-партии');
+    }
+    for (const realm of allowed) {
+        assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm }, { seat: 0 }).ok, true,
+            realm + ': у державы есть 1444-карта сценария');
     }
     assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, true);
 

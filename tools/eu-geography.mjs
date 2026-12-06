@@ -24,12 +24,28 @@ export const PROVINCE_ALIASES = {
     // The setup cards abbreviate compass words ("C. America", "N. America") where
     // the board prints them in full; nameKey splits "C." into a bare "c".
     'c america': 'Central America',
+    // Two printed spellings the board answers to its own way: S1-01/S1-04/S3-04
+    // print "Poszony" for POZSONY, and S3-04 prints "Berslagen [sic]" for
+    // BERGSLAGEN (its own note calls the second a misprint, the first is a plain
+    // letter swap). Same Province, so the same name.
+    poszony: 'Pozsony', berslagen: 'Bergslagen',
+    // S3-04 prints the Portuguese capital in its English spelling.
+    lisbon: 'Lisboa',
+    // S3-02's SpainBot row prints the Sicilian port with a double "s".
+    messina: 'Mesina',
+    // S3-05 prints the Inca capital with an "s"; the board spells it CUZCO.
+    cusco: 'Cuzco',
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.
 // 'C. Russia' is the printed short form of CENTRAL RUSSIA: realm-player-aid-eastern-europe.md
 // lists Yaroslavl as 'C. Russia', and areas.md puts Yaroslavl in CENTRAL RUSSIA.
-const AREA_ALIASES = { lombardi: 'LOMBARDY', yarkand: 'CHAGATAI', 'c russia': 'CENTRAL RUSSIA' };
+const AREA_ALIASES = {
+    lombardi: 'LOMBARDY', yarkand: 'CHAGATAI', 'c russia': 'CENTRAL RUSSIA',
+    // S3-03's Russia row prints "Moscov & Ryazan" for the Area MOSCOW & RYAZAN
+    // (its own note marks it [sic]); the halves are the same two Areas.
+    'moscov ryazan': 'MOSCOW & RYAZAN',
+};
 const TRADE_NODE_ALIASES = {
     'north america': 'n-america', 'n america': 'n-america',
     'south america': 's-america', 's america': 's-america',
@@ -80,6 +96,17 @@ export function resolveArea(name, names, aliases = AREA_ALIASES) {
     const key = nameKey(name);
     const exact = names.find(n => nameKey(n) === key);
     if (exact) return exact;
+    // A two-sided Area ("Mazovia & Malopolska") is printed in either order
+    // (S2-01's Poland controls "Malopolska & Mazovia"): the sides name the same
+    // Area, so the order of the two halves is not part of the name.
+    // A two-sided name ("Mazovia & Malopolska") is printed in either order and
+    // nameKey drops the "&", so the SAME SET of words names the same Area.
+    const wordList = key.split(' ').filter(Boolean);
+    if (wordList.length > 1) {
+        const sortedKey = wordList.slice().sort().join(' ');
+        const sameWords = names.filter(n => nameKey(n).split(' ').filter(Boolean).sort().join(' ') === sortedKey);
+        if (sameWords.length === 1) return sameWords[0];
+    }
     if (aliases[key] && names.includes(aliases[key])) return aliases[key];
     const words = key.split(' ');
     const fits = names.filter(n => {

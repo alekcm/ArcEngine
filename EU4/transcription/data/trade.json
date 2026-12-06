@@ -3,9 +3,13 @@
   "source": "cards/trade-*.md",
   "alias": {
     "champ.": "champagne",
+    "champag.": "champagne",
+    "champag": "champagne",
     "eng. ch.": "english-channel",
     "e. indies": "east-indies",
-    "n. amer.": "n-america"
+    "n. amer.": "n-america",
+    "krakow": "krakow",
+    "kraków": "krakow"
   },
   "cards": [
     {

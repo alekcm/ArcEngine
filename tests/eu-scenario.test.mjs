@@ -62,11 +62,18 @@ test('edition сценария: читается из основного раз�
         assert.ok(Array.isArray(scenario.realms), `${id} разыгрывается по своим 1618-картам`);
         assert.deepEqual([...scenario.unresolved], [], `${id}: все печатные державы имеют 1618-карту`);
     }
-    for (const id of ['S2-04', 'S3-08']) {
-        const scenario = scenarios.find(s => s.id === id);
-        assert.equal(scenario.realms, null, `${id} пока не имеет применимого 1618 setup`);
-        assert.ok(scenario.unresolved.length > 0, `${id}: названы державы без 1618-карты`);
+    // Every Scenario book prints its own Player Realm Setups table, so every
+    // roster resolves: a 1618 seat the book's generic cards lack gets its card
+    // from that table (S3-08's Denmark/Sweden/Aragon, S2-04's Great Britain).
+    for (const scenario of scenarios) {
+        assert.ok(Array.isArray(scenario.realms), `${scenario.id}: ростер разобран`);
+        assert.deepEqual([...scenario.unresolved], [], `${scenario.id}: все державы имеют карту`);
     }
+    // S2-04 is played on the 1618 side and seats Great Britain: the aid's 1618
+    // column still calls that Realm England, and the table is its card.
+    const s204 = scenarios.find(s => s.id === 'S2-04');
+    assert.equal(s204.edition, '1618');
+    assert.ok(s204.realms.includes('england'));
 });
 
 test('Curia resolves numbered Spanish Realms by Scenario identity, not generic Spain', () => {

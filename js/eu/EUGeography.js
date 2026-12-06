@@ -41,6 +41,22 @@ const EUGeography = {
         const exact = names.find(n => this.nameKey(n) === key);
         if (exact) return exact;
         if (aliases[key] && names.includes(aliases[key])) return aliases[key];
+        // A two-sided Area ("Mazovia & Malopolska") is printed in either order
+        // (S2-01: "Malopolska & Mazovia"): the two halves name the same Area, and
+        // nameKey drops the "&" — so the test is the reversed word pair.
+        if (key.includes(' ')) {
+            const words = key.split(' ');
+            const flipped = names.find(n => this.nameKey(n) === words.slice().reverse().join(' '));
+            if (flipped) return flipped;
+            // A two-sided name printed with its connector kept ("Malopolska &
+            // Mazovia") is the same Area as the board's "MAZOVIA & MALOPOLSKA".
+            const plain = words.filter(w => w !== '&');
+            if (plain.length === words.length - 1) {
+                const swapped = names.find(n => this.nameKey(n).split(' ').filter(w => w !== '&')
+                    .join(' ') === plain.slice().reverse().join(' '));
+                if (swapped) return swapped;
+            }
+        }
         const words = key.split(' ');
         const fits = names.filter(n => {
             const full = this.nameKey(n).split(' ');

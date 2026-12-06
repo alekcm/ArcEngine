@@ -234,12 +234,204 @@ const EU_DATA = {
             "y1444": "C 9+v",
             "y1618": null
           },
-          "setup": null,
-          "setup1618": null,
+          "setup": {
+            "card": "",
+            "provinces": [
+              {
+                "name": "Vàlencia",
+                "large": true
+              },
+              {
+                "name": "Barcelona",
+                "large": false
+              },
+              {
+                "name": "Zaragoza",
+                "large": false
+              },
+              {
+                "name": "Baleares",
+                "large": false
+              },
+              {
+                "name": "Sardenya",
+                "large": false
+              },
+              {
+                "name": "Palermo",
+                "large": false
+              },
+              {
+                "name": "Mesina",
+                "large": false
+              },
+              {
+                "name": "Malta",
+                "large": false
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [
+              {
+                "name": "Napoli",
+                "large": true
+              },
+              {
+                "name": "Salerno",
+                "large": false
+              },
+              {
+                "name": "Bari",
+                "large": false
+              }
+            ],
+            "distantProvinces": [],
+            "influence": [
+              {
+                "area": "ARAGON",
+                "value": 1
+              },
+              {
+                "area": "LOMBARDY",
+                "value": 1
+              },
+              {
+                "area": "CENTRAL ITALY",
+                "value": 1
+              },
+              {
+                "area": "CORSICA & SARDINIA",
+                "value": 1
+              },
+              {
+                "area": "NAPLES",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Royal Marriage]: ›Navarra; ",
+            "merchants": [
+              "Genoa",
+              "Adriatic Sea"
+            ],
+            "military": [
+              {
+                "where": "Aragon",
+                "what": "Army 1: 2 Infantry"
+              },
+              {
+                "where": "Gulf of Lion",
+                "what": "L. Ship"
+              },
+              {
+                "where": "C. Mediterranean",
+                "what": "Fleet: 2 Galleys"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "religion": "Catholic",
+            "areas": [],
+            "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+          },
+          "setup1618": {
+            "id": "aragon",
+            "name": "Spain II",
+            "card": "018-2",
+            "set": "1618",
+            "religion": "Counter-Reformed",
+            "provinces": [
+              {
+                "name": "Milano",
+                "large": true
+              },
+              {
+                "name": "Cremona",
+                "large": false
+              },
+              {
+                "name": "Franche-Comte",
+                "large": false
+              },
+              {
+                "name": "Artois",
+                "large": false
+              },
+              {
+                "name": "Namur",
+                "large": false
+              },
+              {
+                "name": "Luxembourg",
+                "large": false
+              },
+              {
+                "name": "Brugge",
+                "large": false
+              },
+              {
+                "name": "Gent",
+                "large": false
+              },
+              {
+                "name": "Antwerpen",
+                "large": false
+              },
+              {
+                "area": "ARAGON"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "LOMBARDY",
+                "value": 1
+              },
+              {
+                "area": "BURGUNDY",
+                "value": 1
+              },
+              {
+                "area": "RHINELAND",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Royal Marriage]: ›Austria, ›France; ",
+            "merchants": [
+              "Genoa",
+              "Champ."
+            ],
+            "military": [
+              {
+                "where": "Aragon",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "Gulf of Lion",
+                "what": "2 L. Ships"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-iii-s3-08.md › 018-2"
+          },
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:12",
           "overlordId1444": null,
-          "overlordId1618": null
+          "overlordId1618": null,
+          "set1444Scenario": "S3-07",
+          "set1618Scenario": "S3-08"
         },
         {
           "id": "athens",
@@ -1079,7 +1271,7 @@ const EU_DATA = {
           "setup": null,
           "setup1618": {
             "id": "brandenburg-prussia",
-            "name": "brandenburg-prussia",
+            "name": "Prussia",
             "card": "013-2",
             "set": "1618",
             "religion": "Protestant",
@@ -1107,6 +1299,10 @@ const EU_DATA = {
               {
                 "name": "Königsberg",
                 "large": false
+              },
+              {
+                "name": "Osterode",
+                "large": false
               }
             ],
             "distantProvinces": [],
@@ -1127,18 +1323,18 @@ const EU_DATA = {
               }
             ],
             "imperialInfluence": [],
-            "relations": "[Claim]: POMERANIA; [Claim]: PRUSSIA",
+            "relations": "[Claim]: Pomerania, Prussia; ",
             "merchants": [
               "Saxony",
               "Lübeck"
             ],
             "military": [
               {
-                "where": "BRANDENBURG",
+                "where": "brandenburg",
                 "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
               },
               {
-                "where": "BALTIC SEA",
+                "where": "Baltic Sea",
                 "what": "L. Ship"
               }
             ],
@@ -1148,7 +1344,7 @@ const EU_DATA = {
               "name": null,
               "abilities": null
             },
-            "source": "scenarios/scenarios-...-S3-03.md › 013-2 1618"
+            "source": "scenarios/scenarios-iii-s3-03.md › 013-2"
           },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
@@ -1323,12 +1519,124 @@ const EU_DATA = {
             "y1444": "C 7+v",
             "y1618": null
           },
-          "setup": null,
+          "setup": {
+            "card": "",
+            "provinces": [
+              {
+                "name": "Bourgogne",
+                "large": true
+              },
+              {
+                "name": "Franche-Comte",
+                "large": false
+              },
+              {
+                "name": "Artois",
+                "large": false
+              },
+              {
+                "name": "Picardie",
+                "large": false
+              },
+              {
+                "name": "Namur",
+                "large": false
+              },
+              {
+                "name": "Luxembourg",
+                "large": false
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [
+              {
+                "name": "Gent",
+                "large": false
+              },
+              {
+                "name": "Brugge",
+                "large": false
+              },
+              {
+                "name": "Antwerpen",
+                "large": false
+              },
+              {
+                "name": "Breda",
+                "large": false
+              },
+              {
+                "name": "Amsterdam",
+                "large": false
+              },
+              {
+                "name": "Zeeland",
+                "large": false
+              }
+            ],
+            "distantProvinces": [],
+            "influence": [
+              {
+                "area": "BURGUNDY",
+                "value": 1
+              },
+              {
+                "area": "LANGUEDOC",
+                "value": 1
+              },
+              {
+                "area": "FLANDERS & WALLONIA",
+                "value": 1
+              },
+              {
+                "area": "NETHERLANDS",
+                "value": 1
+              },
+              {
+                "area": "RHINELAND",
+                "value": 1
+              },
+              {
+                "area": "WESTPHALIA",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "",
+            "merchants": [
+              "Champag.",
+              "English Ch."
+            ],
+            "military": [
+              {
+                "where": "Burgundy",
+                "what": "Army 1: 2 Infantry"
+              },
+              {
+                "where": "English Channel",
+                "what": "L. Ships"
+              },
+              {
+                "where": "North Sea",
+                "what": "L. Ships"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "religion": "Catholic",
+            "areas": [],
+            "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+          },
           "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:53",
           "overlordId1444": null,
-          "overlordId1618": null
+          "overlordId1618": null,
+          "set1444Scenario": "S3-07"
         },
         {
           "id": "byzantium",
@@ -3303,12 +3611,43 @@ const EU_DATA = {
             "y1444": "5D",
             "y1618": null
           },
-          "setup": null,
+          "setup": {
+            "card": "",
+            "provinces": [
+              {
+                "name": "Cusco",
+                "large": true
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [],
+            "distantProvinces": [],
+            "influence": [],
+            "imperialInfluence": [],
+            "relations": "",
+            "merchants": [],
+            "military": [
+              {
+                "where": "Cusco",
+                "what": "Army 1: 1 Infantry"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "religion": "Inti",
+            "areas": [],
+            "source": "scenarios/scenarios-iii-s3-05.md › Player Realm Setups"
+          },
           "setup1618": null,
           "set": "both",
           "source": "EU4/transcription/boards/realm-player-aid-distant-continents.md:12",
           "overlordId1444": null,
-          "overlordId1618": null
+          "overlordId1618": null,
+          "set1444Scenario": "S3-05"
         },
         {
           "id": "japan",
@@ -6215,7 +6554,7 @@ const EU_DATA = {
           "setup": null,
           "setup1618": {
             "id": "russia",
-            "name": "russia",
+            "name": "Russia",
             "card": "005-2",
             "set": "1618",
             "religion": "Orthodox",
@@ -6280,14 +6619,14 @@ const EU_DATA = {
               }
             ],
             "imperialInfluence": [],
-            "relations": "[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE",
+            "relations": "[Claim]: White Ruthenia, Eastern Ukraine; ",
             "merchants": [
               "Kazan",
               "Novgorod"
             ],
             "military": [
               {
-                "where": "MOSCOW & RYAZAN",
+                "where": "moscov & ryazan",
                 "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
               }
             ],
@@ -6297,7 +6636,7 @@ const EU_DATA = {
               "name": null,
               "abilities": null
             },
-            "source": "scenarios/scenarios-...-S3-03.md › 005-2 1618"
+            "source": "scenarios/scenarios-iii-s3-03.md › 005-2"
           },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
@@ -6619,12 +6958,164 @@ const EU_DATA = {
             "y1444": null,
             "y1618": "CR 52"
           },
-          "setup": null,
-          "setup1618": null,
+          "setup": {
+            "card": "",
+            "provinces": [
+              {
+                "name": "Palermo",
+                "large": false
+              },
+              {
+                "name": "Messina",
+                "large": false
+              },
+              {
+                "name": "Malta",
+                "large": false
+              },
+              {
+                "name": "Sardenya",
+                "large": false
+              }
+            ],
+            "provinceChoice": false,
+            "vassals": [],
+            "distantProvinces": [],
+            "influence": [
+              {
+                "area": "NAPLES",
+                "value": 3
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "[Royal Marriage]: ›Naples; [Claim]: Sicily; ",
+            "merchants": [
+              "Genoa"
+            ],
+            "military": [
+              {
+                "where": "C. Mediterranean",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "religion": "Catholic",
+            "areas": [],
+            "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+          },
+          "setup1618": {
+            "id": "spain",
+            "name": "Spain",
+            "card": "",
+            "set": "1618",
+            "religion": "Catholic",
+            "provinces": [
+              {
+                "name": "Sevilla",
+                "large": true
+              },
+              {
+                "name": "Córdoba",
+                "large": false
+              },
+              {
+                "name": "Granada",
+                "large": false
+              },
+              {
+                "name": "Ceuta",
+                "large": false
+              },
+              {
+                "name": "Canarias",
+                "large": false
+              },
+              {
+                "name": "Tlemcen",
+                "large": false
+              },
+              {
+                "name": "Oran",
+                "large": false
+              },
+              {
+                "area": "CASTILE"
+              },
+              {
+                "area": "LEON"
+              },
+              {
+                "area": "ARAGON"
+              }
+            ],
+            "distantProvinces": [],
+            "provinceChoice": false,
+            "vassals": [],
+            "influence": [
+              {
+                "area": "LOMBARDY",
+                "value": 1
+              },
+              {
+                "area": "CENTRAL ITALY",
+                "value": 1
+              },
+              {
+                "area": "NAPLES",
+                "value": 1
+              },
+              {
+                "area": "SICILY",
+                "value": 1
+              }
+            ],
+            "imperialInfluence": [],
+            "relations": "",
+            "merchants": [
+              "Sevilla",
+              "N. America"
+            ],
+            "military": [
+              {
+                "where": "Castile",
+                "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+              },
+              {
+                "where": "C. Atlantic",
+                "what": "L. Ship, Fleet: 1 H. Ship"
+              },
+              {
+                "where": "W. Mediterranean",
+                "what": "L. Ship"
+              },
+              {
+                "where": "Caribbean Sea",
+                "what": "L. Ship"
+              },
+              {
+                "where": "S.W. Atlantic",
+                "what": "L. Ship"
+              }
+            ],
+            "colonists": 0,
+            "ruler": {
+              "interregnum": true,
+              "name": null,
+              "abilities": null
+            },
+            "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+          },
           "set": "1618",
           "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:16",
           "overlordId1444": null,
-          "overlordId1618": null
+          "overlordId1618": null,
+          "set1618Scenario": "S2-04",
+          "set1444Scenario": "S3-02"
         },
         {
           "id": "stettin",
@@ -14617,6 +15108,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Secure Electors",
@@ -14633,6 +15127,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Decline of Hungary",
@@ -14649,6 +15146,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Defend the Empire",
@@ -14665,6 +15165,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Restore Religious Unity",
@@ -14681,6 +15184,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "King Albert’s Legacy",
@@ -14697,6 +15203,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "The Iron Crown of Italy",
@@ -14713,6 +15222,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Burgundian Inheritance",
@@ -14729,6 +15241,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "The Holy League",
@@ -14745,6 +15260,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Fate of Hungary",
@@ -14761,6 +15279,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Adriatic Ports",
@@ -14777,6 +15298,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Dominate the Balkans",
@@ -14793,6 +15317,9 @@ const EU_DATA = {
         {
           "id": "AUSTRIA-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "austria",
           "deck": "austria",
           "title": "Austrian Galicia",
@@ -14809,6 +15336,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Claims in Aragon",
@@ -14825,6 +15355,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "La Reconquista",
@@ -14841,6 +15374,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Discover Caribbean",
@@ -14857,6 +15393,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Form Spain",
@@ -14873,6 +15412,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Continue Reconquista",
@@ -14889,6 +15431,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "The Spanish Main",
@@ -14905,6 +15450,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Italian Ambition",
@@ -14921,6 +15469,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Iberian Union",
@@ -14937,6 +15488,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "El Dorado",
@@ -14953,6 +15507,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Italian Conquest",
@@ -14969,6 +15526,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "Defend the Catholic Faith",
@@ -14985,6 +15545,9 @@ const EU_DATA = {
         {
           "id": "CASTILE-SPAIN-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "castile",
           "deck": "castile-spain",
           "title": "The Spanish Moluccas",
@@ -15001,6 +15564,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Levy the Troops",
@@ -15017,6 +15583,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "The Admiralty",
@@ -15033,6 +15602,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Expand Angevin Empire",
@@ -15049,6 +15621,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Dominate British Isles",
@@ -15065,6 +15640,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Maritime Empire",
@@ -15081,6 +15659,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Settle in America",
@@ -15097,6 +15678,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Form Great Britain",
@@ -15113,6 +15697,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Mediterranean Authority",
@@ -15129,6 +15716,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Church of England",
@@ -15145,6 +15735,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Colonial Ambitions",
@@ -15161,6 +15754,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "Continental Possessions",
@@ -15177,6 +15773,9 @@ const EU_DATA = {
         {
           "id": "ENGLAND-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "england",
           "deck": "england",
           "title": "East India Company",
@@ -15193,6 +15792,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "End English Occupation",
@@ -15209,6 +15811,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Subjugate French Dukes",
@@ -15225,6 +15830,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Reincorporate Burgundy",
@@ -15241,6 +15849,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "French Naval Power",
@@ -15257,6 +15868,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Italian Ambitions",
@@ -15273,6 +15887,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Imperial Border Conflict",
@@ -15289,6 +15906,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Secure the Low Countries",
@@ -15305,6 +15925,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Claim the Two Sicilies",
@@ -15321,6 +15944,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Bases in North America",
@@ -15337,6 +15963,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "The Guinean Coast",
@@ -15353,6 +15982,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Mediterranean Control",
@@ -15369,6 +16001,9 @@ const EU_DATA = {
         {
           "id": "FRANCE-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "france",
           "deck": "france",
           "title": "Co. des Indes Orientales",
@@ -15383,8 +16018,31 @@ const EU_DATA = {
           "source": "cards/missions-france-2023.md r02c02"
         },
         {
+          "id": "GENERIC-r01c01",
+          "position": "r01c01",
+          "positions": [
+            "r01c01",
+            "r01c02"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Rearmament",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2H.",
+          "requirement": "Have all your [Manpower] Deployed (at least 5 Units).",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2H.",
+            "Have all your [Manpower] Deployed (at least 5 Units).",
+            "**Effect:** Gain a [Claim] in an Area adjacent by land to your Realm."
+          ],
+          "source": "cards/missions-generic.md r01c01, r01c02"
+        },
+        {
           "id": "GENERIC-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Build a Fleet",
@@ -15399,8 +16057,31 @@ const EU_DATA = {
           "source": "cards/missions-generic.md r01c03"
         },
         {
+          "id": "GENERIC-r01c04",
+          "position": "r01c04",
+          "positions": [
+            "r01c04",
+            "r01c05"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Consolidate Power",
+          "prestige": 2,
+          "chain": "**1C** → 2C, 2G, 2H, 2I.",
+          "requirement": "Have at least +1 [Stability], no Provinces with [Unrest], and 2+ [Influence] in an Area adjacent to your Realm.",
+          "text": [
+            "Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+            "Have at least +1 [Stability], no Provinces with [Unrest], and 2+ [Influence] in an Area adjacent to your Realm.",
+            "**Effect:** Gain a [Royal Marriage] with an NPR in an Area where you have 2+ [Influence]."
+          ],
+          "source": "cards/missions-generic.md r01c04, r01c05"
+        },
+        {
           "id": "GENERIC-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Merchant Fleet",
@@ -15417,6 +16098,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Control Electors",
@@ -15431,8 +16115,91 @@ const EU_DATA = {
           "source": "cards/missions-generic.md r01c07"
         },
         {
+          "id": "GENERIC-r01c08",
+          "position": "r01c08",
+          "positions": [
+            "r01c08",
+            "r01c09"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Expand the Nation",
+          "prestige": 2,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "In an Area adjacent to any of your Core Provinces, Own 2+ Provinces that are not among your Core Provinces.",
+          "text": [
+            "Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+            "In an Area adjacent to any of your Core Provinces, Own 2+ Provinces that are not among your Core Provinces.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] adjacent to your Realm."
+          ],
+          "source": "cards/missions-generic.md r01c08, r01c09"
+        },
+        {
+          "id": "GENERIC-r01c10",
+          "position": "r01c10",
+          "positions": [
+            "r01c10",
+            "r02c01"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Our Natural Borders",
+          "prestige": 3,
+          "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+          "requirement": "Own all Provinces in the Area where your Capital is located.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+            "Own all Provinces in the Area where your Capital is located.",
+            "**Effect:** Gain +1 [Manpower], and add a [Core token] in an Area where you now Own all Provinces."
+          ],
+          "source": "cards/missions-generic.md r01c10, r02c01"
+        },
+        {
+          "id": "GENERIC-r02c02",
+          "position": "r02c02",
+          "positions": [
+            "r02c02",
+            "r02c03"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Colonial Ventures",
+          "prestige": 2,
+          "chain": "1B, 1D → **2B** → 3B, 2C.",
+          "requirement": "Have [Towns] in 2+ Territories on any of the Distant Continents.",
+          "text": [
+            "Престиж: 2. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
+            "Have [Towns] in 2+ Territories on any of the Distant Continents.",
+            "**Effect:** You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Capital Area. Gain 1 [Colonist]."
+          ],
+          "source": "cards/missions-generic.md r02c02, r02c03"
+        },
+        {
+          "id": "GENERIC-r02c04",
+          "position": "r02c04",
+          "positions": [
+            "r02c04",
+            "r02c05"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Thriving Towns",
+          "prestige": 2,
+          "chain": "1C, 2B → **2C** → 3C, 3K.",
+          "requirement": "Own and have Large [Towns] on 2+ of your Core Provinces that were Small at the start of the game.",
+          "text": [
+            "Престиж: 2. Цепочка: 1C, 2B → **2C** → 3C, 3K.",
+            "Own and have Large [Towns] on 2+ of your Core Provinces that were Small at the start of the game.",
+            "**Effect:** Gain 5 [Ducats] and 2 [Influence] in any Area adjacent to your Realm."
+          ],
+          "source": "cards/missions-generic.md r02c04, r02c05"
+        },
+        {
           "id": "GENERIC-r02c06",
           "position": "r02c06",
+          "positions": [
+            "r02c06"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Dominate Trade",
@@ -15449,6 +16216,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r02c07",
           "position": "r02c07",
+          "positions": [
+            "r02c07"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Become Emperor",
@@ -15463,8 +16233,31 @@ const EU_DATA = {
           "source": "cards/missions-generic.md r02c07"
         },
         {
+          "id": "GENERIC-r02c08",
+          "position": "r02c08",
+          "positions": [
+            "r02c08",
+            "r02c09"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Marching On",
+          "prestige": 3,
+          "chain": "1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+          "requirement": "Own 2+ Provinces in an Area that was not adjacent by land to your Realm at the start of the game.",
+          "text": [
+            "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+            "Own 2+ Provinces in an Area that was not adjacent by land to your Realm at the start of the game.",
+            "**Effect:** Gain a [Claim] in the Area closest to your Realm (choose if multiple) with Opponent Provinces."
+          ],
+          "source": "cards/missions-generic.md r02c08, r02c09"
+        },
+        {
           "id": "GENERIC-r02c10",
           "position": "r02c10",
+          "positions": [
+            "r02c10"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Religious Unity",
@@ -15479,8 +16272,31 @@ const EU_DATA = {
           "source": "cards/missions-generic.md r02c10"
         },
         {
+          "id": "GENERIC-r03c01",
+          "position": "r03c01",
+          "positions": [
+            "r03c01",
+            "r03c02"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Alliances and Dynasties",
+          "prestige": 2,
+          "chain": "1A, 1C → **2H** → 3H, 2E.",
+          "requirement": "Have [Alliances] or [Royal Marriages] with 3+ Realms, at least 2 of which you did not have [Alliance]/[Royal Marriage] with at the start of the game.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H, 2E.",
+            "Have [Alliances] or [Royal Marriages] with 3+ Realms, at least 2 of which you did not have [Alliance]/[Royal Marriage] with at the start of the game.",
+            "**Effect:** Gain 2 [Influence] in an Area adjacent to your Realm."
+          ],
+          "source": "cards/missions-generic.md r03c01, r03c02"
+        },
+        {
           "id": "GENERIC-r03c03",
           "position": "r03c03",
+          "positions": [
+            "r03c03"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Imperial Religious Unity",
@@ -15495,8 +16311,31 @@ const EU_DATA = {
           "source": "cards/missions-generic.md r03c03"
         },
         {
+          "id": "GENERIC-r03c04",
+          "position": "r03c04",
+          "positions": [
+            "r03c04",
+            "r03c05"
+          ],
+          "realm": "generic",
+          "deck": "generic",
+          "title": "Territorial Ambitions",
+          "prestige": 4,
+          "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+          "requirement": "Own or Vassalize 4+ Provinces in an Area where you have no Core Provinces, which is adjacent by land to another of your Areas.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+            "Own or Vassalize 4+ Provinces in an Area where you have no Core Provinces, which is adjacent by land to another of your Areas.",
+            "**Effect:** Gain a [Core token] in an Area where you Own all Provinces."
+          ],
+          "source": "cards/missions-generic.md r03c04, r03c05"
+        },
+        {
           "id": "GENERIC-r03c06",
           "position": "r03c06",
+          "positions": [
+            "r03c06"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Colonial Power",
@@ -15513,6 +16352,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r03c07",
           "position": "r03c07",
+          "positions": [
+            "r03c07"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Beacon of Light",
@@ -15529,6 +16371,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r03c08",
           "position": "r03c08",
+          "positions": [
+            "r03c08"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Amphibious Assault",
@@ -15545,6 +16390,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r03c09",
           "position": "r03c09",
+          "positions": [
+            "r03c09"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Spread the True Faith",
@@ -15561,6 +16409,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r03c10",
           "position": "r03c10",
+          "positions": [
+            "r03c10"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Secure Inheritance",
@@ -15577,6 +16428,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c01",
           "position": "r04c01",
+          "positions": [
+            "r04c01"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Regional Dominance",
@@ -15593,6 +16447,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c02",
           "position": "r04c02",
+          "positions": [
+            "r04c02"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Unite Italy",
@@ -15609,6 +16466,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c03",
           "position": "r04c03",
+          "positions": [
+            "r04c03"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Mare Nostrum",
@@ -15626,6 +16486,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c04",
           "position": "r04c04",
+          "positions": [
+            "r04c04"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Leave the HRE",
@@ -15642,6 +16505,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c05",
           "position": "r04c05",
+          "positions": [
+            "r04c05"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Conquer Rival Lands",
@@ -15658,6 +16524,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c06",
           "position": "r04c06",
+          "positions": [
+            "r04c06"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Colonial Empire",
@@ -15674,6 +16543,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c07",
           "position": "r04c07",
+          "positions": [
+            "r04c07"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Dominate the Baltic",
@@ -15690,6 +16562,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c08",
           "position": "r04c08",
+          "positions": [
+            "r04c08"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "German Confederation",
@@ -15706,6 +16581,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c09",
           "position": "r04c09",
+          "positions": [
+            "r04c09"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Dominate the Balkans",
@@ -15723,6 +16601,9 @@ const EU_DATA = {
         {
           "id": "GENERIC-r04c10",
           "position": "r04c10",
+          "positions": [
+            "r04c10"
+          ],
           "realm": "generic",
           "deck": "generic",
           "title": "Grand Empire",
@@ -15739,6 +16620,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "The Norwegian Crown",
@@ -15755,6 +16639,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "King of the Wends",
@@ -15771,6 +16658,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Consolidate Power",
@@ -15787,6 +16677,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Our Land by Right",
@@ -15803,6 +16696,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Decline of the Hansa",
@@ -15819,6 +16715,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Dominate Northern Trade",
@@ -15835,6 +16734,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Unify Scandinavia",
@@ -15851,6 +16753,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Meddle in Imperial Affairs",
@@ -15867,6 +16772,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Reclaim Baltic Shores",
@@ -15883,6 +16791,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Establish Colonies",
@@ -15899,6 +16810,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "Claim Karelia",
@@ -15915,6 +16829,9 @@ const EU_DATA = {
         {
           "id": "KALMAR-UNION-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "kalmar",
           "deck": "kalmar-union",
           "title": "The Polish Deluge",
@@ -15931,6 +16848,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Integrate Principalities",
@@ -15947,6 +16867,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "To Arms!",
@@ -15963,6 +16886,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Tame the Steppes",
@@ -15979,6 +16905,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Conquer Novgorod",
@@ -15995,6 +16924,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Liberate Ruthenia",
@@ -16011,6 +16943,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Control the Volga",
@@ -16027,6 +16962,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "The Siberian Frontier",
@@ -16043,6 +16981,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Form Russia",
@@ -16059,6 +17000,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Black Sea Ports",
@@ -16075,6 +17019,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Consolidate the Steppes",
@@ -16091,6 +17038,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Reach the Pacific Ocean",
@@ -16107,6 +17057,9 @@ const EU_DATA = {
         {
           "id": "MUSCOVY-RUSSIA-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "muscovy",
           "deck": "muscovy-russia",
           "title": "Window on the West",
@@ -16123,6 +17076,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "City of the World’s Desire",
@@ -16139,6 +17095,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Expand Devshirme System",
@@ -16155,6 +17114,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Last Crusader Bastion",
@@ -16171,6 +17133,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Balkan Foothold",
@@ -16187,6 +17152,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Safeguard Anatolia",
@@ -16203,6 +17171,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Mediterranean Supremacy",
@@ -16219,6 +17190,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Control the Danube",
@@ -16235,6 +17209,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Conquer Levant",
@@ -16251,6 +17228,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Control Barbary Coast",
@@ -16267,6 +17247,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Control Black Sea",
@@ -16283,6 +17266,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Conquer Mesopotamia",
@@ -16299,6 +17285,9 @@ const EU_DATA = {
         {
           "id": "OTTOMANS-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "ottomans",
           "deck": "ottomans",
           "title": "Conquer Egypt",
@@ -16315,6 +17304,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Recover from Varna",
@@ -16331,6 +17323,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Defeat the Knights",
@@ -16347,6 +17342,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Reincorporate Mazovia",
@@ -16363,6 +17361,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "The Commonwealth",
@@ -16379,6 +17380,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "The Polish Navy",
@@ -16395,6 +17399,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Jagiellonian Dynasty",
@@ -16411,6 +17418,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Break the Rus",
@@ -16427,6 +17437,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Dominate the Baltic",
@@ -16443,6 +17456,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Revenge for Varna",
@@ -16459,6 +17475,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "Black Sea Ports",
@@ -16475,6 +17494,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "House of Vasa",
@@ -16491,6 +17513,9 @@ const EU_DATA = {
         {
           "id": "POLAND-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "poland",
           "deck": "poland",
           "title": "House of Wettin",
@@ -16507,6 +17532,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c01",
           "position": "r01c01",
+          "positions": [
+            "r01c01"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Hohenzollern Dynasty",
@@ -16523,6 +17551,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c02",
           "position": "r01c02",
+          "positions": [
+            "r01c02"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "King in Prussia",
@@ -16539,6 +17570,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c03",
           "position": "r01c03",
+          "positions": [
+            "r01c03"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Baltic Ports",
@@ -16555,6 +17589,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c04",
           "position": "r01c04",
+          "positions": [
+            "r01c04"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Join Protestant Union",
@@ -16571,6 +17608,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c05",
           "position": "r01c05",
+          "positions": [
+            "r01c05"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Control the Spice Trade",
@@ -16587,6 +17627,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c06",
           "position": "r01c06",
+          "positions": [
+            "r01c06"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Pacify the Bedouins",
@@ -16603,6 +17646,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c07",
           "position": "r01c07",
+          "positions": [
+            "r01c07"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Charm the Beyliks",
@@ -16619,6 +17665,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c08",
           "position": "r01c08",
+          "positions": [
+            "r01c08"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Restore the Caliphate",
@@ -16635,6 +17684,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c09",
           "position": "r01c09",
+          "positions": [
+            "r01c09"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Monopolize Channel Trade",
@@ -16651,6 +17703,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r01c10",
           "position": "r01c10",
+          "positions": [
+            "r01c10"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Unite the Low Countries",
@@ -16667,6 +17722,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c01",
           "position": "r02c01",
+          "positions": [
+            "r02c01"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Fight the Catholic League",
@@ -16683,6 +17741,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c02",
           "position": "r02c02",
+          "positions": [
+            "r02c02"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Establish the VOC",
@@ -16699,6 +17760,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c03",
           "position": "r02c03",
+          "positions": [
+            "r02c03"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Patrimony of St. Peter",
@@ -16715,6 +17779,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c04",
           "position": "r02c04",
+          "positions": [
+            "r02c04"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Counter the Reformation",
@@ -16731,6 +17798,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c05",
           "position": "r02c05",
+          "positions": [
+            "r02c05"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Holy League",
@@ -16747,6 +17817,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c06",
           "position": "r02c06",
+          "positions": [
+            "r02c06"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Reclaim the Holy Land",
@@ -16763,6 +17836,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c07",
           "position": "r02c07",
+          "positions": [
+            "r02c07"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Continue Reconquista",
@@ -16779,6 +17855,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c08",
           "position": "r02c08",
+          "positions": [
+            "r02c08"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Sea Route to India",
@@ -16795,6 +17874,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c09",
           "position": "r02c09",
+          "positions": [
+            "r02c09"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Found Brazilian Colony",
@@ -16811,6 +17893,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r02c10",
           "position": "r02c10",
+          "positions": [
+            "r02c10"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Dominate Spice Trade",
@@ -16827,6 +17912,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r03c01",
           "position": "r03c01",
+          "positions": [
+            "r03c01"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Expand the Terrafirma",
@@ -16843,6 +17931,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r03c02",
           "position": "r03c02",
+          "positions": [
+            "r03c02"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Expand the Arsenal",
@@ -16859,6 +17950,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r03c03",
           "position": "r03c03",
+          "positions": [
+            "r03c03"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Stato da Mar",
@@ -16875,6 +17969,9 @@ const EU_DATA = {
         {
           "id": "SECONDARY-REALMS-r03c04",
           "position": "r03c04",
+          "positions": [
+            "r03c04"
+          ],
           "realm": "secondary",
           "deck": "secondary-realms",
           "title": "Monopolize the Adriatic",
@@ -16887,6 +17984,1028 @@ const EU_DATA = {
             "**Effect:** Gain either 2 Light Ships or 4 Galleys in the ADRIATIC SEA."
           ],
           "source": "cards/missions-secondary-realms-2023.md r03c04"
+        },
+        {
+          "id": "ARAGON-c1-r1",
+          "position": "c1-r1",
+          "realm": "aragon",
+          "deck": "dd-aragon",
+          "title": "Unite Dynastic Lands",
+          "prestige": 1,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+          "effect": "Gain a [Core token] in an Area where you Own all Provinces.",
+          "text": [
+            "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+            "Own all Provinces in at least one of ARAGON or NAPLES.",
+            "**Effect:** Gain a [Core token] in an Area where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r1"
+        },
+        {
+          "id": "ARAGON-c1-r2",
+          "position": "c1-r2",
+          "realm": "aragon",
+          "deck": "dd-aragon",
+          "title": "Dominate the Republics",
+          "prestige": 4,
+          "chain": "1B, 1D → **2D** → 3A, 3D, 3M.",
+          "requirement": "Престиж: 4. Цепочка: 1B, 1D → **2D** → 3A, 3D, 3M.",
+          "effect": "Pay 1 [Administrative Power] to gain a third Merchant or to Expand the Genoa [Trade Node].",
+          "text": [
+            "Престиж: 4. Цепочка: 1B, 1D → **2D** → 3A, 3D, 3M.",
+            "Own or Vassalize 4+ Provinces in LOMBARDY, VENETIA, or CORSICA & SARDINIA, <u>or</u> occupy all Trade Protection Slots adjacent to the Genoa [Trade Node].",
+            "**Effect:** Pay 1 [Administrative Power] to gain a third Merchant or to Expand the Genoa [Trade Node]."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r2"
+        },
+        {
+          "id": "ARAGON-c1-r3",
+          "position": "c1-r3",
+          "realm": "aragon",
+          "deck": "dd-aragon",
+          "title": "End Barbary Piracy",
+          "prestige": 3,
+          "chain": "1C → **2G** → 3G.",
+          "requirement": "Престиж: 3. Цепочка: 1C → **2G** → 3G.",
+          "effect": "Gain 1 [Cardinal] and 1 [Diplomatic Power].",
+          "text": [
+            "Престиж: 3. Цепочка: 1C → **2G** → 3G.",
+            "Own or Vassalize 4+ Provinces in TUNISIA or ALGIERS.",
+            "**Effect:** Gain 1 [Cardinal] and 1 [Diplomatic Power]."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r3"
+        },
+        {
+          "id": "ARAGON-c1-r4",
+          "position": "c1-r4",
+          "realm": "aragon",
+          "deck": "dd-aragon",
+          "title": "Establish Thalassocracy",
+          "prestige": 8,
+          "chain": "2D, 3G → **3M** → 4O.",
+          "requirement": "Престиж: 8. Цепочка: 2D, 3G → **3M** → 4O.",
+          "effect": "Gain 2 [Military Power] <u>or</u> pay 3 [Diplomatic Power] to *Research* “Trade Privileges”.",
+          "text": [
+            "Престиж: 8. Цепочка: 2D, 3G → **3M** → 4O.",
+            "Own or Vassalize 18+ Ports facing GULF OF LION, W. MEDITERRANEAN, or C. MEDITERRANEAN.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> pay 3 [Diplomatic Power] to *Research* “Trade Privileges”."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r4"
+        },
+        {
+          "id": "BAVARIA-c2-r1",
+          "position": "c2-r1",
+          "realm": "bavaria",
+          "deck": "dd-bavaria",
+          "title": "Gain Electoral Status",
+          "prestige": 2,
+          "chain": "1E, 2H → **2E** → 3E, 3J.",
+          "requirement": "Престиж: 2. Цепочка: 1E, 2H → **2E** → 3E, 3J.",
+          "effect": "Gain 2 [Diplomatic Power]. Place an [Elector token] in BAVARIA & SWABIA.",
+          "text": [
+            "Престиж: 2. Цепочка: 1E, 2H → **2E** → 3E, 3J.",
+            "Have an [Alliance] with the Emperor and be at War with a Realm with their Capital in an Elector Area.",
+            "**Effect:** Gain 2 [Diplomatic Power]. Place an [Elector token] in BAVARIA & SWABIA."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r1"
+        },
+        {
+          "id": "BAVARIA-c2-r2",
+          "position": "c2-r2",
+          "realm": "bavaria",
+          "deck": "dd-bavaria",
+          "title": "Imperial Ambitions",
+          "prestige": 3,
+          "chain": "2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+          "requirement": "Престиж: 3. Цепочка: 2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+          "effect": "Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor.",
+          "text": [
+            "Престиж: 3. Цепочка: 2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+            "Have 1+ [Alliance] with non-HRE Realms. Either be at War against the Emperor and Occupy their Capital, <u>or</u> be the Emperor.",
+            "**Effect:** Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r2"
+        },
+        {
+          "id": "BOHEMIA-c2-r3",
+          "position": "c2-r3",
+          "realm": "bohemia",
+          "deck": "dd-bohemia",
+          "title": "Dynastic Disputes",
+          "prestige": 3,
+          "chain": "2H, 3C → **3H** → 4N, 4O.",
+          "requirement": "Престиж: 3. Цепочка: 2H, 3C → **3H** → 4N, 4O.",
+          "effect": "Gain 2 [Administrative Power].",
+          "text": [
+            "Престиж: 3. Цепочка: 2H, 3C → **3H** → 4N, 4O.",
+            "Have a [Royal Marriage] with ›Poland, ›Hungary or ›Austria. Either enforce a “Secure Desired Succession” on them, or a “Keep Current Board State” where you gain 2+ Provinces from them.",
+            "**Effect:** Gain 2 [Administrative Power]."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r3"
+        },
+        {
+          "id": "BOHEMIA-c2-r4",
+          "position": "c2-r4",
+          "realm": "bohemia",
+          "deck": "dd-bohemia",
+          "title": "Bohemian Supremacy",
+          "prestige": 5,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Престиж: 5. Цепочка: 3A, 3H → **4O**.",
+          "effect": "Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor.",
+          "text": [
+            "Престиж: 5. Цепочка: 3A, 3H → **4O**.",
+            "Enforce Force Conversion or Humiliation Peace Terms on the Emperor, <u>or</u> Own 5+ Provinces in AUSTRIA, TIROL, or BAVARIA & SWABIA.",
+            "**Effect:** Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r4"
+        },
+        {
+          "id": "BURGUNDY-c3-r1",
+          "position": "c3-r1",
+          "realm": "burgundy",
+          "deck": "dd-burgundy",
+          "title": "Expand the Duchy",
+          "prestige": 2,
+          "chain": "**1F** → 2A, 2F, 2I.",
+          "requirement": "Престиж: 2. Цепочка: **1F** → 2A, 2F, 2I.",
+          "effect": "Gain 2 [Military Power] <u>or</u> a [Claim token] adjacent to your Realm.",
+          "text": [
+            "Престиж: 2. Цепочка: **1F** → 2A, 2F, 2I.",
+            "Own 2+ Provinces in WESTPHALIA, RHINELAND, or SWITZERLAND.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim token] adjacent to your Realm."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r1"
+        },
+        {
+          "id": "BURGUNDY-c3-r2",
+          "position": "c3-r2",
+          "realm": "burgundy",
+          "deck": "dd-burgundy",
+          "title": "Religious Strife",
+          "prestige": 4,
+          "chain": "1C, 1E, 1F → **2I** → 3C, 3K.",
+          "requirement": "Престиж: 4. Цепочка: 1C, 1E, 1F → **2I** → 3C, 3K.",
+          "effect": "Gain 2 [Influence] among HRE Areas matching your State Religion <u>or</u> increase [Imperial Authority] by 1.",
+          "text": [
+            "Престиж: 4. Цепочка: 1C, 1E, 1F → **2I** → 3C, 3K.",
+            "State Religion is Counter-Reformed or Protestant. Have [Alliance]/[Royal Marriage] with 3+ HRE Members with the same State Religion.",
+            "**Effect:** Gain 2 [Influence] among HRE Areas matching your State Religion <u>or</u> increase [Imperial Authority] by 1."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r2"
+        },
+        {
+          "id": "BURGUNDY-c3-r3",
+          "position": "c3-r3",
+          "realm": "burgundy",
+          "deck": "dd-burgundy",
+          "title": "Unite the Realm",
+          "prestige": 5,
+          "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+          "requirement": "Престиж: 5. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+          "effect": "Gain 2 [Administrative Power]. If in Age III or IV, you may instead *Research* “Absolute Monarchy” for free.",
+          "text": [
+            "Престиж: 5. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+            "Have 3+ [Core tokens] in your Areas, at least +2 [Stability], and no [Unrest].",
+            "**Effect:** Gain 2 [Administrative Power]. If in Age III or IV, you may instead *Research* “Absolute Monarchy” for free."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r3"
+        },
+        {
+          "id": "BURGUNDY-c3-r4",
+          "position": "c3-r4",
+          "realm": "burgundy",
+          "deck": "dd-burgundy",
+          "title": "The Legacy of Lothair",
+          "prestige": 8,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+          "effect": "Gain 2 [Military Power] and 2 Mercenary Infantry Units.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+            "Have a Tax Income of 25+, and Own all Provinces in BURGUNDY or FLANDERS & WALLONIA, and in 4+ Areas adjacent by land to either.",
+            "**Effect:** Gain 2 [Military Power] and 2 Mercenary Infantry Units."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r4"
+        },
+        {
+          "id": "FLORENCE-TUSCANY-c4-r1",
+          "position": "c4-r1",
+          "realm": "florence-tuscany",
+          "deck": "dd-florence-tuscany",
+          "title": "Medici Bankers",
+          "prestige": 3,
+          "chain": "1B, 1D → **2D** → 3D, 3M.",
+          "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+          "effect": "Pay 3 [Diplomatic Power] to *Research* “Shrewd Trade Practices”, <u>or</u> gain 3 [Ducats] for each [Interest token] in Opponent Treasuries.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+            "Have 2+ Activated Merchants, 20+ [Ducats] and no [Interest tokens].",
+            "**Effect:** Pay 3 [Diplomatic Power] to *Research* “Shrewd Trade Practices”, <u>or</u> gain 3 [Ducats] for each [Interest token] in Opponent Treasuries."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r1"
+        },
+        {
+          "id": "FLORENCE-TUSCANY-c4-r2",
+          "position": "c4-r2",
+          "realm": "florence-tuscany",
+          "deck": "dd-florence-tuscany",
+          "title": "Establish Great Duchy",
+          "prestige": 4,
+          "chain": "1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+          "requirement": "Престиж: 4. Цепочка: 1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+          "effect": "Gain 2 [Claim tokens] in or adjacent by land to CENTRAL ITALY, or in SICILY or CORSICA & SARDINIA, <u>or</u> gain an [Alliance] with ›Papal States and 1 [Cardinal].",
+          "text": [
+            "Престиж: 4. Цепочка: 1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+            "Own Siena, have a Base Tax Income of 7+ [Ducats], and at least +2 [Stability].",
+            "**Effect:** Gain 2 [Claim tokens] in or adjacent by land to CENTRAL ITALY, or in SICILY or CORSICA & SARDINIA, <u>or</u> gain an [Alliance] with ›Papal States and 1 [Cardinal]."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r2"
+        },
+        {
+          "id": "MILAN-c4-r3",
+          "position": "c4-r3",
+          "realm": "milan",
+          "deck": "dd-milan",
+          "title": "Republican Traditions",
+          "prestige": 3,
+          "chain": "1C → **2C** → 3C, 3K.",
+          "requirement": "Престиж: 3. Цепочка: 1C → **2C** → 3C, 3K.",
+          "effect": "Gain 2 [Administrative Power] <u>or</u> adopt “Republic” for free, replace your Ruler with a Leader from any discard pile, and gain 1 [Stability].",
+          "text": [
+            "Престиж: 3. Цепочка: 1C → **2C** → 3C, 3K.",
+            "Have at least +1 [Stability], 3+ Large [Towns], and either no Ruler or a Mercenary Leader as your Ruler.",
+            "**Effect:** Gain 2 [Administrative Power] <u>or</u> adopt “Republic” for free, replace your Ruler with a Leader from any discard pile, and gain 1 [Stability]."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r3"
+        },
+        {
+          "id": "MILAN-c4-r4",
+          "position": "c4-r4",
+          "realm": "milan",
+          "deck": "dd-milan",
+          "title": "Reclaim Ducal Lands",
+          "prestige": 3,
+          "chain": "1F, 2A → **2F** → 3A, 3H.",
+          "requirement": "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3H.",
+          "effect": "Gain 2 [Claim tokens] in or adjacent by land to LOMBARDY or NAPLES, <u>or</u> gain an [Alliance] with ›France, ›Castile, or ›Austria.",
+          "text": [
+            "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3H.",
+            "Own 2+ of Brescia, Verona, Pisa, or Siena, and have a Tax Income of 6+.",
+            "**Effect:** Gain 2 [Claim tokens] in or adjacent by land to LOMBARDY or NAPLES, <u>or</u> gain an [Alliance] with ›France, ›Castile, or ›Austria."
+          ],
+          "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r4"
+        },
+        {
+          "id": "HORDES-c5-r1",
+          "position": "c5-r1",
+          "realm": "hordes",
+          "deck": "dd-hordes",
+          "title": "Ripe for Conquest",
+          "prestige": 1,
+          "chain": "**1F** → 2A, 2F.",
+          "requirement": "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+          "effect": "Gain +1 [Manpower], and a [Claim token] adjacent to SARATOV. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Military Power] to *Research* “Noble Knights”.",
+          "text": [
+            "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+            "Own or Vassalize Nogai, Caffa, Circassia, or Ryazan.",
+            "**Effect:** Gain +1 [Manpower], and a [Claim token] adjacent to SARATOV. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Military Power] to *Research* “Noble Knights”."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r1"
+        },
+        {
+          "id": "HORDES-c5-r2",
+          "position": "c5-r2",
+          "realm": "hordes",
+          "deck": "dd-hordes",
+          "title": "Unite the Tatars",
+          "prestige": 3,
+          "chain": "1A, 1F → **2A** → 3A, 2F.",
+          "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 2F.",
+          "effect": "Gain a [Claim token] in an Area adjacent by land to your Realm. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 2F.",
+            "Own or Vassalize all Provinces in 2+ of KAZAN, ASTRAKHAN, or CRIMEA.",
+            "**Effect:** Gain a [Claim token] in an Area adjacent by land to your Realm. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r2"
+        },
+        {
+          "id": "HORDES-c5-r3",
+          "position": "c5-r3",
+          "realm": "hordes",
+          "deck": "dd-hordes",
+          "title": "The Tatar Yoke",
+          "prestige": 6,
+          "chain": "3A, 3D → **4A** → 5A.",
+          "requirement": "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+          "effect": "Gain 2 [Military Power] <u>or</u> a [Core token] in an Area where you Own all Provinces. You may *Recruit* up to 6 Cavalry Units at ½ cost.",
+          "text": [
+            "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+            "Own or Vassalize 7+ Provinces in or adjacent to VOLODGA or WHITE RUTHENIA.",
+            "**Effect:** Gain 2 [Military Power] <u>or</u> a [Core token] in an Area where you Own all Provinces. You may *Recruit* up to 6 Cavalry Units at ½ cost."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r3"
+        },
+        {
+          "id": "HORDES-c5-r4",
+          "position": "c5-r4",
+          "realm": "hordes",
+          "deck": "dd-hordes",
+          "title": "Khan of Khans",
+          "prestige": 8,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+          "effect": "Gain 3 [Administrative Power]. You may *Recruit* up to 8 Cavalry Units at ½ cost.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+            "Own or Vassalize 7+ Distant Provinces, of which 4+ are on the NORTHERN & CENTRAL ASIA map.",
+            "**Effect:** Gain 3 [Administrative Power]. You may *Recruit* up to 8 Cavalry Units at ½ cost."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r4"
+        },
+        {
+          "id": "HUNGARY-c6-r1",
+          "position": "c6-r1",
+          "realm": "hungary",
+          "deck": "dd-hungary",
+          "title": "The Black Army",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2E, 2H.",
+          "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2E, 2H.",
+          "effect": "*Appoint* a General from your hand or any of the discards for free, and/or pay 2 [Military Power] to *Research* any Military Idea on display.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2E, 2H.",
+            "Have 8+ Land Units Deployed.",
+            "**Effect:** *Appoint* a General from your hand or any of the discards for free, and/or pay 2 [Military Power] to *Research* any Military Idea on display."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r1"
+        },
+        {
+          "id": "HUNGARY-c6-r2",
+          "position": "c6-r2",
+          "realm": "hungary",
+          "deck": "dd-hungary",
+          "title": "Dynastic Claims",
+          "prestige": 3,
+          "chain": "1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+          "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+          "effect": "Gain 2 [Administrative Power] and a [Royal Marriage] with a Realm adjacent to any of those Areas.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+            "Own or Vassalize 3+ Provinces in BOHEMIA, MAZOVIA & MALOPOLSKA, or WIELKOPOLSKA.",
+            "**Effect:** Gain 2 [Administrative Power] and a [Royal Marriage] with a Realm adjacent to any of those Areas."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r2"
+        },
+        {
+          "id": "HUNGARY-c6-r3",
+          "position": "c6-r3",
+          "realm": "hungary",
+          "deck": "dd-hungary",
+          "title": "Imperial Ambitions",
+          "prestige": 5,
+          "chain": "2A, 2H, 3C → **3H** → 4N, 4O.",
+          "requirement": "Престиж: 5. Цепочка: 2A, 2H, 3C → **3H** → 4N, 4O.",
+          "effect": "You become Emperor if not already so. Increase [Imperial Authority] by 1.",
+          "text": [
+            "Престиж: 5. Цепочка: 2A, 2H, 3C → **3H** → 4N, 4O.",
+            "Own 4+ Large Provinces, of which 2+ are within the HRE. Be the Emperor or enforce a “Humiliation” Peace Term on the current Emperor.",
+            "**Effect:** You become Emperor if not already so. Increase [Imperial Authority] by 1."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r3"
+        },
+        {
+          "id": "HUNGARY-c6-r4",
+          "position": "c6-r4",
+          "realm": "hungary",
+          "deck": "dd-hungary",
+          "title": "Claims of Grandeur",
+          "prestige": 8,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+          "effect": "Gain 2 [Military Power] and 2 Mercenary Infantry Units.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+            "Own or Vassalize 9+ Ports.",
+            "**Effect:** Gain 2 [Military Power] and 2 Mercenary Infantry Units."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r4"
+        },
+        {
+          "id": "LITHUANIA-c7-r1",
+          "position": "c7-r1",
+          "realm": "lithuania",
+          "deck": "dd-lithuania",
+          "title": "Confirm Legitimacy",
+          "prestige": 1,
+          "chain": "**1C** → 2C, 2G, 2H, 2I.",
+          "requirement": "Престиж: 1. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+          "effect": "Gain 2 [Influence] in Areas adjacent to your Realm, and draw an Administrative Action Card.",
+          "text": [
+            "Престиж: 1. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+            "Have 2+ [Alliances], 1+ [Royal Marriage], and positive [Stability].",
+            "**Effect:** Gain 2 [Influence] in Areas adjacent to your Realm, and draw an Administrative Action Card."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r1"
+        },
+        {
+          "id": "LITHUANIA-c7-r2",
+          "position": "c7-r2",
+          "realm": "lithuania",
+          "deck": "dd-lithuania",
+          "title": "Incorporate Courland",
+          "prestige": 2,
+          "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+          "requirement": "Престиж: 2. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+          "effect": "Gain 2 [Military Power] or a [Claim token] in an Area adjacent to your Realm. You may pay 3 [Military Power] to *Research* “Noble Knights”.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+            "Own or Vassalize 3+ Provinces in ESTONIA & LIVONIA.",
+            "**Effect:** Gain 2 [Military Power] or a [Claim token] in an Area adjacent to your Realm. You may pay 3 [Military Power] to *Research* “Noble Knights”."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r2"
+        },
+        {
+          "id": "LITHUANIA-c7-r3",
+          "position": "c7-r3",
+          "realm": "lithuania",
+          "deck": "dd-lithuania",
+          "title": "Integrate the Cossacks",
+          "prestige": 4,
+          "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+          "requirement": "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+          "effect": "Gain 3 Cavalry Units in one of your Armies, and a [Core token] in an Area where you Own all Provinces.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+            "Own or Vassalize 5+ Provinces in CRIMEA, MOLDAVIA, or SARATOV.",
+            "**Effect:** Gain 3 Cavalry Units in one of your Armies, and a [Core token] in an Area where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r3"
+        },
+        {
+          "id": "LITHUANIA-c7-r4",
+          "position": "c7-r4",
+          "realm": "lithuania",
+          "deck": "dd-lithuania",
+          "title": "Dominate the Rus",
+          "prestige": 8,
+          "chain": "3A, 3H → **4O**.",
+          "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+          "effect": "Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+            "Own or Vassalize 9+ Provinces adjacent to CENTRAL RUSSIA or VOLODGA.",
+            "**Effect:** Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r4"
+        },
+        {
+          "id": "SAVOY-c8-r1",
+          "position": "c8-r1",
+          "realm": "savoy",
+          "deck": "dd-savoy",
+          "title": "Safeguarding the Duchy",
+          "prestige": 2,
+          "chain": "1A, 1C → **2C** → 3C, 3H, 3K.",
+          "requirement": "Престиж: 2. Цепочка: 1A, 1C → **2C** → 3C, 3H, 3K.",
+          "effect": "Gain 2 Mercenary Infantry and a [Claim token] in CORSICA & SARDINIA, <u>or</u> pay 3 [Military Power] to *Research* “Defensive Mentality”.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1C → **2C** → 3C, 3H, 3K.",
+            "Have 1+ Ports, 2+ Large [Towns], and an [Alliance] or [Royal Marriage] with a Realm that has a higher Base Tax Income than yours.",
+            "**Effect:** Gain 2 Mercenary Infantry and a [Claim token] in CORSICA & SARDINIA, <u>or</u> pay 3 [Military Power] to *Research* “Defensive Mentality”."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r1"
+        },
+        {
+          "id": "SAVOY-c8-r2",
+          "position": "c8-r2",
+          "realm": "savoy",
+          "deck": "dd-savoy",
+          "title": "Elevated to Kingdom",
+          "prestige": 6,
+          "chain": "2C, 2H → **3H** → 4N, 4O.",
+          "requirement": "Престиж: 6. Цепочка: 2C, 2H → **3H** → 4N, 4O.",
+          "effect": "Gain 2 [Diplomatic Power] <u>or</u>, in an Area where you Own all the Provinces, place a [Not HRE token] or change the Area’s Religion to match your State Religion.",
+          "text": [
+            "Престиж: 6. Цепочка: 2C, 2H → **3H** → 4N, 4O.",
+            "Have a Base Tax Income of 15+, 2+ [Core tokens], and at least +2 [Stability].",
+            "**Effect:** Gain 2 [Diplomatic Power] <u>or</u>, in an Area where you Own all the Provinces, place a [Not HRE token] or change the Area’s Religion to match your State Religion."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r2"
+        },
+        {
+          "id": "SAXONY-c8-r3",
+          "position": "c8-r3",
+          "realm": "saxony",
+          "deck": "dd-saxony",
+          "title": "Consolidate Electorate",
+          "prestige": 2,
+          "chain": "1C → **2C** → 3C, 3K.",
+          "requirement": "Престиж: 2. Цепочка: 1C → **2C** → 3C, 3K.",
+          "effect": "Gain 2 [Influence] among Areas adjacent to your Realm, <u>or</u> develop one of your Small [Towns] into a Large [Town].",
+          "text": [
+            "Престиж: 2. Цепочка: 1C → **2C** → 3C, 3K.",
+            "Have at least +2 [Stability], 1+ [Royal Marriage], and no [Unrest].",
+            "**Effect:** Gain 2 [Influence] among Areas adjacent to your Realm, <u>or</u> develop one of your Small [Towns] into a Large [Town]."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r3"
+        },
+        {
+          "id": "SAXONY-c8-r4",
+          "position": "c8-r4",
+          "realm": "saxony",
+          "deck": "dd-saxony",
+          "title": "Inherit a Kingdom",
+          "prestige": 4,
+          "chain": "2H, 3C → **3H** → 4N.",
+          "requirement": "Престиж: 4. Цепочка: 2H, 3C → **3H** → 4N.",
+          "effect": "Gain 2 [Diplomatic Power] or decrease [Imperial Authority] by 1. If [Imperial Authority] is < 2, you may leave the HRE with all Areas where you Own all the Provinces and gain [3 Prestige].",
+          "text": [
+            "Престиж: 4. Цепочка: 2H, 3C → **3H** → 4N.",
+            "Vassalize or Annex a non-HRE Realm that you had a [Royal Marriage] with.",
+            "**Effect:** Gain 2 [Diplomatic Power] or decrease [Imperial Authority] by 1. If [Imperial Authority] is < 2, you may leave the HRE with all Areas where you Own all the Provinces and gain [3 Prestige]."
+          ],
+          "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r4"
+        },
+        {
+          "id": "MOROCCO-c1-r1",
+          "position": "c1-r1",
+          "realm": "morocco",
+          "deck": "dd-morocco",
+          "title": "Raise the Banners",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2G, 2H.",
+          "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2G, 2H.",
+          "effect": "Gain 10 [Ducats], and either remove 1 [Unrest] or *Appoint* a General for free from the top 5 discards of any deck.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2G, 2H.",
+            "Have 5+ Land Units Deployed.",
+            "**Effect:** Gain 10 [Ducats], and either remove 1 [Unrest] or *Appoint* a General for free from the top 5 discards of any deck."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r1"
+        },
+        {
+          "id": "MOROCCO-c1-r2",
+          "position": "c1-r2",
+          "realm": "morocco",
+          "deck": "dd-morocco",
+          "title": "Trans-Saharan Trade",
+          "prestige": 3,
+          "chain": "1B, 1D → **2D** → 3B, 3M.",
+          "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3M.",
+          "effect": "Gain 15 [Ducats]. You may pay 3 [Administrative Power] to *Research* “Transcontinental Unity”.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3M.",
+            "Own 3+ Gold Provinces. Perform a *Trade* Action where you collect 10+ [Ducats].",
+            "**Effect:** Gain 15 [Ducats]. You may pay 3 [Administrative Power] to *Research* “Transcontinental Unity”."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r2"
+        },
+        {
+          "id": "MOROCCO-c1-r3",
+          "position": "c1-r3",
+          "realm": "morocco",
+          "deck": "dd-morocco",
+          "title": "Recover Al-Andalus",
+          "prestige": 2,
+          "chain": "2A, 2F → **3A** → 4A, 4O.",
+          "requirement": "Престиж: 2. Цепочка: 2A, 2F → **3A** → 4A, 4O.",
+          "effect": "Remove 2 [Unrest]. Gain 3 [Influence] in a Muslim Realm <u>or</u> gain 1 [Stability].",
+          "text": [
+            "Престиж: 2. Цепочка: 2A, 2F → **3A** → 4A, 4O.",
+            "Own or Vassalize 4+ Provinces in ANDALUCIA, PORTUGAL, or MACARONESIA. 1+ of those Areas must be Muslim.",
+            "**Effect:** Remove 2 [Unrest]. Gain 3 [Influence] in a Muslim Realm <u>or</u> gain 1 [Stability]."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r3"
+        },
+        {
+          "id": "MOROCCO-c1-r4",
+          "position": "c1-r4",
+          "realm": "morocco",
+          "deck": "dd-morocco",
+          "title": "Sudanese Expedition",
+          "prestige": 5,
+          "chain": "2B, 2D → **3B** → 4B.",
+          "requirement": "Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+          "effect": "Gain 2 [Colonists] <u>or</u> pay 1 [Administrative Power] to Expand the Ivory Coast [Trade Node].",
+          "text": [
+            "Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+            "Own or Vassalize 4+ of: Timbuktu, Songhai, Katsina, Mali, Gold Coast, and Benin.",
+            "**Effect:** Gain 2 [Colonists] <u>or</u> pay 1 [Administrative Power] to Expand the Ivory Coast [Trade Node]."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r4"
+        },
+        {
+          "id": "NORWAY-c2-r1",
+          "position": "c2-r1",
+          "realm": "norway",
+          "deck": "dd-norway",
+          "title": "Reinvent the Leidang",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2B, 2D.",
+          "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2B, 2D.",
+          "effect": "Gain 2 [Influence] or a [Claim token] in SCOTLAND, IRELAND, or Areas adjacent to ØSTLANDET.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2B, 2D.",
+            "Have 1+ Ships in each of NORWEGIAN SEA, NORTH SEA, and SKAGERRAK, and 3+ Land Units Deployed.",
+            "**Effect:** Gain 2 [Influence] or a [Claim token] in SCOTLAND, IRELAND, or Areas adjacent to ØSTLANDET."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r1"
+        },
+        {
+          "id": "NORWAY-c2-r2",
+          "position": "c2-r2",
+          "realm": "norway",
+          "deck": "dd-norway",
+          "title": "Gaelic Kinship",
+          "prestige": 3,
+          "chain": "1A, 1F → **2A** → 3A, 3B.",
+          "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3B.",
+          "effect": "Gain 2 [Diplomatic Power] or a [Core token] in an Area where you Own all Provinces.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3B.",
+            "Own or Vassalize 2+ Provinces in SCOTLAND or IRELAND, <u>or</u> have 1+ [Alliance] and 1+ [Royal Marriage] in each of those Areas.",
+            "**Effect:** Gain 2 [Diplomatic Power] or a [Core token] in an Area where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r2"
+        },
+        {
+          "id": "NORWAY-c2-r3",
+          "position": "c2-r3",
+          "realm": "norway",
+          "deck": "dd-norway",
+          "title": "Greenland Trade Route",
+          "prestige": 2,
+          "chain": "1A, 1D → **2D** → 3B, 3D, 3L.",
+          "requirement": "Престиж: 2. Цепочка: 1A, 1D → **2D** → 3B, 3D, 3L.",
+          "effect": "You may pay 1 [Administrative Power] to Expand the North Sea [Trade Node], and/or 3 [Diplomatic Power] to *Research* “Quest for the New World”.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1D → **2D** → 3B, 3D, 3L.",
+            "Have 5+ Ships in Trade Protection Slots adjacent to the North Sea [Trade Node], with 1+ in the NORTHEASTERN ATLANTIC.",
+            "**Effect:** You may pay 1 [Administrative Power] to Expand the North Sea [Trade Node], and/or 3 [Diplomatic Power] to *Research* “Quest for the New World”."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r3"
+        },
+        {
+          "id": "NORWAY-c2-r4",
+          "position": "c2-r4",
+          "realm": "norway",
+          "deck": "dd-norway",
+          "title": "King of the Isles",
+          "prestige": 6,
+          "chain": "2A, 2B, 2D → **3D** → 4A, 4B.",
+          "requirement": "Престиж: 6. Цепочка: 2A, 2B, 2D → **3D** → 4A, 4B.",
+          "effect": "Gain 2 [Military Power], <u>or</u> gain a [Claim token] in or adjacent to EAST ANGLIA or in a Distant Area with a [Town]/[Vassal token]/[DNPR token].",
+          "text": [
+            "Престиж: 6. Цепочка: 2A, 2B, 2D → **3D** → 4A, 4B.",
+            "Own or Vassalize 6+ Provinces in Areas facing the NORTHEASTERN ATLANTIC.",
+            "**Effect:** Gain 2 [Military Power], <u>or</u> gain a [Claim token] in or adjacent to EAST ANGLIA or in a Distant Area with a [Town]/[Vassal token]/[DNPR token]."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r4"
+        },
+        {
+          "id": "NOVGOROD-c3-r1",
+          "position": "c3-r1",
+          "realm": "novgorod",
+          "deck": "dd-novgorod",
+          "title": "Baltic Trade",
+          "prestige": 1,
+          "chain": "**1D** → 2A, 2B, 2D.",
+          "requirement": "Престиж: 1. Цепочка: **1D** → 2A, 2B, 2D.",
+          "effect": "Gain a third Merchant, or expand a Trade Node adjacent to your Realm.",
+          "text": [
+            "Престиж: 1. Цепочка: **1D** → 2A, 2B, 2D.",
+            "Own 2+ Ports, or occupy 3+ Trade Protection Slots, adjacent to the BALTIC SEA.",
+            "**Effect:** Gain a third Merchant, or expand a Trade Node adjacent to your Realm."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r1"
+        },
+        {
+          "id": "NOVGOROD-c3-r2",
+          "position": "c3-r2",
+          "realm": "novgorod",
+          "deck": "dd-novgorod",
+          "title": "Novgorod the Great",
+          "prestige": 2,
+          "chain": "1B, 1D → **2D** → 3D, 3L.",
+          "requirement": "Престиж: 2. Цепочка: 1B, 1D → **2D** → 3D, 3L.",
+          "effect": "Gain a [Claim token] in an Area adjacent to NOVGOROD.",
+          "text": [
+            "Престиж: 2. Цепочка: 1B, 1D → **2D** → 3D, 3L.",
+            "Collect 9+ [Ducats] from a *Trade* Action in the Novgorod [Trade Node], while having a Base Tax Income of 9+.",
+            "**Effect:** Gain a [Claim token] in an Area adjacent to NOVGOROD."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r2"
+        },
+        {
+          "id": "NOVGOROD-c3-r3",
+          "position": "c3-r3",
+          "realm": "novgorod",
+          "deck": "dd-novgorod",
+          "title": "Eclipse the Grand Prince",
+          "prestige": 3,
+          "chain": "2A, 2F → **3A** → 4A, 3J.",
+          "requirement": "Престиж: 3. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+          "effect": "Gain 3 [Vassal tokens] on 1-Tax Realms in any of the Areas above, or pay 3 [Diplomatic Power] to *Research* “Trade Privileges”.",
+          "text": [
+            "Престиж: 3. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+            "Own or Vassalize 4+ Provinces in or adjacent to MOSCOW & RYAZAN, not counting Novgorod.",
+            "**Effect:** Gain 3 [Vassal tokens] on 1-Tax Realms in any of the Areas above, or pay 3 [Diplomatic Power] to *Research* “Trade Privileges”."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r3"
+        },
+        {
+          "id": "NOVGOROD-c3-r4",
+          "position": "c3-r4",
+          "realm": "novgorod",
+          "deck": "dd-novgorod",
+          "title": "Sovereignty over the Rus",
+          "prestige": 8,
+          "chain": "3A, 3D → **4A** → 5A.",
+          "requirement": "Престиж: 8. Цепочка: 3A, 3D → **4A** → 5A.",
+          "effect": "Gain 2 [Military Power], and [Core tokens] in 2 of these Areas where you Own all Provinces.",
+          "text": [
+            "Престиж: 8. Цепочка: 3A, 3D → **4A** → 5A.",
+            "Own or Vassalize 10+ non-Coastal Provinces in or adjacent to CENTRAL RUSSIA or WHITE RUTHENIA, that are not among your starting Provinces.",
+            "**Effect:** Gain 2 [Military Power], and [Core tokens] in 2 of these Areas where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r4"
+        },
+        {
+          "id": "PERSIA-c4-r1",
+          "position": "c4-r1",
+          "realm": "persia",
+          "deck": "dd-persia",
+          "title": "Rise of the Qizilbash",
+          "prestige": 1,
+          "chain": "**1A** → 2A, 2C, 2F, 2H.",
+          "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2C, 2F, 2H.",
+          "effect": "Gain 10 [Ducats] and *Appoint* a General for free from the top 5 discards of any deck. You may pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”.",
+          "text": [
+            "Престиж: 1. Цепочка: **1A** → 2A, 2C, 2F, 2H.",
+            "Have 6+ Land Units Deployed.",
+            "**Effect:** Gain 10 [Ducats] and *Appoint* a General for free from the top 5 discards of any deck. You may pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r1"
+        },
+        {
+          "id": "PERSIA-c4-r2",
+          "position": "c4-r2",
+          "realm": "persia",
+          "deck": "dd-persia",
+          "title": "Safavid Splendor",
+          "prestige": 3,
+          "chain": "1A, 1C → **2C** → 3C, 3K.",
+          "requirement": "Престиж: 3. Цепочка: 1A, 1C → **2C** → 3C, 3K.",
+          "effect": "Gain a [Core token] in an Area where you Own all Provinces, and/or pay 3 [Administrative Power] to *Research* “Transcontinental Unity”.",
+          "text": [
+            "Престиж: 3. Цепочка: 1A, 1C → **2C** → 3C, 3K.",
+            "Own 10+ Provinces in or adjacent to TRANSCAUCASIA, of which 3+ have Large [Towns].",
+            "**Effect:** Gain a [Core token] in an Area where you Own all Provinces, and/or pay 3 [Administrative Power] to *Research* “Transcontinental Unity”."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r2"
+        },
+        {
+          "id": "PERSIA-c4-r3",
+          "position": "c4-r3",
+          "realm": "persia",
+          "deck": "dd-persia",
+          "title": "Dominate Persian Gulf",
+          "prestige": 3,
+          "chain": "2A, 2C → **3K** → 3B, 4N.",
+          "requirement": "Престиж: 3. Цепочка: 2A, 2C → **3K** → 3B, 4N.",
+          "effect": "Gain a [Claim token] adjacent by land to any of these Provinces, or 2 Light Ships. You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Realm.",
+          "text": [
+            "Престиж: 3. Цепочка: 2A, 2C → **3K** → 3B, 4N.",
+            "Own or Vassalize 2+ of: Basra, Fars, Baluchistan, or Hormuz.",
+            "**Effect:** Gain a [Claim token] adjacent by land to any of these Provinces, or 2 Light Ships. You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Realm."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r3"
+        },
+        {
+          "id": "PERSIA-c4-r4",
+          "position": "c4-r4",
+          "realm": "persia",
+          "deck": "dd-persia",
+          "title": "Indomitable Lion",
+          "prestige": 7,
+          "chain": "3H, 3K → **4N** → 5A.",
+          "requirement": "Престиж: 7. Цепочка: 3H, 3K → **4N** → 5A.",
+          "effect": "Gain a [Claim token] in Delhi, and either 1 [Military Power] or +1 [Manpower] for every Large Province you Own on the INDIA & ARABIA map.",
+          "text": [
+            "Престиж: 7. Цепочка: 3H, 3K → **4N** → 5A.",
+            "Own Mush, Shirvan, Baghdad, and 3+ of: Herat, Balkh, Samarkand, or Khiva.",
+            "**Effect:** Gain a [Claim token] in Delhi, and either 1 [Military Power] or +1 [Manpower] for every Large Province you Own on the INDIA & ARABIA map."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r4"
+        },
+        {
+          "id": "SCOTLAND-c5-r1",
+          "position": "c5-r1",
+          "realm": "scotland",
+          "deck": "dd-scotland",
+          "title": "Strategic Diplomacy",
+          "prestige": 2,
+          "chain": "**1C** → 2C, 2F, 2H, 2I.",
+          "requirement": "Престиж: 2. Цепочка: **1C** → 2C, 2F, 2H, 2I.",
+          "effect": "You may develop one of your Small [Towns] into a Large [Town]. Gain a [Claim token] adjacent to any of those [Alliances]/[Royal Marriages].",
+          "text": [
+            "Престиж: 2. Цепочка: **1C** → 2C, 2F, 2H, 2I.",
+            "Have [Alliance] or [Royal Marriage] with 2+ Realms, positive [Stability], and no [Unrest].",
+            "**Effect:** You may develop one of your Small [Towns] into a Large [Town]. Gain a [Claim token] adjacent to any of those [Alliances]/[Royal Marriages]."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r1"
+        },
+        {
+          "id": "SCOTLAND-c5-r2",
+          "position": "c5-r2",
+          "realm": "scotland",
+          "deck": "dd-scotland",
+          "title": "Church of Scotland",
+          "prestige": 3,
+          "chain": "1C, 1E → **2I** → 3C.",
+          "requirement": "Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+          "effect": "Gain 3 [Influence] among any Areas following your State Religion.",
+          "text": [
+            "Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+            "State Religion is Counter-Reformed or Protestant. Own 2+ Large Provinces. All Areas in your Realm follow your State Religion.",
+            "**Effect:** Gain 3 [Influence] among any Areas following your State Religion."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r2"
+        },
+        {
+          "id": "SCOTLAND-c5-r3",
+          "position": "c5-r3",
+          "realm": "scotland",
+          "deck": "dd-scotland",
+          "title": "The English Crown",
+          "prestige": 6,
+          "chain": "2A, 2F → **3A** → 4A, 3J.",
+          "requirement": "Престиж: 6. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+          "effect": "Gain a [Core token] in any Area where you Own all Provinces.",
+          "text": [
+            "Престиж: 6. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+            "Own or Vassalize 6+ Provinces adjacent by land to EAST ANGLIA.",
+            "**Effect:** Gain a [Core token] in any Area where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r3"
+        },
+        {
+          "id": "SCOTLAND-c5-r4",
+          "position": "c5-r4",
+          "realm": "scotland",
+          "deck": "dd-scotland",
+          "title": "North Sea Dominion",
+          "prestige": 6,
+          "chain": "2D, 2F → **3D** → 4A.",
+          "requirement": "Престиж: 6. Цепочка: 2D, 2F → **3D** → 4A.",
+          "effect": "You may pay 1 [Administrative Power] to either Expand the North Sea [Trade Node] or gain a third Merchant.\n\nКомментарии PDF содержат вопросы и предложения по формулировкам; тексты выше сохранены по изображениям. Например, у King of the Isles в обсуждении отмечено расхождение с другим файлом suggested mission decks: в ответе указано, что правильный номер — напечатанный здесь 3D. В отношении Dominate Persian Gulf и Indomitable Lion заданы вопросы о группировке альтернатив; сами вопросы не заменяют текст карт.",
+          "text": [
+            "Престиж: 6. Цепочка: 2D, 2F → **3D** → 4A.",
+            "Own or Vassalize 6+ Provinces adjacent to NORTH SEA or SKAGERRAK.",
+            "**Effect:** You may pay 1 [Administrative Power] to either Expand the North Sea [Trade Node] or gain a third Merchant.",
+            "Комментарии PDF содержат вопросы и предложения по формулировкам; тексты выше сохранены по изображениям. Например, у King of the Isles в обсуждении отмечено расхождение с другим файлом suggested mission decks: в ответе указано, что правильный номер — напечатанный здесь 3D. В отношении Dominate Persian Gulf и Indomitable Lion заданы вопросы о группировке альтернатив; сами вопросы не заменяют текст карт."
+          ],
+          "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r4"
+        },
+        {
+          "id": "TEUTONIC-ORDER-c6-r1",
+          "position": "c6-r1",
+          "realm": "teutonic-order",
+          "deck": "dd-teutonic-order",
+          "title": "German Volunteers",
+          "prestige": 1,
+          "chain": "**1E** → 2C, 2E, 2H, 2I.",
+          "requirement": "Престиж: 1. Цепочка: **1E** → 2C, 2E, 2H, 2I.",
+          "effect": "Gain 2 Mercenary Infantry and 1 [Military Power], or develop a Small [Town] into a Large [Town].",
+          "text": [
+            "Престиж: 1. Цепочка: **1E** → 2C, 2E, 2H, 2I.",
+            "Have 3+ [Influence] in 3+ different HRE Areas.",
+            "**Effect:** Gain 2 Mercenary Infantry and 1 [Military Power], or develop a Small [Town] into a Large [Town]."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c6-r1"
+        },
+        {
+          "id": "TEUTONIC-ORDER-c6-r2",
+          "position": "c6-r2",
+          "realm": "teutonic-order",
+          "deck": "dd-teutonic-order",
+          "title": "Reunite the Orders",
+          "prestige": 2,
+          "chain": "1A, 1D → **2A** → 3A, 2F.",
+          "requirement": "Престиж: 2. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+          "effect": "You may pay 1 [Administrative Power] to either Expand the Baltic Sea [Trade Node] or gain a third Merchant.",
+          "text": [
+            "Престиж: 2. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+            "Own or Vassalize 3+ Provinces in ESTONIA & LIVONIA.",
+            "**Effect:** You may pay 1 [Administrative Power] to either Expand the Baltic Sea [Trade Node] or gain a third Merchant."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c6-r2"
+        },
+        {
+          "id": "TEUTONIC-ORDER-c6-r3",
+          "position": "c6-r3",
+          "realm": "teutonic-order",
+          "deck": "dd-teutonic-order",
+          "title": "Challenge the Patriarch",
+          "prestige": 4,
+          "chain": "2A, 2F → **3A** → 4A, 3J.",
+          "requirement": "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+          "effect": "Gain 2 [Military Power] and a [Claim token] in an Orthodox Area adjacent to your Realm.",
+          "text": [
+            "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+            "State Religion is Counter-Reformed or Protestant. Own or Vassalize non-Port Provinces worth 4+ Tax Value in or adjacent to WHITE RUTHENIA.",
+            "**Effect:** Gain 2 [Military Power] and a [Claim token] in an Orthodox Area adjacent to your Realm."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c6-r3"
+        },
+        {
+          "id": "TEUTONIC-ORDER-c6-r4",
+          "position": "c6-r4",
+          "realm": "teutonic-order",
+          "deck": "dd-teutonic-order",
+          "title": "Reinvent the Order",
+          "prestige": 5,
+          "chain": "2C, 2I → **3C** → 3H.",
+          "requirement": "Престиж: 5. Цепочка: 2C, 2I → **3C** → 3H.",
+          "effect": "Gain a [Core token] in any Area where you Own all Provinces.",
+          "text": [
+            "Престиж: 5. Цепочка: 2C, 2I → **3C** → 3H.",
+            "Have at least +2 [Stability] and 10+ Tax Income, have Researched 5+ Ideas, and have a Government Form other than “Theocracy”.",
+            "**Effect:** Gain a [Core token] in any Area where you Own all Provinces."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c6-r4"
+        },
+        {
+          "id": "TUNIS-c7-r1",
+          "position": "c7-r1",
+          "realm": "tunis",
+          "deck": "dd-tunis",
+          "title": "Raiding Fleet",
+          "prestige": 1,
+          "chain": "**1D** → 2B, 2D.",
+          "requirement": "Престиж: 1. Цепочка: **1D** → 2B, 2D.",
+          "effect": "Take a *Naval Traditions* card from the discard pile, <u>or</u> place 2 Pirates among Trade Nodes adjacent to 1+ of your Ships.",
+          "text": [
+            "Престиж: 1. Цепочка: **1D** → 2B, 2D.",
+            "Have 4+ Galleys and 2+ Light Ships Deployed.",
+            "**Effect:** Take a *Naval Traditions* card from the discard pile, <u>or</u> place 2 Pirates among Trade Nodes adjacent to 1+ of your Ships."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c7-r1"
+        },
+        {
+          "id": "TUNIS-c7-r2",
+          "position": "c7-r2",
+          "realm": "tunis",
+          "deck": "dd-tunis",
+          "title": "Disrupt Trade",
+          "prestige": 3,
+          "chain": "1B, 1D → **2D** → 3D, 3M.",
+          "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+          "effect": "Gain 10 [Ducats] and refresh one of your Merchants.",
+          "text": [
+            "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+            "Have the most Galleys (no tie) in Sea Zones marked with †. There are in total 3+ Pirates in Sevilla [Trade Node], Genoa [Trade Node], Adriatic Sea [Trade Node], and Alexandria [Trade Node].",
+            "**Effect:** Gain 10 [Ducats] and refresh one of your Merchants."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c7-r2"
+        },
+        {
+          "id": "TUNIS-c7-r3",
+          "position": "c7-r3",
+          "realm": "tunis",
+          "deck": "dd-tunis",
+          "title": "Mediterranean Shores",
+          "prestige": 4,
+          "chain": "2D, 2F → **3D** → 4A.",
+          "requirement": "Престиж: 4. Цепочка: 2D, 2F → **3D** → 4A.",
+          "effect": "Gain 1 [Military Power] and a [Claim token] in an Area facing a Sea Zone marked with †.",
+          "text": [
+            "Престиж: 4. Цепочка: 2D, 2F → **3D** → 4A.",
+            "Own 5+ Ports facing the Genoa [Trade Node] that are not your starting Provinces.",
+            "**Effect:** Gain 1 [Military Power] and a [Claim token] in an Area facing a Sea Zone marked with †."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c7-r3"
+        },
+        {
+          "id": "TUNIS-c7-r4",
+          "position": "c7-r4",
+          "realm": "tunis",
+          "deck": "dd-tunis",
+          "title": "Carthaginian Legacy",
+          "prestige": 6,
+          "chain": "3A, 3D → **4A** → 5A.",
+          "requirement": "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+          "effect": "Gain 2 [Diplomatic Power], and *Appoint* an Admiral for free from the top 5 cards of any discard pile.\n\nВ комментариях PDF обсуждается, в частности, неоднозначность условия German Volunteers и предложены варианты переформулировки Disrupt Trade. Текст выше сохраняет напечатанные формулировки без выбора одного из предложений.",
+          "text": [
+            "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+            "Own 8+ Provinces in ANDALUCIA, ARAGON, CORSICA & SARDINIA, SICILY, NAPLES, or CENTRAL ITALY.",
+            "**Effect:** Gain 2 [Diplomatic Power], and *Appoint* an Admiral for free from the top 5 cards of any discard pile.",
+            "В комментариях PDF обсуждается, в частности, неоднозначность условия German Volunteers и предложены варианты переформулировки Disrupt Trade. Текст выше сохраняет напечатанные формулировки без выбора одного из предложений."
+          ],
+          "source": "cards/dd-missions-teutonic-order-tunis.md c7-r4"
         }
       ],
       "milestones": [
@@ -17729,9 +19848,13 @@ const EU_DATA = {
       "source": "cards/trade-*.md",
       "alias": {
         "champ.": "champagne",
+        "champag.": "champagne",
+        "champag": "champagne",
         "eng. ch.": "english-channel",
         "e. indies": "east-indies",
-        "n. amer.": "n-america"
+        "n. amer.": "n-america",
+        "krakow": "krakow",
+        "kraków": "krakow"
       },
       "cards": [
         {
@@ -50935,12 +53058,18 @@ const EU_DATA = {
         "tbilisi": "Tblisi",
         "tafilalt": "Tafiltalt",
         "nizhny novgor": "Nizhny Novgorod",
-        "c america": "Central America"
+        "c america": "Central America",
+        "poszony": "Pozsony",
+        "berslagen": "Bergslagen",
+        "lisbon": "Lisboa",
+        "messina": "Mesina",
+        "cusco": "Cuzco"
       },
       "areaAliases": {
         "lombardi": "LOMBARDY",
         "yarkand": "CHAGATAI",
-        "c russia": "CENTRAL RUSSIA"
+        "c russia": "CENTRAL RUSSIA",
+        "moscov ryazan": "MOSCOW & RYAZAN"
       }
     },
     events: {
@@ -65216,7 +67345,7 @@ const EU_DATA = {
           "source": "scenarios/scenarios-ii-s2-05.md",
           "cards": [
             {
-              "realm": "",
+              "realm": "castile",
               "printed": "Habsburgs",
               "slot": 1
             },
@@ -65547,8 +67676,10 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
           },
+          "setups": null,
           "firstPlayer": null,
           "startAge": 1,
           "startYear": 1444,
@@ -65583,6 +67714,7 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {
               "france": [
                 "1A",
@@ -65606,6 +67738,7 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": null,
           "firstPlayer": "france",
           "startAge": 1,
           "startYear": 1444,
@@ -65640,6 +67773,7 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {
               "papal-states": [
                 "1F",
@@ -65658,6 +67792,7 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": null,
           "firstPlayer": "papal-states",
           "startAge": 1,
           "startYear": 1444,
@@ -65692,6 +67827,7 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {
               "france": [
                 "2A",
@@ -65711,6 +67847,7 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": null,
           "firstPlayer": "portugal",
           "startAge": 1,
           "startYear": 1492,
@@ -65742,6 +67879,7 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {
               "austria": [
                 "1A",
@@ -65765,6 +67903,7 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": null,
           "firstPlayer": "austria",
           "startAge": 2,
           "startYear": 1511,
@@ -65796,6 +67935,7 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {
               "austria": [
                 "2A",
@@ -65815,6 +67955,7 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": null,
           "firstPlayer": "austria",
           "startAge": 3,
           "startYear": 1618,
@@ -65847,8 +67988,10 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {}
           },
+          "setups": null,
           "firstPlayer": "brandenburg",
           "startAge": 1,
           "startYear": 1444,
@@ -65930,7 +68073,213 @@ const EU_DATA = {
                 "add": "GENERIC-r02c06"
               }
             ],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "ottomans": {
+              "card": "006-1",
+              "provinces": [
+                {
+                  "name": "Edirne",
+                  "large": true
+                },
+                {
+                  "name": "Hüdavendigar",
+                  "large": true
+                },
+                {
+                  "name": "Selanik",
+                  "large": false
+                },
+                {
+                  "name": "Yanya",
+                  "large": false
+                },
+                {
+                  "name": "Sofya",
+                  "large": false
+                },
+                {
+                  "name": "Silistre",
+                  "large": false
+                },
+                {
+                  "name": "Ankara",
+                  "large": false
+                },
+                {
+                  "name": "Izmir",
+                  "large": false
+                },
+                {
+                  "name": "Kütahya",
+                  "large": false
+                },
+                {
+                  "name": "Menteşe",
+                  "large": false
+                },
+                {
+                  "name": "Teke",
+                  "large": false
+                },
+                {
+                  "name": "Amasya",
+                  "large": false
+                },
+                {
+                  "name": "Sivas",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "KARAMAN",
+                  "value": 2
+                },
+                {
+                  "area": "KURDISTAN",
+                  "value": 1
+                },
+                {
+                  "area": "RUM",
+                  "value": 1
+                },
+                {
+                  "area": "WALLACHIA & BULGARIA",
+                  "value": 1
+                },
+                {
+                  "area": "SERBIA & ALBANIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: MACEDONIA & THRACE",
+              "merchants": [
+                "Black Sea",
+                "Alexandria"
+              ],
+              "military": [
+                {
+                  "where": "Macedonia & Thrace",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship, Fleet: 3 Galleys"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Muslim",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-01.md › 006-1"
+            },
+            "poland": {
+              "card": "007-1",
+              "provinces": [
+                {
+                  "name": "Kraków",
+                  "large": true
+                },
+                {
+                  "name": "Poznań",
+                  "large": false
+                },
+                {
+                  "name": "Lublin",
+                  "large": false
+                },
+                {
+                  "name": "Sandomierz",
+                  "large": false
+                },
+                {
+                  "name": "Kalisz",
+                  "large": false
+                },
+                {
+                  "name": "Sieradz",
+                  "large": false
+                },
+                {
+                  "name": "Lwów",
+                  "large": false
+                },
+                {
+                  "name": "Podole",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Warszawa",
+                  "large": false
+                },
+                {
+                  "name": "Suceava",
+                  "large": false
+                },
+                {
+                  "name": "Basarabia",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "MAZOVIA & MALOPOLSKA",
+                  "value": 1
+                },
+                {
+                  "area": "LITHUANIA",
+                  "value": 2
+                },
+                {
+                  "area": "RED RUTHENIA",
+                  "value": 1
+                },
+                {
+                  "area": "BOHEMIA",
+                  "value": 1
+                },
+                {
+                  "area": "ROYAL HUNGARY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Lithuania",
+              "merchants": [
+                "Krakow",
+                "Kiev"
+              ],
+              "military": [
+                {
+                  "where": "Malopolska & Mazovia",
+                  "what": "Army 1: 2 Infantry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-01.md › 007-1"
+            }
           },
           "firstPlayer": "ottomans",
           "startAge": 1,
@@ -66107,7 +68456,114 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "muscovy": {
+              "card": "005-1",
+              "provinces": [
+                {
+                  "name": "Moskva",
+                  "large": false
+                },
+                {
+                  "name": "Rzhev",
+                  "large": false
+                },
+                {
+                  "name": "Vladimir",
+                  "large": false
+                },
+                {
+                  "name": "Kasimov",
+                  "large": false
+                },
+                {
+                  "name": "Murom",
+                  "large": false
+                },
+                {
+                  "name": "Suzdal",
+                  "large": false
+                },
+                {
+                  "name": "Vologda",
+                  "large": false
+                },
+                {
+                  "name": "Galich",
+                  "large": false
+                },
+                {
+                  "name": "Viatka",
+                  "large": false
+                },
+                {
+                  "name": "Nizhny Novgorod",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Beloozero",
+                  "large": false
+                },
+                {
+                  "name": "Yaroslavl",
+                  "large": false
+                },
+                {
+                  "name": "Pskov",
+                  "large": false
+                },
+                {
+                  "name": "Perm",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "MOSCOW & RYAZAN",
+                  "value": 2
+                },
+                {
+                  "area": "NOVGOROD",
+                  "value": 1
+                },
+                {
+                  "area": "VOLOGDA",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL RUSSIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Tver, ›Odoyev",
+              "merchants": [
+                "Kazan",
+                "Novgorod"
+              ],
+              "military": [
+                {
+                  "where": "Moscow & Ryazan",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Orthodox",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-02.md › 005-1"
+            }
           },
           "firstPlayer": "ottomans",
           "startAge": 1,
@@ -66145,7 +68601,413 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {
+              "venice": [
+                {
+                  "deck": "native",
+                  "label": "1F"
+                },
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "3L"
+                },
+                {
+                  "deck": "native",
+                  "label": "3M"
+                },
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1D"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2D"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "4O"
+                }
+              ],
+              "ottomans": [
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1B"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2B"
+                },
+                {
+                  "deck": "general",
+                  "label": "2C"
+                },
+                {
+                  "deck": "general",
+                  "label": "3B"
+                },
+                {
+                  "deck": "general",
+                  "label": "3C"
+                },
+                {
+                  "deck": "general",
+                  "label": "3D"
+                },
+                {
+                  "deck": "general",
+                  "label": "4B"
+                }
+              ],
+              "mamluks": [
+                {
+                  "deck": "native",
+                  "label": "1D"
+                },
+                {
+                  "deck": "native",
+                  "label": "2A"
+                },
+                {
+                  "deck": "native",
+                  "label": "2H"
+                },
+                {
+                  "deck": "native",
+                  "label": "4O"
+                },
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2G"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "3G"
+                },
+                {
+                  "deck": "general",
+                  "label": "3M"
+                }
+              ],
+              "france": [
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1B"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2B"
+                },
+                {
+                  "deck": "general",
+                  "label": "3B"
+                },
+                {
+                  "deck": "general",
+                  "label": "3D"
+                },
+                {
+                  "deck": "general",
+                  "label": "3E"
+                },
+                {
+                  "deck": "general",
+                  "label": "4B"
+                },
+                {
+                  "deck": "general",
+                  "label": "4E"
+                }
+              ],
+              "castile": [
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1B"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2B"
+                },
+                {
+                  "deck": "general",
+                  "label": "2C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2D"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "3C"
+                },
+                {
+                  "deck": "general",
+                  "label": "3D"
+                }
+              ]
+            },
             "printed": {}
+          },
+          "setups": {
+            "venice": {
+              "card": "014-1",
+              "provinces": [
+                {
+                  "name": "Venezia",
+                  "large": true
+                },
+                {
+                  "name": "Verona",
+                  "large": false
+                },
+                {
+                  "name": "Treviso",
+                  "large": false
+                },
+                {
+                  "name": "Brescia",
+                  "large": false
+                },
+                {
+                  "name": "Zara",
+                  "large": false
+                },
+                {
+                  "name": "Creta",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Naxos",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "GREECE",
+                  "value": 1
+                },
+                {
+                  "area": "AEGEAN ARCHIPELAGO",
+                  "value": 1
+                },
+                {
+                  "area": "EGYPT",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Albania, ›Knights",
+              "merchants": [
+                "Adriatic Sea",
+                "Alexandria"
+              ],
+              "military": [
+                {
+                  "where": "Venetia",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship, Fleet: 2 Galleys"
+                },
+                {
+                  "where": "Eastern Med.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-03.md › 014-1"
+            },
+            "mamluks": {
+              "card": "015-1",
+              "provinces": [
+                {
+                  "name": "Qahirah",
+                  "large": true
+                },
+                {
+                  "name": "Halab",
+                  "large": true
+                },
+                {
+                  "name": "Bangazi",
+                  "large": false
+                },
+                {
+                  "name": "Iskandariyya",
+                  "large": false
+                },
+                {
+                  "name": "Dumyat",
+                  "large": false
+                },
+                {
+                  "name": "Fayyum",
+                  "large": false
+                },
+                {
+                  "name": "Gazzah",
+                  "large": false
+                },
+                {
+                  "name": "Jaffa",
+                  "large": false
+                },
+                {
+                  "name": "Al-Quds",
+                  "large": false
+                },
+                {
+                  "name": "Tarabulus",
+                  "large": false
+                },
+                {
+                  "name": "Dimashq",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Hejaz",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "KARAMAN",
+                  "value": 2
+                },
+                {
+                  "area": "KURDISTAN",
+                  "value": 1
+                },
+                {
+                  "area": "TRIPOLITANIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "-",
+              "merchants": [
+                "Alexandria",
+                "Aleppo"
+              ],
+              "military": [
+                {
+                  "where": "Egypt",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "Eastern Mediterranean",
+                  "what": "L. Ship, Fleet: 2 Galleys"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Muslim",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-03.md › 015-1"
+            }
           },
           "firstPlayer": "venice",
           "startAge": 1,
@@ -66158,7 +69020,14 @@ const EU_DATA = {
           "title": "Napoleon Rising (6 players)",
           "source": "scenarios/scenarios-ii-s2-04.md",
           "players": 6,
-          "realms": null,
+          "realms": [
+            "brandenburg-prussia",
+            "russia",
+            "france",
+            "spain",
+            "england",
+            "austria"
+          ],
           "realmsRaw": [
             "Prussia",
             "Russia",
@@ -66167,10 +69036,7 @@ const EU_DATA = {
             "Great Britain",
             "Austria"
           ],
-          "unresolved": [
-            "Spain",
-            "Great Britain"
-          ],
+          "unresolved": [],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
@@ -66178,7 +69044,674 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "brandenburg-prussia": {
+              "id": "brandenburg-prussia",
+              "name": "Prussia",
+              "card": "",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "name": "Berlin",
+                  "large": true
+                },
+                {
+                  "name": "Potsdam",
+                  "large": true
+                },
+                {
+                  "name": "Magdeburg",
+                  "large": true
+                },
+                {
+                  "name": "Silesia",
+                  "large": true
+                },
+                {
+                  "name": "Altmark",
+                  "large": false
+                },
+                {
+                  "name": "Neumark",
+                  "large": false
+                },
+                {
+                  "name": "Kleve",
+                  "large": false
+                },
+                {
+                  "name": "Bremen",
+                  "large": false
+                },
+                {
+                  "name": "Stettin",
+                  "large": false
+                },
+                {
+                  "name": "Köslin",
+                  "large": false
+                },
+                {
+                  "name": "Kulm",
+                  "large": false
+                },
+                {
+                  "name": "Danzig",
+                  "large": false
+                },
+                {
+                  "name": "Königsberg",
+                  "large": false
+                },
+                {
+                  "name": "Osterode",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Saxony",
+                "Lübeck"
+              ],
+              "military": [
+                {
+                  "where": "Brandenburg:",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Baltic Sea:",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Skagerrak:",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            },
+            "russia": {
+              "id": "russia",
+              "name": "Russia",
+              "card": "",
+              "set": "1618",
+              "religion": "Orthodox",
+              "provinces": [
+                {
+                  "name": "Sarai",
+                  "large": false
+                },
+                {
+                  "name": "Astrakhan",
+                  "large": false
+                },
+                {
+                  "name": "Reval",
+                  "large": false
+                },
+                {
+                  "name": "Livland",
+                  "large": false
+                },
+                {
+                  "name": "Riga",
+                  "large": false
+                },
+                {
+                  "name": "Polockas",
+                  "large": false
+                },
+                {
+                  "name": "Smolenskas",
+                  "large": false
+                },
+                {
+                  "name": "Kijevas",
+                  "large": false
+                },
+                {
+                  "name": "Zaporoze",
+                  "large": false
+                },
+                {
+                  "area": "MOSCOW & RYAZAN"
+                },
+                {
+                  "area": "CENTRAL RUSSIA"
+                },
+                {
+                  "area": "NOVGOROD"
+                },
+                {
+                  "area": "KARELIA"
+                },
+                {
+                  "area": "POMORYE"
+                },
+                {
+                  "area": "VOLOGDA"
+                },
+                {
+                  "area": "PERM"
+                },
+                {
+                  "area": "KAZAN"
+                },
+                {
+                  "area": "EASTERN UKRAINE"
+                },
+                {
+                  "area": "SARATOV"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Edisanas",
+                  "large": false
+                },
+                {
+                  "name": "Majar",
+                  "large": false
+                }
+              ],
+              "influence": [
+                {
+                  "area": "SJÆLLAND & FYN",
+                  "value": 1
+                },
+                {
+                  "area": "SVEALAND",
+                  "value": 1
+                },
+                {
+                  "area": "CIRCASSIA",
+                  "value": 1
+                },
+                {
+                  "area": "CRIMEA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Novgorod",
+                "Astrakhan"
+              ],
+              "military": [
+                {
+                  "where": "Moscov & Ryazan:",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Gulf of Bothnia:",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            },
+            "france": {
+              "id": "france",
+              "name": "France",
+              "card": "",
+              "set": "1618",
+              "religion": "Catholic",
+              "provinces": [
+                {
+                  "name": "Bourgogne",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Provence",
+                  "large": true
+                },
+                {
+                  "name": "Lorraine",
+                  "large": true
+                },
+                {
+                  "name": "Franche-Comté",
+                  "large": false
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                },
+                {
+                  "name": "Corsica",
+                  "large": false
+                },
+                {
+                  "name": "Sundgau",
+                  "large": false
+                },
+                {
+                  "area": "SEINE"
+                },
+                {
+                  "area": "AQUITAINE"
+                },
+                {
+                  "area": "LOIRE"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                },
+                {
+                  "area": "SJÆLLAND & FYN",
+                  "value": 1
+                },
+                {
+                  "area": "SVEALAND",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Bordeaux",
+                "Champagne"
+              ],
+              "military": [
+                {
+                  "where": "Seine:",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Gulf of Lion:",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "C. Mediterranean:",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Bay of Biscay:",
+                  "what": "L. Ship, Fleet: 1 H. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            },
+            "spain": {
+              "id": "spain",
+              "name": "Spain",
+              "card": "",
+              "set": "1618",
+              "religion": "Catholic",
+              "provinces": [
+                {
+                  "name": "Sevilla",
+                  "large": true
+                },
+                {
+                  "name": "Córdoba",
+                  "large": false
+                },
+                {
+                  "name": "Granada",
+                  "large": false
+                },
+                {
+                  "name": "Ceuta",
+                  "large": false
+                },
+                {
+                  "name": "Canarias",
+                  "large": false
+                },
+                {
+                  "name": "Tlemcen",
+                  "large": false
+                },
+                {
+                  "name": "Oran",
+                  "large": false
+                },
+                {
+                  "area": "CASTILE"
+                },
+                {
+                  "area": "LEON"
+                },
+                {
+                  "area": "ARAGON"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "NAPLES",
+                  "value": 1
+                },
+                {
+                  "area": "SICILY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Sevilla",
+                "N. America"
+              ],
+              "military": [
+                {
+                  "where": "Castile",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "C. Atlantic",
+                  "what": "L. Ship, Fleet: 1 H. Ship"
+                },
+                {
+                  "where": "W. Mediterranean",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Caribbean Sea",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "S.W. Atlantic",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            },
+            "england": {
+              "id": "england",
+              "name": "Great Britain",
+              "card": "",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "name": "Gibraltar",
+                  "large": false
+                },
+                {
+                  "name": "Hannover",
+                  "large": false
+                },
+                {
+                  "name": "Braunschweig",
+                  "large": false
+                },
+                {
+                  "area": "EAST ANGLIA"
+                },
+                {
+                  "area": "WALES & WESSEX"
+                },
+                {
+                  "area": "NORTHUMBRIA"
+                },
+                {
+                  "area": "SCOTLAND"
+                },
+                {
+                  "area": "IRELAND"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "PORTUGAL",
+                  "value": 2
+                },
+                {
+                  "area": "SJÆLLAND & FYN",
+                  "value": 1
+                },
+                {
+                  "area": "SVEALAND",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "English Ch.",
+                "North Sea"
+              ],
+              "military": [
+                {
+                  "where": "East Anglia",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Doggerbank",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "English Ch.",
+                  "what": "2 L. Ships, Fleet: 1 H. Ship"
+                },
+                {
+                  "where": "E. Atl.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "C. Atl.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "N.W. Atl.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Indian Ocean",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            },
+            "austria": {
+              "id": "austria",
+              "name": "Austria",
+              "card": "",
+              "set": "1618",
+              "religion": "Catholic",
+              "provinces": [
+                {
+                  "name": "Milano",
+                  "large": true
+                },
+                {
+                  "name": "Krain",
+                  "large": false
+                },
+                {
+                  "name": "Rijeka",
+                  "large": false
+                },
+                {
+                  "name": "Zagreb",
+                  "large": false
+                },
+                {
+                  "name": "Cremona",
+                  "large": false
+                },
+                {
+                  "name": "Brugge",
+                  "large": false
+                },
+                {
+                  "name": "Namur",
+                  "large": false
+                },
+                {
+                  "name": "Luxembourg",
+                  "large": false
+                },
+                {
+                  "name": "Lwów",
+                  "large": false
+                },
+                {
+                  "area": "AUSTRIA"
+                },
+                {
+                  "area": "TIROL"
+                },
+                {
+                  "area": "BOHEMIA"
+                },
+                {
+                  "area": "ROYAL HUNGARY"
+                },
+                {
+                  "area": "HUNGARIAN PLAIN"
+                },
+                {
+                  "area": "TRANSYLVANIA"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 2
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Adriatic Sea",
+                "Wien"
+              ],
+              "military": [
+                {
+                  "where": "Austria",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+            }
           },
           "firstPlayer": "brandenburg-prussia",
           "startAge": 4,
@@ -66191,7 +69724,14 @@ const EU_DATA = {
           "title": "Here I Stand Once More (6 Players)",
           "source": "scenarios/scenarios-ii-s2-05.md",
           "players": 6,
-          "realms": null,
+          "realms": [
+            "england",
+            "france",
+            "castile",
+            "papal-states",
+            "ottomans",
+            "brandenburg"
+          ],
           "realmsRaw": [
             "England",
             "France",
@@ -66200,10 +69740,7 @@ const EU_DATA = {
             "Ottomans",
             "Protestant League"
           ],
-          "unresolved": [
-            "Habsburgs",
-            "Protestant League"
-          ],
+          "unresolved": [],
           "edition": "1444",
           "tradeDeck": {
             "dagger": true,
@@ -66214,7 +69751,642 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "england": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "London",
+                  "large": true
+                },
+                {
+                  "name": "Northumberland",
+                  "large": false
+                },
+                {
+                  "name": "York",
+                  "large": false
+                },
+                {
+                  "name": "Lancashire",
+                  "large": false
+                },
+                {
+                  "name": "Pale",
+                  "large": false
+                },
+                {
+                  "name": "Shrewsbury",
+                  "large": false
+                },
+                {
+                  "name": "Wales",
+                  "large": false
+                },
+                {
+                  "name": "Wessex",
+                  "large": false
+                },
+                {
+                  "name": "Oxford",
+                  "large": false
+                },
+                {
+                  "name": "Essex",
+                  "large": false
+                },
+                {
+                  "name": "Picardie",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "SCOTLAND",
+                  "value": 3
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 2
+                },
+                {
+                  "area": "PORTUGAL",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "English Ch.",
+                "North Sea"
+              ],
+              "military": [
+                {
+                  "where": "East Anglia",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Doggerbank",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "English Ch.",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "Eastern Atl.",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            },
+            "france": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Paris",
+                  "large": true
+                },
+                {
+                  "name": "Champagne",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Bourgogne",
+                  "large": true
+                },
+                {
+                  "name": "Provence",
+                  "large": true
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                },
+                {
+                  "name": "Maine",
+                  "large": false
+                },
+                {
+                  "name": "Normandie",
+                  "large": false
+                },
+                {
+                  "name": "Caux",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Milano",
+                  "large": true
+                },
+                {
+                  "name": "Cremona",
+                  "large": false
+                },
+                {
+                  "name": "Nantes",
+                  "large": false
+                },
+                {
+                  "name": "Rennes",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "SCOTLAND",
+                  "value": 2
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Bordeaux",
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Seine",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Aquitaine",
+                  "what": "Army 2: 2 Infantry"
+                },
+                {
+                  "where": "Gulf of Lion",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Bay of Biscay",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [
+                "LOIRE",
+                "AQUITAINE"
+              ],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            },
+            "castile": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Krain",
+                  "large": false
+                },
+                {
+                  "name": "Sundgau",
+                  "large": false
+                },
+                {
+                  "name": "Franche-Comté",
+                  "large": false
+                },
+                {
+                  "name": "Sardenya",
+                  "large": false
+                },
+                {
+                  "name": "Canarias",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Napoli",
+                  "large": true
+                },
+                {
+                  "name": "Salerno",
+                  "large": false
+                },
+                {
+                  "name": "Bari",
+                  "large": false
+                },
+                {
+                  "name": "Luxembourg",
+                  "large": false
+                },
+                {
+                  "name": "Namur",
+                  "large": false
+                },
+                {
+                  "name": "Artois",
+                  "large": false
+                },
+                {
+                  "name": "Antwerpen",
+                  "large": false
+                },
+                {
+                  "name": "Gent",
+                  "large": false
+                },
+                {
+                  "name": "Brugge",
+                  "large": false
+                },
+                {
+                  "name": "Breda",
+                  "large": false
+                },
+                {
+                  "name": "Zeeland",
+                  "large": false
+                },
+                {
+                  "name": "Amsterdam",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 2
+                },
+                {
+                  "area": "ROYAL HUNGARY",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "BOHEMIA",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "VENETIA",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "NAPLES",
+                  "value": 1
+                },
+                {
+                  "area": "PORTUGAL",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Sevilla",
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Leon",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Austria",
+                  "what": "Army 2: 2 Infantry"
+                },
+                {
+                  "where": "Central Atlantic",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "Western Mediterranean",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Central Mediterranean",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Caribbean Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [
+                "AUSTRIA",
+                "TIROL",
+                "CASTILE",
+                "LEON",
+                "ARAGON",
+                "ANDALUCIA",
+                "SICILY"
+              ],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            },
+            "papal-states": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Roma",
+                  "large": true
+                },
+                {
+                  "name": "Ancona",
+                  "large": false
+                },
+                {
+                  "name": "Avignon",
+                  "large": false
+                },
+                {
+                  "name": "Ferrara",
+                  "large": false
+                },
+                {
+                  "name": "Parma",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 2
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 2
+                },
+                {
+                  "area": "VENETIA",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Genoa",
+                "Adriatic Sea"
+              ],
+              "military": [
+                {
+                  "where": "Central Italy",
+                  "what": "Army 1: 1 Infantry"
+                },
+                {
+                  "where": "Central Mediterranean",
+                  "what": "L. Ship, Fleet: 2 Galleys"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            },
+            "ottomans": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Sofya",
+                  "large": false
+                },
+                {
+                  "name": "Silistre",
+                  "large": false
+                },
+                {
+                  "name": "Albania",
+                  "large": false
+                },
+                {
+                  "name": "Kosovo",
+                  "large": false
+                },
+                {
+                  "name": "Smeredevo",
+                  "large": false
+                },
+                {
+                  "name": "Bosnia",
+                  "large": false
+                },
+                {
+                  "name": "Karaman",
+                  "large": false
+                },
+                {
+                  "name": "Konya",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Tirgoviste",
+                  "large": false
+                },
+                {
+                  "name": "Buzau",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "ALGIERS",
+                  "value": 2
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Alexandria",
+                "Black Sea"
+              ],
+              "military": [
+                {
+                  "where": "Macedonia & Thrace",
+                  "what": "Army 1: 3 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship, Fleet: 3 Galleys"
+                },
+                {
+                  "where": "Black Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Muslim",
+              "areas": [
+                "NORTHERN ANATOLIA",
+                "GREECE",
+                "AYDIN"
+              ],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            },
+            "brandenburg": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Berlin",
+                  "large": false
+                },
+                {
+                  "name": "Potsdam",
+                  "large": false
+                },
+                {
+                  "name": "Altmark",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "POMERANIA",
+                  "value": 2
+                },
+                {
+                  "area": "PRUSSIA",
+                  "value": 1
+                },
+                {
+                  "area": "JUTLAND",
+                  "value": 1
+                },
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "BOHEMIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Saxony",
+                "Krakow"
+              ],
+              "military": [
+                {
+                  "where": "Brandenburg",
+                  "what": "Army 1: 1 Infantry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Protestant",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+            }
           },
           "firstPlayer": "england",
           "startAge": 2,
@@ -66248,7 +70420,287 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "byzantium": {
+              "card": "016-1",
+              "provinces": [
+                {
+                  "name": "Constantinople",
+                  "large": true
+                },
+                {
+                  "name": "Morea",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Athína",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "SERBIA & ALBANIA",
+                  "value": 1
+                },
+                {
+                  "area": "GREECE",
+                  "value": 1
+                },
+                {
+                  "area": "AEGEAN ARCHIPELAGO",
+                  "value": 1
+                },
+                {
+                  "area": "CYPRUS",
+                  "value": 1
+                },
+                {
+                  "area": "RUM",
+                  "value": 1
+                },
+                {
+                  "area": "TRANSCAUCASIA",
+                  "value": 1
+                },
+                {
+                  "area": "CIRCASSIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: MACEDONIA & THRACE, GREECE",
+              "merchants": [
+                "Black Sea",
+                "Alexandria"
+              ],
+              "military": [
+                {
+                  "where": "Macedonia & Thrace",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Black Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Orthodox",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-06.md › 016-1"
+            },
+            "ottomans": {
+              "card": "006-1",
+              "provinces": [
+                {
+                  "name": "Edirne",
+                  "large": true
+                },
+                {
+                  "name": "Hüdavendigar",
+                  "large": true
+                },
+                {
+                  "name": "Selanik",
+                  "large": false
+                },
+                {
+                  "name": "Yanya",
+                  "large": false
+                },
+                {
+                  "name": "Sofya",
+                  "large": false
+                },
+                {
+                  "name": "Silistre",
+                  "large": false
+                },
+                {
+                  "name": "Ankara",
+                  "large": false
+                },
+                {
+                  "name": "Izmir",
+                  "large": false
+                },
+                {
+                  "name": "Kütahya",
+                  "large": false
+                },
+                {
+                  "name": "Menteşe",
+                  "large": false
+                },
+                {
+                  "name": "Teke",
+                  "large": false
+                },
+                {
+                  "name": "Amasya",
+                  "large": false
+                },
+                {
+                  "name": "Sivas",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "KARAMAN",
+                  "value": 2
+                },
+                {
+                  "area": "KURDISTAN",
+                  "value": 1
+                },
+                {
+                  "area": "RUM",
+                  "value": 1
+                },
+                {
+                  "area": "WALLACHIA & BULGARIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: MACEDONIA & THRACE",
+              "merchants": [
+                "Black Sea"
+              ],
+              "military": [
+                {
+                  "where": "Not on Map",
+                  "what": "Army 1: 3 Infantry"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Muslim",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-06.md › 006-1"
+            },
+            "venice": {
+              "card": "014-1",
+              "provinces": [
+                {
+                  "name": "Venezia",
+                  "large": true
+                },
+                {
+                  "name": "Verona",
+                  "large": false
+                },
+                {
+                  "name": "Treviso",
+                  "large": false
+                },
+                {
+                  "name": "Brescia",
+                  "large": false
+                },
+                {
+                  "name": "Zara",
+                  "large": false
+                },
+                {
+                  "name": "Creta",
+                  "large": false
+                },
+                {
+                  "name": "Naxos",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Naxos",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "GREECE",
+                  "value": 1
+                },
+                {
+                  "area": "AEGEAN ARCHIPELAGO",
+                  "value": 1
+                },
+                {
+                  "area": "EGYPT",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Albania, ›Knights",
+              "merchants": [
+                "Adriatic Sea"
+              ],
+              "military": [
+                {
+                  "where": "Not on Map",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Eastern Med.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-06.md › 014-1"
+            }
           },
           "firstPlayer": "byzantium",
           "startAge": 1,
@@ -66261,15 +70713,17 @@ const EU_DATA = {
           "title": "Glory for Ulm (solo)",
           "source": "scenarios/scenarios-ii-s2-07.md",
           "players": 1,
-          "realms": null,
+          "realms": [
+            "ulm",
+            "austria",
+            "france"
+          ],
           "realmsRaw": [
             "Ulm",
             "Austria",
-            "either France or Venice"
+            "France"
           ],
-          "unresolved": [
-            "either France or Venice"
-          ],
+          "unresolved": [],
           "edition": "1444",
           "tradeDeck": {
             "dagger": true,
@@ -66280,7 +70734,278 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "ulm": {
+              "card": "017-1",
+              "provinces": [
+                {
+                  "name": "Ulm",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 2
+                },
+                {
+                  "area": "SWITZERLAND",
+                  "value": 2
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "-",
+              "merchants": [
+                "Wien",
+                "Saxony"
+              ],
+              "military": [
+                {
+                  "where": "Bavaria & Swabia",
+                  "what": "Army 1: 1 Infantry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-07.md › 017-1"
+            },
+            "austria": {
+              "card": "001-1",
+              "provinces": [
+                {
+                  "name": "Wien",
+                  "large": true
+                },
+                {
+                  "name": "Österreich",
+                  "large": false
+                },
+                {
+                  "name": "Steiermark",
+                  "large": false
+                },
+                {
+                  "name": "Kärnten",
+                  "large": false
+                },
+                {
+                  "name": "Lienz",
+                  "large": false
+                },
+                {
+                  "name": "Tirol",
+                  "large": false
+                },
+                {
+                  "name": "Krain",
+                  "large": false
+                },
+                {
+                  "name": "Sundgau",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ROYAL HUNGARY",
+                  "value": 2
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 2
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                }
+              ],
+              "relations": "[Royal Marriage]: ›Hungary; Emperor of HRE; ",
+              "merchants": [
+                "Wien"
+              ],
+              "military": [
+                {
+                  "where": "AUSTRIA",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "ADRIATIC SEA",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-07.md › 001-1"
+            },
+            "france": {
+              "card": "004-1",
+              "provinces": [
+                {
+                  "name": "Paris",
+                  "large": true
+                },
+                {
+                  "name": "Champagne",
+                  "large": true
+                },
+                {
+                  "name": "Orléans",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Saintonge",
+                  "large": false
+                },
+                {
+                  "name": "Poitou",
+                  "large": false
+                },
+                {
+                  "name": "Armagnac",
+                  "large": false
+                },
+                {
+                  "name": "Limousin",
+                  "large": false
+                },
+                {
+                  "name": "Berry",
+                  "large": false
+                },
+                {
+                  "name": "Bourbon",
+                  "large": false
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LANGUEDOC",
+                  "value": 2
+                },
+                {
+                  "area": "SCOTLAND",
+                  "value": 2
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Scotland, ›Provence; [Claim]: Brittany & Normandy, Aquitaine; ",
+              "merchants": [
+                "Champagne"
+              ],
+              "military": [
+                {
+                  "where": "SEINE",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "AQUITAINE",
+                  "what": "Army 2: 1 Infantry"
+                },
+                {
+                  "where": "BAY OF BISCAY",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "GULF OF LION",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-ii-s2-07.md › 004-1"
+            }
           },
           "firstPlayer": "ulm",
           "startAge": null,
@@ -66313,6 +71038,156 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {
+              "netherlands": [
+                {
+                  "deck": "native",
+                  "label": "2A"
+                },
+                {
+                  "deck": "native",
+                  "label": "3B"
+                },
+                {
+                  "deck": "native",
+                  "label": "2H"
+                },
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "2C"
+                },
+                {
+                  "deck": "native",
+                  "label": "3C"
+                },
+                {
+                  "deck": "native",
+                  "label": "3H"
+                },
+                {
+                  "deck": "native",
+                  "label": "3K"
+                },
+                {
+                  "deck": "native",
+                  "label": "4B"
+                }
+              ],
+              "sweden": [
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2B"
+                },
+                {
+                  "deck": "general",
+                  "label": "2C"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "3B"
+                },
+                {
+                  "deck": "general",
+                  "label": "3C"
+                },
+                {
+                  "deck": "general",
+                  "label": "3D"
+                },
+                {
+                  "deck": "general",
+                  "label": "4A"
+                },
+                {
+                  "deck": "general",
+                  "label": "4B"
+                }
+              ],
+              "venice": [
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "3L"
+                },
+                {
+                  "deck": "native",
+                  "label": "3M"
+                },
+                {
+                  "deck": "native",
+                  "label": "2A"
+                },
+                {
+                  "deck": "native",
+                  "label": "2C"
+                },
+                {
+                  "deck": "native",
+                  "label": "2D"
+                },
+                {
+                  "deck": "native",
+                  "label": "2H"
+                },
+                {
+                  "deck": "native",
+                  "label": "3A"
+                },
+                {
+                  "deck": "native",
+                  "label": "4O"
+                }
+              ],
+              "portugal": [
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "2D"
+                },
+                {
+                  "deck": "native",
+                  "label": "2F"
+                },
+                {
+                  "deck": "native",
+                  "label": "2G"
+                },
+                {
+                  "deck": "native",
+                  "label": "2H"
+                },
+                {
+                  "deck": "native",
+                  "label": "3A"
+                },
+                {
+                  "deck": "native",
+                  "label": "3G"
+                },
+                {
+                  "deck": "native",
+                  "label": "3J"
+                }
+              ]
+            },
             "printed": {
               "netherlands": [
                 "1D",
@@ -66336,6 +71211,336 @@ const EU_DATA = {
               ]
             }
           },
+          "setups": {
+            "netherlands": {
+              "card": "011-1",
+              "provinces": [],
+              "provinceChoice": true,
+              "provinceOptions": [
+                [
+                  {
+                    "name": "Amsterdam",
+                    "large": false
+                  },
+                  {
+                    "name": "Zeeland",
+                    "large": false
+                  }
+                ],
+                [
+                  {
+                    "name": "Brugge",
+                    "large": false
+                  },
+                  {
+                    "name": "Gent",
+                    "large": false
+                  }
+                ],
+                [
+                  {
+                    "name": "Antwerpen",
+                    "large": false
+                  },
+                  {
+                    "name": "Breda",
+                    "large": false
+                  }
+                ]
+              ],
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "NETHERLANDS",
+                  "value": 2
+                },
+                {
+                  "area": "FLANDERS & WALLONIA",
+                  "value": 2
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "SEINE",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Burgundy; ",
+              "merchants": [
+                "English Channel",
+                "North Sea"
+              ],
+              "military": [
+                {
+                  "where": "ENGLISH CHANNEL",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "NORTH SEA",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-01.md › 011-1"
+            },
+            "sweden": {
+              "card": "009-1",
+              "provinces": [
+                {
+                  "name": "Stockholm",
+                  "large": false
+                },
+                {
+                  "name": "Bergslagen",
+                  "large": false
+                },
+                {
+                  "name": "Östergötland",
+                  "large": false
+                },
+                {
+                  "name": "Hälsingland",
+                  "large": false
+                },
+                {
+                  "name": "Österbotten",
+                  "large": false
+                },
+                {
+                  "name": "Åbo",
+                  "large": false
+                },
+                {
+                  "name": "Nyland",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ØSTLANDET",
+                  "value": 1
+                },
+                {
+                  "area": "TRØNDELAG",
+                  "value": 2
+                },
+                {
+                  "area": "JUTLAND",
+                  "value": 1
+                },
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Denmark; ",
+              "merchants": [
+                "Baltic Sea",
+                "Lübeck"
+              ],
+              "military": [
+                {
+                  "where": "Svealand",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Baltic Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-01.md › 009-1"
+            },
+            "venice": {
+              "card": "014-1",
+              "provinces": [
+                {
+                  "name": "Venezia",
+                  "large": true
+                },
+                {
+                  "name": "Verona",
+                  "large": false
+                },
+                {
+                  "name": "Treviso",
+                  "large": false
+                },
+                {
+                  "name": "Brescia",
+                  "large": false
+                },
+                {
+                  "name": "Zara",
+                  "large": false
+                },
+                {
+                  "name": "Creta",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Naxos",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                },
+                {
+                  "area": "GREECE",
+                  "value": 1
+                },
+                {
+                  "area": "AEGEAN ARCHIPELAGO",
+                  "value": 1
+                },
+                {
+                  "area": "EGYPT",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Albania, ›Knights; ",
+              "merchants": [
+                "Adriatic Sea",
+                "Alexandria"
+              ],
+              "military": [
+                {
+                  "where": "Venetia",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship, Fleet: 2 Galleys"
+                },
+                {
+                  "where": "Eastern Med.",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-01.md › 014-1"
+            },
+            "portugal": {
+              "card": "010-1",
+              "provinces": [
+                {
+                  "name": "Lisboa",
+                  "large": true
+                },
+                {
+                  "name": "Porto",
+                  "large": false
+                },
+                {
+                  "name": "Beira",
+                  "large": false
+                },
+                {
+                  "name": "Ceuta",
+                  "large": false
+                },
+                {
+                  "name": "Madeira",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ARAGON",
+                  "value": 2
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›England; [Claim]: Gold Coast; ",
+              "merchants": [
+                "Sevilla",
+                "Bordeaux"
+              ],
+              "military": [
+                {
+                  "where": "Portugal",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Central Atlantic",
+                  "what": "2 L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-01.md › 010-1"
+            }
+          },
           "firstPlayer": "netherlands",
           "startAge": 1,
           "startYear": 1444,
@@ -66347,16 +71552,19 @@ const EU_DATA = {
           "title": "The Italian Job (2 players + 2 Bots)",
           "source": "scenarios/scenarios-iii-s3-02.md",
           "players": 2,
-          "realms": null,
+          "realms": [
+            "france",
+            "papal-states",
+            "venice",
+            "spain"
+          ],
           "realmsRaw": [
             "France",
             "Papal States",
             "Venice",
             "Spain"
           ],
-          "unresolved": [
-            "Spain"
-          ],
+          "unresolved": [],
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
@@ -66364,6 +71572,52 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {
+              "papal-states": [
+                {
+                  "deck": "native",
+                  "label": "2A"
+                },
+                {
+                  "deck": "native",
+                  "label": "2C"
+                },
+                {
+                  "deck": "native",
+                  "label": "2D"
+                },
+                {
+                  "deck": "native",
+                  "label": "3C"
+                },
+                {
+                  "deck": "native",
+                  "label": "3D"
+                }
+              ],
+              "venice": [
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "3M"
+                },
+                {
+                  "deck": "native",
+                  "label": "2A"
+                },
+                {
+                  "deck": "native",
+                  "label": "2D"
+                },
+                {
+                  "deck": "native",
+                  "label": "2F"
+                }
+              ]
+            },
             "printed": {
               "papal-states": [
                 "1F",
@@ -66375,6 +71629,244 @@ const EU_DATA = {
                 "1A",
                 "1D"
               ]
+            }
+          },
+          "setups": {
+            "france": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Provence",
+                  "large": true
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 2
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Milan; [Royal Marriage]: ›Naples; [Claim]: Naples; ",
+              "merchants": [
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Gulf of Lyon",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+            },
+            "papal-states": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Roma",
+                  "large": true
+                },
+                {
+                  "name": "Ancona",
+                  "large": false
+                },
+                {
+                  "name": "Ferrara",
+                  "large": false
+                },
+                {
+                  "name": "Avignon",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 3
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "SWITZERLAND",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Milan; ",
+              "merchants": [
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Central Italy:",
+                  "what": "Army 1: 2 Mercenary Infantry"
+                },
+                {
+                  "where": "C. Mediterranean",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+            },
+            "venice": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Venezia",
+                  "large": true
+                },
+                {
+                  "name": "Verona",
+                  "large": false
+                },
+                {
+                  "name": "Treviso",
+                  "large": false
+                },
+                {
+                  "name": "Brescia",
+                  "large": false
+                },
+                {
+                  "name": "Zara",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "DALMATIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Adriatic Sea"
+              ],
+              "military": [
+                {
+                  "where": "Venetia:",
+                  "what": "Army 1: 2 Mercenary Infantry"
+                },
+                {
+                  "where": "C. Mediterranean",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship, Fleet: 3 Galleys"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+            },
+            "spain": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Palermo",
+                  "large": false
+                },
+                {
+                  "name": "Messina",
+                  "large": false
+                },
+                {
+                  "name": "Malta",
+                  "large": false
+                },
+                {
+                  "name": "Sardenya",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "NAPLES",
+                  "value": 3
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Naples; [Claim]: Sicily; ",
+              "merchants": [
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "C. Mediterranean",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
             }
           },
           "firstPlayer": "france",
@@ -66408,7 +71900,373 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "austria": {
+              "id": "austria",
+              "name": "Austria",
+              "card": "001-2",
+              "set": "1618",
+              "religion": "Counter-Reformed",
+              "provinces": [
+                {
+                  "name": "Silesia",
+                  "large": false
+                },
+                {
+                  "name": "Krain",
+                  "large": false
+                },
+                {
+                  "name": "Rijeka",
+                  "large": false
+                },
+                {
+                  "name": "Zagreb",
+                  "large": false
+                },
+                {
+                  "area": "AUSTRIA"
+                },
+                {
+                  "area": "TIROL"
+                },
+                {
+                  "area": "BOHEMIA"
+                },
+                {
+                  "area": "ROYAL HUNGARY"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "SAXONY",
+                  "value": 2
+                }
+              ],
+              "imperialInfluence": [
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                }
+              ],
+              "relations": "[Claim]: Mazovia & Malopolska; ",
+              "merchants": [
+                "Wien",
+                "Adriatic Sea"
+              ],
+              "military": [
+                {
+                  "where": "austria",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Adriatic Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-03.md › 001-2"
+            },
+            "brandenburg-prussia": {
+              "id": "brandenburg-prussia",
+              "name": "Prussia",
+              "card": "013-2",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "name": "Berlin",
+                  "large": true
+                },
+                {
+                  "name": "Potsdam",
+                  "large": true
+                },
+                {
+                  "name": "Altmark",
+                  "large": true
+                },
+                {
+                  "name": "Neumark",
+                  "large": false
+                },
+                {
+                  "name": "Kleve",
+                  "large": false
+                },
+                {
+                  "name": "Königsberg",
+                  "large": false
+                },
+                {
+                  "name": "Osterode",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 2
+                },
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Pomerania, Prussia; ",
+              "merchants": [
+                "Saxony",
+                "Lübeck"
+              ],
+              "military": [
+                {
+                  "where": "brandenburg",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Baltic Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-03.md › 013-2"
+            },
+            "russia": {
+              "id": "russia",
+              "name": "Russia",
+              "card": "005-2",
+              "set": "1618",
+              "religion": "Orthodox",
+              "provinces": [
+                {
+                  "name": "Sarai",
+                  "large": false
+                },
+                {
+                  "name": "Astrakhan",
+                  "large": false
+                },
+                {
+                  "name": "Ladoga",
+                  "large": false
+                },
+                {
+                  "name": "Olonets",
+                  "large": false
+                },
+                {
+                  "area": "MOSCOW & RYAZAN"
+                },
+                {
+                  "area": "CENTRAL RUSSIA"
+                },
+                {
+                  "area": "NOVGOROD"
+                },
+                {
+                  "area": "POMORYE"
+                },
+                {
+                  "area": "VOLOGDA"
+                },
+                {
+                  "area": "PERM"
+                },
+                {
+                  "area": "KAZAN"
+                },
+                {
+                  "area": "SARATOV"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Majar",
+                  "large": false
+                }
+              ],
+              "influence": [
+                {
+                  "area": "CRIMEA",
+                  "value": 1
+                },
+                {
+                  "area": "CIRCASSIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: White Ruthenia, Eastern Ukraine; ",
+              "merchants": [
+                "Kazan",
+                "Novgorod"
+              ],
+              "military": [
+                {
+                  "where": "moscov & ryazan",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-03.md › 005-2"
+            },
+            "poland": {
+              "id": "poland",
+              "name": "PolandBot",
+              "card": "007-2",
+              "set": "1618",
+              "religion": "Counter-Reformed",
+              "provinces": [
+                {
+                  "name": "Danzig",
+                  "large": false
+                },
+                {
+                  "name": "Kulm",
+                  "large": false
+                },
+                {
+                  "name": "Poznan",
+                  "large": false
+                },
+                {
+                  "name": "Kalisz",
+                  "large": false
+                },
+                {
+                  "name": "Sieradz",
+                  "large": false
+                },
+                {
+                  "name": "Livland",
+                  "large": false
+                },
+                {
+                  "name": "Riga",
+                  "large": false
+                },
+                {
+                  "name": "Goldingen",
+                  "large": false
+                },
+                {
+                  "name": "Edisanas",
+                  "large": false
+                },
+                {
+                  "name": "Zaporoze",
+                  "large": false
+                },
+                {
+                  "area": "MAZOVIA & MALOPOLSKA"
+                },
+                {
+                  "area": "RED RUTHENIA"
+                },
+                {
+                  "area": "LITHUANIA"
+                },
+                {
+                  "area": "WHITE RUTHENIA"
+                },
+                {
+                  "area": "WESTERN UKRAINE"
+                },
+                {
+                  "area": "EASTERN UKRAINE"
+                },
+                {
+                  "area": "KAZAN"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Warszawa",
+                  "large": false
+                },
+                {
+                  "name": "Suceava",
+                  "large": false
+                },
+                {
+                  "name": "Basarabia",
+                  "large": false
+                }
+              ],
+              "influence": [
+                {
+                  "area": "ESTONIA & LIVONIA",
+                  "value": 1
+                },
+                {
+                  "area": "MOLDAVIA",
+                  "value": 1
+                },
+                {
+                  "area": "CRIMEA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Lithuania",
+              "merchants": [
+                "Kiev"
+              ],
+              "military": [
+                {
+                  "where": "Baltic Sea",
+                  "what": "Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-03.md › 007-2"
+            }
           },
           "firstPlayer": "austria",
           "startAge": 3,
@@ -66445,7 +72303,788 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "england": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "London",
+                  "large": true
+                },
+                {
+                  "name": "Paris",
+                  "large": true
+                },
+                {
+                  "name": "Champagne",
+                  "large": true
+                },
+                {
+                  "name": "Artois",
+                  "large": false
+                },
+                {
+                  "name": "Picardie",
+                  "large": false
+                },
+                {
+                  "name": "Caux",
+                  "large": false
+                },
+                {
+                  "name": "Normandie",
+                  "large": false
+                },
+                {
+                  "name": "Maine",
+                  "large": false
+                },
+                {
+                  "name": "Essex",
+                  "large": false
+                },
+                {
+                  "name": "Oxford",
+                  "large": false
+                },
+                {
+                  "name": "Wessex",
+                  "large": false
+                },
+                {
+                  "name": "Wales",
+                  "large": false
+                },
+                {
+                  "name": "Shrewsbury",
+                  "large": false
+                },
+                {
+                  "name": "Lancashire",
+                  "large": false
+                },
+                {
+                  "name": "York",
+                  "large": false
+                },
+                {
+                  "name": "Northumberland",
+                  "large": false
+                },
+                {
+                  "name": "Pale",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "SCOTLAND",
+                  "value": 1
+                },
+                {
+                  "area": "IRELAND",
+                  "value": 1
+                },
+                {
+                  "area": "BRITTANY & NORMANDY",
+                  "value": 1
+                },
+                {
+                  "area": "FLANDERS & WALLONIA",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Scotland; [Claim]: Burgundy; ",
+              "merchants": [
+                "Champagne",
+                "English Channel"
+              ],
+              "military": [
+                {
+                  "where": "East Anglia:",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "English Channel",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "E. Atlantic",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            },
+            "denmark": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "København",
+                  "large": true
+                },
+                {
+                  "name": "Lund",
+                  "large": true
+                },
+                {
+                  "name": "Østjylland",
+                  "large": false
+                },
+                {
+                  "name": "Vestjylland",
+                  "large": false
+                },
+                {
+                  "name": "Slesvig",
+                  "large": false
+                },
+                {
+                  "name": "Holstein",
+                  "large": false
+                },
+                {
+                  "name": "Gotland",
+                  "large": false
+                },
+                {
+                  "name": "Borgarsysla",
+                  "large": false
+                },
+                {
+                  "name": "Akershus",
+                  "large": false
+                },
+                {
+                  "name": "Bergenhus",
+                  "large": false
+                },
+                {
+                  "name": "Trondheim",
+                  "large": false
+                },
+                {
+                  "name": "Lübeck",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Östergötland",
+                  "large": false
+                },
+                {
+                  "name": "Berslagen",
+                  "large": false
+                },
+                {
+                  "name": "Stockholm",
+                  "large": false
+                },
+                {
+                  "name": "Hälsingland",
+                  "large": false
+                },
+                {
+                  "name": "Österbotten",
+                  "large": false
+                },
+                {
+                  "name": "Åbo",
+                  "large": false
+                },
+                {
+                  "name": "Nyland",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "GÖTALAND & SKÅNE",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                },
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                },
+                {
+                  "area": "PRUSSIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Sweden; [Claim]: Pomerania; ",
+              "merchants": [
+                "Lübeck",
+                "North Sea"
+              ],
+              "military": [
+                {
+                  "where": "Jutland:",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "North Sea",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Skagerrak",
+                  "what": "2 L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            },
+            "poland": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Kraków",
+                  "large": true
+                },
+                {
+                  "name": "Poznań",
+                  "large": false
+                },
+                {
+                  "name": "Kalisz",
+                  "large": false
+                },
+                {
+                  "name": "Sieradz",
+                  "large": false
+                },
+                {
+                  "name": "Sandomierz",
+                  "large": false
+                },
+                {
+                  "name": "Lublin",
+                  "large": false
+                },
+                {
+                  "name": "Lwów",
+                  "large": false
+                },
+                {
+                  "name": "Podole",
+                  "large": false
+                },
+                {
+                  "name": "Szepes",
+                  "large": false
+                },
+                {
+                  "name": "Poszony",
+                  "large": false
+                },
+                {
+                  "name": "Sopron",
+                  "large": false
+                },
+                {
+                  "name": "Pest",
+                  "large": false
+                },
+                {
+                  "name": "Szabolcs",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Beograd",
+                  "large": false
+                },
+                {
+                  "name": "Torda",
+                  "large": false
+                },
+                {
+                  "name": "Hunyad",
+                  "large": false
+                },
+                {
+                  "name": "Zagreb",
+                  "large": false
+                },
+                {
+                  "name": "Rijeka",
+                  "large": false
+                },
+                {
+                  "name": "Warszawa",
+                  "large": false
+                },
+                {
+                  "name": "Tirgoviste",
+                  "large": false
+                },
+                {
+                  "name": "Buzau",
+                  "large": false
+                },
+                {
+                  "name": "Sofya",
+                  "large": false
+                },
+                {
+                  "name": "Silistre",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "TRANSYLVANIA",
+                  "value": 1
+                },
+                {
+                  "area": "CROATIA & BOSNIA",
+                  "value": 1
+                },
+                {
+                  "area": "WALLACHIA & BULGARIA",
+                  "value": 1
+                },
+                {
+                  "area": "MAZOVIA & MALOPOLSKA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Royal Hungary; ",
+              "merchants": [
+                "Kiev",
+                "Kraków"
+              ],
+              "military": [
+                {
+                  "where": "Mazovia & Malopolska",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            },
+            "ottomans": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Edirne",
+                  "large": true
+                },
+                {
+                  "name": "Hüdavendigar",
+                  "large": true
+                },
+                {
+                  "name": "Selanik",
+                  "large": false
+                },
+                {
+                  "name": "Yanya",
+                  "large": false
+                },
+                {
+                  "name": "Kastamonu",
+                  "large": false
+                },
+                {
+                  "name": "Ankara",
+                  "large": false
+                },
+                {
+                  "name": "Izmir",
+                  "large": false
+                },
+                {
+                  "name": "Kütahya",
+                  "large": false
+                },
+                {
+                  "name": "Teke",
+                  "large": false
+                },
+                {
+                  "name": "Menteşe",
+                  "large": false
+                },
+                {
+                  "name": "Amasya",
+                  "large": false
+                },
+                {
+                  "name": "Sivas",
+                  "large": false
+                },
+                {
+                  "name": "Trebizond",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Karaman",
+                  "large": false
+                },
+                {
+                  "name": "Konya",
+                  "large": false
+                },
+                {
+                  "name": "Adana",
+                  "large": false
+                },
+                {
+                  "name": "Tunis",
+                  "large": false
+                },
+                {
+                  "name": "Bizerte",
+                  "large": false
+                },
+                {
+                  "name": "Sousse",
+                  "large": false
+                },
+                {
+                  "name": "Tripoli",
+                  "large": false
+                },
+                {
+                  "name": "Mitidja",
+                  "large": false
+                },
+                {
+                  "name": "Kabylia",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "KURDISTAN",
+                  "value": 1
+                },
+                {
+                  "area": "SERBIA & ALBANIA",
+                  "value": 1
+                },
+                {
+                  "area": "CRIMEA",
+                  "value": 1
+                },
+                {
+                  "area": "KARAMAN",
+                  "value": 1
+                },
+                {
+                  "area": "TUNISIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Mace. & Thrace, Wallachia & Bul.; ",
+              "merchants": [
+                "Black Sea",
+                "Alexandria"
+              ],
+              "military": [
+                {
+                  "where": "MACED. & THRACE",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "Aegean Sea",
+                  "what": "L. Ship, Fleet: 3 Galleys"
+                },
+                {
+                  "where": "E. Mediterranean",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "C. Mediterranean",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Muslim",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            },
+            "france": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Orléans",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Bourgogne",
+                  "large": true
+                },
+                {
+                  "name": "Provence",
+                  "large": true
+                },
+                {
+                  "name": "Bordeaux",
+                  "large": true
+                },
+                {
+                  "name": "Limousin",
+                  "large": false
+                },
+                {
+                  "name": "Berry",
+                  "large": false
+                },
+                {
+                  "name": "Bourbon",
+                  "large": false
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                },
+                {
+                  "name": "Poitou",
+                  "large": false
+                },
+                {
+                  "name": "Anjou",
+                  "large": false
+                },
+                {
+                  "name": "Saintonge",
+                  "large": false
+                },
+                {
+                  "name": "Armagnac",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 2
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 2
+                },
+                {
+                  "area": "ARAGON",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Florence; [Claim]: Aquitaine; ",
+              "merchants": [
+                "Genoa",
+                "Bordeaux"
+              ],
+              "military": [
+                {
+                  "where": "Loire",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "Gulf of Lyon",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Bay of Biscay",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            },
+            "portugal": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Lisbon",
+                  "large": true
+                },
+                {
+                  "name": "Beira",
+                  "large": false
+                },
+                {
+                  "name": "Porto",
+                  "large": false
+                },
+                {
+                  "name": "Galicia",
+                  "large": false
+                },
+                {
+                  "name": "Ceuta",
+                  "large": false
+                },
+                {
+                  "name": "Madeira",
+                  "large": false
+                },
+                {
+                  "name": "Canarias",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Salamanca",
+                  "large": true
+                },
+                {
+                  "name": "Madrid",
+                  "large": true
+                },
+                {
+                  "name": "Sevilla",
+                  "large": true
+                },
+                {
+                  "name": "Badajoz",
+                  "large": false
+                },
+                {
+                  "name": "Burgos",
+                  "large": false
+                },
+                {
+                  "name": "Murcia",
+                  "large": false
+                },
+                {
+                  "name": "Cordoba",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "CASTILE",
+                  "value": 2
+                },
+                {
+                  "area": "LEON",
+                  "value": 1
+                },
+                {
+                  "area": "ANDALUCIA",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Castile; [Claim]: ›Natal; ",
+              "merchants": [
+                "Sevilla",
+                "Ivory Coast"
+              ],
+              "military": [
+                {
+                  "where": "Portugal",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "C. Atlantic",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "E. African Coast",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "S.E. Atlantic",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+            }
           },
           "firstPlayer": "england",
           "startAge": 1,
@@ -66458,16 +73097,19 @@ const EU_DATA = {
           "title": "The Sun God Awakens (4 players / Solo)",
           "source": "scenarios/scenarios-iii-s3-05.md",
           "players": 4,
-          "realms": null,
+          "realms": [
+            "france",
+            "castile",
+            "england",
+            "inca"
+          ],
           "realmsRaw": [
             "France",
             "Castile",
             "England",
             "Cusco/Inca"
           ],
-          "unresolved": [
-            "Cusco/Inca"
-          ],
+          "unresolved": [],
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
@@ -66475,7 +73117,41 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "inca": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Cusco",
+                  "large": true
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [],
+              "military": [
+                {
+                  "where": "Cusco",
+                  "what": "Army 1: 1 Infantry"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Inti",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-05.md › Player Realm Setups"
+            }
           },
           "firstPlayer": "france",
           "startAge": 1,
@@ -66506,8 +73182,10 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
           },
+          "setups": null,
           "firstPlayer": "sweden",
           "startAge": 1,
           "startYear": 1444,
@@ -66519,7 +73197,14 @@ const EU_DATA = {
           "title": "Turmoil in Western Europe (6 players)",
           "source": "scenarios/scenarios-iii-s3-07.md",
           "players": 6,
-          "realms": null,
+          "realms": [
+            "portugal",
+            "france",
+            "castile",
+            "england",
+            "burgundy",
+            "aragon"
+          ],
           "realmsRaw": [
             "Portugal",
             "France",
@@ -66528,10 +73213,7 @@ const EU_DATA = {
             "Burgundy",
             "Aragon"
           ],
-          "unresolved": [
-            "Burgundy",
-            "Aragon"
-          ],
+          "unresolved": [],
           "edition": "1444",
           "tradeDeck": null,
           "offLimitsAreas": [],
@@ -66539,7 +73221,729 @@ const EU_DATA = {
           "missions": {
             "picks": 2,
             "substitutions": [],
+            "decks": {
+              "portugal": [
+                {
+                  "deck": "native",
+                  "label": "1F"
+                },
+                {
+                  "deck": "native",
+                  "label": "2B"
+                },
+                {
+                  "deck": "native",
+                  "label": "2D"
+                },
+                {
+                  "deck": "native",
+                  "label": "3B"
+                },
+                {
+                  "deck": "general",
+                  "label": "1B"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2F"
+                },
+                {
+                  "deck": "general",
+                  "label": "2G"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "3G"
+                },
+                {
+                  "deck": "general",
+                  "label": "4B"
+                }
+              ],
+              "burgundy": [
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1C"
+                },
+                {
+                  "deck": "general",
+                  "label": "1F"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2C"
+                },
+                {
+                  "deck": "general",
+                  "label": "2H"
+                },
+                {
+                  "deck": "general",
+                  "label": "3A"
+                },
+                {
+                  "deck": "general",
+                  "label": "3H"
+                },
+                {
+                  "deck": "general",
+                  "label": "4A"
+                },
+                {
+                  "deck": "general",
+                  "label": "4N"
+                },
+                {
+                  "deck": "general",
+                  "label": "5A"
+                }
+              ],
+              "aragon": [
+                {
+                  "deck": "general",
+                  "label": "1A"
+                },
+                {
+                  "deck": "general",
+                  "label": "1D"
+                },
+                {
+                  "deck": "general",
+                  "label": "1F"
+                },
+                {
+                  "deck": "general",
+                  "label": "2A"
+                },
+                {
+                  "deck": "general",
+                  "label": "2D"
+                },
+                {
+                  "deck": "general",
+                  "label": "2F"
+                },
+                {
+                  "deck": "general",
+                  "label": "2H"
+                },
+                {
+                  "deck": "general",
+                  "label": "3D"
+                },
+                {
+                  "deck": "general",
+                  "label": "3J"
+                },
+                {
+                  "deck": "general",
+                  "label": "3M"
+                },
+                {
+                  "deck": "general",
+                  "label": "4O"
+                }
+              ]
+            },
             "printed": {}
+          },
+          "setups": {
+            "portugal": {
+              "card": "010-1",
+              "provinces": [
+                {
+                  "name": "Lisboa",
+                  "large": true
+                },
+                {
+                  "name": "Porto",
+                  "large": false
+                },
+                {
+                  "name": "Beira",
+                  "large": false
+                },
+                {
+                  "name": "Ceuta",
+                  "large": false
+                },
+                {
+                  "name": "Madeira",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ARAGON",
+                  "value": 2
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›England; [Claim]: Gold Coast; ",
+              "merchants": [
+                "Sevilla",
+                "Bordeaux"
+              ],
+              "military": [
+                {
+                  "where": "Portugal",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Central Atlantic",
+                  "what": "2 L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › 010-1"
+            },
+            "france": {
+              "card": "004-1",
+              "provinces": [
+                {
+                  "name": "Paris",
+                  "large": true
+                },
+                {
+                  "name": "Champagne",
+                  "large": true
+                },
+                {
+                  "name": "Orléans",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Saintonge",
+                  "large": false
+                },
+                {
+                  "name": "Poitou",
+                  "large": false
+                },
+                {
+                  "name": "Armagnac",
+                  "large": false
+                },
+                {
+                  "name": "Limousin",
+                  "large": false
+                },
+                {
+                  "name": "Berry",
+                  "large": false
+                },
+                {
+                  "name": "Bourbon",
+                  "large": false
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "LANGUEDOC",
+                  "value": 2
+                },
+                {
+                  "area": "SCOTLAND",
+                  "value": 2
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Scotland, ›Provence; [Claim]: Aquitaine, Brittany & Normandy; ",
+              "merchants": [
+                "Champag.",
+                "Bordeaux"
+              ],
+              "military": [
+                {
+                  "where": "Seine",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry"
+                },
+                {
+                  "where": "Aquitaine",
+                  "what": "Army 2: 1 Infantry"
+                },
+                {
+                  "where": "Bay of Biscay",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Gulf of Lion",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › 004-1"
+            },
+            "castile": {
+              "card": "002-1",
+              "provinces": [
+                {
+                  "name": "Madrid",
+                  "large": true
+                },
+                {
+                  "name": "Salamanca",
+                  "large": true
+                },
+                {
+                  "name": "Sevilla",
+                  "large": true
+                },
+                {
+                  "name": "Galicia",
+                  "large": false
+                },
+                {
+                  "name": "Badajoz",
+                  "large": false
+                },
+                {
+                  "name": "Córdoba",
+                  "large": false
+                },
+                {
+                  "name": "Burgos",
+                  "large": false
+                },
+                {
+                  "name": "Murcia",
+                  "large": false
+                },
+                {
+                  "name": "Canarias",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ARAGON",
+                  "value": 2
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Andalucia; ",
+              "merchants": [
+                "Sevilla",
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Castile",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Central At.",
+                  "what": "L. ship"
+                },
+                {
+                  "where": "Western Med.",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › 002-1"
+            },
+            "england": {
+              "card": "003-1",
+              "provinces": [
+                {
+                  "name": "London",
+                  "large": true
+                },
+                {
+                  "name": "Bordeaux",
+                  "large": true
+                },
+                {
+                  "name": "Northumberland",
+                  "large": false
+                },
+                {
+                  "name": "York",
+                  "large": false
+                },
+                {
+                  "name": "Lancashire",
+                  "large": false
+                },
+                {
+                  "name": "Pale",
+                  "large": false
+                },
+                {
+                  "name": "Shrewsbury",
+                  "large": false
+                },
+                {
+                  "name": "Wales",
+                  "large": false
+                },
+                {
+                  "name": "Wessex",
+                  "large": false
+                },
+                {
+                  "name": "Oxford",
+                  "large": false
+                },
+                {
+                  "name": "Essex",
+                  "large": false
+                },
+                {
+                  "name": "Caux",
+                  "large": false
+                },
+                {
+                  "name": "Normandie",
+                  "large": false
+                },
+                {
+                  "name": "Maine",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "SCOTLAND",
+                  "value": 2
+                },
+                {
+                  "area": "FLANDERS & WALLONIA",
+                  "value": 1
+                },
+                {
+                  "area": "BRITTANY & NORMANDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Portugal; ",
+              "merchants": [
+                "English Ch.",
+                "Bordeaux"
+              ],
+              "military": [
+                {
+                  "where": "East Anglia",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "English Channel",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "Eastern Atlantic",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › 003-1"
+            },
+            "burgundy": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Bourgogne",
+                  "large": true
+                },
+                {
+                  "name": "Franche-Comte",
+                  "large": false
+                },
+                {
+                  "name": "Artois",
+                  "large": false
+                },
+                {
+                  "name": "Picardie",
+                  "large": false
+                },
+                {
+                  "name": "Namur",
+                  "large": false
+                },
+                {
+                  "name": "Luxembourg",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Gent",
+                  "large": false
+                },
+                {
+                  "name": "Brugge",
+                  "large": false
+                },
+                {
+                  "name": "Antwerpen",
+                  "large": false
+                },
+                {
+                  "name": "Breda",
+                  "large": false
+                },
+                {
+                  "name": "Amsterdam",
+                  "large": false
+                },
+                {
+                  "name": "Zeeland",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                },
+                {
+                  "area": "LANGUEDOC",
+                  "value": 1
+                },
+                {
+                  "area": "FLANDERS & WALLONIA",
+                  "value": 1
+                },
+                {
+                  "area": "NETHERLANDS",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                },
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "",
+              "merchants": [
+                "Champag.",
+                "English Ch."
+              ],
+              "military": [
+                {
+                  "where": "Burgundy",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "English Channel",
+                  "what": "L. Ships"
+                },
+                {
+                  "where": "North Sea",
+                  "what": "L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+            },
+            "aragon": {
+              "card": "",
+              "provinces": [
+                {
+                  "name": "Vàlencia",
+                  "large": true
+                },
+                {
+                  "name": "Barcelona",
+                  "large": false
+                },
+                {
+                  "name": "Zaragoza",
+                  "large": false
+                },
+                {
+                  "name": "Baleares",
+                  "large": false
+                },
+                {
+                  "name": "Sardenya",
+                  "large": false
+                },
+                {
+                  "name": "Palermo",
+                  "large": false
+                },
+                {
+                  "name": "Mesina",
+                  "large": false
+                },
+                {
+                  "name": "Malta",
+                  "large": false
+                }
+              ],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Napoli",
+                  "large": true
+                },
+                {
+                  "name": "Salerno",
+                  "large": false
+                },
+                {
+                  "name": "Bari",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "influence": [
+                {
+                  "area": "ARAGON",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "CENTRAL ITALY",
+                  "value": 1
+                },
+                {
+                  "area": "CORSICA & SARDINIA",
+                  "value": 1
+                },
+                {
+                  "area": "NAPLES",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Navarra; ",
+              "merchants": [
+                "Genoa",
+                "Adriatic Sea"
+              ],
+              "military": [
+                {
+                  "where": "Aragon",
+                  "what": "Army 1: 2 Infantry"
+                },
+                {
+                  "where": "Gulf of Lion",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "C. Mediterranean",
+                  "what": "Fleet: 2 Galleys"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "religion": "Catholic",
+              "areas": [],
+              "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+            }
           },
           "firstPlayer": "portugal",
           "startAge": 1,
@@ -66552,7 +73956,14 @@ const EU_DATA = {
           "title": "The 30 Years' War (6 players)",
           "source": "scenarios/scenarios-iii-s3-08.md",
           "players": 6,
-          "realms": null,
+          "realms": [
+            "netherlands",
+            "denmark",
+            "sweden",
+            "austria",
+            "aragon",
+            "france"
+          ],
           "realmsRaw": [
             "Netherlands",
             "Denmark",
@@ -66561,11 +73972,7 @@ const EU_DATA = {
             "Spain II",
             "France"
           ],
-          "unresolved": [
-            "Denmark",
-            "Sweden",
-            "Spain II"
-          ],
+          "unresolved": [],
           "edition": "1618",
           "tradeDeck": null,
           "offLimitsAreas": [],
@@ -66573,7 +73980,485 @@ const EU_DATA = {
           "missions": {
             "picks": null,
             "substitutions": [],
+            "decks": {},
             "printed": {}
+          },
+          "setups": {
+            "netherlands": {
+              "id": "netherlands",
+              "name": "Netherlands",
+              "card": "011-2",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "area": "NETHERLANDS"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "JUTLAND",
+                  "value": 1
+                },
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Flanders & Wall.; ",
+              "merchants": [
+                "Eng. Ch.",
+                "North Sea",
+                "Champ."
+              ],
+              "military": [
+                {
+                  "where": "Netherlands",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "North Sea",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "English Ch.",
+                  "what": "2 L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 011-2"
+            },
+            "denmark": {
+              "id": "denmark",
+              "name": "Denmark",
+              "card": "008-2",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "name": "København",
+                  "large": true
+                },
+                {
+                  "name": "Lund",
+                  "large": true
+                },
+                {
+                  "name": "Gotland",
+                  "large": false
+                },
+                {
+                  "name": "Slesvig",
+                  "large": false
+                },
+                {
+                  "name": "Vestjylland",
+                  "large": false
+                },
+                {
+                  "name": "Østjylland",
+                  "large": false
+                },
+                {
+                  "name": "Akershus",
+                  "large": false
+                },
+                {
+                  "name": "Borgarsysla",
+                  "large": false
+                },
+                {
+                  "name": "Bergenhus",
+                  "large": false
+                },
+                {
+                  "name": "Trondheim",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [
+                {
+                  "name": "Holstein",
+                  "large": false
+                }
+              ],
+              "influence": [
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 2
+                },
+                {
+                  "area": "JUTLAND",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Alliance]: ›Bremen, ›Brunswick; ",
+              "merchants": [
+                "Lübeck",
+                "North Sea"
+              ],
+              "military": [
+                {
+                  "where": "Sjæll. & Fyn",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Skagerrak",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "North Sea",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "Norwegian Sea",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 008-2"
+            },
+            "sweden": {
+              "id": "sweden",
+              "name": "Sweden",
+              "card": "009-2",
+              "set": "1618",
+              "religion": "Protestant",
+              "provinces": [
+                {
+                  "name": "Stockholm",
+                  "large": true
+                },
+                {
+                  "name": "Bergslagen",
+                  "large": false
+                },
+                {
+                  "name": "Hälsingland",
+                  "large": false
+                },
+                {
+                  "name": "Östergötland",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "LOWER SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "SAXONY",
+                  "value": 1
+                },
+                {
+                  "area": "POMERANIA",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Claim]: Pomerania; ",
+              "merchants": [
+                "Lübeck",
+                "Saxony"
+              ],
+              "military": [
+                {
+                  "where": "Svealand",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Baltic Sea",
+                  "what": "2 L. Ships"
+                },
+                {
+                  "where": "Skagerrak",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 009-2"
+            },
+            "austria": {
+              "id": "austria",
+              "name": "Austria",
+              "card": "001-2",
+              "set": "1618",
+              "religion": "Counter-Reformed",
+              "provinces": [
+                {
+                  "name": "Sundgau",
+                  "large": false
+                },
+                {
+                  "name": "Silesia",
+                  "large": false
+                },
+                {
+                  "area": "AUSTRIA"
+                },
+                {
+                  "area": "TIROL"
+                },
+                {
+                  "area": "BOHEMIA"
+                },
+                {
+                  "area": "ROYAL HUNGARY"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "WESTPHALIA",
+                  "value": 1
+                },
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 1
+                },
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [
+                {
+                  "area": "BAVARIA & SWABIA",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                }
+              ],
+              "relations": "[Alliance]: ›Bavaria; [Royal Marriage]: ›Spain II; Emperor of HRE; ",
+              "merchants": [
+                "Wien",
+                "Saxony"
+              ],
+              "military": [
+                {
+                  "where": "Austria",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 001-2"
+            },
+            "aragon": {
+              "id": "aragon",
+              "name": "Spain II",
+              "card": "018-2",
+              "set": "1618",
+              "religion": "Counter-Reformed",
+              "provinces": [
+                {
+                  "name": "Milano",
+                  "large": true
+                },
+                {
+                  "name": "Cremona",
+                  "large": false
+                },
+                {
+                  "name": "Franche-Comte",
+                  "large": false
+                },
+                {
+                  "name": "Artois",
+                  "large": false
+                },
+                {
+                  "name": "Namur",
+                  "large": false
+                },
+                {
+                  "name": "Luxembourg",
+                  "large": false
+                },
+                {
+                  "name": "Brugge",
+                  "large": false
+                },
+                {
+                  "name": "Gent",
+                  "large": false
+                },
+                {
+                  "name": "Antwerpen",
+                  "large": false
+                },
+                {
+                  "area": "ARAGON"
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "BURGUNDY",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Austria, ›France; ",
+              "merchants": [
+                "Genoa",
+                "Champ."
+              ],
+              "military": [
+                {
+                  "where": "Aragon",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Gulf of Lion",
+                  "what": "2 L. Ships"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 018-2"
+            },
+            "france": {
+              "id": "france",
+              "name": "France",
+              "card": "004-2",
+              "set": "1618",
+              "religion": "Counter-Reformed",
+              "provinces": [
+                {
+                  "name": "Paris",
+                  "large": true
+                },
+                {
+                  "name": "Champagne",
+                  "large": true
+                },
+                {
+                  "name": "Provence",
+                  "large": true
+                },
+                {
+                  "name": "Lyon",
+                  "large": true
+                },
+                {
+                  "name": "Bourgogne",
+                  "large": true
+                },
+                {
+                  "name": "Toulouse",
+                  "large": false
+                },
+                {
+                  "name": "Montpellier",
+                  "large": false
+                },
+                {
+                  "name": "Picardie",
+                  "large": false
+                }
+              ],
+              "distantProvinces": [],
+              "provinceChoice": false,
+              "vassals": [],
+              "influence": [
+                {
+                  "area": "LOMBARDY",
+                  "value": 1
+                },
+                {
+                  "area": "RHINELAND",
+                  "value": 1
+                }
+              ],
+              "imperialInfluence": [],
+              "relations": "[Royal Marriage]: ›Spain II; [Claim]: Burgundy, Seine; ",
+              "merchants": [
+                "Champ.",
+                "Genoa"
+              ],
+              "military": [
+                {
+                  "where": "Seine",
+                  "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+                },
+                {
+                  "where": "Gulf of Lion",
+                  "what": "L. Ship"
+                },
+                {
+                  "where": "English Ch.",
+                  "what": "L. Ship"
+                }
+              ],
+              "colonists": 0,
+              "ruler": {
+                "interregnum": true,
+                "name": null,
+                "abilities": null
+              },
+              "source": "scenarios/scenarios-iii-s3-08.md › 004-2"
+            }
           },
           "firstPlayer": "netherlands",
           "startAge": 3,

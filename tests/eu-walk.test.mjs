@@ -707,6 +707,79 @@ test('обход: четыре раунда всеми командами, ка�
     act(2, { t: 'botNaval', action: 'explore' }, { must: false, reached: true });
     state.mats[2].botChart = null;
 
+    // V36 (rules/05 p.15-16, §5.3, §7.2, §17.4, solo-bot §p.13-14): the commands of
+    // the paper that no earlier step of the walk reached. Each is given the Turn
+    // and the printed price it needs, and reads the answer the rule itself gives.
+    const FOCUS = P.env.get('EURulesData').FOCUS_ACTION;
+    put('action');
+    act(0, { t: 'changeFocus', to: 'adm' }, { must: false, reached: true });
+    state.mats[0].stability = 0;
+    act(0, { t: 'increaseStability' }, { must: false, reached: true });
+    // Cut Ties returns what is on the mat: the Influence and Claim the walk has,
+    // read from the mat rather than invented.
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].hasPassed = false;
+    const heldInfluence = (state.mats[0].influence || []).map(i => i.area).filter(Boolean);
+    const heldClaims = (state.mats[0].claims || []).map(c => (typeof c === 'string' ? c : c.area)).filter(Boolean);
+    act(0, { t: 'cutTies', influence: heldInfluence, claims: heldClaims,
+        alliances: (state.mats[0].alliances || []).slice() }, { must: false, reached: true });
+    // Fabricate Claims (p.15): a neighbour Area of the Realm's own land, at the
+    // printed 1 Dip — or the Battleground price when the Area is one (§17.4).
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    state.mats[0].hasPassed = false;
+    state.mats[0].monarch.dip = 9;
+    const claimArea = [...new Set(state.mats[0].towns.map(t => t.area))]
+        .flatMap(a => state.adjacency[a] || [])[0] || 'ARAGON';
+    act(0, { t: 'fabricateClaims', area: claimArea, count: 1 }, { must: false, reached: true });
+    // §17.4: the deck dealt by the host, then the top card activated.
+    act(0, { t: 'activatePowerStruggle' }, { must: false, reached: true });
+    // An Event symbol the build has no replacement for: the command is the host's
+    // and reads a dead face out of its own book.
+    act(0, { t: 'replaceDeadPaper', limit: 1 }, { must: false, reached: true });
+
+    // --- the bot's own chart commands (§p.13-14) ---------------------------
+    // The bot seat exists from M8 above; these are the chart steps a driven Turn
+    // does not always reach, so each is given its own Turn the way the host gives
+    // one — the bot's power is topped up, since a chart step costs it.
+    const botStep = (cmd) => {
+        state.turn.phase = 'action';
+        state.turn.seat = 2;
+        state.turn.final = false;
+        state.mats[2].hasPassed = false;
+        state.mats[2].botPower = Math.max(state.mats[2].botPower || 0, 6);
+        state.mats[2].botSpent = 0;
+        return act(2, cmd, { must: false, reached: true });
+    };
+    // §p.14 узлы 1-4: a Focus cube, its milestone, a Core in a whole Area, a
+    // conversion, the State Religion, a research, and the removal of Unrest.
+    // §p.14 «Milestone»: the chart closes a printed Milestone of its own Focus, so
+    // the walk hands it one the book carries and the seat has not scored yet.
+    const openMark = (state.milestones || []).find(m => !(m.scored || []).includes(2));
+    if (openMark) botStep({ t: 'botMilestone', id: openMark.id });
+    const botFocusName = (P.env.get('EUBotAdmin').FOCUSES || [])[0];
+    if (botFocusName) {
+        botStep({ t: 'botFocus', focus: botFocusName, amount: 1 });
+        botStep({ t: 'botScoreFocus', focus: botFocusName });
+    }
+    const whole = [...new Set(state.mats[2].towns.map(t => t.area))]
+        .find(a => R.ownsAllProvinces(state, state.mats[2].id, a));
+    botStep({ t: 'botCore', area: whole || [...new Set(state.mats[2].towns.map(t => t.area))][0] });
+    const botAreas = [...new Set(state.mats[2].towns.map(t => t.area).filter(Boolean))];
+    botStep({ t: 'botClearUnrest', areas: botAreas.slice(0, 2) });
+    botStep({ t: 'botConvert', area: botAreas[0] });
+    botStep({ t: 'botStateReligion', religion: state.mats[2].religion === 'catholic' ? 'protestant' : 'catholic' });
+    // §p.13-14: a face of the bot's own Age it has not researched yet.
+    const botBook = R.displayOf(state);
+    const botFace = ['adm', 'dip', 'mil'].flatMap(d => botBook.display[d] || [])
+        .find(id => !(botBook.researched[id] || []).includes(2));
+    if (botFace) botStep({ t: 'botResearch', idea: botFace });
+    // §p.13: the Explore chart, then the Covert action against an Opponent.
+    botStep({ t: 'botExplore', action: 'quest' });
+    const spyTarget = Object.values(state.mats).find(m => m && m.id !== state.mats[2].id);
+    if (spyTarget) botStep({ t: 'botSpy', target: spyTarget.id, area: botAreas[0] });
+
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after
     // its Wars are resolved. The walk gives the third seat's Realm the leave; its
     // Towns stay on the map as an NPR, which is the shape of the rule itself.

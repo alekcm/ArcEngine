@@ -630,5 +630,8 @@ const EUView = {
         // §17.4: the face-up deck and the Battleground Areas are on the table.
         'powerStruggles', 'battleground',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices',
+        // §13.3: which Realm a Dynamic NPR colour belongs to is a fact of the
+        // Scenario page, and the panel names it beside the token.
+        'dnpr'],
 };

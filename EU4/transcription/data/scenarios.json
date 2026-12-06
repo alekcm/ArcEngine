@@ -28,8 +28,10 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
       },
+      "setups": null,
       "firstPlayer": null,
       "startAge": 1,
       "startYear": 1444,
@@ -64,6 +66,7 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {
           "france": [
             "1A",
@@ -87,6 +90,7 @@
           ]
         }
       },
+      "setups": null,
       "firstPlayer": "france",
       "startAge": 1,
       "startYear": 1444,
@@ -121,6 +125,7 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {
           "papal-states": [
             "1F",
@@ -139,6 +144,7 @@
           ]
         }
       },
+      "setups": null,
       "firstPlayer": "papal-states",
       "startAge": 1,
       "startYear": 1444,
@@ -173,6 +179,7 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {
           "france": [
             "2A",
@@ -192,6 +199,7 @@
           ]
         }
       },
+      "setups": null,
       "firstPlayer": "portugal",
       "startAge": 1,
       "startYear": 1492,
@@ -223,6 +231,7 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {
           "austria": [
             "1A",
@@ -246,6 +255,7 @@
           ]
         }
       },
+      "setups": null,
       "firstPlayer": "austria",
       "startAge": 2,
       "startYear": 1511,
@@ -277,6 +287,7 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {
           "austria": [
             "2A",
@@ -296,6 +307,7 @@
           ]
         }
       },
+      "setups": null,
       "firstPlayer": "austria",
       "startAge": 3,
       "startYear": 1618,
@@ -328,8 +340,10 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {}
       },
+      "setups": null,
       "firstPlayer": "brandenburg",
       "startAge": 1,
       "startYear": 1444,
@@ -411,7 +425,213 @@
             "add": "GENERIC-r02c06"
           }
         ],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "ottomans": {
+          "card": "006-1",
+          "provinces": [
+            {
+              "name": "Edirne",
+              "large": true
+            },
+            {
+              "name": "Hüdavendigar",
+              "large": true
+            },
+            {
+              "name": "Selanik",
+              "large": false
+            },
+            {
+              "name": "Yanya",
+              "large": false
+            },
+            {
+              "name": "Sofya",
+              "large": false
+            },
+            {
+              "name": "Silistre",
+              "large": false
+            },
+            {
+              "name": "Ankara",
+              "large": false
+            },
+            {
+              "name": "Izmir",
+              "large": false
+            },
+            {
+              "name": "Kütahya",
+              "large": false
+            },
+            {
+              "name": "Menteşe",
+              "large": false
+            },
+            {
+              "name": "Teke",
+              "large": false
+            },
+            {
+              "name": "Amasya",
+              "large": false
+            },
+            {
+              "name": "Sivas",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "KARAMAN",
+              "value": 2
+            },
+            {
+              "area": "KURDISTAN",
+              "value": 1
+            },
+            {
+              "area": "RUM",
+              "value": 1
+            },
+            {
+              "area": "WALLACHIA & BULGARIA",
+              "value": 1
+            },
+            {
+              "area": "SERBIA & ALBANIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: MACEDONIA & THRACE",
+          "merchants": [
+            "Black Sea",
+            "Alexandria"
+          ],
+          "military": [
+            {
+              "where": "Macedonia & Thrace",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship, Fleet: 3 Galleys"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Muslim",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-01.md › 006-1"
+        },
+        "poland": {
+          "card": "007-1",
+          "provinces": [
+            {
+              "name": "Kraków",
+              "large": true
+            },
+            {
+              "name": "Poznań",
+              "large": false
+            },
+            {
+              "name": "Lublin",
+              "large": false
+            },
+            {
+              "name": "Sandomierz",
+              "large": false
+            },
+            {
+              "name": "Kalisz",
+              "large": false
+            },
+            {
+              "name": "Sieradz",
+              "large": false
+            },
+            {
+              "name": "Lwów",
+              "large": false
+            },
+            {
+              "name": "Podole",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Warszawa",
+              "large": false
+            },
+            {
+              "name": "Suceava",
+              "large": false
+            },
+            {
+              "name": "Basarabia",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "MAZOVIA & MALOPOLSKA",
+              "value": 1
+            },
+            {
+              "area": "LITHUANIA",
+              "value": 2
+            },
+            {
+              "area": "RED RUTHENIA",
+              "value": 1
+            },
+            {
+              "area": "BOHEMIA",
+              "value": 1
+            },
+            {
+              "area": "ROYAL HUNGARY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Lithuania",
+          "merchants": [
+            "Krakow",
+            "Kiev"
+          ],
+          "military": [
+            {
+              "where": "Malopolska & Mazovia",
+              "what": "Army 1: 2 Infantry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-01.md › 007-1"
+        }
       },
       "firstPlayer": "ottomans",
       "startAge": 1,
@@ -588,7 +808,114 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "muscovy": {
+          "card": "005-1",
+          "provinces": [
+            {
+              "name": "Moskva",
+              "large": false
+            },
+            {
+              "name": "Rzhev",
+              "large": false
+            },
+            {
+              "name": "Vladimir",
+              "large": false
+            },
+            {
+              "name": "Kasimov",
+              "large": false
+            },
+            {
+              "name": "Murom",
+              "large": false
+            },
+            {
+              "name": "Suzdal",
+              "large": false
+            },
+            {
+              "name": "Vologda",
+              "large": false
+            },
+            {
+              "name": "Galich",
+              "large": false
+            },
+            {
+              "name": "Viatka",
+              "large": false
+            },
+            {
+              "name": "Nizhny Novgorod",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Beloozero",
+              "large": false
+            },
+            {
+              "name": "Yaroslavl",
+              "large": false
+            },
+            {
+              "name": "Pskov",
+              "large": false
+            },
+            {
+              "name": "Perm",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "MOSCOW & RYAZAN",
+              "value": 2
+            },
+            {
+              "area": "NOVGOROD",
+              "value": 1
+            },
+            {
+              "area": "VOLOGDA",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL RUSSIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Tver, ›Odoyev",
+          "merchants": [
+            "Kazan",
+            "Novgorod"
+          ],
+          "military": [
+            {
+              "where": "Moscow & Ryazan",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Orthodox",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-02.md › 005-1"
+        }
       },
       "firstPlayer": "ottomans",
       "startAge": 1,
@@ -626,7 +953,413 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {
+          "venice": [
+            {
+              "deck": "native",
+              "label": "1F"
+            },
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "3L"
+            },
+            {
+              "deck": "native",
+              "label": "3M"
+            },
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1D"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2D"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "4O"
+            }
+          ],
+          "ottomans": [
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1B"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2B"
+            },
+            {
+              "deck": "general",
+              "label": "2C"
+            },
+            {
+              "deck": "general",
+              "label": "3B"
+            },
+            {
+              "deck": "general",
+              "label": "3C"
+            },
+            {
+              "deck": "general",
+              "label": "3D"
+            },
+            {
+              "deck": "general",
+              "label": "4B"
+            }
+          ],
+          "mamluks": [
+            {
+              "deck": "native",
+              "label": "1D"
+            },
+            {
+              "deck": "native",
+              "label": "2A"
+            },
+            {
+              "deck": "native",
+              "label": "2H"
+            },
+            {
+              "deck": "native",
+              "label": "4O"
+            },
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "2G"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "3G"
+            },
+            {
+              "deck": "general",
+              "label": "3M"
+            }
+          ],
+          "france": [
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1B"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2B"
+            },
+            {
+              "deck": "general",
+              "label": "3B"
+            },
+            {
+              "deck": "general",
+              "label": "3D"
+            },
+            {
+              "deck": "general",
+              "label": "3E"
+            },
+            {
+              "deck": "general",
+              "label": "4B"
+            },
+            {
+              "deck": "general",
+              "label": "4E"
+            }
+          ],
+          "castile": [
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1B"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2B"
+            },
+            {
+              "deck": "general",
+              "label": "2C"
+            },
+            {
+              "deck": "general",
+              "label": "2D"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "3C"
+            },
+            {
+              "deck": "general",
+              "label": "3D"
+            }
+          ]
+        },
         "printed": {}
+      },
+      "setups": {
+        "venice": {
+          "card": "014-1",
+          "provinces": [
+            {
+              "name": "Venezia",
+              "large": true
+            },
+            {
+              "name": "Verona",
+              "large": false
+            },
+            {
+              "name": "Treviso",
+              "large": false
+            },
+            {
+              "name": "Brescia",
+              "large": false
+            },
+            {
+              "name": "Zara",
+              "large": false
+            },
+            {
+              "name": "Creta",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Naxos",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "GREECE",
+              "value": 1
+            },
+            {
+              "area": "AEGEAN ARCHIPELAGO",
+              "value": 1
+            },
+            {
+              "area": "EGYPT",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Albania, ›Knights",
+          "merchants": [
+            "Adriatic Sea",
+            "Alexandria"
+          ],
+          "military": [
+            {
+              "where": "Venetia",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship, Fleet: 2 Galleys"
+            },
+            {
+              "where": "Eastern Med.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-03.md › 014-1"
+        },
+        "mamluks": {
+          "card": "015-1",
+          "provinces": [
+            {
+              "name": "Qahirah",
+              "large": true
+            },
+            {
+              "name": "Halab",
+              "large": true
+            },
+            {
+              "name": "Bangazi",
+              "large": false
+            },
+            {
+              "name": "Iskandariyya",
+              "large": false
+            },
+            {
+              "name": "Dumyat",
+              "large": false
+            },
+            {
+              "name": "Fayyum",
+              "large": false
+            },
+            {
+              "name": "Gazzah",
+              "large": false
+            },
+            {
+              "name": "Jaffa",
+              "large": false
+            },
+            {
+              "name": "Al-Quds",
+              "large": false
+            },
+            {
+              "name": "Tarabulus",
+              "large": false
+            },
+            {
+              "name": "Dimashq",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Hejaz",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "KARAMAN",
+              "value": 2
+            },
+            {
+              "area": "KURDISTAN",
+              "value": 1
+            },
+            {
+              "area": "TRIPOLITANIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "-",
+          "merchants": [
+            "Alexandria",
+            "Aleppo"
+          ],
+          "military": [
+            {
+              "where": "Egypt",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "Eastern Mediterranean",
+              "what": "L. Ship, Fleet: 2 Galleys"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Muslim",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-03.md › 015-1"
+        }
       },
       "firstPlayer": "venice",
       "startAge": 1,
@@ -639,7 +1372,14 @@
       "title": "Napoleon Rising (6 players)",
       "source": "scenarios/scenarios-ii-s2-04.md",
       "players": 6,
-      "realms": null,
+      "realms": [
+        "brandenburg-prussia",
+        "russia",
+        "france",
+        "spain",
+        "england",
+        "austria"
+      ],
       "realmsRaw": [
         "Prussia",
         "Russia",
@@ -648,10 +1388,7 @@
         "Great Britain",
         "Austria"
       ],
-      "unresolved": [
-        "Spain",
-        "Great Britain"
-      ],
+      "unresolved": [],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
@@ -659,7 +1396,674 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "brandenburg-prussia": {
+          "id": "brandenburg-prussia",
+          "name": "Prussia",
+          "card": "",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "name": "Berlin",
+              "large": true
+            },
+            {
+              "name": "Potsdam",
+              "large": true
+            },
+            {
+              "name": "Magdeburg",
+              "large": true
+            },
+            {
+              "name": "Silesia",
+              "large": true
+            },
+            {
+              "name": "Altmark",
+              "large": false
+            },
+            {
+              "name": "Neumark",
+              "large": false
+            },
+            {
+              "name": "Kleve",
+              "large": false
+            },
+            {
+              "name": "Bremen",
+              "large": false
+            },
+            {
+              "name": "Stettin",
+              "large": false
+            },
+            {
+              "name": "Köslin",
+              "large": false
+            },
+            {
+              "name": "Kulm",
+              "large": false
+            },
+            {
+              "name": "Danzig",
+              "large": false
+            },
+            {
+              "name": "Königsberg",
+              "large": false
+            },
+            {
+              "name": "Osterode",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "POMERANIA",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Saxony",
+            "Lübeck"
+          ],
+          "military": [
+            {
+              "where": "Brandenburg:",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Baltic Sea:",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Skagerrak:",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        },
+        "russia": {
+          "id": "russia",
+          "name": "Russia",
+          "card": "",
+          "set": "1618",
+          "religion": "Orthodox",
+          "provinces": [
+            {
+              "name": "Sarai",
+              "large": false
+            },
+            {
+              "name": "Astrakhan",
+              "large": false
+            },
+            {
+              "name": "Reval",
+              "large": false
+            },
+            {
+              "name": "Livland",
+              "large": false
+            },
+            {
+              "name": "Riga",
+              "large": false
+            },
+            {
+              "name": "Polockas",
+              "large": false
+            },
+            {
+              "name": "Smolenskas",
+              "large": false
+            },
+            {
+              "name": "Kijevas",
+              "large": false
+            },
+            {
+              "name": "Zaporoze",
+              "large": false
+            },
+            {
+              "area": "MOSCOW & RYAZAN"
+            },
+            {
+              "area": "CENTRAL RUSSIA"
+            },
+            {
+              "area": "NOVGOROD"
+            },
+            {
+              "area": "KARELIA"
+            },
+            {
+              "area": "POMORYE"
+            },
+            {
+              "area": "VOLOGDA"
+            },
+            {
+              "area": "PERM"
+            },
+            {
+              "area": "KAZAN"
+            },
+            {
+              "area": "EASTERN UKRAINE"
+            },
+            {
+              "area": "SARATOV"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Edisanas",
+              "large": false
+            },
+            {
+              "name": "Majar",
+              "large": false
+            }
+          ],
+          "influence": [
+            {
+              "area": "SJÆLLAND & FYN",
+              "value": 1
+            },
+            {
+              "area": "SVEALAND",
+              "value": 1
+            },
+            {
+              "area": "CIRCASSIA",
+              "value": 1
+            },
+            {
+              "area": "CRIMEA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Novgorod",
+            "Astrakhan"
+          ],
+          "military": [
+            {
+              "where": "Moscov & Ryazan:",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Gulf of Bothnia:",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        },
+        "france": {
+          "id": "france",
+          "name": "France",
+          "card": "",
+          "set": "1618",
+          "religion": "Catholic",
+          "provinces": [
+            {
+              "name": "Bourgogne",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Provence",
+              "large": true
+            },
+            {
+              "name": "Lorraine",
+              "large": true
+            },
+            {
+              "name": "Franche-Comté",
+              "large": false
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            },
+            {
+              "name": "Corsica",
+              "large": false
+            },
+            {
+              "name": "Sundgau",
+              "large": false
+            },
+            {
+              "area": "SEINE"
+            },
+            {
+              "area": "AQUITAINE"
+            },
+            {
+              "area": "LOIRE"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            },
+            {
+              "area": "SJÆLLAND & FYN",
+              "value": 1
+            },
+            {
+              "area": "SVEALAND",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Bordeaux",
+            "Champagne"
+          ],
+          "military": [
+            {
+              "where": "Seine:",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Gulf of Lion:",
+              "what": "L. Ship"
+            },
+            {
+              "where": "C. Mediterranean:",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Bay of Biscay:",
+              "what": "L. Ship, Fleet: 1 H. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        },
+        "spain": {
+          "id": "spain",
+          "name": "Spain",
+          "card": "",
+          "set": "1618",
+          "religion": "Catholic",
+          "provinces": [
+            {
+              "name": "Sevilla",
+              "large": true
+            },
+            {
+              "name": "Córdoba",
+              "large": false
+            },
+            {
+              "name": "Granada",
+              "large": false
+            },
+            {
+              "name": "Ceuta",
+              "large": false
+            },
+            {
+              "name": "Canarias",
+              "large": false
+            },
+            {
+              "name": "Tlemcen",
+              "large": false
+            },
+            {
+              "name": "Oran",
+              "large": false
+            },
+            {
+              "area": "CASTILE"
+            },
+            {
+              "area": "LEON"
+            },
+            {
+              "area": "ARAGON"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "NAPLES",
+              "value": 1
+            },
+            {
+              "area": "SICILY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Sevilla",
+            "N. America"
+          ],
+          "military": [
+            {
+              "where": "Castile",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "C. Atlantic",
+              "what": "L. Ship, Fleet: 1 H. Ship"
+            },
+            {
+              "where": "W. Mediterranean",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Caribbean Sea",
+              "what": "L. Ship"
+            },
+            {
+              "where": "S.W. Atlantic",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        },
+        "england": {
+          "id": "england",
+          "name": "Great Britain",
+          "card": "",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "name": "Gibraltar",
+              "large": false
+            },
+            {
+              "name": "Hannover",
+              "large": false
+            },
+            {
+              "name": "Braunschweig",
+              "large": false
+            },
+            {
+              "area": "EAST ANGLIA"
+            },
+            {
+              "area": "WALES & WESSEX"
+            },
+            {
+              "area": "NORTHUMBRIA"
+            },
+            {
+              "area": "SCOTLAND"
+            },
+            {
+              "area": "IRELAND"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "PORTUGAL",
+              "value": 2
+            },
+            {
+              "area": "SJÆLLAND & FYN",
+              "value": 1
+            },
+            {
+              "area": "SVEALAND",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "English Ch.",
+            "North Sea"
+          ],
+          "military": [
+            {
+              "where": "East Anglia",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Doggerbank",
+              "what": "L. Ship"
+            },
+            {
+              "where": "English Ch.",
+              "what": "2 L. Ships, Fleet: 1 H. Ship"
+            },
+            {
+              "where": "E. Atl.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "C. Atl.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "N.W. Atl.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Indian Ocean",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        },
+        "austria": {
+          "id": "austria",
+          "name": "Austria",
+          "card": "",
+          "set": "1618",
+          "religion": "Catholic",
+          "provinces": [
+            {
+              "name": "Milano",
+              "large": true
+            },
+            {
+              "name": "Krain",
+              "large": false
+            },
+            {
+              "name": "Rijeka",
+              "large": false
+            },
+            {
+              "name": "Zagreb",
+              "large": false
+            },
+            {
+              "name": "Cremona",
+              "large": false
+            },
+            {
+              "name": "Brugge",
+              "large": false
+            },
+            {
+              "name": "Namur",
+              "large": false
+            },
+            {
+              "name": "Luxembourg",
+              "large": false
+            },
+            {
+              "name": "Lwów",
+              "large": false
+            },
+            {
+              "area": "AUSTRIA"
+            },
+            {
+              "area": "TIROL"
+            },
+            {
+              "area": "BOHEMIA"
+            },
+            {
+              "area": "ROYAL HUNGARY"
+            },
+            {
+              "area": "HUNGARIAN PLAIN"
+            },
+            {
+              "area": "TRANSYLVANIA"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 2
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Adriatic Sea",
+            "Wien"
+          ],
+          "military": [
+            {
+              "where": "Austria",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
+        }
       },
       "firstPlayer": "brandenburg-prussia",
       "startAge": 4,
@@ -672,7 +2076,14 @@
       "title": "Here I Stand Once More (6 Players)",
       "source": "scenarios/scenarios-ii-s2-05.md",
       "players": 6,
-      "realms": null,
+      "realms": [
+        "england",
+        "france",
+        "castile",
+        "papal-states",
+        "ottomans",
+        "brandenburg"
+      ],
       "realmsRaw": [
         "England",
         "France",
@@ -681,10 +2092,7 @@
         "Ottomans",
         "Protestant League"
       ],
-      "unresolved": [
-        "Habsburgs",
-        "Protestant League"
-      ],
+      "unresolved": [],
       "edition": "1444",
       "tradeDeck": {
         "dagger": true,
@@ -695,7 +2103,642 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "england": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "London",
+              "large": true
+            },
+            {
+              "name": "Northumberland",
+              "large": false
+            },
+            {
+              "name": "York",
+              "large": false
+            },
+            {
+              "name": "Lancashire",
+              "large": false
+            },
+            {
+              "name": "Pale",
+              "large": false
+            },
+            {
+              "name": "Shrewsbury",
+              "large": false
+            },
+            {
+              "name": "Wales",
+              "large": false
+            },
+            {
+              "name": "Wessex",
+              "large": false
+            },
+            {
+              "name": "Oxford",
+              "large": false
+            },
+            {
+              "name": "Essex",
+              "large": false
+            },
+            {
+              "name": "Picardie",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "SCOTLAND",
+              "value": 3
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 2
+            },
+            {
+              "area": "PORTUGAL",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "English Ch.",
+            "North Sea"
+          ],
+          "military": [
+            {
+              "where": "East Anglia",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Doggerbank",
+              "what": "L. Ship"
+            },
+            {
+              "where": "English Ch.",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "Eastern Atl.",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        },
+        "france": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Paris",
+              "large": true
+            },
+            {
+              "name": "Champagne",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Bourgogne",
+              "large": true
+            },
+            {
+              "name": "Provence",
+              "large": true
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            },
+            {
+              "name": "Maine",
+              "large": false
+            },
+            {
+              "name": "Normandie",
+              "large": false
+            },
+            {
+              "name": "Caux",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Milano",
+              "large": true
+            },
+            {
+              "name": "Cremona",
+              "large": false
+            },
+            {
+              "name": "Nantes",
+              "large": false
+            },
+            {
+              "name": "Rennes",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "SCOTLAND",
+              "value": 2
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Bordeaux",
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Seine",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Aquitaine",
+              "what": "Army 2: 2 Infantry"
+            },
+            {
+              "where": "Gulf of Lion",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Bay of Biscay",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [
+            "LOIRE",
+            "AQUITAINE"
+          ],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        },
+        "castile": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Krain",
+              "large": false
+            },
+            {
+              "name": "Sundgau",
+              "large": false
+            },
+            {
+              "name": "Franche-Comté",
+              "large": false
+            },
+            {
+              "name": "Sardenya",
+              "large": false
+            },
+            {
+              "name": "Canarias",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Napoli",
+              "large": true
+            },
+            {
+              "name": "Salerno",
+              "large": false
+            },
+            {
+              "name": "Bari",
+              "large": false
+            },
+            {
+              "name": "Luxembourg",
+              "large": false
+            },
+            {
+              "name": "Namur",
+              "large": false
+            },
+            {
+              "name": "Artois",
+              "large": false
+            },
+            {
+              "name": "Antwerpen",
+              "large": false
+            },
+            {
+              "name": "Gent",
+              "large": false
+            },
+            {
+              "name": "Brugge",
+              "large": false
+            },
+            {
+              "name": "Breda",
+              "large": false
+            },
+            {
+              "name": "Zeeland",
+              "large": false
+            },
+            {
+              "name": "Amsterdam",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 2
+            },
+            {
+              "area": "ROYAL HUNGARY",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "BOHEMIA",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "VENETIA",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "NAPLES",
+              "value": 1
+            },
+            {
+              "area": "PORTUGAL",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Sevilla",
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Leon",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Austria",
+              "what": "Army 2: 2 Infantry"
+            },
+            {
+              "where": "Central Atlantic",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "Western Mediterranean",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Central Mediterranean",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Caribbean Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [
+            "AUSTRIA",
+            "TIROL",
+            "CASTILE",
+            "LEON",
+            "ARAGON",
+            "ANDALUCIA",
+            "SICILY"
+          ],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        },
+        "papal-states": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Roma",
+              "large": true
+            },
+            {
+              "name": "Ancona",
+              "large": false
+            },
+            {
+              "name": "Avignon",
+              "large": false
+            },
+            {
+              "name": "Ferrara",
+              "large": false
+            },
+            {
+              "name": "Parma",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "CENTRAL ITALY",
+              "value": 2
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 2
+            },
+            {
+              "area": "VENETIA",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Genoa",
+            "Adriatic Sea"
+          ],
+          "military": [
+            {
+              "where": "Central Italy",
+              "what": "Army 1: 1 Infantry"
+            },
+            {
+              "where": "Central Mediterranean",
+              "what": "L. Ship, Fleet: 2 Galleys"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        },
+        "ottomans": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Sofya",
+              "large": false
+            },
+            {
+              "name": "Silistre",
+              "large": false
+            },
+            {
+              "name": "Albania",
+              "large": false
+            },
+            {
+              "name": "Kosovo",
+              "large": false
+            },
+            {
+              "name": "Smeredevo",
+              "large": false
+            },
+            {
+              "name": "Bosnia",
+              "large": false
+            },
+            {
+              "name": "Karaman",
+              "large": false
+            },
+            {
+              "name": "Konya",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Tirgoviste",
+              "large": false
+            },
+            {
+              "name": "Buzau",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "ALGIERS",
+              "value": 2
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Alexandria",
+            "Black Sea"
+          ],
+          "military": [
+            {
+              "where": "Macedonia & Thrace",
+              "what": "Army 1: 3 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship, Fleet: 3 Galleys"
+            },
+            {
+              "where": "Black Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Muslim",
+          "areas": [
+            "NORTHERN ANATOLIA",
+            "GREECE",
+            "AYDIN"
+          ],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        },
+        "brandenburg": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Berlin",
+              "large": false
+            },
+            {
+              "name": "Potsdam",
+              "large": false
+            },
+            {
+              "name": "Altmark",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "POMERANIA",
+              "value": 2
+            },
+            {
+              "area": "PRUSSIA",
+              "value": 1
+            },
+            {
+              "area": "JUTLAND",
+              "value": 1
+            },
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "BOHEMIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Saxony",
+            "Krakow"
+          ],
+          "military": [
+            {
+              "where": "Brandenburg",
+              "what": "Army 1: 1 Infantry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Protestant",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-05.md › Player Realm Setups"
+        }
       },
       "firstPlayer": "england",
       "startAge": 2,
@@ -729,7 +2772,287 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "byzantium": {
+          "card": "016-1",
+          "provinces": [
+            {
+              "name": "Constantinople",
+              "large": true
+            },
+            {
+              "name": "Morea",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Athína",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "SERBIA & ALBANIA",
+              "value": 1
+            },
+            {
+              "area": "GREECE",
+              "value": 1
+            },
+            {
+              "area": "AEGEAN ARCHIPELAGO",
+              "value": 1
+            },
+            {
+              "area": "CYPRUS",
+              "value": 1
+            },
+            {
+              "area": "RUM",
+              "value": 1
+            },
+            {
+              "area": "TRANSCAUCASIA",
+              "value": 1
+            },
+            {
+              "area": "CIRCASSIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: MACEDONIA & THRACE, GREECE",
+          "merchants": [
+            "Black Sea",
+            "Alexandria"
+          ],
+          "military": [
+            {
+              "where": "Macedonia & Thrace",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Black Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Orthodox",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-06.md › 016-1"
+        },
+        "ottomans": {
+          "card": "006-1",
+          "provinces": [
+            {
+              "name": "Edirne",
+              "large": true
+            },
+            {
+              "name": "Hüdavendigar",
+              "large": true
+            },
+            {
+              "name": "Selanik",
+              "large": false
+            },
+            {
+              "name": "Yanya",
+              "large": false
+            },
+            {
+              "name": "Sofya",
+              "large": false
+            },
+            {
+              "name": "Silistre",
+              "large": false
+            },
+            {
+              "name": "Ankara",
+              "large": false
+            },
+            {
+              "name": "Izmir",
+              "large": false
+            },
+            {
+              "name": "Kütahya",
+              "large": false
+            },
+            {
+              "name": "Menteşe",
+              "large": false
+            },
+            {
+              "name": "Teke",
+              "large": false
+            },
+            {
+              "name": "Amasya",
+              "large": false
+            },
+            {
+              "name": "Sivas",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "KARAMAN",
+              "value": 2
+            },
+            {
+              "area": "KURDISTAN",
+              "value": 1
+            },
+            {
+              "area": "RUM",
+              "value": 1
+            },
+            {
+              "area": "WALLACHIA & BULGARIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: MACEDONIA & THRACE",
+          "merchants": [
+            "Black Sea"
+          ],
+          "military": [
+            {
+              "where": "Not on Map",
+              "what": "Army 1: 3 Infantry"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Muslim",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-06.md › 006-1"
+        },
+        "venice": {
+          "card": "014-1",
+          "provinces": [
+            {
+              "name": "Venezia",
+              "large": true
+            },
+            {
+              "name": "Verona",
+              "large": false
+            },
+            {
+              "name": "Treviso",
+              "large": false
+            },
+            {
+              "name": "Brescia",
+              "large": false
+            },
+            {
+              "name": "Zara",
+              "large": false
+            },
+            {
+              "name": "Creta",
+              "large": false
+            },
+            {
+              "name": "Naxos",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Naxos",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "GREECE",
+              "value": 1
+            },
+            {
+              "area": "AEGEAN ARCHIPELAGO",
+              "value": 1
+            },
+            {
+              "area": "EGYPT",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Albania, ›Knights",
+          "merchants": [
+            "Adriatic Sea"
+          ],
+          "military": [
+            {
+              "where": "Not on Map",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Eastern Med.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-06.md › 014-1"
+        }
       },
       "firstPlayer": "byzantium",
       "startAge": 1,
@@ -742,15 +3065,17 @@
       "title": "Glory for Ulm (solo)",
       "source": "scenarios/scenarios-ii-s2-07.md",
       "players": 1,
-      "realms": null,
+      "realms": [
+        "ulm",
+        "austria",
+        "france"
+      ],
       "realmsRaw": [
         "Ulm",
         "Austria",
-        "either France or Venice"
+        "France"
       ],
-      "unresolved": [
-        "either France or Venice"
-      ],
+      "unresolved": [],
       "edition": "1444",
       "tradeDeck": {
         "dagger": true,
@@ -761,7 +3086,278 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "ulm": {
+          "card": "017-1",
+          "provinces": [
+            {
+              "name": "Ulm",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 2
+            },
+            {
+              "area": "SWITZERLAND",
+              "value": 2
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "-",
+          "merchants": [
+            "Wien",
+            "Saxony"
+          ],
+          "military": [
+            {
+              "where": "Bavaria & Swabia",
+              "what": "Army 1: 1 Infantry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-07.md › 017-1"
+        },
+        "austria": {
+          "card": "001-1",
+          "provinces": [
+            {
+              "name": "Wien",
+              "large": true
+            },
+            {
+              "name": "Österreich",
+              "large": false
+            },
+            {
+              "name": "Steiermark",
+              "large": false
+            },
+            {
+              "name": "Kärnten",
+              "large": false
+            },
+            {
+              "name": "Lienz",
+              "large": false
+            },
+            {
+              "name": "Tirol",
+              "large": false
+            },
+            {
+              "name": "Krain",
+              "large": false
+            },
+            {
+              "name": "Sundgau",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ROYAL HUNGARY",
+              "value": 2
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 2
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            }
+          ],
+          "relations": "[Royal Marriage]: ›Hungary; Emperor of HRE; ",
+          "merchants": [
+            "Wien"
+          ],
+          "military": [
+            {
+              "where": "AUSTRIA",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "ADRIATIC SEA",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-07.md › 001-1"
+        },
+        "france": {
+          "card": "004-1",
+          "provinces": [
+            {
+              "name": "Paris",
+              "large": true
+            },
+            {
+              "name": "Champagne",
+              "large": true
+            },
+            {
+              "name": "Orléans",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Saintonge",
+              "large": false
+            },
+            {
+              "name": "Poitou",
+              "large": false
+            },
+            {
+              "name": "Armagnac",
+              "large": false
+            },
+            {
+              "name": "Limousin",
+              "large": false
+            },
+            {
+              "name": "Berry",
+              "large": false
+            },
+            {
+              "name": "Bourbon",
+              "large": false
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LANGUEDOC",
+              "value": 2
+            },
+            {
+              "area": "SCOTLAND",
+              "value": 2
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Scotland, ›Provence; [Claim]: Brittany & Normandy, Aquitaine; ",
+          "merchants": [
+            "Champagne"
+          ],
+          "military": [
+            {
+              "where": "SEINE",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "AQUITAINE",
+              "what": "Army 2: 1 Infantry"
+            },
+            {
+              "where": "BAY OF BISCAY",
+              "what": "L. Ship"
+            },
+            {
+              "where": "GULF OF LION",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-ii-s2-07.md › 004-1"
+        }
       },
       "firstPlayer": "ulm",
       "startAge": null,
@@ -794,6 +3390,156 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {
+          "netherlands": [
+            {
+              "deck": "native",
+              "label": "2A"
+            },
+            {
+              "deck": "native",
+              "label": "3B"
+            },
+            {
+              "deck": "native",
+              "label": "2H"
+            },
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "2C"
+            },
+            {
+              "deck": "native",
+              "label": "3C"
+            },
+            {
+              "deck": "native",
+              "label": "3H"
+            },
+            {
+              "deck": "native",
+              "label": "3K"
+            },
+            {
+              "deck": "native",
+              "label": "4B"
+            }
+          ],
+          "sweden": [
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2B"
+            },
+            {
+              "deck": "general",
+              "label": "2C"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "3B"
+            },
+            {
+              "deck": "general",
+              "label": "3C"
+            },
+            {
+              "deck": "general",
+              "label": "3D"
+            },
+            {
+              "deck": "general",
+              "label": "4A"
+            },
+            {
+              "deck": "general",
+              "label": "4B"
+            }
+          ],
+          "venice": [
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "3L"
+            },
+            {
+              "deck": "native",
+              "label": "3M"
+            },
+            {
+              "deck": "native",
+              "label": "2A"
+            },
+            {
+              "deck": "native",
+              "label": "2C"
+            },
+            {
+              "deck": "native",
+              "label": "2D"
+            },
+            {
+              "deck": "native",
+              "label": "2H"
+            },
+            {
+              "deck": "native",
+              "label": "3A"
+            },
+            {
+              "deck": "native",
+              "label": "4O"
+            }
+          ],
+          "portugal": [
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "2D"
+            },
+            {
+              "deck": "native",
+              "label": "2F"
+            },
+            {
+              "deck": "native",
+              "label": "2G"
+            },
+            {
+              "deck": "native",
+              "label": "2H"
+            },
+            {
+              "deck": "native",
+              "label": "3A"
+            },
+            {
+              "deck": "native",
+              "label": "3G"
+            },
+            {
+              "deck": "native",
+              "label": "3J"
+            }
+          ]
+        },
         "printed": {
           "netherlands": [
             "1D",
@@ -817,6 +3563,336 @@
           ]
         }
       },
+      "setups": {
+        "netherlands": {
+          "card": "011-1",
+          "provinces": [],
+          "provinceChoice": true,
+          "provinceOptions": [
+            [
+              {
+                "name": "Amsterdam",
+                "large": false
+              },
+              {
+                "name": "Zeeland",
+                "large": false
+              }
+            ],
+            [
+              {
+                "name": "Brugge",
+                "large": false
+              },
+              {
+                "name": "Gent",
+                "large": false
+              }
+            ],
+            [
+              {
+                "name": "Antwerpen",
+                "large": false
+              },
+              {
+                "name": "Breda",
+                "large": false
+              }
+            ]
+          ],
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "NETHERLANDS",
+              "value": 2
+            },
+            {
+              "area": "FLANDERS & WALLONIA",
+              "value": 2
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            },
+            {
+              "area": "SEINE",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Burgundy; ",
+          "merchants": [
+            "English Channel",
+            "North Sea"
+          ],
+          "military": [
+            {
+              "where": "ENGLISH CHANNEL",
+              "what": "L. Ship"
+            },
+            {
+              "where": "NORTH SEA",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-01.md › 011-1"
+        },
+        "sweden": {
+          "card": "009-1",
+          "provinces": [
+            {
+              "name": "Stockholm",
+              "large": false
+            },
+            {
+              "name": "Bergslagen",
+              "large": false
+            },
+            {
+              "name": "Östergötland",
+              "large": false
+            },
+            {
+              "name": "Hälsingland",
+              "large": false
+            },
+            {
+              "name": "Österbotten",
+              "large": false
+            },
+            {
+              "name": "Åbo",
+              "large": false
+            },
+            {
+              "name": "Nyland",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ØSTLANDET",
+              "value": 1
+            },
+            {
+              "area": "TRØNDELAG",
+              "value": 2
+            },
+            {
+              "area": "JUTLAND",
+              "value": 1
+            },
+            {
+              "area": "POMERANIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Denmark; ",
+          "merchants": [
+            "Baltic Sea",
+            "Lübeck"
+          ],
+          "military": [
+            {
+              "where": "Svealand",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Baltic Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-01.md › 009-1"
+        },
+        "venice": {
+          "card": "014-1",
+          "provinces": [
+            {
+              "name": "Venezia",
+              "large": true
+            },
+            {
+              "name": "Verona",
+              "large": false
+            },
+            {
+              "name": "Treviso",
+              "large": false
+            },
+            {
+              "name": "Brescia",
+              "large": false
+            },
+            {
+              "name": "Zara",
+              "large": false
+            },
+            {
+              "name": "Creta",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Naxos",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            },
+            {
+              "area": "GREECE",
+              "value": 1
+            },
+            {
+              "area": "AEGEAN ARCHIPELAGO",
+              "value": 1
+            },
+            {
+              "area": "EGYPT",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Albania, ›Knights; ",
+          "merchants": [
+            "Adriatic Sea",
+            "Alexandria"
+          ],
+          "military": [
+            {
+              "where": "Venetia",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship, Fleet: 2 Galleys"
+            },
+            {
+              "where": "Eastern Med.",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-01.md › 014-1"
+        },
+        "portugal": {
+          "card": "010-1",
+          "provinces": [
+            {
+              "name": "Lisboa",
+              "large": true
+            },
+            {
+              "name": "Porto",
+              "large": false
+            },
+            {
+              "name": "Beira",
+              "large": false
+            },
+            {
+              "name": "Ceuta",
+              "large": false
+            },
+            {
+              "name": "Madeira",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ARAGON",
+              "value": 2
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›England; [Claim]: Gold Coast; ",
+          "merchants": [
+            "Sevilla",
+            "Bordeaux"
+          ],
+          "military": [
+            {
+              "where": "Portugal",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Central Atlantic",
+              "what": "2 L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-01.md › 010-1"
+        }
+      },
       "firstPlayer": "netherlands",
       "startAge": 1,
       "startYear": 1444,
@@ -828,16 +3904,19 @@
       "title": "The Italian Job (2 players + 2 Bots)",
       "source": "scenarios/scenarios-iii-s3-02.md",
       "players": 2,
-      "realms": null,
+      "realms": [
+        "france",
+        "papal-states",
+        "venice",
+        "spain"
+      ],
       "realmsRaw": [
         "France",
         "Papal States",
         "Venice",
         "Spain"
       ],
-      "unresolved": [
-        "Spain"
-      ],
+      "unresolved": [],
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
@@ -845,6 +3924,52 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {
+          "papal-states": [
+            {
+              "deck": "native",
+              "label": "2A"
+            },
+            {
+              "deck": "native",
+              "label": "2C"
+            },
+            {
+              "deck": "native",
+              "label": "2D"
+            },
+            {
+              "deck": "native",
+              "label": "3C"
+            },
+            {
+              "deck": "native",
+              "label": "3D"
+            }
+          ],
+          "venice": [
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "3M"
+            },
+            {
+              "deck": "native",
+              "label": "2A"
+            },
+            {
+              "deck": "native",
+              "label": "2D"
+            },
+            {
+              "deck": "native",
+              "label": "2F"
+            }
+          ]
+        },
         "printed": {
           "papal-states": [
             "1F",
@@ -856,6 +3981,244 @@
             "1A",
             "1D"
           ]
+        }
+      },
+      "setups": {
+        "france": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Provence",
+              "large": true
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 2
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Milan; [Royal Marriage]: ›Naples; [Claim]: Naples; ",
+          "merchants": [
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Gulf of Lyon",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+        },
+        "papal-states": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Roma",
+              "large": true
+            },
+            {
+              "name": "Ancona",
+              "large": false
+            },
+            {
+              "name": "Ferrara",
+              "large": false
+            },
+            {
+              "name": "Avignon",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "CENTRAL ITALY",
+              "value": 3
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "SWITZERLAND",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Milan; ",
+          "merchants": [
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Central Italy:",
+              "what": "Army 1: 2 Mercenary Infantry"
+            },
+            {
+              "where": "C. Mediterranean",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+        },
+        "venice": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Venezia",
+              "large": true
+            },
+            {
+              "name": "Verona",
+              "large": false
+            },
+            {
+              "name": "Treviso",
+              "large": false
+            },
+            {
+              "name": "Brescia",
+              "large": false
+            },
+            {
+              "name": "Zara",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "DALMATIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Adriatic Sea"
+          ],
+          "military": [
+            {
+              "where": "Venetia:",
+              "what": "Army 1: 2 Mercenary Infantry"
+            },
+            {
+              "where": "C. Mediterranean",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship, Fleet: 3 Galleys"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
+        },
+        "spain": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Palermo",
+              "large": false
+            },
+            {
+              "name": "Messina",
+              "large": false
+            },
+            {
+              "name": "Malta",
+              "large": false
+            },
+            {
+              "name": "Sardenya",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "NAPLES",
+              "value": 3
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Naples; [Claim]: Sicily; ",
+          "merchants": [
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "C. Mediterranean",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-02.md › Player Realm Setups"
         }
       },
       "firstPlayer": "france",
@@ -889,7 +4252,373 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "austria": {
+          "id": "austria",
+          "name": "Austria",
+          "card": "001-2",
+          "set": "1618",
+          "religion": "Counter-Reformed",
+          "provinces": [
+            {
+              "name": "Silesia",
+              "large": false
+            },
+            {
+              "name": "Krain",
+              "large": false
+            },
+            {
+              "name": "Rijeka",
+              "large": false
+            },
+            {
+              "name": "Zagreb",
+              "large": false
+            },
+            {
+              "area": "AUSTRIA"
+            },
+            {
+              "area": "TIROL"
+            },
+            {
+              "area": "BOHEMIA"
+            },
+            {
+              "area": "ROYAL HUNGARY"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "SAXONY",
+              "value": 2
+            }
+          ],
+          "imperialInfluence": [
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            }
+          ],
+          "relations": "[Claim]: Mazovia & Malopolska; ",
+          "merchants": [
+            "Wien",
+            "Adriatic Sea"
+          ],
+          "military": [
+            {
+              "where": "austria",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Adriatic Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-03.md › 001-2"
+        },
+        "brandenburg-prussia": {
+          "id": "brandenburg-prussia",
+          "name": "Prussia",
+          "card": "013-2",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "name": "Berlin",
+              "large": true
+            },
+            {
+              "name": "Potsdam",
+              "large": true
+            },
+            {
+              "name": "Altmark",
+              "large": true
+            },
+            {
+              "name": "Neumark",
+              "large": false
+            },
+            {
+              "name": "Kleve",
+              "large": false
+            },
+            {
+              "name": "Königsberg",
+              "large": false
+            },
+            {
+              "name": "Osterode",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "LOWER SAXONY",
+              "value": 2
+            },
+            {
+              "area": "POMERANIA",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Pomerania, Prussia; ",
+          "merchants": [
+            "Saxony",
+            "Lübeck"
+          ],
+          "military": [
+            {
+              "where": "brandenburg",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Baltic Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-03.md › 013-2"
+        },
+        "russia": {
+          "id": "russia",
+          "name": "Russia",
+          "card": "005-2",
+          "set": "1618",
+          "religion": "Orthodox",
+          "provinces": [
+            {
+              "name": "Sarai",
+              "large": false
+            },
+            {
+              "name": "Astrakhan",
+              "large": false
+            },
+            {
+              "name": "Ladoga",
+              "large": false
+            },
+            {
+              "name": "Olonets",
+              "large": false
+            },
+            {
+              "area": "MOSCOW & RYAZAN"
+            },
+            {
+              "area": "CENTRAL RUSSIA"
+            },
+            {
+              "area": "NOVGOROD"
+            },
+            {
+              "area": "POMORYE"
+            },
+            {
+              "area": "VOLOGDA"
+            },
+            {
+              "area": "PERM"
+            },
+            {
+              "area": "KAZAN"
+            },
+            {
+              "area": "SARATOV"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Majar",
+              "large": false
+            }
+          ],
+          "influence": [
+            {
+              "area": "CRIMEA",
+              "value": 1
+            },
+            {
+              "area": "CIRCASSIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: White Ruthenia, Eastern Ukraine; ",
+          "merchants": [
+            "Kazan",
+            "Novgorod"
+          ],
+          "military": [
+            {
+              "where": "moscov & ryazan",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-03.md › 005-2"
+        },
+        "poland": {
+          "id": "poland",
+          "name": "PolandBot",
+          "card": "007-2",
+          "set": "1618",
+          "religion": "Counter-Reformed",
+          "provinces": [
+            {
+              "name": "Danzig",
+              "large": false
+            },
+            {
+              "name": "Kulm",
+              "large": false
+            },
+            {
+              "name": "Poznan",
+              "large": false
+            },
+            {
+              "name": "Kalisz",
+              "large": false
+            },
+            {
+              "name": "Sieradz",
+              "large": false
+            },
+            {
+              "name": "Livland",
+              "large": false
+            },
+            {
+              "name": "Riga",
+              "large": false
+            },
+            {
+              "name": "Goldingen",
+              "large": false
+            },
+            {
+              "name": "Edisanas",
+              "large": false
+            },
+            {
+              "name": "Zaporoze",
+              "large": false
+            },
+            {
+              "area": "MAZOVIA & MALOPOLSKA"
+            },
+            {
+              "area": "RED RUTHENIA"
+            },
+            {
+              "area": "LITHUANIA"
+            },
+            {
+              "area": "WHITE RUTHENIA"
+            },
+            {
+              "area": "WESTERN UKRAINE"
+            },
+            {
+              "area": "EASTERN UKRAINE"
+            },
+            {
+              "area": "KAZAN"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Warszawa",
+              "large": false
+            },
+            {
+              "name": "Suceava",
+              "large": false
+            },
+            {
+              "name": "Basarabia",
+              "large": false
+            }
+          ],
+          "influence": [
+            {
+              "area": "ESTONIA & LIVONIA",
+              "value": 1
+            },
+            {
+              "area": "MOLDAVIA",
+              "value": 1
+            },
+            {
+              "area": "CRIMEA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Lithuania",
+          "merchants": [
+            "Kiev"
+          ],
+          "military": [
+            {
+              "where": "Baltic Sea",
+              "what": "Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-03.md › 007-2"
+        }
       },
       "firstPlayer": "austria",
       "startAge": 3,
@@ -926,7 +4655,788 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "england": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "London",
+              "large": true
+            },
+            {
+              "name": "Paris",
+              "large": true
+            },
+            {
+              "name": "Champagne",
+              "large": true
+            },
+            {
+              "name": "Artois",
+              "large": false
+            },
+            {
+              "name": "Picardie",
+              "large": false
+            },
+            {
+              "name": "Caux",
+              "large": false
+            },
+            {
+              "name": "Normandie",
+              "large": false
+            },
+            {
+              "name": "Maine",
+              "large": false
+            },
+            {
+              "name": "Essex",
+              "large": false
+            },
+            {
+              "name": "Oxford",
+              "large": false
+            },
+            {
+              "name": "Wessex",
+              "large": false
+            },
+            {
+              "name": "Wales",
+              "large": false
+            },
+            {
+              "name": "Shrewsbury",
+              "large": false
+            },
+            {
+              "name": "Lancashire",
+              "large": false
+            },
+            {
+              "name": "York",
+              "large": false
+            },
+            {
+              "name": "Northumberland",
+              "large": false
+            },
+            {
+              "name": "Pale",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "SCOTLAND",
+              "value": 1
+            },
+            {
+              "area": "IRELAND",
+              "value": 1
+            },
+            {
+              "area": "BRITTANY & NORMANDY",
+              "value": 1
+            },
+            {
+              "area": "FLANDERS & WALLONIA",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Scotland; [Claim]: Burgundy; ",
+          "merchants": [
+            "Champagne",
+            "English Channel"
+          ],
+          "military": [
+            {
+              "where": "East Anglia:",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "English Channel",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "E. Atlantic",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        },
+        "denmark": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "København",
+              "large": true
+            },
+            {
+              "name": "Lund",
+              "large": true
+            },
+            {
+              "name": "Østjylland",
+              "large": false
+            },
+            {
+              "name": "Vestjylland",
+              "large": false
+            },
+            {
+              "name": "Slesvig",
+              "large": false
+            },
+            {
+              "name": "Holstein",
+              "large": false
+            },
+            {
+              "name": "Gotland",
+              "large": false
+            },
+            {
+              "name": "Borgarsysla",
+              "large": false
+            },
+            {
+              "name": "Akershus",
+              "large": false
+            },
+            {
+              "name": "Bergenhus",
+              "large": false
+            },
+            {
+              "name": "Trondheim",
+              "large": false
+            },
+            {
+              "name": "Lübeck",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Östergötland",
+              "large": false
+            },
+            {
+              "name": "Berslagen",
+              "large": false
+            },
+            {
+              "name": "Stockholm",
+              "large": false
+            },
+            {
+              "name": "Hälsingland",
+              "large": false
+            },
+            {
+              "name": "Österbotten",
+              "large": false
+            },
+            {
+              "name": "Åbo",
+              "large": false
+            },
+            {
+              "name": "Nyland",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "GÖTALAND & SKÅNE",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            },
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            },
+            {
+              "area": "POMERANIA",
+              "value": 1
+            },
+            {
+              "area": "PRUSSIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Sweden; [Claim]: Pomerania; ",
+          "merchants": [
+            "Lübeck",
+            "North Sea"
+          ],
+          "military": [
+            {
+              "where": "Jutland:",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "North Sea",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Skagerrak",
+              "what": "2 L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        },
+        "poland": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Kraków",
+              "large": true
+            },
+            {
+              "name": "Poznań",
+              "large": false
+            },
+            {
+              "name": "Kalisz",
+              "large": false
+            },
+            {
+              "name": "Sieradz",
+              "large": false
+            },
+            {
+              "name": "Sandomierz",
+              "large": false
+            },
+            {
+              "name": "Lublin",
+              "large": false
+            },
+            {
+              "name": "Lwów",
+              "large": false
+            },
+            {
+              "name": "Podole",
+              "large": false
+            },
+            {
+              "name": "Szepes",
+              "large": false
+            },
+            {
+              "name": "Poszony",
+              "large": false
+            },
+            {
+              "name": "Sopron",
+              "large": false
+            },
+            {
+              "name": "Pest",
+              "large": false
+            },
+            {
+              "name": "Szabolcs",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Beograd",
+              "large": false
+            },
+            {
+              "name": "Torda",
+              "large": false
+            },
+            {
+              "name": "Hunyad",
+              "large": false
+            },
+            {
+              "name": "Zagreb",
+              "large": false
+            },
+            {
+              "name": "Rijeka",
+              "large": false
+            },
+            {
+              "name": "Warszawa",
+              "large": false
+            },
+            {
+              "name": "Tirgoviste",
+              "large": false
+            },
+            {
+              "name": "Buzau",
+              "large": false
+            },
+            {
+              "name": "Sofya",
+              "large": false
+            },
+            {
+              "name": "Silistre",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "TRANSYLVANIA",
+              "value": 1
+            },
+            {
+              "area": "CROATIA & BOSNIA",
+              "value": 1
+            },
+            {
+              "area": "WALLACHIA & BULGARIA",
+              "value": 1
+            },
+            {
+              "area": "MAZOVIA & MALOPOLSKA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Royal Hungary; ",
+          "merchants": [
+            "Kiev",
+            "Kraków"
+          ],
+          "military": [
+            {
+              "where": "Mazovia & Malopolska",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        },
+        "ottomans": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Edirne",
+              "large": true
+            },
+            {
+              "name": "Hüdavendigar",
+              "large": true
+            },
+            {
+              "name": "Selanik",
+              "large": false
+            },
+            {
+              "name": "Yanya",
+              "large": false
+            },
+            {
+              "name": "Kastamonu",
+              "large": false
+            },
+            {
+              "name": "Ankara",
+              "large": false
+            },
+            {
+              "name": "Izmir",
+              "large": false
+            },
+            {
+              "name": "Kütahya",
+              "large": false
+            },
+            {
+              "name": "Teke",
+              "large": false
+            },
+            {
+              "name": "Menteşe",
+              "large": false
+            },
+            {
+              "name": "Amasya",
+              "large": false
+            },
+            {
+              "name": "Sivas",
+              "large": false
+            },
+            {
+              "name": "Trebizond",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Karaman",
+              "large": false
+            },
+            {
+              "name": "Konya",
+              "large": false
+            },
+            {
+              "name": "Adana",
+              "large": false
+            },
+            {
+              "name": "Tunis",
+              "large": false
+            },
+            {
+              "name": "Bizerte",
+              "large": false
+            },
+            {
+              "name": "Sousse",
+              "large": false
+            },
+            {
+              "name": "Tripoli",
+              "large": false
+            },
+            {
+              "name": "Mitidja",
+              "large": false
+            },
+            {
+              "name": "Kabylia",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "KURDISTAN",
+              "value": 1
+            },
+            {
+              "area": "SERBIA & ALBANIA",
+              "value": 1
+            },
+            {
+              "area": "CRIMEA",
+              "value": 1
+            },
+            {
+              "area": "KARAMAN",
+              "value": 1
+            },
+            {
+              "area": "TUNISIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Mace. & Thrace, Wallachia & Bul.; ",
+          "merchants": [
+            "Black Sea",
+            "Alexandria"
+          ],
+          "military": [
+            {
+              "where": "MACED. & THRACE",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "Aegean Sea",
+              "what": "L. Ship, Fleet: 3 Galleys"
+            },
+            {
+              "where": "E. Mediterranean",
+              "what": "L. Ship"
+            },
+            {
+              "where": "C. Mediterranean",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Muslim",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        },
+        "france": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Orléans",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Bourgogne",
+              "large": true
+            },
+            {
+              "name": "Provence",
+              "large": true
+            },
+            {
+              "name": "Bordeaux",
+              "large": true
+            },
+            {
+              "name": "Limousin",
+              "large": false
+            },
+            {
+              "name": "Berry",
+              "large": false
+            },
+            {
+              "name": "Bourbon",
+              "large": false
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            },
+            {
+              "name": "Poitou",
+              "large": false
+            },
+            {
+              "name": "Anjou",
+              "large": false
+            },
+            {
+              "name": "Saintonge",
+              "large": false
+            },
+            {
+              "name": "Armagnac",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 2
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 2
+            },
+            {
+              "area": "ARAGON",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Florence; [Claim]: Aquitaine; ",
+          "merchants": [
+            "Genoa",
+            "Bordeaux"
+          ],
+          "military": [
+            {
+              "where": "Loire",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "Gulf of Lyon",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Bay of Biscay",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        },
+        "portugal": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Lisbon",
+              "large": true
+            },
+            {
+              "name": "Beira",
+              "large": false
+            },
+            {
+              "name": "Porto",
+              "large": false
+            },
+            {
+              "name": "Galicia",
+              "large": false
+            },
+            {
+              "name": "Ceuta",
+              "large": false
+            },
+            {
+              "name": "Madeira",
+              "large": false
+            },
+            {
+              "name": "Canarias",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Salamanca",
+              "large": true
+            },
+            {
+              "name": "Madrid",
+              "large": true
+            },
+            {
+              "name": "Sevilla",
+              "large": true
+            },
+            {
+              "name": "Badajoz",
+              "large": false
+            },
+            {
+              "name": "Burgos",
+              "large": false
+            },
+            {
+              "name": "Murcia",
+              "large": false
+            },
+            {
+              "name": "Cordoba",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "CASTILE",
+              "value": 2
+            },
+            {
+              "area": "LEON",
+              "value": 1
+            },
+            {
+              "area": "ANDALUCIA",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Castile; [Claim]: ›Natal; ",
+          "merchants": [
+            "Sevilla",
+            "Ivory Coast"
+          ],
+          "military": [
+            {
+              "where": "Portugal",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "C. Atlantic",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "E. African Coast",
+              "what": "L. Ship"
+            },
+            {
+              "where": "S.E. Atlantic",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-04.md › Player Realm Setups"
+        }
       },
       "firstPlayer": "england",
       "startAge": 1,
@@ -939,16 +5449,19 @@
       "title": "The Sun God Awakens (4 players / Solo)",
       "source": "scenarios/scenarios-iii-s3-05.md",
       "players": 4,
-      "realms": null,
+      "realms": [
+        "france",
+        "castile",
+        "england",
+        "inca"
+      ],
       "realmsRaw": [
         "France",
         "Castile",
         "England",
         "Cusco/Inca"
       ],
-      "unresolved": [
-        "Cusco/Inca"
-      ],
+      "unresolved": [],
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
@@ -956,7 +5469,41 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "inca": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Cusco",
+              "large": true
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [],
+          "military": [
+            {
+              "where": "Cusco",
+              "what": "Army 1: 1 Infantry"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Inti",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-05.md › Player Realm Setups"
+        }
       },
       "firstPlayer": "france",
       "startAge": 1,
@@ -987,8 +5534,10 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
       },
+      "setups": null,
       "firstPlayer": "sweden",
       "startAge": 1,
       "startYear": 1444,
@@ -1000,7 +5549,14 @@
       "title": "Turmoil in Western Europe (6 players)",
       "source": "scenarios/scenarios-iii-s3-07.md",
       "players": 6,
-      "realms": null,
+      "realms": [
+        "portugal",
+        "france",
+        "castile",
+        "england",
+        "burgundy",
+        "aragon"
+      ],
       "realmsRaw": [
         "Portugal",
         "France",
@@ -1009,10 +5565,7 @@
         "Burgundy",
         "Aragon"
       ],
-      "unresolved": [
-        "Burgundy",
-        "Aragon"
-      ],
+      "unresolved": [],
       "edition": "1444",
       "tradeDeck": null,
       "offLimitsAreas": [],
@@ -1020,7 +5573,729 @@
       "missions": {
         "picks": 2,
         "substitutions": [],
+        "decks": {
+          "portugal": [
+            {
+              "deck": "native",
+              "label": "1F"
+            },
+            {
+              "deck": "native",
+              "label": "2B"
+            },
+            {
+              "deck": "native",
+              "label": "2D"
+            },
+            {
+              "deck": "native",
+              "label": "3B"
+            },
+            {
+              "deck": "general",
+              "label": "1B"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "2F"
+            },
+            {
+              "deck": "general",
+              "label": "2G"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "3G"
+            },
+            {
+              "deck": "general",
+              "label": "4B"
+            }
+          ],
+          "burgundy": [
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1C"
+            },
+            {
+              "deck": "general",
+              "label": "1F"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2C"
+            },
+            {
+              "deck": "general",
+              "label": "2H"
+            },
+            {
+              "deck": "general",
+              "label": "3A"
+            },
+            {
+              "deck": "general",
+              "label": "3H"
+            },
+            {
+              "deck": "general",
+              "label": "4A"
+            },
+            {
+              "deck": "general",
+              "label": "4N"
+            },
+            {
+              "deck": "general",
+              "label": "5A"
+            }
+          ],
+          "aragon": [
+            {
+              "deck": "general",
+              "label": "1A"
+            },
+            {
+              "deck": "general",
+              "label": "1D"
+            },
+            {
+              "deck": "general",
+              "label": "1F"
+            },
+            {
+              "deck": "general",
+              "label": "2A"
+            },
+            {
+              "deck": "general",
+              "label": "2D"
+            },
+            {
+              "deck": "general",
+              "label": "2F"
+            },
+            {
+              "deck": "general",
+              "label": "2H"
+            },
+            {
+              "deck": "general",
+              "label": "3D"
+            },
+            {
+              "deck": "general",
+              "label": "3J"
+            },
+            {
+              "deck": "general",
+              "label": "3M"
+            },
+            {
+              "deck": "general",
+              "label": "4O"
+            }
+          ]
+        },
         "printed": {}
+      },
+      "setups": {
+        "portugal": {
+          "card": "010-1",
+          "provinces": [
+            {
+              "name": "Lisboa",
+              "large": true
+            },
+            {
+              "name": "Porto",
+              "large": false
+            },
+            {
+              "name": "Beira",
+              "large": false
+            },
+            {
+              "name": "Ceuta",
+              "large": false
+            },
+            {
+              "name": "Madeira",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ARAGON",
+              "value": 2
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›England; [Claim]: Gold Coast; ",
+          "merchants": [
+            "Sevilla",
+            "Bordeaux"
+          ],
+          "military": [
+            {
+              "where": "Portugal",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Central Atlantic",
+              "what": "2 L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › 010-1"
+        },
+        "france": {
+          "card": "004-1",
+          "provinces": [
+            {
+              "name": "Paris",
+              "large": true
+            },
+            {
+              "name": "Champagne",
+              "large": true
+            },
+            {
+              "name": "Orléans",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Saintonge",
+              "large": false
+            },
+            {
+              "name": "Poitou",
+              "large": false
+            },
+            {
+              "name": "Armagnac",
+              "large": false
+            },
+            {
+              "name": "Limousin",
+              "large": false
+            },
+            {
+              "name": "Berry",
+              "large": false
+            },
+            {
+              "name": "Bourbon",
+              "large": false
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "LANGUEDOC",
+              "value": 2
+            },
+            {
+              "area": "SCOTLAND",
+              "value": 2
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Scotland, ›Provence; [Claim]: Aquitaine, Brittany & Normandy; ",
+          "merchants": [
+            "Champag.",
+            "Bordeaux"
+          ],
+          "military": [
+            {
+              "where": "Seine",
+              "what": "Army 1: 2 Infantry, 1 Cavalry"
+            },
+            {
+              "where": "Aquitaine",
+              "what": "Army 2: 1 Infantry"
+            },
+            {
+              "where": "Bay of Biscay",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Gulf of Lion",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › 004-1"
+        },
+        "castile": {
+          "card": "002-1",
+          "provinces": [
+            {
+              "name": "Madrid",
+              "large": true
+            },
+            {
+              "name": "Salamanca",
+              "large": true
+            },
+            {
+              "name": "Sevilla",
+              "large": true
+            },
+            {
+              "name": "Galicia",
+              "large": false
+            },
+            {
+              "name": "Badajoz",
+              "large": false
+            },
+            {
+              "name": "Córdoba",
+              "large": false
+            },
+            {
+              "name": "Burgos",
+              "large": false
+            },
+            {
+              "name": "Murcia",
+              "large": false
+            },
+            {
+              "name": "Canarias",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ARAGON",
+              "value": 2
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Andalucia; ",
+          "merchants": [
+            "Sevilla",
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Castile",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Central At.",
+              "what": "L. ship"
+            },
+            {
+              "where": "Western Med.",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › 002-1"
+        },
+        "england": {
+          "card": "003-1",
+          "provinces": [
+            {
+              "name": "London",
+              "large": true
+            },
+            {
+              "name": "Bordeaux",
+              "large": true
+            },
+            {
+              "name": "Northumberland",
+              "large": false
+            },
+            {
+              "name": "York",
+              "large": false
+            },
+            {
+              "name": "Lancashire",
+              "large": false
+            },
+            {
+              "name": "Pale",
+              "large": false
+            },
+            {
+              "name": "Shrewsbury",
+              "large": false
+            },
+            {
+              "name": "Wales",
+              "large": false
+            },
+            {
+              "name": "Wessex",
+              "large": false
+            },
+            {
+              "name": "Oxford",
+              "large": false
+            },
+            {
+              "name": "Essex",
+              "large": false
+            },
+            {
+              "name": "Caux",
+              "large": false
+            },
+            {
+              "name": "Normandie",
+              "large": false
+            },
+            {
+              "name": "Maine",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "SCOTLAND",
+              "value": 2
+            },
+            {
+              "area": "FLANDERS & WALLONIA",
+              "value": 1
+            },
+            {
+              "area": "BRITTANY & NORMANDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Portugal; ",
+          "merchants": [
+            "English Ch.",
+            "Bordeaux"
+          ],
+          "military": [
+            {
+              "where": "East Anglia",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "English Channel",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "Eastern Atlantic",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › 003-1"
+        },
+        "burgundy": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Bourgogne",
+              "large": true
+            },
+            {
+              "name": "Franche-Comte",
+              "large": false
+            },
+            {
+              "name": "Artois",
+              "large": false
+            },
+            {
+              "name": "Picardie",
+              "large": false
+            },
+            {
+              "name": "Namur",
+              "large": false
+            },
+            {
+              "name": "Luxembourg",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Gent",
+              "large": false
+            },
+            {
+              "name": "Brugge",
+              "large": false
+            },
+            {
+              "name": "Antwerpen",
+              "large": false
+            },
+            {
+              "name": "Breda",
+              "large": false
+            },
+            {
+              "name": "Amsterdam",
+              "large": false
+            },
+            {
+              "name": "Zeeland",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            },
+            {
+              "area": "LANGUEDOC",
+              "value": 1
+            },
+            {
+              "area": "FLANDERS & WALLONIA",
+              "value": 1
+            },
+            {
+              "area": "NETHERLANDS",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            },
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "",
+          "merchants": [
+            "Champag.",
+            "English Ch."
+          ],
+          "military": [
+            {
+              "where": "Burgundy",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "English Channel",
+              "what": "L. Ships"
+            },
+            {
+              "where": "North Sea",
+              "what": "L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+        },
+        "aragon": {
+          "card": "",
+          "provinces": [
+            {
+              "name": "Vàlencia",
+              "large": true
+            },
+            {
+              "name": "Barcelona",
+              "large": false
+            },
+            {
+              "name": "Zaragoza",
+              "large": false
+            },
+            {
+              "name": "Baleares",
+              "large": false
+            },
+            {
+              "name": "Sardenya",
+              "large": false
+            },
+            {
+              "name": "Palermo",
+              "large": false
+            },
+            {
+              "name": "Mesina",
+              "large": false
+            },
+            {
+              "name": "Malta",
+              "large": false
+            }
+          ],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Napoli",
+              "large": true
+            },
+            {
+              "name": "Salerno",
+              "large": false
+            },
+            {
+              "name": "Bari",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "influence": [
+            {
+              "area": "ARAGON",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "CENTRAL ITALY",
+              "value": 1
+            },
+            {
+              "area": "CORSICA & SARDINIA",
+              "value": 1
+            },
+            {
+              "area": "NAPLES",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Navarra; ",
+          "merchants": [
+            "Genoa",
+            "Adriatic Sea"
+          ],
+          "military": [
+            {
+              "where": "Aragon",
+              "what": "Army 1: 2 Infantry"
+            },
+            {
+              "where": "Gulf of Lion",
+              "what": "L. Ship"
+            },
+            {
+              "where": "C. Mediterranean",
+              "what": "Fleet: 2 Galleys"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "religion": "Catholic",
+          "areas": [],
+          "source": "scenarios/scenarios-iii-s3-07.md › Player Realm Setups"
+        }
       },
       "firstPlayer": "portugal",
       "startAge": 1,
@@ -1033,7 +6308,14 @@
       "title": "The 30 Years' War (6 players)",
       "source": "scenarios/scenarios-iii-s3-08.md",
       "players": 6,
-      "realms": null,
+      "realms": [
+        "netherlands",
+        "denmark",
+        "sweden",
+        "austria",
+        "aragon",
+        "france"
+      ],
       "realmsRaw": [
         "Netherlands",
         "Denmark",
@@ -1042,11 +6324,7 @@
         "Spain II",
         "France"
       ],
-      "unresolved": [
-        "Denmark",
-        "Sweden",
-        "Spain II"
-      ],
+      "unresolved": [],
       "edition": "1618",
       "tradeDeck": null,
       "offLimitsAreas": [],
@@ -1054,7 +6332,485 @@
       "missions": {
         "picks": null,
         "substitutions": [],
+        "decks": {},
         "printed": {}
+      },
+      "setups": {
+        "netherlands": {
+          "id": "netherlands",
+          "name": "Netherlands",
+          "card": "011-2",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "area": "NETHERLANDS"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "JUTLAND",
+              "value": 1
+            },
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Flanders & Wall.; ",
+          "merchants": [
+            "Eng. Ch.",
+            "North Sea",
+            "Champ."
+          ],
+          "military": [
+            {
+              "where": "Netherlands",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "North Sea",
+              "what": "L. Ship"
+            },
+            {
+              "where": "English Ch.",
+              "what": "2 L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 011-2"
+        },
+        "denmark": {
+          "id": "denmark",
+          "name": "Denmark",
+          "card": "008-2",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "name": "København",
+              "large": true
+            },
+            {
+              "name": "Lund",
+              "large": true
+            },
+            {
+              "name": "Gotland",
+              "large": false
+            },
+            {
+              "name": "Slesvig",
+              "large": false
+            },
+            {
+              "name": "Vestjylland",
+              "large": false
+            },
+            {
+              "name": "Østjylland",
+              "large": false
+            },
+            {
+              "name": "Akershus",
+              "large": false
+            },
+            {
+              "name": "Borgarsysla",
+              "large": false
+            },
+            {
+              "name": "Bergenhus",
+              "large": false
+            },
+            {
+              "name": "Trondheim",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [
+            {
+              "name": "Holstein",
+              "large": false
+            }
+          ],
+          "influence": [
+            {
+              "area": "LOWER SAXONY",
+              "value": 2
+            },
+            {
+              "area": "JUTLAND",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            },
+            {
+              "area": "POMERANIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Alliance]: ›Bremen, ›Brunswick; ",
+          "merchants": [
+            "Lübeck",
+            "North Sea"
+          ],
+          "military": [
+            {
+              "where": "Sjæll. & Fyn",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Skagerrak",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "North Sea",
+              "what": "L. Ship"
+            },
+            {
+              "where": "Norwegian Sea",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 008-2"
+        },
+        "sweden": {
+          "id": "sweden",
+          "name": "Sweden",
+          "card": "009-2",
+          "set": "1618",
+          "religion": "Protestant",
+          "provinces": [
+            {
+              "name": "Stockholm",
+              "large": true
+            },
+            {
+              "name": "Bergslagen",
+              "large": false
+            },
+            {
+              "name": "Hälsingland",
+              "large": false
+            },
+            {
+              "name": "Östergötland",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "LOWER SAXONY",
+              "value": 1
+            },
+            {
+              "area": "SAXONY",
+              "value": 1
+            },
+            {
+              "area": "POMERANIA",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Claim]: Pomerania; ",
+          "merchants": [
+            "Lübeck",
+            "Saxony"
+          ],
+          "military": [
+            {
+              "where": "Svealand",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Baltic Sea",
+              "what": "2 L. Ships"
+            },
+            {
+              "where": "Skagerrak",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 009-2"
+        },
+        "austria": {
+          "id": "austria",
+          "name": "Austria",
+          "card": "001-2",
+          "set": "1618",
+          "religion": "Counter-Reformed",
+          "provinces": [
+            {
+              "name": "Sundgau",
+              "large": false
+            },
+            {
+              "name": "Silesia",
+              "large": false
+            },
+            {
+              "area": "AUSTRIA"
+            },
+            {
+              "area": "TIROL"
+            },
+            {
+              "area": "BOHEMIA"
+            },
+            {
+              "area": "ROYAL HUNGARY"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "WESTPHALIA",
+              "value": 1
+            },
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 1
+            },
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [
+            {
+              "area": "BAVARIA & SWABIA",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
+          "relations": "[Alliance]: ›Bavaria; [Royal Marriage]: ›Spain II; Emperor of HRE; ",
+          "merchants": [
+            "Wien",
+            "Saxony"
+          ],
+          "military": [
+            {
+              "where": "Austria",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 001-2"
+        },
+        "aragon": {
+          "id": "aragon",
+          "name": "Spain II",
+          "card": "018-2",
+          "set": "1618",
+          "religion": "Counter-Reformed",
+          "provinces": [
+            {
+              "name": "Milano",
+              "large": true
+            },
+            {
+              "name": "Cremona",
+              "large": false
+            },
+            {
+              "name": "Franche-Comte",
+              "large": false
+            },
+            {
+              "name": "Artois",
+              "large": false
+            },
+            {
+              "name": "Namur",
+              "large": false
+            },
+            {
+              "name": "Luxembourg",
+              "large": false
+            },
+            {
+              "name": "Brugge",
+              "large": false
+            },
+            {
+              "name": "Gent",
+              "large": false
+            },
+            {
+              "name": "Antwerpen",
+              "large": false
+            },
+            {
+              "area": "ARAGON"
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "BURGUNDY",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Austria, ›France; ",
+          "merchants": [
+            "Genoa",
+            "Champ."
+          ],
+          "military": [
+            {
+              "where": "Aragon",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Gulf of Lion",
+              "what": "2 L. Ships"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 018-2"
+        },
+        "france": {
+          "id": "france",
+          "name": "France",
+          "card": "004-2",
+          "set": "1618",
+          "religion": "Counter-Reformed",
+          "provinces": [
+            {
+              "name": "Paris",
+              "large": true
+            },
+            {
+              "name": "Champagne",
+              "large": true
+            },
+            {
+              "name": "Provence",
+              "large": true
+            },
+            {
+              "name": "Lyon",
+              "large": true
+            },
+            {
+              "name": "Bourgogne",
+              "large": true
+            },
+            {
+              "name": "Toulouse",
+              "large": false
+            },
+            {
+              "name": "Montpellier",
+              "large": false
+            },
+            {
+              "name": "Picardie",
+              "large": false
+            }
+          ],
+          "distantProvinces": [],
+          "provinceChoice": false,
+          "vassals": [],
+          "influence": [
+            {
+              "area": "LOMBARDY",
+              "value": 1
+            },
+            {
+              "area": "RHINELAND",
+              "value": 1
+            }
+          ],
+          "imperialInfluence": [],
+          "relations": "[Royal Marriage]: ›Spain II; [Claim]: Burgundy, Seine; ",
+          "merchants": [
+            "Champ.",
+            "Genoa"
+          ],
+          "military": [
+            {
+              "where": "Seine",
+              "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
+            },
+            {
+              "where": "Gulf of Lion",
+              "what": "L. Ship"
+            },
+            {
+              "where": "English Ch.",
+              "what": "L. Ship"
+            }
+          ],
+          "colonists": 0,
+          "ruler": {
+            "interregnum": true,
+            "name": null,
+            "abilities": null
+          },
+          "source": "scenarios/scenarios-iii-s3-08.md › 004-2"
+        }
       },
       "firstPlayer": "netherlands",
       "startAge": 3,
