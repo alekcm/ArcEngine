@@ -4502,11 +4502,20 @@ EURules.add('explore', {
             if (!isPortKey(sail.from)) syncSlots(state, sail.from, ctx.seat);
         }
         mat.claims = (mat.claims || []).concat([area]);
+        // Explore step 3 (rules/05): "When the first Area on a Distant Continent is
+        // Discovered (a Claim has been placed), add all unused Trade Cards matching
+        // the number for this continent, and reshuffle the deck." A Scenario that
+        // took the marked cards out (§12.6, the † of S2-01) gets them back here —
+        // the Bot path has always done this, the player's Action has to as well.
+        const first = !(mat.explored || []).includes(area);
+        mat.explored = (mat.explored || []).concat([area]);
+        const cardsBack = openDistantTrade(state, area);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'explore', data: {
             seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
-            dip: dipSpent, ship: sail, next: turned.data.seat } } };
+            dip: dipSpent, ship: sail, first: !!first, cardsBack,
+            next: turned.data.seat } } };
     },
 });
 
