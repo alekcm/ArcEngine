@@ -97,6 +97,7 @@ test('морская активация: корабль выходит из по
     assert.equal(ships(state, 0, 'port:' + port.province, 'lightShip'), 0, 'из порта ушёл');
     assert.equal(P.Data.NAVAL.ACTIVATION_MP, 1, 'Naval Activation — 1 военная власть');
     assert.equal(state.mats[0].monarch.mil, mil - 1);
+    assert.equal(state.mats[0].monarch.mil, mil - P.Data.NAVAL.ACTIVATION_MP);
     assert.equal(state.turn.seat, 1, 'ход перешёл дальше');
 });
 
