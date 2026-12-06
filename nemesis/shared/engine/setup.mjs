@@ -29,6 +29,8 @@ import './turrets.mjs';
 import './actions.mjs';
 import './actions2.mjs';
 import './actions3.mjs';
+import './original-decks.mjs';
+import { ORIGINAL_CHARACTERS } from '../data/original-characters.mjs';
 import './feats.mjs';
 import './fielddata.mjs';
 import './endgame.mjs';
@@ -242,7 +244,9 @@ function assignCharacter(state, p, charId) {
     if (charId === 'ceo') { p.wounds.push('body'); p.health = Math.min(p.health, 7); }   // the Robot starts with a Body Wound
     p.colors = sp && sp.charId === charId ? sp.colors : {};
     p.parts = characterParts(charId, sp && sp.charId === charId ? sp.parts : null);
-    for (const key of Object.keys(ch.cards)) p.deck.push(charId + '.' + key + '#0');
+    // Original rules: the 2018 Action deck of the character (ten cards, the CEO's thirteen).
+    const deckCards = state.rules === 'original' && ORIGINAL_CHARACTERS[charId] ? ORIGINAL_CHARACTERS[charId].cards : ch.cards;
+    for (const key of Object.keys(deckCards)) p.deck.push(charId + '.' + key + '#0');
     for (const s of ch.startItems) {
         const def = ITEMS[s.item];
         const inst = { uid: 'it' + (++state.itemSeq), item: s.item, ammo: def.weapon ? (s.ammo !== undefined ? Math.min(s.ammo, def.weapon.max) : def.weapon.max) : undefined, broken: false, charge: def.markers, start: true };

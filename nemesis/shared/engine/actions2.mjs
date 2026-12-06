@@ -6,7 +6,8 @@ import { isAdultEquivalent } from './core.mjs';
 
 import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, roomName, tileOf, restoreHealth, removeFire,
     removeMalfunction, placeMalfunction, drawCards, discardCard, isContam, payCost, placeNoise, corridorsOf, secretTile,
-    payableCards, gainContamination, gainWound, removeWound, loseHealth, intruderLabel, HEAVY_NAMES, computerHere, breakWeapon, cardDef, removeSlime, recordTurretEntry } from './core.mjs';
+    payableCards, gainContamination, gainWound, removeWound, loseHealth, intruderLabel, HEAVY_NAMES, computerHere, breakWeapon, cardDef, removeSlime, recordTurretEntry,
+    isInfected, removeCardFromGame, infectLarva } from './core.mjs';
 import { ITEMS, dropLocked, canLoadWith, hasOpenQuest, connectedTo, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS, EVENT_CARDS } from '../data/cards.mjs';
 import { ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
 import { eventTextFor } from '../data/event-text.mjs';
@@ -607,6 +608,16 @@ OPS['card.selfRepair.pick'] = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 // Convict (cuffs)
 // ---------------------------------------------------------------------------------------------
+/** The Cuffs are off: flipped under the original rules, or already turned into the Augmented Body (Redux). */
+export const cuffsRemoved = p => !!(p.items || []).some(i => i.item === 'augmentedBody' || (i.item === 'cuffs' && (i.flipped || (i.charge ?? ITEMS.cuffs.markers) <= 0)));
+/** Flip the Cuffs. Redux prints the Augmented Body on their back: the card instance becomes that
+ *  item (same uid, no markers) and never turns back. The original rules only put the flipped
+ *  Cuffs into the backpack. */
+function flipCuffs(state, p, c) {
+    c.flipped = true;
+    if (state.rules === 'original') return;
+    c.item = 'augmentedBody'; delete c.charge; delete c.flipped;
+}
 const cuffsOn = p => {
     const c = markers(p, 'cuffs');
     if (!c) return false;
@@ -620,12 +631,52 @@ function dropCuffMarker(state, p) {
     const c = markers(p, 'cuffs'); if (!c) return;
     c.charge = Math.max(0, (c.charge ?? ITEMS.cuffs.markers) - 1);
     if (c.charge <= 0) {
-        c.flipped = true;
-        log(state, 'Наручники: снят последний жетон — наручники перевёрнуты, сняты с рук и убраны в рюкзак!', 'good');
+        flipCuffs(state, p, c);
+        log(state, state.rules === 'original'
+            ? 'Наручники: снят последний жетон — наручники перевёрнуты, сняты с рук и убраны в рюкзак!'
+            : 'Наручники: снят последний жетон — наручники перевёрнуты: теперь это «Усиленное тело» (обратно их не надеть).', 'good');
     } else {
         log(state, 'Наручники: осталось жетонов ' + c.charge + '.', 'minor');
     }
 }
+/** Augmented Body (Redux Convict): the printed passive. */
+export const hasAugmentedBody = p => !!(p && (p.items || []).some(i => i.item === 'augmentedBody'));
+// Item action: the Infection Procedure where every Infected card may be "treated" for 1 Health.
+OPS['item.augmentedBody'] = (state, step) => {
+    const p = player(state, step.player); const back = step.then || BACK;
+    const cards = p.hand.filter(isContam);
+    if (!cards.length) { log(state, pname(p) + ': заражений в руке нет.', 'minor'); next(state, back); return; }
+    const infected = [], clean = [];
+    for (const c of cards) (isInfected(state, c) ? infected : clean).push(c);
+    for (const c of clean) removeCardFromGame(state, p, c);
+    log(state, pname(p) + ' («Усиленное тело») проверяет заражения: ' + cards.length + ' карт, заражено — ' + infected.length + (clean.length ? '; незаражённые убраны из игры' : '') + '.', infected.length ? 'bad' : 'good');
+    next(state, { op: 'item.augmentedBody.next', player: p.id, left: infected, bad: 0, then: back });
+};
+OPS['item.augmentedBody.next'] = (state, step) => {
+    const p = player(state, step.player);
+    const left = [...step.left];
+    if (!left.length) {
+        if (step.bad) infectLarva(state, p);
+        next(state, step.then); return;
+    }
+    const c = left.shift();
+    if (p.health <= 1) {
+        // The last point of Health cannot pay: the card stays Infected.
+        discardCard(state, p, c);
+        next(state, { ...step, left, bad: step.bad + 1 }); return;
+    }
+    ask(state, { kind: 'choice', player: p.id, secret: true, title: 'Усиленное тело: заражённая карта (' + (step.bad + (step.left.length - left.length)) + '/' + (step.bad + step.left.length) + '). Потерять 1 здоровье, чтобы считать её незаражённой?',
+        options: [{ id: 'pay', label: 'Да: −1 здоровье, карта уходит из игры' }, { id: 'keep', label: 'Нет: карта заражена' }] },
+        { ...step, op: 'item.augmentedBody.pick', card: c, left });
+};
+OPS['item.augmentedBody.pick'] = (state, step) => {
+    const p = player(state, step.player);
+    let bad = step.bad;
+    if (step.answer === 'pay') { loseHealth(state, p, 1, 'усиленное тело'); removeCardFromGame(state, p, step.card); log(state, 'Усиленное тело: заражённая карта обезврежена ценой 1 здоровья.', 'good'); }
+    else { discardCard(state, p, step.card); bad++; }
+    if (p.status !== 'active') { next(state, step.then); return; }
+    next(state, { op: 'item.augmentedBody.next', player: p.id, left: step.left, bad, then: step.then });
+};
 OPS['card.bash'] = (state, step) => {
     const p = player(state, step.player);
     let bonus = 1;
@@ -956,6 +1007,7 @@ OPS['item2.use'] = (state, step) => {
                 { op: 'item.research', player: p.id, uid: inst.uid, then: back });
             return;
         }
+        case 'augmentedBody': next(state, { op: 'item.augmentedBody', player: p.id, then: back }); return;
         case 'navTablet': {
             p.items = p.items.filter(i => i !== inst);
             ask(state, { kind: 'choice', player: p.id, title: 'Какой двигатель проверить?', options: [1, 2, 3].map(n => ({ id: String(n), label: 'Двигатель №' + n })) }, { op: 'computer.engine', player: p.id, then: back }); return;

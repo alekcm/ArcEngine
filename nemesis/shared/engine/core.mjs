@@ -8,6 +8,7 @@ import { giveChySpore } from './chytrids.mjs';
 
 import { rand, randInt, shuffle } from '../rng.mjs';
 import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS, INTRUDER_NAMES } from '../data/cards.mjs';
+import { ORIGINAL_CHARACTERS } from '../data/original-characters.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 
 /** @type {Record<string, (state: any, step: any) => void>} */
@@ -290,6 +291,8 @@ export function cardDef(state, cardId) {
     const [key] = cardId.split('#');
     const [owner, k] = key.split('.');
     if (owner === 'field') return FIELD_DATA[k];
+    // The original ruleset deals the 2018 crew decks (data/original-characters.mjs); Redux keeps its own.
+    if (state && state.rules === 'original') { const oc = ORIGINAL_CHARACTERS[owner]; if (oc && oc.cards[k]) return oc.cards[k]; }
     const ch = CHARACTERS[owner];
     return ch ? ch.cards[k] : null;
 }

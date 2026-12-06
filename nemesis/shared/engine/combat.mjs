@@ -20,6 +20,17 @@ import { VOID_ATTACK_CARDS } from '../data/voidseeders.mjs';
 import { CHYTRID_ATTACK_CARDS } from '../data/chytrids.mjs';
 import { hasChyWeakness, giveChySpore, placeGerminator, placeMycelium, spawnChytrid, killChytrid, damageGerminator } from './chytrids.mjs';
 
+/** A kill printed on an Attack card. Augmented Body (Redux Convict): "You only die from Attacks when
+ *  your Health marker reaches the skull; ignore effects from Attacks that would immediately kill you
+ *  otherwise" — such a kill is dropped while the character still has Health. */
+function killByAttack(state, p, reason) {
+    if (p && p.status === 'active' && p.health > 0 && (p.items || []).some(i => i.item === 'augmentedBody')) {
+        log(state, '«Усиленное тело»: ' + pname(p) + ' игнорирует смертельный эффект атаки (' + reason + ').', 'good');
+        return;
+    }
+    killPlayer(state, p, reason);
+}
+
 const ATTACK_BY_ID = Object.fromEntries([...ATTACK_CARDS, ...ORIGINAL_ATTACK_CARDS, ...CARNOMORPH_ATTACK_CARDS,
     ...RX_CARNOMORPH_ATTACK_CARDS, ...VOID_ATTACK_CARDS, ...CHYTRID_ATTACK_CARDS].map(c => [c.id, c]));
 /** Printed rank names used inside the attack card texts. */
@@ -395,11 +406,11 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             case 'dmg': loseHealth(state, p, e.n + (hasAdapt(state, 'razorAppendages') ? 1 : 0), 'атака'); break;
             case 'rxDmg': loseHealth(state, p, e.n, 'атака карноморфа'); break;
             case 'rxBite':
-                if (healthState(p) === 'heavy') killPlayer(state, p, 'укус карноморфа');
+                if (healthState(p) === 'heavy') killByAttack(state, p, 'укус карноморфа');
                 else gainWound(state, p, 1);
                 break;
             case 'rxDevourButcher':
-                if (healthState(p) !== 'healthy') killPlayer(state, p, 'пожирание мясника');
+                if (healthState(p) !== 'healthy') killByAttack(state, p, 'пожирание мясника');
                 else gainWound(state, p, 1);
                 break;
             case 'rxSpawn':
@@ -418,9 +429,9 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 state.attackDeck.push(...state.attackDiscard.splice(0));
                 shuffle(state, state.attackDeck);
                 break;
-            case 'carnoKill': killPlayer(state, p, 'смертельная атака карноморфа'); break;
-            case 'voidKill': killPlayer(state, p, 'смертельная атака кошмара'); break;
-            case 'chyKill': killPlayer(state, p, 'смертельная атака хитрида'); break;
+            case 'carnoKill': killByAttack(state, p, 'смертельная атака карноморфа'); break;
+            case 'voidKill': killByAttack(state, p, 'смертельная атака кошмара'); break;
+            case 'chyKill': killByAttack(state, p, 'смертельная атака хитрида'); break;
             case 'chyMiss': log(state, 'Атака хитрида не попала.', 'good'); break;
             case 'chyGrowth': placeGerminator(state, p.room); break;
             case 'chyInfection': {
@@ -432,7 +443,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             case 'chyEntangle':
                 placeMycelium(state, p.room);
                 if (p.status === 'active') {
-                    if (p.wounds.length) killPlayer(state, p, 'опутывание');
+                    if (p.wounds.length) killByAttack(state, p, 'опутывание');
                     else loseHealth(state, p, state.chyQueenSlots.filter(Boolean).length, 'опутывание');
                 }
                 break;
@@ -442,13 +453,13 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 break;
             case 'chySpikes':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killPlayer(state, o, 'шипы хитрида');
+                    if (o.wounds.length >= 2) killByAttack(state, o, 'шипы хитрида');
                     else gainWound(state, o, 1);
                 }
                 break;
             case 'voidFrenzy':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killPlayer(state, o, 'бешенство кошмара');
+                    if (o.wounds.length >= 2) killByAttack(state, o, 'бешенство кошмара');
                     else gainWound(state, o, 1);
                 }
                 break;
@@ -470,7 +481,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             case 'contam': gainContamination(state, p, 1); break;
             case 'dieIf': {
                 const cond = e.state === 'heavy' ? hs === 'heavy' : (hs === 'injured' || hs === 'heavy');
-                if (cond) { killPlayer(state, p, 'смертельная атака'); return; }
+                if (cond) { killByAttack(state, p, 'смертельная атака'); return; }
                 break;
             }
             case 'if': {
@@ -483,7 +494,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 break;
             case 'furyRoom':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (healthState(o) === 'heavy') killPlayer(state, o, 'ярость чужого');
+                    if (healthState(o) === 'heavy') killByAttack(state, o, 'ярость чужого');
                     else if (o.id !== p.id) gainWound(state, o, 1);
                 }
                 if (p.status === 'active') gainWound(state, p, 1);
@@ -495,7 +506,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
                 log(state, 'Атака чужого проходит мимо.', 'good');
                 break;
             case 'origKill':
-                killPlayer(state, p, 'смертельная атака чужого');
+                killByAttack(state, p, 'смертельная атака чужого');
                 return;
             case 'origSlime':
                 giveSlime(state, p);
@@ -529,7 +540,7 @@ function applyAttackEffects(state, effects, it, p, step, nested) {
             }
             case 'origFrenzy':
                 for (const o of playersInRoom(state, it.room)) {
-                    if (o.wounds.length >= 2) killPlayer(state, o, 'ярость чужого');
+                    if (o.wounds.length >= 2) killByAttack(state, o, 'ярость чужого');
                     else gainWound(state, o, 1);
                 }
                 break;
@@ -792,9 +803,10 @@ OPS['shoot.fire'] = (state, step) => {
     const def = ITEMS[w.item], wd = def.weapon;
     // Weapons that allow a reroll ("may reroll the first roll, accept the second result") turn it
     // into the player's decision. The first die is rolled here, before ammo is spent.
-    if ((wd.reroll || (state.enemySet === 'voidseeders' && it.type === 'lair' && hasVoidWeakness(state, 'determination'))) && !step.rerollResolved && needsRoll) {
+    // `step.reroll`: a card grants the one reroll (original Aimed Fire).
+    if ((wd.reroll || step.reroll || (state.enemySet === 'voidseeders' && it.type === 'lair' && hasVoidWeakness(state, 'determination'))) && !step.rerollResolved && needsRoll) {
         const first = forcedRollOnce(state, step);
-        ask(state, { kind: 'choice', player: p.id, title: (wd.reroll ? '«' + def.name + '»' : 'Решительность') + ': выпало ' + fmtRoll(first) + '. Перебросить кубик боя? Второй результат окончателен.',
+        ask(state, { kind: 'choice', player: p.id, title: (wd.reroll ? '«' + def.name + '»' : step.reroll ? 'Прицельный огонь' : 'Решительность') + ': выпало ' + fmtRoll(first) + '. Перебросить кубик боя? Второй результат окончателен.',
             options: [{ id: 'reroll', label: 'Перебросить' }, { id: 'keep', label: 'Оставить' }] },
             { op: 'shoot.rerollAns', player: p.id, first, blue: step.blue, step: { ...step, answer: undefined } });
         return;

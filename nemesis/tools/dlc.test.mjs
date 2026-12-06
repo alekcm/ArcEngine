@@ -1242,6 +1242,7 @@ test('Carnomorph art lookup covers every physical event, attack and mutation wit
     // cards.js is a browser module; rewrite its single absolute import for Node without changing it on disk.
     const src = fs.readFileSync(new URL('../client/cards.js', import.meta.url), 'utf8')
         .replace("'/shared/data/cards.mjs'", JSON.stringify(new URL('../shared/data/cards.mjs', import.meta.url).href))
+        .replace("'/shared/data/original-characters.mjs'", JSON.stringify(new URL('../shared/data/original-characters.mjs', import.meta.url).href))
         .replace("'/shared/ship.mjs'", JSON.stringify(new URL('../shared/ship.mjs', import.meta.url).href));
     const { eventArt, attackArt } = await import('data:text/javascript;base64,' + Buffer.from(src).toString('base64'));
     const exists = path => assert.ok(fs.existsSync(new URL('../client/' + path, import.meta.url)), path);

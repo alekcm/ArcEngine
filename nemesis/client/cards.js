@@ -1,6 +1,16 @@
 // cards.js — card / item descriptions and HTML rendering for the client (Russian text + icons).
 
 import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS } from '/shared/data/cards.mjs';
+import { ORIGINAL_CHARACTERS } from '/shared/data/original-characters.mjs';
+
+/** Ruleset of the table on screen: the original rules show the 2018 crew decks. */
+let RULES = 'redux';
+export function setCardRules(r) { RULES = r || 'redux'; }
+function crewCard(owner, key) {
+    if (RULES === 'original' && ORIGINAL_CHARACTERS[owner] && ORIGINAL_CHARACTERS[owner].cards[key]) return ORIGINAL_CHARACTERS[owner].cards[key];
+    const ch = CHARACTERS[owner];
+    return ch && ch.cards[key] ? ch.cards[key] : null;
+}
 import { ROOM_TILES } from '/shared/ship.mjs';
 
 export function describeCard(cardId, enemySet = 'redux') {
@@ -8,8 +18,7 @@ export function describeCard(cardId, enemySet = 'redux') {
     const base = cardId.split('#')[0];
     const [owner, key] = base.split('.');
     if (owner === 'field') return Object.assign({ field: true }, FIELD_DATA[key]);
-    const ch = CHARACTERS[owner];
-    const card = ch && ch.cards[key] ? ch.cards[key] : { name: cardId, text: '' };
+    const card = crewCard(owner, key) || { name: cardId, text: '' };
     if (key === 'rest' && enemySet === 'voidseeders') return { ...card, text: 'Процедура отдыха кошмаров: заражённые карты увеличивают безумие; можно уменьшить безумие и/или просканировать инфекции в руке.' };
     if (key === 'rest' && enemySet === 'carnomorphs') return { ...card, text: 'Процедура отдыха карноморфов: проверьте заражённые карты в руке; за каждую заражённую получите фишку мутации, чистые карты удаляются из игры.' };
     if (key === 'rest' && enemySet === 'chytrids') return { ...card, text: 'Процедура инфекции при хитридах: проверьте заражённые карты; чистые удаляются из игры, заражённые оставляют инфекцию, а вылупление вместо обычного чужого создаёт отросток хитрида и снимает спору.' };
@@ -91,7 +100,7 @@ const ART_ITEMS = ['synthFood', 'stimulants', 'caffeine', 'autodoc', 'medkit', '
     'engineKey', 'extinguisher', 'glowstick', 'nemesisPlans', 'reagent', 'techPlan', 'tools', 'plasmaGun', 'flamethrower', 'hardenedArmor',
     'riotgun', 'assaultRifle', 'assaultShotgun', 'autoloaderBelt', 'automaticShotgun', 'bayonet', 'bfGun', 'biohazardArmor', 'drumMagRifle',
     'engineeringEquipment', 'gatlingGun', 'grenadeLauncher', 'handCannon', 'perimeterDevice', 'securityControl', 'smartRifle', 'sniperRifle', 'sonicGun', 'smg', 'tacticalArmor', 'tacticalHatchet', 'utilityVest', 'soldierGun', 'handgun', 'scoutRifle', 'sawedOff', 'smartGun', 'riotShotgun', 'energyPistol', 'bountyRifle',
-    'sixShooter', 'probeArm', 'xenoGun', 'survivorFavorite', 'pipe', 'cuffs', 'robot', 'ups', 'laika',
+    'sixShooter', 'probeArm', 'xenoGun', 'survivorFavorite', 'pipe', 'cuffs', 'augmentedBody', 'robot', 'ups', 'laika',
     'oculobe',
     // starting weapons and quest cards drawn for the item sheet (§47)
     'nailGun', 'labRatGun', 'needleGun', 'pilotShotgun', 'scientistPistol', 'wheelchair', 'battleSuit',
@@ -155,7 +164,12 @@ export function objectiveArt(kind) { return kind === 'corporate' ? 'art/misc/obj
 export function cardArt(cardId) {
     const [owner, key] = cardId.split('#')[0].split('.');
     if (owner === 'field') return ART_FIELD.includes(key) ? 'art/field/' + key + '.jpg' : null;
-    return ART_DECKS[owner] && ART_DECKS[owner].includes(key) ? 'art/' + owner + '/' + key + '.jpg' : null;
+    const list = ART_DECKS[owner]; if (!list) return null;
+    // Original-deck cards name the Redux illustration they share (`art`); a second Search uses the first's.
+    const d = crewCard(owner, key);
+    const alt = { repairs: 'fastRepairs', fastRepairs: 'repairs', basicRepairs: 'repairs' };
+    for (const k of [d && d.art, key, alt[(d && d.art) || key]]) if (k && list.includes(k)) return 'art/' + owner + '/' + k + '.jpg';
+    return null;
 }
 
 export function cardHtml(cardId, info, selected, enemySet = 'redux') {

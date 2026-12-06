@@ -5,6 +5,7 @@ import { bagTokenCounts } from './bag-tokens.mjs';
 import { buildMenu } from './engine/turn.mjs';
 import { handSlots, fxSequenceEnd } from './engine/core.mjs';
 import { CHARACTERS, FIELD_DATA, ITEMS } from './data/cards.mjs';
+import { ORIGINAL_CHARACTERS } from './data/original-characters.mjs';
 
 const PUBLIC_KEYS = ['lastRoll', 'lastShot', 'lastCombatAction', 'fx', 'version', 'rules', 'mode', 'round', 'phase', 'firstPlayer', 'current', 'actionsLeft', 'turnSeq', 'ship', 'roomState',
     'intruders', 'turrets', 'enemySet', 'carnomorphRedux', 'butcherHits', 'butcherDead', 'butcherDeck', 'butcherPlayed', 'chyGermSlots', 'chyQueenSlots', 'chyDeadStinkhorns', 'chyQueenDead', 'chySporesLeft', 'chyMyceliumLeft', 'chyWeaknesses', 'chyAnalyzed', 'chyOverrun', 'voidDespoilerDead', 'voidLairsDestroyed', 'voidWeaknesses', 'voidAnalyzed', 'carnomorphButcherDead', 'carnomorphAdaptations', 'carnomorphRemoved', 'fireLeft', 'malfLeft', 'time', 'selfDestruct', 'destination', 'shipDestroyed', 'podsUnlocked', 'pods', 'noiseVariant',
@@ -116,11 +117,12 @@ function promptView(state, viewer) {
 }
 
 /** Human-readable card description for hand cards (used by the client, but kept here so bots/tests can share it). */
-export function describeCard(cardId) {
+export function describeCard(cardId, rules) {
     if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Эту карту нельзя разыграть или сбросить для оплаты. Проверьте её в Хирургии, Автодоком или картой «Отдых».', contam: true };
     const base = cardId.split('#')[0];
     const [owner, key] = base.split('.');
     if (owner === 'field') return FIELD_DATA[key];
+    if (rules === 'original' && ORIGINAL_CHARACTERS[owner] && ORIGINAL_CHARACTERS[owner].cards[key]) return ORIGINAL_CHARACTERS[owner].cards[key];
     const ch = CHARACTERS[owner];
     return ch ? ch.cards[key] : { name: cardId, text: '' };
 }

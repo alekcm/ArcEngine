@@ -301,10 +301,31 @@ test('CONVICT-CUFFS-01: Convict cuffs automatically come off hands and flip when
     state.queue = [{ op: 'card.bash', player: p.id }];
     engine.run(state);
 
-    assert.equal(cuffs.charge, 0, 'Cuffs charge is 0');
-    assert.equal(cuffs.flipped, true, 'Cuffs are flipped over');
+    // Redux prints the Augmented Body on the back of the Cuffs: the same card instance turns into
+    // that item for good (no markers, nothing flips it back).
+    assert.equal(cuffs.item, 'augmentedBody', 'The flipped Cuffs are the Augmented Body');
+    assert.equal(cuffs.charge, undefined, 'The Augmented Body carries no markers');
+    assert.ok(!p.items.some(i => i.item === 'cuffs'), 'The Cuffs are gone from the character');
     assert.equal(engine.heavyCount(p), 0, 'Cuffs are no longer heavy (heavyCount=0)');
     assert.ok(engine.handSlots(state, p).every(s => s.kind === 'empty'), 'Both hands are now empty');
+});
+
+test('CONVICT-CUFFS-02: under the original rules the flipped Cuffs stay Cuffs (backpack), no Augmented Body', async () => {
+    const { createGame } = await import('../shared/engine/setup.mjs');
+    const engine = await import('../shared/engine/core.mjs');
+    await import('../shared/engine/actions2.mjs');
+    const state = createGame({ seed: 'convict-cuffs-orig', rules: 'original', players: [{ name: 'Con', charId: 'convict' }] });
+    const p = state.players[0];
+    const cuffs = p.items.find(i => i.item === 'cuffs');
+    cuffs.charge = 1;
+    state.prompt = null; state.queue = [];
+    // The original deck has no cuff-marker cards; drop the marker the way the engine does it.
+    const { cuffsRemoved } = await import('../shared/engine/actions2.mjs');
+    assert.equal(cuffsRemoved(p), false);
+    cuffs.charge = 0;
+    assert.equal(cuffsRemoved(p), true);
+    assert.equal(cuffs.item, 'cuffs');
+    assert.equal(engine.heavyCount(p), 0);
 });
 
 test('QUEST-AUDIT-01: Bloody Camouflage requires Nest room and no intruders', async () => {

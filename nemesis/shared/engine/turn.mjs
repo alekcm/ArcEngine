@@ -6,7 +6,7 @@ import { OPS, ask, next, later, log, player, pname, removeCardFromGame, intruder
     HEAVY_NAMES, itemDef, healthState, activePlayers, fx, playersInRoom, corridorsOf, computerHere, HIBERNATION_TIME } from './core.mjs';
 import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repairOptions } from './actions.mjs';
-import { ITEMS, dropLocked, CHARACTERS, OBJECTIVES, WOUNDS, objectiveTextOf, hasOpenQuest } from '../data/cards.mjs';
+import { ITEMS, dropLocked, CHARACTERS, OBJECTIVES, WOUNDS, FEATS, objectiveTextOf, hasOpenQuest } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
 import { canFire } from './combat.mjs';
 import { mutationActionAvailability } from './carnomorph-mutations.mjs';
@@ -316,11 +316,16 @@ OPS['turn.do'] = (state, step) => {
             log(state, pname(p) + ' пасует.', 'action');
             next(state, { op: 'pass.discard', player: p.id });
             return;
-        case 'objective':
-            ask(state, { kind: 'choice', player: p.id, secret: true, title: 'Выберите цель, которую оставите (вторая уходит из игры)',
+        case 'objective': {
+            // The deck viewer lets a player start this action by clicking a Feat in the shared pool:
+            // the clicked Feat is remembered and taken once the Objective has been kept, so the
+            // player is not asked a second time which Feat they wanted.
+            const feat = typeof a.feat === 'string' && (state.feats || []).includes(a.feat) ? a.feat : undefined;
+            ask(state, { kind: 'choice', player: p.id, secret: true, title: 'Выберите цель, которую оставите (вторая уходит из игры)' + (feat ? ' — затем подвиг «' + FEATS[feat].name + '»' : ''),
                 options: p.objectives.map(o => ({ id: o.id, label: OBJECTIVES[o.kind][o.id].name, desc: objectiveText(state, o) })) },
-                { op: 'objective.pick', player: p.id });
+                { op: 'objective.pick', player: p.id, feat });
             return;
+        }
         case 'drop': {
             // Laika cannot be discarded (printed on her card).
             const opts = p.items.filter(i => i.item !== 'laika').map(i => ({ id: 'item:' + i.uid, item: i.item, label: ITEMS[i.item].name }));
@@ -384,6 +389,8 @@ function useContainment(state, p) {
     log(state, pname(p) + ' играет «Изоляция» (реакция): требование «не в бою» проигнорировано.', 'good');
 }
 export function interruptible(state, p, then, label, itemUid) {
+    // Augmented Body (Redux Convict, printed): "Your Actions and cards cannot be Interrupted."
+    if ((p.items || []).some(i => i.item === 'augmentedBody')) return then;
     return { op: 'react.interrupt', player: p.id, label, itemUid, then };
 }
 const hasEffect = (state, o, eff) => o.hand.find(c => (cardDef(state, c) || {}).effect === eff);
@@ -419,6 +426,7 @@ OPS['objective.pick'] = (state, step) => {
     const keep = p.objectives.find(o => o.id === step.answer);
     p.objective = keep; p.objectives = [keep];
     log(state, pname(p) + ' выбирает цель.', 'action');
+    if (step.feat && (state.feats || []).includes(step.feat)) { next(state, { op: 'feat.pick', player: p.id, answer: step.feat, then: { op: 'turn.choose' } }); return; }
     next(state, { op: 'feat.offer', player: p.id, then: { op: 'turn.choose' } });
 };
 OPS['drop.choice'] = (state, step) => {

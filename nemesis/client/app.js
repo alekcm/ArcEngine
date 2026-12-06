@@ -14,7 +14,7 @@ import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
-import { cardArt, cardHtml, computerArt, describeCard, esc, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
+import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
 import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits } from '/shared/ship.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
@@ -129,6 +129,7 @@ function onMessage(m) {
             if (!m.view) { app.view = null; $('hud').classList.add('hidden'); $('lobby').classList.remove('hidden'); $('endOverlay').classList.add('hidden'); return; }
             if (app.labWorkshop) closeLabWorkshop(false);
             app.me = m.you; app.host = m.host;
+            setCardRules(m.view.rules);
             if (m.full) {
                 app.logEntries = [];
                 // A reconnect, undo or restored game is a new baseline, not new table events.
@@ -2118,7 +2119,9 @@ function sheetItemHtml(inst, picks, actKey) {
         (art ? '<div class="si-art" style="background-image:url(' + art + ')"></div>' : '') +
         '<div><b>' + esc(itemName) + (d.quest ? ' · квестовый' : '') + (isCuffsFlipped ? ' · перевёрнуты 🔓' : '') + '</b>' + itemDeckBadge(d.deck) + '<small>' + esc(itemText) + '</small>' +
         '<small style="color:#8394a8">' + esc(meta.join(' · ')) + '</small></div>' +
-        (pick ? '<span class="si-pick">Выбрать</span>' : actKey ? '<span class="si-use">Использовать</span>' : '') + '</div>';
+        // No "Use" badge on items and weapons: it crowded the text column and made the rules text
+        // wrap badly. The row itself stays clickable (data-act), highlighted by the .usable style.
+        (pick ? '<span class="si-pick">Выбрать</span>' : '') + '</div>';
 }
 /** A centred warning: an answer the rules will not accept, with the reason the card already
  *  carries. It never sends anything to the engine — the sheet stays exactly as it was. */
@@ -2418,7 +2421,7 @@ function deckList(kind, v, me) {
         // The shared Feat pool: after keeping an Objective a player takes one Feat, resolves it and the
         // card leaves the game. Both parts are public, so the viewer shows the pool and what is gone.
         const pool = v.feats || [], used = v.featsUsed || [];
-        for (const k of pool) if (FEATS[k]) list.push({ name: FEATS[k].name, text: FEATS[k].text, tag: 'в запасе', art: 'art/feat/' + k + '.jpg', state: 'deck' });
+        for (const k of pool) if (FEATS[k]) list.push({ name: FEATS[k].name, text: FEATS[k].text, tag: 'в запасе', art: 'art/feat/' + k + '.jpg', state: 'deck', feat: k });
         for (const k of used) if (FEATS[k] && !pool.includes(k)) list.push({ name: FEATS[k].name, text: FEATS[k].text, tag: 'выбыл из игры', art: 'art/feat/' + k + '.jpg', state: 'spent' });
         return {
             note: 'Подвиги — общий запас команды на всю партию: после выбора цели вы берёте из него один подвиг, сразу разыгрываете его (или убираете без розыгрыша) — и карта уходит из игры. В запасе: ' + pool.length + ' из ' + (pool.length + used.length) + '.',
@@ -2509,11 +2512,25 @@ function openDeck(kind, quiet) {
     $('deckBody').innerHTML = '<div class="deck-tabs">' + tabs.map(k => '<button class="btn small' + (k === app.deckKind ? ' active' : '') + '" data-deck="' + k + '">' + esc(DECK_TITLES[k].split(' · ')[0]) + ' (' + (counts[k] || 0) + ')</button>').join('') + '</div>' +
         (note ? '<div class="hint deck-note">' + esc(note) + '</div>' : '') +
         (cards.length ? '<div class="deck-row">' + cards.map(c =>
-            '<div class="deck-card st-' + esc(c.state || 'deck') + (c.art ? ' has-art' : '') + (c.contam ? ' contam' : '') + '">' +
+            '<div class="deck-card st-' + esc(c.state || 'deck') + (c.art ? ' has-art' : '') + (c.contam ? ' contam' : '') + (c.feat ? ' clickable' : '') + '"' +
+            (c.feat ? ' data-feat="' + esc(c.feat) + '" title="Нажмите, чтобы взять этот подвиг: сначала вы выберете, какую цель оставить"' : '') + '>' +
             (c.art ? '<i class="dart" style="background-image:url(' + esc(c.art) + ')"></i>' : '') +
             (c.tag ? '<span class="tag">' + esc(c.tag) + '</span>' : '') + '<b>' + esc(c.name) + '</b><small>' + esc(c.text || '') + '</small></div>').join('') + '</div>'
             : '<div class="deck-empty">Здесь пусто.</div>');
     for (const b of $('deckBody').querySelectorAll('[data-deck]')) b.onclick = () => openDeck(b.dataset.deck);
+    // A Feat in the pool is taken through the free "choose an Objective" action: the click starts that
+    // action with the Feat attached, the engine then asks which Objective to keep (Esc takes the step
+    // back, as with any prompt) and hands over the clicked Feat without a second question.
+    for (const b of $('deckBody').querySelectorAll('[data-feat]')) b.onclick = () => {
+        const pr = turnMenuPrompt();
+        const a = menuActionOf(pr, 'objective');
+        if (!pr) { notice('Подвиг берут в свой ход вместе с выбором цели.', 'error'); return; }
+        if (!a) { notice('Цель уже выбрана — подвиг за неё получен или упущен.', 'error'); return; }
+        if (!a.enabled) { notice(a.reason || 'Сейчас нельзя выбрать цель.', 'error'); return; }
+        $('deckOverlay').classList.add('hidden');
+        act({ action: 'objective', feat: b.dataset.feat });
+        Snd.play('click');
+    };
     $('deckOverlay').classList.remove('hidden');
     if (keep && box) box.scrollTop = keep;
     if (row) { const again = $('deckBody').querySelector('.deck-row'); if (again) again.scrollLeft = row; }
