@@ -95,7 +95,16 @@ const REALM_ALIAS = {
 // scoped to the Scenario whose Player Realms / Curia line prints them.
 const SCENARIO_REALM_ALIAS = {
     'S1-05': { 'spain-i': 'castile' },
-    'S3-08': { 'spain-ii': 'aragon' },
+    'S3-08': { 'spain-ii': 'aragon', 'spain': 'aragon' },
+    // S2-04 is played on the 1618 side and seats the Realm the aid still calls
+    // England under its later name: the same Realm, one printed name each.
+    'S2-04': { 'great-britain': 'england', 'britain': 'england' },
+    // S2-05 seats the Habsburg inheritance under the family name (its card 102-2
+    // is the Castile/aSpain start) and the Protestant League under the Realm that
+    // leads it: the aid calls that card "Brandenburg" (113-2).
+    'S2-05': { habsburgs: 'castile', 'habsburg': 'castile',
+        'protestant-league': 'brandenburg', 'protestant-l': 'brandenburg',
+        'protestant-league-brandenburg': 'brandenburg' },
 };
 
 // ---------------------------------------------------------------------------
@@ -469,7 +478,9 @@ function parseMissionSheet(name) {
     const missions = [];
     for (const block of text.split(/\n## /).slice(1)) {
         const lines = block.split('\n');
-        const head = /^(r\d+c\d+)\s+—\s+(.+)$/.exec(lines[0]);
+        // "r01c01, r01c02 — Rearmament": one face standing in several columns, so
+        // the heading lists every position of the same card.
+        const head = /^((?:r\d+c\d+)(?:\s*,\s*r\d+c\d+)*)\s+—\s+(.+)$/.exec(lines[0]);
         if (!head) continue;
         const body = lines.slice(1).join('\n');
         const prestige = /Престиж:\s*(\d+)/.exec(body);
@@ -480,9 +491,11 @@ function parseMissionSheet(name) {
         // of Castile (Spain is the same Realm later in the game), so the first
         // name is the affiliation and the whole sheet name is kept as the deck.
         const realms = realm ? realm[1].split('-') : ['generic'];
+        const positions = head[1].split(/\s*,\s*/).filter(Boolean);
         missions.push({
-            id: (realm ? realm[1].toUpperCase() : 'GENERIC') + '-' + head[1],
-            position: head[1],
+            id: (realm ? realm[1].toUpperCase() : 'GENERIC') + '-' + positions[0],
+            position: positions[0],
+            positions,
             realm: realms[0],
             deck: realm ? realm[1] : 'generic',
             title: head[2].trim(),
@@ -494,6 +507,57 @@ function parseMissionSheet(name) {
         });
     }
     return missions;
+}
+
+/**
+/**
+ * The Realm-specific Mission sheets of Defying Destiny: `dd-missions-*.md`. The
+ * Realm is the `## Name` heading, the card's own column and row are `### cN-rN`,
+ * and the printed face is the same shape a 2023 sheet has (Prestige, chain,
+ * condition, Effect). These cards belong to the Realms that print them, never to
+ * the Generic deck, so they carry their own deck id.
+ * @returns {Array<any>}
+ */
+function parseDdMissions(name) {
+    const rel = 'cards/' + name;
+    const text = read(rel);
+    const out = [];
+    for (const block of text.split(/\n## /).slice(1)) {
+        const lines = block.split('\n');
+        const head = lines[0].trim();
+        const faces = lines.slice(1).join('\n').split(/\n### /).slice(1);
+        if (!faces.length) continue;
+        const slug = head.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+        for (const face of faces) {
+            const rows = face.split('\n');
+            const card = /^(c\d+-r\d+)\s+—\s+(.+)$/.exec(rows[0]);
+            if (!card) continue;
+            const rest = rows.slice(1).join('\n');
+            const prestige = /Престиж:\s*(\d+)/.exec(rest);
+            const chain = /Цепочка:\s*([^\n]+)/.exec(rest);
+            const effectAt = rest.search(/\*\*Effect:\*\*|\bEffect:/);
+            const condition = rest.slice(0, effectAt >= 0 ? effectAt : rest.length);
+            const effect = effectAt >= 0
+                ? rest.slice(effectAt).replace(/^\*\*Effect:\*\*\s*|^Effect:\s*/, '').trim()
+                : '';
+            const requirement = condition.split('\n')
+                .find(line => line.trim() && !/^(\*\*)?(Герб|Престиж|Цепочка)\b/.test(line.trim()));
+            out.push({
+                id: head.toUpperCase().replace(/[^A-Z]+/g, '-').replace(/^-|-$/g, '') + '-' + card[1],
+                position: card[1],
+                realm: slug,
+                deck: 'dd-' + slug,
+                title: card[2].trim(),
+                prestige: prestige ? Number(prestige[1]) : 0,
+                chain: chain ? chain[1].trim() : '',
+                requirement: requirement ? requirement.trim() : '',
+                effect,
+                text: rest.split('\n').map(l => l.trim()).filter(Boolean),
+                source: rel + ' ' + card[1],
+            });
+        }
+    }
+    return out;
 }
 
 /**
@@ -705,7 +769,7 @@ function realmNamer(all, scenarioId = '') {
         const head = full.replace(/\.$/, '');
         if (!known.has(head)) known.set(head, r.id);
     }
-    return raw => {
+    const realName = raw => {
         const contextual = SCENARIO_REALM_ALIAS[scenarioId] && SCENARIO_REALM_ALIAS[scenarioId][slug(raw)];
         if (contextual && all.some(r => r.id === contextual)) return contextual;
         // Roman numerals are normally a version label, but never assume that for
@@ -728,6 +792,18 @@ function realmNamer(all, scenarioId = '') {
         // this fact for every other reader of a printed name.
         const alias = REALM_ALIAS[slug(raw)];
         return alias && all.some(r => r.id === alias) ? alias : '';
+    };
+    return raw => {
+        // "›Cusco/Inca" prints ONE Realm under both its names (the capital and
+        // the empire): the sheet's own aid lists it as Inca, so either half names it.
+        const halves = String(raw || '').split('/').map(part => part.trim()).filter(Boolean);
+        if (halves.length > 1) {
+            for (const part of halves) {
+                const one = realName(part);
+                if (one) return one;
+            }
+        }
+        return realName(raw);
     };
 }
 
@@ -997,9 +1073,15 @@ function setupTown(text) {
 
 /** One 1618 card record of a Realm: the same fields a 1444 setup card has. */
 function card1618(realmId, card, source) {
-    const provinces = (card.provinces || []).map(setupTown)
-        .concat((card.extra || []).map(setupTown))
-        .concat((card.areas || []).map(area => ({ area })));
+    // "All Provinces in X" is a whole Area the Realm holds, not a Town: it goes to
+    // `areas` the way `parseSetupCard` writes it, so a reader of a mat never has
+    // to tell a Town from a bare `{area}` entry in the same list.
+    const provinces = (card.provinces || []).map(raw => {
+        const [name, mark] = String(raw).split('\u0000');
+        return { name, large: mark === 'L' };
+    })
+        .concat((card.extra || []).map(setupTown));
+    const areas = (card.areas || []).slice();
     const distant = (card.distant || []).map(setupTown);
     return {
         id: realmId,
@@ -1009,7 +1091,14 @@ function card1618(realmId, card, source) {
         religion: card.religion || '',
         provinces,
         distantProvinces: distant,
-        provinceChoice: false,
+        // The Areas the card names whole ("All Provinces in Moscow & Ryazan").
+        areas,
+        provinceChoice: Boolean(card.provinceChoice),
+        // A choice is a list of pairs of `{name, large}` Provinces, the same shape
+        // `parseSetupCard` prints, so every reader of a mat reads one shape.
+        ...(card.provinceChoice ? {
+            provinceOptions: (card.provinceOptions || []).map(pair => pair.map(name => ({ name, large: false }))),
+        } : {}),
         vassals: (card.vassals || []).map(name => ({ name, large: false })),
         influence: (card.influence || []).map(([area, value]) => ({ area, value })),
         imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
@@ -1025,6 +1114,338 @@ function card1618(realmId, card, source) {
         // the Scenario tables: a mat without one opens as an interregnum, and no
         // name or skill is invented here.
         ruler: { interregnum: true, name: null, abilities: null },
+        source,
+    };
+}
+
+/**
+ * A "Player Realm Setups" table (S3-08 prints one for its six Realms, and it
+ * overrides the generic setup cards: "Realm setups differ significantly from the
+ * Setup Cards"). Each row is `| ›Realm (Setup Card NNN-2) | t: …; v: … | Influence |
+ * State Religion: … | Merchants | Military |`, and every cell is read as the page
+ * prints it — nothing is filled in from the 1444 card the row names.
+ * @returns {Record<string, any>} realmId -> the card, in `card1618`'s shape
+ */
+function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
+    const out = {};
+    // A row may print its Realm with the › markup or as a bare name (S3-02 seats
+    // its two Bots as plain "FranceBot" / "SpainBot": the booklet's own note says
+    // Bot rows carry no ›).
+    const rows = text.split('\n').filter(line => /^\|\s*›?[A-Za-zÀ-ÿ]/.test(line) && line.split('|').length >= 7);
+    for (const line of rows) {
+        const cells = line.split('|').slice(1, -1).map(c => c.trim());
+        // The row prints "(Setup Card 004-2)" on some cards and "(Setup card 008-2)"
+        // on others, and Aragon's row carries its own parenthetical first.
+        const head = /^›?(.+?)\s*(?:\(Setup card ([^)]+)\))?$/i.exec(
+            cells[0].replace(/\s*\((?!Setup card)[^)]*\)/gi, ''));
+        if (!head) continue;
+        // "FranceBot" and "SpainBot" are the printed names of those seats: the
+        // "Bot" suffix names the deck that plays them, not another Realm.
+        const printedName = head[1].trim().replace(/\s*Bot$/i, '');
+        const id = named(printedName);
+        if (!id) continue;
+        // "same setup as in S3-01" is a POINTER, not a card: the row carries no
+        // Provinces of its own, so the Realm keeps the card printed elsewhere.
+        if (/same setup as in/i.test(cells[1] || '')) continue;
+        const card = { card: (head[2] || '').trim(), name: head[1].trim(), provinces: [], extra: [],
+            areas: [], vassals: [], influence: [], imperialInfluence: [], relations: '',
+            merchants: [], military: [], provinceChoice: false, set: edition };
+        // Provinces: "t: All in Austria, Tirol, Bohemia, Royal Hungary, plus Sundgau"
+        // and "v: Holstein". A trailing "(L)" marks a Large Town; "(u)" a Religion
+        // token, which is not a Province of this list.
+        const provCell = cleanCell(cells[1] || '');
+        // "Choose between: Amsterdam and Zeeland, or Vlaanderen and Gent" is the
+        // printed province CHOICE of the setup card, not a list of Towns.
+        const choose = /Choose between:\s*([^;|]*)/i.exec(provCell);
+        const townsPart = choose ? null : /t:\s*([^;|]*)/.exec(provCell);
+        if (townsPart) {
+            // "All Provinces in Austria, Tirol, Castile, Leon, Aragon, Andalucia, and
+            // Sicily, plus: Krain, Sundgau" — the whole phrase is AREAS: every name
+            // after "in" and before "plus" is one, and the names after "plus"
+            // are individual Towns OR Areas, told apart by the map below.
+            const parts = String(townsPart[1]).split(/\bplus:?\s+/i);
+            const areaPhrase = /All\s+(?:Provinces?\s+)?in\s+(.+)$/i.exec(parts[0]);
+            if (areaPhrase) {
+                for (const name of splitNames(areaPhrase[1].replace(/\band\b/gi, ','))) {
+                    const key = EUGeographyNames(name);
+                    if (key) card.areas.push(key);
+                }
+                parts[0] = '';
+            }
+            for (const raw of splitNames(parts.join(', '))) {
+                const large = /\(L\)\s*$/i.test(raw);
+                // "(u)" marks a Religion token standing on the Town (it may sit
+                // mid-list: "Polockas (u), Smolenskas"); "(L)" marks a Large one.
+                const clean = raw.replace(/\s*\((?:L|u)\)\s*/gi, ' ').replace(/^plus\s+/i, '')
+                    .replace(/\s+/g, ' ').trim();
+                if (!clean) continue;
+                // "Bohemia", "Royal Hungary": the card names an AREA here, because
+                // the map prints no Town of that name. A name that IS a Province
+                // (Tirol, Sundgau) stays a Province — the map's own answer decides.
+                // "Cusco" on S3-05's card is the map's `Cuzco`: the alias list
+                // decides, so the data holds the spelling every reader resolves.
+                const canon = PROVINCE_CANON.get(clean.toUpperCase()) || clean;
+                if (!PROVINCE_KEYS.has(canon.toUpperCase()) && EUGeographyNames(clean)) {
+                    card.areas.push(EUGeographyNames(clean));
+                } else {
+                    card.provinces.push(large ? canon + '\u0000L' : canon);
+                }
+            }
+        }
+        const vassalPart = /v:\s*([^;|]*)/.exec(provCell);
+        if (vassalPart) {
+            for (const raw of splitNames(vassalPart[1])) {
+                // "v: Karaman (2), Kurdistan (1)" on S2-01's Ottomans row is the
+                // printed Influence line of card 006-1, not a list of vassal Towns:
+                // a number in parentheses names an Area to place Influence in.
+                const pair = /^(.+?)\s*\((\d+)\)$/.exec(raw.trim());
+                if (pair && EUGeographyNames(pair[1].trim())) {
+                    card.influence.push([EUGeographyNames(pair[1].trim()), Number(pair[2])]);
+                    continue;
+                }
+                const vassalLarge = /\(L\)\s*$/i.test(raw);
+                const clean = raw.replace(/\s*\((?:L|u)\)\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+                // A vassal Town prints its size exactly like an owned one
+                // ("v: Napoli (L)"), so the flag travels with the name.
+                if (clean) card.vassals.push(vassalLarge ? clean + '\u0000L' : clean);
+            }
+        }
+        // The columns a table prints after the Provinces are read by WHAT they
+        // hold, not by their position: S2-01's Ottomans row has no Influence cell
+        // of its own (the printed card 006-1 carries that line) and its Z/A/M/G
+        // column therefore sits where the other rows keep Influence. A cell is
+        // classified once, and each kind is read by its own rule.
+        // `[Trade Node]` and `[Influence]` are printed ICONS, not notes: only the
+        // transcription's own `[sic; …]` notes are dropped before classifying.
+        const rest = cells.slice(2).map(cell => String(cell).replace(/\s*\[sic[^\]]*\]/gi, ''));
+        // "Portugal (1) [зачёркнуто в издании — см. примечание]" strikes the whole
+        // ENTRY, not just its note: the bracket is a claim about the row, so the
+        // name and number before it are what the Scenario does NOT give.
+        const rest2 = rest.map(cell => cell.replace(/([^,;]+?)\s*\[зачёркнуто[^\]]*\]/gi, ''));
+
+        const isReligion = cell => /State Religion:/i.test(cell);
+        const isMilitary = cell => /\((?:Army|Fleet)\b/i.test(cell);
+        const isMerchants = cell => /\[Trade Node\]|\bN\s*$|\bN\s*,/.test(cell) && !/State Religion:/i.test(cell);
+        // Influence is the only kind printed as "NAME (number)" areas with no
+        // Army behind them; a cell with neither a label nor a Trade Node is it.
+        const isInfluence = cell => pairsOf(cell).length > 0 && !isReligion(cell) && !isMilitary(cell);
+        const infCells = rest2.filter(isInfluence);
+        for (const cell of infCells) {
+            const imperial = /Imperial\s*\[Influence\]:\s*(.*)$/i.exec(cell);
+            const plainInf = imperial ? cell.slice(0, imperial.index) : cell;
+            for (const [area, value] of pairsOf(plainInf)) card.influence.push([area, value]);
+            if (imperial) for (const [area, value] of pairsOf(imperial[1])) card.imperialInfluence.push([area, value]);
+        }
+        // Z/A/M/G: State Religion, Alliances, Royal Marriages, Claims.
+        const relCell = rest2.find(isReligion) || '';
+        const religion = /State Religion:\s*([^;]+)/i.exec(relCell);
+        if (religion) card.religion = religion[1].trim();
+        const alli = /\bA:\s*([^;]+)/.exec(relCell);
+        if (alli) card.relations += '[Alliance]: ' + alli[1].trim() + '; ';
+        const marr = /\bM:\s*([^;]+)/.exec(relCell);
+        if (marr) card.relations += '[Royal Marriage]: ' + marr[1].trim() + '; ';
+        const clai = /\b(?:G|F):\s*([^;]+)/.exec(relCell);
+        if (clai) card.relations += '[Claim]: ' + clai[1].trim() + '; ';
+        if (/Emperor of HRE/i.test(relCell)) card.relations += 'Emperor of HRE; ';
+        // Merchants: "Wien [Trade Node], Saxony [Trade Node]" or "Black Sea N".
+        for (const cell of rest2.filter(isMerchants)) {
+            for (const raw of splitNames(cell)) {
+                // "Black Sea N" is the printed short tail of "Black Sea [Trade
+                // Node]": the setup cards write the node, the tables write "N".
+                const name = raw.replace(/\s*\[Trade Node\]/gi, '').replace(/\s+N$/, '').trim();
+                if (name) card.merchants.push(name);
+            }
+        }
+        // Military: "Austria (Army 1: 2 Infantry, 1 Cavalry, 1 Artillery), Baltic Sea (2 L. Ships)".
+        for (const cell of rest2.filter(isMilitary)) {
+            for (const piece of splitParens(cell)) {
+                const m = /^(.+?)\s*\((.+)\)$/.exec(piece.trim());
+                if (!m) continue;
+                // "FranceBot (Army 1: 7 Infantry)" names the SEAT, not a place on
+                // the board: the booklet's Bot rows put the deck's name where a
+                // player's row puts its Realm, and pieces stand on the Towns.
+                if (/Bot$/i.test(m[1].trim())) continue;
+                const whereRaw = m[1].replace(/\s*\[[^\]]*\]/g, '').trim();
+                // "Cusco (Army 1: …)" on S3-05's card names the map's `Cuzco`.
+                const whereCanon = PROVINCE_CANON.get(whereRaw.toUpperCase()) || whereRaw;
+                card.military.push([whereCanon, m[2].trim()]);
+            }
+        }
+        if (choose) {
+            const options = choose[1].split(/,\s*or\s+/i).map(option => splitNames(
+                option.replace(/^or\s+/i, '').replace(/\s+and\s+/gi, ', ')));
+            card.provinceOptions = options.filter(o => o.length);
+            card.provinceChoice = true;
+            // The printed card the row names is the statement of its own Provinces:
+            // S3-01 writes "Vlaanderen" for the Low Countries pair where card 011-1
+            // prints Brugge, and the map has no Province of the first name — so the
+            // pairs come from the card, and the table only says there is a choice.
+            const ownCard = cards.get(id);
+            const printedPairs = ownCard && ownCard.provinceOptions;
+            if (printedPairs && printedPairs.length) card.provinceOptions = printedPairs.map(pair => pair.map(p => p.name));
+        }
+        // A table row that NAMES a printed Setup Card and prints fewer columns
+        // than that card (S2-07's AustriaBot row gives no Military and no
+        // Merchants; S2-01's Ottomans row folds Influence into the Province cell)
+        // states the card, it does not replace it: the columns the row does print
+        // win, and a column it leaves empty keeps the card's own.
+        const printed = cards.get(id);
+        if (printed && head[2]) {
+            // The printed card is a LATER, finished shape (`{area, value}`,
+            // `{where, what}`); the table still holds raw pairs, so each field is
+            // copied back into the raw shape the table itself prints.
+            if (!card.influence.length) {
+                card.influence = (printed.influence || []).map(i => [i.area, i.value]);
+            }
+            if (!card.imperialInfluence.length) {
+                card.imperialInfluence = (printed.imperialInfluence || []).map(i => [i.area, i.value]);
+            }
+            if (!card.military.length) {
+                card.military = (printed.military || []).map(m => [m.where, m.what]);
+            }
+            if (!card.merchants.length) card.merchants = (printed.merchants || []).slice();
+            if (!card.relations) card.relations = printed.relations || '';
+            if (!card.religion && printed.religion) card.religion = printed.religion;
+            if (!card.vassals.length) card.vassals = (printed.vassals || []).map(v => v.name);
+            if (!card.provinces.length && !card.areas.length && !card.provinceChoice) {
+                card.provinces = structuredClone(printed.provinces || []);
+                card.areas = structuredClone(printed.areas || []);
+            }
+        }
+        out[id] = card;
+    }
+    return out;
+}
+
+/**
+ * The map's own Area name for a printed one ("Westph." -> WESTPHALIA). The list is
+ * the 1444 Areas the map prints, and the aliases are the geography book's.
+ */
+function EUGeographyNames(raw) {
+    const key = String(raw || '').trim().toUpperCase()
+        .replace(/\s+/g, ' ').replace(/[.]$/, '');
+    if (!key) return null;
+    if (AREA_KEYS.has(key)) return AREA_KEYS.get(key);
+    // "Westph." and "Bav. & Swab.": the printed word is cut short, so each word of
+    // it must begin a word of exactly one Area's name.
+    const words = key.split(' ');
+    const fits = [...new Set(AREA_KEYS.values())].filter(name => {
+        const full = name.split(' ');
+        return full.length === words.length
+            && words.every((w, i) => w && full[i].startsWith(w.replace(/\.$/, '')));
+    });
+    return fits.length === 1 ? fits[0] : null;
+}
+
+/** The printed Province names of the 1444 board, upper-cased. */
+let PROVINCE_KEYS = new Set();
+/** Printed Town name -> the spelling the map uses ("Cusco" is "Cuzco" there). */
+let PROVINCE_CANON = new Map();
+/** The printed Area names of the 1444 board, with the geography aliases. */
+let AREA_KEYS = new Map();
+function loadAreaKeys() {
+    const book = buildGeography(ROOT);
+    PROVINCE_KEYS = new Set(Object.keys(book.years[1444].provinces || {}).map(n => n.toUpperCase()));
+    // A Scenario card may spell a Town the way its own page does: S3-05's
+    // "Cusco/Inca" prints `Cusco` where the map prints `Cuzco`. The geography
+    // book's own alias list is the only authority for that, so it is applied —
+    // not guessed from a fuzzy match.
+    PROVINCE_CANON = new Map();
+    for (const [alias, target] of Object.entries(book.provinceAliases || {})) {
+        PROVINCE_CANON.set(String(alias).toUpperCase(), target);
+    }
+    const map = new Map();
+    for (const area of book.years[1444].areas) map.set(String(area.name).toUpperCase(), area.name);
+    for (const [alias, target] of Object.entries(book.areaAliases || {})) {
+        if (map.has(String(target).toUpperCase())) map.set(String(alias).toUpperCase(), target);
+    }
+    // The page abbreviates at the head of a word ("Westph.", "Bav. & Swab."):
+    // a unique prefix of one Area name is that Area.
+    AREA_KEYS = map;
+    return map;
+}
+
+/** Split a printed list at commas that are not inside parentheses. */
+function splitParens(text) {
+    const out = [];
+    let depth = 0, cur = '';
+    for (const ch of String(text || '')) {
+        if (ch === '(') depth++;
+        if (ch === ')') depth = Math.max(0, depth - 1);
+        if (ch === ',' && depth === 0) { out.push(cur); cur = ''; continue; }
+        cur += ch;
+    }
+    if (cur.trim()) out.push(cur);
+    return out.map(x => x.trim()).filter(Boolean);
+}
+
+/** Split a printed list of names at top-level commas, dropping "plus". */
+function splitNames(text) {
+    return splitParens(String(text || '').replace(/\s+plus\s+/gi, ', '))
+        .map(x => x.trim()).filter(Boolean);
+}
+
+/**
+ * Drop the transcription's own bracketed notes from a cell: "[sic; см. примечание]"
+ * and "[как напечатано]". They are notes ABOUT the page, never part of a name.
+ */
+function cleanCell(text) {
+    return String(text || '').replace(/\s*\[[^\]]*\]/g, '');
+}
+
+/**
+ * "Jutland (1), Westphalia(1)" -> [["JUTLAND", 1], ["WESTPHALIA", 1]], with the
+ * Area resolved by the map so a short print ("Westph.") still names its Area.
+ */
+function pairsOf(text) {
+    const out = [];
+    for (const piece of splitParens(text)) {
+        const m = /^(.+?)\s*\((\d+)\)$/.exec(piece.trim());
+        if (!m) continue;
+        const area = EUGeographyNames(m[1]);
+        if (area) out.push([area, Number(m[2])]);
+    }
+    return out;
+}
+
+/**
+ * A 1444 setup card built from a Scenario's "Player Realm Setups" table (S3-07).
+ * The shape is the one a printed 1444 card has, so every reader of a mat takes it
+ * without a second code path.
+ */
+function card1444FromTable(realmId, card, source) {
+    // The shape of `parseSetupCard`: `provinces` are the printed Towns (a large one
+    // keeps its `large`), and an "All in AREA" row is written into `areas` — the
+    // same split every reader of a mat already makes.
+    return {
+        card: card.card,
+        // The towns the row prints, each with the `(L)` the row marks.
+        provinces: (card.provinces || []).map(raw => {
+            const [name, mark] = String(raw).split('\u0000');
+            return { name, large: mark === 'L' };
+        }),
+        provinceChoice: Boolean(card.provinceChoice),
+        // A choice is a list of pairs of `{name, large}` Provinces: the same shape
+        // `parseSetupCard` prints, so every reader of a mat reads one shape.
+        ...(card.provinceChoice ? {
+            provinceOptions: (card.provinceOptions || []).map(pair => pair.map(name => ({ name, large: false }))),
+        } : {}),
+        vassals: (card.vassals || []).map(raw => {
+            const [name, mark] = String(raw).split('\u0000');
+            return { name, large: mark === 'L' };
+        }),
+        distantProvinces: [],
+        influence: (card.influence || []).map(([area, value]) => ({ area, value })),
+        imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
+        relations: card.relations || '',
+        merchants: (card.merchants || []).slice(),
+        military: (card.military || []).map(([where, what]) => ({ where, what })),
+        colonists: 0,
+        ruler: { interregnum: true, name: null, abilities: null },
+        religion: card.religion || '',
+        // "t: All in Austria, …" is a whole Area the Realm holds, not a list of
+        // Town names — kept apart so no reader has to guess which is which.
+        areas: (card.areas || []).slice(),
         source,
     };
 }
@@ -1106,7 +1527,33 @@ function scenarioBoardEdition(text) {
     return match ? match[1] : null;
 }
 
-function parseScenarios(realms) {
+/**
+ * A Scenario table names the printed Setup Card of each row ("(Setup Card
+ * 016-1)") and sometimes leaves out the size that card prints (S2-06 prints
+ * "Constantinople" where 016-1 marks the Town Large). The card is the column's
+ * source, so a missing size is read from the card the row itself names — never
+ * invented, and never a second owner of the name.
+ * @param {any[]} scenarios
+ * @param {Map<string, any>} setups cards by realm id, as `parseSetupCards` reads them
+ */
+function fillSizesFromSetupCards(scenarios, setups) {
+    for (const sc of scenarios) {
+        for (const [id, card] of Object.entries(sc.setups || {})) {
+            const printed = setups.get(id);
+            if (!printed) continue;
+            const byName = new Map();
+            for (const p of (printed.provinces || []).concat(printed.vassals || [])) byName.set(p.name, p.large);
+            for (const key of ['provinces', 'vassals']) {
+                for (const town of card[key] || []) {
+                    if (town.large || !byName.has(town.name)) continue;
+                    if (byName.get(town.name)) town.large = true;
+                }
+            }
+        }
+    }
+}
+
+function parseScenarios(realms, printCards = new Map()) {
     const playableIds = new Set(realms.filter(r => r.setup && r.set !== '1618').map(r => r.id));
     // A Scenario of the 1618 side is seated from the 1618 setup cards, which the
     // Scenario tables print (`setup1618`); the 1444 roster does not apply there.
@@ -1148,20 +1595,70 @@ function parseScenarios(realms) {
             realmsRaw = parts.map(t => t
                 // Boilerplate connectors a list prints before a name ("and
                 // ›Austria", "and two Bots: ›Denmark", "and either ›France").
-                .replace(/^\s*(?:and|or|either)\b\s*/i, '')
+                // "either ›France or ›Venice" is a printed CHOICE of the third
+                // seat. The Scenario's own Setup table deals FranceBot (004-1), so
+                // the default roster is the one the tables print; the alternative
+                // is named in the Scenario record, never silently mixed in.
+                .replace(/^\s*(?:(?:and|or|either)\b\s*)+/i, '')
                 .replace(/^\s*(?:\d+|one|two|three|four)\s+Bots?:\s*/i, '')
                 .replace(/^-+\s*/, '')
                 .replace(/›/g, '')
+                // The colour parentheses go before the "or" is cut: the choice is
+                // printed as "either ›France (blue) or ›Venice (red)".
                 .replace(/\s*\([^)]*\)\s*/g, ' ')
+                .replace(/\s+or\s+.+$/i, '')
                 .replace(/Bot$/, '')
                 .trim())
                 .filter(Boolean);
         }
         const resolved = realmsRaw.map(printed => ({ printed, id: named(printed) }));
+        // "### Player Realm Setups": a Scenario that prints a full table gives every
+        // seated Realm a 1618 card of its own, so its roster is playable by its own
+        // printed tables even where the generic cards have none (S3-08: Denmark,
+        // Sweden, Aragon).
+        // The table belongs to the side the Scenario's boards print: S3-07 is a
+        // 1444 Scenario and its rows are 1444 cards, S3-08 is a 1618 one.
+        const side = edition === '1618' ? '1618' : '1444';
+        const table = new Map(Object.entries(realmSetupTable(text, named, side, printCards)));
+        const scenarioSetups = new Map();
+        for (const [id, card] of table) {
+            const realm = realms.find(r => r.id === id);
+            // The table is the Scenario's own setup and overrides a card read
+            // elsewhere: "Realm setups differ significantly from the Setup Cards".
+            if (!realm) continue;
+            const made = side === '1618'
+                ? card1618(id, card, rel + ' › ' + (card.card || 'Player Realm Setups'))
+                : card1444FromTable(id, card, rel + ' › ' + (card.card || 'Player Realm Setups'));
+            // The Realm keeps ONE card per side as its default (the book's own
+            // Setup Cards), and a Scenario that prints a row of its own keeps that
+            // row in `sc.setups` — S2-01 prints different Ottomans vassals than
+            // S3-04, and neither may overwrite the other.
+            scenarioSetups.set(id, made);
+            // A Realm's DEFAULT card is the one the book PRINTS for it (the
+            // "Setup Cards" of the 1444/1618 sheets). A Scenario table states
+            // this Scenario's own position (S3-07 strikes Portugal from Castile,
+            // S2-01's Ottomans fold Influence into the Province cell) and must not
+            // become every other Scenario's default — the two never overwrite each
+            // other. A Realm the book prints no card for takes the table's row as
+            // its default, because that row is the only card it has.
+            if (printCards.has(id)) continue;
+            if (side === '1618') {
+                realm.setup1618 = made;
+                realm.set1618Scenario = head[1];
+            } else {
+                realm.setup = made;
+                realm.set1444Scenario = head[1];
+            }
+        }
+        const playableSide = side === '1618' ? playable1618 : playableIds;
+        for (const row of resolved) if (row.id && table.has(row.id)) playableSide.add(row.id);
         // A Scenario's roster is enforced only when every printed name has a
         // setup card for that Scenario's own board side: a Realm with no card is
         // not dealt a mat, and no 1444 card is used for a 1618 table.
-        const playable = edition === '1618' ? playable1618 : playableIds;
+        // A Scenario's own table is the last word on who sits at it: a 1444
+        // Scenario that prints a seat's card (S3-02's SpainBot) makes that seat
+        // playable even where the book's generic cards have none.
+        const playable = playableSide;
         const unresolved = resolved.filter(r => !r.id || !playable.has(r.id)).map(r => r.printed);
         const realmIds = unresolved.length ? null : resolved.map(r => r.id);
 
@@ -1179,6 +1676,35 @@ function parseScenarios(realms) {
         const WORD_NUM = { one: 1, two: 2, three: 3, four: 4 };
         const picks = picksMatch ? (WORD_NUM[picksMatch[1].toLowerCase()] || Number(picksMatch[1]) || null) : null;
 
+        // "›Portugal: Native: 1F, 2B, …; Gen: 1B, …" — a Scenario that composes a
+        // Realm's starting Mission deck out of the printed Missions. The labels are
+        // the green numbers the Mission cards print (`chain` starts with one).
+        const deckMissions = {};
+        for (const line of text.split('\n')) {
+            const row = /^[-*]\s*›(.+?):\s*(.+)$/.exec(line.trim());
+            if (!row) continue;
+            const realmId = named(row[1].trim());
+            if (!realmId) continue;
+            // The row is a flat list where the deck name is introduced once
+            // ("Native: 1F, 2B, …") or twice ("Gen: 1A, …, 4B") and every label
+            // after it belongs to that deck until the next name appears.
+            const labels = [];
+            let deck = 'general';
+            for (const raw of splitParens(row[2])) {
+                const part = raw.trim();
+                const head = /^([A-Za-zА-Яа-я]+):\s*(.*)$/.exec(part);
+                let rest = part;
+                if (head) {
+                    deck = /^native/i.test(head[1]) ? 'native' : 'general';
+                    rest = head[2];
+                }
+                for (const label of splitNames(rest)) {
+                    if (/^\d[A-Z]$/.test(label)) labels.push({ deck, label });
+                }
+            }
+            if (labels.length) deckMissions[realmId] = labels;
+        }
+
         const overrides = SCENARIO_OVERRIDES[head[1]] || {};
         // "1st Player Round 1: ›Austria" is a clean single-line fact of every
         // Key Information block, so it is read, not copied per Scenario.
@@ -1195,6 +1721,52 @@ function parseScenarios(realms) {
         const displayLine = lines.find(l => /Events? on display/i.test(l)) || '';
         const displayNamed = /place only (\d+) Events? on display/i.exec(displayLine);
         const eventDisplay = displayNamed ? Number(displayNamed[1]) : null;
+        // "### Power Struggles" followed by "1. The Italian Wars, 2. Struggle for the
+        // Balkans, …": the page's recommended order, in its own words. The cards are
+        // the BASE deck's (`PSB-*`); the order is read here and the rules resolve
+        // each name against the deck, never by position.
+        const psAt = lines.findIndex(l => /^\s*#{2,4}\s*Power Struggles/i.test(l));
+        let powerStruggles = [];
+        if (psAt >= 0) {
+            for (const line of lines.slice(psAt + 1, psAt + 8)) {
+                const row = /^\s*(\d+)\.\s*(.+)$/.exec(line);
+                if (!row) { if (powerStruggles.length) break; continue; }
+                for (const piece of row[2].split(/,\s*(?=\d+\.\s)/)) {
+                    const name = piece.replace(/^\s*\d+\.\s*/, '').trim().replace(/[.;]$/, '');
+                    if (name) powerStruggles.push(name);
+                }
+            }
+        }
+        // "### Variant with Muscovy" prints a whole way of playing S2-01: one PR
+        // replaced ("you can replace ›Austria with ›Muscovy, using Setup Card
+        // 005-1") and a list of Event swaps, per Age. Both halves are read, because
+        // the lobby offers the variant and the Event deck must follow it.
+        const mvAt = lines.findIndex(l => /^\s*#{2,4}\s*Variant with /i.test(l));
+        let variant = null;
+        if (mvAt >= 0) {
+            const block = lines.slice(mvAt + 1, mvAt + 14);
+            const swap = /replace\s*›?\s*([A-Z][\w' -]+?)\s+with\s*›?\s*([A-Z][\w' -]+?)\s*[,.]\s*(?:using\s+Setup Card\s*([\d-]+))?/i
+                .exec(block.join(' '));
+            if (swap) {
+                const swaps = [];
+                for (const line of block) {
+                    const row = /^\s*-\s*Age\s+(I{1,3}V?|IV)\s*:\s*(.+)$/i.exec(line);
+                    if (!row) continue;
+                    const AGE = { I: 1, II: 2, III: 3, IV: 4 };
+                    for (const pair of row[2].split('/')) {
+                        // "101-1 → 105-1" — the arrow is printed, the pair is the fact.
+                        for (const one of pair.split(',')) {
+                            const m2 = /([\dA-Z-]+)\s*→\s*([\dA-Z-]+)/.exec(one);
+                            if (m2) swaps.push({ age: AGE[row[1].toUpperCase()] || 1,
+                                out: m2[1].trim(), in: m2[2].trim() });
+                        }
+                    }
+                }
+                variant = { title: 'Variant with ' + swap[2].trim(),
+                    replaces: swap[1].trim(), with: swap[2].trim(),
+                    card: swap[3] || null, eventSwaps: swaps };
+            }
+        }
         const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
         // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
         // label and the name, so the whole remainder after the colon is matched.
@@ -1212,15 +1784,25 @@ function parseScenarios(realms) {
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
             dynamicNprs: overrides.dynamicNprs || [],
+            powerStruggles,
+            variant,
             missions: {
             picks,
             substitutions: (overrides.missions && overrides.missions.substitutions) || [],
+            // A Realm whose deck the Scenario composes (S3-07: ›Portugal, ›Burgundy,
+            // ›Aragon); an empty map means every Realm uses its own printed deck.
+            decks: deckMissions,
             // "**›Austria:** <u>2A</u>, <u>2C</u>, …" — the Missions a Scenario
             // underlines as the ones its players may pick (S1-05 prints one line
             // per Realm of its table). A Mission number with no underline is named
             // but not pickable, so only the underlined part is kept.
             printed: printedMissions(text, named),
         },
+            // The cards this Scenario prints for its own seats, when the Scenario
+            // prints a table of its own (S2-01: Ottomans vassals differ from
+            // S3-04's). `realm.setup` stays the book's default card; the game
+            // reads this first so two Scenarios never overwrite each other.
+            setups: scenarioSetups.size ? Object.fromEntries(scenarioSetups) : null,
             firstPlayer: overrides.firstPlayer || printedFirst || null,
             startAge: overrides.startAge || startAge || null,
             startYear: overrides.startYear || startYear || null,
@@ -1550,6 +2132,90 @@ function parseEvents(realms) {
     return cards;
 }
 
+/**
+ * §17.4 Power Struggle cards: `cards/dd-power-struggles.md`. Each card prints its
+ * Battleground Areas above the line and its scoring criteria below it. The file is
+ * the transcription of the Deluxe overview sheet; the numbers are the card's own.
+ * @returns {Array<{id:string, title:string, battleground:string[], criteria:string[]}>}
+ */
+function parsePowerStruggles() {
+    const rel = 'cards/dd-power-struggles.md';
+    if (!fs.existsSync(files(rel))) return [];
+    const text = read(rel);
+    const out = [];
+    for (const part of text.split(/^## /m).slice(1)) {
+        const lines = part.split('\n');
+        // "1 — Barbary Pirate Menace": the number is the sheet position.
+        const m = /^(\d+)\s+—\s+(.+)$/.exec(lines[0].trim());
+        if (!m) continue;
+        const body = lines.slice(1).join('\n');
+        const battlegroundLine = /\*\*Battleground:\*\*\s*([^\n]+)/.exec(body);
+        if (!battlegroundLine) continue;
+        // The Areas are printed as names — a printed Region ("AFRICA") or a map Area
+        // in capitals — separated by commas and "and". A name like "all Areas
+        // adjacent to SAXONY" is a RULE, not an Area: it is kept in the criterion
+        // text and NOT guessed into a list of Areas. The delivered `battleground`
+        // key is read by the rules; `battlegroundRaw` keeps the card's own sentence
+        // whole, so a rule shape is never lost.
+        const rawBg = battlegroundLine[1].trim();
+        const battleground = rawBg
+            .split(/\s*,\s*(?:and\s+)?|\s+and\s+/)
+            .map(x => x.trim().replace(/\.$/, ''))
+            .filter(x => x && !/\badjacent\b|\bAll\b|\bwith\b/i.test(x)
+                && /^([A-ZÀ-Þ0-9 .&'’-]+|[A-Z][a-z]+)$/.test(x));
+        // Everything under "Battleground" is the criterion list: bullets and the
+        // prose line that introduces them.
+        const criteria = body.slice(battlegroundLine.index + battlegroundLine[0].length)
+            .split('\n')
+            .map(x => x.replace(/^[-\s]+/, '').trim())
+            .filter(x => x && !/^\*\*Battleground/.test(x));
+        out.push({ id: 'PS-' + m[1], number: Number(m[1]), title: m[2].trim(),
+            battleground, battlegroundRaw: rawBg, criteria, source: rel });
+    }
+    return out;
+}
+
+/**
+ * §17.4 Power Struggle cards of the BASE game: `cards/power-struggles-fronts.md`.
+ * The Deluxe sheet in `dd-power-struggles.md` is a different deck (six cards of the
+ * add-on), and the two number their cards independently — so these carry their own
+ * id space, `PSB-<n>`, and the Scenario pages that name them ("The Italian Wars",
+ * "Seven Years' War") resolve against it.
+ * @returns {Array<{id:string, number:number, title:string, battleground:string[], battlegroundRaw:string, criteria:string[], source:string}>}
+ */
+function parsePowerStrugglesBase() {
+    const rel = 'cards/power-struggles-fronts.md';
+    if (!fs.existsSync(files(rel))) return [];
+    const text = read(rel);
+    const out = [];
+    for (const part of text.split(/^## /m).slice(1)) {
+        const lines = part.split('\n');
+        // "PS-r01c04 — The Italian Wars": row and column of the printed sheet.
+        const m = /^PS-r(\d+)c(\d+)\s+—\s+(.+)$/.exec(lines[0].trim());
+        if (!m) continue;
+        const body = lines.slice(1).join('\n');
+        const battlegroundLine = /\*\*Battleground:\*\*\s*([^\n]+)/.exec(body);
+        if (!battlegroundLine) continue;
+        const rawBg = battlegroundLine[1].trim();
+        // Same reading of the printed names as the Deluxe parser: a name that is a
+        // rule ("Areas adjacent to these Trade Nodes", "All HRE Elector Areas")
+        // stays in the criterion text and is never guessed into an Area list.
+        const battleground = rawBg
+            .split(/\s*,\s*(?:and\s+)?|\s+and\s+/)
+            .map(x => x.trim().replace(/\.$/, ''))
+            .filter(x => x && !/\badjacent\b|\bAll\b|\bwith\b/i.test(x)
+                && /^([A-ZÀ-Þ0-9 .&'’-]+|[A-Z][a-z]+)$/.test(x));
+        const criteria = body.slice(battlegroundLine.index + battlegroundLine[0].length)
+            .split('\n')
+            .map(x => x.replace(/^[-\s]+/, '').trim())
+            .filter(x => x && !/^\*\*Battleground/.test(x));
+        const col = Number(m[2]);
+        out.push({ id: 'PSB-' + col, number: col, position: 'r' + m[1] + 'c' + m[2],
+            title: m[3].trim(), battleground, battlegroundRaw: rawBg, criteria, source: rel });
+    }
+    return out;
+}
+
 function parseIdeasAndMissions() {
     const dir = 'cards';
     const names = fs.readdirSync(files(dir));
@@ -1557,6 +2223,11 @@ function parseIdeasAndMissions() {
     for (const name of names.filter(n => /^ideas-.*\.md$/.test(n)).sort()) ideas.push(...parseIdeaSheet(name));
     const missions = [];
     for (const name of names.filter(n => /^missions-.*\.md$/.test(n)).sort()) missions.push(...parseMissionSheet(name));
+    // The Defying Destiny Realm-specific sheets: their IDs are the Realm's own
+    // 1A/2A/… and must never be pooled with the Generic deck's same numbers.
+    for (const name of names.filter(n => /^dd-missions-.*\.md$/.test(n)).sort()) {
+        missions.push(...parseDdMissions(name));
+    }
     // Milestones are faces of a sheet per Age, one sheet each.
     const milestones = [];
     for (const name of names.filter(n => /^milestones-age-\d\.md$/.test(n)).sort()) milestones.push(...parseMilestoneSheet(name));
@@ -1704,9 +2375,15 @@ function parseActionCards() {
 // and only when exactly one node answers it (see EUTrade.nodeId).
 const TRADE_NODE_ALIAS = {
     'champ.': 'champagne',
+    // Setup tables abbreviate Champagne with its first five letters.
+    'champag.': 'champagne',
+    'champag': 'champagne',
     'eng. ch.': 'english-channel',
     'e. indies': 'east-indies',
     'n. amer.': 'n-america',
+    // The card prints the node accent-less, the tables with Polish letters.
+    'krakow': 'krakow',
+    'kraków': 'krakow',
 };
 
 // ---------------------------------------------------------------------------
@@ -1923,7 +2600,9 @@ export function build() {
         };
     }).sort((a, b) => a.id.localeCompare(b.id));
 
-    // The 1618 Setup Cards, as the Scenario tables print them.
+    // The 1618 Setup Cards, as the Scenario tables print them. A Scenario that
+    // prints a full "Player Realm Setups" table (S3-08) overrides the cards.
+    loadAreaKeys();
     attachSetup1618(realms);
     // `→ Burgundy` in the aid is a printed name: link it to an id when one exists.
     for (const r of realms) {
@@ -1948,7 +2627,11 @@ export function build() {
     const geography = buildGeography(ROOT);
     const tradeCards = parseTradeCards();
     const curia = parseCuria(realms);
-    const scenarios = parseScenarios(realms);
+    const scenarios = parseScenarios(realms, setups);
+    // A Scenario table prints "(Setup Card 016-1)" and may then omit the size the
+    // card prints (S2-06 writes "Constantinople" where 016-1 marks it Large): the
+    // sizes are the card's own fact, so a row that names its card borrows them.
+    fillSizesFromSetupCards(scenarios.scenarios, setups);
     for (const scenario of scenarios.scenarios) for (const area of scenario.offLimitsAreas || []) {
         if (!Object.hasOwn(geography.adjacency, area)) throw new Error(`${scenario.id}: unknown off-limits Area ${area}`);
     }
@@ -2055,6 +2738,11 @@ export function build() {
             bots: targeting.bots },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
+        // §17.4 has two printed decks: the base sheet's ten cards and the Deluxe
+        // add-on's six. They are numbered independently, so each card keeps its own
+        // id space (`PS-*` and `PSB-*`) and its own source line.
+        'powerstruggles.json': { version: 1, source: 'cards/dd-power-struggles.md + cards/power-struggles-fronts.md (§17.4)',
+            cards: parsePowerStruggles().concat(parsePowerStrugglesBase()) },
         'report-extract.json': report,
     };
 }

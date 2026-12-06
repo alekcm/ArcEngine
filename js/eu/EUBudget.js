@@ -45,6 +45,24 @@ const EUBudget = {
     },
 
     /**
+     * §18.1 "Additional Bonuses": what the Emperor's current Imperial Authority adds
+     * to the Round's Monarch Power and Prestige. A Realm that is not the Emperor
+     * gets nothing; the rows are the printed ones, taken from the top down.
+     * @param {any} realm
+     * @returns {{dip:number, mil:number, prestige:number, defend:boolean, ia:number}}
+     */
+    imperialPowers(realm) {
+        const none = { dip: 0, mil: 0, prestige: 0, defend: false, ia: 0 };
+        if (!realm || !realm.emperor) return none;
+        const ia = Math.max(0, Number(realm.imperialAuthority) || 0);
+        const rows = EURulesData.HRE.BONUS_ROWS || [];
+        const row = rows.filter(r => ia >= r.at).pop();
+        if (!row) return { ...none, ia };
+        return { dip: row.dip || 0, mil: row.mil || 0, prestige: row.prestige || 0,
+            defend: !!row.defend && ia >= 1, ia };
+    },
+
+    /**
      * Manpower Capacity of the mat: the town track, position by position
      * (boards/status-and-player-mats.md). A Small Town gives 1 Manpower per two
      * positions of Base Tax, a Large Town 1 per position, a Vassal 1.
@@ -182,10 +200,16 @@ const EUBudget = {
         // The thresholds are the ends of the Stability track, not new numbers.
         if (stability >= EURulesData.STABILITY.MAX) bonus += EURulesData.MONARCH.STABILITY_BONUS;
         if (stability <= EURulesData.STABILITY.MIN) bonus -= EURulesData.MONARCH.STABILITY_PENALTY;
+        // §18.1 "Additional Bonuses": the Emperor's Imperial Authority adds to the
+        // Round's Monarch Power (and, at +6, to Prestige) by the printed table.
+        const imperial = this.imperialPowers(realm);
         return {
             adm: base.adm + advisor.adm,
-            dip: base.dip + advisor.dip + (realm.papalController ? EURulesData.MONARCH.PAPAL_CONTROLLER_DIP : 0),
-            mil: base.mil + advisor.mil,
+            dip: base.dip + advisor.dip + imperial.dip
+                + (realm.papalController ? EURulesData.MONARCH.PAPAL_CONTROLLER_DIP : 0),
+            mil: base.mil + advisor.mil + imperial.mil,
+            prestige: imperial.prestige,
+            imperial: imperial.ia,
             bonus,                       // free Monarch Power the player assigns
             cap: EURulesData.MONARCH.CAP,
         };

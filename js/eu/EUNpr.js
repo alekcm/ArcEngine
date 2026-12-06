@@ -70,28 +70,69 @@ const EUNpr = {
      * a Realm's own card names its own Provinces.
      * @returns {Map<string, string>} Province (lower case) -> Realm id
      */
-    claimedBy() {
-        if (this._claimedBy) return this._claimedBy;
+    claimedBy(stateOrScenario) {
+        // The cards of THIS TABLE, not every card the book prints: two Scenarios
+        // may give one Province to different Realms (S3-07 seats Aragon with
+        // Palermo, S3-02 seats the SpainBot with it) and neither is a conflict.
+        // The book's own card stays the fallback, so a table without a row still
+        // reads what its Realm prints.
+        const sc = this._scenario(stateOrScenario);
+        // One table read at a time: the cache is keyed by that table's id, so a
+        // second Scenario (or a state with no Scenario at all) re-reads its cards.
+        const key = sc ? sc.id : '';
+        if (this._claimedBy && this._claimedFor === key) return this._claimedBy;
+        // The other caches are read off this map (owners, Provinces, Strength), so
+        // a new table invalidates them together: a stale Palermo owner would make
+        // a Siege read a defender who is not on this board.
         const taken = new Map();
+        // At a NAMED table only the Realms that table seats are read, and only
+        // from that table's own cards: a Scenario must not inherit the card a
+        // different book printed (S2-01 is six seats, and Aragon's S3-07 card is
+        // no part of it).
+        const seated = sc && Array.isArray(sc.realms) ? new Set(sc.realms) : null;
         for (const realm of this.realms()) {
-            for (const p of ((realm.setup && realm.setup.provinces) || []).concat((realm.setup && realm.setup.distantProvinces) || [])) {
+            if (seated && !seated.has(realm.id)) continue;
+            const card = (sc && sc.setups && sc.setups[realm.id]) || realm.setup || null;
+            for (const p of ((card && card.provinces) || []).concat((card && card.distantProvinces) || [])) {
                 if (!p || !p.name) continue;
                 const name = EUGeography.provinceName(p.name);
                 if (!name) continue;
-                const key = name.toLowerCase();
-                if (taken.has(key) && taken.get(key) !== realm.id) {
-                    throw new Error(name + ': две стартовые карты задают разных владельцев');
+                const provinceKey = name.toLowerCase();
+                if (taken.has(provinceKey) && taken.get(provinceKey) !== realm.id) {
+                    // Inside ONE table a Province has one owner: that is the rule
+                    // the error states. With no Scenario in play the two cards
+                    // being read belong to different Scenario books (Aragon's
+                    // 1444 card and the 1618 "Spain" card both print Palermo),
+                    // and the first card read keeps the Province.
+                    if (sc) throw new Error(name + ': две стартовые карты задают разных владельцев');
+                    continue;
                 }
-                taken.set(key, realm.id);
+                taken.set(provinceKey, realm.id);
             }
         }
         this._claimedBy = taken;
+        this._claimedFor = key;
+        // The caches read off this map are dropped AFTER the new map exists, so a
+        // reader that comes in later rebuilds them from the new table.
+        this._claimed = null;
+        if (key !== undefined && this._provFor !== undefined && this._provFor !== key) this._prov = null;
+        this._provFor = key;
         return taken;
     },
 
-    claimedProvinces() {
+    /** A Scenario record from a state, an id, or nothing: the table's own cards. */
+    _scenario(stateOrScenario) {
+        if (!stateOrScenario) return null;
+        if (typeof stateOrScenario === 'object' && stateOrScenario.setups !== undefined) return stateOrScenario;
+        const id = typeof stateOrScenario === 'string' ? stateOrScenario
+            : (stateOrScenario.opts && stateOrScenario.opts.scenario);
+        if (!id || typeof EU_DATA === 'undefined' || !EU_DATA.scenarios) return null;
+        return (EU_DATA.scenarios.scenarios || []).find(x => x.id === id) || null;
+    },
+
+    claimedProvinces(state) {
         if (this._claimed) return this._claimed;
-        this._claimed = new Set(this.claimedBy().keys());
+        this._claimed = new Set(this.claimedBy(state).keys());
         return this._claimed;
     },
 
@@ -255,7 +296,7 @@ const EUNpr = {
             // so nothing is invented here.
             // The claim is read per Realm at the point of the split below, so a
             // Province on the host's own card is not skipped here.
-            const on = this.claimedBy().get(String(province).toLowerCase());
+            const on = this.claimedBy(state).get(String(province).toLowerCase());
             // A Town on somebody's setup card is that Realm's land and is drawn
             // from the map — but the card is ALSO the only record of it, so a card
             // naming a Realm that prints this Area stays on the map: `provinces()`
@@ -350,7 +391,7 @@ const EUNpr = {
         // A Province on the setup card of the Realm being asked about is that
         // Realm's land, not a rival's claim: subtracting it emptied every Realm
         // whose Provinces are all on its own card (England, France, Castile …).
-        const by = this.claimedBy();
+        const by = this.claimedBy(state);
         const claimed = new Set([...by].filter(([, who]) => who !== id).map(([name]) => name));
         const sizes = this.sizes();
         const out = [];
@@ -387,8 +428,11 @@ const EUNpr = {
         // also prints three one-Tax neighbours — came out with less than it holds.
         // A Town another Realm's card ALSO names (`claimedBy` keeps the first card)
         // is not added here: one Town belongs to one Realm.
-        const mineCards = this.claimedBy();
-        for (const p of ((realm.setup && realm.setup.provinces) || []).concat((realm.setup && realm.setup.distantProvinces) || [])) {
+        const mineCards = this.claimedBy(state);
+        // The card of THIS table (a Scenario's own row when it prints one), read
+        // exactly as `claimedBy` read it, so owner and land never disagree.
+        const tableCard = this._scenario(state)?.setups?.[realm.id] || realm.setup;
+        for (const p of ((tableCard && tableCard.provinces) || []).concat((tableCard && tableCard.distantProvinces) || [])) {
             if (!p || !p.name) continue;
             const canonical = EUGeography.provinceName(p.name);
             if (!canonical) continue;
@@ -532,8 +576,14 @@ const EUNpr = {
      * @returns {number}
      */
     mc(state, id, area, occupied) {
-        const near = new Set([String(area).toUpperCase()]
-            .concat(((state.adjacency && state.adjacency[area]) || []).map(a => String(a).toUpperCase())));
+        // The Area may reach this call in any case ("Castile" from a panel, the
+        // printed "CASTILE" from the map); the adjacency table is keyed by the
+        // printed names, so the key is looked up the same way the Province rows
+        // are compared — by uppercase.
+        const key = String(area).toUpperCase();
+        const adjKey = Object.keys(state.adjacency || {}).find(k => String(k).toUpperCase() === key);
+        const near = new Set([key]
+            .concat(((adjKey ? state.adjacency[adjKey] : []) || []).map(a => String(a).toUpperCase())));
         return this.allProvinces(state, id)
             .filter(p => near.has(String(p.area).toUpperCase()))
             .filter(p => !(occupied && occupied(p.name)))
@@ -577,6 +627,29 @@ const EUNpr = {
         }
         this._all.set(id, out);
         return out.slice();
+    },
+
+    /**
+     * §9.2 Naval Capacity of an NPR in one Sea Zone: the Tax Value of its own
+     * Ports and its Vassals' Ports facing that Zone. Used by §13.4 "NPRs
+     * defending Sea Zones": a PR moving Ships into an Enemy NPR's Zone is met by
+     * Light Ships equal to this number.
+     * @param {any} state
+     * @param {string} id
+     * @param {string} zone
+     * @returns {{nc:number, ports:string[]}}
+     */
+    nc(state, id, zone) {
+        const key = String(zone).toUpperCase();
+        const ports = [];
+        let nc = 0;
+        for (const province of this.allProvinces(state, id)) {
+            const port = EUGeography.port(province.name, state) || EUGeography.port(province.area, state);
+            if (!port || !(port.seas || []).some(z => String(z).toUpperCase() === key)) continue;
+            ports.push(province.name);
+            nc += Number(province.tax) || 0;
+        }
+        return { nc, ports };
     },
 
     /**

@@ -81,6 +81,11 @@ const EUState = {
         curia: 'public',
         // V24: the Realm carrying the Excommunicated token, if any (§19.3).
         excommunicated: 'public',
+        // V26: §17.4 Power Struggles — the face-up deck `{ draw, active, upcoming,
+        // discard }` and the Battleground Areas its Active cards mark. Empty until a
+        // Scenario deals it or an Event symbol activates the first card.
+        powerStruggles: 'public',
+        battleground: 'public',
         // V25: Unrest on the Towns of a Realm with no mat (§13, §14.1). A seat's
         // Unrest lives on its Towns (`mat.towns[i].unrest`); an NPR owns Towns too,
         // and an Event that says "add [Unrest] to all [Towns] in BOHEMIA" must be
@@ -98,6 +103,10 @@ const EUState = {
         // V25 (§21): the bottom edge of the additional Unpicked Event, resolved
         // for the Round because a Realm left the table.
         unpickedResolved: 'public',
+        // §13.3: which Realm a Dynamic NPR's colour belongs to, as the Scenario's
+        // own "Dynamic NPRs" line prints it (`{ pink: 'denmark' }`). `create`
+        // starts it empty and a Scenario fills it, so it belongs to the contract.
+        dnpr: 'public',
         // V27 (§solo-bot): the seats run by a bot — `{ seat: { realm, level } }`.
         // A bot is a player at this table, so its place and level are open.
         bots: 'public',
@@ -106,6 +115,14 @@ const EUState = {
         missionPicks: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
+        // §18.6 "Leaving & Rejoining the HRE": the Areas carrying a «Not HRE»
+        // token — `{ 'BURGUNDY': true }`. A printed token on the map, so the whole
+        // table sees it; `create` starts it empty.
+        hreLeft: 'public',
+        // §18.7 "HRE Religion": the official Religion of the Empire — `null` (no
+        // official Religion), `'catholic'`, `'protestant'`, or `'dissolved'` when a
+        // Revolutionary Emperor ended it for good. It starts Catholic.
+        hreReligion: 'public',
     },
 
     /**
@@ -169,6 +186,11 @@ const EUState = {
             final: null,
             // Both client and server start from the same approved land graph.
             adjacency: EUGeography.adjacency(),
+            // §18.6: no «Not HRE» token is on the map until the rule or an Event
+            // places one — every Area starts inside the printed border.
+            hreLeft: {},
+            // §18.7: the Empire starts Catholic (the Status Mat prints it).
+            hreReligion: 'catholic',
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
             wars: [],
             warSeq: 0,
@@ -201,6 +223,9 @@ const EUState = {
             excommunicated: null,
             // V25: the same tracks as a mat, for the Realms that have no mat.
             nprUnrest: {},
+            // V26: §17.4 — dealt on first use, never invented at setup.
+            powerStruggles: { draw: [], active: [], upcoming: null, discard: [], dealt: false },
+            battleground: [],
             prestigeScoredRound: '',
             retired: [],
             eliminated: [],

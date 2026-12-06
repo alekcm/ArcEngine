@@ -40,6 +40,10 @@ function party(P, opts = {}) {
     }
     // Castile in NAVARRE, France next door in AQUITAINE.
     state.adjacency = { NAVARRE: ['AQUITAINE'], AQUITAINE: ['NAVARRE'] };
+    // §9.2: a Recruit Units Action may place no more Regular Units in an Area than
+    // the Realm's MC there. This hand-drawn board has no Provinces to read a Tax
+    // Value from, so the board states what the printed map would give.
+    state.mcOverride = { NAVARRE: 3, AQUITAINE: 3 };
     // Recruiting spends the Turn of each side in its order, so the clock is left
     // exactly where the rules put it and is only rewound at the end.
     P.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 3 }] }, { seat: 0 });

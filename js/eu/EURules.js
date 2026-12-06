@@ -348,13 +348,12 @@ EURules.add('pickRealm', {
         // the Scenario tables (S1-05, S3-03), so a 1618-only Realm — Spain,
         // Russia, Polish-Lithuania — is seated by the Scenario that prints it,
         // and a 1444-only Realm cannot leak into a 1618 lobby, or the reverse.
-        const side = EUGeography.year(state);
-        const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
-            .some(r => r.id === cmd.realm && !!EUPlayers.setupOf(r, side));
-        if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         // A named Scenario with a resolved Player Realms list (`data/scenarios.json`)
         // only seats the Realms it prints — S2-01 is 6 named Realms, not any 17.
-        const sc = scenarioOf(state);
+        const sc = tableScenario(state);
+        const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
+            .some(r => r.id === cmd.realm && !!EUPlayers.setupFor(r, state, sc));
+        if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
         if (sc && sc.realms && !sc.realms.includes(cmd.realm)) {
             return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${cmd.realm}` };
         }
@@ -370,6 +369,169 @@ EURules.add('pickRealm', {
         if (old && old !== cmd.realm) delete state.realms[old];
         state.realms[cmd.realm] = { seat: ctx.seat };
         return { ok: true, log: { kind: 'pick', data: { realm: cmd.realm, from: old || null } } };
+    },
+});
+
+/**
+ * The lobby choices a Scenario page prints about the TABLE itself (S2-01):
+ * which DNPRs start, whether the printed variant replaces a Realm, and who sits
+ * in the seats. All three are the host's and all three are lobby-only — a table
+ * that has begun is not re-dealt.
+ *   { on: bool, dnprs?: string[], colours?: Record<string,string> }
+ */
+EURules.add('setDnprs', {
+    hint: 'стартовые DNPR: включить/выключить и выбрать, кто именно выходит на карту (лобби)',
+    fields: { on: 'bool', dnprs: 'array?', colours: 'object?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'DNPR выбирают в лобби' };
+        const sc = scenarioOf(state);
+        if (!sc) return { ok: false, reason: 'сценарий не назван: DNPR печатает его страница' };
+        if (!cmd.on) {
+            state.opts.dnprs = [];
+            return { ok: true, log: { kind: 'lobby', data: { dnprs: [] } } };
+        }
+        // The Realm list is the page's when it prints one ("we suggest using
+        // ›Denmark (pink), ›Portugal (green), and ›Mamluks (orange)"); otherwise the
+        // host names Realms and the colour comes from the card that will use it.
+        const printed = (sc.dynamicNprs || []).map(r => r.realm);
+        const wanted = Array.isArray(cmd.dnprs) && cmd.dnprs.length ? cmd.dnprs : printed;
+        const colours = cmd.colours || {};
+        const resolved = [];
+        for (const raw of wanted) {
+            const id = realmIdByTitle(raw) || (typeof raw === 'string' ? raw : null);
+            if (!id) return { ok: false, reason: 'такой державы нет: ' + raw };
+            const known = (sc.dynamicNprs || []).find(r => r.realm === id);
+            const colour = String(colours[id] || (known && known.colour) || '').toLowerCase() || null;
+            if (!colour) return { ok: false, reason: `укажите цвет DNPR для ${realmTitle(id)}` };
+            // One colour, one DNPR: an Event symbol "picks a DNPR of that colour".
+            if (resolved.some(r => r.colour === colour)) {
+                return { ok: false, reason: `цвет ${colour} уже занят` };
+            }
+            resolved.push({ realm: id, colour });
+        }
+        state.opts.dnprs = resolved;
+        return { ok: true, log: { kind: 'lobby', data: { dnprs: resolved } } };
+    },
+});
+
+/**
+ * Start with the printed variant (S2-01: "›Austria replaced by ›Muscovy, using
+ * Setup Card 005-1"). The page prints both halves — the Realm swap and the Event
+ * swaps — so the flag only says yes; what it means is read from the Scenario.
+ *   { on: bool }
+ */
+EURules.add('setVariant', {
+    hint: 'играть напечатанный вариант сценария (Muscovy вместо Austria) — лобби',
+    fields: { on: 'bool' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'вариант выбирают в лобби' };
+        const sc = scenarioOf(state);
+        if (!sc) return { ok: false, reason: 'сценарий не назван' };
+        if (!sc.variant || !sc.variant.replaces) {
+            return { ok: false, reason: `у сценария ${sc.id} напечатанного варианта нет` };
+        }
+        if (!cmd.on) {
+            state.opts.variant = false;
+            return { ok: true, log: { kind: 'lobby', data: { variant: false } } };
+        }
+        // The swap takes a Realm OUT of the printed roster and puts one IN: a seat
+        // already holding either of them would be left without a card.
+        const out = realmIdByTitle(sc.variant.replaces);
+        const into = realmIdByTitle(sc.variant.with);
+        if (!out || !into) return { ok: false, reason: 'вариант называет державы, которых нет в книге' };
+        const occupant = state.seats.find(s2 => s2.realm === out);
+        if (occupant) {
+            return { ok: false, reason: `сначала освободите место ${realmTitle(out)}: вариант заменяет её` };
+        }
+        state.opts.variant = true;
+        return { ok: true, log: { kind: 'lobby', data: { variant: true, replaces: out, with: into } } };
+    },
+});
+
+/**
+ * Who plays whom: the Scenario's printed roster dealt to seats, each one a person
+ * or a Bot, and the Realms nobody took played as Bots — "за кого играю я, за кого
+ * другие, кто останется ботом". The host makes the deal; a seat the host names is
+ * seated and ready, and every unclaimed printed PR gets a Bot in a free seat.
+ *   { humans?: Array<{seat: int, realm: string}>, bots?: object|string[], level?: string, fill?: bool }
+ */
+EURules.add('seatRoster', {
+    hint: 'раздать державы сценария: кто человек, кто бот, кто остаётся непринятым (лобби)',
+    fields: { humans: 'array?', bots: 'array?', level: 'string?', fill: 'bool?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'состав стола выбирают в лобби' };
+        const sc = tableScenario(state);
+        if (!sc || !Array.isArray(sc.realms) || !sc.realms.length) {
+            return { ok: false, reason: 'у этого стола нет напечатанного состава держав' };
+        }
+        const level = EUBot.level(cmd.level || EURulesData.BOT.DEFAULT_LEVEL);
+        if (!level) return { ok: false, reason: 'такой сложности буклет не печатает: ' + cmd.level };
+        const humans = Array.isArray(cmd.humans) ? cmd.humans : [];
+        const botsWanted = Array.isArray(cmd.bots) ? cmd.bots : [];
+        const taken = new Map();
+        for (const one of humans) {
+            const seat = Number(one && one.seat);
+            const realm = realmIdByTitle(one && one.realm) || (one && one.realm);
+            if (!realm || !sc.realms.includes(realm)) {
+                return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${one && one.realm}` };
+            }
+            if (!(seat >= 0 && seat < state.opts.maxSeats)) {
+                return { ok: false, reason: 'нет такого места: ' + seat };
+            }
+            if (taken.has(realm)) return { ok: false, reason: 'держава названа дважды: ' + realmTitle(realm) };
+            taken.set(realm, { seat, bot: false });
+        }
+        for (const raw of botsWanted) {
+            const one = typeof raw === 'string' ? { realm: raw } : raw;
+            const realm = realmIdByTitle(one.realm) || one.realm;
+            if (!realm || !sc.realms.includes(realm)) {
+                return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${one.realm}` };
+            }
+            if (taken.has(realm)) return { ok: false, reason: 'держава названа дважды: ' + realmTitle(realm) };
+            taken.set(realm, { seat: null, bot: true });
+        }
+        // A Realm nobody took stays out of the game unless the host asks for Bots
+        // to fill the rest; `fill: false` is how a two-person table is set up.
+        const rest = sc.realms.filter(id => !taken.has(id));
+        if (cmd.fill !== false && rest.length) {
+            for (const id of rest) taken.set(id, { seat: null, bot: true });
+        }
+        // Seats: a person keeps the place they are already sitting in; a Bot takes
+        // the first place nobody holds. A place that held a Realm the host is
+        // re-dealing gives it up first — the deal is the whole table, not an add-on.
+        state.bots = {};
+        state.seats = state.seats.filter(s2 => !s2.realm || !taken.has(s2.realm));
+        const occupants = new Set(state.seats.map(s2 => s2.seat));
+        const rows = [];
+        for (const [realm, how] of taken) {
+            const human = !how.bot;
+            let seat = human && how.seat !== null && how.seat !== undefined ? Number(how.seat) : null;
+            if (seat === null) {
+                seat = [...Array(state.opts.maxSeats).keys()].find(i => !occupants.has(i));
+                if (seat === undefined) return { ok: false, reason: 'места за столом кончились' };
+            }
+            // A person may already hold the place; a Bot must not take a held one.
+            const sitting = state.seats.find(s2 => s2.seat === seat);
+            if (sitting && (!human || sitting.host === false && sitting.realm)) {
+                return { ok: false, reason: 'место уже занято: ' + seat };
+            }
+            if (sitting) {
+                sitting.realm = realm;
+                sitting.ready = true;
+            } else {
+                state.seats.push({ seat, name: human ? 'Игрок ' + (seat + 1) : 'Бот ' + (seat + 1),
+                    realm, ready: true, host: false, connected: true });
+                occupants.add(seat);
+            }
+            if (!human) state.bots[seat] = { realm, level: level.level };
+            rows.push({ seat, realm, bot: !human });
+        }
+        state.seats.sort((a, b) => a.seat - b.seat);
+        state.realms = Object.fromEntries(state.seats.filter(s2 => s2.realm).map(s2 => [s2.realm, { seat: s2.seat }]));
+        return { ok: true, log: { kind: 'lobby', data: { roster: rows } } };
     },
 });
 
@@ -405,19 +567,19 @@ EURules.add('start', {
     roles: ['host'],
     apply(state) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'уже начато' };
-        const sc = scenarioOf(state);
+        const sc = tableScenario(state);
         const seated = state.seats.filter(s => s.realm);
         // Every side of the board starts only from printed setup cards: a Realm
         // this build has no card for cannot be dealt a mat (§3).
         const side = EUGeography.year(state);
-        const endless = seated.filter(s => !EUPlayers.setupOf(EUPlayers.realm(s.realm), side));
+        const endless = seated.filter(s => !EUPlayers.setupFor(EUPlayers.realm(s.realm), state, sc));
         if (endless.length) {
             return { ok: false, reason: `нет стартовой карты ${side} года: `
                 + endless.map(s => realmTitle(s.realm)).join(', ') };
         }
         // §03: a Realm whose setup prints alternative pairs of Provinces starts with the
         // pair its player chose in the lobby (DEBT-SETUP-1). Nothing is guessed.
-        const unchosen = seated.filter(s => (EUPlayers.setupOf(EUPlayers.realm(s.realm), side) || {}).provinceChoice
+        const unchosen = seated.filter(s => (EUPlayers.setupFor(EUPlayers.realm(s.realm), state, sc) || {}).provinceChoice
             && (state.provinceChoices || {})[s.seat] === undefined);
         if (unchosen.length) {
             return { ok: false, reason: 'выберите стартовые провинции: ' + unchosen.map(s => realmTitle(s.realm)).join(', ') };
@@ -437,6 +599,16 @@ EURules.add('start', {
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
         const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
         if (picks) {
+            // A BOT does not choose: its starting Missions are the first of its own
+            // green ones, taken here in the printed order, so a table of two people
+            // and four Bots is not held up by four seats that never answer.
+            for (const s of seated) {
+                if (!state.bots || !state.bots[s.seat]) continue;
+                if (((state.missionPicks || {})[s.seat] || []).length === picks) continue;
+                state.missionPicks = state.missionPicks || {};
+                state.missionPicks[s.seat] = startingMissions(state, s.realm)
+                    .map(m => m.id).slice(0, picks);
+            }
             const lacking = seated.filter(s => ((state.missionPicks || {})[s.seat] || []).length !== picks);
             if (lacking.length) {
                 return { ok: false, reason: `выберите по ${picks} стартовые миссии: ${lacking.map(s => realmTitle(s.realm)).join(', ')}` };
@@ -453,7 +625,7 @@ EURules.add('start', {
         // Laying out the mats is part of starting, not a second rule.
         for (const s of seated) {
             const realm = EUPlayers.realm(s.realm);
-            const card = EUPlayers.setupOf(realm, side);
+            const card = EUPlayers.setupFor(realm, state, sc);
             const pair = card && card.provinceChoice
                 ? card.provinceOptions[(state.provinceChoices || {})[s.seat]] : null;
             // The chosen pair is the Realm's setup for this table; the rest of the mat is printed.
@@ -735,6 +907,8 @@ EURules.add('collect', {
         for (const type of ['adm', 'dip', 'mil']) {
             mat.monarch[type] = Math.min(EURulesData.MONARCH.CAP, mat.monarch[type] + power[type]);
         }
+        // §18.1: at +6 Imperial Authority the printed row also pays 1 Prestige.
+        if (power.prestige) mat.prestige = (mat.prestige || 0) + power.prestige;
         // Corruption is a cost of the treasury, printed per bracket. The last
         // bracket says "each 10 above" in words, so only numeric brackets pay now.
         const bracket = EURulesData.ECONOMY.CORRUPTION.find(b => mat.ducats <= b.upTo);
@@ -1002,6 +1176,28 @@ function nprDefence(state, id, area) {
 }
 
 /**
+ * §13.4 "NPRs defending Sea Zones": "Each time a PR moves any of their Ships
+ * into a Sea Zone adjacent to an Enemy NPR, they will engage you in a Naval
+ * Battle with a number of Light Ships equal to their NC for that Sea Zone."
+ * Only Ports that face this Zone count, and only NPRs at War with the mover do.
+ * @returns {Array<{npr:string, nc:number, ports:string[]}>}
+ */
+function nprSeaDefences(state, zone, seat) {
+    const mover = matOf(state, seat >= 0 ? (state.mats[seat] || {}).id : null);
+    const out = [];
+    for (const realm of EUNpr.realms()) {
+        const id = realm.id;
+        if (!EUNpr.isNpr(state, id)) continue;
+        const atWar = state.wars.some(w => !w.ended && ((w.attacker === id && w.defender === (mover && mover.id))
+            || (w.defender === id && w.attacker === (mover && mover.id))));
+        if (!atWar) continue;
+        const { nc, ports } = EUNpr.nc(state, id, zone);
+        if (nc > 0) out.push({ npr: id, nc, ports });
+    }
+    return out.sort((a, b) => b.nc - a.nc);
+}
+
+/**
  * The Leader an NPR force gets for one Battle (§13.4 "NPR behavior in Battle"):
  * a card from the top of the Military deck, kept only if it carries a Leader, and
  * discarded when the Battle ends. The deck is the table's own, so the draw and
@@ -1103,6 +1299,59 @@ EURules.add('defendNpr', {
         return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: cmd.npr,
             where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally,
             leader: leader ? { name: leader.name, dice: leader.dice } : null } } };
+    },
+});
+
+/**
+ * §13.4 "NPRs defending Sea Zones": the Naval Battle a PR fights when it sails
+ * into a Zone an Enemy NPR's Ports face. The NPR fields Light Ships equal to its
+ * NC there; the Battle object is the same shape as the land one (`defender: -1`),
+ * so the dice, the Casualties and the Aftermath rules are the printed ones.
+ *   {where, npr?}
+ */
+EURules.add('defendNprSea', {
+    hint: 'морской бой с обороной NPR в зоне (§13.4)',
+    fields: { where: 'string', npr: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const zone = String(cmd.where || '').toUpperCase();
+        if (!zone) return { ok: false, reason: 'не указана зона' };
+        const mine = shipCount(mat, zone, null);
+        if (!mine) return { ok: false, reason: 'в этой зоне нет ваших кораблей' };
+        const open = (state.battles || []).find(b => b.open && b.where === zone);
+        if (open) return { ok: false, reason: 'бой в этой зоне уже идёт' };
+        const defences = nprSeaDefences(state, zone, ctx.seat);
+        if (!defences.length) return { ok: false, reason: 'NPR не обороняет эту зону' };
+        const pick = cmd.npr ? defences.find(d => d.npr === cmd.npr) : defences[0];
+        if (!pick) return { ok: false, reason: 'этот NPR не обороняет зону' };
+        // "If there are Ships Hostile to your NPR Enemy already located in the Sea
+        // Zone …, no Battle is triggered."
+        if (thirdPartyShipsVs(state, ctx.seat, zone, pick.npr)) {
+            return { ok: false, reason: 'в зоне уже стоят враждебные ему корабли: бой не начинается' };
+        }
+        const battle = {
+            id: 'battle-' + ((state.battleSeq || 0) + 1),
+            where: zone,
+            attacker: ctx.seat,
+            defender: -1,
+            npr: pick.npr,
+            nprUnits: pick.nc,
+            sea: true,
+            nprHits: 0,
+            nprLeader: pick.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
+            open: true,
+            round: 1,
+            dice: null,
+            wounds: {},
+            retreated: [],
+        };
+        state.battles = (state.battles || []).concat([battle]);
+        state.battleSeq = (state.battleSeq || 0) + 1;
+        state.pending = { kind: 'battle', seat: ctx.seat, where: zone };
+        return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: pick.npr,
+            where: zone, sea: true, ships: pick.nc, nc: pick.nc, ports: pick.ports } } };
     },
 });
 
@@ -1242,14 +1491,17 @@ function emperorMat(state) {
 
 /**
  * The cap of Imperial Authority: "1 + the current number of Elector Areas"
- * (§18.1). The five printed Elector Areas (§18.3) are the most there can be, and
- * this build has no map tokens for "Not HRE", so the cap is the printed one and
- * the reason it is not smaller is said in the view.
+ * (§18.1). §18.3: an Elector Area stops counting when a «Not HRE» token sits in
+ * it, so the cap follows the tokens on the board.
+ * @param {any} [state] the board; without it the printed five are assumed
  * @returns {number}
  */
-function authorityCap() {
-    return Math.min(EURulesData.HRE.MAX,
-        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length);
+function authorityCap(state) {
+    const areas = EURulesData.HRE.ELECTOR_AREAS;
+    const live = state
+        ? areas.filter(a => !areaLeftHre(state, a)).length
+        : areas.length;
+    return Math.min(EURulesData.HRE.MAX, EURulesData.HRE.CAP_BASE + live);
 }
 
 /**
@@ -1261,7 +1513,7 @@ function moveAuthority(state, amount) {
     const emperor = emperorMat(state);
     if (!emperor) return null;
     const before = Number(emperor.imperialAuthority) || 0;
-    const after = Math.max(EURulesData.HRE.MIN, Math.min(authorityCap(), before + amount));
+    const after = Math.max(EURulesData.HRE.MIN, Math.min(authorityCap(state), before + amount));
     emperor.imperialAuthority = after;
     return { before, after, clamped: after !== before + amount };
 }
@@ -1281,7 +1533,7 @@ EURules.add('imperialAuthority', {
         if (!emperorMat(state)) return { ok: false, reason: 'императора за столом нет' };
         if (!cmd.amount) return { ok: false, reason: 'на сколько менять власть: ±1' };
         const moved = moveAuthority(state, cmd.amount);
-        return { ok: true, log: { kind: 'authority', data: { ...moved, cap: authorityCap() } } };
+        return { ok: true, log: { kind: 'authority', data: { ...moved, cap: authorityCap(state) } } };
     },
 });
 
@@ -1300,8 +1552,8 @@ EURules.add('raiseAuthority', {
         const mat = gate.mat;
         if (!mat.emperor) return { ok: false, reason: 'имперская власть есть только у императора' };
         const before = Number(mat.imperialAuthority) || 0;
-        if (before >= authorityCap()) {
-            return { ok: false, reason: 'имперская власть уже на пределе +' + authorityCap() };
+        if (before >= authorityCap(state)) {
+            return { ok: false, reason: 'имперская власть уже на пределе +' + authorityCap(state) };
         }
         const cost = EURulesData.HRE.RAISE_COST_BASE + before;
         if ((mat.monarch.adm || 0) < cost) return { ok: false, reason: `нужно ${cost} административной власти` };
@@ -1462,6 +1714,61 @@ function scenarioOf(state) {
     return list.find(s2 => s2.id === want) || null;
 }
 EURules.scenarioOf = scenarioOf;
+
+/**
+ * The Scenario as THIS lobby has configured it: its own printed record, with the
+ * choices the host made in the lobby applied on top. Only what the page itself
+ * offers can be chosen — a variant the page does not print is not invented here.
+ *
+ * Choices live in `state.opts` (public: every seat sees the table it is buying
+ * into), and they are three, each printed by a Scenario page:
+ *   `variant`  — "### Variant with Muscovy" (S2-01): one PR replaced by another;
+ *   `dnprs`    — "### Dynamic NPRs (æ)": which DNPRs start on the board, and the
+ *                page's own colours, since an Event symbol matches a colour;
+ *   `roster`   — who plays whom: each printed PR is a person or a Bot.
+ * @returns {any|null} a shallow copy, so a caller may read `realms` freely
+ */
+function tableScenario(state) {
+    const base = scenarioOf(state);
+    if (!base) return null;
+    const opts = (state && state.opts) || {};
+    const sc = { ...base };
+    // The printed variant is a CHOICE: with it off, the page's own record stands and
+    // its Event swaps must not touch the deck. `variant: null` is what the Event
+    // deck reads to know there is nothing to swap.
+    if (!(opts.variant === true && base.variant)) sc.variant = null;
+    if (base.variant && opts.variant === true && base.variant.replaces) {
+        // The page names both sides in words; the Realm ids are the ones the
+        // Scenario already seats, so nothing new is introduced by the swap.
+        const out = realmIdByTitle(base.variant.replaces);
+        const into = realmIdByTitle(base.variant.with);
+        if (out && into) {
+            sc.realms = (base.realms || []).map(id => (id === out ? into : id));
+            // The replacement keeps the printed seat: turn order is by list index.
+            sc.replaced = { out, in: into, card: base.variant.card || null };
+        }
+    }
+    const picked = Array.isArray(opts.dnprs) ? opts.dnprs : null;
+    if (picked) {
+        // A colour is the page's ("Denmark (pink)"); an entry without one keeps the
+        // colour the Scenario printed for that Realm, when it printed one.
+        const printed = new Map(((base.dynamicNprs) || []).map(r => [r.realm, r.colour]));
+        sc.dynamicNprs = picked
+            .map(one => (typeof one === 'string' ? { realm: one } : one))
+            .filter(one => one && one.realm)
+            .map(one => ({ realm: one.realm, colour: one.colour || printed.get(one.realm) || null }));
+    }
+    return sc;
+}
+EURules.tableScenario = tableScenario;
+
+/** A Realm id from its printed title ("Muscovy", "Austria"), or null. */
+function realmIdByTitle(title) {
+    const list = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : []) || [];
+    const key = String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return (list.find(r => String(r.name).replace(/\*/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') === key)
+        || list.find(r => String(r.id).replace(/[^a-z0-9]+/g, '') === key) || {}).id || null;
+}
 
 /**
  * Is this Area off-limits for the Scenario in play (§2 "Boards and Areas in
@@ -1893,9 +2200,16 @@ EURules.add('scorePrestige', {
             rows.push({ reason: 'отлучение снято', realm: state.excommunicated, prestige: 0 });
             state.excommunicated = null;
         }
+        // 5. §17.4: any Active Power Struggle is scored here and discarded.
+        const struggles = scorePowerStruggles(state);
+        for (const row of struggles.rows) {
+            rows.push({ reason: 'борьба за власть: ' + row.why, realm: row.realm,
+                prestige: row.prestige, area: row.area });
+        }
         state.prestigeScoredRound = mark;
         return { ok: true, log: { kind: 'prestige', data: { round: mark, rows,
-            controller: control.realm, uncontested: control.uncontested, catholics } } };
+            controller: control.realm, uncontested: control.uncontested, catholics,
+            struggles: struggles.cards } } };
     },
 });
 
@@ -2723,7 +3037,9 @@ EURules.add('placeRebels', {
 
 /** Take Influence off a mat of a Realm, last token first; never below 0 (§11.1). */
 function removeInfluence(state, mat, count, from) {
-    let left = Math.max(0, count | 0);
+    // `count | 0` truncated anything past 2^31 and turned "all of it" into 0; the
+    // printed rules ask for "all Influence" in more than one place.
+    let left = Math.max(0, Math.floor(Number(count) || 0));
     const taken = [];
     // Only the Areas the caller names take the loss (the Areas of a faith being
     // abandoned); no list means any Area.
@@ -2898,6 +3214,29 @@ EURules.add('recruit', {
         }
         if (mercenaries > EURulesData.ARMY.MERCENARY_PER_TURN) {
             return { ok: false, reason: `наёмников набирают не больше ${EURulesData.ARMY.MERCENARY_PER_TURN} за ход` };
+        }
+        // §9.2 "Military Capacity … is used to determine how many Regular and
+        // Allied Units a PR can place into an Area during a Recruit Units Action
+        // (Mercenaries are not limited by MC)." Capacity is per Area, counts the
+        // Realm's own and Vassal Provinces in and adjacent to it, and a Province
+        // pays into only one Area per Turn — the Area being recruited into here.
+        const regularByArea = new Map();
+        for (const line of planned) {
+            if (line.mercenary || !EURulesData.ARMY.LAND.includes(line.type)) continue;
+            regularByArea.set(line.where, (regularByArea.get(line.where) || 0) + line.count);
+        }
+        for (const [area, count] of regularByArea) {
+            // A hand-drawn board (the tests set their own `state.adjacency`) has no
+            // Provinces to read a Tax Value from; `state.mcOverride` lets such a
+            // board state what the printed map would give, and never fires in play.
+            const capacity = (state.mcOverride && Number.isFinite(state.mcOverride[area]))
+                ? Number(state.mcOverride[area])
+                : EUNpr.mc(state, mat.id, area);
+            const standing = landUnitsIn(mat, area);
+            if (standing + count > capacity) {
+                return { ok: false, reason: `в ${area} помещается ${capacity} отрядов по Military Capacity`
+                    + (standing ? ` (уже стоит ${standing})` : '') };
+            }
         }
         if (men > reserve.available) return { ok: false, reason: `в резерве только ${reserve.available} отрядов` };
         if (mat.ducats < total) return { ok: false, reason: `нужно ${total} дукатов` };
@@ -3392,6 +3731,11 @@ function researchPrestige(state, ideaId, seat) {
  * owned — never guessed to be.
  * @returns {boolean}
  */
+EURules.effectiveClaims = effectiveClaims;
+EURules.sweepHreAreas = sweepHreAreas;
+EURules.provinceOwners = provinceOwners;
+EURules.provinceOwnerId = provinceOwnerId;
+EURules.areaLeftHre = areaLeftHre;
 EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
     const key = String(area || '').toUpperCase();
     if (!key) return false;
@@ -3482,6 +3826,16 @@ EURules.add('research', {
         if ((mat.monarch[power] || 0) < face.cost) {
             return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
         }
+        // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
+        // if Imperial Authority is +3 or higher."
+        if (face.government && capitalInHre(state, mat) === true) {
+            const emperor = emperorMat(state);
+            if (emperor && mat.id !== emperor.id
+                && (Number(emperor.imperialAuthority) || 0) >= 3) {
+                return { ok: false, reason: 'подданный HRE: при имперской власти +3 и выше '
+                    + 'Government Idea не исследуют' };
+            }
+        }
         // "You may only ever have 1 Government Form Researched at any given time."
         let dropped = null;
         if (face.government) {
@@ -3527,6 +3881,33 @@ function startingMissions(state, realmId) {
         if (sub.realm !== realmId) continue;
         const replacement = all.find(m => m.id === sub.add);
         if (replacement) own = own.map(m => (m.id === sub.remove ? replacement : m));
+    }
+    // A Scenario that COMPOSES the Realm's deck (S3-07: "›Portugal: Native: 1F, 2B,
+    // …") names its cards by the green number and the deck they come from, so the
+    // pool is those cards and not the Realm's own printed deck.
+    const composed = sc && sc.missions && sc.missions.decks && sc.missions.decks[realmId];
+    if (Array.isArray(composed) && composed.length) {
+        const picked = [];
+        for (const row of composed) {
+            // A composed deck is drawn from the Realm's own sheet when it has one
+            // (S3-07's ›Aragon prints "Gen:": its generic-looking missions are the
+            // Realm-specific DD cards) and from the Generic deck otherwise.
+            const own = all.filter(m => String(m.realm) === realmId && String(m.deck).startsWith('dd-'));
+            const pools = String(row.deck) === 'native'
+                ? [all.filter(m => String(m.realm) === 'generic')]
+                : (own.length ? [own, all.filter(m => String(m.realm) === 'generic')]
+                    : [all.filter(m => String(m.realm) === 'generic')]);
+            // The printed `chain` lists every step ("**1B** → 2B, 2D."): a label the
+            // Scenario names may sit anywhere in it, bold or plain.
+            const label = new RegExp('(^|[\\s,>*])' + row.label + '(?=[\\s,.<]|$)');
+            for (const pool of pools) {
+                const hit = pool.find(m => label.test(String(m.chain || '')));
+                if (hit) { if (!picked.includes(hit)) picked.push(hit); break; }
+            }
+        }
+        // A composed pool is the printed one even when a label finds no card: the
+        // number the Scenario prints is the fact, and a missing card stays missing.
+        if (picked.length) return picked;
     }
     const pool = own.length ? own : all.filter(m => m.realm === 'generic');
     return pool.filter(m => {
@@ -3579,7 +3960,7 @@ EURules.add('pickProvinces', {
         const seat = EUState.seatOf(state, ctx.seat);
         if (!seat) return { ok: false, reason: 'вы не за столом' };
         if (!seat.realm) return { ok: false, reason: 'сначала выберите державу' };
-        const setup = EUPlayers.setupOf(EUPlayers.realm(seat.realm), EUGeography.year(state)) || {};
+        const setup = EUPlayers.setupFor(EUPlayers.realm(seat.realm), state) || {};
         if (!setup.provinceChoice) return { ok: false, reason: 'у этой державы стартовая пара провинций одна' };
         const options = setup.provinceOptions || [];
         const index = Number(cmd.index);
@@ -3604,7 +3985,7 @@ EURules.add('pickProvinces', {
 EURules.provinceChoiceOf = function provinceChoiceOf(state, seat) {
     const me = EUState.seatOf(state, seat);
     const realm = me && me.realm ? EUPlayers.realm(me.realm) : null;
-    const setup = (realm && EUPlayers.setupOf(realm, EUGeography.year(state))) || {};
+    const setup = (realm && EUPlayers.setupFor(realm, state)) || {};
     if (!setup.provinceChoice || state.phase !== 'lobby') return null;
     const picked = (state.provinceChoices || {})[seat];
     return {
@@ -3628,6 +4009,55 @@ EURules.missionChoiceOf = function missionChoiceOf(state, seat) {
 };
 
 /** The Mission hand of a Realm, filled to the printed size when it is empty. */
+/**
+ * §17.2 "Mission Prerequisites": the printed chain `1A → 2A` says which Missions
+ * of the same Realm must be completed before another one can be picked. The arrow
+ * splits the chain: IDs to its left are the prerequisites, IDs to its right are
+ * what this one unlocks. A bold mark in the source text is just emphasis.
+ * @param {string} chain the printed `chain` of a Mission face
+ * @returns {{before:string[], after:string[]}}
+ */
+function missionChain(chain) {
+    const text = String(chain || '');
+    if (!text.trim()) return { before: [], after: [] };
+    // The bold mark is the Mission's OWN ID; what stands to its left is the list
+    // of Missions that must be completed first, what stands to its right is what
+    // completing this one unlocks ("1A → **2A** → 3A" = needs 1A, unlocks 3A).
+    const parts = text.split(/→|->/);
+    const markIndex = Math.max(0, parts.findIndex(p => /\*\*/.test(p)));
+    const ids = str => String(str || '').replace(/\*/g, '').split(/,| or /i)
+        .map(x => x.trim().toUpperCase()).filter(x => /^\d[A-E]$/.test(x));
+    return {
+        before: ids(parts.slice(0, markIndex).join(',')),
+        after: ids(parts.slice(markIndex + 1).join(',')),
+    };
+}
+
+/** The printed `N A` mark of a Mission face, or null. */
+function missionMark(face) {
+    const hit = String((face && face.chain) || '').match(/\*\*(\d[A-E])\*\*/);
+    return hit ? hit[1].toUpperCase() : null;
+}
+
+/**
+ * May this Mission be picked now? §17.2: "Certain Missions require you to have
+ * completed at least 1 of the listed prerequisite Missions before they can be
+ * picked." A Mission with no prerequisites is always eligible.
+ */
+function missionEligible(face, doneFaces, all) {
+    const { before } = missionChain(face.chain);
+    if (!before.length) return true;
+    const doneMarks = new Set(doneFaces.map(id => {
+        const f = all.find(x => x.id === id);
+        return missionMark(f);
+    }).filter(Boolean));
+    const doneIds = new Set(doneFaces);
+    // "at least 1 of the listed" — the printed IDs are marks within the Realm's
+    // own chain, and a chain mark names the Mission that carries it.
+    return before.some(mark => doneMarks.has(mark)
+        || doneFaces.some(id => (missionChain((all.find(x => x.id === id) || {}).chain).after).includes(mark)));
+}
+
 function missionHand(state, mat) {
     if (!Array.isArray(mat.missions)) mat.missions = [];
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
@@ -3648,12 +4078,121 @@ function missionHand(state, mat) {
     const done = mat.missionsDone || [];
     const aside = mat.missionsAside || [];
     while (pool.length && mat.missions.length < EURulesData.CARDS.MISSIONS) {
-        const next = pool.find(m => !done.includes(m.id) && !aside.includes(m.id) && !mat.missions.some(x => x.id === m.id));
+        const next = pool.find(m => !done.includes(m.id) && !aside.includes(m.id)
+            && !mat.missions.some(x => x.id === m.id)
+            // §17.2: a Mission whose chain names a prerequisite waits for it.
+            && missionEligible(m, done, all));
         if (!next) break;
         mat.missions.push({ id: next.id, scored: false });
     }
     return mat.missions;
 }
+
+/**
+ * §7.6: "Each Core token in play counts as a Claim in its Area." The Claims of a
+ * Realm are therefore its Claim shields plus the Areas it has a Core token in;
+ * every rule that asks "do you have a Claim here" reads this list.
+ * @param {any} mat
+ * @returns {string[]} Area names, uppercased
+ */
+function effectiveClaims(mat) {
+    const out = new Set((mat.claims || []).map(c => String(c).toUpperCase()));
+    for (const c of (mat.cores || [])) out.add(String(c).toUpperCase());
+    return [...out];
+}
+
+/**
+ * Integrate Area — the Development card (ADM-02) and §7.6 "Core tokens": "Place
+ * a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative
+ * Power].)" A Core token may only go where the Realm Owns all the Provinces, it
+ * displaces any other Core token in the Area, and each token counts as a Claim
+ * there and is worth 1 Prestige in Final Scoring.
+ *   {area}
+ */
+EURules.add('coreToken', {
+    hint: 'включить область в державу: жетон Core за адм. власть (Integrate Area)',
+    fields: { area: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области нет' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
+        if (!EURules.ownsAllProvinces(state, mat.id, area)) {
+            return { ok: false, reason: 'нужно владеть всеми провинциями области' };
+        }
+        const mine = new Set((mat.cores || []).map(c => String(c).toUpperCase()));
+        if (mine.has(String(area).toUpperCase())) {
+            return { ok: false, reason: 'здесь уже стоит ваш жетон Core' };
+        }
+        // "A Core token cannot be placed in an Area where all Provinces are already
+        // the PR's Core Provinces" (§7.6): the printed cores of the Realm's own sheet.
+        const realm = EUPlayers.realm(mat.id, state) || {};
+        const printed = (realm.cores || []).map(c => String(EUGeography.areaName(c, state) || '').toUpperCase());
+        if (printed.includes(String(area).toUpperCase())) {
+            return { ok: false, reason: 'все провинции этой области уже ваши исконные (printed Cores)' };
+        }
+        const active = (mat.cores || []).length;
+        const cost = Math.max(1, active);
+        if ((mat.monarch.adm || 0) < cost) {
+            return { ok: false, reason: `нужно ${cost} административной власти` };
+        }
+        mat.monarch.adm -= cost;
+        // "Doing so displaces any DNPR token or other Core token … in the same Area."
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            other.cores = (other.cores || []).filter(c => String(c).toUpperCase() !== String(area).toUpperCase());
+        }
+        mat.cores = (mat.cores || []).concat([area]);
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'core', data: { seat: ctx.seat, area, cost,
+            active: mat.cores.length, next: turned.data.seat === undefined ? null : turned.data.seat } } };
+    },
+});
+
+/**
+ * §17.2 "Selecting New Missions": in the Draw Cards Phase a player may put any
+ * Mission in their hand back in the deck and take a new, eligible one instead —
+ * "so that they once again have 2 Missions in hand" once at least one has been
+ * scored. The returned Mission is set aside, never re-drawn this turn.
+ *   {id}
+ */
+EURules.add('swapMission', {
+    hint: 'обменять миссию в руке на новую из колоды (фаза добора)',
+    fields: { id: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'draw') {
+            return { ok: false, reason: 'миссии меняют в фазе добора карт (§17.2)' };
+        }
+        const mat = gate.mat;
+        const hand = missionHand(state, mat);
+        const held = hand.find(m => m.id === cmd.id);
+        if (!held) return { ok: false, reason: 'такой миссии в руке нет' };
+        if (held.scored) return { ok: false, reason: 'выполненную миссию не меняют' };
+        // The printed trigger: a new Mission comes only after at least one scored.
+        if (!(mat.missionsDone || []).length) {
+            return { ok: false, reason: 'новую миссию берут после первой выполненной' };
+        }
+        const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+        const pool = all.filter(m => m.realm === mat.id);
+        const source = pool.length ? pool : all.filter(m => m.realm === 'generic');
+        const done = mat.missionsDone || [];
+        const aside = mat.missionsAside || [];
+        const next = source.find(m => m.id !== held.id && !done.includes(m.id) && !aside.includes(m.id)
+            && !mat.missions.some(x => x.id === m.id && x !== held));
+        if (!next) return { ok: false, reason: 'в колоде не осталось подходящих миссий' };
+        mat.missionsAside = aside.concat([held.id]);
+        mat.missions = mat.missions.filter(m => m !== held).concat([{ id: next.id, scored: false }]);
+        return { ok: true, log: { kind: 'missionSwap', data: {
+            seat: ctx.seat, returned: held.id, taken: next.id, title: next.title || '' } } };
+    },
+});
 
 /**
  * Score a Mission — rules/17 §17.2 "Completing a Mission": the requirements must
@@ -3681,6 +4220,100 @@ EURules.add('scoreMission', {
         missionHand(state, mat);
         return { ok: true, log: { kind: 'mission', data: {
             seat: ctx.seat, title: face.title, prestige: face.prestige } } };
+    },
+});
+
+/**
+ * §18.6 as an Action of the table: place a «Not HRE» token in an Area.
+ *   { t: 'leaveHre', area }
+ * The printed causes are a Mission effect ("Place [Not HRE tokens] in all HRE
+ * Areas where you Own all Provinces") and Events ("choose 1–3 Areas that leave
+ * the HRE"). The token itself is the same printed counter either way, and the
+ * Emperor loses 1 Imperial Authority — unless the Event already accounted for
+ * it, which `cmd.free` says.
+ */
+EURules.add('leaveHre', {
+    hint: 'положить значок «Not HRE» в область (§18.6)',
+    fields: { area: 'string', free: 'boolean?' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        const book = EUGeography.area(area, state);
+        if (!book || book.hre !== 'inside') return { ok: false, reason: area + ' и так вне границы HRE' };
+        if (areaLeftHre(state, area)) return { ok: false, reason: 'в этой области уже стоит «Not HRE»' };
+        if (!state.hreLeft) state.hreLeft = {};
+        state.hreLeft[EUColonies.upper(area)] = true;
+        const cubes = dropImperialInfluence(state, area);
+        const moved = cmd.free ? null : moveAuthority(state, -1);
+        return { ok: true, log: { kind: 'notHre', data: {
+            seat: ctx.seat, area, place: true, influence: cubes,
+            ia: moved ? moved.after : (emperorMat(state) ? emperorMat(state).imperialAuthority : null) } } };
+    },
+});
+
+/**
+ * §18.6 "Reincorporating Areas": lift the token by hand when an Event or a
+ * peace settlement puts the Area back. The automatic sweep in `runEndOfAge`
+ * does the same check at the end of an Age; this is the table doing it at once.
+ *   { t: 'rejoinHre', area }
+ */
+/**
+ * §18.9 "Imperial Elections": hold the election now. The printed trigger is the
+ * Emperor's Ruler being replaced or discarded at +4 Authority or less; this
+ * command is that trigger, and the host calls it.
+ */
+EURules.add('electEmperor', {
+    hint: 'провести имперские выборы (§18.9)',
+    fields: {},
+    roles: ['host'],
+    apply(state) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const emperor = emperorMat(state);
+        if (!emperor) return { ok: false, reason: 'императора за столом нет' };
+        const ran = electEmperor(state);
+        if (!ran.ok) return { ok: false, reason: ran.reason };
+        return { ok: true, log: { kind: 'election', data: { ...ran } } };
+    },
+});
+
+/**
+ * §18.8 "NPR Emperor": the end-of-Round die for an Emperor nobody plays. The
+ * caller hands the printed d6 face; the table moves Imperial Authority by the
+ * printed table and says which step it took.
+ *   { roll: 1..6 }
+ */
+EURules.add('nprEmperor', {
+    hint: 'бросок NPR-императора в конце раунда (§18.8)',
+    fields: { roll: 'int' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const roll = Number(cmd.roll);
+        if (!(roll >= 1 && roll <= 6)) return { ok: false, reason: 'нужен напечатанный результат d6: 1-6' };
+        const moved = nprEmperorRoll(state, roll);
+        if (!moved) return { ok: false, reason: 'императора за столом нет' };
+        return { ok: true, log: { kind: 'nprEmperor', data: moved } };
+    },
+});
+
+EURules.add('rejoinHre', {
+    hint: 'снять значок «Not HRE» с области (§18.6)',
+    fields: { area: 'string' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        if (!areaLeftHre(state, area)) return { ok: false, reason: 'в этой области нет значка «Not HRE»' };
+        delete state.hreLeft[EUColonies.upper(area)];
+        const moved = moveAuthority(state, 1);
+        return { ok: true, log: { kind: 'notHre', data: {
+            seat: ctx.seat, area, place: false,
+            ia: moved ? moved.after : (emperorMat(state) ? emperorMat(state).imperialAuthority : null) } } };
     },
 });
 
@@ -3714,6 +4347,14 @@ EURules.researchPrestige = researchPrestige;
 EURules.ideaDisplay = ideaDisplay;
 EURules.displayOf = displayOf;
 EURules.missionHand = missionHand;
+EURules.authorityCap = authorityCap;
+EURules.checkHreReligion = checkHreReligion;
+EURules.electEmperor = electEmperor;
+EURules.hreDefence = hreDefence;
+EURules.imperialBonus = (realm) => EUBudget.imperialPowers(realm);
+EURules.nprEmperorRoll = nprEmperorRoll;
+EURules.dissolveHreIfRevolutionary = dissolveHreIfRevolutionary;
+EURules.capitalInHre = capitalInHre;
 EURules.dealMilestones = dealMilestones;
 
 // ---------------------------------------------------------------------------
@@ -3824,12 +4465,347 @@ EURules.add('influence', {
 });
 
 /**
+ * Change National Focus (rules/05 p. 16): a Turn's Action, once a Round.
+ *  1. Move up to 2 Monarch Power, at most 1 out of each of the other two pools.
+ *  2. Discard up to 3 Action Cards and draw one fewer, from any Action Decks.
+ * The optional pick from the top 5 discards of a deck costs 1 Monarch Power
+ * (of that deck's kind) and 2 Ducats.
+ * A Realm that takes this Action uses its Turn: the card is its Action.
+ *   { t: 'changeFocus', to?: 'adm'|'dip'|'mil', discard?: [instance…], deck?: id, pick?: true }
+ */
+EURules.add('changeFocus', {
+    hint: 'сменить национальный фокус (раз в раунд): до 2 власти и до 3 карт (стоит хода)',
+    fields: { to: 'string?', discard: 'array?', deck: 'string?', pick: 'bool?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const cfg = EURulesData.FOCUS_ACTION;
+        const mark = state.turn.age + '.' + state.turn.round;
+        if (mat.focusTakenRound === mark) {
+            return { ok: false, reason: 'фокус в этом раунде уже меняли: действие — раз в раунд' };
+        }
+        const discard = (cmd.discard || []).map(String).filter(Boolean);
+        if (discard.length > cfg.DISCARD_MAX) {
+            return { ok: false, reason: 'сбросить можно не больше ' + cfg.DISCARD_MAX + ' карт' };
+        }
+        const to = cmd.to ? String(cmd.to).toLowerCase() : '';
+        if (to && !cfg.POWERS.includes(to)) return { ok: false, reason: 'неизвестный вид власти: ' + cmd.to };
+        // Every card the caller names must be in the hand BEFORE anything moves: a
+        // refusal leaves the mat exactly as it was.
+        const hand = handOf(state, ctx.seat);
+        for (const instance of discard) {
+            if (!hand.some(c => c.instance === instance)) {
+                return { ok: false, reason: 'в руке нет карты ' + instance };
+            }
+        }
+        // Option 1: the moves out of the other pools, at most 1 from each.
+        const from = [];
+        if (to) {
+            const others = cfg.POWERS.filter(k => k !== to);
+            for (const kind of others) {
+                const room = Math.min(cfg.FROM_EACH_MAX, Math.max(0, (mat.monarch[kind] || 0)));
+                if (room > 0) from.push({ kind, take: room });
+            }
+            const total = from.reduce((n, x) => n + x.take, 0);
+            if (total < 1 && !discard.length) {
+                return { ok: false, reason: 'переносить нечего: в двух других пулах нет власти' };
+            }
+            const move = Math.min(cfg.MOVE_MAX, total);
+            let left = move;
+            for (const row of from) {
+                const take = Math.min(row.take, left);
+                row.take = take;
+                left -= take;
+            }
+            for (const row of from) mat.monarch[row.kind] -= row.take;
+            const gained = from.reduce((n, x) => n + x.take, 0);
+            mat.monarch[to] = (mat.monarch[to] || 0) + gained;
+        } else if (!discard.length && !cmd.pick) {
+            return { ok: false, reason: 'фокус не меняется: не указан ни перенос власти, ни сброс карт' };
+        }
+        // Whatever the card is, it leaves the hand and joins that deck's discard pile.
+        const gone = [];
+        for (const instance of discard) {
+            const at = hand.findIndex(c => c.instance === instance);
+            if (at < 0) return { ok: false, reason: 'в руке нет карты ' + instance };
+            const [card] = hand.splice(at, 1);
+            const pile = state.decks[deckOf(cardById(card.id))];
+            if (pile) pile.discard.push(card.id);
+            gone.push({ instance, id: card.id });
+        }
+        // Option 2: draw one fewer than discarded, from any Action Decks. A deck
+        // the caller names is the one drawn from; otherwise the first card's own.
+        const drawn = [];
+        if (gone.length) {
+            const want = gone.length - 1;
+            const named = String(cmd.deck || '').toUpperCase();
+            const deck = state.decks[named] ? named : deckOf(cardById(gone[0].id));
+            for (let i = 0; i < want; i++) {
+                const id = drawOne(state, deck, hand);
+                if (!id) break;
+                drawn.push(id);
+            }
+        }
+        // The optional pick: the newest cards of a deck's discard remain, and one
+        // may be bought for 1 Monarch Power of that deck and 2 Ducats.
+        let picked = null;
+        if (cmd.pick) {
+            const deckKey = String(cmd.deck || '').toUpperCase();
+            const pile = state.decks[deckKey];
+            if (!pile) return { ok: false, reason: 'укажите колоду для покупки карты из сброса' };
+            const kind = deckKey === 'ADM' ? 'adm' : deckKey === 'DIP' ? 'dip' : 'mil';
+            const window = pile.discard.slice(-cfg.PICK_WINDOW);
+            if (!window.length) return { ok: false, reason: 'в сбросе этой колоды нет карт' };
+            if ((mat.monarch[kind] || 0) < cfg.PICK_POWER) {
+                return { ok: false, reason: 'нужна 1 ' + kind + '-власть на выбор из сброса' };
+            }
+            if ((mat.ducats || 0) < cfg.PICK_DUCATS) return { ok: false, reason: 'нужно 2 дуката' };
+            const id = window.pop();
+            const at = pile.discard.lastIndexOf(id);
+            if (at >= 0) pile.discard.splice(at, 1);
+            mat.monarch[kind] -= cfg.PICK_POWER;
+            mat.ducats = round1(mat.ducats - cfg.PICK_DUCATS);
+            state.cardSeq = (state.cardSeq || 0) + 1;
+            hand.push({ instance: id + '#' + state.cardSeq, id, paid: false });
+            picked = id;
+        }
+        if (!to && !gone.length && !picked) {
+            return { ok: false, reason: 'фокус не меняется: ничего не сделано' };
+        }
+        mat.focusTakenRound = mark;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'focus', data: {
+            seat: ctx.seat, to: to || null, moved: from, discarded: gone, drawn, picked,
+            next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Cut Ties (rules/05 p. 16, minor Action): return any number of Influence or Claims
+ * to the Supply and end any number of Alliances. Ending an Alliance through this
+ * Action discards 5 Influence from the former Ally's Areas and places a Truce token
+ * on their Capital (p. 33). With that Ally at War it also costs 2 Stability and all
+ * the Influence from their Areas, and an Active Ally's Units leave with it.
+ *   { t: 'cutTies', influence?: [area…], claims?: [area…], alliances?: [realm…] }
+ */
+EURules.add('cutTies', {
+    hint: 'разорвать связи: вернуть влияние и щиты, расторгнуть союзы (малое действие)',
+    fields: { influence: 'array?', claims: 'array?', alliances: 'array?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const cfg = EURulesData.CUT_TIES;
+        const returned = { influence: [], claims: [] };
+        const ended = [];
+        // Influence comes back to the Supply, one Area at a time.
+        for (const raw of (cmd.influence || [])) {
+            const area = String(raw || '').toUpperCase();
+            const token = (mat.influence || []).find(i => String(i.area).toUpperCase() === area);
+            if (!token) return { ok: false, reason: 'у вас нет влияния в области ' + raw };
+            mat.influence = mat.influence.filter(i => i !== token);
+            returned.influence.push({ area, value: token.value });
+        }
+        for (const raw of (cmd.claims || [])) {
+            const area = String(raw || '').toUpperCase();
+            const at = mat.claims.findIndex(c => String(c).toUpperCase() === area);
+            if (at < 0) return { ok: false, reason: 'у вас нет щита в области ' + raw };
+            mat.claims.splice(at, 1);
+            returned.claims.push(area);
+        }
+        for (const raw of (cmd.alliances || [])) {
+            const partner = String(raw || '').toLowerCase();
+            if (!(mat.alliances || []).includes(partner)) {
+                return { ok: false, reason: 'союза с ' + raw + ' нет' };
+            }
+            const row = { realm: partner, atWar: false, influence: 0, truce: false, stability: 0, units: 0 };
+            // "…discarding 5 Influence from Areas belonging to your former Ally, and
+            // then placing a Truce token on their Capital."
+            const allyLand = new Set();
+            const allyMat = matOf(state, partner);
+            if (allyMat) {
+                for (const one of EURules.landOf(state, allyMat)) {
+                    if (one.area) allyLand.add(String(one.area).toUpperCase());
+                }
+            } else if (typeof EUNpr !== 'undefined' && EUNpr) {
+                for (const one of EUNpr.provinces(state, partner)) {
+                    if (one.area) allyLand.add(String(one.area).toUpperCase());
+                }
+            }
+            const atWar = (state.wars || []).some(w => w.attacker === partner || w.defender === partner);
+            row.atWar = atWar;
+            // An Ally at War: ALL the Influence in its Areas, and 2 Stability.
+            const want = atWar ? Infinity : cfg.INFLUENCE;
+            const taken = removeInfluence(state, mat, want, allyLand);
+            row.influence = taken.removed;
+            if (atWar) {
+                mat.stability = Math.max(EURulesData.STABILITY.MIN,
+                    (mat.stability || 0) - cfg.STABILITY_AT_WAR);
+                row.stability = -cfg.STABILITY_AT_WAR;
+                // An Active Ally's Units leave the Manpower Reserve with it.
+                const strength = Number(allyMat && allyMat.activeAllyStrength || 0);
+                if (strength) {
+                    const reserve = EUBudget.reserve(mat);
+                    const take = Math.max(0, Math.min(reserve.available, Math.ceil(strength / 2)));
+                    mat.manpowerAvailable = reserve.available - take;
+                    row.units = take;
+                }
+            }
+            mat.alliances = (mat.alliances || []).filter(x => x !== partner);
+            // The Truce token on the former Ally's Capital.
+            const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
+            state.truces = (state.truces || []).concat([{ a: mat.id, b: partner, untilRound }]);
+            row.truce = true;
+            ended.push(row);
+        }
+        if (!returned.influence.length && !returned.claims.length && !ended.length) {
+            return { ok: false, reason: 'нечего рвать: не указано ни влияния, ни щитов, ни союзов' };
+        }
+        return { ok: true, log: { kind: 'cutTies', data: { seat: ctx.seat, returned, ended } } };
+    },
+});
+
+/**
+ * Increase Stability (rules/05 §5.3): 5 Administrative Power +/– the current
+ * Stability — from −3 to −2 costs 2, from +1 to +2 costs 6. At +3 the Action is
+ * not available: §7.3 turns the gained step into Administrative Power instead.
+ *   { t: 'increaseStability' }
+ */
+EURules.add('increaseStability', {
+    hint: 'повысить стабильность: админ. власть по шкале §5.3 плюс текущая стабильность',
+    fields: {},
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const cfg = EURulesData.STABILITY;
+        if ((mat.stability || 0) >= cfg.MAX) {
+            return { ok: false, reason: 'стабильность уже на пределе ' + cfg.MAX };
+        }
+        const power = cfg.INCREASE_BASE + (mat.stability || 0);
+        if (power < 0) return { ok: false, reason: 'повышение не стоит ничего: так быть не должно' };
+        if ((mat.monarch.adm || 0) < power) {
+            return { ok: false, reason: `нужно ${power} административной власти` };
+        }
+        mat.monarch.adm -= power;
+        mat.stability = (mat.stability || 0) + 1;
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'stability', data: {
+            seat: ctx.seat, power, stability: mat.stability, next: turned.data.seat } } };
+    },
+});
+
+/**
+ * Fabricate Claims (rules/05 p. 15): a Covert Action — 2 Diplomatic Power per Claim
+ * in an Area adjacent to the Realm, at Peace, not in an Area that already has the
+ * Realm's Claim or is wholly its own. §17.4 lowers the price to 1 Diplomatic Power
+ * per Claim inside any Area named by the Active or the Upcoming Power Struggle.
+ * A Distant Area needs the Realm next to it by land and a Province/Vassal/Town of
+ * an NPR in it.
+ *   { t: 'fabricateClaims', area: name, count?: n }
+ */
+EURules.add('fabricateClaims', {
+    hint: 'фабриковать щиты в соседних областях; в области борьбы за власть — дешевле (§17.4)',
+    fields: { area: 'string', count: 'int?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = EUGeography.areaName(cmd.area) || String(cmd.area || '').toUpperCase();
+        if (!area) return { ok: false, reason: 'не указана область' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
+        const row = EUGeography.area(area, state);
+        if (!row) return { ok: false, reason: 'такой области нет на карте: ' + cmd.area };
+        // "You must be at Peace to Fabricate Claims."
+        if (atWarEverywhere(state, mat)) return { ok: false, reason: 'щиты куют только в мире: держава воюет' };
+        // "You cannot place Claims in Areas where you have Claims or you Own all
+        // the Provinces."
+        mat.claims = mat.claims || [];
+        if (mat.claims.some(c => String(c).toUpperCase() === area)) {
+            return { ok: false, reason: 'щит в этой области уже стоит' };
+        }
+        if (EURules.ownsAllProvinces(state, mat.id, area)) {
+            return { ok: false, reason: 'вы владеете всеми провинциями области: щит не нужен' };
+        }
+        // "Areas adjacent to your Realm": the whole land the Realm holds, plus the
+        // Sea Zones a claim may border through a Port, is not printed here — the
+        // rule says Areas adjacent to the Realm, so the Realm's Areas and the Areas
+        // touching them are read.
+        const own = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()).filter(Boolean));
+        const near = new Set();
+        for (const one of own) {
+            near.add(one);
+            for (const other of ((state.adjacency || {})[one] || [])) near.add(String(other).toUpperCase());
+        }
+        if (!near.has(area)) return { ok: false, reason: 'область не соседствует с вашей державой' };
+        // A Distant Area: "adjacent to your Realm by Land, and contain an NPR
+        // Province, Vassal, or Town."
+        if (row.distant) {
+            const touchesLand = [...own].some(one => ((state.adjacency || {})[one] || [])
+                .map(a => String(a).toUpperCase()).includes(area));
+            if (!touchesLand) return { ok: false, reason: 'дальняя область не граничит с вашей державой по земле' };
+            // An NPR Province: any Province of the Area the map gives a Realm
+            // that is not the claimant. A Vassal or a Town: a token of one there.
+            const holds = (row.provinces || []).some(name => {
+                const holder = EUNpr.holderOf(name);
+                return holder && holder !== mat.id;
+            })
+                || [...matsAtTable(state)].some(x => x.mat.id !== mat.id
+                    && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
+                        .some(p => String(p.area || '').toUpperCase() === area))
+                || (typeof EUNpr !== 'undefined' && EUNpr
+                    ? EUNpr.realms().some(realm => realm && realm.id !== mat.id
+                        && EUNpr.provinces(state, realm.id)
+                            .some(p => String(p.area || '').toUpperCase() === area))
+                    : false);
+            if (!holds) return { ok: false, reason: 'в дальней области нет провинции, вассала или города другой державы' };
+        }
+        const count = Math.max(1, cmd.count | 0 || 1);
+        // §17.4: a Battleground Area of the Active OR the Upcoming Power Struggle
+        // costs 1 Diplomatic Power per Claim.
+        const bg = new Set((state.battleground || []).map(a => String(a).toUpperCase()));
+        if (state.powerStruggles) {
+            const up = powerStruggleById(state.powerStruggles.upcoming);
+            for (const name of (up && up.battleground) || []) {
+                const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+                if (key) bg.add(String(key).toUpperCase());
+            }
+        }
+        const cfg = EURulesData.POWER_STRUGGLE;
+        const each = bg.has(area) ? cfg.CLAIM_DIP_COST : EURulesData.FABRICATE.DIP_PER_CLAIM;
+        const dip = count * each;
+        if ((mat.monarch.dip || 0) < dip) {
+            return { ok: false, reason: `нужно ${dip} дипломатии (щитов ${count} по ${each})` };
+        }
+        mat.monarch.dip -= dip;
+        for (let i = 0; i < count; i++) mat.claims.push(area);
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'fabricateClaims', data: {
+            seat: ctx.seat, area, count, each, dip, battleground: bg.has(area),
+            next: turned.data.seat } } };
+    },
+});
+
+/**
  * Explore (rules/05 p. 12): 1 Diplomatic Power and 1 Military Power. The Exploration
  * Die is rolled; a re-roll costs 1 Diplomatic Power, at most twice, and the last roll
  * counts. A roll that matches a Territory next to the Realm places a Claim on it. A
  * hazard face costs 1 more Diplomatic Power and allows only a vacant Territory.
- * Light Ship exploration (QftNW) and Distant NPR Areas are not modelled here.
- * The rng is restored when the Action is refused, so a refusal leaves no trace.
+ * §09b "Naval Movement during other Actions": `ship {from,to}` sails one Light Ship
+ * onto a Distant Continent before the Die is rolled, so the Action itself reaches
+ * the far map. The rng is restored when the Action is refused, so a refusal
+ * leaves no trace.
  *   { t: 'explore', area: name, rerolls?: 0..2 }
  */
 EURules.add('explore', {
@@ -3906,11 +4882,20 @@ EURules.add('explore', {
             if (!isPortKey(sail.from)) syncSlots(state, sail.from, ctx.seat);
         }
         mat.claims = (mat.claims || []).concat([area]);
+        // Explore step 3 (rules/05): "When the first Area on a Distant Continent is
+        // Discovered (a Claim has been placed), add all unused Trade Cards matching
+        // the number for this continent, and reshuffle the deck." A Scenario that
+        // took the marked cards out (§12.6, the † of S2-01) gets them back here —
+        // the Bot path has always done this, the player's Action has to as well.
+        const first = !(mat.explored || []).includes(area);
+        mat.explored = (mat.explored || []).concat([area]);
+        const cardsBack = openDistantTrade(state, area);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'explore', data: {
             seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
-            dip: dipSpent, ship: sail, next: turned.data.seat } } };
+            dip: dipSpent, ship: sail, first: !!first, cardsBack,
+            next: turned.data.seat } } };
     },
 });
 
@@ -4146,6 +5131,194 @@ EURules.add('alliance', {
 });
 
 /**
+ * Call to Arms — rules/05 §5.2 "Call to Arms (0–2 Influence per Alliance)" and
+ * rules/11 §11.3. An NPR Ally answers by rule: the token flips to the Active
+ * Ally side, ½ of its Tax Value (max 5) arrives in your Available Manpower as
+ * Allied Units, and 1 Military Power comes back when it borders a new Enemy.
+ * Costs: 2 Influence (Offensive CtA) or 1 (Defensive CtA) for each NPR Ally.
+ *   {realm, defensive?: bool, influence?: [{area, count}]}
+ */
+EURules.add('callToArms', {
+    hint: 'позвать союзника в войну: NPR — за влияние, PR — бесплатно (реакция)',
+    fields: { realm: 'string', defensive: 'bool?', influence: 'array?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const ally = matOf(state, cmd.realm);
+        const isNpr = EUNpr.isNpr(state, cmd.realm);
+        if (!ally && !isNpr) return { ok: false, reason: 'такой державы нет' };
+        if (!hasToken(mat, 'alliances', cmd.realm)) {
+            return { ok: false, reason: 'с этой державой нет союза' };
+        }
+        const war = state.pendingWar && state.pendingWar.of === mat.id ? state.pendingWar : null;
+        const defensive = !!cmd.defensive;
+        if (!war && !defensive) {
+            return { ok: false, reason: 'CtA отправляют вместе со своей войной или в ответ на нападение' };
+        }
+        // A PR answer is the receiver's own Reaction (`ctaAnswer`), never this one.
+        if (ally && !isNpr) return { ok: false, reason: 'игрока зовут отдельно: он отвечает сам' };
+
+        // "They are at Peace." A called NPR must not already be in a War.
+        const inWar = state.wars.some(w => !w.ended && (w.attacker === cmd.realm || w.defender === cmd.realm));
+        if (inWar) return { ok: false, reason: 'этот союзник уже в войне' };
+        // "adjacent either to your Realm, or to a new Enemy".
+        const enemy = defensive
+            ? (state.pendingWar && state.wars.find(w => w.id === state.pendingWar.war) && state.wars.find(w => w.id === state.pendingWar.war).attacker)
+            : (cmd.casus === undefined ? (war && war.defender) : cmd.defender);
+        const adjacent = (realm, other) => {
+            if (!other) return false;
+            const mine = new Set(EUNpr.areaNames(state, realm).map(a => String(a).toUpperCase()));
+            const theirs = new Set([...(EUNpr.areaNames(state, other).map(a => String(a).toUpperCase())),
+                ...(state.adjacency && Object.keys(state.adjacency).filter(k => (state.adjacency[k] || [])
+                    .some(a => String(a).toUpperCase() === other.toUpperCase())) || [])]);
+            for (const a of mine) {
+                if (theirs.has(a)) return true;
+                for (const n of (state.adjacency[a] || [])) {
+                    if (theirs.has(String(n).toUpperCase())) return true;
+                }
+            }
+            return false;
+        };
+        const nearEnemy = !!enemy && adjacent(cmd.realm, enemy);
+        if (!nearEnemy && !adjacent(cmd.realm, mat.id)) {
+            return { ok: false, reason: 'союзник не граничит ни с вами, ни с новым врагом' };
+        }
+
+        // The Influence price: 2 Offensive, 1 Defensive, per NPR Ally.
+        const price = defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
+        const named = new Set((Array.isArray(cmd.influence) ? cmd.influence : [])
+            .map(row => String(EUGeography.areaName(row.area, state) || '').toUpperCase())
+            .filter(Boolean));
+        if (named.size) {
+            const held = (mat.influence || [])
+                .filter(i => named.has(String(i.area).toUpperCase()))
+                .reduce((n, i) => n + (i.value || 0), 0);
+            if (held < price) {
+                return { ok: false, reason: `в названных областях только ${held} влияния, нужно ${price}` };
+            }
+        }
+        const paid = removeInfluence(state, mat, price, named.size ? named : null);
+        if (paid.removed < price) {
+            return { ok: false, reason: `нужно ${price} влияния за союзника` };
+        }
+
+        // "Flip the Alliance token to the Active Ally side."
+        mat.activeAllies = (mat.activeAllies || []).includes(cmd.realm)
+            ? mat.activeAllies : (mat.activeAllies || []).concat([cmd.realm]);
+        // "Add NPR Units to your Available Manpower equal to ½ of the Tax Value of
+        // all Provinces Owned by that NPR Ally and their Vassals (max. 5 Units)."
+        const tax = EUNpr.strength(state, cmd.realm);
+        const units = Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.floor(tax * EURulesData.DIPLO.CTA_HALF));
+        // The Allied Units land in Available Manpower; the Reserve is read from
+        // the mat, and an untouched mat has no number of its own yet (EUBudget
+        // falls back to the printed setup), so the gain is applied to that number.
+        const reserve = EUBudget.reserve(mat);
+        mat.alliedUnits = (mat.alliedUnits || 0) + units;
+        mat.manpowerAvailable = reserve.available + units;
+        // "Gain 1 Military Power if the NPR Ally is adjacent to a new Enemy."
+        const mp = nearEnemy ? EURulesData.DIPLO.CTA_ADJACENT_MP : 0;
+        mat.monarch.mil = (mat.monarch.mil || 0) + mp;
+
+        // The NPR joins the War on your side: War tokens against the Enemy.
+        const foes = defensive
+            ? (state.wars || []).filter(w => !w.ended && w.defender === mat.id).map(w => w.attacker)
+            : (war ? [war.defender] : []);
+        for (const foe of [...new Set(foes)]) {
+            if (warBetween(state, cmd.realm, foe)) continue;
+            state.wars = (state.wars || []).concat([{
+                id: 'war-' + ((state.warSeq || 0) + 1),
+                attacker: cmd.realm, defender: foe,
+                since: { age: state.turn.age, round: state.turn.round },
+                casus: true, allyOf: mat.id,
+            }]);
+            state.warSeq = (state.warSeq || 0) + 1;
+        }
+        return { ok: true, log: { kind: 'cta', data: {
+            seat: ctx.seat, ally: cmd.realm, defensive, price, spent: paid.areas, units, tax, mp,
+            active: true, adjacent: nearEnemy } } };
+    },
+});
+
+/**
+ * Answering a CtA — rules/11 §11.3 "Receiving a CtA", "Accepting a CtA" and
+ * "Refusing a CtA". The caller is the Realm that was called; `accept` joins the
+ * War on the sender's side, `accept: false` runs the refusal steps: the Alliance
+ * ends, and a Refused Defensive CtA costs 2 Prestige and 5 Influence.
+ *   {from, accept, war?: id, token?: bool}
+ */
+EURules.add('ctaAnswer', {
+    hint: 'ответ на зов в войну: принять или отказаться (реакция, правила §11.3)',
+    fields: { from: 'string', accept: 'bool', token: 'bool?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        // The sender may be a PR at this table or an NPR the Realm is Allied to;
+        // only a Realm's own Alliance list can carry the token, so the NPR side is
+        // a record with that one list.
+        const caller = matOf(state, cmd.from) || (EUNpr.isNpr(state, cmd.from)
+            ? { id: cmd.from, alliances: [mat.id] } : null);
+        if (!caller) return { ok: false, reason: 'зовущей державы нет' };
+        if (!hasToken(mat, 'alliances', cmd.from)) {
+            return { ok: false, reason: 'с этой державой нет союза' };
+        }
+        const accept = !!cmd.accept;
+        const defensive = !!cmd.defensive || (state.pendingWar && state.pendingWar.of === cmd.from
+            && state.wars.some(w => w.id === state.pendingWar.war && w.defender === cmd.from));
+        if (!accept) {
+            // "When you refuse a CtA, the Alliance with the sender is terminated."
+            mat.alliances = (mat.alliances || []).filter(a => a !== cmd.from);
+            caller.alliances = (caller.alliances || []).filter(a => a !== mat.id);
+            mat.activeAllies = (mat.activeAllies || []).filter(a => a !== cmd.from);
+            // "If this is a Defensive CtA, you lose 2 Prestige and must remove 5
+            // Influence from your former Ally's Areas."
+            let prestige = 0;
+            let influence = 0;
+            if (defensive) {
+                mat.prestige = (mat.prestige || 0) - EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
+                prestige = EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
+                // "remove 5 Influence from your former Ally's Areas" — only there,
+                // so 5 is the most it can take; when the Ally's Areas hold fewer,
+                // the removal stops at what they hold and no other Area is touched.
+                const areas = new Set(EUNpr.areaNames(state, cmd.from).map(a => String(a).toUpperCase()));
+                const paid = removeInfluence(state, mat, EURulesData.DIPLO.CTA_REFUSE_INFLUENCE,
+                    areas.size ? areas : null);
+                influence = paid.removed;
+            }
+            // "If your former Ally is an NPR … you must place a Truce token on their
+            // Capital (and if a PR, they must on yours)."
+            if (EURulesData.DIPLO.CTA_REFUSE_TRUCE) {
+                state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.from,
+                    untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
+            }
+            return { ok: true, log: { kind: 'ctaRefused', data: {
+                seat: ctx.seat, from: cmd.from, defensive, prestige, influence } } };
+        }
+        // Accepting: join the War on the caller's side.
+        const foe = state.wars.find(w => !w.ended && w.id === (cmd.war || (state.pendingWar && state.pendingWar.war)))
+            || state.wars.find(w => !w.ended && w.defender === cmd.from && w.attacker !== mat.id)
+            || state.wars.find(w => !w.ended && w.attacker === cmd.from && w.defender !== mat.id);
+        if (!foe) return { ok: false, reason: 'войны, к которой зовут, нет' };
+        const enemy = foe.attacker === cmd.from ? foe.defender : foe.attacker;
+        if (enemy === mat.id) return { ok: false, reason: 'это ваша собственная война' };
+        if (!warBetween(state, mat.id, enemy)) {
+            state.wars = (state.wars || []).concat([{
+                id: 'war-' + ((state.warSeq || 0) + 1),
+                attacker: mat.id, defender: enemy,
+                since: { age: state.turn.age, round: state.turn.round },
+                casus: true, joined: foe.id,
+            }]);
+            state.warSeq = (state.warSeq || 0) + 1;
+        }
+        // "Return to the appropriate step of the Declare War Action sequence" — no
+        // Turn is spent by answering; the War itself already spent the caller's.
+        return { ok: true, log: { kind: 'ctaAccepted', data: {
+            seat: ctx.seat, from: cmd.from, defensive, war: foe.id, enemy } } };
+    },
+});
+
+/**
  * Declare War — 05-basic-actions §5.5 "Declare War", 09a §9.1: 1 Military Power,
  * War tokens on both capitals, −2 Stability without a Casus Belli and −1 more
  * against a Realm you are Married to. An Ally or a Realm under Truce cannot be
@@ -4184,10 +5357,40 @@ EURules.add('declareWar', {
             casus: !!cmd.casus,
         }]);
         state.warSeq = (state.warSeq || 0) + 1;
+        // §18.4 "Defending the HRE": an external Aggressor (a Realm whose Capital is
+        // outside the HRE) attacking an Imperial Subject hands the PR Emperor a
+        // Defensive CtA — when Imperial Authority is at +1 or higher and the Subject
+        // is not already at War with the Emperor.
+        const defend = hreDefence(state, mat.id, cmd.realm);
+        // §18.5 "Internal Wars": the Emperor attacking a Subject without a CB loses
+        // 1 Imperial Authority and removes 3 Influence from HRE Areas.
+        let internal = null;
+        if (mat.emperor && capitalInHre(state, mat) !== false && !cmd.casus) {
+            const target = Object.values(state.mats || {}).find(m => m && m.id === cmd.realm);
+            const isSubject = target && target.id !== mat.id && capitalInHre(state, target) === true;
+            if (isSubject) {
+                const moved = moveAuthority(state, -1);
+                let left = EURulesData.HRE.INFLUENCE_PENALTY;
+                const dropped = [];
+                for (const cube of (mat.influence || [])) {
+                    if (left <= 0) break;
+                    const row = EUGeography.area(cube.area, state);
+                    if (!row || row.hre !== 'inside') continue;
+                    const take = Math.min(left, Number(cube.value) || 0);
+                    if (take <= 0) continue;
+                    cube.value -= take;
+                    left -= take;
+                    dropped.push({ area: cube.area, value: take });
+                }
+                mat.influence = (mat.influence || []).filter(c => (Number(c.value) || 0) > 0);
+                internal = { ia: moved ? moved.after : null, dropped, left };
+            }
+        }
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'war', data: {
-            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability, next: turned.data.seat } } };
+            seat: ctx.seat, realm: cmd.realm, casus: !!cmd.casus, stability,
+            defendHre: defend, internal, next: turned.data.seat } } };
     },
 });
 
@@ -4336,8 +5539,10 @@ EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
         }
     }
     if (term === 'succession') {
-        const other = matOf(state, loser);
-        const disputed = marriageIsDisputed(state, mat.id, loser);
+        // "The Victor has a Disputed Marriage on Loser's Capital" (10-peace-terms.md):
+        // the disputed marriage is the one between the two belligerents, asked of
+        // the Victor's mat — the Loser's is not in scope here.
+        const disputed = marriageIsDisputed(state, victorId, loser);
         if (!disputed) return { ok: false, reason: 'на столице побеждённого нет спорного наследства' };
     }
     return { ok: true };
@@ -4490,6 +5695,13 @@ EURules.add('peace', {
                 const towns = (other.towns || []).slice();
                 other.towns = [];
                 if (term === 'annexation') {
+                    // §18.5 "Full Annexation by Emperor": annexing an HRE Member of the
+                    // Emperor's own State Religion costs 1 Imperial Authority.
+                    if (mat.emperor && other && capitalInHre(state, other) === true
+                        && mat.religion && other.religion === mat.religion) {
+                        const moved = moveAuthority(state, -1);
+                        detail.hreAuthority = moved ? moved.after : null;
+                    }
                     mat.towns = (mat.towns || []).concat(towns.map(t => ({ name: t.name, area: t.area,
                         size: t.size, capital: false, unrest: false })));
                 } else {
@@ -4506,7 +5718,8 @@ EURules.add('peace', {
         return { ok: true, log: { kind: 'peace', data: {
             seat: ctx.seat, realm: cmd.realm, terms, untilRound,
             returned: detail.returned, kept: detail.kept,
-            ducats: detail.ducats, prestige: detail.prestige } } };
+            ducats: detail.ducats, prestige: detail.prestige,
+            hreAuthority: detail.hreAuthority ?? null } } };
     },
 });
 
@@ -4883,12 +6096,18 @@ EURules.add('fight', {
         const nprSide = battle.defender < 0;
         const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
         const paper = nprSide ? sideUnits(state, battle, -1) : 0;
+        // A sea Battle (§13.4 "NPRs defending Sea Zones") is fought by Light Ships,
+        // which hit on the Artillery result exactly as any other Ship does (§9.9);
+        // a land Battle keeps the NPR's Infantry.
+        const nprUnit = battle.sea ? 'lightShip' : 'infantry';
         const defArmy = nprSide
-            ? (paper ? { where: battle.where, units: [{ type: 'infantry', count: paper, mercenary: false }] } : null)
+            ? (paper ? { where: battle.where, units: [{ type: nprUnit, count: paper, mercenary: false }] } : null)
             : armyAt(state.mats[battle.defender], battle.where);
         if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
 
-        const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
+        const sea = battle.sea
+            ? true
+            : atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
         // §09a: a General with Battle Dice on its banner adds them, one Leader per
         // side. A Battle Action's own dice come on top, capped by the printed limit.
         if (cmd.dieKind && !Object.prototype.hasOwnProperty.call(EURulesData.WAR.DIE, cmd.dieKind)) {
@@ -5061,6 +6280,18 @@ function portList(state) {
 /** The Ports that face a Sea Zone. */
 function portsFacing(state, zone) {
     return portList(state).filter(p => (p.seas || []).includes(zone));
+}
+
+/**
+ * Regular and Allied Land Units standing in one Area (§9.2: MC limits how many
+ * a Recruit Units Action may place there). Mercenaries are counted out.
+ * @returns {number}
+ */
+function landUnitsIn(mat, area) {
+    const army = armyAt(mat, area);
+    if (!army) return 0;
+    return army.units.reduce((n, u) => n + (EURulesData.ARMY.LAND.includes(u.type) && !u.mercenary
+        ? u.count : 0), 0);
 }
 
 /** Ships of one Army (a Sea Zone or a Port): of one kind, or any kind when null. */
@@ -5294,6 +6525,19 @@ function portRoom(mat, port) {
     return town && town.size === 'large' ? EURulesData.ARMY.PORT_SHIPS_LARGE : EURulesData.ARMY.PORT_SHIPS;
 }
 
+/**
+ * The Ports this Realm holds, as space keys (a Port is keyed by its Province). A
+ * Port is the Realm's when its Town stands on the mat and an off-limits Area does
+ * not withdraw it — the same test `friendlyPort` makes for a destination.
+ * @returns {string[]}
+ */
+EURules.portsOf = function portsOf(state, mat) {
+    if (!mat) return [];
+    return portList(state)
+        .filter(p => friendlyPort(state, mat, p))
+        .map(p => portKeyOf(p));
+};
+
 /** A Sea Zone holds Ships of another Realm, or faces a Port of an NPR at War with the seat. */
 function hostileZone(state, seat, zone) {
     for (const [key, mat] of Object.entries(state.mats || {})) {
@@ -5506,7 +6750,11 @@ function syncSlots(state, zone, seat) {
  */
 EURules.add('naval', {
     hint: 'морская активация: корабли до двух пространств к морю или порту (1 военная власть)',
-    fields: { to: 'string', lines: 'array', slots: 'int?' },
+    // "lines" is a default, not a demand: with none given, one line is the whole
+    // garrison of the nearest Friendly Port that can reach `to` — the Action still
+    // names WHERE the Ships go, and the panel's own list fills `lines` when it has
+    // one. A caller that sends `lines` gets exactly that.
+    fields: { to: 'string', lines: 'array?', slots: 'int?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -5519,13 +6767,45 @@ EURules.add('naval', {
             return { ok: false, reason: 'порт не ваш: в чужой порт корабли не входят' };
         }
         const toZone = toPort ? null : toKey;
+        // §13.4 "NPRs defending Sea Zones": sailing into a Zone an Enemy NPR's
+        // Ports face is a Naval Battle. When there are no hostile Ships in the
+        // Zone already, the fight is opened here and its dice are rolled as any
+        // other; `hostileZoneShips` is the rule's own exception.
         if (toZone && nprHostileZone(state, ctx.seat, toZone) && !hostileZoneShips(state, ctx.seat, toZone)) {
-            return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны: морской бой с ними в этой сборке не сведён' };
+            const foes = nprSeaDefences(state, toZone, ctx.seat);
+            if (!foes.length) {
+                return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны' };
+            }
+            cmd.engage = foes[0];
         }
         const cost = EURulesData.NAVAL.ACTIVATION_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
-        const lines = Array.isArray(cmd.lines) ? cmd.lines : [];
-        if (!lines.length) return { ok: false, reason: 'укажите, какие корабли плывут' };
+        let lines = Array.isArray(cmd.lines) && cmd.lines.length ? cmd.lines : null;
+        if (!lines) {
+            // Ships stand either in a Port of this Realm or already at Sea (a Fleet
+            // that sailed last turn): both are places the Action may start from. The
+            // nearest one with Ships wins; ties go to the stronger Fleet.
+            const froms = [];
+            for (const where of EURules.portsOf(state, mat)) froms.push(where);
+            for (const army of mat.armies || []) {
+                const key = spaceKeyOf(state, army.where);
+                if (key && shipCount(mat, key, null) > 0) froms.push(key);
+            }
+            const viable = [...new Set(froms)].filter(place => place !== toKey
+                && shipCount(mat, place, null) > 0
+                && navalRoute(state, ctx.seat, mat, place, toKey));
+            viable.sort((a, b) => shipCount(mat, b, null) - shipCount(mat, a, null)
+                || String(a).localeCompare(String(b)));
+            if (!viable.length) {
+                return { ok: false, reason: 'корабли есть, но до этого места им не дойти за один ход' };
+            }
+            const from = viable[0];
+            lines = [];
+            for (const type of EURulesData.ARMY.SEA) {
+                const count = shipCount(mat, from, type);
+                if (count > 0) lines.push({ from, type, count });
+            }
+        }
 
         // Plan every line before a single Ship moves: a refusal changes nothing.
         const planned = [];
@@ -5577,6 +6857,24 @@ EURules.add('naval', {
             return { ok: true, battle, log: { kind: 'naval', data: {
                 seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true, strength: battle.strength } } };
         }
+        // §13.4: the Zone belongs to an Enemy NPR — the Naval Battle opens with the
+        // Ships in it, and the Turn stays with the mover until the dice are rolled.
+        if (cmd.engage) {
+            const foe = cmd.engage;
+            const openBattle = {
+                id: 'battle-' + ((state.battleSeq || 0) + 1),
+                where: toZone, attacker: ctx.seat, defender: -1,
+                npr: foe.npr, nprUnits: foe.nc, sea: true, nprHits: 0,
+                nprLeader: foe.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
+                open: true, round: 1, dice: null, wounds: {}, retreated: [],
+            };
+            state.battles = (state.battles || []).concat([openBattle]);
+            state.battleSeq = (state.battleSeq || 0) + 1;
+            state.pending = { kind: 'battle', seat: ctx.seat, where: toZone };
+            return { ok: true, log: { kind: 'naval', data: {
+                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true,
+                npr: foe.npr, nprShips: foe.nc, strength: { [ctx.seat]: arriving, [-1]: foe.nc } } } };
+        }
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'naval', data: {
             seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: false, next: turned.data.seat } } };
@@ -5587,6 +6885,27 @@ EURules.add('naval', {
 function hostileZoneShips(state, seat, zone) {
     return Object.entries(state.mats || {}).some(([key, mat]) => mat && Number(key) !== seat
         && shipCount(mat, zone, null) > 0);
+}
+
+/**
+ * §13.4 "NPRs defending Sea Zones": "If there are Ships Hostile to your NPR
+ * Enemy already located in the Sea Zone …, no Battle is triggered." These are
+ * somebody else's Ships at War with that NPR — not the mover's own Fleet, which
+ * is the very thing sailing in.
+ * @param {any} state
+ * @param {number} seat the mover
+ * @param {string} zone
+ * @param {string} npr
+ * @returns {boolean}
+ */
+function thirdPartyShipsVs(state, seat, zone, npr) {
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat || Number(key) === seat) continue;
+        if (shipCount(mat, zone, null) <= 0) continue;
+        if (state.wars.some(w => !w.ended && ((w.attacker === mat.id && w.defender === npr)
+            || (w.defender === mat.id && w.attacker === npr)))) return true;
+    }
+    return false;
 }
 
 /**
@@ -5810,8 +7129,113 @@ function countPorts(state, mat, text, withVassals) {
     return count;
 }
 
+/**
+ * §18.4 "Defending the HRE": is the defender an Imperial Subject attacked by an
+ * external Aggressor, with the Emperor allowed to answer? Returns the CtA the
+ * Emperor receives, or null when the rule does not fire.
+ * @param {any} state
+ * @param {string} attacker the Realm that declared the War
+ * @param {string} defender the Realm that was attacked
+ * @returns {{emperor:string, subject:string, aggressor:string, ia:number}|null}
+ */
+function hreDefence(state, attacker, defender) {
+    const emperor = emperorMat(state);
+    if (!emperor || !emperor.emperor) return null;
+    if (emperor.id === defender || emperor.id === attacker) return null;
+    const ia = Number(emperor.imperialAuthority) || 0;
+    if (ia < 1) return null;
+    // The attacker must be external: its Capital outside the HRE.
+    const foe = Object.values(state.mats || {}).find(m => m && m.id === attacker);
+    if (!foe || capitalInHre(state, foe) !== false) return null;
+    // The defender must be an Imperial Subject.
+    const subject = Object.values(state.mats || {}).find(m => m && m.id === defender);
+    const subjectIsHre = subject ? capitalInHre(state, subject) === true
+        : (() => {
+            const realm = EUNpr.realmById(defender);
+            const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+            if (!capital) return false;
+            const row = EUGeography.area(capital, state);
+            return !!row && row.hre === 'inside' && !areaLeftHre(state, capital);
+        })();
+    if (!subjectIsHre) return null;
+    // The Subject must not already be at War with the Emperor.
+    if (warBetween(state, emperor.id, defender)) return null;
+    return { emperor: emperor.id, subject: defender, aggressor: attacker, ia };
+}
+
 /** §15: Counter-Reformed is still Catholic, so both count as the Catholic family. */
 const CATHOLIC_FAMILY = ['catholic', 'counter-reformed'];
+
+/** §18.7: the HRE may only be Catholic, Protestant or have no official Religion. */
+const HRE_RELIGIONS = ['catholic', 'protestant'];
+
+/** Is this faith one of the two the HRE can have? (Counter-Reformed is Catholic.) */
+function hreFaithFamily(faith) {
+    if (!faith) return null;
+    if (CATHOLIC_FAMILY.includes(faith)) return 'catholic';
+    if (faith === 'protestant') return 'protestant';
+    return null;
+}
+
+/**
+ * §18.7 "HRE Religion": from Age III on, the Empire's official Religion is checked
+ * at the end of each Round against the Elector Areas. All Protestant turns the
+ * HRE Protestant (−1 Imperial Authority, once); all Catholic keeps it Catholic;
+ * a mix leaves it with no official Religion. Before Age III nothing is checked
+ * and the HRE stays as it began: Catholic.
+ * @param {any} state
+ * @returns {{from:string|null, to:string|null, changed:boolean, said:string}}
+ */
+function checkHreReligion(state) {
+    const now = state.hreReligion || 'catholic';
+    if (now === 'dissolved') return { from: now, to: now, changed: false, said: 'HRE распущена' };
+    const age = (state.turn && state.turn.age) || 1;
+    const from = now;
+    if (age < EURulesData.HRE.RELIGION_FROM_AGE) {
+        return { from, to: now, changed: false, said: 'до эпохи III религия HRE не проверяется' };
+    }
+    const areas = EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a));
+    if (!areas.length) {
+        return { from, to: now, changed: false, said: 'областей-выборщиков не осталось' };
+    }
+    const families = areas.map(a => hreFaithFamily(EURules.faithOf(a, state)));
+    if (families.some(f => !f)) {
+        return { from, to: now, changed: false, said: 'вера части областей-выборщиков неизвестна' };
+    }
+    const allProtestant = families.every(f => f === 'protestant');
+    const allCatholic = families.every(f => f === 'catholic');
+    if (allProtestant) {
+        if (now === 'protestant') return { from, to: now, changed: false, said: 'HRE уже протестантская' };
+        state.hreReligion = 'protestant';
+        const moved = moveAuthority(state, -1);
+        return { from, to: 'protestant', changed: true,
+            said: 'все области-выборщики протестантские: HRE становится протестантской',
+            ia: moved ? moved.after : null };
+    }
+    if (allCatholic) {
+        if (now === 'catholic') return { from, to: now, changed: false, said: 'HRE уже католическая' };
+        state.hreReligion = 'catholic';
+        return { from, to: 'catholic', changed: true, said: 'все области-выборщики католические: HRE католическая' };
+    }
+    if (now === null) return { from, to: now, changed: false, said: 'у HRE уже нет официальной религии' };
+    state.hreReligion = null;
+    return { from, to: null, changed: true, said: 'области-выборщики разных вер: у HRE нет официальной религии' };
+}
+
+/**
+ * §18.7: "If the Emperor adopts Revolutionary Ideology as their State Religion, the
+ * HRE is permanently dissolved, and ceases to exist."
+ * @param {any} state
+ * @returns {boolean} whether the HRE ended with this call
+ */
+function dissolveHreIfRevolutionary(state) {
+    const emperor = emperorMat(state);
+    if (!emperor) return false;
+    if (String(emperor.religion || '').toLowerCase() !== 'revolutionary') return false;
+    if (state.hreReligion === 'dissolved') return false;
+    state.hreReligion = 'dissolved';
+    return true;
+}
 
 /** The printed Elector Areas (§18.3) and the faith each one has now (null = not known). */
 function electorFaiths(state) {
@@ -5841,13 +7265,265 @@ function capitalProvinceOf(mat) {
 }
 
 /**
+ * §18.6 «Not HRE»: an Area that has left the HRE. The token lives in
+ * `state.hreLeft`, and an Area inside the printed border loses it here.
+ * @param {any} state
+ * @param {string} area
+ * @returns {boolean}
+ */
+function areaLeftHre(state, area) {
+    const key = String(area || '').toUpperCase();
+    return !!(state.hreLeft && state.hreLeft[key]);
+}
+
+/**
  * Is the Capital inside the printed HRE border (rules/18 «HRE Members»)? Null = not known.
- * A «Not HRE» token is not on the map of this build (EUView says so), so only the printed border counts.
+ * §18.6: leaving the HRE (a «Not HRE» token) makes the Capital count as outside —
+ * that is exactly what the token is for.
  */
 function capitalInHre(state, mat) {
     const name = capitalProvinceOf(mat);
     const province = name ? EUGeography.province(name, state) : null;
-    return province ? province.hre === true : null;
+    if (!province) return null;
+    if (province.hre !== true) return false;
+    return province.area && areaLeftHre(state, province.area) ? false : true;
+}
+
+/**
+ * §18.6 "Leaving & Rejoining the HRE": an HRE Area whose Provinces all belong to
+ * external Realms leaves the HRE. "external" = its owner has its Capital outside
+ * the HRE and is not the Emperor. The Emperor loses 1 Imperial Authority for each
+ * such Area; an Area whose inside-border Provinces are once again held by HRE
+ * Members or by the Emperor is reincorporated, and the Emperor gains 1.
+ * @param {any} state
+ * @returns {{left:{area:string,ia:number}[], back:{area:string,ia:number}[]}}
+ */
+function sweepHreAreas(state) {
+    const emperor = emperorMat(state);
+    const left = [];
+    const back = [];
+    const snapshot = EUGeography.snapshot(state);
+    // Owner per Province, resolved once; EUNpr caches its own answers too.
+    const owners = provinceOwners(state);
+    for (const row of snapshot.areas || []) {
+        if (row.hre === 'outside' || row.hre === false) continue;
+        const area = String(row.name).toUpperCase();
+        // Every Province of the Area on the inside of the printed border.
+        const inside = (row.provinces || []).filter(name => {
+            const p = snapshot.provinces[name];
+            return p && p.hre === true;
+        });
+        if (!inside.length) continue;
+        const holders = [];
+        let unknown = false;
+        for (const name of inside) {
+            const owner = owners.get(String(name).toLowerCase());
+            if (!owner) { unknown = true; continue; }
+            holders.push(owner);
+        }
+        if (unknown || !holders.length) continue;
+        const external = holders.every(owner => {
+            if (emperor && owner === emperor.id) return false;
+            const holder = Object.values(state.mats || {}).find(m => m && m.id === owner);
+            if (!holder) {
+                // An NPR: its Capital's side of the border decides membership.
+                const realm = EUNpr.realmById(owner);
+                const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+                if (!capital) return true;
+                const capRow = (snapshot.areas || []).find(a => String(a.name).toUpperCase() === String(capital).toUpperCase());
+                return !capRow || capRow.hre === 'outside' || capRow.hre === false;
+            }
+            return capitalInHre(state, holder) === false;
+        });
+        const gone = areaLeftHre(state, area);
+        if (external && !gone) {
+            if (!state.hreLeft) state.hreLeft = {};
+            state.hreLeft[area] = true;
+            // §18.2: "If an HRE Area with Imperial Influence leaves the HRE, that
+            // Imperial Influence is immediately removed from the board".
+            const cubes = dropImperialInfluence(state, area);
+            const moved = moveAuthority(state, -1);
+            left.push({ area, ia: moved ? moved.after : null, influence: cubes });
+        } else if (!external && gone) {
+            delete state.hreLeft[area];
+            const moved = moveAuthority(state, 1);
+            back.push({ area, ia: moved ? moved.after : null });
+        }
+    }
+    return { left, back };
+}
+
+/**
+ * §18.2: the Imperial Influence placed in an Area that has just left the HRE is
+ * returned to the Supply at once. Influence lives on the Emperor's mat as
+ * `mat.influence[area]`; the cubes are taken off the area and recorded so the
+ * view can say where they went.
+ * @param {any} state
+ * @param {string} area
+ * @returns {number} how many cubes left the board
+ */
+function dropImperialInfluence(state, area) {
+    const key = String(area || '').toLowerCase();
+    let removed = 0;
+    for (const mat of Object.values(state.mats || {})) {
+        if (!mat || !Array.isArray(mat.influence)) continue;
+        const keep = [];
+        for (const cube of mat.influence) {
+            if (cube && String(cube.area || '').toLowerCase() === key) {
+                removed += Number(cube.value) || 0;
+            } else {
+                keep.push(cube);
+            }
+        }
+        mat.influence = keep;
+    }
+    return removed;
+}
+
+/**
+ * Who owns every Province on the board, as `{ provinceName: realmId }`.
+ * A seat owns its Towns and the Towns of its Vassals; an NPR with no mat owns
+ * what its printed setup card hands it. Built once per sweep — asking
+ * `EUNpr.provinces` per Province would walk every NPR for every Area.
+ * @param {any} state
+ * @returns {Map<string, string>}
+ */
+function provinceOwners(state) {
+    const out = new Map();
+    for (const mat of Object.values(state.mats || {})) {
+        if (!mat) continue;
+        for (const town of (mat.towns || [])) {
+            if (town && town.name) out.set(String(town.name).toLowerCase(), mat.id);
+        }
+        for (const v of (mat.vassals || [])) {
+            if (v && v.name) out.set(String(v.name).toLowerCase(), mat.id);
+        }
+    }
+    const seated = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+    for (const realm of EUNpr.realms()) {
+        const id = realm.id || realm;
+        if (seated.has(id)) continue;
+        for (const prov of EUNpr.provinces(state, id)) {
+            const name = prov && prov.name ? String(prov.name).toLowerCase() : '';
+            if (name && !out.has(name)) out.set(name, id);
+        }
+    }
+    return out;
+}
+
+/**
+ * §18.9 "Imperial Elections": when the Emperor's Ruler is replaced or discarded
+ * while Imperial Authority is +4 or less, the Elector Areas vote. The Realm with
+ * the most Influence (Imperial Influence counted) in an Elector Area takes its
+ * vote; a Realm whose Capital is in the Area takes it if eligible. An Area with
+ * no NPR Provinces where every Vassal token belongs to one Realm votes for it.
+ *
+ * The candidates are the seats at the table that follow the HRE's official
+ * Religion when it has one. A Realm that is not an HRE Member may still be
+ * elected; an Interregnum does not bar it either.
+ *
+ * @param {any} state
+ * @returns {{ok:boolean, reason?:string, emperor?:string|null, votes?:Array<any>,
+ *            tied?:string[], ia?:number|null}}
+ */
+function electEmperor(state) {
+    if (state.hreReligion === 'dissolved') return { ok: false, reason: 'HRE распущена' };
+    const current = emperorMat(state);
+    const official = state.hreReligion;
+    const eligible = Object.values(state.mats || {}).filter(mat => mat
+        && (!official || (official === 'catholic' ? CATHOLIC_FAMILY.includes(mat.religion)
+            : mat.religion === official)));
+    if (!eligible.length) {
+        // "If no PR is eligible … the title remains with the current Emperor, but
+        // Imperial Authority drops by 2."
+        const moved = moveAuthority(state, -EURulesData.HRE.ELECTION_NOBODY);
+        return { ok: true, emperor: current ? current.id : null, votes: [], ia: moved ? moved.after : null,
+            reason: 'никто не подходит: титул остаётся, власть −' + EURulesData.HRE.ELECTION_NOBODY };
+    }
+    // Influence in each Elector Area, the printed source of a vote.
+    const influenceIn = (mat, area) => {
+        const key = String(area).toLowerCase();
+        return (mat.influence || []).reduce((n, cube) => n
+            + (cube && String(cube.area || '').toLowerCase() === key ? (Number(cube.value) || 0) : 0), 0);
+    };
+    const votes = [];
+    for (const area of EURulesData.HRE.ELECTOR_AREAS) {
+        if (areaLeftHre(state, area)) continue;
+        // "A PR that has its Capital in an Elector Area gets the vote from that Area
+        // if eligible."
+        const sitting = eligible.filter(mat => {
+            const realm = EUNpr.realmById(mat.id);
+            const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+            return capital && String(capital).toUpperCase() === String(area).toUpperCase();
+        });
+        if (sitting.length) {
+            votes.push({ area, seat: state.mats ? Object.keys(state.mats).find(k => state.mats[k] === sitting[0]) : null,
+                realm: sitting[0].id, why: 'столица в области-выборщике' });
+            continue;
+        }
+        // Otherwise the most Influence wins; a tie is decided by the current Emperor.
+        const ranked = eligible.map(mat => ({ mat, power: influenceIn(mat, area) }))
+            .filter(r => r.power > 0).sort((a, b) => b.power - a.power);
+        if (!ranked.length) { votes.push({ area, realm: null, why: 'влияния нет ни у кого' }); continue; }
+        const top = ranked.filter(r => r.power === ranked[0].power);
+        const winner = top.find(r => current && r.mat.id === current.id) || top[0];
+        votes.push({ area, realm: winner.mat.id, why: top.length > 1
+            ? `ничья по влиянию (${top.map(t => t.mat.id).join(', ')}), решает император`
+            : 'наибольшее влияние: ' + winner.power });
+    }
+    // The Realm with the most Areas wins; a tie is decided by the current Emperor.
+    const tally = new Map();
+    for (const v of votes) if (v.realm) tally.set(v.realm, (tally.get(v.realm) || 0) + 1);
+    const ranked = [...tally].sort((a, b) => b[1] - a[1]);
+    let winnerId = null;
+    if (ranked.length) {
+        const top = ranked.filter(r => r[1] === ranked[0][1]);
+        winnerId = (current && top.some(t => t[0] === current.id)) ? current.id : top[0][0];
+    }
+    if (!winnerId) {
+        return { ok: true, emperor: current ? current.id : null, votes,
+            reason: 'голосов не подано: титул остаётся у нынешнего императора' };
+    }
+    // Move the title.
+    for (const mat of Object.values(state.mats || {})) {
+        if (mat) mat.emperor = mat.id === winnerId;
+    }
+    // "If Imperial Authority is below +3 following the election … increases by 1."
+    const emperor = emperorMat(state);
+    let ia = emperor ? Number(emperor.imperialAuthority) || 0 : null;
+    if (emperor && ia < EURulesData.HRE.ELECTION_FLOOR) {
+        const moved = moveAuthority(state, 1);
+        ia = moved ? moved.after : ia;
+    }
+    return { ok: true, emperor: winnerId, votes, ia };
+}
+
+/**
+ * §18.8 "NPR Emperor": when the Emperor is not a seat at this table, the die at
+ * the end of the Round moves Imperial Authority on its printed table.
+ * @param {any} state
+ * @param {number} roll a printed d6 face, 1-6
+ * @returns {{roll:number, before:number, after:number, said:string}|null}
+ */
+function nprEmperorRoll(state, roll) {
+    const emperor = emperorMat(state);
+    if (!emperor) return null;
+    const before = Number(emperor.imperialAuthority) || 0;
+    let delta = 0;
+    if (roll === 1) delta = -1;
+    else if (roll === 6) delta = 1;
+    else if (roll <= before - 2) delta = 1;
+    else if (roll >= before + 2) delta = -1;
+    const moved = delta ? moveAuthority(state, delta) : null;
+    return { roll, before, after: moved ? moved.after : before,
+        said: delta > 0 ? 'власть растёт' : (delta < 0 ? 'власть падает' : 'власть не меняется') };
+}
+
+/** The Realm that owns one Province on the board, or null. */
+function provinceOwnerId(state, province) {
+    const key = String(province || '').toLowerCase();
+    if (!key) return null;
+    return provinceOwners(state).get(key) || null;
 }
 
 /** The HRE Member status of a Realm at the table; an NPR has no mat here, so it is not known (null). */
@@ -6408,8 +8084,9 @@ function runCleanup(state) {
  *  1-2. new Milestones for the new Age replace every old one;
  *  3.   Ideas of the new Age reach the display, and an unresearched, non-Basic
  *       face of the display is replaced by a face of the same type.
- * The Event decks of the new Age are not modelled yet (§16), so step 1 of the
- * printed order is out of reach here and is not pretended.
+ * The Event deck of the new Age is dealt by `eventDeck(state, age, half)` from
+ * the Scenario's own printed lists (§16, S2-01 prints 14 + 14 per Age), so step 1
+ * of the printed order is the caller's `eventDeck` call on the new Age.
  * @returns {any}
  */
 function runEndOfAge(state, age) {
@@ -6441,7 +8118,14 @@ function runEndOfAge(state, age) {
         }
         book.display[deck] = fresh;
     }
-    return { age, replaced };
+    // §18.6: every HRE Area is checked against who holds its Provinces now, so a
+    // «Not HRE» token is placed or lifted the moment the board says so.
+    const hre = sweepHreAreas(state);
+    // §18.7: Age III onward, the Elector Areas decide the Empire's Religion.
+    const religion = checkHreReligion(state);
+    if (religion.changed) state.hreReligionLog = (state.hreReligionLog || []).concat([religion]);
+    state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
+    return { age, replaced, hre, religion };
 }
 
 /**
@@ -7494,7 +9178,9 @@ EURules.add('botClaim', {
         const area = String(cmd.area || '').toUpperCase();
         if (!area) return { ok: false, reason: 'не указана область' };
         mat.claims = mat.claims || [];
-        if (mat.claims.includes(area)) return { ok: false, reason: 'щит в этой области уже стоит' };
+        if (effectiveClaims(mat).includes(String(area).toUpperCase())) {
+            return { ok: false, reason: 'щит в этой области уже стоит (Core token тоже считается щитом)' };
+        }
         // The page counts the Bot's Claims ("Does roll match # on a non-Colonial
         // [Claim]?"): the tokens are numbered 1-6 on their face, so a Claim placed
         // here is the next free number, kept beside the Areas in `mat.claimNos`.
@@ -7803,7 +9489,7 @@ EURules.add('botSeat', {
             // this table's side of the board (the 1618 side of a 1618 table).
             const known = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
                 .some(r => r.id === cmd.realm
-                    && EUPlayers.setupOf(r, EUGeography.year(state)));
+                    && EUPlayers.setupFor(r, state, scenarioOf(state)));
             if (!known) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
             if (state.seats.some(s => s.seat !== seat.seat && s.realm === cmd.realm)) {
                 return { ok: false, reason: 'держава уже занята' };
@@ -8042,6 +9728,90 @@ EURules.add('botMarriage', {
  * the published table of the page is the only thing that decides.
  *   { realm: 'milan', tax?: 9 }
  */
+/**
+ * Subjugate — rules/11 §11.4 and the Subjugate Action Card (DIP-07): vassalize an
+ * NPR Ally, or annex a Vassal or a 1-Tax Ally. Both Realms must be at Peace; the
+ * Influence price is the target's Base Tax plus any Opponent Influence in its
+ * Realm; and the tax test is 2× without a Royal Marriage, merely greater with one.
+ *   {realm, mode?: 'vassalize'|'annex'}
+ */
+EURules.add('subjugate', {
+    hint: 'присоединить союзника-NPR: вассализация картой Subjugate (§11.4)',
+    fields: { realm: 'string', mode: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const id = String(cmd.realm || '');
+        if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'подчиняют державу без игрока' };
+        if (warBetween(state, mat.id, id)) return { ok: false, reason: 'сначала мир: карта требует мира' };
+        if (!hasToken(mat, 'alliances', id) && mat.vassalsOf !== id) {
+            return { ok: false, reason: 'этот NPR должен быть вашим союзником' };
+        }
+        const realm = EUNpr.realmById(id) || {};
+        const theirTax = Number(EUNpr.strength(state, id)) || 0;
+        const myTax = EUBudget.taxIncome(mat).ducats;
+        const married = (mat.marriages || []).some(m => m === id);
+        // "With Royal Marriage: Your Base Tax > target's. W/o: ≥ 2× target's."
+        if (married ? myTax <= theirTax : myTax < theirTax * 2) {
+            return { ok: false, reason: married
+                ? `с браком нужен налог больше ${theirTax}`
+                : `без брака нужен налог не меньше ${theirTax * 2}` };
+        }
+        // "Discard Influence … equal to target's Base Tax plus any Opponent
+        // Influence in target's Realm."
+        const areas = new Set(EUNpr.areaNames(state, id).map(a => String(a).toUpperCase()));
+        let opponents = 0;
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            for (const i of (other.influence || [])) {
+                if (areas.has(String(i.area).toUpperCase())) opponents += i.value || 0;
+            }
+        }
+        const price = theirTax + opponents;
+        const paid = removeInfluence(state, mat, price, areas.size ? areas : null);
+        if (paid.removed < price) {
+            return { ok: false, reason: `нужно ${price} влияния в областях цели, есть ${paid.removed}` };
+        }
+        const mode = cmd.mode === 'annex' ? 'annex' : 'vassalize';
+        if (mode === 'annex' && !(theirTax <= 1 || mat.vassalOf === id || (mat.vassals || []).length)) {
+            return { ok: false, reason: 'аннексируют своего вассала или союзника с налогом 1' };
+        }
+        const provinces = EUNpr.allProvinces(state, id).map(p => ({ name: p.name, area: p.area,
+            size: p.size || 'small' }));
+        if (!provinces.length && areas.size) {
+            const area = [...areas][0];
+            provinces.push({ name: area.charAt(0) + area.slice(1).toLowerCase(), area, size: 'small' });
+        }
+        // "remove your Alliance token from their Realm"; the other side loses it too.
+        mat.alliances = (mat.alliances || []).filter(a => a !== id);
+        mat.activeAllies = (mat.activeAllies || []).filter(a => a !== id);
+        if (mode === 'annex') {
+            // "Replace all your Vassal tokens … with your Towns."
+            mat.towns = (mat.towns || []).concat(provinces.map(p => ({ name: p.name, area: p.area,
+                size: p.size, capital: false, unrest: false })));
+            mat.vassals = (mat.vassals || []).filter(v => v.realm !== id);
+            mat.annexed = (mat.annexed || []).concat([id]);
+        } else {
+            // "place Vassal tokens on each of their Provinces (2 on Large Provinces)."
+            mat.vassals = (mat.vassals || []).concat(provinces.map(p => ({ name: p.name,
+                realm: id, size: p.size })));
+            mat.vassalized = (mat.vassalized || []).concat([id]);
+        }
+        // "All other PRs must remove any Royal Marriage they had on this Realm."
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            other.marriages = (other.marriages || []).filter(m => m !== id);
+        }
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'subjugate', data: { seat: ctx.seat, realm: id, mode,
+            price, opponents, provinces: provinces.map(p => p.name),
+            next: turned.data.seat === undefined ? null : turned.data.seat } } };
+    },
+});
+
 EURules.add('botAnnex', {
     hint: 'бот аннексирует NPR по схеме (solo §p. 11, узел 4)',
     fields: { realm: 'string', tax: 'number?' },
@@ -8176,6 +9946,24 @@ EURules.add('botSpendInfluence', {
     },
 });
 
+/**
+ * §17.4 "Activating Power Struggles": a player may not take this on their own — it
+ * is the Event symbol's job — but a Scenario or a table setting up its deck needs
+ * a way to deal the first card. The command is the host's, and a table that never
+ * uses Power Struggles never sends it.
+ */
+EURules.add('activatePowerStruggle', {
+    hint: '§17.4: разложить/активировать карту борьбы за власть (верхняя карта -> активная)',
+    fields: { card: 'string?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const one = activatePowerStruggle(state, cmd.card);
+        if (!one || one.refused) return { ok: false, reason: one ? one.refused : 'карта не найдена' };
+        return { ok: true, log: { kind: 'powerStruggle', data: one } };
+    },
+});
+
 EURules.add('pass', {
     hint: 'спасовать: получить дукаты за порядок паса и закончить ходы в раунде',
     fields: {},
@@ -8259,11 +10047,17 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     const seated = new Set(state.seats.filter(s => s.realm).map(s => s.realm));
     // A named Scenario that prints its own Event decks (S2-01) deals each half of
     // the Age from its printed list, shuffled on its own (§16.1 and the book).
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const printed = sc && sc.eventDecks ? sc.eventDecks.find(d => d.age === age) : null;
     if (printed && half) {
+        // "Replace Events as follows" (S2-01's Muscovy variant): the printed pair
+        // is a swap of one card for another, read from the Scenario's own table.
+        const swaps = new Map(((sc.variant && sc.variant.eventSwaps) || [])
+            .filter(x => x.age === Number(age)).map(x => [x.out, x.in]));
         const ids = (half === 2 ? printed.second : printed.first) || [];
-        return EUState.shuffle(state, ids.filter(id => {
+        return EUState.shuffle(state, (swaps.size
+            ? ids.map(id => swaps.get(id) || id)
+            : ids.slice()).filter(id => {
             const card = eventById(id);
             if (!card) return false;
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
@@ -8299,7 +10093,7 @@ EURules.dealEvents = function dealEvents(state) {
     // §20.2: "reveal Events as in a 4-player game" — five cards, not three. A
     // Scenario that prints its own display size (S1-05: "place only 4 Events on
     // display … even if it has 4 players") overrides the generic +1.
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const size = sc && sc.eventDisplay
         ? sc.eventDisplay
         : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
@@ -9794,9 +11588,10 @@ function applyAttrition(state, activeSeat) {
 
 /**
  * §16.5 Native Uprising: every player loses 1 Colonist from the Pool and gains
- * Unrest in a Distant Town. The Colonist is taken here; the Unrest in a Distant Town
- * is not modelled (the Distant Towns are Colonies, which carry no Unrest yet). The
- * choice to ignore one of the two effects is carried by `ignore`.
+ * Unrest in a Distant Town. Both halves are taken here — a Distant Town is an
+ * ordinary Town of the Realm, and `addUnrest` puts the token on it; a seat with
+ * none of its own puts it on an NPR's Distant Town (`nprDistantUnrest`). The
+ * printed choice to ignore one of the two effects is carried by `ignore`.
  */
 function applyNative(state, activeSeat) {
     const cfg = EURulesData.EVENT.SECONDARY;
@@ -9820,12 +11615,46 @@ function applyNative(state, activeSeat) {
                 if (got.ok) unrest.push(got.name);
             }
         }
+        // A seat with no Distant Town of its own is not the end of the symbol: the
+        // card says the Uprising hits the table, so the unrest goes to an NPR's
+        // Distant Town as well — the board carries it (`state.nprUnrest`), and the
+        // sentence names whose Town took it. A Bot still ignores it (p. 9).
+        const npr = ignored ? [] : nprDistantUnrest(state, cfg.NATIVE_UNREST);
         said.push({ realm: mat.id, colonist: !!lost, unrest, ignored,
-            active: seat === activeSeat });
+            active: seat === activeSeat, npr });
     }
-    const note = said.some(s => s.unrest.length) ? ''
-        : 'в дальних городах ставить беспокойство некуда или бот его игнорирует';
+    // The symbol is refused only when NOTHING anywhere could take the Uprising:
+    // no seat's Town, no NPR's Town, and every human seat already in Unrest there.
+    const anySeat = said.some(s => s.unrest.length);
+    const anyNpr = said.some(s => (s.npr || []).length);
+    const everyIgnored = said.every(s => s.ignored);
+    const note = (anySeat || anyNpr || everyIgnored) ? ''
+        : 'в дальних городах ставить беспокойство некуда';
     return { said, note };
+}
+
+/**
+ * §16.5 Native Uprising on a Realm with no mat: the Unrest goes to the Distant
+ * Towns an NPR owns, in map order, until the printed count is spent. Nothing is
+ * invented: a board with no Distant NPR Town answers with an empty list.
+ * @returns {Array<{realm:string, town:string}>}
+ */
+function nprDistantUnrest(state, limit) {
+    if (typeof EUNpr === 'undefined' || !(limit > 0)) return [];
+    const out = [];
+    const seated = new Set(matsAtTable(state).map(x => x.mat.id));
+    for (const realm of EUNpr.realms()) {
+        if (seated.has(realm.id)) continue;
+        for (const province of EUNpr.provinces(state, realm.id)) {
+            if (out.length >= limit) return out;
+            const row = EUGeography.area(province.area, state);
+            if (!row || !row.distant) continue;
+            if (applyNprUnrest(state, realm.id, province.name, true)) {
+                out.push({ realm: realm.id, town: province.name });
+            }
+        }
+    }
+    return out;
 }
 
 /**
@@ -10042,15 +11871,201 @@ function applyRevolution(state, activeSeat) {
  * recommended Power Struggle Deck compositions"); its top card is the Upcoming,
  * and the symbol moves it to the Active slot and scores nothing by itself.
  */
-function applyPowerStruggle(state) {
+/**
+ * The Power Struggle cards the data holds (§17.4), by id.
+ * @returns {Array<any>}
+ */
+function powerStruggleCards() {
+    const data = /** @type {any} */ (typeof EU_DATA !== 'undefined' ? EU_DATA : null);
+    return (data && data.powerstruggles && data.powerstruggles.cards) || [];
+}
+
+/**
+ * The Power Struggle a step names: by id ("PS-3", "PSB-4"), by number ("3"), or
+ * by the card's printed TITLE — the base deck and the Deluxe deck number their
+ * cards independently, and the Scenario pages name them in words ("The Italian
+ * Wars", "Seven Years' War"). A title is compared by its word set, so a curly
+ * apostrophe or the trailing "I/II" of an Event does not decide the match.
+ */
+function powerStruggleById(id) {
+    const want = String(id || '').trim().toUpperCase();
+    if (!want) return null;
+    const cards = powerStruggleCards();
+    const key = s => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    // A TITLE is matched first: "The Italian Wars" ends in a numeral, and looking
+    // at numbers first would hand it back as PS-4 "Silk Route Rivalry", which
+    // carries the same number in the OTHER deck.
+    const title = cards.find(c => key(c.title) === key(want));
+    if (title) return title;
+    // "PS-3" is one deck's id, "PSB-3" the other's; a bare number belongs to the
+    // id space of the deck the caller named, and to the base deck otherwise.
+    const idHit = cards.find(c => String(c.id).toUpperCase() === want);
+    if (idHit) return idHit;
+    const num = /^(PSB?)-?\s*(\d+)$/.exec(want);
+    if (num) {
+        const prefix = num[1];
+        return cards.find(c => String(c.id).toUpperCase() === prefix + '-' + Number(num[2])) || null;
+    }
+    return null;
+}
+
+/**
+ * §17.4 "Activating Power Struggles": the Upcoming card moves to the Active space,
+ * its Battleground Areas are marked on the board, and the next card of the deck
+ * becomes Upcoming. A deck that was never dealt is dealt first (the Scenario's own
+ * order, else the sheet's order) — a card that prints the symbol must be able to
+ * do what it says.
+ * @returns {{active:any, upcoming:any, areas:string[], left:number, refused?:string}|null}
+ */
+function activatePowerStruggle(state, pick) {
+    if (!state.powerStruggles) {
+        state.powerStruggles = { draw: [], active: [], upcoming: null, discard: [], dealt: false };
+    }
     const deck = state.powerStruggles;
-    if (!deck || !Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена этим сценарием' };
-    if (!deck.draw.length) return { refused: 'в колоде борьбы за власть не осталось карт' };
-    const card = deck.draw.shift();
-    deck.active = deck.active || [];
-    deck.active.push(card);
-    deck.discard = (deck.discard || []).concat([card]);
-    return { active: card, left: deck.draw.length };
+    if (!deck.dealt) {
+        // First use: the deck is the Scenario's own order when its page prints one
+        // (S2-01 recommends: Italian Wars, Balkans, Thirty Years, Spanish
+        // Succession, Seven Years, Napoleonic) — those are the BASE deck's cards,
+        // named in words — else the sheet's order, face-up (§17.4).
+        const named = (scenarioOf(state) || {}).powerStruggles || [];
+        const picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
+        const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
+        deck.draw = picked.length ? picked.concat(rest) : powerStruggleCards().map(c => c.id);
+        deck.upcoming = deck.draw[0] || null;
+        deck.dealt = true;
+    }
+    if (!Array.isArray(deck.draw)) return { refused: 'колода борьбы за власть не разложена' };
+    // "The top-most card" is the Upcoming one when the deck was dealt; otherwise the
+    // first of the draw pile is revealed as Upcoming and immediately activated.
+    let card = null;
+    if (pick) card = powerStruggleById(pick);
+    if (!card && deck.upcoming) card = powerStruggleById(deck.upcoming);
+    if (!card && deck.draw.length) card = powerStruggleById(deck.draw[0]);
+    if (!card) return { refused: 'в колоде борьбы за власть не осталось карт' };
+    deck.draw = deck.draw.filter(id => id !== card.id);
+    deck.active = (deck.active || []).concat([card.id]);
+    // The Areas the card prints are marked on the board; a card whose Areas are a
+    // RULE ("all Areas adjacent to SAXONY") marks the Areas the rule names, and the
+    // sentence it could not turn into Areas is kept on the card, not guessed at.
+    const areas = [];
+    for (const name of card.battleground || []) {
+        // A Battleground may be a Land Area or a Sea Zone (PS-1 names three Sea
+        // Zones); both are marked on the board the same way.
+        const key = EUGeography.areaName(name) || EUGeography.seaName(name);
+        if (key) areas.push(key);
+    }
+    state.battleground = (state.battleground || []).concat(areas.filter(a => !(state.battleground || []).includes(a)));
+    deck.upcoming = deck.draw.length ? deck.draw[0] : null;
+    return { active: card.id, title: card.title, areas, upcoming: deck.upcoming,
+        left: deck.draw.length, raw: card.battlegroundRaw || '' };
+}
+
+/**
+ * §16.5 "Activate Power Struggle": "the Upcoming becomes the Active Struggle".
+ * The deck is the Scenario's own (17.4 notes that setups recommend different
+ * compositions); this is the symbol's entry point, and it scores nothing itself.
+ */
+function applyPowerStruggle(state) {
+    const one = activatePowerStruggle(state, null);
+    if (!one || one.refused) return { refused: one ? one.refused : 'карта не найдена' };
+    return { active: one.active, title: one.title, areas: one.areas,
+        left: one.left, upcoming: one.upcoming };
+}
+
+/**
+ * §17.4 "Scoring Battleground Areas": for each Battleground Area a Realm scores
+ * 1 Prestige per Tax Value of the Provinces it Controls there (a Vassal's Province
+ * counts as half), 1 for being the only PR with Towns/Vassals there (Main Map
+ * Areas), and 1 for having an Alliance or Royal Marriage with a Realm there.
+ * @returns {Array<{realm:string, area:string, prestige:number, why:string}>}
+ */
+function scoreBattleground(state, area, cfg) {
+    const rows = [];
+    const key = String(area || '').toUpperCase();
+    if (!key) return rows;
+    const seated = matsAtTable(state);
+    for (const { mat } of seated) {
+        let tax = 0;
+        for (const province of EURules.landOf(state, mat)) {
+            if (String(province.area || '').toUpperCase() !== key) continue;
+            const row = EUGeography.province(province.name);
+            const value = row ? (row.tax || (row.size === 'large' ? 2 : 1)) : 1;
+            tax += value;
+        }
+        for (const vassal of (mat.vassals || [])) {
+            if (String(vassal.area || '').toUpperCase() !== key) continue;
+            tax += 1 / cfg.VASSAL_TAX_HALF;
+        }
+        let total = 0;
+        if (tax > 0) {
+            total += Math.ceil(tax) * cfg.PRESTIGE_PER_TAX;
+            rows.push({ realm: mat.id, area: key, prestige: Math.ceil(tax) * cfg.PRESTIGE_PER_TAX,
+                why: 'налог в области: ' + tax });
+        }
+        // "Only PR with Towns/Vassals there": the Main Map Areas only — a Distant
+        // Area prints its own restriction and is not counted here.
+        const areaRow = EUGeography.area(key, state);
+        const others = seated.filter(x => x.mat.id !== mat.id
+            && [...EURules.landOf(state, x.mat), ...(x.mat.vassals || [])]
+                .some(p => String(p.area || '').toUpperCase() === key));
+        if (areaRow && !areaRow.distant && total > 0 && !others.length) {
+            total += cfg.SOLE_PRESENCE;
+            rows.push({ realm: mat.id, area: key, prestige: cfg.SOLE_PRESENCE, why: 'единственная держава в области' });
+        }
+        // "At least 1 Alliance/Royal Marriage there": a partner of this Realm that
+        // holds something in the Area.
+        const partners = [...(mat.alliances || []), ...(mat.marriages || [])];
+        const there = partners.some(id => {
+            const other = matsAtTable(state).find(x => x.mat.id === id);
+            if (other) {
+                return [...EURules.landOf(state, other.mat), ...(other.mat.vassals || [])]
+                    .some(p => String(p.area || '').toUpperCase() === key);
+            }
+            // A partner with no mat (§13) is read from the boards, the same way.
+            return typeof EUNpr !== 'undefined' && EUNpr
+                ? EUNpr.allProvinces(state, id).some(p => String(p.area || '').toUpperCase() === key)
+                : false;
+        });
+        if (total > 0 && there) {
+            total += cfg.DIPLOMACY_THERE;
+            rows.push({ realm: mat.id, area: key, prestige: cfg.DIPLOMACY_THERE, why: 'союз или брак в области' });
+        }
+    }
+    return rows;
+}
+
+/**
+ * §17.4: score every Active Power Struggle and discard it — Phase 4 Step E. The
+ * additional criteria BELOW the line are printed per card and are not arithmetic
+ * this build invents: the Areas are scored, and the criteria stay printed on the
+ * card for the table to read.
+ */
+function scorePowerStruggles(state) {
+    const deck = state.powerStruggles;
+    if (!deck || !(deck.active || []).length) return { rows: [], cards: [] };
+    const cfg = EURulesData.POWER_STRUGGLE;
+    const rows = [];
+    const cards = [];
+    for (const id of deck.active) {
+        const card = powerStruggleById(id);
+        if (!card) continue;
+        const areas = (card.battleground || [])
+            .map(n => EUGeography.areaName(n) || EUGeography.seaName(n)).filter(Boolean);
+        const scored = [];
+        for (const area of areas) scored.push(...scoreBattleground(state, area, cfg));
+        for (const row of scored) {
+            const mat = matOf(state, row.realm);
+            if (!mat) continue;
+            mat.prestige = Math.max(0, (mat.prestige || 0) + row.prestige);
+        }
+        rows.push(...scored);
+        cards.push({ id: card.id, title: card.title, areas, criteria: card.criteria || [] });
+    }
+    deck.discard = (deck.discard || []).concat(deck.active);
+    deck.active = [];
+    // "remove all Battleground Area tokens" (§4.4 E) once no Active card names them.
+    state.battleground = [];
+    return { rows, cards };
 }
 
 /**
@@ -10060,7 +12075,7 @@ function applyPowerStruggle(state) {
  * @returns {Record<string, string>} colour -> Realm id
  */
 function dnprByColour(state) {
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const out = {};
     for (const row of (sc && sc.dynamicNprs) || []) {
         if (row && row.colour && row.realm) out[row.colour] = row.realm;
@@ -10276,7 +12291,7 @@ EURules.add('discardCard', {
  */
 EURules.add('playCard', {
     hint: 'сыграть карту действия (стоит хода)',
-    fields: { instance: 'string' },
+    fields: { instance: 'string', realm: 'string?', mode: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -10287,6 +12302,22 @@ EURules.add('playCard', {
         if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
         const face = cardById(card.id);
         const mat = gate.mat;
+        // The Subjugate card is the one card whose whole effect is a rules Action
+        // (rules/11 §11.4): playing it runs that Action, and a refusal leaves the
+        // hand, the Influence and the clock exactly as they were.
+        if (/^Subjugate$/i.test(String(face.title || ''))) {
+            if (!cmd.realm) return { ok: false, reason: 'выберите, кого подчинять' };
+            const run = EURules.subjugate.apply(state, { t: 'subjugate', realm: cmd.realm,
+                mode: cmd.mode }, ctx);
+            if (!run.ok) return run;
+            const c2 = cardInHand(state, ctx.seat, cmd.instance);
+            if (c2) {
+                const h2 = state.hands[ctx.seat];
+                h2.splice(h2.indexOf(c2), 1);
+                state.decks.DIP.discard.push(c2.id);
+            }
+            return run;
+        }
         const able = payAbility(mat, face);
         if (!able.ok) return { ok: false, reason: able.reason };
         const price = EUBudget.spendCard(mat, face);
@@ -10512,9 +12543,9 @@ EURules.add('trade', {
 /**
  * Settle the Trade Action: take the income of a node, or decline it (§05 step 2).
  * Everything the command computes comes back in the log, so the journal can
- * explain the row it paid. The one printed piece not modelled here is stated:
- * the connection to the Capital Area (§12.2 needs the Area of every Town, which
- * the data does not carry yet).
+ * explain the row it paid. §12.2's connection to the Capital Area is checked
+ * before the node is paid: EUTrade.reachable walks the printed Area and Sea Zone
+ * graph and refuses a node with no chain of the Realm's own Areas and Zones.
  *   {}                 — decline: discard the 3 cards, collect DECLINE_DUCATS
  *   {card, node}       — trade in that node of that card
  *   {card, node, ship} — the same, and 1 Light Ship moves into a Sea Zone of the
@@ -10580,6 +12611,14 @@ EURules.add('tradePay', {
             free.node = from;
             free.usedRound = '';
             return { ok: false, reason: sheet.refused };
+        }
+        // §12.2 "Eligible Trade Nodes": a node is selected only across a continuous
+        // chain of the Realm's Areas and Sea Zones from its Capital Area.
+        const reach = EUTrade.reachable(state, mat, nodeId);
+        if (!reach.ok) {
+            free.node = from;
+            free.usedRound = '';
+            return { ok: false, reason: reach.reason };
         }
         for (const entry of sheet.paid) {
             const payer = state.mats[entry.seat];

@@ -28,6 +28,33 @@ const EUPlayers = {
     },
 
     /**
+     * The card THIS TABLE deals a Realm. A Scenario that prints a Player Realm
+     * Setups row of its own (S2-01 prints different Ottomans vassals than S3-04)
+     * keeps it in `scenario.setups`, and that row wins over the book's default
+     * card: two Scenarios never overwrite each other's printed setups.
+     * @param {any} realm
+     * @param {any} stateOrYear board side or state
+     * @param {any} [scenario] the Scenario, when the caller already has it
+     * @returns {any|null}
+     */
+    setupFor(realm, stateOrYear, scenario) {
+        const year = EUGeography.year(stateOrYear);
+        const base = this.setupOf(realm, year);
+        // EUState does not own the Scenario table: EURules.scenarioOf is the one
+        // reader of `state.scenario`, and it is defined before any mat is laid out.
+        const sc = scenario !== undefined ? scenario
+            : (typeof EURules !== 'undefined' && EURules.scenarioOf ? EURules.scenarioOf(stateOrYear) : null);
+        const own = sc && sc.setups && realm ? sc.setups[realm.id] : null;
+        // A Scenario row is one side's card: it is used only on that side. A row
+        // merged from the printed 1444 Setup Card carries no `set` of its own, so
+        // the side is the Scenario's `edition` — which is the page's own calendar
+        // and never contradicts a card that does print one (checked over the book).
+        const side = own && (own.set || sc.edition || null);
+        if (own && (!side || side === year)) return own;
+        return base;
+    },
+
+    /**
      * Turn one Realm record into a mat.
      * @param {any} realm a record of EU_DATA.realms.realms
      * @param {string} [religion] the state religion, when the scenario changes it
@@ -42,7 +69,7 @@ const EUPlayers = {
         // The 1444 side is the book's default: a Realm the aid gives no card
         // starts as an empty mat (an NPR the rules seat without Towns). Any
         // other side needs its own card — a 1618 mat is never a 1444 one.
-        let s = this.setupOf(realm, year);
+        let s = this.setupFor(realm, stateOrYear);
         if (!s) {
             if (year !== EUGeography.book().defaultYear) {
                 throw new Error('Нет полного комплекта стартов ' + year + ': ' + realm.id);
@@ -162,7 +189,11 @@ const EUPlayers = {
         const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
         const yearly = EUGeography.snapshot(stateOrYear);
         const list = [];
-        for (const p of (s.provinces || []).concat(s.distantProvinces || [])) {
+        // A Scenario card writes "All Provinces in X" into `areas` rather than
+        // into `provinces`: every Province of that Area is a starting Town too.
+        const all = (s.provinces || []).concat(s.distantProvinces || [])
+            .concat((s.areas || []).map(area => ({ area })));
+        for (const p of all) {
             // "All in AUSTRIA, TIROL, …, plus Sundgau" — a Scenario table prints a
             // whole Area by name: every Province of that Area is a starting Town,
             // read from the Army book, never typed out a second time.
@@ -174,9 +205,20 @@ const EUPlayers = {
             }
             list.push(p);
         }
-        return list.map(p => {
+        return list.filter(p => {
+            // A Scenario that deals its seats from the printed Setup Cards says
+            // outright that a starting piece on an Area "not in play" is IGNORED
+            // (S3-03: "players noting that any starting pieces listed on the Setup
+            // Cards for Areas that are not in play are ignored and not placed on the
+            // map board"). Such a name is dropped, not a typo of a real one: a
+            // misspelling of a Province that IS on the board still throws below.
+            if (EUGeography.province(p.name, stateOrYear)) return true;
+            const sc = typeof EURules !== 'undefined' && EURules.scenarioOf
+                ? EURules.scenarioOf(stateOrYear) : null;
+            if (sc && sc.setups) return false;
+            throw new Error(realm.id + ': неизвестная стартовая провинция ' + p.name);
+        }).map(p => {
             const province = EUGeography.province(p.name, stateOrYear);
-            if (!province) throw new Error(realm.id + ': неизвестная стартовая провинция ' + p.name);
             return {
                 name: province.name, area: province.area, size: province.size,
                 capital: !!cap && cap === province.name, unrest: false,
@@ -263,15 +305,26 @@ const EUPlayers = {
                 const count = m[1] ? Number(m[1]) : 1;
                 const type = this.unitType(m[2]);
                 if (!type) continue;
+                // An Army stands in an Area (§09a). A distant Realm's card may
+                // name its own Town ("Cusco (Army 1: 1 Infantry)") where no Area
+                // carries that name in the same spelling: the Town's Area is then
+                // the place, read off the board rather than guessed.
+                const landPlace = () => {
+                    const area = EUGeography.areaName(where);
+                    if (area) return area;
+                    const province = EUGeography.province(where);
+                    return province ? province.area : null;
+                };
                 const location = EURulesData.ARMY.LAND.includes(type)
-                    ? EUGeography.areaName(where) : EUGeography.seaName(where);
-                // "… (L. Ship), not on the map" / "Not on Map (Army 1: …)": the unit
-                // stands in the Supply, so its place is printed as no place at all.
+                    ? landPlace() : EUGeography.seaName(where);
+                // "… (L. Ship), not on the map" / "Not on Map (Army 1: …)": the card
+                // prints the unit with no place, which is a place of its own — the
+                // Supply. It is kept with `where: null` so the mat's Reserve counts
+                // it and the panel can list it, instead of dropping the piece.
                 if (!location && !/not\s+on\s+(the\s+)?map/i.test(String(where))) {
                     throw new Error(realm.id + ': неизвестное место войск ' + where);
                 }
-                if (!location) continue;
-                out.push({ type, count, where: location, mercenary: false });
+                out.push({ type, count, where: location || null, mercenary: false });
             }
         }
         return out;

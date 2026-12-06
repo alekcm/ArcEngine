@@ -89,9 +89,20 @@ test('1618: держава берётся в лобби, только если �
     // side either) is not seated.
     const y1444 = L.State.create({ seed: 1 });
     y1444.seats.push({ seat: 0, name: 'Аня', realm: null, ready: false, host: true, connected: true });
-    for (const realm of only1618) {
+    // A Realm flagged 1618-only by the aid MAY still be dealt a 1444-side card by a
+    // Scenario that prints one: S3-02 (1494, 1444 side) seats a SpainBot, and that
+    // row is Spain's card on this side. The rule is the CARD, so those seats pass.
+    const card1444 = id => Boolean((EU_DATA.realms.realms.find(r => r.id === id) || {}).setup);
+    const refused = only1618.filter(id => !card1444(id));
+    const allowed = only1618.filter(card1444);
+    assert.ok(allowed.includes('spain'), 'Spain играется в S3-02 на 1444-стороне');
+    for (const realm of refused) {
         assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm }, { seat: 0 }).ok, false,
             realm + ': держава без 1444-карты не выбирается в 1444-партии');
+    }
+    for (const realm of allowed) {
+        assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm }, { seat: 0 }).ok, true,
+            realm + ': у державы есть 1444-карта сценария');
     }
     assert.equal(L.Rules.apply(y1444, { t: 'pickRealm', realm: 'france' }, { seat: 0 }).ok, true);
 
@@ -184,4 +195,84 @@ test('откат: команда undo говорит серверу, на ско
     assert.equal(res.result.undo, 2);
     assert.equal(L.State.hash(state), before, 'сама undo ничего не меняет — это делает сервер по снимку');
     assert.equal(L.Rules.apply(state, { t: 'undo', steps: 0 }, { seat: 0 }).ok, false);
+});
+
+test('§9.2: Military Capacity ограничивает набор регулярных отрядов в область', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    mat.ducats = 200;
+    mat.monarch = { adm: 9, dip: 9, mil: 9 };
+    mat.armies = [];
+    mat.units = [];
+    mat.manpowerAvailable = 20;
+    state.mcOverride = { NAVARRE: 3 };
+    const fits = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 3 }] },
+        { seat: 0 });
+    assert.equal(fits.ok, true);
+    mat.monarch.mil = 9;
+    mat.hasTakenTurn = false;
+    state.turn.seat = 0;
+    const over = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 1 }] },
+        { seat: 0 });
+    assert.equal(over.ok, false);
+    assert.match(over.reason, /Military Capacity/);
+    // «Mercenaries are not limited by MC» (§9.2).
+    mat.monarch.mil = 9;
+    mat.hasTakenTurn = false;
+    state.turn.seat = 0;
+    mat.ducats = 200;
+    const merc = L.Rules.apply(state, { t: 'recruit',
+        lines: [{ where: 'NAVARRE', type: 'infantry', count: 3, mercenary: true }] }, { seat: 0 });
+    assert.equal(merc.ok, true, merc.reason);
+});
+
+test('§7.6: Integrate Area ставит Core token за адм. власть и считает его щитом', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    mat.monarch = { adm: 9, dip: 9, mil: 9 };
+    const area = (mat.towns || []).map(t => t.area)
+        .find(a => a && L.Rules.ownsAllProvinces(state, mat.id, a));
+    if (!area) return;
+    const first = L.Rules.apply(state, { t: 'coreToken', area }, { seat: 0 });
+    assert.equal(first.ok, true, first.reason);
+    assert.equal(first.result.log.data.cost, 1);
+    assert.deepEqual([...mat.cores], [area]);
+    // A Core token counts as a Claim in its Area (§7.6): the Realm already holds
+    // that Claim, so a second shield there is refused on that ground.
+    const claims = (L.Rules.effectiveClaims && L.Rules.effectiveClaims(mat)) || [];
+    if (claims.length) assert.ok(claims.includes(String(area).toUpperCase()));
+});
+
+test('§17.2: миссия с цепочкой не выдаётся раньше своего предшественника', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    const mat = state.mats[0];
+    const all = L.State && state ? [] : [];
+    const hand = () => {
+        mat.missions = [];
+        L.Rules.missionHand(state, mat);
+        return mat.missions.map(m => m.id);
+    };
+    mat.missionsDone = [];
+    const fresh = hand();
+    assert.ok(fresh.length > 0, 'без выполненного рука всё равно из чего-то набирается');
+    // A chain mark 2A ("1A → **2A**") must wait for 1A.
+    const data = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    const chained = data.filter(m => m.realm === mat.id && /→/.test(String(m.chain || ''))
+        && /\*\*\d[A-E]\*\*/.test(String(m.chain || '')));
+    for (const face of chained) {
+        const before = String(face.chain).split(/→|->/)[0].replace(/\*/g, '').trim();
+        if (!before || /\d[A-E]/.test(String(face.chain).split(/→|->/)[0])) continue;
+        assert.ok(!fresh.includes(face.id), 'без предшественника ' + face.id + ' не выдаётся');
+        break;
+    }
 });

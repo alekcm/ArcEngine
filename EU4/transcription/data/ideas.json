@@ -479,6 +479,9 @@
     {
       "id": "AUSTRIA-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Secure Electors",
@@ -495,6 +498,9 @@
     {
       "id": "AUSTRIA-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Decline of Hungary",
@@ -511,6 +517,9 @@
     {
       "id": "AUSTRIA-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Defend the Empire",
@@ -527,6 +536,9 @@
     {
       "id": "AUSTRIA-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Restore Religious Unity",
@@ -543,6 +555,9 @@
     {
       "id": "AUSTRIA-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "King Albert’s Legacy",
@@ -559,6 +574,9 @@
     {
       "id": "AUSTRIA-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "The Iron Crown of Italy",
@@ -575,6 +593,9 @@
     {
       "id": "AUSTRIA-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Burgundian Inheritance",
@@ -591,6 +612,9 @@
     {
       "id": "AUSTRIA-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "The Holy League",
@@ -607,6 +631,9 @@
     {
       "id": "AUSTRIA-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Fate of Hungary",
@@ -623,6 +650,9 @@
     {
       "id": "AUSTRIA-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Adriatic Ports",
@@ -639,6 +669,9 @@
     {
       "id": "AUSTRIA-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Dominate the Balkans",
@@ -655,6 +688,9 @@
     {
       "id": "AUSTRIA-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "austria",
       "deck": "austria",
       "title": "Austrian Galicia",
@@ -671,6 +707,9 @@
     {
       "id": "CASTILE-SPAIN-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Claims in Aragon",
@@ -687,6 +726,9 @@
     {
       "id": "CASTILE-SPAIN-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "La Reconquista",
@@ -703,6 +745,9 @@
     {
       "id": "CASTILE-SPAIN-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Discover Caribbean",
@@ -719,6 +764,9 @@
     {
       "id": "CASTILE-SPAIN-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Form Spain",
@@ -735,6 +783,9 @@
     {
       "id": "CASTILE-SPAIN-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Continue Reconquista",
@@ -751,6 +802,9 @@
     {
       "id": "CASTILE-SPAIN-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "The Spanish Main",
@@ -767,6 +821,9 @@
     {
       "id": "CASTILE-SPAIN-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Italian Ambition",
@@ -783,6 +840,9 @@
     {
       "id": "CASTILE-SPAIN-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Iberian Union",
@@ -799,6 +859,9 @@
     {
       "id": "CASTILE-SPAIN-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "El Dorado",
@@ -815,6 +878,9 @@
     {
       "id": "CASTILE-SPAIN-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Italian Conquest",
@@ -831,6 +897,9 @@
     {
       "id": "CASTILE-SPAIN-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "Defend the Catholic Faith",
@@ -847,6 +916,9 @@
     {
       "id": "CASTILE-SPAIN-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "castile",
       "deck": "castile-spain",
       "title": "The Spanish Moluccas",
@@ -863,6 +935,9 @@
     {
       "id": "ENGLAND-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Levy the Troops",
@@ -879,6 +954,9 @@
     {
       "id": "ENGLAND-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "The Admiralty",
@@ -895,6 +973,9 @@
     {
       "id": "ENGLAND-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Expand Angevin Empire",
@@ -911,6 +992,9 @@
     {
       "id": "ENGLAND-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Dominate British Isles",
@@ -927,6 +1011,9 @@
     {
       "id": "ENGLAND-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Maritime Empire",
@@ -943,6 +1030,9 @@
     {
       "id": "ENGLAND-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Settle in America",
@@ -959,6 +1049,9 @@
     {
       "id": "ENGLAND-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Form Great Britain",
@@ -975,6 +1068,9 @@
     {
       "id": "ENGLAND-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Mediterranean Authority",
@@ -991,6 +1087,9 @@
     {
       "id": "ENGLAND-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Church of England",
@@ -1007,6 +1106,9 @@
     {
       "id": "ENGLAND-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Colonial Ambitions",
@@ -1023,6 +1125,9 @@
     {
       "id": "ENGLAND-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "Continental Possessions",
@@ -1039,6 +1144,9 @@
     {
       "id": "ENGLAND-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "england",
       "deck": "england",
       "title": "East India Company",
@@ -1055,6 +1163,9 @@
     {
       "id": "FRANCE-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "End English Occupation",
@@ -1071,6 +1182,9 @@
     {
       "id": "FRANCE-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Subjugate French Dukes",
@@ -1087,6 +1201,9 @@
     {
       "id": "FRANCE-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Reincorporate Burgundy",
@@ -1103,6 +1220,9 @@
     {
       "id": "FRANCE-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "French Naval Power",
@@ -1119,6 +1239,9 @@
     {
       "id": "FRANCE-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Italian Ambitions",
@@ -1135,6 +1258,9 @@
     {
       "id": "FRANCE-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Imperial Border Conflict",
@@ -1151,6 +1277,9 @@
     {
       "id": "FRANCE-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Secure the Low Countries",
@@ -1167,6 +1296,9 @@
     {
       "id": "FRANCE-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Claim the Two Sicilies",
@@ -1183,6 +1315,9 @@
     {
       "id": "FRANCE-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Bases in North America",
@@ -1199,6 +1334,9 @@
     {
       "id": "FRANCE-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "The Guinean Coast",
@@ -1215,6 +1353,9 @@
     {
       "id": "FRANCE-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Mediterranean Control",
@@ -1231,6 +1372,9 @@
     {
       "id": "FRANCE-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "france",
       "deck": "france",
       "title": "Co. des Indes Orientales",
@@ -1245,8 +1389,31 @@
       "source": "cards/missions-france-2023.md r02c02"
     },
     {
+      "id": "GENERIC-r01c01",
+      "position": "r01c01",
+      "positions": [
+        "r01c01",
+        "r01c02"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Rearmament",
+      "prestige": 1,
+      "chain": "**1A** → 2A, 2H.",
+      "requirement": "Have all your [Manpower] Deployed (at least 5 Units).",
+      "text": [
+        "Престиж: 1. Цепочка: **1A** → 2A, 2H.",
+        "Have all your [Manpower] Deployed (at least 5 Units).",
+        "**Effect:** Gain a [Claim] in an Area adjacent by land to your Realm."
+      ],
+      "source": "cards/missions-generic.md r01c01, r01c02"
+    },
+    {
       "id": "GENERIC-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Build a Fleet",
@@ -1261,8 +1428,31 @@
       "source": "cards/missions-generic.md r01c03"
     },
     {
+      "id": "GENERIC-r01c04",
+      "position": "r01c04",
+      "positions": [
+        "r01c04",
+        "r01c05"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Consolidate Power",
+      "prestige": 2,
+      "chain": "**1C** → 2C, 2G, 2H, 2I.",
+      "requirement": "Have at least +1 [Stability], no Provinces with [Unrest], and 2+ [Influence] in an Area adjacent to your Realm.",
+      "text": [
+        "Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+        "Have at least +1 [Stability], no Provinces with [Unrest], and 2+ [Influence] in an Area adjacent to your Realm.",
+        "**Effect:** Gain a [Royal Marriage] with an NPR in an Area where you have 2+ [Influence]."
+      ],
+      "source": "cards/missions-generic.md r01c04, r01c05"
+    },
+    {
       "id": "GENERIC-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Merchant Fleet",
@@ -1279,6 +1469,9 @@
     {
       "id": "GENERIC-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Control Electors",
@@ -1293,8 +1486,91 @@
       "source": "cards/missions-generic.md r01c07"
     },
     {
+      "id": "GENERIC-r01c08",
+      "position": "r01c08",
+      "positions": [
+        "r01c08",
+        "r01c09"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Expand the Nation",
+      "prestige": 2,
+      "chain": "**1F** → 2A, 2F.",
+      "requirement": "In an Area adjacent to any of your Core Provinces, Own 2+ Provinces that are not among your Core Provinces.",
+      "text": [
+        "Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+        "In an Area adjacent to any of your Core Provinces, Own 2+ Provinces that are not among your Core Provinces.",
+        "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim] adjacent to your Realm."
+      ],
+      "source": "cards/missions-generic.md r01c08, r01c09"
+    },
+    {
+      "id": "GENERIC-r01c10",
+      "position": "r01c10",
+      "positions": [
+        "r01c10",
+        "r02c01"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Our Natural Borders",
+      "prestige": 3,
+      "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+      "requirement": "Own all Provinces in the Area where your Capital is located.",
+      "text": [
+        "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+        "Own all Provinces in the Area where your Capital is located.",
+        "**Effect:** Gain +1 [Manpower], and add a [Core token] in an Area where you now Own all Provinces."
+      ],
+      "source": "cards/missions-generic.md r01c10, r02c01"
+    },
+    {
+      "id": "GENERIC-r02c02",
+      "position": "r02c02",
+      "positions": [
+        "r02c02",
+        "r02c03"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Colonial Ventures",
+      "prestige": 2,
+      "chain": "1B, 1D → **2B** → 3B, 2C.",
+      "requirement": "Have [Towns] in 2+ Territories on any of the Distant Continents.",
+      "text": [
+        "Престиж: 2. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
+        "Have [Towns] in 2+ Territories on any of the Distant Continents.",
+        "**Effect:** You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Capital Area. Gain 1 [Colonist]."
+      ],
+      "source": "cards/missions-generic.md r02c02, r02c03"
+    },
+    {
+      "id": "GENERIC-r02c04",
+      "position": "r02c04",
+      "positions": [
+        "r02c04",
+        "r02c05"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Thriving Towns",
+      "prestige": 2,
+      "chain": "1C, 2B → **2C** → 3C, 3K.",
+      "requirement": "Own and have Large [Towns] on 2+ of your Core Provinces that were Small at the start of the game.",
+      "text": [
+        "Престиж: 2. Цепочка: 1C, 2B → **2C** → 3C, 3K.",
+        "Own and have Large [Towns] on 2+ of your Core Provinces that were Small at the start of the game.",
+        "**Effect:** Gain 5 [Ducats] and 2 [Influence] in any Area adjacent to your Realm."
+      ],
+      "source": "cards/missions-generic.md r02c04, r02c05"
+    },
+    {
       "id": "GENERIC-r02c06",
       "position": "r02c06",
+      "positions": [
+        "r02c06"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Dominate Trade",
@@ -1311,6 +1587,9 @@
     {
       "id": "GENERIC-r02c07",
       "position": "r02c07",
+      "positions": [
+        "r02c07"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Become Emperor",
@@ -1325,8 +1604,31 @@
       "source": "cards/missions-generic.md r02c07"
     },
     {
+      "id": "GENERIC-r02c08",
+      "position": "r02c08",
+      "positions": [
+        "r02c08",
+        "r02c09"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Marching On",
+      "prestige": 3,
+      "chain": "1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+      "requirement": "Own 2+ Provinces in an Area that was not adjacent by land to your Realm at the start of the game.",
+      "text": [
+        "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+        "Own 2+ Provinces in an Area that was not adjacent by land to your Realm at the start of the game.",
+        "**Effect:** Gain a [Claim] in the Area closest to your Realm (choose if multiple) with Opponent Provinces."
+      ],
+      "source": "cards/missions-generic.md r02c08, r02c09"
+    },
+    {
       "id": "GENERIC-r02c10",
       "position": "r02c10",
+      "positions": [
+        "r02c10"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Religious Unity",
@@ -1341,8 +1643,31 @@
       "source": "cards/missions-generic.md r02c10"
     },
     {
+      "id": "GENERIC-r03c01",
+      "position": "r03c01",
+      "positions": [
+        "r03c01",
+        "r03c02"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Alliances and Dynasties",
+      "prestige": 2,
+      "chain": "1A, 1C → **2H** → 3H, 2E.",
+      "requirement": "Have [Alliances] or [Royal Marriages] with 3+ Realms, at least 2 of which you did not have [Alliance]/[Royal Marriage] with at the start of the game.",
+      "text": [
+        "Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H, 2E.",
+        "Have [Alliances] or [Royal Marriages] with 3+ Realms, at least 2 of which you did not have [Alliance]/[Royal Marriage] with at the start of the game.",
+        "**Effect:** Gain 2 [Influence] in an Area adjacent to your Realm."
+      ],
+      "source": "cards/missions-generic.md r03c01, r03c02"
+    },
+    {
       "id": "GENERIC-r03c03",
       "position": "r03c03",
+      "positions": [
+        "r03c03"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Imperial Religious Unity",
@@ -1357,8 +1682,31 @@
       "source": "cards/missions-generic.md r03c03"
     },
     {
+      "id": "GENERIC-r03c04",
+      "position": "r03c04",
+      "positions": [
+        "r03c04",
+        "r03c05"
+      ],
+      "realm": "generic",
+      "deck": "generic",
+      "title": "Territorial Ambitions",
+      "prestige": 4,
+      "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+      "requirement": "Own or Vassalize 4+ Provinces in an Area where you have no Core Provinces, which is adjacent by land to another of your Areas.",
+      "text": [
+        "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+        "Own or Vassalize 4+ Provinces in an Area where you have no Core Provinces, which is adjacent by land to another of your Areas.",
+        "**Effect:** Gain a [Core token] in an Area where you Own all Provinces."
+      ],
+      "source": "cards/missions-generic.md r03c04, r03c05"
+    },
+    {
       "id": "GENERIC-r03c06",
       "position": "r03c06",
+      "positions": [
+        "r03c06"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Colonial Power",
@@ -1375,6 +1723,9 @@
     {
       "id": "GENERIC-r03c07",
       "position": "r03c07",
+      "positions": [
+        "r03c07"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Beacon of Light",
@@ -1391,6 +1742,9 @@
     {
       "id": "GENERIC-r03c08",
       "position": "r03c08",
+      "positions": [
+        "r03c08"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Amphibious Assault",
@@ -1407,6 +1761,9 @@
     {
       "id": "GENERIC-r03c09",
       "position": "r03c09",
+      "positions": [
+        "r03c09"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Spread the True Faith",
@@ -1423,6 +1780,9 @@
     {
       "id": "GENERIC-r03c10",
       "position": "r03c10",
+      "positions": [
+        "r03c10"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Secure Inheritance",
@@ -1439,6 +1799,9 @@
     {
       "id": "GENERIC-r04c01",
       "position": "r04c01",
+      "positions": [
+        "r04c01"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Regional Dominance",
@@ -1455,6 +1818,9 @@
     {
       "id": "GENERIC-r04c02",
       "position": "r04c02",
+      "positions": [
+        "r04c02"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Unite Italy",
@@ -1471,6 +1837,9 @@
     {
       "id": "GENERIC-r04c03",
       "position": "r04c03",
+      "positions": [
+        "r04c03"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Mare Nostrum",
@@ -1488,6 +1857,9 @@
     {
       "id": "GENERIC-r04c04",
       "position": "r04c04",
+      "positions": [
+        "r04c04"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Leave the HRE",
@@ -1504,6 +1876,9 @@
     {
       "id": "GENERIC-r04c05",
       "position": "r04c05",
+      "positions": [
+        "r04c05"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Conquer Rival Lands",
@@ -1520,6 +1895,9 @@
     {
       "id": "GENERIC-r04c06",
       "position": "r04c06",
+      "positions": [
+        "r04c06"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Colonial Empire",
@@ -1536,6 +1914,9 @@
     {
       "id": "GENERIC-r04c07",
       "position": "r04c07",
+      "positions": [
+        "r04c07"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Dominate the Baltic",
@@ -1552,6 +1933,9 @@
     {
       "id": "GENERIC-r04c08",
       "position": "r04c08",
+      "positions": [
+        "r04c08"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "German Confederation",
@@ -1568,6 +1952,9 @@
     {
       "id": "GENERIC-r04c09",
       "position": "r04c09",
+      "positions": [
+        "r04c09"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Dominate the Balkans",
@@ -1585,6 +1972,9 @@
     {
       "id": "GENERIC-r04c10",
       "position": "r04c10",
+      "positions": [
+        "r04c10"
+      ],
       "realm": "generic",
       "deck": "generic",
       "title": "Grand Empire",
@@ -1601,6 +1991,9 @@
     {
       "id": "KALMAR-UNION-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "The Norwegian Crown",
@@ -1617,6 +2010,9 @@
     {
       "id": "KALMAR-UNION-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "King of the Wends",
@@ -1633,6 +2029,9 @@
     {
       "id": "KALMAR-UNION-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Consolidate Power",
@@ -1649,6 +2048,9 @@
     {
       "id": "KALMAR-UNION-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Our Land by Right",
@@ -1665,6 +2067,9 @@
     {
       "id": "KALMAR-UNION-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Decline of the Hansa",
@@ -1681,6 +2086,9 @@
     {
       "id": "KALMAR-UNION-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Dominate Northern Trade",
@@ -1697,6 +2105,9 @@
     {
       "id": "KALMAR-UNION-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Unify Scandinavia",
@@ -1713,6 +2124,9 @@
     {
       "id": "KALMAR-UNION-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Meddle in Imperial Affairs",
@@ -1729,6 +2143,9 @@
     {
       "id": "KALMAR-UNION-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Reclaim Baltic Shores",
@@ -1745,6 +2162,9 @@
     {
       "id": "KALMAR-UNION-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Establish Colonies",
@@ -1761,6 +2181,9 @@
     {
       "id": "KALMAR-UNION-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "Claim Karelia",
@@ -1777,6 +2200,9 @@
     {
       "id": "KALMAR-UNION-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "kalmar",
       "deck": "kalmar-union",
       "title": "The Polish Deluge",
@@ -1793,6 +2219,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Integrate Principalities",
@@ -1809,6 +2238,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "To Arms!",
@@ -1825,6 +2257,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Tame the Steppes",
@@ -1841,6 +2276,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Conquer Novgorod",
@@ -1857,6 +2295,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Liberate Ruthenia",
@@ -1873,6 +2314,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Control the Volga",
@@ -1889,6 +2333,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "The Siberian Frontier",
@@ -1905,6 +2352,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Form Russia",
@@ -1921,6 +2371,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Black Sea Ports",
@@ -1937,6 +2390,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Consolidate the Steppes",
@@ -1953,6 +2409,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Reach the Pacific Ocean",
@@ -1969,6 +2428,9 @@
     {
       "id": "MUSCOVY-RUSSIA-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "muscovy",
       "deck": "muscovy-russia",
       "title": "Window on the West",
@@ -1985,6 +2447,9 @@
     {
       "id": "OTTOMANS-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "City of the World’s Desire",
@@ -2001,6 +2466,9 @@
     {
       "id": "OTTOMANS-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Expand Devshirme System",
@@ -2017,6 +2485,9 @@
     {
       "id": "OTTOMANS-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Last Crusader Bastion",
@@ -2033,6 +2504,9 @@
     {
       "id": "OTTOMANS-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Balkan Foothold",
@@ -2049,6 +2523,9 @@
     {
       "id": "OTTOMANS-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Safeguard Anatolia",
@@ -2065,6 +2542,9 @@
     {
       "id": "OTTOMANS-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Mediterranean Supremacy",
@@ -2081,6 +2561,9 @@
     {
       "id": "OTTOMANS-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Control the Danube",
@@ -2097,6 +2580,9 @@
     {
       "id": "OTTOMANS-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Conquer Levant",
@@ -2113,6 +2599,9 @@
     {
       "id": "OTTOMANS-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Control Barbary Coast",
@@ -2129,6 +2618,9 @@
     {
       "id": "OTTOMANS-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Control Black Sea",
@@ -2145,6 +2637,9 @@
     {
       "id": "OTTOMANS-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Conquer Mesopotamia",
@@ -2161,6 +2656,9 @@
     {
       "id": "OTTOMANS-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "ottomans",
       "deck": "ottomans",
       "title": "Conquer Egypt",
@@ -2177,6 +2675,9 @@
     {
       "id": "POLAND-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Recover from Varna",
@@ -2193,6 +2694,9 @@
     {
       "id": "POLAND-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Defeat the Knights",
@@ -2209,6 +2713,9 @@
     {
       "id": "POLAND-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Reincorporate Mazovia",
@@ -2225,6 +2732,9 @@
     {
       "id": "POLAND-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "The Commonwealth",
@@ -2241,6 +2751,9 @@
     {
       "id": "POLAND-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "The Polish Navy",
@@ -2257,6 +2770,9 @@
     {
       "id": "POLAND-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Jagiellonian Dynasty",
@@ -2273,6 +2789,9 @@
     {
       "id": "POLAND-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Break the Rus",
@@ -2289,6 +2808,9 @@
     {
       "id": "POLAND-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Dominate the Baltic",
@@ -2305,6 +2827,9 @@
     {
       "id": "POLAND-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Revenge for Varna",
@@ -2321,6 +2846,9 @@
     {
       "id": "POLAND-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "Black Sea Ports",
@@ -2337,6 +2865,9 @@
     {
       "id": "POLAND-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "House of Vasa",
@@ -2353,6 +2884,9 @@
     {
       "id": "POLAND-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "poland",
       "deck": "poland",
       "title": "House of Wettin",
@@ -2369,6 +2903,9 @@
     {
       "id": "SECONDARY-REALMS-r01c01",
       "position": "r01c01",
+      "positions": [
+        "r01c01"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Hohenzollern Dynasty",
@@ -2385,6 +2922,9 @@
     {
       "id": "SECONDARY-REALMS-r01c02",
       "position": "r01c02",
+      "positions": [
+        "r01c02"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "King in Prussia",
@@ -2401,6 +2941,9 @@
     {
       "id": "SECONDARY-REALMS-r01c03",
       "position": "r01c03",
+      "positions": [
+        "r01c03"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Baltic Ports",
@@ -2417,6 +2960,9 @@
     {
       "id": "SECONDARY-REALMS-r01c04",
       "position": "r01c04",
+      "positions": [
+        "r01c04"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Join Protestant Union",
@@ -2433,6 +2979,9 @@
     {
       "id": "SECONDARY-REALMS-r01c05",
       "position": "r01c05",
+      "positions": [
+        "r01c05"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Control the Spice Trade",
@@ -2449,6 +2998,9 @@
     {
       "id": "SECONDARY-REALMS-r01c06",
       "position": "r01c06",
+      "positions": [
+        "r01c06"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Pacify the Bedouins",
@@ -2465,6 +3017,9 @@
     {
       "id": "SECONDARY-REALMS-r01c07",
       "position": "r01c07",
+      "positions": [
+        "r01c07"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Charm the Beyliks",
@@ -2481,6 +3036,9 @@
     {
       "id": "SECONDARY-REALMS-r01c08",
       "position": "r01c08",
+      "positions": [
+        "r01c08"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Restore the Caliphate",
@@ -2497,6 +3055,9 @@
     {
       "id": "SECONDARY-REALMS-r01c09",
       "position": "r01c09",
+      "positions": [
+        "r01c09"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Monopolize Channel Trade",
@@ -2513,6 +3074,9 @@
     {
       "id": "SECONDARY-REALMS-r01c10",
       "position": "r01c10",
+      "positions": [
+        "r01c10"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Unite the Low Countries",
@@ -2529,6 +3093,9 @@
     {
       "id": "SECONDARY-REALMS-r02c01",
       "position": "r02c01",
+      "positions": [
+        "r02c01"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Fight the Catholic League",
@@ -2545,6 +3112,9 @@
     {
       "id": "SECONDARY-REALMS-r02c02",
       "position": "r02c02",
+      "positions": [
+        "r02c02"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Establish the VOC",
@@ -2561,6 +3131,9 @@
     {
       "id": "SECONDARY-REALMS-r02c03",
       "position": "r02c03",
+      "positions": [
+        "r02c03"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Patrimony of St. Peter",
@@ -2577,6 +3150,9 @@
     {
       "id": "SECONDARY-REALMS-r02c04",
       "position": "r02c04",
+      "positions": [
+        "r02c04"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Counter the Reformation",
@@ -2593,6 +3169,9 @@
     {
       "id": "SECONDARY-REALMS-r02c05",
       "position": "r02c05",
+      "positions": [
+        "r02c05"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Holy League",
@@ -2609,6 +3188,9 @@
     {
       "id": "SECONDARY-REALMS-r02c06",
       "position": "r02c06",
+      "positions": [
+        "r02c06"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Reclaim the Holy Land",
@@ -2625,6 +3207,9 @@
     {
       "id": "SECONDARY-REALMS-r02c07",
       "position": "r02c07",
+      "positions": [
+        "r02c07"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Continue Reconquista",
@@ -2641,6 +3226,9 @@
     {
       "id": "SECONDARY-REALMS-r02c08",
       "position": "r02c08",
+      "positions": [
+        "r02c08"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Sea Route to India",
@@ -2657,6 +3245,9 @@
     {
       "id": "SECONDARY-REALMS-r02c09",
       "position": "r02c09",
+      "positions": [
+        "r02c09"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Found Brazilian Colony",
@@ -2673,6 +3264,9 @@
     {
       "id": "SECONDARY-REALMS-r02c10",
       "position": "r02c10",
+      "positions": [
+        "r02c10"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Dominate Spice Trade",
@@ -2689,6 +3283,9 @@
     {
       "id": "SECONDARY-REALMS-r03c01",
       "position": "r03c01",
+      "positions": [
+        "r03c01"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Expand the Terrafirma",
@@ -2705,6 +3302,9 @@
     {
       "id": "SECONDARY-REALMS-r03c02",
       "position": "r03c02",
+      "positions": [
+        "r03c02"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Expand the Arsenal",
@@ -2721,6 +3321,9 @@
     {
       "id": "SECONDARY-REALMS-r03c03",
       "position": "r03c03",
+      "positions": [
+        "r03c03"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Stato da Mar",
@@ -2737,6 +3340,9 @@
     {
       "id": "SECONDARY-REALMS-r03c04",
       "position": "r03c04",
+      "positions": [
+        "r03c04"
+      ],
       "realm": "secondary",
       "deck": "secondary-realms",
       "title": "Monopolize the Adriatic",
@@ -2749,6 +3355,1028 @@
         "**Effect:** Gain either 2 Light Ships or 4 Galleys in the ADRIATIC SEA."
       ],
       "source": "cards/missions-secondary-realms-2023.md r03c04"
+    },
+    {
+      "id": "ARAGON-c1-r1",
+      "position": "c1-r1",
+      "realm": "aragon",
+      "deck": "dd-aragon",
+      "title": "Unite Dynastic Lands",
+      "prestige": 1,
+      "chain": "**1F** → 2A, 2F.",
+      "requirement": "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+      "effect": "Gain a [Core token] in an Area where you Own all Provinces.",
+      "text": [
+        "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+        "Own all Provinces in at least one of ARAGON or NAPLES.",
+        "**Effect:** Gain a [Core token] in an Area where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r1"
+    },
+    {
+      "id": "ARAGON-c1-r2",
+      "position": "c1-r2",
+      "realm": "aragon",
+      "deck": "dd-aragon",
+      "title": "Dominate the Republics",
+      "prestige": 4,
+      "chain": "1B, 1D → **2D** → 3A, 3D, 3M.",
+      "requirement": "Престиж: 4. Цепочка: 1B, 1D → **2D** → 3A, 3D, 3M.",
+      "effect": "Pay 1 [Administrative Power] to gain a third Merchant or to Expand the Genoa [Trade Node].",
+      "text": [
+        "Престиж: 4. Цепочка: 1B, 1D → **2D** → 3A, 3D, 3M.",
+        "Own or Vassalize 4+ Provinces in LOMBARDY, VENETIA, or CORSICA & SARDINIA, <u>or</u> occupy all Trade Protection Slots adjacent to the Genoa [Trade Node].",
+        "**Effect:** Pay 1 [Administrative Power] to gain a third Merchant or to Expand the Genoa [Trade Node]."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r2"
+    },
+    {
+      "id": "ARAGON-c1-r3",
+      "position": "c1-r3",
+      "realm": "aragon",
+      "deck": "dd-aragon",
+      "title": "End Barbary Piracy",
+      "prestige": 3,
+      "chain": "1C → **2G** → 3G.",
+      "requirement": "Престиж: 3. Цепочка: 1C → **2G** → 3G.",
+      "effect": "Gain 1 [Cardinal] and 1 [Diplomatic Power].",
+      "text": [
+        "Престиж: 3. Цепочка: 1C → **2G** → 3G.",
+        "Own or Vassalize 4+ Provinces in TUNISIA or ALGIERS.",
+        "**Effect:** Gain 1 [Cardinal] and 1 [Diplomatic Power]."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r3"
+    },
+    {
+      "id": "ARAGON-c1-r4",
+      "position": "c1-r4",
+      "realm": "aragon",
+      "deck": "dd-aragon",
+      "title": "Establish Thalassocracy",
+      "prestige": 8,
+      "chain": "2D, 3G → **3M** → 4O.",
+      "requirement": "Престиж: 8. Цепочка: 2D, 3G → **3M** → 4O.",
+      "effect": "Gain 2 [Military Power] <u>or</u> pay 3 [Diplomatic Power] to *Research* “Trade Privileges”.",
+      "text": [
+        "Престиж: 8. Цепочка: 2D, 3G → **3M** → 4O.",
+        "Own or Vassalize 18+ Ports facing GULF OF LION, W. MEDITERRANEAN, or C. MEDITERRANEAN.",
+        "**Effect:** Gain 2 [Military Power] <u>or</u> pay 3 [Diplomatic Power] to *Research* “Trade Privileges”."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c1-r4"
+    },
+    {
+      "id": "BAVARIA-c2-r1",
+      "position": "c2-r1",
+      "realm": "bavaria",
+      "deck": "dd-bavaria",
+      "title": "Gain Electoral Status",
+      "prestige": 2,
+      "chain": "1E, 2H → **2E** → 3E, 3J.",
+      "requirement": "Престиж: 2. Цепочка: 1E, 2H → **2E** → 3E, 3J.",
+      "effect": "Gain 2 [Diplomatic Power]. Place an [Elector token] in BAVARIA & SWABIA.",
+      "text": [
+        "Престиж: 2. Цепочка: 1E, 2H → **2E** → 3E, 3J.",
+        "Have an [Alliance] with the Emperor and be at War with a Realm with their Capital in an Elector Area.",
+        "**Effect:** Gain 2 [Diplomatic Power]. Place an [Elector token] in BAVARIA & SWABIA."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r1"
+    },
+    {
+      "id": "BAVARIA-c2-r2",
+      "position": "c2-r2",
+      "realm": "bavaria",
+      "deck": "dd-bavaria",
+      "title": "Imperial Ambitions",
+      "prestige": 3,
+      "chain": "2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+      "requirement": "Престиж: 3. Цепочка: 2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+      "effect": "Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor.",
+      "text": [
+        "Престиж: 3. Цепочка: 2A^4, 2E, 2I^4 → **3E** → 4N, 4A^2. Красноватый фон и малые красные метки у 2A, 2I и 4A сохранены.",
+        "Have 1+ [Alliance] with non-HRE Realms. Either be at War against the Emperor and Occupy their Capital, <u>or</u> be the Emperor.",
+        "**Effect:** Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r2"
+    },
+    {
+      "id": "BOHEMIA-c2-r3",
+      "position": "c2-r3",
+      "realm": "bohemia",
+      "deck": "dd-bohemia",
+      "title": "Dynastic Disputes",
+      "prestige": 3,
+      "chain": "2H, 3C → **3H** → 4N, 4O.",
+      "requirement": "Престиж: 3. Цепочка: 2H, 3C → **3H** → 4N, 4O.",
+      "effect": "Gain 2 [Administrative Power].",
+      "text": [
+        "Престиж: 3. Цепочка: 2H, 3C → **3H** → 4N, 4O.",
+        "Have a [Royal Marriage] with ›Poland, ›Hungary or ›Austria. Either enforce a “Secure Desired Succession” on them, or a “Keep Current Board State” where you gain 2+ Provinces from them.",
+        "**Effect:** Gain 2 [Administrative Power]."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r3"
+    },
+    {
+      "id": "BOHEMIA-c2-r4",
+      "position": "c2-r4",
+      "realm": "bohemia",
+      "deck": "dd-bohemia",
+      "title": "Bohemian Supremacy",
+      "prestige": 5,
+      "chain": "3A, 3H → **4O**.",
+      "requirement": "Престиж: 5. Цепочка: 3A, 3H → **4O**.",
+      "effect": "Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor.",
+      "text": [
+        "Престиж: 5. Цепочка: 3A, 3H → **4O**.",
+        "Enforce Force Conversion or Humiliation Peace Terms on the Emperor, <u>or</u> Own 5+ Provinces in AUSTRIA, TIROL, or BAVARIA & SWABIA.",
+        "**Effect:** Increase or decrease [Imperial Authority] by 1. Gain 2 [Diplomatic Power] <u>or</u> become Emperor."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c2-r4"
+    },
+    {
+      "id": "BURGUNDY-c3-r1",
+      "position": "c3-r1",
+      "realm": "burgundy",
+      "deck": "dd-burgundy",
+      "title": "Expand the Duchy",
+      "prestige": 2,
+      "chain": "**1F** → 2A, 2F, 2I.",
+      "requirement": "Престиж: 2. Цепочка: **1F** → 2A, 2F, 2I.",
+      "effect": "Gain 2 [Military Power] <u>or</u> a [Claim token] adjacent to your Realm.",
+      "text": [
+        "Престиж: 2. Цепочка: **1F** → 2A, 2F, 2I.",
+        "Own 2+ Provinces in WESTPHALIA, RHINELAND, or SWITZERLAND.",
+        "**Effect:** Gain 2 [Military Power] <u>or</u> a [Claim token] adjacent to your Realm."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r1"
+    },
+    {
+      "id": "BURGUNDY-c3-r2",
+      "position": "c3-r2",
+      "realm": "burgundy",
+      "deck": "dd-burgundy",
+      "title": "Religious Strife",
+      "prestige": 4,
+      "chain": "1C, 1E, 1F → **2I** → 3C, 3K.",
+      "requirement": "Престиж: 4. Цепочка: 1C, 1E, 1F → **2I** → 3C, 3K.",
+      "effect": "Gain 2 [Influence] among HRE Areas matching your State Religion <u>or</u> increase [Imperial Authority] by 1.",
+      "text": [
+        "Престиж: 4. Цепочка: 1C, 1E, 1F → **2I** → 3C, 3K.",
+        "State Religion is Counter-Reformed or Protestant. Have [Alliance]/[Royal Marriage] with 3+ HRE Members with the same State Religion.",
+        "**Effect:** Gain 2 [Influence] among HRE Areas matching your State Religion <u>or</u> increase [Imperial Authority] by 1."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r2"
+    },
+    {
+      "id": "BURGUNDY-c3-r3",
+      "position": "c3-r3",
+      "realm": "burgundy",
+      "deck": "dd-burgundy",
+      "title": "Unite the Realm",
+      "prestige": 5,
+      "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+      "requirement": "Престиж: 5. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+      "effect": "Gain 2 [Administrative Power]. If in Age III or IV, you may instead *Research* “Absolute Monarchy” for free.",
+      "text": [
+        "Престиж: 5. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+        "Have 3+ [Core tokens] in your Areas, at least +2 [Stability], and no [Unrest].",
+        "**Effect:** Gain 2 [Administrative Power]. If in Age III or IV, you may instead *Research* “Absolute Monarchy” for free."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r3"
+    },
+    {
+      "id": "BURGUNDY-c3-r4",
+      "position": "c3-r4",
+      "realm": "burgundy",
+      "deck": "dd-burgundy",
+      "title": "The Legacy of Lothair",
+      "prestige": 8,
+      "chain": "3A, 3H → **4O**.",
+      "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+      "effect": "Gain 2 [Military Power] and 2 Mercenary Infantry Units.",
+      "text": [
+        "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+        "Have a Tax Income of 25+, and Own all Provinces in BURGUNDY or FLANDERS & WALLONIA, and in 4+ Areas adjacent by land to either.",
+        "**Effect:** Gain 2 [Military Power] and 2 Mercenary Infantry Units."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c3-r4"
+    },
+    {
+      "id": "FLORENCE-TUSCANY-c4-r1",
+      "position": "c4-r1",
+      "realm": "florence-tuscany",
+      "deck": "dd-florence-tuscany",
+      "title": "Medici Bankers",
+      "prestige": 3,
+      "chain": "1B, 1D → **2D** → 3D, 3M.",
+      "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+      "effect": "Pay 3 [Diplomatic Power] to *Research* “Shrewd Trade Practices”, <u>or</u> gain 3 [Ducats] for each [Interest token] in Opponent Treasuries.",
+      "text": [
+        "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+        "Have 2+ Activated Merchants, 20+ [Ducats] and no [Interest tokens].",
+        "**Effect:** Pay 3 [Diplomatic Power] to *Research* “Shrewd Trade Practices”, <u>or</u> gain 3 [Ducats] for each [Interest token] in Opponent Treasuries."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r1"
+    },
+    {
+      "id": "FLORENCE-TUSCANY-c4-r2",
+      "position": "c4-r2",
+      "realm": "florence-tuscany",
+      "deck": "dd-florence-tuscany",
+      "title": "Establish Great Duchy",
+      "prestige": 4,
+      "chain": "1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+      "requirement": "Престиж: 4. Цепочка: 1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+      "effect": "Gain 2 [Claim tokens] in or adjacent by land to CENTRAL ITALY, or in SICILY or CORSICA & SARDINIA, <u>or</u> gain an [Alliance] with ›Papal States and 1 [Cardinal].",
+      "text": [
+        "Престиж: 4. Цепочка: 1F, 1C → **2H** → 3H, 2E^2. У 2E красноватый фон и малая красная метка 2.",
+        "Own Siena, have a Base Tax Income of 7+ [Ducats], and at least +2 [Stability].",
+        "**Effect:** Gain 2 [Claim tokens] in or adjacent by land to CENTRAL ITALY, or in SICILY or CORSICA & SARDINIA, <u>or</u> gain an [Alliance] with ›Papal States and 1 [Cardinal]."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r2"
+    },
+    {
+      "id": "MILAN-c4-r3",
+      "position": "c4-r3",
+      "realm": "milan",
+      "deck": "dd-milan",
+      "title": "Republican Traditions",
+      "prestige": 3,
+      "chain": "1C → **2C** → 3C, 3K.",
+      "requirement": "Престиж: 3. Цепочка: 1C → **2C** → 3C, 3K.",
+      "effect": "Gain 2 [Administrative Power] <u>or</u> adopt “Republic” for free, replace your Ruler with a Leader from any discard pile, and gain 1 [Stability].",
+      "text": [
+        "Престиж: 3. Цепочка: 1C → **2C** → 3C, 3K.",
+        "Have at least +1 [Stability], 3+ Large [Towns], and either no Ruler or a Mercenary Leader as your Ruler.",
+        "**Effect:** Gain 2 [Administrative Power] <u>or</u> adopt “Republic” for free, replace your Ruler with a Leader from any discard pile, and gain 1 [Stability]."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r3"
+    },
+    {
+      "id": "MILAN-c4-r4",
+      "position": "c4-r4",
+      "realm": "milan",
+      "deck": "dd-milan",
+      "title": "Reclaim Ducal Lands",
+      "prestige": 3,
+      "chain": "1F, 2A → **2F** → 3A, 3H.",
+      "requirement": "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3H.",
+      "effect": "Gain 2 [Claim tokens] in or adjacent by land to LOMBARDY or NAPLES, <u>or</u> gain an [Alliance] with ›France, ›Castile, or ›Austria.",
+      "text": [
+        "Престиж: 3. Цепочка: 1F, 2A → **2F** → 3A, 3H.",
+        "Own 2+ of Brescia, Verona, Pisa, or Siena, and have a Tax Income of 6+.",
+        "**Effect:** Gain 2 [Claim tokens] in or adjacent by land to LOMBARDY or NAPLES, <u>or</u> gain an [Alliance] with ›France, ›Castile, or ›Austria."
+      ],
+      "source": "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md c4-r4"
+    },
+    {
+      "id": "HORDES-c5-r1",
+      "position": "c5-r1",
+      "realm": "hordes",
+      "deck": "dd-hordes",
+      "title": "Ripe for Conquest",
+      "prestige": 1,
+      "chain": "**1F** → 2A, 2F.",
+      "requirement": "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+      "effect": "Gain +1 [Manpower], and a [Claim token] adjacent to SARATOV. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Military Power] to *Research* “Noble Knights”.",
+      "text": [
+        "Престиж: 1. Цепочка: **1F** → 2A, 2F.",
+        "Own or Vassalize Nogai, Caffa, Circassia, or Ryazan.",
+        "**Effect:** Gain +1 [Manpower], and a [Claim token] adjacent to SARATOV. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Military Power] to *Research* “Noble Knights”."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r1"
+    },
+    {
+      "id": "HORDES-c5-r2",
+      "position": "c5-r2",
+      "realm": "hordes",
+      "deck": "dd-hordes",
+      "title": "Unite the Tatars",
+      "prestige": 3,
+      "chain": "1A, 1F → **2A** → 3A, 2F.",
+      "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 2F.",
+      "effect": "Gain a [Claim token] in an Area adjacent by land to your Realm. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”.",
+      "text": [
+        "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 2F.",
+        "Own or Vassalize all Provinces in 2+ of KAZAN, ASTRAKHAN, or CRIMEA.",
+        "**Effect:** Gain a [Claim token] in an Area adjacent by land to your Realm. You may *Recruit* up to 4 Cavalry Units at ½ cost, <u>or</u> pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r2"
+    },
+    {
+      "id": "HORDES-c5-r3",
+      "position": "c5-r3",
+      "realm": "hordes",
+      "deck": "dd-hordes",
+      "title": "The Tatar Yoke",
+      "prestige": 6,
+      "chain": "3A, 3D → **4A** → 5A.",
+      "requirement": "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+      "effect": "Gain 2 [Military Power] <u>or</u> a [Core token] in an Area where you Own all Provinces. You may *Recruit* up to 6 Cavalry Units at ½ cost.",
+      "text": [
+        "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+        "Own or Vassalize 7+ Provinces in or adjacent to VOLODGA or WHITE RUTHENIA.",
+        "**Effect:** Gain 2 [Military Power] <u>or</u> a [Core token] in an Area where you Own all Provinces. You may *Recruit* up to 6 Cavalry Units at ½ cost."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r3"
+    },
+    {
+      "id": "HORDES-c5-r4",
+      "position": "c5-r4",
+      "realm": "hordes",
+      "deck": "dd-hordes",
+      "title": "Khan of Khans",
+      "prestige": 8,
+      "chain": "3A, 3H → **4O**.",
+      "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+      "effect": "Gain 3 [Administrative Power]. You may *Recruit* up to 8 Cavalry Units at ½ cost.",
+      "text": [
+        "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+        "Own or Vassalize 7+ Distant Provinces, of which 4+ are on the NORTHERN & CENTRAL ASIA map.",
+        "**Effect:** Gain 3 [Administrative Power]. You may *Recruit* up to 8 Cavalry Units at ½ cost."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c5-r4"
+    },
+    {
+      "id": "HUNGARY-c6-r1",
+      "position": "c6-r1",
+      "realm": "hungary",
+      "deck": "dd-hungary",
+      "title": "The Black Army",
+      "prestige": 1,
+      "chain": "**1A** → 2A, 2E, 2H.",
+      "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2E, 2H.",
+      "effect": "*Appoint* a General from your hand or any of the discards for free, and/or pay 2 [Military Power] to *Research* any Military Idea on display.",
+      "text": [
+        "Престиж: 1. Цепочка: **1A** → 2A, 2E, 2H.",
+        "Have 8+ Land Units Deployed.",
+        "**Effect:** *Appoint* a General from your hand or any of the discards for free, and/or pay 2 [Military Power] to *Research* any Military Idea on display."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r1"
+    },
+    {
+      "id": "HUNGARY-c6-r2",
+      "position": "c6-r2",
+      "realm": "hungary",
+      "deck": "dd-hungary",
+      "title": "Dynastic Claims",
+      "prestige": 3,
+      "chain": "1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+      "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+      "effect": "Gain 2 [Administrative Power] and a [Royal Marriage] with a Realm adjacent to any of those Areas.",
+      "text": [
+        "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3H, 3K, 2F.",
+        "Own or Vassalize 3+ Provinces in BOHEMIA, MAZOVIA & MALOPOLSKA, or WIELKOPOLSKA.",
+        "**Effect:** Gain 2 [Administrative Power] and a [Royal Marriage] with a Realm adjacent to any of those Areas."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r2"
+    },
+    {
+      "id": "HUNGARY-c6-r3",
+      "position": "c6-r3",
+      "realm": "hungary",
+      "deck": "dd-hungary",
+      "title": "Imperial Ambitions",
+      "prestige": 5,
+      "chain": "2A, 2H, 3C → **3H** → 4N, 4O.",
+      "requirement": "Престиж: 5. Цепочка: 2A, 2H, 3C → **3H** → 4N, 4O.",
+      "effect": "You become Emperor if not already so. Increase [Imperial Authority] by 1.",
+      "text": [
+        "Престиж: 5. Цепочка: 2A, 2H, 3C → **3H** → 4N, 4O.",
+        "Own 4+ Large Provinces, of which 2+ are within the HRE. Be the Emperor or enforce a “Humiliation” Peace Term on the current Emperor.",
+        "**Effect:** You become Emperor if not already so. Increase [Imperial Authority] by 1."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r3"
+    },
+    {
+      "id": "HUNGARY-c6-r4",
+      "position": "c6-r4",
+      "realm": "hungary",
+      "deck": "dd-hungary",
+      "title": "Claims of Grandeur",
+      "prestige": 8,
+      "chain": "3A, 3H → **4O**.",
+      "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+      "effect": "Gain 2 [Military Power] and 2 Mercenary Infantry Units.",
+      "text": [
+        "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+        "Own or Vassalize 9+ Ports.",
+        "**Effect:** Gain 2 [Military Power] and 2 Mercenary Infantry Units."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c6-r4"
+    },
+    {
+      "id": "LITHUANIA-c7-r1",
+      "position": "c7-r1",
+      "realm": "lithuania",
+      "deck": "dd-lithuania",
+      "title": "Confirm Legitimacy",
+      "prestige": 1,
+      "chain": "**1C** → 2C, 2G, 2H, 2I.",
+      "requirement": "Престиж: 1. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+      "effect": "Gain 2 [Influence] in Areas adjacent to your Realm, and draw an Administrative Action Card.",
+      "text": [
+        "Престиж: 1. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+        "Have 2+ [Alliances], 1+ [Royal Marriage], and positive [Stability].",
+        "**Effect:** Gain 2 [Influence] in Areas adjacent to your Realm, and draw an Administrative Action Card."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r1"
+    },
+    {
+      "id": "LITHUANIA-c7-r2",
+      "position": "c7-r2",
+      "realm": "lithuania",
+      "deck": "dd-lithuania",
+      "title": "Incorporate Courland",
+      "prestige": 2,
+      "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
+      "requirement": "Престиж: 2. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+      "effect": "Gain 2 [Military Power] or a [Claim token] in an Area adjacent to your Realm. You may pay 3 [Military Power] to *Research* “Noble Knights”.",
+      "text": [
+        "Престиж: 2. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+        "Own or Vassalize 3+ Provinces in ESTONIA & LIVONIA.",
+        "**Effect:** Gain 2 [Military Power] or a [Claim token] in an Area adjacent to your Realm. You may pay 3 [Military Power] to *Research* “Noble Knights”."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r2"
+    },
+    {
+      "id": "LITHUANIA-c7-r3",
+      "position": "c7-r3",
+      "realm": "lithuania",
+      "deck": "dd-lithuania",
+      "title": "Integrate the Cossacks",
+      "prestige": 4,
+      "chain": "2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+      "requirement": "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+      "effect": "Gain 3 Cavalry Units in one of your Armies, and a [Core token] in an Area where you Own all Provinces.",
+      "text": [
+        "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 4O, 4P, 3J.",
+        "Own or Vassalize 5+ Provinces in CRIMEA, MOLDAVIA, or SARATOV.",
+        "**Effect:** Gain 3 Cavalry Units in one of your Armies, and a [Core token] in an Area where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r3"
+    },
+    {
+      "id": "LITHUANIA-c7-r4",
+      "position": "c7-r4",
+      "realm": "lithuania",
+      "deck": "dd-lithuania",
+      "title": "Dominate the Rus",
+      "prestige": 8,
+      "chain": "3A, 3H → **4O**.",
+      "requirement": "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+      "effect": "Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces.",
+      "text": [
+        "Престиж: 8. Цепочка: 3A, 3H → **4O**.",
+        "Own or Vassalize 9+ Provinces adjacent to CENTRAL RUSSIA or VOLODGA.",
+        "**Effect:** Gain 2 [Military Power] and [Core tokens] in 2 of these Areas where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c7-r4"
+    },
+    {
+      "id": "SAVOY-c8-r1",
+      "position": "c8-r1",
+      "realm": "savoy",
+      "deck": "dd-savoy",
+      "title": "Safeguarding the Duchy",
+      "prestige": 2,
+      "chain": "1A, 1C → **2C** → 3C, 3H, 3K.",
+      "requirement": "Престиж: 2. Цепочка: 1A, 1C → **2C** → 3C, 3H, 3K.",
+      "effect": "Gain 2 Mercenary Infantry and a [Claim token] in CORSICA & SARDINIA, <u>or</u> pay 3 [Military Power] to *Research* “Defensive Mentality”.",
+      "text": [
+        "Престиж: 2. Цепочка: 1A, 1C → **2C** → 3C, 3H, 3K.",
+        "Have 1+ Ports, 2+ Large [Towns], and an [Alliance] or [Royal Marriage] with a Realm that has a higher Base Tax Income than yours.",
+        "**Effect:** Gain 2 Mercenary Infantry and a [Claim token] in CORSICA & SARDINIA, <u>or</u> pay 3 [Military Power] to *Research* “Defensive Mentality”."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r1"
+    },
+    {
+      "id": "SAVOY-c8-r2",
+      "position": "c8-r2",
+      "realm": "savoy",
+      "deck": "dd-savoy",
+      "title": "Elevated to Kingdom",
+      "prestige": 6,
+      "chain": "2C, 2H → **3H** → 4N, 4O.",
+      "requirement": "Престиж: 6. Цепочка: 2C, 2H → **3H** → 4N, 4O.",
+      "effect": "Gain 2 [Diplomatic Power] <u>or</u>, in an Area where you Own all the Provinces, place a [Not HRE token] or change the Area’s Religion to match your State Religion.",
+      "text": [
+        "Престиж: 6. Цепочка: 2C, 2H → **3H** → 4N, 4O.",
+        "Have a Base Tax Income of 15+, 2+ [Core tokens], and at least +2 [Stability].",
+        "**Effect:** Gain 2 [Diplomatic Power] <u>or</u>, in an Area where you Own all the Provinces, place a [Not HRE token] or change the Area’s Religion to match your State Religion."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r2"
+    },
+    {
+      "id": "SAXONY-c8-r3",
+      "position": "c8-r3",
+      "realm": "saxony",
+      "deck": "dd-saxony",
+      "title": "Consolidate Electorate",
+      "prestige": 2,
+      "chain": "1C → **2C** → 3C, 3K.",
+      "requirement": "Престиж: 2. Цепочка: 1C → **2C** → 3C, 3K.",
+      "effect": "Gain 2 [Influence] among Areas adjacent to your Realm, <u>or</u> develop one of your Small [Towns] into a Large [Town].",
+      "text": [
+        "Престиж: 2. Цепочка: 1C → **2C** → 3C, 3K.",
+        "Have at least +2 [Stability], 1+ [Royal Marriage], and no [Unrest].",
+        "**Effect:** Gain 2 [Influence] among Areas adjacent to your Realm, <u>or</u> develop one of your Small [Towns] into a Large [Town]."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r3"
+    },
+    {
+      "id": "SAXONY-c8-r4",
+      "position": "c8-r4",
+      "realm": "saxony",
+      "deck": "dd-saxony",
+      "title": "Inherit a Kingdom",
+      "prestige": 4,
+      "chain": "2H, 3C → **3H** → 4N.",
+      "requirement": "Престиж: 4. Цепочка: 2H, 3C → **3H** → 4N.",
+      "effect": "Gain 2 [Diplomatic Power] or decrease [Imperial Authority] by 1. If [Imperial Authority] is < 2, you may leave the HRE with all Areas where you Own all the Provinces and gain [3 Prestige].",
+      "text": [
+        "Престиж: 4. Цепочка: 2H, 3C → **3H** → 4N.",
+        "Vassalize or Annex a non-HRE Realm that you had a [Royal Marriage] with.",
+        "**Effect:** Gain 2 [Diplomatic Power] or decrease [Imperial Authority] by 1. If [Imperial Authority] is < 2, you may leave the HRE with all Areas where you Own all the Provinces and gain [3 Prestige]."
+      ],
+      "source": "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md c8-r4"
+    },
+    {
+      "id": "MOROCCO-c1-r1",
+      "position": "c1-r1",
+      "realm": "morocco",
+      "deck": "dd-morocco",
+      "title": "Raise the Banners",
+      "prestige": 1,
+      "chain": "**1A** → 2A, 2G, 2H.",
+      "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2G, 2H.",
+      "effect": "Gain 10 [Ducats], and either remove 1 [Unrest] or *Appoint* a General for free from the top 5 discards of any deck.",
+      "text": [
+        "Престиж: 1. Цепочка: **1A** → 2A, 2G, 2H.",
+        "Have 5+ Land Units Deployed.",
+        "**Effect:** Gain 10 [Ducats], and either remove 1 [Unrest] or *Appoint* a General for free from the top 5 discards of any deck."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r1"
+    },
+    {
+      "id": "MOROCCO-c1-r2",
+      "position": "c1-r2",
+      "realm": "morocco",
+      "deck": "dd-morocco",
+      "title": "Trans-Saharan Trade",
+      "prestige": 3,
+      "chain": "1B, 1D → **2D** → 3B, 3M.",
+      "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3M.",
+      "effect": "Gain 15 [Ducats]. You may pay 3 [Administrative Power] to *Research* “Transcontinental Unity”.",
+      "text": [
+        "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3M.",
+        "Own 3+ Gold Provinces. Perform a *Trade* Action where you collect 10+ [Ducats].",
+        "**Effect:** Gain 15 [Ducats]. You may pay 3 [Administrative Power] to *Research* “Transcontinental Unity”."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r2"
+    },
+    {
+      "id": "MOROCCO-c1-r3",
+      "position": "c1-r3",
+      "realm": "morocco",
+      "deck": "dd-morocco",
+      "title": "Recover Al-Andalus",
+      "prestige": 2,
+      "chain": "2A, 2F → **3A** → 4A, 4O.",
+      "requirement": "Престиж: 2. Цепочка: 2A, 2F → **3A** → 4A, 4O.",
+      "effect": "Remove 2 [Unrest]. Gain 3 [Influence] in a Muslim Realm <u>or</u> gain 1 [Stability].",
+      "text": [
+        "Престиж: 2. Цепочка: 2A, 2F → **3A** → 4A, 4O.",
+        "Own or Vassalize 4+ Provinces in ANDALUCIA, PORTUGAL, or MACARONESIA. 1+ of those Areas must be Muslim.",
+        "**Effect:** Remove 2 [Unrest]. Gain 3 [Influence] in a Muslim Realm <u>or</u> gain 1 [Stability]."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r3"
+    },
+    {
+      "id": "MOROCCO-c1-r4",
+      "position": "c1-r4",
+      "realm": "morocco",
+      "deck": "dd-morocco",
+      "title": "Sudanese Expedition",
+      "prestige": 5,
+      "chain": "2B, 2D → **3B** → 4B.",
+      "requirement": "Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+      "effect": "Gain 2 [Colonists] <u>or</u> pay 1 [Administrative Power] to Expand the Ivory Coast [Trade Node].",
+      "text": [
+        "Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+        "Own or Vassalize 4+ of: Timbuktu, Songhai, Katsina, Mali, Gold Coast, and Benin.",
+        "**Effect:** Gain 2 [Colonists] <u>or</u> pay 1 [Administrative Power] to Expand the Ivory Coast [Trade Node]."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c1-r4"
+    },
+    {
+      "id": "NORWAY-c2-r1",
+      "position": "c2-r1",
+      "realm": "norway",
+      "deck": "dd-norway",
+      "title": "Reinvent the Leidang",
+      "prestige": 1,
+      "chain": "**1A** → 2A, 2B, 2D.",
+      "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2B, 2D.",
+      "effect": "Gain 2 [Influence] or a [Claim token] in SCOTLAND, IRELAND, or Areas adjacent to ØSTLANDET.",
+      "text": [
+        "Престиж: 1. Цепочка: **1A** → 2A, 2B, 2D.",
+        "Have 1+ Ships in each of NORWEGIAN SEA, NORTH SEA, and SKAGERRAK, and 3+ Land Units Deployed.",
+        "**Effect:** Gain 2 [Influence] or a [Claim token] in SCOTLAND, IRELAND, or Areas adjacent to ØSTLANDET."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r1"
+    },
+    {
+      "id": "NORWAY-c2-r2",
+      "position": "c2-r2",
+      "realm": "norway",
+      "deck": "dd-norway",
+      "title": "Gaelic Kinship",
+      "prestige": 3,
+      "chain": "1A, 1F → **2A** → 3A, 3B.",
+      "requirement": "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3B.",
+      "effect": "Gain 2 [Diplomatic Power] or a [Core token] in an Area where you Own all Provinces.",
+      "text": [
+        "Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3B.",
+        "Own or Vassalize 2+ Provinces in SCOTLAND or IRELAND, <u>or</u> have 1+ [Alliance] and 1+ [Royal Marriage] in each of those Areas.",
+        "**Effect:** Gain 2 [Diplomatic Power] or a [Core token] in an Area where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r2"
+    },
+    {
+      "id": "NORWAY-c2-r3",
+      "position": "c2-r3",
+      "realm": "norway",
+      "deck": "dd-norway",
+      "title": "Greenland Trade Route",
+      "prestige": 2,
+      "chain": "1A, 1D → **2D** → 3B, 3D, 3L.",
+      "requirement": "Престиж: 2. Цепочка: 1A, 1D → **2D** → 3B, 3D, 3L.",
+      "effect": "You may pay 1 [Administrative Power] to Expand the North Sea [Trade Node], and/or 3 [Diplomatic Power] to *Research* “Quest for the New World”.",
+      "text": [
+        "Престиж: 2. Цепочка: 1A, 1D → **2D** → 3B, 3D, 3L.",
+        "Have 5+ Ships in Trade Protection Slots adjacent to the North Sea [Trade Node], with 1+ in the NORTHEASTERN ATLANTIC.",
+        "**Effect:** You may pay 1 [Administrative Power] to Expand the North Sea [Trade Node], and/or 3 [Diplomatic Power] to *Research* “Quest for the New World”."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r3"
+    },
+    {
+      "id": "NORWAY-c2-r4",
+      "position": "c2-r4",
+      "realm": "norway",
+      "deck": "dd-norway",
+      "title": "King of the Isles",
+      "prestige": 6,
+      "chain": "2A, 2B, 2D → **3D** → 4A, 4B.",
+      "requirement": "Престиж: 6. Цепочка: 2A, 2B, 2D → **3D** → 4A, 4B.",
+      "effect": "Gain 2 [Military Power], <u>or</u> gain a [Claim token] in or adjacent to EAST ANGLIA or in a Distant Area with a [Town]/[Vassal token]/[DNPR token].",
+      "text": [
+        "Престиж: 6. Цепочка: 2A, 2B, 2D → **3D** → 4A, 4B.",
+        "Own or Vassalize 6+ Provinces in Areas facing the NORTHEASTERN ATLANTIC.",
+        "**Effect:** Gain 2 [Military Power], <u>or</u> gain a [Claim token] in or adjacent to EAST ANGLIA or in a Distant Area with a [Town]/[Vassal token]/[DNPR token]."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c2-r4"
+    },
+    {
+      "id": "NOVGOROD-c3-r1",
+      "position": "c3-r1",
+      "realm": "novgorod",
+      "deck": "dd-novgorod",
+      "title": "Baltic Trade",
+      "prestige": 1,
+      "chain": "**1D** → 2A, 2B, 2D.",
+      "requirement": "Престиж: 1. Цепочка: **1D** → 2A, 2B, 2D.",
+      "effect": "Gain a third Merchant, or expand a Trade Node adjacent to your Realm.",
+      "text": [
+        "Престиж: 1. Цепочка: **1D** → 2A, 2B, 2D.",
+        "Own 2+ Ports, or occupy 3+ Trade Protection Slots, adjacent to the BALTIC SEA.",
+        "**Effect:** Gain a third Merchant, or expand a Trade Node adjacent to your Realm."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r1"
+    },
+    {
+      "id": "NOVGOROD-c3-r2",
+      "position": "c3-r2",
+      "realm": "novgorod",
+      "deck": "dd-novgorod",
+      "title": "Novgorod the Great",
+      "prestige": 2,
+      "chain": "1B, 1D → **2D** → 3D, 3L.",
+      "requirement": "Престиж: 2. Цепочка: 1B, 1D → **2D** → 3D, 3L.",
+      "effect": "Gain a [Claim token] in an Area adjacent to NOVGOROD.",
+      "text": [
+        "Престиж: 2. Цепочка: 1B, 1D → **2D** → 3D, 3L.",
+        "Collect 9+ [Ducats] from a *Trade* Action in the Novgorod [Trade Node], while having a Base Tax Income of 9+.",
+        "**Effect:** Gain a [Claim token] in an Area adjacent to NOVGOROD."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r2"
+    },
+    {
+      "id": "NOVGOROD-c3-r3",
+      "position": "c3-r3",
+      "realm": "novgorod",
+      "deck": "dd-novgorod",
+      "title": "Eclipse the Grand Prince",
+      "prestige": 3,
+      "chain": "2A, 2F → **3A** → 4A, 3J.",
+      "requirement": "Престиж: 3. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+      "effect": "Gain 3 [Vassal tokens] on 1-Tax Realms in any of the Areas above, or pay 3 [Diplomatic Power] to *Research* “Trade Privileges”.",
+      "text": [
+        "Престиж: 3. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+        "Own or Vassalize 4+ Provinces in or adjacent to MOSCOW & RYAZAN, not counting Novgorod.",
+        "**Effect:** Gain 3 [Vassal tokens] on 1-Tax Realms in any of the Areas above, or pay 3 [Diplomatic Power] to *Research* “Trade Privileges”."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r3"
+    },
+    {
+      "id": "NOVGOROD-c3-r4",
+      "position": "c3-r4",
+      "realm": "novgorod",
+      "deck": "dd-novgorod",
+      "title": "Sovereignty over the Rus",
+      "prestige": 8,
+      "chain": "3A, 3D → **4A** → 5A.",
+      "requirement": "Престиж: 8. Цепочка: 3A, 3D → **4A** → 5A.",
+      "effect": "Gain 2 [Military Power], and [Core tokens] in 2 of these Areas where you Own all Provinces.",
+      "text": [
+        "Престиж: 8. Цепочка: 3A, 3D → **4A** → 5A.",
+        "Own or Vassalize 10+ non-Coastal Provinces in or adjacent to CENTRAL RUSSIA or WHITE RUTHENIA, that are not among your starting Provinces.",
+        "**Effect:** Gain 2 [Military Power], and [Core tokens] in 2 of these Areas where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c3-r4"
+    },
+    {
+      "id": "PERSIA-c4-r1",
+      "position": "c4-r1",
+      "realm": "persia",
+      "deck": "dd-persia",
+      "title": "Rise of the Qizilbash",
+      "prestige": 1,
+      "chain": "**1A** → 2A, 2C, 2F, 2H.",
+      "requirement": "Престиж: 1. Цепочка: **1A** → 2A, 2C, 2F, 2H.",
+      "effect": "Gain 10 [Ducats] and *Appoint* a General for free from the top 5 discards of any deck. You may pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”.",
+      "text": [
+        "Престиж: 1. Цепочка: **1A** → 2A, 2C, 2F, 2H.",
+        "Have 6+ Land Units Deployed.",
+        "**Effect:** Gain 10 [Ducats] and *Appoint* a General for free from the top 5 discards of any deck. You may pay 3 [Diplomatic Power] to *Research* “Far-reaching Dynasty”."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r1"
+    },
+    {
+      "id": "PERSIA-c4-r2",
+      "position": "c4-r2",
+      "realm": "persia",
+      "deck": "dd-persia",
+      "title": "Safavid Splendor",
+      "prestige": 3,
+      "chain": "1A, 1C → **2C** → 3C, 3K.",
+      "requirement": "Престиж: 3. Цепочка: 1A, 1C → **2C** → 3C, 3K.",
+      "effect": "Gain a [Core token] in an Area where you Own all Provinces, and/or pay 3 [Administrative Power] to *Research* “Transcontinental Unity”.",
+      "text": [
+        "Престиж: 3. Цепочка: 1A, 1C → **2C** → 3C, 3K.",
+        "Own 10+ Provinces in or adjacent to TRANSCAUCASIA, of which 3+ have Large [Towns].",
+        "**Effect:** Gain a [Core token] in an Area where you Own all Provinces, and/or pay 3 [Administrative Power] to *Research* “Transcontinental Unity”."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r2"
+    },
+    {
+      "id": "PERSIA-c4-r3",
+      "position": "c4-r3",
+      "realm": "persia",
+      "deck": "dd-persia",
+      "title": "Dominate Persian Gulf",
+      "prestige": 3,
+      "chain": "2A, 2C → **3K** → 3B, 4N.",
+      "requirement": "Престиж: 3. Цепочка: 2A, 2C → **3K** → 3B, 4N.",
+      "effect": "Gain a [Claim token] adjacent by land to any of these Provinces, or 2 Light Ships. You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Realm.",
+      "text": [
+        "Престиж: 3. Цепочка: 2A, 2C → **3K** → 3B, 4N.",
+        "Own or Vassalize 2+ of: Basra, Fars, Baluchistan, or Hormuz.",
+        "**Effect:** Gain a [Claim token] adjacent by land to any of these Provinces, or 2 Light Ships. You may pay 1 [Administrative Power] to Expand a Trade Node adjacent to your Realm."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r3"
+    },
+    {
+      "id": "PERSIA-c4-r4",
+      "position": "c4-r4",
+      "realm": "persia",
+      "deck": "dd-persia",
+      "title": "Indomitable Lion",
+      "prestige": 7,
+      "chain": "3H, 3K → **4N** → 5A.",
+      "requirement": "Престиж: 7. Цепочка: 3H, 3K → **4N** → 5A.",
+      "effect": "Gain a [Claim token] in Delhi, and either 1 [Military Power] or +1 [Manpower] for every Large Province you Own on the INDIA & ARABIA map.",
+      "text": [
+        "Престиж: 7. Цепочка: 3H, 3K → **4N** → 5A.",
+        "Own Mush, Shirvan, Baghdad, and 3+ of: Herat, Balkh, Samarkand, or Khiva.",
+        "**Effect:** Gain a [Claim token] in Delhi, and either 1 [Military Power] or +1 [Manpower] for every Large Province you Own on the INDIA & ARABIA map."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c4-r4"
+    },
+    {
+      "id": "SCOTLAND-c5-r1",
+      "position": "c5-r1",
+      "realm": "scotland",
+      "deck": "dd-scotland",
+      "title": "Strategic Diplomacy",
+      "prestige": 2,
+      "chain": "**1C** → 2C, 2F, 2H, 2I.",
+      "requirement": "Престиж: 2. Цепочка: **1C** → 2C, 2F, 2H, 2I.",
+      "effect": "You may develop one of your Small [Towns] into a Large [Town]. Gain a [Claim token] adjacent to any of those [Alliances]/[Royal Marriages].",
+      "text": [
+        "Престиж: 2. Цепочка: **1C** → 2C, 2F, 2H, 2I.",
+        "Have [Alliance] or [Royal Marriage] with 2+ Realms, positive [Stability], and no [Unrest].",
+        "**Effect:** You may develop one of your Small [Towns] into a Large [Town]. Gain a [Claim token] adjacent to any of those [Alliances]/[Royal Marriages]."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r1"
+    },
+    {
+      "id": "SCOTLAND-c5-r2",
+      "position": "c5-r2",
+      "realm": "scotland",
+      "deck": "dd-scotland",
+      "title": "Church of Scotland",
+      "prestige": 3,
+      "chain": "1C, 1E → **2I** → 3C.",
+      "requirement": "Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+      "effect": "Gain 3 [Influence] among any Areas following your State Religion.",
+      "text": [
+        "Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+        "State Religion is Counter-Reformed or Protestant. Own 2+ Large Provinces. All Areas in your Realm follow your State Religion.",
+        "**Effect:** Gain 3 [Influence] among any Areas following your State Religion."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r2"
+    },
+    {
+      "id": "SCOTLAND-c5-r3",
+      "position": "c5-r3",
+      "realm": "scotland",
+      "deck": "dd-scotland",
+      "title": "The English Crown",
+      "prestige": 6,
+      "chain": "2A, 2F → **3A** → 4A, 3J.",
+      "requirement": "Престиж: 6. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+      "effect": "Gain a [Core token] in any Area where you Own all Provinces.",
+      "text": [
+        "Престиж: 6. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+        "Own or Vassalize 6+ Provinces adjacent by land to EAST ANGLIA.",
+        "**Effect:** Gain a [Core token] in any Area where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r3"
+    },
+    {
+      "id": "SCOTLAND-c5-r4",
+      "position": "c5-r4",
+      "realm": "scotland",
+      "deck": "dd-scotland",
+      "title": "North Sea Dominion",
+      "prestige": 6,
+      "chain": "2D, 2F → **3D** → 4A.",
+      "requirement": "Престиж: 6. Цепочка: 2D, 2F → **3D** → 4A.",
+      "effect": "You may pay 1 [Administrative Power] to either Expand the North Sea [Trade Node] or gain a third Merchant.\n\nКомментарии PDF содержат вопросы и предложения по формулировкам; тексты выше сохранены по изображениям. Например, у King of the Isles в обсуждении отмечено расхождение с другим файлом suggested mission decks: в ответе указано, что правильный номер — напечатанный здесь 3D. В отношении Dominate Persian Gulf и Indomitable Lion заданы вопросы о группировке альтернатив; сами вопросы не заменяют текст карт.",
+      "text": [
+        "Престиж: 6. Цепочка: 2D, 2F → **3D** → 4A.",
+        "Own or Vassalize 6+ Provinces adjacent to NORTH SEA or SKAGERRAK.",
+        "**Effect:** You may pay 1 [Administrative Power] to either Expand the North Sea [Trade Node] or gain a third Merchant.",
+        "Комментарии PDF содержат вопросы и предложения по формулировкам; тексты выше сохранены по изображениям. Например, у King of the Isles в обсуждении отмечено расхождение с другим файлом suggested mission decks: в ответе указано, что правильный номер — напечатанный здесь 3D. В отношении Dominate Persian Gulf и Indomitable Lion заданы вопросы о группировке альтернатив; сами вопросы не заменяют текст карт."
+      ],
+      "source": "cards/dd-missions-morocco-norway-novgorod-persia-scotland.md c5-r4"
+    },
+    {
+      "id": "TEUTONIC-ORDER-c6-r1",
+      "position": "c6-r1",
+      "realm": "teutonic-order",
+      "deck": "dd-teutonic-order",
+      "title": "German Volunteers",
+      "prestige": 1,
+      "chain": "**1E** → 2C, 2E, 2H, 2I.",
+      "requirement": "Престиж: 1. Цепочка: **1E** → 2C, 2E, 2H, 2I.",
+      "effect": "Gain 2 Mercenary Infantry and 1 [Military Power], or develop a Small [Town] into a Large [Town].",
+      "text": [
+        "Престиж: 1. Цепочка: **1E** → 2C, 2E, 2H, 2I.",
+        "Have 3+ [Influence] in 3+ different HRE Areas.",
+        "**Effect:** Gain 2 Mercenary Infantry and 1 [Military Power], or develop a Small [Town] into a Large [Town]."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c6-r1"
+    },
+    {
+      "id": "TEUTONIC-ORDER-c6-r2",
+      "position": "c6-r2",
+      "realm": "teutonic-order",
+      "deck": "dd-teutonic-order",
+      "title": "Reunite the Orders",
+      "prestige": 2,
+      "chain": "1A, 1D → **2A** → 3A, 2F.",
+      "requirement": "Престиж: 2. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+      "effect": "You may pay 1 [Administrative Power] to either Expand the Baltic Sea [Trade Node] or gain a third Merchant.",
+      "text": [
+        "Престиж: 2. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+        "Own or Vassalize 3+ Provinces in ESTONIA & LIVONIA.",
+        "**Effect:** You may pay 1 [Administrative Power] to either Expand the Baltic Sea [Trade Node] or gain a third Merchant."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c6-r2"
+    },
+    {
+      "id": "TEUTONIC-ORDER-c6-r3",
+      "position": "c6-r3",
+      "realm": "teutonic-order",
+      "deck": "dd-teutonic-order",
+      "title": "Challenge the Patriarch",
+      "prestige": 4,
+      "chain": "2A, 2F → **3A** → 4A, 3J.",
+      "requirement": "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+      "effect": "Gain 2 [Military Power] and a [Claim token] in an Orthodox Area adjacent to your Realm.",
+      "text": [
+        "Престиж: 4. Цепочка: 2A, 2F → **3A** → 4A, 3J.",
+        "State Religion is Counter-Reformed or Protestant. Own or Vassalize non-Port Provinces worth 4+ Tax Value in or adjacent to WHITE RUTHENIA.",
+        "**Effect:** Gain 2 [Military Power] and a [Claim token] in an Orthodox Area adjacent to your Realm."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c6-r3"
+    },
+    {
+      "id": "TEUTONIC-ORDER-c6-r4",
+      "position": "c6-r4",
+      "realm": "teutonic-order",
+      "deck": "dd-teutonic-order",
+      "title": "Reinvent the Order",
+      "prestige": 5,
+      "chain": "2C, 2I → **3C** → 3H.",
+      "requirement": "Престиж: 5. Цепочка: 2C, 2I → **3C** → 3H.",
+      "effect": "Gain a [Core token] in any Area where you Own all Provinces.",
+      "text": [
+        "Престиж: 5. Цепочка: 2C, 2I → **3C** → 3H.",
+        "Have at least +2 [Stability] and 10+ Tax Income, have Researched 5+ Ideas, and have a Government Form other than “Theocracy”.",
+        "**Effect:** Gain a [Core token] in any Area where you Own all Provinces."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c6-r4"
+    },
+    {
+      "id": "TUNIS-c7-r1",
+      "position": "c7-r1",
+      "realm": "tunis",
+      "deck": "dd-tunis",
+      "title": "Raiding Fleet",
+      "prestige": 1,
+      "chain": "**1D** → 2B, 2D.",
+      "requirement": "Престиж: 1. Цепочка: **1D** → 2B, 2D.",
+      "effect": "Take a *Naval Traditions* card from the discard pile, <u>or</u> place 2 Pirates among Trade Nodes adjacent to 1+ of your Ships.",
+      "text": [
+        "Престиж: 1. Цепочка: **1D** → 2B, 2D.",
+        "Have 4+ Galleys and 2+ Light Ships Deployed.",
+        "**Effect:** Take a *Naval Traditions* card from the discard pile, <u>or</u> place 2 Pirates among Trade Nodes adjacent to 1+ of your Ships."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c7-r1"
+    },
+    {
+      "id": "TUNIS-c7-r2",
+      "position": "c7-r2",
+      "realm": "tunis",
+      "deck": "dd-tunis",
+      "title": "Disrupt Trade",
+      "prestige": 3,
+      "chain": "1B, 1D → **2D** → 3D, 3M.",
+      "requirement": "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+      "effect": "Gain 10 [Ducats] and refresh one of your Merchants.",
+      "text": [
+        "Престиж: 3. Цепочка: 1B, 1D → **2D** → 3D, 3M.",
+        "Have the most Galleys (no tie) in Sea Zones marked with †. There are in total 3+ Pirates in Sevilla [Trade Node], Genoa [Trade Node], Adriatic Sea [Trade Node], and Alexandria [Trade Node].",
+        "**Effect:** Gain 10 [Ducats] and refresh one of your Merchants."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c7-r2"
+    },
+    {
+      "id": "TUNIS-c7-r3",
+      "position": "c7-r3",
+      "realm": "tunis",
+      "deck": "dd-tunis",
+      "title": "Mediterranean Shores",
+      "prestige": 4,
+      "chain": "2D, 2F → **3D** → 4A.",
+      "requirement": "Престиж: 4. Цепочка: 2D, 2F → **3D** → 4A.",
+      "effect": "Gain 1 [Military Power] and a [Claim token] in an Area facing a Sea Zone marked with †.",
+      "text": [
+        "Престиж: 4. Цепочка: 2D, 2F → **3D** → 4A.",
+        "Own 5+ Ports facing the Genoa [Trade Node] that are not your starting Provinces.",
+        "**Effect:** Gain 1 [Military Power] and a [Claim token] in an Area facing a Sea Zone marked with †."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c7-r3"
+    },
+    {
+      "id": "TUNIS-c7-r4",
+      "position": "c7-r4",
+      "realm": "tunis",
+      "deck": "dd-tunis",
+      "title": "Carthaginian Legacy",
+      "prestige": 6,
+      "chain": "3A, 3D → **4A** → 5A.",
+      "requirement": "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+      "effect": "Gain 2 [Diplomatic Power], and *Appoint* an Admiral for free from the top 5 cards of any discard pile.\n\nВ комментариях PDF обсуждается, в частности, неоднозначность условия German Volunteers и предложены варианты переформулировки Disrupt Trade. Текст выше сохраняет напечатанные формулировки без выбора одного из предложений.",
+      "text": [
+        "Престиж: 6. Цепочка: 3A, 3D → **4A** → 5A.",
+        "Own 8+ Provinces in ANDALUCIA, ARAGON, CORSICA & SARDINIA, SICILY, NAPLES, or CENTRAL ITALY.",
+        "**Effect:** Gain 2 [Diplomatic Power], and *Appoint* an Admiral for free from the top 5 cards of any discard pile.",
+        "В комментариях PDF обсуждается, в частности, неоднозначность условия German Volunteers и предложены варианты переформулировки Disrupt Trade. Текст выше сохраняет напечатанные формулировки без выбора одного из предложений."
+      ],
+      "source": "cards/dd-missions-teutonic-order-tunis.md c7-r4"
     }
   ],
   "milestones": [

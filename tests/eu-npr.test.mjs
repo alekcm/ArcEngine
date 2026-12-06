@@ -579,3 +579,116 @@ test('NPR: карта настройки — это карта, а не стро
     assert.equal(holders.every(([, who]) => who !== 'netherlands'), true,
         'Нидерланды не держат область, которой их тауны не принадлежат');
 });
+
+test('§13.4: NPR обороняет морскую зону флотом по своему NC', () => {
+    const P = page();
+    const state = P.State.create({ seed: 77, scenario: 'S2-01' });
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            assert.equal(R(P).apply(state, { t: 'pickMissions',
+                ids: pick.options.slice(0, 2).map(m => m.id) }, { seat: seat.seat }).ok, true);
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    // The printed example (p. 23): Venice's Ports facing the Adriatic Sea are
+    // Treviso, Verona, Venezia (a Large Port, 2) and Zara — NC 5.
+    const nc = P.Npr.nc(state, 'venice', 'ADRIATIC SEA');
+    assert.equal(nc.nc, 5);
+    assert.equal(new Set(nc.ports).size, 4);
+    for (const port of ['Treviso', 'Verona', 'Venezia', 'Zara']) {
+        assert.ok(nc.ports.includes(port), port);
+    }
+    state.wars = (state.wars || []).concat([{ id: 'w', attacker: 'ottomans', defender: 'venice',
+        since: { age: 1, round: 1 } }]);
+    mat.armies = (mat.armies || []).concat([{ where: 'ADRIATIC SEA', units: [{ type: 'lightShip', count: 2 }] }]);
+    const open = R(P).apply(state, { t: 'defendNprSea', where: 'ADRIATIC SEA' }, { seat: 0 });
+    assert.equal(open.ok, true, open.reason);
+    const battle = (state.battles || []).find(b => b.open);
+    assert.equal(battle.npr, 'venice');
+    assert.equal(battle.nprUnits, 5);
+    assert.equal(battle.sea, true);
+});
+
+test('§11.3/§5.2: зов союзника — влияние, активный союз и союзные отряды', () => {
+    const P = page();
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    const state = P.State.create({ seed: 91, scenario: 'S2-01' });
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            R(P).apply(state, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+                { seat: seat.seat });
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    const eng = Object.values(state.mats).find(m => m.id === 'england');
+    const seat = Number(Object.keys(state.mats).find(k => state.mats[k] === eng));
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    eng.monarch = { adm: 5, dip: 5, mil: 5 };
+    eng.influence = [{ area: 'PORTUGAL', value: 3 }];
+    eng.ducats = 100;
+    assert.equal(R(P).apply(state, { t: 'declareWar', realm: 'castile', casus: true }, { seat }).ok, true);
+    const war = state.wars.filter(w => w.attacker === 'england').slice(-1)[0];
+    state.pendingWar = { of: 'england', war: war.id, defender: 'castile' };
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    const Budget = P.env.get('EUBudget');
+    const before = { mp: eng.monarch.mil, avail: Budget.reserve(eng).available };
+    const cta = R(P).apply(state, { t: 'callToArms', realm: 'portugal',
+        influence: [{ area: 'PORTUGAL', count: 2 }] }, { seat });
+    assert.equal(cta.ok, true, cta.reason);
+    // ½ of Portugal's printed Tax Value 6, capped at 5, arrives as Allied Units.
+    assert.equal(log(cta).units, 3);
+    // \"Gain 1 Military Power if the NPR Ally is adjacent to a new Enemy.\"
+    assert.equal(eng.monarch.mil, before.mp + 1);
+    assert.equal(Budget.reserve(eng).available, before.avail + 3);
+    assert.ok(eng.activeAllies.includes('portugal'));
+    assert.ok(state.wars.some(w => w.attacker === 'portugal' && w.defender === 'castile'));
+});
+
+test('§11.4: карта Subjugate — вассализация союзника по налогу и влиянию', () => {
+    const P = page();
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    const state = P.State.create({ seed: 95, scenario: 'S2-01' });
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            R(P).apply(state, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+                { seat: seat.seat });
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    const ott = Object.values(state.mats).find(m => m.id === 'ottomans');
+    const seat = Number(Object.keys(state.mats).find(k => state.mats[k] === ott));
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    ott.monarch = { adm: 9, dip: 9, mil: 9 };
+    const venice = P.Npr.realms().find(r => r.id === 'venice');
+    ott.alliances = (ott.alliances || []).concat([venice.id]);
+    const areas = P.Npr.areaNames(state, venice.id);
+    ott.influence = (ott.influence || []).concat(areas.map(a => ({ area: a, value: 6 })));
+    // \"W/o [Royal Marriage]: Your Base Tax ≥ 2× target's\" — Ottoman 15 is under
+    // twice Venice's 8, so the card is refused until a Marriage is in place.
+    const bare = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
+    assert.equal(bare.ok, false);
+    assert.match(bare.reason, /без брака/);
+    ott.marriages = (ott.marriages || []).concat(['venice']);
+    const wed = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
+    assert.equal(wed.ok, true, wed.reason);
+    // The price is the target's Base Tax plus any Opponent Influence there.
+    assert.equal(log(wed).price, 8 + log(wed).opponents);
+    assert.ok((ott.vassals || []).some(v => v.realm === 'venice'));
+    assert.ok(!(ott.alliances || []).includes('venice'));
+});

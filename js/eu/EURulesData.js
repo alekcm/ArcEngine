@@ -442,6 +442,33 @@ const EURulesData = {
     },
 
     /**
+     * p. 16 "Change National Focus": once a Round, up to 2 Monarch Power moved (at
+     * most 1 out of each of the other two pools), and up to 3 Action Cards swapped
+     * for one fewer drawn. The optional pick from the top 5 discards costs 1
+     * Monarch Power and 2 Ducats.
+     */
+    FOCUS_ACTION: {
+        POWERS: ['adm', 'dip', 'mil'],
+        MOVE_MAX: 2,
+        FROM_EACH_MAX: 1,
+        DISCARD_MAX: 3,
+        PICK_POWER: 1,
+        PICK_DUCATS: 2,
+        PICK_WINDOW: 5,
+    },
+
+    /**
+     * p. 16 "Cut Ties": Influence/Claims return to the Supply and Alliances end;
+     * ending one through this Action discards 5 Influence from the former Ally's
+     * Areas and places a Truce token on their Capital (p. 33 "Ending an
+     * Alliance"). An Ally at War costs 2 Stability and all that Influence.
+     */
+    CUT_TIES: {
+        INFLUENCE: 5,
+        STABILITY_AT_WAR: 2,
+    },
+
+    /**
      * Starting position — rules/03-game-setup.md: "each player puts 3 Monarch
      * Power in each of their pools and 15 Ducats in their Treasury". The setup
      * card of a Realm gives towns and units, not these numbers.
@@ -631,6 +658,33 @@ const EURulesData = {
     /**
      * The Papal Curia — rules/19-papal-curia.md §19.1-19.3.
      */
+    /**
+     * §17.4 Power Struggles (advanced rules). The deck is dealt face-up: the top
+     * card is the Upcoming Power Struggle; the Event symbol moves it to the Active
+     * space, and the next card becomes Upcoming. An Active card is scored in Phase 4
+     * Step E and discarded.
+     */
+    POWER_STRUGGLE: {
+        // §17.4 "Scoring Battleground Areas": 1 Prestige per Tax Value Controlled
+        // (a Vassal counts as half), 1 for being the only PR with Towns there (Main
+        // Map only), 1 for having at least one Alliance/Royal Marriage there.
+        PRESTIGE_PER_TAX: 1,
+        VASSAL_TAX_HALF: 2,
+        SOLE_PRESENCE: 1,
+        DIPLOMACY_THERE: 1,
+        // Claims in a Battleground Area of the Active or Upcoming card cost this
+        // (§17.4 "Claims in Battleground Areas"), not the normal price.
+        CLAIM_DIP_COST: 1,
+    },
+
+    /**
+     * p. 15 "Fabricate Claims": 2 Diplomatic Power per Claim. §17.4 lowers it to
+     * POWER_STRUGGLE.CLAIM_DIP_COST inside a Battleground Area.
+     */
+    FABRICATE: {
+        DIP_PER_CLAIM: 2,
+    },
+
     CURIA: {
         // §19.1: "a minimum of 2 Cardinals" for Uncontested Control, and the track
         // numbers its regular slots 1-6.
@@ -730,6 +784,31 @@ const EURulesData = {
         // §18.3: "the 5 Elector Areas are Saxony, Westphalia, Brandenburg, Bohemia,
         // Rhineland" — the cap takes 1 + how many of them still count.
         CAP_BASE: 1,
+        // §18.7 "HRE Religion": "The HRE's Religion cannot change until Age III,
+        // from which point onwards it is checked at the end of each Round".
+        RELIGION_FROM_AGE: 3,
+        // §18.1 table: "If below +3 Imperial Authority upon Election" → +1, and
+        // §18.9: "If Imperial Authority is below +3 following the election of a new
+        // Emperor, Imperial Authority increases by 1".
+        ELECTION_FLOOR: 3,
+        // §18.9: "If the Emperor has +4 Imperial Authority or less when their current
+        // Ruler is replaced or discarded, an Imperial Election must be held".
+        ELECTION_MAX_AUTHORITY: 4,
+        // §18.9: "If no PR is eligible to become Emperor … Imperial Authority drops
+        // by 2".
+        ELECTION_NOBODY: 2,
+        // §18.5: "they will lose 1 Imperial Authority and must remove 3 Influence
+        // from HRE Areas".
+        INFLUENCE_PENALTY: 3,
+        // §18.1 "Additional Bonuses", the printed table: at +1 or higher the Emperor
+        // may use Defending the HRE; +2/+3 is +1 Diplomatic Power; +4/+5 adds +1
+        // Military Power; +6 adds +1 Prestige on top. Each row is a threshold.
+        BONUS_ROWS: [
+            { at: 1, dip: 0, mil: 0, prestige: 0, defend: true },
+            { at: 2, dip: 1, mil: 0, prestige: 0 },
+            { at: 4, dip: 1, mil: 1, prestige: 0 },
+            { at: 6, dip: 2, mil: 1, prestige: 1 },
+        ],
     },
 
     /**
@@ -813,6 +892,21 @@ const EURulesData = {
      * rules/05-basic-actions.md §5.4-5.5. War and Peace are §10.
      */
     DIPLO: {
+        // rules/05 §5.2 "Call to Arms (0–2 Influence per Alliance)": 2 Influence
+        // for an Offensive CtA, 1 for a Defensive one; ½ of the NPR Ally's Tax
+        // Value arrives as Allied Units, capped at 5, and 1 Military Power comes
+        // with an Ally that borders a new Enemy (rules/05, rules/11 §11.3).
+        CTA_OFFENSIVE: 2,
+        CTA_DEFENSIVE: 1,
+        CTA_HALF: 0.5,
+        CTA_MAX_UNITS: 5,
+        CTA_ADJACENT_MP: 1,
+        // rules/11 §11.3 "Refusing a CtA": a refused Defensive CtA costs 2 Prestige
+        // and 5 Influence from the former Ally's Areas, and puts a Truce on the
+        // Capital of a former NPR Ally (and on both when it is a PR).
+        CTA_REFUSE_PRESTIGE: 2,
+        CTA_REFUSE_INFLUENCE: 5,
+        CTA_REFUSE_TRUCE: true,
         // 11.1: no Area holds more than 5 Influence, and a single Turn adds at
         // most 2 there; the first Influence of a Turn costs Diplomacy, the rest
         // may be paid in Ducats (05-basic-actions "Influence").
@@ -982,9 +1076,9 @@ const EURulesData = {
 
     CLEANUP: {
         // §4.5 A1: Allied Units leave the Armies and go back to Available Manpower.
-        // (Allied Units arrive with an Active Ally, which is not modelled yet — V6
-        // keeps Alliances as tokens only — so this number has nothing to move yet;
-        // it is kept so the step has its printed place and not a silent absence.)
+        // An Active Ally's Units are recorded on the mat as `activeAllyStrength`
+        // when the War opens (rules/13 §13.4), so A1 moves that number out — the
+        // count is per Realm, not a constant of the rule.
         ALLIED_UNITS: 0,
         // §4.5 B1: an Alliance with a DNPR of this Base Tax or more is removed.
         DNPR_TAX_DROP: 10,

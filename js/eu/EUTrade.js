@@ -107,6 +107,153 @@ const EUTrade = {
     },
 
     /**
+     * §12.2 "Eligible Trade Nodes": a node is eligible when a continuous chain of
+     * Areas and/or Sea Zones runs between it and the Realm's Capital Area, and the
+     * Realm has a Town, a Vassal, Influence or a Light Ship in every Area/Zone of
+     * that chain. The Area of an Inland Node is exempt.
+     *
+     * The search walks the printed Area adjacency and the Sea Zone graph together;
+     * an Area counts as held when the Realm owns a Town or a Vassal there, has
+     * Influence there, or has a Light Ship in the Zone. Towns and Vassals on
+     * Occupied Provinces count too (§12.2).
+     *
+     * @param {any} state
+     * @param {any} mat
+     * @param {string} nodeId
+     * @param {(area:string)=>boolean} [holds] override of the "has something here" test
+     * @returns {{ok:boolean, reason?:string}}
+     */
+    reachable(state, mat, nodeId, holds) {
+        const node = this.nodes().find(n => n.id === nodeId);
+        if (!node) return { ok: false, reason: 'нет такого узла на карте' };
+        const realm = EUNpr.realmById(mat.id);
+        const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+        if (!capital) return { ok: false, reason: 'у державы нет столичной области на карте' };
+        const hold = holds || ((area) => this.holdsArea(state, mat, area));
+        // A Sea Zone counts when a Light Ship of the Realm protects trade in it
+        // (§12.2: "Towns, Vassals, Influence, or Light Ships").
+        const seatOf = (state.seats || []).find(s => s && s.realm === mat.id);
+        const holdZone = (zone) => {
+            const row = (state.protection || {})[zone] || {};
+            return seatOf ? (Number(row[seatOf.seat]) || 0) > 0 : false;
+        };
+        // Where the node itself sits: the Areas of its Provinces, and its Zones.
+        const nodeAreas = new Set((node.provinces || [])
+            .map(p => EUGeography.province(p.name, state))
+            .filter(Boolean).map(p => String(p.area || '').toUpperCase()).filter(Boolean));
+        const nodeZones = new Set((this.SHIP_ZONES[node.id] || []).map(z => String(z).toUpperCase()));
+
+        const startArea = String(EUGeography.areaName(capital, state) || capital).toUpperCase();
+        const seen = new Set(['A:' + startArea]);
+        const queue = [{ kind: 'area', name: startArea }];
+        while (queue.length) {
+            const at = queue.shift();
+            const landed = at.kind === 'area' ? nodeAreas.has(at.name) : nodeZones.has(at.name);
+            if (landed) return { ok: true };
+            const next = [];
+            if (at.kind === 'area') {
+                for (const near of this.areaNeighbours(state, at.name)) next.push({ kind: 'area', name: near });
+                for (const zone of this.areaZones(state, at.name)) next.push({ kind: 'zone', name: zone });
+            } else {
+                for (const near of (EUGeography.book().seas.adjacency[at.name] || [])) {
+                    next.push({ kind: 'zone', name: String(near).toUpperCase() });
+                }
+                for (const area of this.zoneAreas(state, at.name)) next.push({ kind: 'area', name: area });
+            }
+            for (const step of next) {
+                const id = step.kind === 'area' ? 'A:' + step.name : 'Z:' + step.name;
+                if (seen.has(id)) continue;
+                // Every link of the chain must hold something of the Realm. An Area
+                // holds a Town, a Vassal or Influence; a Zone holds a Light Ship.
+                const held = step.kind === 'area' ? hold(step.name) : holdZone(step.name);
+                if (!held) continue;
+                seen.add(id);
+                queue.push(step);
+            }
+        }
+        return { ok: false, reason: 'нет непрерывной цепочки от столичной области: ' + capital };
+    },
+
+    /** Areas that share a land border with an Area, uppercase. */
+    areaNeighbours(state, area) {
+        this._near = this._near || new Map();
+        const key = String(area).toUpperCase();
+        if (!this._near.has(key)) {
+            const out = new Set();
+            // `state.adjacency` is Area-to-Area on the printed land graph.
+            const graph = state.adjacency || {};
+            const name = EUGeography.areaName(key, state) || key;
+            for (const near of (graph[name] || [])) {
+                const where = EUGeography.areaName(near, state);
+                if (where && String(where).toUpperCase() !== key) out.add(String(where).toUpperCase());
+            }
+            // A two-sided Area name ("Mazovia & Malopolska") is the same Area.
+            for (const other of (EUGeography.snapshot(state).areas || [])) {
+                const name = String(other.name || '').toUpperCase();
+                if (name === key) continue;
+                if (EUGeography.areaName(name, state) === EUGeography.areaName(key, state)) out.add(name);
+            }
+            this._near.set(key, [...out]);
+        }
+        return this._near.get(key).slice();
+    },
+
+    /** Sea Zones that print a Province of the Area as a port (§12.2 chain). */
+    areaZones(state, area) {
+        this._az = this._az || new Map();
+        const key = String(area).toUpperCase();
+        if (!this._az.has(key)) {
+            const out = new Set();
+            const ports = (EUGeography.area(EUGeography.areaName(key, state) || key, state) || {}).provinces || [];
+            const names = new Set(ports.map(n => String(n).toUpperCase()));
+            for (const zone of Object.values(EUGeography.book().seas.zones || {})) {
+                const touch = (zone.ports || []).some(p => names.has(String(p.name || '').toUpperCase()));
+                if (touch) out.add(String(zone.name).toUpperCase());
+            }
+            this._az.set(key, [...out]);
+        }
+        return this._az.get(key).slice();
+    },
+
+    /** Areas whose Provinces a Sea Zone prints as ports — the same link from the sea side. */
+    zoneAreas(state, zone) {
+        this._za = this._za || new Map();
+        const key = String(zone).toUpperCase();
+        if (!this._za.has(key)) {
+            const out = new Set();
+            for (const zoneRow of Object.values(EUGeography.book().seas.zones || {})) {
+                if (String(zoneRow.name).toUpperCase() !== key) continue;
+                for (const port of (zoneRow.ports || [])) {
+                    const province = EUGeography.province(port.name, state);
+                    if (province && province.area) out.add(String(province.area).toUpperCase());
+                }
+            }
+            this._za.set(key, [...out]);
+        }
+        return this._za.get(key).slice();
+    },
+
+    /**
+     * Does the Realm have something in an Area: a Town, a Vassal, or Influence.
+     * Occupied Provinces count too (§12.2) — the Occupied Town is on the board,
+     * so it is read from where the board keeps it, not from who owns it.
+     */
+    holdsArea(state, mat, area) {
+        const key = String(area).toUpperCase();
+        for (const town of (mat.towns || [])) {
+            if (String(town.area || '').toUpperCase() === key) return true;
+        }
+        for (const v of (mat.vassals || [])) {
+            if (String(v.area || '').toUpperCase() === key) return true;
+        }
+        for (const cube of (mat.influence || [])) {
+            const where = cube && cube.area ? EUGeography.areaName(cube.area, state) : null;
+            if (where && String(where).toUpperCase() === key) return true;
+        }
+        return false;
+    },
+
+    /**
      * The income row a Trade Power reaches, or -1 for none: rows are printed from
      * the top down (6+, 3–5, 1–2) and a row pays when the Power fits its band.
      * @param {any} card

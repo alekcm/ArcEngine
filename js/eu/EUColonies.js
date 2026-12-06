@@ -87,6 +87,59 @@ const EUColonies = {
     },
 
     /**
+     * "Requires ‘Quest for the New World’ to use Ships for Exploring" (rules/05,
+     * Explore). The printed card is the only test: a Realm either has researched
+     * that Idea face (`mat.ideas`) or it explores by land only.
+     * @param {any} mat
+     * @returns {boolean}
+     */
+    hasQftNW(mat) {
+        const faces = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.ideas) || [];
+        return (mat && mat.ideas || []).some(id => {
+            const face = faces.find(f => f.id === id);
+            return !!face && /quest for the new world/i.test(String(face.title || ''));
+        });
+    },
+
+    /**
+     * Sea Zones where this Realm keeps a Light Ship, uppercased. Explore step 1
+     * allows one Light Ship to be sailed into a Zone of a Distant Continent, and
+     * the Discovery "must be adjacent to your Realm or, if you have [QftNW], 1 of
+     * your Ships" (rules/05) — so a Ship in a Zone is the other leg of adjacency.
+     * @param {any} mat
+     * @returns {Set<string>}
+     */
+    shipZones(mat) {
+        const out = new Set();
+        for (const army of (mat && mat.armies) || []) {
+            if (!army || !army.where) continue;
+            if (String(army.where).startsWith('port:')) continue;
+            const light = (army.units || []).some(u => u.count > 0 && String(u.type) === 'lightShip');
+            if (light) out.add(this.upper(army.where));
+        }
+        return out;
+    },
+
+    /**
+     * The Sea Zones a Territory washes: the printed Port of the Area and the Zones
+     * under it (geography `ports`). This is the other half of Explore's "adjacent
+     * to … 1 of your Ships": a Light Ship in one of these Zones can Discover it.
+     * @param {string} area
+     * @param {any} state
+     * @returns {Set<string>}
+     */
+    seasOfArea(area, state) {
+        const out = new Set();
+        const key = this.upper(area);
+        const row = (EUGeography.snapshot(state).areas || []).find(a => this.upper(a.name) === key);
+        for (const portName of (row && row.ports) || []) {
+            const port = EUGeography.port(portName, state);
+            if (port) for (const z of port.seas || []) out.add(this.upper(z));
+        }
+        return out;
+    },
+
+    /**
      * The Areas a Realm stands in on land: its capital, its Towns, its Colonies and
      * its Influence. Adjacency to any of them is "adjacent to your Realm".
      */
@@ -232,7 +285,19 @@ const EUColonies = {
         return this.territories(state)
             .filter(([name, n]) => n === number && !mine.has(name))
             .filter(([name]) => !hazard || this.vacant(state, name))
-            .filter(([name]) => [...this.near(state, name)].some(a => own.has(a)))
+            // "Any Discovery made must be adjacent to your Realm or, if you have
+            // ‘Quest for the New World’, 1 of your Ships" (rules/05, Explore). A
+            // Territory is reached through the Areas that touch it — or, with the
+            // Idea, through the Sea Zone a Light Ship of the Realm sits in.
+            .filter(([name]) => [...this.near(state, name)].some(a => own.has(a))
+                || (this.hasQftNW(mat) && [...this.shipZones(mat)]
+                    .some(z => this.seasOfArea(name, state).has(this.upper(z)))))
+            // A named Scenario may close Areas for good ("S2-01: the 23 Areas of
+            // Russia, Siberia and the steppe are not in play"). The Action itself
+            // refuses those, so the list must not offer them either — otherwise
+            // the bot picks one and the player sees a dead button.
+            .filter(([name]) => !(typeof EURules !== 'undefined' && EURules.isOffLimits
+                && EURules.isOffLimits(state, name)))
             .map(([name]) => name);
     },
 

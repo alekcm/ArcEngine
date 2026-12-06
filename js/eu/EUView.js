@@ -17,16 +17,20 @@ const EUView = {
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
+        // The Scenario's lobby, before any Command is a Turn: which DNPRs start,
+        // whether the printed variant is played, and who sits in every seat.
         host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
+            'setDnprs', 'setVariant', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn',
+            'pass', 'takeEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
+            'research', 'changeFocus', 'increaseStability', 'cutTies',
+            'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
-            'warOnNpr', 'defendNpr', 'nprInvade',
+            'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
@@ -39,11 +43,12 @@ const EUView = {
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
-            'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
+            'research', 'changeFocus', 'increaseStability', 'cutTies',
+            'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
             'imperialAuthority', 'raiseAuthority', 'cardinal',
-            'warOnNpr', 'defendNpr', 'nprInvade',
+            'warOnNpr', 'defendNpr', 'defendNprSea', 'nprInvade',
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
@@ -292,6 +297,45 @@ const EUView = {
                     said: seats.length ? '' : 'за столом нет ботов: их сажают в лобби',
                 };
             })(),
+            // The Scenario's lobby (S2-01 prints all three): what its page offers and
+            // what this table chose. Everything here is the page's own text, so a
+            // player who has the book in hand can check it word for word.
+            scenarioLobby: (() => {
+                const sc = typeof EURules !== 'undefined' && EURules.tableScenario
+                    ? EURules.tableScenario(state) : null;
+                if (!sc) return null;
+                const opts = state.opts || {};
+                const chosen = new Map(((opts.dnprs) || []).map(r => [r.realm, r.colour]));
+                const printed = (sc.dynamicNprs || []).map(r => ({ realm: r.realm, colour: r.colour }));
+                return {
+                    id: sc.id,
+                    title: sc.title,
+                    canChoose: state.phase === 'lobby',
+                    // "we suggest using ›Denmark (pink), ›Portugal (green), and
+                    // ›Mamluks (orange)" — the suggested set, and the chosen one.
+                    dnprs: { printed, chosen: [...chosen].map(([realm, colour]) => ({ realm, colour })),
+                        on: !!(opts.dnprs && opts.dnprs.length) },
+                    // "You can replace ›Austria with ›Muscovy, using Setup Card 005-1":
+                    // read from the PAGE (not the table's copy), so the offer stands
+                    // even while the choice is still off.
+                    variant: (() => {
+                        const page = (typeof EURules !== 'undefined' && EURules.scenarioOf)
+                            ? EURules.scenarioOf(state) : null;
+                        const v = page && page.variant;
+                        if (!v) return null;
+                        return { offered: true, on: opts.variant === true, title: v.title || null,
+                            replaces: v.replaces || null, with: v.with || null, card: v.card || null,
+                            swaps: (v.eventSwaps || []).slice() };
+                    })(),
+                    // Who plays whom: the printed roster, each seat a person or a Bot.
+                    roster: (sc.realms || []).map(realm => {
+                        const seat = (state.seats || []).find(x => x.realm === realm);
+                        return { realm, seat: seat ? seat.seat : null,
+                            bot: !!(seat && state.bots && state.bots[seat.seat]) };
+                    }),
+                    maxSeats: (state.opts || {}).maxSeats,
+                };
+            })(),
             retired: (state.retired || []).map(r => ({
                 realm: r.realm, name: r.name, round: r.round,
                 towns: r.towns.length, vassals: r.vassals.length,
@@ -340,13 +384,21 @@ const EUView = {
                         cardinals: Number(mine.cardinals) || 0 },
                     limits: { min: EURulesData.HRE.MIN, max: EURulesData.HRE.MAX,
                         capBase: EURulesData.HRE.CAP_BASE, electors: EURulesData.HRE.ELECTOR_AREAS.slice() },
-                    // The reason the cap is the printed one: the map tokens that take
-                    // an Area out of the HRE are not in this build, and the screen says so.
-                    cap: Math.min(EURulesData.HRE.MAX,
-                        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length),
-                    said: 'значки «Not HRE» на карте этой сборке ещё не переданы: предел власти — печатный',
+                    // §18.1/§18.3: "1 + the current number of Elector Areas", and an
+                    // Area carrying a «Not HRE» token no longer counts (§18.6).
+                    cap: EURules.authorityCap(state),
+                    left: Object.keys(state.hreLeft || {}),
+                    said: (Object.keys(state.hreLeft || {}).length)
+                        ? 'вне HRE: ' + Object.keys(state.hreLeft).join(', ')
+                        : null,
                     cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
                         religion: m.religion || null })),
+                    // §18.7: the Empire's own official Religion; §18.1: what the
+                    // current Authority level pays the Emperor this Round.
+                    religion: state.hreReligion === undefined ? 'catholic' : state.hreReligion,
+                    religionFrom: EURulesData.HRE.RELIGION_FROM_AGE,
+                    age: (state.turn && state.turn.age) || 1,
+                    bonus: EURules.imperialBonus ? EURules.imperialBonus(emperor) : null,
                     raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
                         + (Number(emperor.imperialAuthority) || 0) : EURulesData.HRE.RAISE_COST_BASE,
                 };
@@ -434,6 +486,11 @@ const EUView = {
             army: {
                 reserve: EUBudget.reserve(state.mats[seat] || {}),
                 mine: (state.mats[seat] && state.mats[seat].armies) || [],
+                // A Unit the setup card prints "Not on Map" stands in the Supply: it
+                // has no Army yet, so it is listed here rather than lost.
+                supply: ((state.mats[seat] || {}).units || [])
+                    .filter(u => !u.where && (u.count || 0) > 0)
+                    .map(u => ({ type: u.type, count: u.count })),
                 prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
                     .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary') }])),
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
@@ -483,8 +540,10 @@ const EUView = {
                 influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
                 influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
                 influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,
-                // The printed Area names, so the panel never invents one.
-                areas: EURules.areaNames(),
+                // The printed Area names, so the panel never invents one. §18.6:
+                // an Area carrying a «Not HRE» token says so on the same list.
+                areas: EURules.areaNames().map(a => ({ name: a,
+                    left: !!(state.hreLeft && state.hreLeft[String(a).toUpperCase()]) })),
                 warPower: EURulesData.DIPLO.WAR_POWER,
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
@@ -606,9 +665,10 @@ const EUView = {
                 power: EURulesData.TRADE.ACTION_POWER, draw: EURulesData.TRADE.DRAW,
                 decline: EURulesData.TRADE.DECLINE_DUCATS, merchants: EURulesData.TRADE.MERCHANTS,
             },
-            // §12.3 is not modelled yet: the panel says so instead of letting a
-            // player look for a Ship button that does not exist.
-            ships: { move: EURulesData.TRADE.SHIP_MOVE },
+            // §12.3: Light Ships on Trade Protection slots add Trade Power, and the
+            // pairing of node and Sea Zones is printed data (EUTrade.SHIP_ZONES).
+            ships: { move: EURulesData.TRADE.SHIP_MOVE,
+                zones: (state.protection ? Object.keys(state.protection) : []) },
             goods: [...new Set(cards.map(c => c.good))].sort(),
         };
     },
@@ -625,6 +685,11 @@ const EUView = {
         // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
         // the board, and the panel shows who suffers it.
         'nprUnrest',
+        // §17.4: the face-up deck and the Battleground Areas are on the table.
+        'powerStruggles', 'battleground',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices',
+        // §13.3: which Realm a Dynamic NPR colour belongs to is a fact of the
+        // Scenario page, and the panel names it beside the token.
+        'dnpr'],
 };

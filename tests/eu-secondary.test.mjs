@@ -171,15 +171,26 @@ test('Spread of Religious Ideas: кластер даёт жетон соседу
     assert.equal(diverse.every(r => r.faith === 'diverse'), true);
 });
 
-test('Символы, которых нет в сборке, названы вслух, а не подделаны', () => {
+test('Вторичные символы проведены по печатному правилу, а не подделаны', () => {
     const P = page();
     const state = party(P);
+    // §16.5: DNPR Expansion and the Native Uprising roll are both implemented, so
+    // neither symbol is refused. What the card PRINTS decides what happens: a
+    // colour this table has no DNPR for is said out loud ("/For each such symbol
+    // that matches the colour of a DNPR IN PLAY/"), never silently expanded.
     const res = P.R.secondary(state, card(P, '11A-4'), 0, {});
-    assert.equal(res.refused.some(r => r.symbol === 'dnpr'), true);
-    assert.match(res.refused.find(r => r.symbol === 'dnpr').why, /DNPR|далёких континентов/);
+    assert.equal(res.refused.some(r => r.symbol === 'dnpr'), false);
+    const carried = res.done.find(r => r.symbol === 'dnpr');
+    assert.ok(carried, 'dnpr: символ проведён');
+    assert.ok(Array.isArray(carried.rows), 'dnpr: строки расширения перечислены');
+    // The card prints green and violet; this table's "Dynamic NPRs" line seats
+    // green only, so violet is named as absent rather than expanded.
+    const said = [].concat(carried.said || []).join(' ');
+    assert.match(said, /violet/, 'цвет без DNPR назван вслух');
     const native = P.Cards.find(c => c.effects.keys.includes('native'));
     const read = P.R.secondary(state, native, 0, {});
-    assert.equal(read.refused.some(r => r.symbol === 'native'), true);
+    assert.equal(read.refused.some(r => r.symbol === 'native'), false);
+    assert.ok(read.done.some(r => r.symbol === 'native'), 'native: символ проведён');
 });
 
 test('Событие несёт символы в своём журнале, после текста карты', () => {

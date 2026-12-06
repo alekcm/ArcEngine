@@ -62,11 +62,18 @@ test('edition сценария: читается из основного раз�
         assert.ok(Array.isArray(scenario.realms), `${id} разыгрывается по своим 1618-картам`);
         assert.deepEqual([...scenario.unresolved], [], `${id}: все печатные державы имеют 1618-карту`);
     }
-    for (const id of ['S2-04', 'S3-08']) {
-        const scenario = scenarios.find(s => s.id === id);
-        assert.equal(scenario.realms, null, `${id} пока не имеет применимого 1618 setup`);
-        assert.ok(scenario.unresolved.length > 0, `${id}: названы державы без 1618-карты`);
+    // Every Scenario book prints its own Player Realm Setups table, so every
+    // roster resolves: a 1618 seat the book's generic cards lack gets its card
+    // from that table (S3-08's Denmark/Sweden/Aragon, S2-04's Great Britain).
+    for (const scenario of scenarios) {
+        assert.ok(Array.isArray(scenario.realms), `${scenario.id}: ростер разобран`);
+        assert.deepEqual([...scenario.unresolved], [], `${scenario.id}: все державы имеют карту`);
     }
+    // S2-04 is played on the 1618 side and seats Great Britain: the aid's 1618
+    // column still calls that Realm England, and the table is its card.
+    const s204 = scenarios.find(s => s.id === 'S2-04');
+    assert.equal(s204.edition, '1618');
+    assert.ok(s204.realms.includes('england'));
 });
 
 test('Curia resolves numbered Spanish Realms by Scenario identity, not generic Spain', () => {
@@ -539,4 +546,59 @@ test('S3-03: PolandBot садится за свой стол и начинает
     // Event per PR (four, PolandBot included) plus the regular +1.
     assert.equal(state.eventDisplay.length, 5);
     assert.equal(state.turn.age, 3);
+});
+
+test('S2-01 лобби: DNPR, вариант Muscovy и раздача держав по местам', () => {
+    const P = page();
+    const lobby = () => {
+        const st = P.State.create({ seed: 51, scenario: 'S2-01' });
+        st.seats.push({ seat: 0, name: 'Хозяин', realm: null, ready: false, host: true, connected: true });
+        return st;
+    };
+    const sc = P.All.scenarios.scenarios.find(s => s.id === 'S2-01');
+
+    // --- the page prints the DNPRs it suggests, with their colours -----------
+    assert.deepEqual([...sc.dynamicNprs].map(r => r.realm + ':' + r.colour),
+        ['denmark:pink', 'portugal:green', 'mamluks:orange']);
+    let st = lobby();
+    assert.equal(P.R.apply(st, { t: 'setDnprs', on: true }, { seat: 0 }).ok, true);
+    assert.deepEqual([...P.R.tableScenario(st).dynamicNprs].map(r => r.realm), ['denmark', 'portugal', 'mamluks']);
+    // The host may take a subset, but one colour cannot stand for two DNPRs.
+    const dup = P.R.apply(st, { t: 'setDnprs', on: true, dnprs: ['Denmark', 'Portugal'],
+        colours: { denmark: 'pink', portugal: 'pink' } }, { seat: 0 });
+    assert.equal(dup.ok, false);
+    assert.match(dup.reason, /цвет/);
+
+    // --- the printed variant swaps one PR and its Events ---------------------
+    st = lobby();
+    assert.equal(P.R.apply(st, { t: 'setVariant', on: true }, { seat: 0 }).ok, true);
+    assert.deepEqual([...P.R.tableScenario(st).realms].sort(),
+        ['castile', 'england', 'france', 'muscovy', 'ottomans', 'poland']);
+    assert.deepEqual([...(sc.variant.eventSwaps || [])].filter(x => x.age === 1)
+        .map(x => x.out + '→' + x.in), ['101-1→105-1', '101-2→105-2']);
+
+    // --- the roster: two people, the rest Bots ------------------------------
+    st = lobby();
+    const deal = P.R.apply(st, { t: 'seatRoster', level: 'Hard',
+        humans: [{ seat: 0, realm: 'ottomans' }, { seat: 1, realm: 'france' }] }, { seat: 0 });
+    assert.equal(deal.ok, true, deal.reason);
+    assert.deepEqual([...st.seats].map(s => s.seat + ':' + s.realm),
+        ['0:ottomans', '1:france', '2:castile', '3:england', '4:austria', '5:poland']);
+    assert.deepEqual(Object.keys(st.bots).sort(), ['2', '3', '4', '5']);
+    // A person keeps the place they already sit in; the host is still the host.
+    assert.equal([...st.seats].find(s => s.seat === 0).host, true);
+    // Every Bot's Missions are taken from its own green ones — a Bot never holds
+    // the table up asking for a choice it cannot make.
+    // A person still chooses: the Bots take theirs from `start`, the people do not.
+    for (const seat of [0, 1]) {
+        const pick = P.R.missionChoiceOf(st, seat);
+        assert.equal(P.R.apply(st, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+            { seat }).ok, true);
+    }
+    const start = P.R.apply(st, { t: 'start' }, { seat: 0 });
+    assert.equal(start.ok, true, start.reason);
+    for (const seat of Object.keys(st.bots)) {
+        assert.equal(st.mats[seat].missions.length, 2, 'у бота две стартовые миссии');
+        assert.equal(st.mats[seat].bot, true);
+    }
 });

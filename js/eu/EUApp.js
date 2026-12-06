@@ -267,6 +267,7 @@ const EUApp = {
                 bar.appendChild(start);
             }
             wrap.appendChild(bar);
+            if (v.scenarioLobby) wrap.appendChild(this.scenarioLobby(v.scenarioLobby));
             if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
             if (v.provinceChoice) wrap.appendChild(this.provincePick(v.provinceChoice));
         }
@@ -440,6 +441,10 @@ const EUApp = {
                     <span class="eu-res-dep"><b>${army.reserve.deployed}</b> в строю</span>
                     <span class="eu-res-cap">ёмкость ${army.reserve.capacity}</span>
                 </div>
+                ${(army.supply || []).length ? `<div class="eu-supply">
+                    <span class="eu-hint">В запасе (карта печатает «Not on Map»): ${army.supply
+                        .map(u => u.count + ' × ' + unitName(u.type)).join(', ')}</span>
+                </div>` : ''}
             </header>
             ${army.reserve.exhausted ? `<div class="eu-refresh-row">
                 <span class="eu-hint">Усталых ${army.reserve.exhausted}: вернуть в строй — 1 военная власть за ${EURulesData.ARMY.REFRESH_PER_POWER}, ход не тратится.</span>
@@ -808,7 +813,7 @@ const EUApp = {
         const pick = row('influence', 'Влияние',
             `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния"
                  list="eu-area-names">
-             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a)}"></option>`).join('')}</datalist>
+             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a.name || a)}"${a.left ? ' label="вне HRE (§18.6)"' : ''}></option>`).join('')}</datalist>
              <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
              <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
@@ -1159,10 +1164,9 @@ const EUApp = {
                 <h2>Торговля</h2>
                 <span class="eu-hint">Действие торговли: ${t.numbers.power} дипломатия, ${t.numbers.draw} карты.
                     Отказ — ${t.numbers.decline} дуката. Колода: ${t.deck.draw} / сброс: ${t.deck.discard}.</span>
-                ${t.ships && !t.ships.move
-                    ? '<span class="eu-hint">Корабль в торговлю (правила 12.3) пока не ходит: ' +
-                        'в переносе поля нет пар «узел — морская зона», поэтому торговое могущество ' +
-                        'считается без лёгких кораблей.</span>'
+                ${t.ships && t.ships.move
+                    ? '<span class="eu-hint">Правила 12.3: лёгкий корабль в ячейке защиты торговли ' +
+                        'даёт +1 торгового могущества в узлах рядом с его морской зоной.</span>'
                     : ''}
             </header>
             <section class="eu-trade-merch">
@@ -1482,8 +1486,10 @@ const EUApp = {
                             + ' (предел +' + v.empire.cap + ')'
                         : 'императора за столом нет'}
                         ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
+                    <p class="eu-mat-small">религия империи: ${esc(hreReligionLine(v.empire))}</p>
                     ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
+                    ${v.empire.emperor ? '<button type="button" class="eu-mini eu-mat-elect">Имперские выборы (§18.9)</button>' : ''}
                     <h3>Курия</h3>
                     <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
                     ${v.curia.opening && !v.curia.track.some(x => x.realm)
@@ -1497,6 +1503,8 @@ const EUApp = {
             <div class="eu-mat-actions"></div>`;
         const authorityBtn = this.all(wrap, '.eu-mat-authority')[0];
         if (authorityBtn) authorityBtn.addEventListener('click', () => this.cmd('raiseAuthority', {}));
+        const electBtn = this.all(wrap, '.eu-mat-elect')[0];
+        if (electBtn) electBtn.addEventListener('click', () => this.cmd('electEmperor', {}));
         const seatCuriaBtn = this.all(wrap, '.eu-mat-seat-curia')[0];
         if (seatCuriaBtn) seatCuriaBtn.addEventListener('click', () => this.cmd('seatCuria', {}));
         const actions = this.pick(wrap, '.eu-mat-actions');
@@ -1570,6 +1578,80 @@ const EUApp = {
                 else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
                 this.cmd('pickMissions', { ids });
             });
+        }
+        return box;
+    },
+
+    /**
+     * The Scenario's lobby (S2-01 prints all three): which DNPRs start and in what
+     * colour, whether the page's own variant is played (Muscovy instead of Austria),
+     * and who sits in every printed seat — a person or a Bot. Each control sends one
+     * command; the server owns the rules, this only shows the page's own text.
+     */
+    scenarioLobby(L) {
+        const box = document.createElement('section');
+        box.className = 'eu-scenario-lobby';
+        const host = L.canChoose;
+        const colours = L.dnprs.printed.map(r => r.colour).filter(Boolean);
+        const chosen = new Map(L.dnprs.chosen.map(r => [r.realm, r.colour]));
+        const send = (cmd) => this.cmd(cmd.t, cmd);
+        const dnprRow = L.roster.map(r => r.realm);
+        box.innerHTML = `<h3>Стол сценария ${esc(L.id)}</h3>
+            <p class="eu-hint">${esc(L.title || '')}</p>
+            <section class="eu-lobby-dnpr">
+                <b>Стартовые DNPR</b>
+                <p class="eu-hint">Страница предлагает: ${L.dnprs.printed
+                    .map(r => esc(r.realm) + (r.colour ? ' (' + esc(r.colour) + ')' : '')).join(', ') || '—'}.</p>
+                ${L.dnprs.printed.map(r => {
+                    const on = chosen.has(r.realm);
+                    const colour = chosen.get(r.realm) || r.colour || '';
+                    return `<label class="eu-dnpr-one">
+                        <input type="checkbox" data-dnpr="${esc(r.realm)}"${on ? ' checked' : ''}${host ? '' : ' disabled'}>
+                        <span>${esc(r.realm)}</span>
+                        <select data-colour="${esc(r.realm)}"${host ? '' : ' disabled'}>
+                            ${colours.map(c => `<option${c === colour ? ' selected' : ''}>${esc(c)}</option>`).join('')}
+                        </select></label>`;
+                }).join('')}
+            </section>
+            ${L.variant ? `<section class="eu-lobby-variant">
+                <b>${esc(L.variant.title || 'Вариант')}</b>
+                <p class="eu-hint">${esc(L.variant.replaces || '')} заменяется на ${esc(L.variant.with || '')}${
+                    L.variant.card ? ' (карта ' + esc(L.variant.card) + ')' : ''}; ${L.variant.swaps.length} замен событий.</p>
+                <button type="button" class="eu-btn${L.variant.on ? ' on' : ''}" data-variant="${L.variant.on ? 'off' : 'on'}"
+                    ${host ? '' : ' disabled'}>${L.variant.on ? 'Играем вариант' : 'Играть вариант'}</button>
+            </section>` : ''}
+            <section class="eu-lobby-roster">
+                <b>Кто за кого</b>
+                <p class="eu-hint">Каждая напечатанная держава — человек или бот; остальные садятся ботом.</p>
+                <ul>${L.roster.map(r => `<li data-realm="${esc(r.realm)}">
+                    <span>${esc(r.realm)}</span>
+                    <span class="eu-hint">${r.seat === null ? 'не за столом' : (r.bot ? 'бот' : 'человек')}</span>
+                </li>`).join('')}</ul>
+                ${host ? `<button type="button" class="eu-btn" data-roster-fill>Раздать: я — ${
+                    esc(dnprRow[0] || '')}, остальные боты</button>` : ''}
+            </section>`;
+        for (const cb0 of this.all(box, '[data-dnpr]')) {
+            cb0.addEventListener('change', () => {
+                const pick = [];
+                for (const cb of this.all(box, '[data-dnpr]')) {
+                    if (!cb.checked) continue;
+                    const sel = this.all(box, `[data-colour="${cb.dataset.dnpr}"]`)[0];
+                    pick.push({ realm: cb.dataset.dnpr, colour: sel ? sel.value : null });
+                }
+                send({ t: 'setDnprs', on: pick.length > 0, dnprs: pick.map(p => p.realm),
+                    colours: Object.fromEntries(pick.map(p => [p.realm, p.colour])) });
+            });
+        }
+        const variant = this.all(box, '[data-variant]')[0];
+        if (variant) {
+            variant.addEventListener('click', () => send({ t: 'setVariant', on: variant.dataset.variant === 'on' }));
+        }
+        const fill = this.all(box, '[data-roster-fill]')[0];
+        if (fill) {
+            const mine = (L.roster.find(r => r.seat !== null && !r.bot) || L.roster[0] || {}).realm;
+            const seat = (L.roster.find(r => r.realm === mine) || {}).seat;
+            fill.addEventListener('click', () => send({ t: 'seatRoster', level: 'normal',
+                humans: mine === undefined ? [] : [{ seat: seat === null ? 0 : seat, realm: mine }] }));
         }
         return box;
     },
@@ -2194,6 +2276,16 @@ function esc(s) {
  * §19.1-19.2 on the mat: the Cardinal track left to right, the Roma slot, and who
  * controls the Curia — with the printed "Uncontested" qualification.
  */
+/** §18.7: the Empire's official Religion as the panel names it. */
+function hreReligionLine(e) {
+    if (!e) return '—';
+    if (e.religion === 'dissolved') return 'HRE распущена (революционная идеология императора)';
+    if (e.religion === null || e.religion === undefined) return 'официальной религии нет';
+    if (e.religion === 'protestant') return 'протестантская';
+    if (e.religion === 'catholic') return 'католическая';
+    return String(e.religion);
+}
+
 function curiaLine(c) {
     if (!c) return 'курия не заведена';
     if (!c.track.some(x => x.realm) && !c.roma) {

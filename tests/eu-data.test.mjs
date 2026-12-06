@@ -11,10 +11,22 @@ test('извлечение: 17 играбельных держав со стар
     const data = build();
     const realms = data['realms.json'].realms;
     const playable = realms.filter(r => r.setup);
-    assert.equal(playable.length, 17);
+    // The book prints 17 Setup Cards (001-1 … 017-1). A Realm with no printed
+    // card of its own takes the row a Scenario's Player Realm Setups table prints
+    // for it (Aragon and Burgundy in S3-07, Spain in S3-02, the Inca in S3-05),
+    // and that row is a card too — so the count is 17 printed + those seats.
+    const printed = playable.filter(r => /cards\/setup-/.test(r.setup.source || ''));
+    assert.equal(printed.length, 17);
+    const fromScenario = playable.filter(r => !/cards\/setup-/.test(r.setup.source || ''));
+    assert.deepEqual(fromScenario.map(r => r.id).sort(),
+        ['aragon', 'burgundy', 'inca', 'spain']);
     for (const r of playable) {
         assert.ok(r.setup.provinces.length > 0 || r.setup.provinceChoice, `${r.name}: пустой список провинций`);
-        assert.ok(r.setup.influence.length, `${r.name}: нет влияния`);
+        // The Inca card prints no Influence line at all (it prints Colonists
+        // instead), so a card must carry a starting POSITION, not one field.
+        assert.ok(r.setup.influence.length || r.setup.imperialInfluence.length
+            || r.setup.military.length || r.setup.colonists,
+        `${r.name}: пустая карта`);
         assert.ok(r.name, `${r.id}: нет имени`);
     }
 });

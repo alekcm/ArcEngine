@@ -1,0 +1,294 @@
+{
+  "version": 1,
+  "source": "cards/dd-power-struggles.md + cards/power-struggles-fronts.md (§17.4)",
+  "cards": [
+    {
+      "id": "PS-1",
+      "number": 1,
+      "title": "Barbary Pirate Menace",
+      "battleground": [
+        "WESTERN MEDITERRANEAN",
+        "CENTRAL MEDITERRANEAN",
+        "GULF OF LION"
+      ],
+      "battlegroundRaw": "WESTERN MEDITERRANEAN, CENTRAL MEDITERRANEAN, and GULF OF LION",
+      "criteria": [
+        "[Prestige] for Ships in and other items adjacent to [Battleground]:",
+        "**Ports:** [1 Prestige] per Tax Value Controlled, ignoring own starting Provinces ([Vassal tokens] count as ½).",
+        "**Per Merchant:** [2 Prestige].",
+        "**Per Pirate:** Christian PRs lose [2 Prestige], Muslim PRs score [2 Prestige].",
+        "**Per Ship:** [1 Prestige]."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PS-2",
+      "number": 2,
+      "title": "Imperial Balance of Power",
+      "battleground": [
+        "POMERANIA",
+        "SWITZERLAND",
+        "LOMBARDY",
+        "CENTRAL ITALY",
+        "SAXONY"
+      ],
+      "battlegroundRaw": "POMERANIA, SWITZERLAND, LOMBARDY, CENTRAL ITALY, SAXONY, and all Areas adjacent to SAXONY",
+      "criteria": [
+        "PRs score [1 Prestige] for each NPR in Battleground Areas where they are the only PR to have 3+ [Influence]. PRs do not score any [Prestige] for their own starting Core Provinces."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PS-3",
+      "number": 3,
+      "title": "Defying Destiny",
+      "battleground": [
+        "RHINELAND",
+        "WESTPHALIA",
+        "BOHEMIA",
+        "AUSTRIA",
+        "ROYAL HUNGARY",
+        "CROATIA & BOSNIA",
+        "LOMBARDY",
+        "C. ITALY"
+      ],
+      "battlegroundRaw": "RHINELAND, WESTPHALIA, BOHEMIA, AUSTRIA, ROYAL HUNGARY, CROATIA & BOSNIA, LOMBARDY, and C. ITALY",
+      "criteria": [
+        "PRs ignore their starting Provinces. If the Tax Value of [Towns] scored ≥ starting Tax Income Age II: ×1, Age III: ×2, Age IV: ×3, that PR scores [3 Prestige] extra, and if not, they lose [3 Prestige]."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PS-4",
+      "number": 4,
+      "title": "Silk Route Rivalry",
+      "battleground": [
+        "Samarkand",
+        "Khiva"
+      ],
+      "battlegroundRaw": "Samarkand, Khiva, and all Areas adjacent to them, on the INDIA & ARABIA and NORTHERN & CENTRAL ASIA maps",
+      "criteria": [
+        "The PR with the most Units in the Battleground Areas scores [3 Prestige]. If ›Great Horde or ›Persia have fewer than 3 [Towns], or ›Muscovy fewer than 2 [Towns], in these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PS-5",
+      "number": 5,
+      "title": "Race For El Dorado",
+      "battleground": [
+        "AFRICA"
+      ],
+      "battlegroundRaw": "All Distant Areas with Gold Provinces (all of them are on the AMERICA, AFRICA, and INDIA & ARABIA maps)",
+      "criteria": [
+        "Score [3 Prestige] for having the most Heavy Ships in the Distant Continents and [3 Prestige] for most [Ducats] in the Treasury (deduct 6 [Ducats] per [Interest token]). Lose [3 Prestige] for having the least of any of those."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PS-6",
+      "number": 6,
+      "title": "Lord of the Pontic Steppes",
+      "battleground": [
+        "ASTRAKHAN",
+        "MOLDAVIA",
+        "EASTERN UKRAINE"
+      ],
+      "battlegroundRaw": "ASTRAKHAN, MOLDAVIA, EASTERN UKRAINE, and all Areas adjacent to EASTERN UKRAINE",
+      "criteria": [
+        "PRs ignore their own starting Core Provinces. If ›Muscovy, ›Novgorod, ›Lithuania, ›Poland, or ›Great Horde has valid [Towns] in fewer than 2 of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/dd-power-struggles.md"
+    },
+    {
+      "id": "PSB-1",
+      "number": 1,
+      "position": "r01c01",
+      "title": "Struggle for the Balkans",
+      "battleground": [
+        "HUNGARIAN PLAIN",
+        "ROYAL HUNGARY",
+        "DALMATIA",
+        "CROATIA & BOSNIA",
+        "SERBIA & ALBANIA",
+        "MOLDAVIA"
+      ],
+      "battlegroundRaw": "HUNGARIAN PLAIN, ROYAL HUNGARY, DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, and MOLDAVIA",
+      "criteria": [
+        "The PR with the most Units in the Battleground Areas scores [3 Prestige]. If ›Ottomans or ›Austria has fewer than 6 [Town] in these Areas, or ›Poland fewer than 4 [Town], they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-2",
+      "number": 2,
+      "position": "r01c02",
+      "title": "Distant Trade",
+      "battleground": [],
+      "battlegroundRaw": "Areas adjacent to these Trade Nodes: Indian Ocean [Trade Node], East Indies [Trade Node], and China & Japan [Trade Node]",
+      "criteria": [
+        "PRs score [2 Prestige] for each of those Trade Nodes where only they have adjacent [Town]. If ›France, ›Castile, or ›England has [Town] adjacent to fewer than two of these Nodes, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-3",
+      "number": 3,
+      "position": "r01c03",
+      "title": "The Holy League",
+      "battleground": [
+        "ALGIERS",
+        "TUNISIA",
+        "PALESTINE",
+        "AEGEAN ARCHIPELAGO",
+        "SERBIA & ALBANIA",
+        "HUNGARIAN PLAIN",
+        "CRIMEA"
+      ],
+      "battlegroundRaw": "ALGIERS, TUNISIA, PALESTINE, AEGEAN ARCHIPELAGO, SERBIA & ALBANIA, HUNGARIAN PLAIN, and CRIMEA",
+      "criteria": [
+        "PRs only score [Prestige] for [Alliance] with Realms of the same State Religion as them. If ›Castile, ›Austria, or ›Ottomans has [Town] in fewer than 2 of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-4",
+      "number": 4,
+      "position": "r01c04",
+      "title": "The Italian Wars",
+      "battleground": [
+        "FLANDERS & WALLONIA",
+        "RHINELAND",
+        "BURGUNDY",
+        "LOMBARDY",
+        "VENETIA",
+        "CENTRAL ITALY",
+        "NAPLES"
+      ],
+      "battlegroundRaw": "FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY, VENETIA, CENTRAL ITALY, and NAPLES",
+      "criteria": [
+        "The Papal Controller scores [2 Prestige]. If ›France, ›Castile, or ›Austria has [Town] in fewer than two of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-5",
+      "number": 5,
+      "position": "r01c05",
+      "title": "Thirty Years’ War",
+      "battleground": [
+        "FLANDERS & WALLONIA",
+        "BAVARIA & SWABIA"
+      ],
+      "battlegroundRaw": "All HRE Elector Areas, as well as POMERANIA, FLANDERS & WALLONIA, and BAVARIA & SWABIA",
+      "criteria": [
+        "If 3+ Elector Areas are Catholic, increase [Imperial Authority] by 1; if fewer, decrease [Imperial Authority] by 2. Then, the Emperor scores [Prestige] equal to: 2 x [Imperial Authority] - 4. Their Allies score/lose half of this."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-6",
+      "number": 6,
+      "position": "r01c06",
+      "title": "Great Northern War",
+      "battleground": [
+        "JUTLAND",
+        "GÖTALAND & SKÅNE",
+        "POMERANIA",
+        "PRUSSIA",
+        "ESTONIA & LIVONIA",
+        "LITHUANIA",
+        "KARELIA",
+        "FINLAND"
+      ],
+      "battlegroundRaw": "JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, ESTONIA & LIVONIA, LITHUANIA, KARELIA, and FINLAND",
+      "criteria": [
+        "If ›Poland, ›Sweden, ›Denmark, or ›Muscovy has [Town] in fewer than three of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-7",
+      "number": 7,
+      "position": "r01c07",
+      "title": "The Deluge",
+      "battleground": [
+        "WIELKOPOLSKA",
+        "PRUSSIA",
+        "ESTONIA & LIVONIA",
+        "WHITE RUTHENIA",
+        "EASTERN UKRAINE",
+        "MOLDAVIA"
+      ],
+      "battlegroundRaw": "WIELKOPOLSKA, PRUSSIA, ESTONIA & LIVONIA, WHITE RUTHENIA, EASTERN UKRAINE, and MOLDAVIA",
+      "criteria": [
+        "›Poland loses [Prestige] = total Tax Value of Opponent [Town] in these Areas. If any PR adjacent to ›Poland has [Town] in fewer than 2 of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-8",
+      "number": 8,
+      "position": "r01c08",
+      "title": "War of Spanish Succession",
+      "battleground": [
+        "FLANDERS & WALLONIA",
+        "BURGUNDY",
+        "LOMBARDY",
+        "NAPLES",
+        "ARAGON",
+        "Florida",
+        "Virginia",
+        "Canada"
+      ],
+      "battlegroundRaw": "FLANDERS & WALLONIA, BURGUNDY, LOMBARDY, NAPLES, ARAGON, Florida, Virginia, New England, and Canada",
+      "criteria": [
+        "PRs with a [Royal Marriage] + [Alliance] with ›Castile or 6+ [Town] adjacent to the North America [Trade Node] score [3 Prestige]. If ›Castile, ›France, or ›England has [Town] in fewer than three of these Areas, they lose [3 Prestige]."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-9",
+      "number": 9,
+      "position": "r01c09",
+      "title": "Napoleonic Wars",
+      "battleground": [
+        "CASTILE",
+        "SEINE",
+        "NETHERL",
+        "BRANDENBURG",
+        "AUSTRIA",
+        "C. ITALY",
+        "MAZ. & MALOPOLSKA",
+        "MOSCOW & RYA",
+        "EGYPT"
+      ],
+      "battlegroundRaw": "CASTILE, SEINE, NETHERL., BRANDENBURG, AUSTRIA, C. ITALY, MAZ. & MALOPOLSKA, MOSCOW & RYA., and EGYPT",
+      "criteria": [
+        "PRs only score [Prestige] for Areas where they had no Core Provinces at the start of the game. PRs score [5 Prestige] if they Occupy the Capital of an Opponent."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    },
+    {
+      "id": "PSB-10",
+      "number": 10,
+      "position": "r01c10",
+      "title": "Seven Years’ War",
+      "battleground": [
+        "WESTPHALIA",
+        "LOWER SAXONY",
+        "SAXONY",
+        "POMERANIA",
+        "PRUSSIA",
+        "WIELKOPOLSKA",
+        "BOHEMIA",
+        "PORTUGAL"
+      ],
+      "battlegroundRaw": "WESTPHALIA, LOWER SAXONY, SAXONY, POMERANIA, PRUSSIA, WIELKOPOLSKA, BOHEMIA, and PORTUGAL",
+      "criteria": [
+        "PRs score [2 Prestige] for each Distant [Trade Node] where they are the only PR to have adjacent [Town], and [2 Prestige] for each Distant [Trade Node] where they are the only PR with adjacent Ships."
+      ],
+      "source": "cards/power-struggles-fronts.md"
+    }
+  ]
+}
