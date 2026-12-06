@@ -4781,6 +4781,17 @@ function distinctNodes(zones) {
     return new Set(zones.flatMap(z => z.nodes)).size;
 }
 
+/**
+ * Trade Protection slots the Realm occupies in Sea Zones next to a named Trade Node.
+ * Null when no Sea Zone of this build lists that node: it cannot be read (§02).
+ */
+function occupiedAdjacentTo(state, mat, nodeName) {
+    const key = EUColonies.upper(nodeName);
+    const listsNode = z => (z.nodes || []).some(n => EUColonies.upper(n) === key);
+    if (!EUGeography.book().seas.zones.some(listsNode)) return null;
+    return occupiedSlots(state, mat).filter(listsNode).reduce((n, z) => n + z.count, 0);
+}
+
 /** Provinces the Realm Occupies: an Occupation token of its own on another Realm's Town (§05 Suppress). */
 function occupiedBy(state, mat) {
     return EUSiege.provinces(state).filter(p => p.occupiedBy && p.occupiedBy.realm === mat.id).map(p => p.name);
@@ -5375,6 +5386,13 @@ const MISSION_CHECKS = [
             });
             return !(other.towns || []).some(t => names.includes(t.name));
         } },
+    { re: /^Own or Vassalize (\d+)\+ Provinces in (.+), and have a \[Manpower\] of (\d+)\+\.$/,
+        // §03/§02: [Manpower] is the Available Manpower on the Player Mat (the Regular Units to recruit from).
+        test: (state, mat, m) => {
+            const n = countOwned(state, mat, m[2], true, 'areas');
+            if (n === null) return null;
+            return n >= Number(m[1]) && EUBudget.reserve(mat).available >= Number(m[3]);
+        } },
     { re: /^Own or Vassalize (\d+)\+ Provinces in ((?:(?!, of which ).)+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of these Distant Provinces: (.+)\.$/,
@@ -5413,6 +5431,14 @@ const MISSION_CHECKS = [
         } },
     { re: /^Own or Vassalize Provinces worth (\d+)\+ \[Ducats\] of Tax Value in any of (.+)\.$/,
         test: (state, mat, m) => { const t = taxValueIn(state, mat, m[2], true); return t === null ? null : t >= Number(m[1]); } },
+    { re: /^Own or Vassalize all Provinces in (.+?), plus (.+)\.$/,
+        test: (state, mat, m) => {
+            const areas = allOwned(state, mat, m[1], true, 'areas');
+            const list = missionTargets(state, m[2], 'provinces');
+            if (areas === null || !list || list.areas.length || list.territories.length) return null;
+            const owned = ownedProvinceNames(mat, true);
+            return areas === true && list.provinces.length === missionList(m[2]).length && list.provinces.every(p => owned.has(p));
+        } },
     { re: /^Own or Vassalize all Provinces in (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = fullAreas(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in either (.+)\.$/,
@@ -5539,6 +5565,17 @@ const MISSION_CHECKS = [
             if (towns.some(t => sameFamily(t.owner.religion))) return null;
             return towns.filter(t => t.owner.religion !== mat.religion).length <= Number(m[1]);
         } },
+    { re: /^Own or Vassalize (\d+)\+ Ports in (.+)\.$/,
+        test: (state, mat, m) => { const n = ownedPortCount(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Occupy (\d+)\+ Trade Protection slots adjacent to the (.+?) \[Trade Node\] and (\d+)\+ Trade Protection slots adjacent to the (.+?) \[Trade Node\]\.$/,
+        test: (state, mat, m) => {
+            const a = occupiedAdjacentTo(state, mat, m[2]);
+            const b = occupiedAdjacentTo(state, mat, m[4]);
+            if (a === null || b === null) return null;
+            return a >= Number(m[1]) && b >= Number(m[3]);
+        } },
+    { re: /^Occupy (\d+)\+ Trade Protection slots adjacent to the (.+?) \[Trade Node\]\.$/,
+        test: (state, mat, m) => { const n = occupiedAdjacentTo(state, mat, m[2]); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Occupy, Own, or Vassalize (\d+)\+ Provinces in (.+)\.$/,
         test: (state, mat, m) => {
             const target = missionTargets(state, m[2], 'areas');

@@ -907,3 +907,50 @@ test('миссии с выборными областями: AUSTRIA-r01c04 и G
     mat.towns = [];
     other.towns = [];
 });
+
+test('миссии Secondary Realms: слоты у именованного Trade Node, [Manpower] с провинциями, «all Provinces … plus …»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    mat.towns = [];
+    mat.vassals = [];
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const town = (name) => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false });
+    // SECONDARY-REALMS-r01c09: "Occupy 5+ Trade Protection slots adjacent to the English Channel [Trade Node]."
+    mat.missions = [{ id: 'SECONDARY-REALMS-r01c09', scored: false }];
+    assert.equal(unchecked(), 0, 'узел ENGLISH CHANNEL есть в данных — миссия читается');
+    state.protection = { 'english-channel': { 0: 4 } };
+    assert.equal(parts(), 0, 'четыре слота — мало');
+    state.protection = { 'english-channel': { 0: 5 } };
+    assert.ok(parts() > 0, 'пять слотов у ENGLISH CHANNEL — выполнено');
+    state.protection = {};
+    // SECONDARY-REALMS-r01c05: two Trade Nodes, both listed by the Sea Zones (Indian Ocean, Alexandria).
+    mat.missions = [{ id: 'SECONDARY-REALMS-r01c05', scored: false }];
+    assert.equal(unchecked(), 0, 'оба узла перечислены в зонах — миссия читается');
+    assert.equal(parts(), 0, 'без слотов — не выполнено');
+    // A Trade Node no Sea Zone lists is not read: unchecked, never silently failed.
+    mat.missions = [{ id: 'SECONDARY-REALMS-r03c04', scored: false }];
+    assert.equal(unchecked(), 1, 'Adriatic Sea [Trade Node] is Expanded — правило не читается, непроверяемо');
+    // SECONDARY-REALMS-r01c10: "Own or Vassalize all Provinces in NETHERLANDS, plus Antwerpen, Gent, and Brugge."
+    mat.missions = [{ id: 'SECONDARY-REALMS-r01c10', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается (общий шаблон не перехватывает «plus»)');
+    const nl = P.Geo.snapshot(state).areas.find(a => a.name === 'NETHERLANDS').provinces;
+    mat.towns = nl.map(town);
+    assert.equal(parts(), 0, 'все провинции Нидерландов без Антверпена, Гента и Брюгге — не выполнено');
+    mat.towns = [...nl, 'Antwerpen', 'Gent'].map(town);
+    assert.equal(parts(), 0, 'Брюгге не хватает');
+    mat.towns = [...nl, 'Antwerpen', 'Gent', 'Brugge'].map(town);
+    assert.ok(parts() > 0, 'все провинции Нидерландов и три названных — выполнено');
+    mat.towns = [];
+    // SECONDARY-REALMS-r01c02: "Own or Vassalize 2+ Provinces in PRUSSIA or WIELKOPOLSKA, and have a [Manpower] of 6+."
+    mat.missions = [{ id: 'SECONDARY-REALMS-r01c02', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.equal(parts(), 0, 'без провинций — не выполнено');
+    const prussia = P.Geo.snapshot(state).areas.find(a => a.name === 'PRUSSIA').provinces;
+    mat.towns = prussia.slice(0, 2).map(town);
+    const avail = P.env.get('EUBudget').reserve(mat).available;
+    assert.equal(parts() > 0, avail >= 6, 'две провинции в Пруссии: выполнено ровно тогда, когда Available Manpower 6+');
+    mat.towns = [];
+});
+

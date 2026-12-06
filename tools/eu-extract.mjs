@@ -472,7 +472,8 @@ function parseMissionSheet(name) {
         const body = lines.slice(1).join('\n');
         const prestige = /Престиж:\s*(\d+)/.exec(body);
         const chain = /Цепочка:\s*([^\n]+)/.exec(body);
-        const requirement = body.split('\n').find(l => l.trim() && !/^(\*\*)?(Престиж|Цепочка|Effect|\*\*Effect)/.test(l.trim()));
+        // The heraldry line ("Герб: Brandenburg. Престиж: 2. …") of a Secondary Realms sheet is a header, not the condition.
+        const requirement = body.split('\n').find(l => l.trim() && !/^(\*\*)?(Герб|Престиж|Цепочка|Effect|\*\*Effect)/.test(l.trim()));
         // A sheet is named after the Realms it serves: "castile-spain" is the deck
         // of Castile (Spain is the same Realm later in the game), so the first
         // name is the affiliation and the whole sheet name is kept as the deck.
