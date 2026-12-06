@@ -7566,8 +7566,9 @@ function runCleanup(state) {
  *  1-2. new Milestones for the new Age replace every old one;
  *  3.   Ideas of the new Age reach the display, and an unresearched, non-Basic
  *       face of the display is replaced by a face of the same type.
- * The Event decks of the new Age are not modelled yet (§16), so step 1 of the
- * printed order is out of reach here and is not pretended.
+ * The Event deck of the new Age is dealt by `eventDeck(state, age, half)` from
+ * the Scenario's own printed lists (§16, S2-01 prints 14 + 14 per Age), so step 1
+ * of the printed order is the caller's `eventDeck` call on the new Age.
  * @returns {any}
  */
 function runEndOfAge(state, age) {
