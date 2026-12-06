@@ -339,6 +339,15 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 1, '2 тяжёлых и 4 лёгких — выполнено');
     mat.armies[0].units[1].count = 3;
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'три лёгких — мало');
+    // ENGLAND-r01c01: "Have all your [Manpower] Deployed." (prestige 1) — no Manpower left in the Reserve.
+    mat.armies = [];
+    mat.units = [{ type: 'infantry', count: 5 }];
+    mat.manpowerExhausted = 0;
+    mat.manpowerAvailable = 2;
+    mat.missions = [{ id: 'ENGLAND-r01c01', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'в резерве остались двое — не выполнено');
+    mat.manpowerAvailable = 0;
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 1, 'резерв пуст — выполнено');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {

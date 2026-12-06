@@ -5089,6 +5089,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },
+    { re: /^Have all your \[Manpower\] Deployed\.$/,
+        test: (state, mat) => { const r = EUBudget.reserve(mat); return r.available === 0 && r.exhausted === 0; } },
     { re: /^Have (\d+)\+ Heavy Ships and (\d+)\+ Light Ships\.$/,
         test: (state, mat, m) => fleetCount(mat, 'heavyShip') >= Number(m[1]) && fleetCount(mat, 'lightShip') >= Number(m[2]) },
     { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
