@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js',
     'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js', 'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -93,7 +93,7 @@ function occupy(state, seat, name) {
 
 test('данные: области провинций читаются с напечатанных карт', () => {
     const P = page();
-    const book = P.Data0.areas;
+    const book = P.env.get('EUGeography').snapshot();
     assert.ok(book.areas.length > 60, 'области найдены');
     assert.ok(Object.keys(book.province).length > 150, 'провинции сопоставлены');
     // The printed table puts Madrid in CASTILE and Sevilla in ANDALUCIA — the two
@@ -104,7 +104,7 @@ test('данные: области провинций читаются с нап
     const castile = P.Players.mat(P.Data0.realms.realms.find(r => r.id === 'castile'));
     const madrid = castile.towns.find(t => t.name === 'Madrid');
     assert.equal(madrid.area, 'CASTILE');
-    assert.equal(madrid.capital, true, 'столица — первый город стартовой карты');
+    assert.equal(madrid.capital, true, 'столица — отметка утверждённого справочника');
 });
 
 test('осада: сила осады считается по печатным числам отрядов', () => {

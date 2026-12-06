@@ -11,11 +11,8 @@
 // compares the two lists before it plays, so a command forgotten in the menu, or
 // a menu line with no command behind it, fails here.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { test } from 'node:test';
 import { page } from './eu-page.mjs';
-import { ROOT } from './browser-scripts.mjs';
 
 const ROUNDS = 4;
 
@@ -29,13 +26,6 @@ const takeEventCommand = (state, P) => {
     const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
     return { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined };
 };
-
-/**
- * The Area graph a served game gets: the server puts `data/adjacency.json` into
- * the state of every room. Read from the same file, so a walk without neighbours
- * (and therefore without Move, Fight or Retreat) cannot happen unnoticed.
- */
-const MAP = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'adjacency.json'), 'utf8'));
 
 /**
  * What a Realm wants to try in the first Round, in an order that works: the
@@ -72,7 +62,6 @@ test('обход: четыре раунда всеми командами, ка�
     const R = P.env.get('EURules');
     const Data = P.env.get('EURulesData');
     const state = P.State.create({ seed: 2024 });
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     const used = new Set();
     const refused = [];
 
@@ -126,9 +115,10 @@ test('обход: четыре раунда всеми командами, ка�
         act(seat, { t: 'pickRealm', realm });
         act(seat, { t: 'setReady', ready: true });
     }
-    // An unnamed table prints no starting Missions to pick: the refusal is the
-    // answer, and the walk reaches the command that way.
+    // An unnamed table prints no starting Missions or Province pairs to pick:
+    // the refusal is the answer, and the walk reaches the commands that way.
     act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
+    act(0, { t: 'pickProvinces', index: 0 }, { must: false, reached: true });
     act(0, { t: 'start' });
     const seats = [0, 1, 2];
 
@@ -304,14 +294,12 @@ test('обход: четыре раунда всеми командами, ка�
                 cmd: () => ({ t: 'recruit', lines: [{ where: 'CASTILE', type: 'infantry', count: 2 }] }),
                 // The Reserve may refuse the second batch: the march goes anyway.
                 possible: () => unitsAt(0, 'CASTILE') >= 2 },
-            // CASTILE and AQUITAINE are not themselves adjacent — Navarra's own
-            // Area sits between them (DEBT-MAP-1's board crop: they touch at a
-            // single coastal point, not along a line) — so the March is two
-            // Moves, one Area at a time, the way the printed board requires.
-            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'NAVARRA'),
-                cmd: () => march(0, 'CASTILE', 'NAVARRA') },
+            // The approved graph reaches AQUITAINE through ARAGON; Navarra is
+            // a Province of ARAGON, not a separate Area.
+            { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'ARAGON'),
+                cmd: () => march(0, 'CASTILE', 'ARAGON') },
             { forSeat: () => 0, done: () => state.mats[0].armies.some(a => a.where === 'AQUITAINE'),
-                cmd: () => march(0, 'NAVARRA', 'AQUITAINE') },
+                cmd: () => march(0, 'ARAGON', 'AQUITAINE') },
             // France already stands in AQUITAINE from setup: reinforce that Area
             // (not the staging one) so the first roll cannot wipe the defender out
             // and Retreat has a Battle to be taken from.
@@ -510,6 +498,16 @@ test('обход: четыре раунда всеми командами, ка�
                     act(0, { t: 'move', from: spot, to: area }, { must: false });
                 }
             }
+            // The sea (V-Naval, 09b): a Light Ship is built in a Port the Realm owns,
+            // then sails out of it — Undock is the same Naval Activation.
+            const harbour = (state.mats[0].towns || []).map(t => P.env.get('EUGeography').port(t.name, state))
+                .find(p => p && p.seas.length);
+            if (harbour) {
+                put('action');
+                act(0, { t: 'recruit', lines: [{ where: harbour.province, type: 'lightShip', count: 1, mercenary: false }] }, { must: false });
+                put('action');
+                act(0, { t: 'naval', to: harbour.seas[0], lines: [{ from: 'port:' + harbour.province, type: 'lightShip', count: 1 }] }, { must: false });
+            }
             put('action');
             if (act(0, { t: 'defendNpr', where: area, npr: npr.id }, { must: false })) fought = true;
             clearBattles();
@@ -689,6 +687,24 @@ test('обход: четыре раунда всеми командами, ка�
     act(2, { t: 'cardinal', realm: state.mats[2].id }, { must: false });
     act(2, { t: 'papalAction', action: 'crusade', area: home }, { must: false, reached: true });
     act(2, { t: 'papalAction', action: 'excommunicate', realm: partner || 'scotland' }, { must: false, reached: true });
+    state.mats[2].botChart = null;
+    // V35 (solo-bot §p. 12): the Naval chart's own steps — a Ship to sea, the
+    // Pirates of a node, the Trade share the bot reads, and the hand-over to
+    // Explore. Every Area and Zone is read off the walk's own board.
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'naval';
+    const zone = (P.env.get('EUBotNaval').portZones(state, state.mats[2])[0])
+        || Object.keys(state.seaAdjacency || {})[0] || null;
+    const abroad = state.mats[2].armies.find(a => String(a.where).indexOf('port:') === 0);
+    const openZone = zone || (state.adjacency && Object.keys(state.adjacency)[0]) || null;
+    act(2, { t: 'botNaval', action: 'place', zone: openZone }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'battle', zone: abroad ? String(abroad.where) : '' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'pirates', node: 'genoa' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'trade', card: 'T01-1', node: 'genoa' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'explore' }, { must: false, reached: true });
     state.mats[2].botChart = null;
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after

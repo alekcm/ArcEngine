@@ -16,32 +16,63 @@ const EUPlayers = {
     START_STABILITY: EURulesData.SETUP.STABILITY,
 
     /**
+     * The printed setup card of a Realm for one side of the board: `setup` is the
+     * 1444 card, `setup1618` the 1618 one. A missing card is null, never a guess.
+     * @param {any} realm
+     * @param {number} year
+     * @returns {any|null}
+     */
+    setupOf(realm, year) {
+        if (!realm) return null;
+        return year === EURulesData.SETUP.SIDE_1618 ? (realm.setup1618 || null) : (realm.setup || null);
+    },
+
+    /**
      * Turn one Realm record into a mat.
      * @param {any} realm a record of EU_DATA.realms.realms
      * @param {string} [religion] the state religion, when the scenario changes it
+     * @param {any} [stateOrYear] board side for geographic facts
      */
-    mat(realm, religion) {
-        const s = realm.setup || {};
+    mat(realm, religion, stateOrYear) {
+        const year = EUGeography.year(stateOrYear);
+        // A Realm's starting position comes from the printed setup card of its
+        // board side: the 1444 card (`realm.setup`) or the 1618 one
+        // (`realm.setup1618`, read from the Scenario tables and the Deluxe 1618
+        // map). A side with no card throws: a mat is never assembled by guess.
+        // The 1444 side is the book's default: a Realm the aid gives no card
+        // starts as an empty mat (an NPR the rules seat without Towns). Any
+        // other side needs its own card — a 1618 mat is never a 1444 one.
+        let s = this.setupOf(realm, year);
+        if (!s) {
+            if (year !== EUGeography.book().defaultYear) {
+                throw new Error('Нет полного комплекта стартов ' + year + ': ' + realm.id);
+            }
+            s = {};
+        }
         const ruler = s.ruler || {};
         const mat0 = {
             id: realm.id,
             name: realm.name.replace('*', ''),
-            religion: religion || realm.religion1444 || null,
+            religion: religion || s.religion
+                || (year === EURulesData.SETUP.SIDE_1618 ? realm.religion1618 : realm.religion1444) || null,
             stability: this.START_STABILITY,
             ducats: this.START_DUCATS,
-            towns: this.towns(realm),
-            vassals: this.vassals(realm),
-            influence: (s.influence || []).map(i => ({ area: i.area.toLowerCase(), value: i.value })),
+            towns: this.towns(realm, stateOrYear, s),
+            vassals: this.vassals(realm, stateOrYear, s),
+            influence: (s.influence || []).map(i => ({ area: (EUGeography.areaName(i.area, stateOrYear) || i.area).toLowerCase(), value: i.value })),
             merchants: (s.merchants || []).slice(),
-            units: this.units(realm),
+            units: this.units(realm, s),
             advisors: [],
             // One Military Leader in command (§09a): `{ name, skills, dice, … }`.
             general: null,
             interest: [],
             prestige: 0,
             monarch: { adm: EURulesData.SETUP.MONARCH, dip: EURulesData.SETUP.MONARCH, mil: EURulesData.SETUP.MONARCH },
+            // §16.5 Character Mortality prints a shape beside the Ruler's portrait;
+            // the mat keeps it, so the card that prints the same shape sickens him.
             ruler: ruler.abilities
-                ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null }
+                ? { name: ruler.name || null, skill: { ...ruler.abilities }, years: ruler.years || null,
+                    mortality: ruler.mortality || null, health: ruler.health || null }
                 : null,
             interregnum: Boolean(ruler.interregnum || ruler.council),
             papalController: false,
@@ -94,15 +125,15 @@ const EUPlayers = {
         // Alliances and Royal Marriages are tokens on the other Realm's Capital
         // (they live on this mat, and `start` mirrors them on the other mat when
         // that Realm sits at the table). A name no Realm carries is not guessed.
-        const rel = this.relations(realm);
-        mat0.claims = rel.claims.slice();
+        const rel = this.relations(realm, s);
+        mat0.claims = rel.claims.map(name => EUGeography.areaName(name, stateOrYear) || name);
         mat0.alliances = rel.alliances.map(n => this.realmIdOf(n)).filter(Boolean);
         mat0.marriages = rel.marriages.map(n => this.realmIdOf(n)).filter(Boolean);
         // The Holy Roman Emperor's Imperial Influence (rules §18.2): ordinary
         // Influence cubes in HRE Areas, printed on the setup card and counted as
         // Influence everywhere else.
         for (const i of s.imperialInfluence || []) {
-            mat0.influence.push({ area: i.area.toLowerCase(), value: i.value, imperial: true });
+            mat0.influence.push({ area: (EUGeography.areaName(i.area, stateOrYear) || i.area).toLowerCase(), value: i.value, imperial: true });
         }
         // The starting Armies stand in the Areas the setup card prints (§3).
         for (const unit of mat0.units) {
@@ -125,27 +156,32 @@ const EUPlayers = {
         return (EU_DATA.realms.realms || []).find(r => r.id === id) || null;
     },
 
-    /**
-     * Towns: anything printed "(L)" is large, the rest small; the Capital marker is
-     * the Province the boards print a cartouche on (EUNpr.capitalProvince). The
-     * Area of a Province is printed on the boards (data/areas.json), so a Town
-     * carries it: that is what a Siege (§9.8), the Capital Area of §10 and the
-     * connection of a Trade node (§12.2) all ask about.
-     */
-    towns(realm) {
-        const s = realm.setup || {};
-        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.province) || {};
+    /** Ownership comes from the setup card; size and Area from the approved board. */
+    towns(realm, stateOrYear, card) {
+        const s = card || this.setupOf(realm, EUGeography.year(stateOrYear)) || {};
         const cap = typeof EUNpr !== 'undefined' && EUNpr ? EUNpr.capitalProvince(realm.id) : null;
-        const list = (s.provinces || []).map(p => ({
-            name: p.name,
-            area: book[p.name] || p.area || null,
-            size: p.large ? 'large' : 'small',
-            // No marker on the board is no Capital: a guess here named the wrong Town
-            // in half a dozen Peaces, so the printed marker decides alone.
-            capital: !!cap && String(cap).toLowerCase() === String(p.name).toLowerCase(),
-            unrest: false,
-        }));
-        return list;
+        const yearly = EUGeography.snapshot(stateOrYear);
+        const list = [];
+        for (const p of (s.provinces || []).concat(s.distantProvinces || [])) {
+            // "All in AUSTRIA, TIROL, …, plus Sundgau" — a Scenario table prints a
+            // whole Area by name: every Province of that Area is a starting Town,
+            // read from the Army book, never typed out a second time.
+            if (p.area) {
+                const row = yearly.areas.find(a => a.name === EUGeography.areaName(p.area, stateOrYear));
+                if (!row) throw new Error(realm.id + ': неизвестная стартовая область ' + p.area);
+                for (const name of row.provinces || []) list.push({ name, large: false });
+                continue;
+            }
+            list.push(p);
+        }
+        return list.map(p => {
+            const province = EUGeography.province(p.name, stateOrYear);
+            if (!province) throw new Error(realm.id + ': неизвестная стартовая провинция ' + p.name);
+            return {
+                name: province.name, area: province.area, size: province.size,
+                capital: !!cap && cap === province.name, unrest: false,
+            };
+        });
     },
 
     /**
@@ -155,9 +191,10 @@ const EUPlayers = {
      * label-less lead-in such as the Emperor's note is not a token and is skipped.
      * @returns {{claims: string[], alliances: string[], marriages: string[]}}
      */
-    relations(realm) {
+    relations(realm, card) {
+        const s = card || this.setupOf(realm, 1444) || {};
         const out = { claims: [], alliances: [], marriages: [] };
-        const text = String((realm.setup || {}).relations || '');
+        const text = String(s.relations || '');
         const parts = text.split(/\[(Alliance|Royal Marriage|Claim)\]/);
         let pending = [];
         for (let i = 1; i < parts.length; i += 2) {
@@ -169,7 +206,11 @@ const EUPlayers = {
             if (/^\s*\+\s*$/.test(list)) { pending.push(label); continue; }
             const kinds = pending.concat([label]);
             pending = [];
-            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')').split(',');
+            // The card separates one label's names with commas and labels with
+            // semicolons: "›Portugal; [Alliance]: ›Spain II" — the `;` ends the
+            // list of that label and is not part of the Realm's name.
+            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')')
+                .split(/[,;]/);
             for (const raw of body) {
                 const name = raw.replace(/^\s*[,:]?\s*/, '').replace(/[›»]/g, '').trim();
                 if (!name) continue;
@@ -196,8 +237,12 @@ const EUPlayers = {
     },
 
     /** Vassals as separate mats tokens. */
-    vassals(realm) {
-        return ((realm.setup || {}).vassals || []).map(v => ({ name: v.name }));
+    vassals(realm, stateOrYear, card) {
+        return ((card || this.setupOf(realm, EUGeography.year(stateOrYear)) || {}).vassals || []).map(v => {
+            const p = EUGeography.province(v.name, stateOrYear);
+            if (!p) throw new Error(realm.id + ': неизвестная вассальная провинция ' + v.name);
+            return { name: p.name, area: p.area, size: p.size };
+        });
     },
 
     /**
@@ -205,9 +250,10 @@ const EUPlayers = {
      * The card writes them as "AREA (Army 1: 2 Infantry, 1 Cavalry)" and
      * "SEA (L. Ship, Fleet: 3 Galleys)"; a unit without a number is one unit.
      */
-    units(realm) {
+    units(realm, card) {
+        const s = card || this.setupOf(realm, 1444) || {};
         const out = [];
-        for (const entry of (realm.setup || {}).military || []) {
+        for (const entry of s.military || []) {
             const where = entry.where;
             for (const item of String(entry.what || '').split(/[,;]/)) {
                 const text = item.trim();
@@ -217,7 +263,15 @@ const EUPlayers = {
                 const count = m[1] ? Number(m[1]) : 1;
                 const type = this.unitType(m[2]);
                 if (!type) continue;
-                out.push({ type, count, where, mercenary: false });
+                const location = EURulesData.ARMY.LAND.includes(type)
+                    ? EUGeography.areaName(where) : EUGeography.seaName(where);
+                // "… (L. Ship), not on the map" / "Not on Map (Army 1: …)": the unit
+                // stands in the Supply, so its place is printed as no place at all.
+                if (!location && !/not\s+on\s+(the\s+)?map/i.test(String(where))) {
+                    throw new Error(realm.id + ': неизвестное место войск ' + where);
+                }
+                if (!location) continue;
+                out.push({ type, count, where: location, mercenary: false });
             }
         }
         return out;
@@ -229,7 +283,8 @@ const EUPlayers = {
         if (/infantry/.test(text)) return 'infantry';
         if (/cavalry/.test(text)) return 'cavalry';
         if (/artillery/.test(text)) return 'artillery';
-        if (/heavy/.test(text)) return 'heavyShip';
+        // The card abbreviates a Heavy Ship as "H. Ship" ("L. Ship, Fleet: H. Ship").
+        if (/heavy|\bh\.\s*ship\b/.test(text)) return 'heavyShip';
         if (/galley/.test(text)) return 'galley';
         if (/l\.\s*ship|light\s*ship|ship/.test(text)) return 'lightShip';
         return null;
@@ -246,6 +301,33 @@ const EUPlayers = {
         const found = (EU_DATA.cards && EU_DATA.cards.cards || []).find(c => c.id === cardId);
         if (!found) return null;
         return Object.assign({}, found, instance ? { instance } : {});
+    },
+
+    /**
+     * The starting Missions a Scenario underlines for a Realm (S1-05: "Austria:
+     * 2A, 2C, 2D, 3A, 3C (completed: 1A, 1B, 1C, 2B, 3B)" — the underlined
+     * numbers are the ones a player may pick). The underlined set is a fact of
+     * the page; a Mission it names that this build has no card for is not guessed.
+     * @param {any} state
+     * @param {string} realmId
+     * @returns {string[]} Mission ids, in the printed order
+     */
+    printedMissionPool(state, realmId) {
+        const sc = state && state.opts ? EU_DATA.scenarios.scenarios.find(s => s.id === (state.opts.scenario || '')) : null;
+        const table = (sc && sc.missions && sc.missions.printed) || null;
+        // A Realm the table does not name at all gets no Mission hand; a Realm it
+        // names with no underline ("Spain I: None") has an entry and an empty list.
+        if (!table || !Object.hasOwn(table, realmId)) return [];
+        const printed = table[realmId];
+        if (!printed || !printed.length) return [];
+        const all = (EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+        const out = [];
+        for (const label of printed) {
+            const hit = all.find(m => m.realm === realmId
+                && new RegExp('\\*\\*' + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\*\\*').test(String(m.chain || '')));
+            if (hit) out.push(hit.id);
+        }
+        return out;
     },
 
     /** The Realm record of one playable Realm id. */

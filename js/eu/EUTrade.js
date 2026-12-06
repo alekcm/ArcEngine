@@ -10,16 +10,9 @@
 // themselves are data (EU_DATA.trade), never prose parsed at run time.
 /** @satisfies {Record<string, any>} */
 const EUTrade = {
-    /** The trade data: 44 faces with nodes, key provinces and income rows. */
-    /**
-     * §12.3: the Sea Zones whose Trade Protection slot counts for a node. The
-     * board prints this pairing, but the transcription carries no machine copy of
-     * it (boards/e1*-e4 name the nodes, not their Zones), so the table is EMPTY
-     * on purpose: no Ship bonus is counted until a source prints the pairs, and
-     * the panel says so instead of guessing a neighbour.
-     */
-    SHIP_ZONES: {},           // node id -> [Sea Zone names]
-
+    // The printed pairing of Trade Nodes and Sea Zones (§12.5). Light Ships on the
+    // slots of these Sea Zones add Trade Power when TRADE.SHIP_MOVE is on (§9b).
+    SHIP_ZONES: EUGeography.book().seas.tradeZones,
 
     deck() {
         return (typeof EU_DATA !== 'undefined' && EU_DATA.trade && EU_DATA.trade.cards) || [];
@@ -58,7 +51,7 @@ const EUTrade = {
         // The printed short token of a setup card, from the data, first: it is the
         // only spelling that is a fact of the sheet rather than a reading of it.
         const alias = (EU_DATA.trade && EU_DATA.trade.alias) || {};
-        const aliased = alias[key];
+        const aliased = alias[key] || EUGeography.tradeNodeId(raw);
         let hit = aliased ? nodes.find(n => n.id === aliased) : null;
         if (!hit) hit = nodes.find(n => n.name.toLowerCase() === key || n.id === key);
         if (!hit) {
@@ -107,7 +100,7 @@ const EUTrade = {
                 power += EURulesData.TRADE.POWER_PROVINCE + (province.plus || 0);
             }
         }
-        if (node.maritime && EUTrade.SHIP_ZONES[node.id]) {
+        if (EURulesData.TRADE.SHIP_MOVE && node.maritime && EUTrade.SHIP_ZONES[node.id]) {
             power += Math.max(0, (pieces.shipsFor ? pieces.shipsFor(node.id) : 0));
         }
         return power;

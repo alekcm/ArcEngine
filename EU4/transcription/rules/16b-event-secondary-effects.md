@@ -1,8 +1,8 @@
 # 16.5 Secondary Effects
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями; вспомогательный TXT сопоставлен с PDF. Отдельные карты и данные поля переносятся другими партиями.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями.
 
-Физические и напечатанные стр. 41; исходный TXT строки 2447–2529.
+Физические и напечатанные стр. 41.
 
 ---
 
@@ -82,8 +82,6 @@ If the Province selected has a Town/Vassal token, place the DNPR token underneat
 
 From Age II onwards, for DNPRs with a Port facing a Main Map Sea Zone with no * or †, you may instead place a DNPR token on any vacant coastal Territory.  
 
-**Сверка:** ограничение «no * or †» восстановлено по PDF вместо неопределённой формулировки TXT.
-
 If a DNPR takes a Province from an NPR Allied to a PR, the player may place a CB token on the DNPR's Capital.  
 
 
@@ -106,8 +104,6 @@ Determine where there are clusters of Infectious Faiths (see p. 38) in play. A c
    - You may not replace another token placed on the same Turn.
 
 3. If there are no Infectious Faiths clusters on the board, place Diverse Faiths tokens instead in any 2 Catholic Areas not adjacent to Sea Zones marked with a †.
-
-   **Сверка:** в PDF обозначен именно †, а не неопределённая метка TXT.
 
 
 **Auto-resolution:** Spread Infectious Faiths (alternating between Protestant and Counter-Reformed, starting with Protestant) into adjacent Areas: preference goes to Areas with at least 1 Town; then to Areas with Provinces of the highest total Tax Value; break ties in alphabetical order, by Area name.  

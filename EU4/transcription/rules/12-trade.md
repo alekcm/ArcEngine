@@ -1,8 +1,8 @@
 # 12. Trade
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями; вспомогательный TXT сопоставлен с PDF. Отдельные карты и данные поля переносятся другими партиями.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями.
 
-Физические и напечатанные стр. 34–35; исходный TXT строки 1992–2080.
+Физические и напечатанные стр. 34–35.
 
 ---
 
@@ -18,8 +18,6 @@ The top right corner of each Trade Card has a table that lists the Trade Income 
 Some Trade Cards have a secondary Trade Node listed in parentheses below one or more of the primary Trade Nodes, and you can read how these work in section 12.5.  
 
 Some cards have a * or a † next to the trade good name, and one or more numbers in colored boxes on the left. These cards are often not included in the starting Trade Deck (see the various scenario setups), but will enter the game as Distant Continents are discovered (see section 12.6).  
-
-**Сверка:** символы * и † восстановлены по PDF; TXT передаёт их как неопределённую метку.
 
 Note: Trade Nodes and Key Provinces that are located on the Eastern Europe map board (Deluxe Ed. / Fate of Empires Exp. only) are listed in light gray text. When playing the Standard Edition of this game, these nodes and Provinces are not in play.  
 

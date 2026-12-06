@@ -2223,7 +2223,7 @@
         },
         {
           "name": "Indian Ocn.",
-          "id": "indian-ocn",
+          "id": "indian-ocean",
           "maritime": true,
           "grey": false,
           "secondary": null,
@@ -2350,7 +2350,7 @@
         },
         {
           "name": "Indian Ocn.",
-          "id": "indian-ocn",
+          "id": "indian-ocean",
           "maritime": true,
           "grey": false,
           "secondary": null,

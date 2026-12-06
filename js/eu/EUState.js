@@ -12,7 +12,8 @@
 //   'secret'  — never leaves the server
 /** @satisfies {Record<string, any>} */
 const EUState = {
-    VERSION: 1,
+    // Canonical geography names/year are incompatible with pre-import saves.
+    VERSION: 2,
     MAX_SEATS: 6,
 
     /** field -> visibility class. The guard check reads exactly this table. */
@@ -35,11 +36,14 @@ const EUState = {
         // Counter behind hand instance ids; it is part of the replay, so it is
         // as secret as the decks (a hand id would otherwise leak the draw order).
         cardSeq: 'secret',
-        // V5: battles on the table (dice are rolled openly), their counter, and
-        // the map's Area adjacency. The corpus prints no adjacency table yet, so
-        // the scenario supplies it; the rules only read it.
+        // Battles, their counter and a room-local copy of the imported land graph.
+        // Scenario exclusions are applied by the rules, not by deleting map facts.
         battles: 'public',
         battleSeq: 'secret',
+        // Ships on Trade Protection slots: `{ zone: { seat: count } }`, printed on the map.
+        protection: 'public',
+        // The Final Scoring of the game, once it has ended (§4.7).
+        final: 'public',
         adjacency: 'public',
         // V6: wars and truces, all of them printed tokens on the board.
         wars: 'public',
@@ -68,7 +72,7 @@ const EUState = {
         // when the next Round opens.
         peace: 'public',
         // V23: the Religion tokens this table has laid on Areas (§15.3, §16.5).
-        // The printed faith stays in data/areas.json; this is the history on top.
+        // The printed faith stays in data/geography.json; this is the history on top.
         // It starts empty (a board with no tokens changed) — see `create`.
         areaFaiths: 'public',
         // V24: the Papal Curia — the Cardinal track, the Roma slot, the Papal
@@ -77,6 +81,11 @@ const EUState = {
         curia: 'public',
         // V24: the Realm carrying the Excommunicated token, if any (§19.3).
         excommunicated: 'public',
+        // V25: Unrest on the Towns of a Realm with no mat (§13, §14.1). A seat's
+        // Unrest lives on its Towns (`mat.towns[i].unrest`); an NPR owns Towns too,
+        // and an Event that says "add [Unrest] to all [Towns] in BOHEMIA" must be
+        // able to put it there. `{ 'bohemia': ['Praha'] }`.
+        nprUnrest: 'public',
         // V24: which Round's Prestige (Phase 4, Step E) was already scored.
         prestigeScoredRound: 'public',
         // V25 (§21): the Realms whose player left the game — their Towns and
@@ -95,11 +104,13 @@ const EUState = {
         // V28 (S2-01): the starting Missions each seat chose in the lobby, `{ seat: [id…] }`.
         // Each seat's choice is secret until the table starts.
         missionPicks: 'secret',
+        // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
+        provinceChoices: 'secret',
     },
 
     /**
      * A fresh lobby.
-     * @param {{seed?:number, maxSeats?:number, scenario?:string, twoPlayers?:boolean}} [opts]
+     * @param {{seed?:number, maxSeats?:number, scenario?:string, twoPlayers?:boolean, startYear?:number}} [opts]
      */
     create(opts = {}) {
         const seed = Number.isFinite(opts.seed) ? (opts.seed | 0) >>> 0 : 1;
@@ -108,7 +119,18 @@ const EUState = {
         const named = typeof opts.scenario === 'string' && opts.scenario
             && typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
             ? (EU_DATA.scenarios.scenarios || []).find(s => s.id === opts.scenario) : null;
-        const seatsWanted = opts.maxSeats | 0 || (named && named.players) || 4;
+        // The places of a Scenario's table are the Realms its printed table names
+        // (S3-03 "3 players + 1 Bot" prints four), and its own Number of Players
+        // when this build could not resolve that list. Without a Scenario the
+        // table keeps its four seats, as it always has.
+        const seatsWanted = opts.maxSeats | 0
+            || (named && Math.max((named.realms || []).length, named.players || 0)) || 4;
+        // The side of the board a Scenario plays: its own `### Boards` line when it
+        // prints one, else the year its Time Period opens in (S2-04: "1783–1821"
+        // is the 1618 map even though its Boards paragraph says nothing).
+        const side = (named && named.edition)
+            || (named && named.startYear ? EUGeography.sideOfYear(named.startYear) : '');
+        const startYear = EUGeography.year(opts.startYear ?? (side || undefined));
         return {
             v: EUState.VERSION,
             seq: 0,
@@ -119,6 +141,7 @@ const EUState = {
             // (S1-01 …), whose Papal Curia is a fact of the page, not a shuffle.
             opts: { maxSeats: Math.max(1, Math.min(EUState.MAX_SEATS, seatsWanted)),
                 scenario: typeof opts.scenario === 'string' ? opts.scenario : '',
+                startYear,
                 // §20.2: the two-player game without bots is a named variant.
                 twoPlayers: !!opts.twoPlayers },
             realms: {},
@@ -140,8 +163,12 @@ const EUState = {
             // Open battles: `{ id, where, attacker, defender, open, round, dice }`.
             battles: [],
             battleSeq: 0,
-            // Area -> neighbouring Areas, from the scenario's map (`state.adjacency`).
-            adjacency: {},
+            // Light Ships on Trade Protection slots: `{ zone: { seat: count } }`.
+            protection: {},
+            // §4.7 result, set when the game ends.
+            final: null,
+            // Both client and server start from the same approved land graph.
+            adjacency: EUGeography.adjacency(),
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
             wars: [],
             warSeq: 0,
@@ -172,15 +199,23 @@ const EUState = {
             // V24: the Curia starts empty; a Scenario seats its printed opening.
             curia: { track: [], roma: null, actions: 0, round: '', crusade: null },
             excommunicated: null,
+            // V25: the same tracks as a mat, for the Realms that have no mat.
+            nprUnrest: {},
             prestigeScoredRound: '',
             retired: [],
             eliminated: [],
             // §20.2 is named on the lobby (`opts.twoPlayers`); the copy here is
             // what the panel reads without knowing about the lobby.
             twoPlayers: false,
+            // §13.3 Dynamic NPRs: the Realm a DNPR token of a colour belongs to, as
+            // the Scenario's own "Dynamic NPRs" line prints it — `{ pink: 'denmark' }`.
+            // The map board carries the tokens, not the colour table, so this is a
+            // fact of the Scenario page and lives in its data.
+            dnpr: {},
             unpickedResolved: null,
             bots: {},
             missionPicks: {},
+            provinceChoices: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.
@@ -277,6 +312,9 @@ const EUState = {
         const state = book.state;
         if (!state || typeof state !== 'object' || !Array.isArray(state.seats) || !state.turn) {
             return { ok: false, why: 'в сохранении нет стола: повреждён файл' };
+        }
+        if (state.v !== EUState.VERSION || !state.opts || !Object.hasOwn(EUGeography.book().years, state.opts.startYear)) {
+            return { ok: false, why: 'в сохранении устаревшая версия состояния или неизвестная сторона поля' };
         }
         const unknown = EUState.undeclared(state);
         if (unknown.length) {

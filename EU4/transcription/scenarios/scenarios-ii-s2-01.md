@@ -1,6 +1,6 @@
 # S2-01: The Grand Campaign (6 players)
 
-**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 2, печатная страница 3. Английский текст сохранён без адаптации; игровые значки переданы в квадратных скобках. Символ «0» (шрифт значков ThePriceOfPowerRegular) — это [Prestige], подтверждено сопоставлением с формулировными Victory Conditions в Scenarios I (S1-01…S1-06).
+**Источник:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf`, физическая страница 2, печатная страница 3. Английский текст сохранён без адаптации; игровые значки переданы в квадратных скобках. Символ «0» (шрифт значков ThePriceOfPowerRegular) — это [Prestige].
 
 ## Key Information
 
@@ -33,6 +33,14 @@ Set the game up as described on page 6 of the Main Rules, with the following add
 ### Boards and Areas in play
 
 Use the 1444 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. Russia and North Asia are off-limits, as shown by the shaded area in the map image below. The Astrakhan N and Novgorod N are in play, even if their Areas are not.
+
+**Граница на схеме:** `EU4/Карты/S2-01.PNG` (1778 × 1067); PDF, физическая страница 2, печатные 2–3. Обычный старт 1444 на шесть игроков, без замены Austria на Muscovy.
+
+- **KARELIA и POMORYE — вне игры**, под общей тенью закрытой России. Вставка **Northern & Central Asia также закрыта**.
+- Lithuania, White Ruthenia и украинские области не закрываются вместе с Россией: граница тени проходит восточнее их.
+- Торговые узлы **Novgorod и Astrakhan остаются в игре**, даже когда их области закрыты.
+
+Вариант с Muscovy вместо Austria описан отдельно ниже. Элементы интерфейса на PNG не являются игровыми обозначениями.
 
 ### Trade Deck
 

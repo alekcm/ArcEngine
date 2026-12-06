@@ -34,6 +34,13 @@ Set the game up as described on page 6 of the main rules, with the following add
 
 Use the 1444 setup side of all the map boards. The shaded areas in the image on the right are off-limits for this scenario.
 
+**Восточная граница на схеме 1444:** `EU4/Карты/S2-05.PNG` (1690 × 1024); PDF, физическая страница 6, печатные 10–11.
+
+- **Вне игры:** FINLAND, OSTROBOTHNIA, ESTONIA & LIVONIA, LITHUANIA, WHITE RUTHENIA, **RED RUTHENIA**, WESTERN UKRAINE, EASTERN UKRAINE; вставка Northern & Central Asia.
+- **В игре:** PRUSSIA, MAZOVIA & MALOPOLSKA; также **ROYAL HUNGARY, HUNGARIAN PLAIN и TRANSYLVANIA**, в отличие от базового S2-03.
+
+RED RUTHENIA находится под тенью, а не в открытой польской полосе.
+
 ### Monarch Power
 
 All PRs start with 2 extra [Monarch Power] of their choice.

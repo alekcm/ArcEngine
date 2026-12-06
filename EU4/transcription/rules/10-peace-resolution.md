@@ -1,8 +1,8 @@
 # 10. Peace Resolution
 
-**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями; текст существующего TXT сопоставлен с PDF. Заголовки и списки восстановлены, иллюстрации физических компонентов обрабатываются отдельно.
+**Источник:** `EU4/5EEE2EA0B6D0B837DF61752FB0744CDAAE675CF7_Europa_Universalis-Rules-2.0-single_pages.pdf`, версия 2.0, второе печатное издание 2023. Значки переданы английскими названиями.
 
-Физические и напечатанные стр. 29–30; исходный TXT строки 1628–1725. Таблицы и условия находятся также в `10-peace-terms.md`.
+Физические и напечатанные стр. 29–30. Таблицы и условия находятся также в `10-peace-terms.md`.
 
 ---
 
@@ -40,8 +40,6 @@ If any player meets the Total Victory requirements for any of their Wars at this
 | Inconclusive Result | None of the above requirements are met. | White Peace, Negotiated Peace (human Enemy) | No |
 
 \* Units located on Distant Continents where the other Realm has no Town do not count towards these calculations.
-
-**Расхождение источников:** таблица в исходном TXT смещает значения в последнем столбце Total/Partial Victory и опускает условия при Inconclusive Result. Таблица выше восстановлена по PDF.
 
 
 When determining if a player has met Total Victory requirements versus any Realm, or when resolving the Peace Terms of Total Victories, treat a PR Enemy's Active Allies separately from that Enemy.  

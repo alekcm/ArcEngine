@@ -86,4 +86,4 @@ All scenarios by Aegir Games, unless stated otherwise.
 
 ---
 
-**Примечание о символах:** в Final Scoring и в правилах Victory Conditions символ «0» — это значок [Prestige] в проприетарном шрифте ThePriceOfPowerRegular. Сопоставление подтверждено уже перенесёнными сценариями Scenarios I (S1-01…S1-06), где то же формулировное «the winner is the player with the most [Prestige]» использует символ [Prestige]. Другие значки (›Realm, [Monarch Power], §, b, E, m) переданы в квадратных скобках или оставлены как в оригинале.
+**Примечание о символах:** в Final Scoring и в правилах Victory Conditions символ «0» — это значок [Prestige] в проприетарном шрифте ThePriceOfPowerRegular. Другие значки (›Realm, [Monarch Power], §, b, E, m) переданы в квадратных скобках или оставлены как в оригинале.

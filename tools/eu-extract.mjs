@@ -4,27 +4,15 @@
 //  node tools/eu-extract.mjs            parse and write EU4/transcription/data/*.json
 //  node tools/eu-extract.mjs --check    parse and compare (exit 1 on drift)
 //
-//  The transcription (EU4/transcription/**/*.md) is the single source of truth.
-//  This script only READS it: no image is opened, no fact is questioned — every
-//  record carries the file (and the table row) it came from, so a later reader
-//  can find the printed origin without leaving the repository.
-//
-//  What is parsed in this first version:
-//    boards/realm-player-aid-*.md   realms: capital Area, religion+tax 1444/1618,
-//                                   vassal-of arrow, "Not HRE" marker
-//    cards/setup-1444-*.md          the 17 starting setup cards: provinces,
-//                                   influence, relations, merchants, military,
-//                                   character (ruler), colonists, ill health
-//    boards/realm-player-aid-eastern-europe.md
-//                                   the symbol table -> the canonical icon list
-//    every .md                      every [symbol] -> alias counts for icons
-//
-//  The output is data/*.json: strict values, one entry per printed thing. The
-//  game reads js/eu/EUData.js which eu-import.mjs builds from these files.
+//  Editable inputs: EU4/transcription/**/*.md plus the approved geography in
+//  EU4/review/{areas,adjacency,hre-boundary}.md and transcription/Моря и океаны.txt.
+//  Generated JSON is never an input to extraction. geography.json is the single
+//  land/sea map book; eu-import.mjs bundles these artifacts for browser and server.
 // ============================================================================
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import { buildGeography, tradeNodeId } from './eu-geography.mjs';
 
 export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 export const TX = path.join(ROOT, 'EU4', 'transcription');
@@ -96,7 +84,9 @@ const REALM_ALIAS = {
     // the word-by-word match in parseCuria's `named()` cannot split a hyphenated
     // single token, so the short form is listed here instead.
     'prussia': 'brandenburg-prussia',
-    'polish-lith-c': 'polish-lithuania', 'teutonic-o': 'teutonic-order',
+    'polish-lith-c': 'polish-lithuania', 'p-l-commonwealth': 'polish-lithuania',
+    'polish-lith c': 'polish-lithuania',
+    'teutonic-o': 'teutonic-order',
     'teutonic-ord': 'teutonic-order', 'livonian-ord': 'livonian-order',
 };
 
@@ -217,7 +207,7 @@ function parseSetupCard(body, headerLine, source) {
         return m ? m[1].trim() : '';
     };
     const provincesRaw = line('Provinces');
-    const distant = /Distant\s+\[Town\]:\s*([^;]+)/.exec(provincesRaw);
+    const distant = /Distant\s+\[Town\]:\s*(.*?)(?=;|,?\s*Distant\s+\[|$)/.exec(provincesRaw);
     const ownPart = provincesRaw.split(/Distant/)[0];
     const townMatch = /\[Town\]:\s*([^;]+)/.exec(ownPart);
     const vassalMatch = /\[Vassal token\]:\s*([^;]+)/.exec(provincesRaw);
@@ -225,11 +215,11 @@ function parseSetupCard(body, headerLine, source) {
 
     const influence = [];
     const infRaw = line('Influence');
-    for (const m of infRaw.matchAll(/([A-Z][A-Za-zÀ-ÿ .&'’\-]+?)\s*\((\d+)\)/g)) {
+    for (const m of infRaw.matchAll(/([\p{Lu}][\p{L}\p{M} .&'’\-]+?)\s*\((\d+)\)/gu)) {
         influence.push({ area: m[1].trim(), value: Number(m[2]) });
     }
     const imperial = [];
-    for (const m of line('Imperial Influence').matchAll(/([A-Z][A-Za-zÀ-ÿ .&'\-]+?)\s*\((\d+)\)/g)) {
+    for (const m of line('Imperial Influence').matchAll(/([\p{Lu}][\p{L}\p{M} .&'’\-]+?)\s*\((\d+)\)/gu)) {
         imperial.push({ area: m[1].trim(), value: Number(m[2]) });
     }
     const merchants = [];
@@ -262,7 +252,7 @@ function parseSetupCard(body, headerLine, source) {
     const milRaw = line('Military');
     if (milRaw) {
         for (const part of milRaw.split(/,(?![^()]*\))/)) {
-            const m = /^([A-Z][A-Za-z .&'’\-]+?)\s*\((.*)\)$/.exec(part.trim());
+            const m = /^([\p{Lu}][\p{L}\p{M} .&'’\-]+?)\s*\((.*)\)$/u.exec(part.trim());
             if (m) military.push({ where: m[1].trim(), what: m[2].trim() });
             else if (part.trim()) military.push({ where: part.trim(), what: '' });
         }
@@ -270,8 +260,10 @@ function parseSetupCard(body, headerLine, source) {
 
     return {
         card: headerLine.split(/\s+/)[0],
-        provinces: townMatch ? parseProvinceList(townMatch[1]) : [],
+        provinces: townMatch && !choice ? parseProvinceList(townMatch[1]) : [],
         provinceChoice: choice,
+        ...(choice ? { provinceOptions: townMatch[1].split(/,?\s+or\s+/i)
+            .map(option => parseProvinceList(option.replace(/\s+and\s+/gi, ', '))) } : {}),
         vassals: vassalMatch ? parseProvinceList(vassalMatch[1]) : [],
         distantProvinces: distant ? parseProvinceList(distant[1]) : [],
         influence,
@@ -482,7 +474,8 @@ function parseMissionSheet(name) {
         const body = lines.slice(1).join('\n');
         const prestige = /Престиж:\s*(\d+)/.exec(body);
         const chain = /Цепочка:\s*([^\n]+)/.exec(body);
-        const requirement = body.split('\n').find(l => l.trim() && !/^(\*\*)?(Престиж|Цепочка|Effect|\*\*Effect)/.test(l.trim()));
+        // The heraldry line ("Герб: Brandenburg. Престиж: 2. …") of a Secondary Realms sheet is a header, not the condition.
+        const requirement = body.split('\n').find(l => l.trim() && !/^(\*\*)?(Герб|Престиж|Цепочка|Effect|\*\*Effect)/.test(l.trim()));
         // A sheet is named after the Realms it serves: "castile-spain" is the deck
         // of Castile (Spain is the same Realm later in the game), so the first
         // name is the affiliation and the whole sheet name is kept as the deck.
@@ -609,15 +602,22 @@ function parseEventOptions(body) {
 }
 
 /** The printed name of a Realm on an Event card -> the id of that Realm. */
-function realmIdOfName(name) {
-    const slug = slugFold(name);
-    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
-    const realms = book.realms || [];
-    const exact = realms.find(r => r.id === slug);
+function realmIdOfName(name, realms) {
+    // A slash names the same card across Realm identities, not a hyphenated aid
+    // record. Keep Brandenburg/Prussia attached to Brandenburg's continuing
+    // 1444 game; the 1618 side seats it as `brandenburg-prussia`. Likewise
+    // Savoy/Piedmont.
+    if (name.includes('/')) for (const part of name.split('/')) {
+        const id = realmIdOfName(part.trim(), realms);
+        if (realms.some(r => r.id === id)) return id;
+    }
+    const id = slug(name);
+    const folded = slugFold(name);
+    const exact = realms.find(r => r.id === id);
     if (exact) return exact.id;
-    const named = REALM_ALIAS[slug];
+    const named = REALM_ALIAS[id];
     if (named && realms.some(r => r.id === named)) return named;
-    const byName = realms.find(r => slugFold(String(r.name).replace('*', '')) === slug);
+    const byName = realms.find(r => slugFold(String(r.name).replace('*', '')) === folded);
     if (byName) return byName.id;
     // "Teutonic Order" is the card's name; the aid abbreviates it ("Teutonic
     // Ord."), and the file of the aid already carries that translation.
@@ -626,14 +626,9 @@ function realmIdOfName(name) {
     const abbreviated = slugFold(words[0]) + '-ord';
     const alias = REALM_ALIAS[abbreviated] || REALM_ALIAS[slugFold(name).split('-').slice(0, 2).join('-')];
     if (alias && realms.some(r => r.id === alias)) return alias;
-    // "Savoy/Piedmont" is printed as one card name for the Realm of Savoy.
-    for (const part of name.split('/')) {
-        const hit = realms.find(r => r.id === slugFold(part) || slugFold(String(r.name).replace('*', '')) === slugFold(part));
-        if (hit) return hit.id;
-    }
     // A Realm the guide never names (Persia is not in the 1444 table): the card
     // still belongs to it, and the gap is printed by the data check, not hidden.
-    return slug;
+    return id;
 }
 
 /**
@@ -644,7 +639,7 @@ function realmIdOfName(name) {
  * separators and each piece read for its name, its printed colours and the shape
  * of its mortality symbol.
  * @param {string} line the printed "Вторичные эффекты" note
- * @returns {{keys: string[], mortality: string, colours: string[]}}
+ * @returns {{keys: string[], mortality: string, colours: string[], powerStruggleColour?: string}}
  */
 function parseSecondary(line) {
     const NAMES = {
@@ -658,7 +653,7 @@ function parseSecondary(line) {
         'жёлтый': 'yellow', 'оранжевый': 'orange', 'красный': 'red' };
     const keys = [];
     const colours = [];
-    let mortality = '';
+    let mortality = '', powerStruggleColour = '';
     for (const raw of String(line || '').split(/[;]/)) {
         const piece = raw.trim();
         if (!piece) continue;
@@ -677,11 +672,17 @@ function parseSecondary(line) {
             continue;
         }
         // The name of a symbol is the printed name, matched without case.
-        const name = piece.split(/—|–|\s+значок/i)[0].trim().toLowerCase().replace(/\.$/, '');
+        const name = piece.split(/—|–|\s+\(?значок/i)[0].trim().toLowerCase().replace(/\.$/, '');
         const key = NAMES[name];
         if (key && !keys.includes(key)) keys.push(key);
+        if (key === 'powerStruggle') {
+            const mark = /\(значок (белый|серый)\)/i.exec(piece);
+            if (mark) powerStruggleColour = mark[1].toLowerCase() === 'белый' ? 'white' : 'gray';
+        }
     }
-    return { keys, mortality, colours };
+    // DNPR colours and Power Struggle marks are different facts. An unmarked
+    // transcription is not permission to infer the colour of its printed icon.
+    return { keys, mortality, colours, ...(powerStruggleColour ? { powerStruggleColour } : {}) };
 }
 
 /**
@@ -745,11 +746,9 @@ function realmNamer(all, scenarioId = '') {
  * line at each "›Name", not by assuming one slot per mention.
  * @returns {{scenarios: Array<any>}}
  */
-function parseCuria() {
+function parseCuria(all) {
     const dir = 'scenarios';
     const out = [];
-    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8'));
-    const all = book.realms || [];
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
         const rel = dir + '/' + name;
@@ -806,34 +805,39 @@ function parseCuria() {
  * for another). Keyed by Scenario id; a Scenario not listed here gets `null` for
  * the field, which the engine reads as "no override — play the generic setup".
  *
- * `offLimitsAreas` is sourced from the board's own section headers, not invented:
- * S2-01 excludes "Russia and North Asia" — the Eastern Europe board's own "Россия
- * (E2b)" section (boards/e2-ee-1444.md) names NOVGOROD, MOSCOW & RYAZAN, CENTRAL
- * RUSSIA, VOLOGDA, PERM, KAZAN, SARATOV, ASTRAKHAN, and the Distant Continents'
- * "Northern & Central Asia" inset (boards/e3-distant-continents.md §5) names URAL,
- * WEST SIBERIA, EAST SIBERIA, OKHOTSK, VOLGA, TYUMEN, OIRAT, NOGAI, KAZAKHSTAN,
- * CHAGATAI, MONGOLIA, MANCHU, FURDAN — 21 Areas, matching the scenario's own note
- * that the Astrakhan and Novgorod NPRs stay in play even though their Areas do not.
+ * S2-01's shaded map and its Boards and Areas in play paragraph are recorded
+ * in scenarios/scenarios-ii-s2-01.md. KARELIA/POMORYE and Northern & Central Asia
+ * are closed; the Novgorod and Astrakhan Trade Nodes remain open.
  */
 const SCENARIO_OVERRIDES = {
     'S2-01': {
         offLimitsAreas: [
-            'NOVGOROD', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
+            'KARELIA', 'POMORYE', 'NOVGOROD', 'MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV', 'ASTRAKHAN',
             'URAL', 'WEST SIBERIA', 'EAST SIBERIA', 'OKHOTSK', 'VOLGA', 'TYUMEN', 'OIRAT', 'NOGAI',
             'KAZAKHSTAN', 'CHAGATAI', 'MONGOLIA', 'MANCHU', 'FURDAN',
         ],
         missions: {
             // "›Poland, instead of their native Mission 3A, has the generic Mission
             // 2F" — 3A is POLAND-r01c07 ("Break the Rus", requiring Provinces
-            // adjacent to MOSCOW & RYAZAN, off-limits above), 2F is the pooled
-            // Secondary-Realms deck's SECONDARY-REALMS-r01c03 ("Baltic Ports").
+            // adjacent to MOSCOW & RYAZAN, off-limits above). Generic 2F is
+            // GENERIC-r02c06 ("Dominate Trade", cards/missions-generic.md). The
+            // Secondary Realms sheet is not a deck of any scenario's text, so it
+            // is not used here.
             substitutions: [
-                { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
+                { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
             ],
         },
-        // "1st Player Round 1: ›Ottomans" (Key Information) — the first seat of the
-        // clockwise order Player Realms are printed in.
-        firstPlayer: 'ottomans',
+        // "If you want to start with DNPRs on the map board, we suggest using
+        // ›Denmark (pink), ›Portugal (green), and ›Mamluks (orange)." The colour is
+        // printed beside the Realm by ITSELF — the map board does not carry the
+        // colour table — so the Scenario's own line is the source of it, and the
+        // Event symbols (`effects.colours`) name the same palette.
+        dynamicNprs: [
+            { realm: 'denmark', colour: 'pink' },
+            { realm: 'portugal', colour: 'green' },
+            { realm: 'mamluks', colour: 'orange' },
+        ],
+        // "1st Player Round 1: ›Ottomans" — read from the Key Information below.
         // The Event decks table ("Event Decks", per Age, 1st and 2nd half). Each
         // half is shuffled on its own and used for two Rounds of its Age. The
         // printed `44-1` of Age IV, 1st half, is the A-Event `44A-1` (every half
@@ -852,6 +856,223 @@ const SCENARIO_OVERRIDES = {
     },
 };
 
+
+// ---------------------------------------------------------------------------
+//  1618 starting positions
+// ---------------------------------------------------------------------------
+// The 1618 Setup Cards (001-2 … 018-2) are not in the corpus as card text; their
+// statistics ARE printed in the Scenario books' "Player Realm Setups" tables, and
+// the S3-03 table prints those cards without changes ("Items that differ … have
+// been underlined in red"), while S1-05 prints its four cards in full. A card is
+// therefore read from a printed Scenario table, and `SUPERSET_CARDS` says which
+// Scenario table is the card itself. A Realm with no readable card stays
+// unplayable in 1618: a mat is never assembled from a guess.
+//
+// The units of a card that a Scenario rewords (S3-03 Austria prints only an
+// Army, no Ship) keep the card's own Military line: S3-03 prints the cards
+// "as is" and underlines only Provinces, Influence and Claims.
+const SETUP_1618 = {
+    // S1-05 "Player Realm Setups": the four cards of that Scenario, in full.
+    'S1-05': {
+        card: '1444-2',
+        cards: {
+            austria: {
+                card: '001-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
+                extra: ['Sundgau', 'Zagreb', 'Rijeka', 'Krain', 'Silesia'],
+                influence: [['LOMBARDY', 1], ['CENTRAL ITALY', 1], ['BAVARIA & SWABIA', 1],
+                    ['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
+                imperialInfluence: [['BAVARIA & SWABIA', 1], ['RHINELAND', 1]],
+                relations: '[Alliance]: ›Bavaria; [Royal Marriage]: ›Spain I, ›Tuscany',
+                merchants: ['Wien', 'Adriatic Sea'],
+                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ADRIATIC SEA', 'L. Ship']],
+            },
+            castile: {
+                card: '002-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['CASTILE', 'LEON', 'ANDALUCIA'],
+                extra: ['Canarias'],
+                distant: ['Mexico (L)', 'C. America (L)', 'Cuzco (L)', 'Florida', 'Antilles',
+                    'New Granada', 'Quito', 'Charcas', 'Chile', 'La Plata', 'Philippines'],
+                influence: [['PORTUGAL', 2], ['CENTRAL ITALY', 1]],
+                relations: '[Alliance] + [Royal Marriage]: ›Portugal; [Alliance]: ›Spain II; '
+                    + '[Royal Marriage]: ›Austria, ›France',
+                merchants: ['Sevilla', 'N. America'],
+                military: [['CASTILE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['CENTRAL ATLANTIC', 'L. Ship'], ['CARIBBEAN SEA', 'L. Ship'],
+                    ['S.W. ATLANTIC', 'L. Ship'], ['S.E. PACIFIC', 'L. Ship'],
+                    ['EAST INDIES', 'L. Ship']],
+            },
+            netherlands: {
+                card: '011-2', religion: 'Protestant',
+                provinces: [], areas: ['NETHERLANDS'],
+                distant: ['Guyana', 'Moluccas', 'Timor'],
+                influence: [['JUTLAND', 1], ['WESTPHALIA', 1], ['LOWER SAXONY', 1], ['RHINELAND', 1],
+                    ['EAST ANGLIA', 2]],
+                relations: '[Alliance]: ›England; [Claim]: FLANDERS & WALLONIA; '
+                    + '[Claim]: Cape of Good Hope',
+                merchants: ['Eng. Ch.', 'N. Amer.', 'E. Indies'],
+                // "1 L. Ship in each of: …" — one Ship per printed Zone.
+                military: [['NETHERLANDS', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ENGLISH CH.', 'L. Ship'], ['NORTH SEA', 'L. Ship'], ['EAST. ATL.', 'L. Ship'],
+                    ['CARIB. SEA', 'L. Ship'], ['S.E. ATL.', 'L. Ship'],
+                    ['EAST AFR. COAST', 'L. Ship'], ['INDIAN OCN.', 'L. Ship'],
+                    ['EAST INDIES', 'L. Ship']],
+            },
+            france: {
+                card: '004-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['BRITTANY & NORMANDY', 'AQUITAINE', 'LOIRE'],
+                extra: ['Paris (L)', 'Champagne (L)', 'Provence (L)', 'Lyon (L)', 'Bourgogne (L)',
+                    'Toulouse', 'Montpellier', 'Picardie'],
+                influence: [['SVEALAND', 1], ['SCOTLAND', 1], ['LOMBARDY', 1], ['RHINELAND', 1]],
+                relations: '[Royal Marriage]: ›Spain I; [Claim]: BURGUNDY; [Claim]: SEINE; '
+                    + '[Claim]: Canada; [Claim]: New England',
+                merchants: ['Champ.', 'Bordeaux'],
+                colonists: 2,
+                military: [['SEINE', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['GULF OF LION', 'L. Ship'], ['BAY OF BISCAY', 'L. Ship, Fleet: H. Ship'],
+                    ['E. ATL.', 'L. Ship'], ['N.W. ATL.', 'L. Ship']],
+            },
+        },
+    },
+    // S3-03 "Player Realm Setups": the same 1618 Setup Cards 001-2 / 013-2 /
+    // 005-2 / 007-2, printed with that Scenario's differences only (no HRE
+    // mechanics, Influences of the Scenario). A card here is the card itself.
+    'S3-03': {
+        card: '1444-2',
+        cards: {
+            austria: {
+                card: '001-2', religion: 'Counter-Reformed', setupOnlyInScenario: true,
+                provinces: [], areas: ['AUSTRIA', 'TIROL', 'BOHEMIA', 'ROYAL HUNGARY'],
+                extra: ['Silesia', 'Krain', 'Rijeka', 'Zagreb'],
+                influence: [['SAXONY', 2]],
+                relations: '[Claim]: MAZOVIA & MALOPOLSKA',
+                merchants: ['Wien', 'Adriatic Sea'],
+                // The card's own Military: S3-03 prints the cards with that line unchanged.
+                military: [['AUSTRIA', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['ADRIATIC SEA', 'L. Ship']],
+            },
+            'brandenburg-prussia': {
+                card: '013-2', religion: 'Protestant',
+                // Osterode is printed on the card but has no Province on the 1618
+                // side of this build's map (geography.json): it is not written here.
+                provinces: ['Berlin (L)', 'Potsdam (L)', 'Altmark (L)', 'Neumark', 'Kleve',
+                    'Königsberg'],
+                influence: [['LOWER SAXONY', 2], ['POMERANIA', 1], ['SAXONY', 1]],
+                relations: '[Claim]: POMERANIA; [Claim]: PRUSSIA',
+                merchants: ['Saxony', 'Lübeck'],
+                military: [['BRANDENBURG', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery'],
+                    ['BALTIC SEA', 'L. Ship']],
+            },
+            russia: {
+                card: '005-2', religion: 'Orthodox',
+                provinces: [], areas: ['MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'NOVGOROD',
+                    'POMORYE', 'VOLOGDA', 'PERM', 'KAZAN', 'SARATOV'],
+                extra: ['Sarai', 'Astrakhan', 'Ladoga', 'Olonets'],
+                vassals: ['Majar'],
+                influence: [['CRIMEA', 1], ['CIRCASSIA', 1]],
+                relations: '[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE',
+                merchants: ['Kazan', 'Novgorod'],
+                military: [['MOSCOW & RYAZAN', 'Army 1: 2 Infantry, 1 Cavalry, 1 Artillery']],
+            },
+            'polish-lithuania': {
+                card: '007-2', religion: 'Counter-Reformed',
+                provinces: [], areas: ['MAZOVIA & MALOPOLSKA', 'RED RUTHENIA', 'LITHUANIA',
+                    'WHITE RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE', 'KAZAN'],
+                extra: ['Danzig', 'Kulm', 'Poznan', 'Kalisz', 'Sieradz', 'Livland', 'Riga',
+                    'Goldingen', 'Edisanas', 'Zaporoze'],
+                influence: [['ESTONIA & LIVONIA', 1], ['MOLDAVIA', 1], ['CRIMEA', 1]],
+                merchants: ['Kiev'],
+                military: [['', 'Army 1: 4 Units'], ['BALTIC SEA', 'Ship']],
+            },
+        },
+    },
+};
+
+/** "Wien (L)" -> { name: 'Wien', large: true } */
+function setupTown(text) {
+    const large = /\(L\)/.test(text);
+    return { name: String(text).replace(/\s*\(L\)\s*/gi, '').trim(), large };
+}
+
+/** One 1618 card record of a Realm: the same fields a 1444 setup card has. */
+function card1618(realmId, card, source) {
+    const provinces = (card.provinces || []).map(setupTown)
+        .concat((card.extra || []).map(setupTown))
+        .concat((card.areas || []).map(area => ({ area })));
+    const distant = (card.distant || []).map(setupTown);
+    return {
+        id: realmId,
+        name: card.name || realmId,
+        card: card.card,
+        set: '1618',
+        religion: card.religion || '',
+        provinces,
+        distantProvinces: distant,
+        provinceChoice: false,
+        vassals: (card.vassals || []).map(name => ({ name, large: false })),
+        influence: (card.influence || []).map(([area, value]) => ({ area, value })),
+        imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
+        relations: card.relations || '',
+        merchants: (card.merchants || []).slice(),
+        // The Military line of a setup card is one entry per place, where each
+        // entry may hold several Units or Fleets: the 1444 parser reads that
+        // shape, so the 1618 one is written into it rather than a second one.
+        military: (card.military || []).filter(([where]) => where)
+            .map(([where, what]) => ({ where, what })),
+        colonists: card.colonists || 0,
+        // The rulers of a 1618 card are printed on the cards themselves, not in
+        // the Scenario tables: a mat without one opens as an interregnum, and no
+        // name or skill is invented here.
+        ruler: { interregnum: true, name: null, abilities: null },
+        source,
+    };
+}
+
+/**
+ * Attach `setup1618` to every Realm a printed 1618 table gives a card for. S3-03
+ * prints the cards themselves; S1-05 prints its four in full. A Realm named by
+ * both keeps the card of the later source (S3-03 prints the card as is).
+ */
+function attachSetup1618(realms) {
+    for (const [scenario, book] of Object.entries(SETUP_1618)) {
+        for (const [realmId, card] of Object.entries(book.cards)) {
+            const realm = realms.find(r => r.id === realmId);
+            if (!realm) continue;
+            realm.setup1618 = card1618(realmId, card, `scenarios/scenarios-...-${scenario}.md › ${card.card} 1618`);
+            realm.set1618Scenario = scenario;
+        }
+    }
+}
+
+
+/**
+ * The underlined starting Missions of a Scenario's Missions block, per Realm:
+ * "**›Austria:** <u>2A</u>, <u>2C</u>, <u>2D</u>, 3A, 3C (completed: …)" -> the
+ * numbers inside the `<u>…</u>` tags, in the printed order. A Scenario that
+ * underlines nothing leaves the map empty, and `start` then deals the green
+ * Missions as usual (§17.2).
+ * @returns {Record<string, string[]>}
+ */
+function printedMissions(text, named) {
+    const section = /###\s*Missions\s*\n+([^#]+)/.exec(text);
+    const out = {};
+    if (!section) return out;
+    for (const line of section[1].split('\n')) {
+        if (!/^\s*-\s/.test(line)) continue;
+        const realm = /^[\s\-*]*›([^*:<,]+)[^:]*:/.exec(line);
+        if (!realm) continue;
+        const id = named(realm[1].trim().replace(/\s*\(.*$/, ''));
+        if (!id) continue;
+        const labels = [...line.matchAll(/<u>\s*([0-9][A-Z])\s*<\/u>/g)].map(m => m[1]);
+        if (labels.length) out[id] = labels;
+        // "**›Spain I (Castile):** None" — the page names the Realm only to say
+        // it has no Mission hand at all, and an empty entry is what keeps the
+        // engine from dealing it the green fallback deck.
+        else if (/:\**\s*None\b/i.test(line)) out[id] = [];
+    }
+    return out;
+}
 /**
  * The "Key Information" and a handful of "Setup Instructions" facts of every
  * Scenario book (rules/03-game-setup.md is the generic 1444 setup; a Scenario
@@ -861,11 +1082,11 @@ const SCENARIO_OVERRIDES = {
  * Only the facts a Scenario page prints as a clean, single-line fact are read
  * here (Number of Players, Player Realms, the Area-board edition, which Trade
  * Card marks are set aside): a Realm name this build cannot match to a *playable*
- * setup for the Scenario's board edition (1618 setup cards are not transcribed —
- * DEBT-BOT-4 — and some Scenario books name a merged faction like "Protestant
- * League" that is not a Realm of the 1444 roster at all) leaves `realms` null, so
- * pickRealm keeps today's unrestricted behaviour there instead of enforcing a
- * list this build cannot fill. Everything a page prints in prose instead of a table (an exact
+ * setup for the Scenario's board edition (a Scenario that prints its Realm table
+ * for the 1618 side carries the card set this build reads for it; some books name
+ * a merged faction like "Protestant League" that is not a Realm of either
+ * roster) leaves `realms` null, so pickRealm keeps the side's card rule instead
+ * of enforcing a list this build cannot fill. Everything a page prints in prose instead of a table (an exact
  * Milestone list, an Idea/Action Card removal list, a per-Realm starting Mission
  * table) is deliberately left out: `SCENARIO_OVERRIDES` is where a verified
  * reading of those paragraphs belongs, one Scenario at a time.
@@ -887,6 +1108,9 @@ function scenarioBoardEdition(text) {
 
 function parseScenarios(realms) {
     const playableIds = new Set(realms.filter(r => r.setup && r.set !== '1618').map(r => r.id));
+    // A Scenario of the 1618 side is seated from the 1618 setup cards, which the
+    // Scenario tables print (`setup1618`); the 1444 roster does not apply there.
+    const playable1618 = new Set(realms.filter(r => r.setup1618).map(r => r.id));
     const dir = 'scenarios';
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     const out = [];
@@ -934,11 +1158,11 @@ function parseScenarios(realms) {
                 .filter(Boolean);
         }
         const resolved = realmsRaw.map(printed => ({ printed, id: named(printed) }));
-        // This build has only 1444 Realm starts. Even a name that maps to a
-        // 1444 Realm must not make a 1618 Scenario look playable with the wrong
-        // setup; keep that Scenario's roster unenforced until 1618 setups exist.
-        const unresolved = resolved.filter(r => edition === '1618' || !r.id || !playableIds.has(r.id))
-            .map(r => r.printed);
+        // A Scenario's roster is enforced only when every printed name has a
+        // setup card for that Scenario's own board side: a Realm with no card is
+        // not dealt a mat, and no 1444 card is used for a 1618 table.
+        const playable = edition === '1618' ? playable1618 : playableIds;
+        const unresolved = resolved.filter(r => !r.id || !playable.has(r.id)).map(r => r.printed);
         const realmIds = unresolved.length ? null : resolved.map(r => r.id);
 
         // "### Trade Deck" + "Take out all cards that are marked with a †[...]"
@@ -956,6 +1180,26 @@ function parseScenarios(realms) {
         const picks = picksMatch ? (WORD_NUM[picksMatch[1].toLowerCase()] || Number(picksMatch[1]) || null) : null;
 
         const overrides = SCENARIO_OVERRIDES[head[1]] || {};
+        // "1st Player Round 1: ›Austria" is a clean single-line fact of every
+        // Key Information block, so it is read, not copied per Scenario.
+        // "Time Period: 1618 – 1720 (Age III)" opens the game in that Age, so its
+        // Events, Ideas and Rounds are that Age's, not Age I's.
+        const timeLine = lines.find(l => /Time Period/i.test(l)) || '';
+        const timeYear = /(\d{4})/.exec(timeLine);
+        const startYear = timeYear ? Number(timeYear[1]) : null;
+        const ageNamed = /Age\s+(I{1,3}V?|IV)\b/i.exec(timeLine);
+        const AGE_NUMBER = { I: 1, II: 2, III: 3, IV: 4 };
+        const startAge = ageNamed ? AGE_NUMBER[ageNamed[1].toUpperCase()] || null : null;
+        // A Scenario that prints its own display size ("place only 4 Events on
+        // display … even if it has 4 players") overrides the generic +1.
+        const displayLine = lines.find(l => /Events? on display/i.test(l)) || '';
+        const displayNamed = /place only (\d+) Events? on display/i.exec(displayLine);
+        const eventDisplay = displayNamed ? Number(displayNamed[1]) : null;
+        const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
+        // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
+        // label and the name, so the whole remainder after the colon is matched.
+        const firstNamed = /1st Player Round 1[:\s]*\**\s*›?\s*([^\n,()*]+)/i.exec(firstLine);
+        const printedFirst = firstNamed ? named(firstNamed[1]) : '';
         out.push({
             id: head[1],
             title: head[2].trim(),
@@ -967,8 +1211,20 @@ function parseScenarios(realms) {
             edition,
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
-            missions: { picks, substitutions: (overrides.missions && overrides.missions.substitutions) || [] },
-            firstPlayer: overrides.firstPlayer || null,
+            dynamicNprs: overrides.dynamicNprs || [],
+            missions: {
+            picks,
+            substitutions: (overrides.missions && overrides.missions.substitutions) || [],
+            // "**›Austria:** <u>2A</u>, <u>2C</u>, …" — the Missions a Scenario
+            // underlines as the ones its players may pick (S1-05 prints one line
+            // per Realm of its table). A Mission number with no underline is named
+            // but not pickable, so only the underlined part is kept.
+            printed: printedMissions(text, named),
+        },
+            firstPlayer: overrides.firstPlayer || printedFirst || null,
+            startAge: overrides.startAge || startAge || null,
+            startYear: overrides.startYear || startYear || null,
+            eventDisplay: overrides.eventDisplay || eventDisplay || null,
             eventDecks: overrides.eventDecks || null,
         });
     }
@@ -1197,7 +1453,7 @@ function parseTargeting() {
     return { bots };
 }
 
-function parseEvents() {
+function parseEvents(realms) {
     const dir = 'cards';
     // Two sources print the same kind of card:
     //  - `dd-events-*.md` (Defying Destiny / Fate of Empires): the 24 secondary
@@ -1269,7 +1525,7 @@ function parseEvents() {
                 // The printed Realm name of the card -> the Realm's own id, by the
                 // names the realms file carries. "Savoy/Piedmont" is one card name
                 // for two ids, and the data says which of them exists.
-                realm: realmName ? realmIdOfName(realmName) : '',
+                realm: realmName ? realmIdOfName(realmName, realms) : '',
                 realmName,
                 title,
                 mark: parseEventMark(body),
@@ -1360,608 +1616,6 @@ function parseCharacter(cell) {
         if (skills) { out.type = skills[1]; out.skill = Number(skills[2]); }
     }
     return out;
-}
-
-// ---------------------------------------------------------------------------
-//  Areas and their Provinces: boards/e1*-we-1444-*.md
-//
-//  Every board of Western Europe prints a table "| AREA | Provinces | Ports |",
-//  so the Area of a Province is IN THE TEXT — no image is needed for it. Rows of
-//  other tables (sea labels, an index of markers) are filtered out by requiring
-//  a province-looking cell; the same Area may appear on two boards, and its two
-//  lists are merged, because a border runs through both.
-// ---------------------------------------------------------------------------
-
-/**
- * One cell of a printed province list -> the provinces it names, in the order
- * the board prints them, and whether the board prints the name clearly.
- *
- * Two kinds of doubt are marked IN THE TRANSCRIPTION and must stay marked here:
- *  - a "?" after the name ("Rzhhev?", "Polockas?") — the reader was unsure of
- *    the spelling, so the name may not match the card's own wording;
- *  - a name in brackets ("(Kijev?)") — the reader was unsure it belongs to that
- *    Area at all.
- * Dropping the mark would turn a doubt into a fact. So a suspected name still
- * gives its Province an Area (it is the best reading the text offers), and the
- * list of suspects is handed to the game as `uncertain`, where the screen can say
- * so. A name whose spelling is in doubt is also looked up among the alternatives
- * the cell prints in quotes.
- */
-/** Split a cell on ";" and "," that stand outside (…). */
-function splitOutsideBrackets(cell) {
-    const out = [];
-    let depth = 0;
-    let cur = '';
-    for (const ch of String(cell)) {
-        if (ch === '(') depth += 1;
-        if (ch === ')') depth = Math.max(0, depth - 1);
-        if ((ch === ';' || ch === ',') && depth === 0) { out.push(cur); cur = ''; continue; }
-        cur += ch;
-    }
-    out.push(cur);
-    return out;
-}
-
-function parseProvinceCell(cell) {
-    const sure = [];
-    const uncertain = [];
-    // Provinces are separated by ";" on the Western boards and by "," on the
-    // Eastern ones; no printed Province name contains either mark.
-    // Provinces are separated by ";" and by "," — but a "," inside a bracket is
-    // the reader's note on the Province ("**Kastamonu ✓** (красный щит, белая
-    // звезда+полумесяц?; [gold]?)”), not a separator. Splitting on every comma cut
-    // such a Province in two and threw both halves away.
-    for (const raw of splitOutsideBrackets(String(cell))) {
-        // "**Edirne ✓ [gold-картуш]**" — the bracket is the reader's note on the
-        // frame of the shield, not part of the printed name. Left in, "Edirne" and
-        // "Edirne  [gold-картуш]" became two Provinces of one Area.
-        let text = raw.replace(/\*\*/g, '').replace(/\s*\[[^\]]*\]/g, ' ').replace(/\s+/g, ' ').trim();
-        if (!text || text.startsWith('—') || /^(тёмн|серебр|золот)/i.test(text)) continue;
-        // In brackets: "the reader is not sure this Province is here".
-        const bracketed = /^\(/.test(text);
-        // "Kastamonu ✓ (красный щит, …)" — the tick sits against the name and the
-        // name is followed by a SPACE before the bracket. Cut the badge of an
-        // underline first, or `^\s*\(` misses and the Province is read as a
-        // sentence of five words and thrown away.
-        text = text.replace(/[✓★]\s*/g, '').replace(/\s*\?\s*(?=\()/g, ' ').trim();
-        text = text.replace(/\s*\(.*$/, '').trim();           // the note in brackets
-        text = text.replace(/\s+—.*$/, '').trim();             // a dash note
-        // "Ottoman crescent)" — a bracket the reader could not close is a note of
-        // the board (the Muslim crescent), not a Province. No printed name ends in
-        // a bracket.
-        if (/[()]/.test(text) || text.split(/\s+/).length > 3) continue;
-        // A cell that names something other than a Province ("Trade Node-круг
-        // «Saxony»") is a note of the board: a Province name never says so.
-        if (/Trade Node|Sea Zone|икон|маркер|щит|watermark/i.test(text)) continue;
-        // "**RUM** label" is a note that the Area label is printed there, not a
-        // Province named "RUM label": the words after a name that say what kind of
-        // print it is belong to the reader.
-        text = text.replace(/\s+label$/i, '').trim();
-        if (/^(label|ярлык)$/i.test(text)) continue;
-        // A "?" in the NAME is a doubt about the name ("Rzhhev?", "Olonets?"). A
-        // "?" inside a note ("Venezia (**?подчёркнута** — флаг)") is a doubt about
-        // an underline, not about the Province, and the note is already gone above.
-        const unsure = /\?/.test(text);
-        text = text.replace(/[?✓★]/g, '').trim();
-        if (!text || !/^[A-ZÀ-Þ]/.test(text)) continue;
-        if (text.split(/\s+/).length > 3) continue;            // a sentence, not a name
-        // One Province is printed once: a cell that names it again (the gold frame
-        // repeats it) is the same Town, not a second one.
-        const list = bracketed || unsure ? uncertain : sure;
-        if (!list.includes(text) && !sure.includes(text)) list.push(text);
-    }
-    return { sure, uncertain };
-}
-
-/**
- * Is this Area a sea zone rather than a land Area? "AEGEAN ARCHIPELAGO" is the
- * one printed name that is BOTH — the board prints the label inside the island
- * group as a Sea Zone AND draws a grey-dashed Area border around the same
- * islands (Naxos, Rhodes, Creta), exactly like CORSICA & SARDINIA or
- * MACARONESIA elsewhere on the map (boards/e1f-we-1444-italy-africa-edge.md
- * §1, §2). So it is excluded from the sea-only keyword match here — the
- * table row that names it is read as a land Area like any other.
- */
-function isSeaArea(name) {
-    return /SEA\b|OCEAN|ATLANTIC|CHANNEL|BANK|MEDITERRANEAN|GULF|BAY|STRAIT|SOUND/.test(name)
-        && name !== 'AEGEAN ARCHIPELAGO';
-}
-
-/**
- * Capital markers of the boards: "London — столица", "Dresden (подчёркнута =
- * столица ›Saxony)", "Salamanca — картуш столицы". The marker sits on ONE
- * Province and names the Realm whose capital it is — the only printed fact that
- * ties a Realm to a single Province (a setup card lists them alphabetically).
- * A marker the reader flagged ("флаг", "?", "★") is NOT read: a doubt is not
- * a fact, and the row it sits in already says so.
- * @param {Array<{file:string, line:string}>} rows
- * @returns {Array<{realm:string, province:string, source:string}>}
- */
-function parseCapitals(rows, provinceOf) {
-    const out = new Map();              // Province (lower case) -> the marker
-    const NAMES = /[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\-]{2,24}/g;
-    const known = name => Object.keys(provinceOf).some(p => p.toLowerCase() === String(name).toLowerCase());
-    // A name the boards print for a Realm must be a Realm: "Papal States" is one,
-    // a run of prose is not, and a marker with no Realm is read from its Province.
-    const book = JSON.parse(fs.readFileSync(path.join(DATA, 'realms.json'), 'utf8')).realms || [];
-    /**
-     * The Realm id a printed name stands for, or null. `realmIdOfName` folds a name
-     * to a slug without joining its words ("Papal States" -> "papal states"), so
-     * the boards' own spellings are matched on the slug the realm ids use.
-     * @returns {string|null}
-     */
-    const resolveRealm = name => {
-        const key = slug(name);
-        const alias = REALM_ALIAS[key] || (book.some(r => r.id === key) ? key : null);
-        if (alias && book.some(r => r.id === alias)) return alias;
-        const byName = book.find(r => slug(String(r.name).replace('*', '')) === key);
-        return byName ? byName.id : null;
-    };
-    for (const { file, line } of rows) {
-        // The boards print a marker in the Area tables and in their prose
-        // ("- **Milano ✓** = столица ›Milan (подчёркнута, кроп U)"): both are
-        // the transcription's word on the same thing, so both are read.
-        if (!line.startsWith('|') && !line.startsWith('- ')) continue;
-        for (const mark of line.matchAll(/столиц[а-яё]*/g)) {
-            // One note of the board, not the whole row: ";" and "|" separate them,
-            // so a doubt printed about another Province cannot silence this one.
-            const from = Math.max(-1, line.lastIndexOf(';', mark.index),
-                line.lastIndexOf('|', mark.index), line.lastIndexOf('; ', mark.index));
-            const stop = [line.indexOf(';', mark.index), line.indexOf('|', mark.index)]
-                .filter(i => i > 0).sort((a, b) => a - b)[0];
-            const note = line.slice(from >= 0 ? from : 0, stop > 0 ? stop : line.length);
-            // A flagged reading is not a fact ("Sevilla — картуш (флаг: столица
-            // ›Castile — Madrid или Sevilla?)"), and a word that denies the marker
-            // says the opposite ("Lyon без подчёркивания (не столица)").
-            if (/флаг|\?|★/.test(note)) continue;
-            const start = from >= 0 ? from + 1 : 0;
-            const before = line.slice(start, mark.index).replace(/\*+/g, '');
-            if (/(^|[\s(])не\s*$/.test(before)) continue;
-            // "по Player Aid столица-Holstein = Area Jutland" reads "the capital of
-            // Holstein is the Area Jutland": a hyphen after the word names the
-            // owner of the capital, not the Province that carries it.
-            if (/^\s*столиц[а-яё]*\s*[-–—]/.test(note.slice(mark.index - start))) continue;
-            const names = [...before.matchAll(NAMES)].map(m => ({ name: m[0], at: m.index }))
-                .filter(n => !/^(player|aid|area|кроп|см|это|не|без|и)$/i.test(n.name));
-            const last = names.length ? names[names.length - 1] : null;
-            const province = last ? last.name : null;
-            // The marker follows the Province it marks ("Milano ✓ = столица"); a
-            // keyword far down a paragraph of prose marks nothing there.
-            if (last && before.length - (last.at + province.length) > 40) continue;
-            // A capital is a Province of the map: anything else before the word
-            // ("Austria-style", "Major", "сундук") is a note of the board.
-            if (!province || !known(province)) continue;
-            const after = line.slice(mark.index, stop > 0 ? stop : line.length);
-            const named = /столиц[а-яё]*[^›]{0,20}›\s*([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ.'’\- ]{1,28})/.exec(after);
-            let realm = named ? named[1].replace(/\s+(per|player|aid|кроп|см)\b.*$/i, '')
-                .replace(/\s*[,(;].*$/, '').replace(/[*_]+/g, '').trim() : '';
-            // A name the boards print for a Realm is resolved to its id here
-            // ("Papal States" -> "papal-states"); a run of prose is no Realm, and
-            // the marker is then read from its Province instead.
-            if (realm) realm = resolveRealm(realm) || '';
-            const key = province.toLowerCase();
-            // Two rows may mark one Province; the row that also names its Realm
-            // says more, so it wins over a bare marker of the same Province.
-            if (out.has(key) && (out.get(key).realm || !realm)) continue;
-            // The board names the Realm only sometimes ("London — столица" names
-            // none); the Province is the fact, the Realm is read from it later.
-            out.set(key, { province, realm: realm || null, source: file });
-        }
-    }
-    return [...out.values()].sort((a, b) => a.province.localeCompare(b.province));
-}
-
-/**
- * The faith of each Area, from the boards' printed watermarks (§15.3: "Religions
- * apply to Areas, rather than Provinces"). The boards say it in their notes, once
- * per group of Areas: "«Catholic» (Leon, Castile, Portugal, …)" and "Orthodox
- * (доминирует: Karelia/Pomorye/Novgorod/…)". The names are the abbreviations of
- * the map, so each one is resolved against the Areas the same tables gave; a name
- * that resolves to nothing is dropped, not guessed into the nearest Area. The
- * token a board prints on a row ("watermark «Diverse Faiths»") is read too.
- * @param {Array<{file:string, line:string}>} rows
- * @param {Array<{name:string}>} areas the Areas the boards printed
- * @returns {Record<string,string>} Area (as the map prints it) -> faith id
- */
-function parseFaiths(rows, areas) {
-    const FAITH = { catholic: 'catholic', orthodox: 'orthodox', muslim: 'muslim',
-        'diverse faiths': 'diverse' };
-    const known = new Map(areas.map(a => [a.name.toUpperCase(), a.name]));
-    /** Areas a board names beside a stamp but flags as a doubt: not a faith yet. */
-    const uncertainFaiths = [];
-    const out = new Map();
-    const resolve = name => {
-        const key = String(name).toUpperCase().replace(/[.’']/g, '').replace(/\s+/g, ' ').trim();
-        if (known.has(key)) return known.get(key);
-        // The board abbreviates ("Flan. & Wall."); the same word-by-word reading as
-        // EUNpr.resolveArea, kept here because the extractor runs before the game.
-        const words = key.replace(/\./g, '').split(' ').filter(w => w && w !== '&' && w !== 'AND');
-        const fits = [...known.values()].filter(full => {
-            const parts = full.toUpperCase().replace(/&/g, ' ').replace(/\./g, '')
-                .split(/\s+/).filter(w => w && w !== 'AND');
-            const used = parts.map(() => false);
-            for (const word of words) {
-                const at = parts.findIndex((p, i) => !used[i] && p.startsWith(word));
-                if (at < 0) return false;
-                used[at] = true;
-            }
-            return used.every(Boolean);
-        });
-        return fits.length === 1 ? fits[0] : null;
-    };
-    /** A name list of a board: "A; B; C", "A/B/C", "A, B" — never a sentence. */
-    const names = text => String(text).split(/[;,/]/).map(x => x.replace(/^\(+|\)+$/g, '').trim())
-        .filter(x => x && /^[A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\- &]{1,28}$/.test(x)
-            && !/^(доминирует|the|and|или|см)$/i.test(x));
-    for (const { line } of rows) {
-        // The stamp and the Area it belongs to. Three shapes are printed:
-        //  - "| ANDALUCIA | Cordoba; … | Gibraltar | **watermark «Diverse Faiths»**":
-        //    the stamp stands in the note cell and the row's first cell is the Area;
-        //  - "| TRANSYLVANIA | Torda, Hunyad | **watermark «Diverse Faiths»**": the
-        //    Area is again the first cell, the stamp just sits in the second cell;
-        //  - "**watermark «Diverse Faiths»** у восточной кромки Bohemia": the Area
-        //    is named after the stamp, in words, and is read from there.
-        // A stamp the reader flagged ("флаг", "vs", "?") marks a doubt, and a doubt
-        // is not a faith.
-        // The stamp is printed both ways: «Catholic watermark» in quotes on E1a and
-        // bare on E4 ("Muslim watermark; gold-рамки = …"). Both are the same stamp;
-        // reading only the quoted form left the Ottoman core and the beyliks with
-        // no faith at all, which is what a Crusade reads.
-        for (const mark of line.matchAll(/(?:watermark\s*«([^»]+)»)|(?:(Catholic|Orthodox|Muslim|Diverse Faiths)\s+watermarks?)/gi)) {
-            const faith = FAITH[String(mark[1] || mark[2]).trim().toLowerCase()];
-            if (!faith) continue;
-            const note = line.slice(mark.index, mark.index + 160);
-            const row = /^\|([^|]*)\|/.exec(line);
-            if (row) {
-                // In a table the row's first cell is the Area, and the stamp is
-                // printed on that row. The row's own doubts are about other things
-                // (a cartouche, a coat of arms) and do not contradict the stamp —
-                // but a doubt printed after it does: E1e stamps «Diverse Faiths»
-                // over BOHEMIA and then calls it "расхождение … флаг E7".
-                // The same reader's name as in the Area table: "(Ottoman core)" is
-                // the row's whole heading, and cutting the bracket left no name at
-                // all — the stamp was printed there and never read.
-                const whole = /^\s*\(([^)]+)\)\s*$/.exec(row[1]);
-                const first = whole ? whole[1].trim()
-                    : row[1].replace(/\s*\([^)]*\)\s*$/g, '').replace(/\[([A-Za-z]+)\]/g, '$1');
-                // "Bosnia/Hum (кромка)" names two places at the map's edge: a doubt.
-                const area = first.includes('/') ? null : resolve(first);
-                if (!area) continue;
-                const cells = line.split('|');
-                const cell = cells.find(c => c.includes(mark[0])) || '';
-                // "флаг: столица ›Castile" is the doubt of another matter on the
-                // same row; a doubt of the stamp is the nearest flag, close by.
-                const tail = cell.slice(cell.indexOf(mark[0]) + mark[0].length, cell.indexOf(mark[0]) + 90);
-                const doubt = /флаг|\bvs\b|\?/i.test(tail);
-                if (doubt) uncertainFaiths.push({ area, faith, line: line.trim().slice(0, 120) });
-                else if (!out.has(area)) out.set(area, faith);
-                continue;
-            }
-            // In prose the Area is guessed from the words around the stamp, so a
-            // doubt printed there ("board «…» vs player aid «C 5+v» — флаг") keeps
-            // the Area out: the guess is not a reading.
-            // In prose the stamp is followed by the place it is printed over:
-            // "у восточной кромки Bohemia", "над WIELKOPOLSKA", "внутри BOHEMIA-ре".
-            // The parenthesised asides are skipped, and the first name after the
-            // stamp is taken as the Area; the words after it are read for a doubt,
-            // which keeps the reading in `uncertain` instead of the faith table.
-            const flat = note.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ');
-            const after = /"[^"]*"|«[^»]*»([^«»]{0,60}?)\b([A-ZÀ-Þ][A-Za-zÀ-ÿØøÆæ.'’\-]{2,24})\b/.exec(flat);
-            const area = (after && resolve(after[2])) || null;
-            // E1e prints "watermark «Diverse Faiths» … внутри BOHEMIA-регионы;
-            // расхождение: player aid даёт Bohemia «C 5+v» … флаг E7": the board
-            // and the player aid disagree, and the reader did not settle it. That
-            // is a doubt, and a doubt goes to `faithsUncertain`, not to a faith.
-            const doubt = /флаг|\bvs\b|\?/i.test(note.slice(0, 110));
-            if (area) {
-                if (doubt) uncertainFaiths.push({ area, faith, line: line.trim().slice(0, 120) });
-                else if (!out.has(area)) out.set(area, faith);
-            }
-        }
-        // A group of Areas: "«Catholic» (Leon, Castile, …)", "Orthodox (доминирует: …)".
-        const group = /(?:«([^»]+)»|\b(Catholic|Orthodox|Muslim|Protestant|Diverse Faiths)\b)\s*\(([^)]{3,400})\)/gi;
-        for (const mark of line.matchAll(group)) {
-            const faith = FAITH[String(mark[1] || mark[2]).trim().toLowerCase()];
-            if (!faith) continue;
-            for (const name of names(mark[3].replace(/^[^:]*:\s*/, ''))) {
-                const area = resolve(name.replace(/\s*\?$/, ''));
-                if (area && !out.has(area)) out.set(area, faith);
-            }
-        }
-    }
-    // A doubt of one board does not outlive a plain reading of another: the group
-    // line of E2 says "Diverse Faiths (Transylvania)" without any question mark.
-    return { faiths: Object.fromEntries([...out].sort((a, b) => a[0].localeCompare(b[0]))),
-        uncertain: uncertainFaiths.filter(u => !out.has(u.area)) };
-}
-
-/**
- * DEBT-DC-1/DEBT-DC-2: the Distant Continents board (`boards/e3-distant-
- * continents.md`) prints no "| Area | Provinces |" table at all — unlike
- * WE/EE/ME it is read as free prose (shields and circle-numbers crop by
- * crop), so `parseAreas()`'s table walk cannot see it and every DC-only
- * Realm's Capital Area was invisible to `data/areas.json`. The survey itself
- * is already careful and cited (every name below is quoted verbatim from
- * e3's own numbered sections), so this is transcribed by hand from that
- * prose rather than guessed by a second, fragile table-shaped regex.
- *
- * Every named Province the board draws with a shield is its OWN Area of one
- * Province (`realm-player-aid-distant-continents.md` prints the Capital Area
- * of a DC Realm as that same shield's name — "Timbuktu | Timbuktu",
- * "Aztec | Mexico" — never a group of several Provinces under one label, the
- * way WE/EE areas hold 3-6 Provinces each).
- *
- * A Territory (a circle-numbered Area with no shield) is not owned by
- * anyone at 1444 — Colonize/Explore fills it in later — so it is recorded
- * with an empty Province list and its own `territory` number (the circle
- * the rules match a Discover roll against, 05:68-79); `emptyArea()`-style
- * NPR logic already treats a Province-less Area as "nobody's land", so this
- * costs the ownership tests nothing while it still answers DEBT-DC-2.
- *
- * 'Kazakhstan' (Northern & Central Asia) was missing from this table even
- * though the board prints it as an ordinary underlined Province shield
- * between Nogai and Chagatai — the same board doc (e3-distant-continents.md
- * §5), the realm player aid (capital "Kazakh"), and the scenario map notes
- * all independently name it. Found and added while reading that inset's
- * adjacency for DEBT-MAP-1; areas.json grew from 195 to 196 areas.
- */
-const DISTANT_PROVINCES = {
-    'AMERICA (green «1»)': ['Mexico', 'Central America', 'Quito', 'Cuzco', 'Charcas', 'Chile'],
-    'AFRICA (green «2»)': ['Timbuktu', 'Songhai', 'Mali', 'Katsina', 'Benin', 'Upper Egypt',
-        'Ethiopia', 'Adal', 'Ajuuraan', 'Central Africa', 'Kongo', 'Kilwa', 'Mutapa', 'Madagascar'],
-    'INDIA & ARABIA (green «3»)': ['Khiva', 'Samarkand', 'Isfahan', 'Basra', 'Herat', 'Balkh',
-        'Delhi', 'Fars', 'Baluchistan', 'Najd', 'Hejaz', 'Hormuz', 'Gujarat', 'Doab', 'Deccan',
-        'Bengal', 'Goa', 'Coromandel', 'Yemen'],
-    'FAR EAST (green «4»)': ['Beijing', "Xi'an", 'Chengdu', 'Hangzhou', 'Canton', 'Korea',
-        'Honshu', 'Kyushu', 'Siam', 'Burma', 'Aceh', 'Malacca', 'Brunei', 'Java'],
-    'NORTHERN & CENTRAL ASIA': ['Volga', 'Tyumen', 'Oirat', 'Nogai', 'Kazakhstan', 'Chagatai',
-        'Mongolia', 'Manchu', 'Furdan'],
-};
-/** name -> circle number (05:68-79's Discover roll target). */
-const DISTANT_TERRITORIES = {
-    'AMERICA (green «1»)': { 'Hudson Bay': 3, Canada: 2, 'Great Plains': 2, 'Great Lakes': 2,
-        Virginia: 1, 'New England': 1, California: 2, Mississippi: 2, Florida: 2, Antilles: 1,
-        'New Granada': 2, Guyana: 2, Amazonas: 3, Pernambuco: 1, Bahia: 1, 'Minas Gerais': 3,
-        'Rio de Janeiro': 2, 'La Plata': 2 },
-    'AFRICA (green «2»)': { 'Gold Coast': 2, Angola: 1, 'Cape of Good Hope': 2, Natal: 2 },
-    'FAR EAST (green «4»)': { Philippines: 1, 'South Sumatra': 1, Moluccas: 1, Vogelkop: 2,
-        Papua: 3, Timor: 1, 'Western Australia': 2, 'Eastern Australia': 1, 'Southern Australia': 2 },
-    'NORTHERN & CENTRAL ASIA': { Ural: 1, 'West Siberia': 1, 'East Siberia': 1, Okhotsk: 1 },
-};
-const DC_SOURCE = 'boards/e3-distant-continents.md';
-
-function parseDistantAreas() {
-    const areas = [];
-    const province = {};
-    for (const names of Object.values(DISTANT_PROVINCES)) {
-        for (const name of names) {
-            areas.push({ name: name.toUpperCase(), provinces: [name], uncertain: [],
-                boards: [DC_SOURCE], owners: [], religion: null });
-            province[name] = name.toUpperCase();
-        }
-    }
-    for (const byName of Object.values(DISTANT_TERRITORIES)) {
-        for (const [name, circle] of Object.entries(byName)) {
-            areas.push({ name: name.toUpperCase(), provinces: [], uncertain: [],
-                boards: [DC_SOURCE], owners: [], religion: null, territory: circle });
-        }
-    }
-    return { areas, province };
-}
-
-function parseAreas() {
-    const dir = 'boards';
-    // Every board that prints "| Area | Provinces |": Western Europe (e1a-e1f),
-    // Eastern Europe (e2) and the Near East (e4). The other boards print sea
-    // labels and markers, not province lists.
-    const list = fs.readdirSync(files(dir)).filter(f => /^e[124][a-f]?[-.].*\.md$/.test(f)).sort();
-    /** @type {Map<string, {name:string, provinces:string[], uncertain:string[], boards:string[], owners:string[]}>} */
-    const areas = new Map();
-    const seen = new Map();          // province -> Area (first board wins)
-    const conflicts = [];
-    const unnamed = [];              // a row with Provinces whose heading is a note
-    for (const name of list) {
-        const rel = dir + '/' + name;
-        for (const rawLine of read(rel).split('\n')) {
-            // A quoted player-aid cite inside a cell ("Poland \| (Maz. & Malop.)")
-            // prints an escaped pipe for a literal "|" character, same as any
-            // markdown table. `[^|]*` does not know the backslash and ends the
-            // column there — Sandomierz's own cell (MAZOVIA & MALOPOLSKA, e2) was
-            // being cut in half by one such cite in the Province BEFORE it, and
-            // "Sandomierz" fell into the notes column instead of the Provinces one.
-            // Hidden here, restored right after the column split.
-            const ESCAPED_PIPE = '\u0001';
-            const line = rawLine.replace(/\\\|/g, ESCAPED_PIPE);
-            const cells = /^\|([^|]*)\|([^|]*)\|([^|]*)\|/.exec(line);
-            if (!cells) continue;
-            for (let i = 1; i <= 3; i++) cells[i] = cells[i].replace(new RegExp(ESCAPED_PIPE, 'g'), '|');
-            // "WALES & WESSEX (коричневая)" -> "WALES & WESSEX": the colour of the
-            // mass is a note of the board, not part of the printed Area name.
-            // "LOMBAR[DI]" — the transcription puts the letters it could not read
-            // with certainty in brackets; the Area itself is LOMBARDI, so the
-            // brackets are dropped and their letters kept, not invented.
-            const raw = cells[1].trim();
-            // A heading that is ONLY a bracket — "(Ottoman core)", "(beyliks)",
-            // "(Persia?)" — is the reader's own name for a stretch whose Area label
-            // the board does not print. Cutting a trailing bracket first would leave
-            // an empty name and take the whole row with it: eleven Ottoman Provinces,
-            // Trebizond, Karaman, Tabriz. Such a name is kept and marked as the
-            // reader's; the notes column says which printed labels cover it.
-            let reader = false;
-            let area = raw;
-            const only = /^\(([^)]+)\)$/.exec(raw);
-            // An Area NAME is compared in capitals across the whole engine
-            // (`areaHolders`, `EURules` creed counts, the bot's Area lookups), so a
-            // reader's name is stored the same way; `readerName` remembers it was
-            // not printed that way.
-            if (only) {
-                // `(island)` is a note on the row, not a name — the row names Malta
-                // under a Sicily card. `(beyliks)` is a note too — the cell prints
-                // TWO Area labels of its own ("RUM label", "NORTHERN ANATOLIA
-                // label"), so the four Provinces under it belong to those, not to
-                // a stand-in Area named after the note. A reader's own name is
-                // taken only when it is capitalised English ("Ottoman core",
-                // "Persia?"); a lower-case or Russian word stays `area = raw` so
-                // the row below falls through to `unnamed` instead of inventing an
-                // Area that was never named — the row is still kept in the report,
-                // not silently dropped.
-                const phrase = only[1].trim().replace(/\?$/, '');
-                if (/^[A-ZÀ-Þ]/.test(phrase) && !isSeaArea(phrase.toUpperCase())) {
-                    area = phrase.toUpperCase();
-                    reader = true;
-                }
-            }
-            else {
-                area = area.replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+/g, ' ')
-                    .replace(/\[([A-Za-z]+)\]/g, '$1');
-            }
-            // A printed Area name is all capitals ("WALES & WESSEX"); a reader's own
-            // name is a written phrase ("Ottoman core"). Both are read, but a lower-
-            // case bracket ("(island)", "(beyliks)") is not a name at all — it is a
-            // note, and a row with Provinces under it goes to `unnamed` of the
-            // report instead of being invented into an Area.
-            const PRINTED = /^[A-ZÀ-Þ][A-ZÀ-Þ &.,''’\[\]-]{2,}$/;
-            const READER = /^[A-ZÀ-Þ][A-Za-zÀ-ÿ &.,''’\/-]{2,}$/;
-            const cell = parseProvinceCell(cells[2]);
-            if (!(reader ? READER : PRINTED).test(area) || isSeaArea(area)) {
-                // Table headers ("Area") and legend rows are not land: only a heading
-                // that reads like a place may ask the transcription for a name.
-                const legend = /^(Area|Зона|Узел|Обозначение|Провинция|Province)\b/i.test(raw)
-                    || /^(Provinces|Провинция)$/i.test(String(cells[2]).trim());
-                if (cell.sure.length && !legend) {
-                    unnamed.push({ board: name, name: raw, provinces: cell.sure.slice() });
-                }
-                continue;
-            }
-            if (!cell.sure.length && !cell.uncertain.length) continue;
-            // An index table repeats a name with a colour ("BOHEMIA | золотой");
-            // parseProvinceCell already dropped those, so this is a real Area.
-            if (!areas.has(area)) areas.set(area, { name: area, provinces: [], uncertain: [], boards: [], owners: [] });
-            const entry = areas.get(area);
-            if (reader) entry.readerName = true;
-            if (!entry.boards.includes(name)) entry.boards.push(name);
-            for (const province of cell.sure) {
-                if (entry.uncertain.includes(province)) continue;   // now printed for sure
-                if (!entry.provinces.includes(province)) entry.provinces.push(province);
-                if (seen.has(province) && seen.get(province) !== area) {
-                    if (!conflicts.some(c => c.province === province && c.a === seen.get(province) && c.b === area)) {
-                        conflicts.push({ province, a: seen.get(province), b: area });
-                    }
-                } else {
-                    seen.set(province, area);
-                }
-            }
-            // A name the board prints with a "?" is still the best reading of that
-            // Province, so it gets the Area — but it is listed as uncertain too.
-            for (const province of cell.uncertain) {
-                if (entry.provinces.includes(province)) continue;
-                if (!entry.uncertain.includes(province)) entry.uncertain.push(province);
-                if (!seen.has(province)) seen.set(province, area);
-            }
-            // "| JUTLAND | Vestjylland… | … | ›Denmark (…); Holstein — NPR |" — the
-            // Realm that holds the Area, as the board's last cell prints it. In an
-            // index table the same cell is a Province list, so this only reads a
-            // flag mark, never a bare name.
-            const own = /›([^;)+]+)/.exec(cells[3]);
-            if (own) {
-                const who = own[1].trim().replace(/\s*\(.*$/, '').trim();
-                if (who && who.split(/\s+/).length <= 3 && !entry.owners.includes(who)) entry.owners.push(who);
-            }
-        }
-    }
-    // Some boards print a table whose first column IS the Province and name the
-    // Area in the heading above it: "### Lower Saxony" over "| Province |
-    // Подчёркивание | …". The heading is the only word on the Area there, so it is
-    // read and the rows below it are that Area's Provinces. A heading the reader
-    // put in brackets or split with "/" names a doubt or two things at once, and
-    // is skipped.
-    for (const name of list) {
-        const rel = dir + '/' + name;
-        let section = null;
-        let firstColumn = false;
-        const lines = read(rel).split('\n');
-        for (const [at, line] of lines.entries()) {
-            const head = /^###\s+(.+)$/.exec(line);
-            if (head) {
-                // "### WIELKOPOLSKA / восточная кромка" names one Area and the part
-                // of the map it sits on: the first word before the slash is the
-                // Area, the rest is where the reader cropped the board.
-                const label = head[1].split(/\s*\(/)[0].split(/\s*\//)[0].trim();
-                section = /^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ &.,'’\-]{2,}$/.test(label)
-                    ? label.toUpperCase() : null;
-                firstColumn = false;
-                continue;
-            }
-            if (!line.startsWith('|')) { firstColumn = false; continue; }
-            const cells = line.split('|').slice(1, -1).map(c => c.trim());
-            if (/^(Province|Провинция)$/i.test(cells[0] || '')) { firstColumn = true; continue; }
-            if (!firstColumn || !section) continue;
-            if (!/^[-: ]+$/.test(cells[0] || '')) {
-                const province = String(cells[0] || '').replace(/[*✓★?]/g, '').trim();
-                // À-ÿ (Latin-1 Supplement) covers Kraków's ó but not Poznań's ń —
-                // the Polish diacritics ą ć ę ł ń ó ś ź ż sit in Latin Extended-A,
-                // one code block further out. Without them this is the ONLY name
-                // in the whole corpus that silently failed the full-string match
-                // here (WIELKOPOLSKA's own first Province, dropped while Kalisz,
-                // Sieradz, Silesia, Danzig, Kulm right below it were kept).
-                if (/^[A-ZÀ-ÞĄĆĘŁŃÓŚŹŻ][A-Za-zÀ-ÿØøÆæąćęłńóśźż.'’\- ]{2,24}$/.test(province)
-                    && !isSeaArea(province.toUpperCase())) {
-                    if (!areas.has(section)) {
-                        areas.set(section, { name: section, provinces: [], uncertain: [], boards: [], owners: [] });
-                    }
-                    // A Province an Area table already placed keeps that Area: the
-                    // heading pass only adds land the tables did not name.
-                    const held = seen.get(province);
-                    const entry = areas.get(section);
-                    if (!entry.boards.includes(name)) entry.boards.push(name);
-                    if (held && held !== section) {
-                        // Two boards print one Province in two Areas (Bremen is in
-                        // WESTPHALIA on E1b and under "Lower Saxony" on E1e). The
-                        // first reading keeps it, and the doubt is printed instead
-                        // of being resolved in silence.
-                        if (!conflicts.some(c => c.province === province && c.a === held && c.b === section)) {
-                            conflicts.push({ province, a: held, b: section });
-                        }
-                    } else if (!held) {
-                        if (!entry.provinces.includes(province)) entry.provinces.push(province);
-                        seen.set(province, section);
-                    }
-                }
-            }
-        }
-    }
-    const provinceOf = {};
-    for (const area of areas.values()) for (const p of area.provinces) provinceOf[p] = area.name;
-    // A name read with a "?" gets its Area above, and is named here as a doubt:
-    // the screen prints "?" by it instead of passing a guess off as print.
-    const uncertain = {};
-    for (const area of areas.values()) {
-        for (const p of area.uncertain) {
-            if (provinceOf[p]) continue;
-            if (!uncertain[p]) uncertain[p] = { area: area.name, why: '?' };
-        }
-    }
-    // The capital markers are printed in the same tables, so they are read in the
-    // same pass: one walk over the boards, and the Province of a Realm's capital
-    // cannot disagree with the Area table it came from.
-    const rows = [];
-    for (const name of list) {
-        for (const line of read(dir + '/' + name).split('\n')) rows.push({ file: dir + '/' + name, line });
-    }
-    const capitals = parseCapitals(rows, provinceOf);
-    // The faiths are read after the Areas, because a printed name is resolved
-    // against them: a name that matches no Area is a note of the board, not faith.
-    const { faiths, uncertain: faithsUnsure } = parseFaiths(rows, [...areas.values()]);
-    // Kept on the Area itself as well, because the game reads an Area's faith from
-    // the Area (EUNpr.area), not from a side table. A board is still the source.
-    for (const area of areas.values()) {
-        area.religion = faiths[area.name] || null;
-    }
-    // Rows the boards print with Provinces but whose heading is a note rather than a
-    // name. They are kept in the report so they are VISIBLE: a land of eleven Towns
-    // that no Area holds is a debt of the transcription, not a silence.
-    return { areas: [...areas.values()], province: provinceOf, uncertain, conflicts, capitals,
-        unnamed, faiths, faithsUncertain: faithsUnsure };
 }
 
 /** "r01c01, ADM-01-1" -> { position: 'r01c01', id: 'ADM-01-1' }. */
@@ -2120,7 +1774,7 @@ function parseTradeNode(cell) {
     }
     const maritime = /\sM$/.test(text);
     const name = text.replace(/\sM$/, '').trim();
-    return { name, id: slug(name), maritime, grey, secondary, requirement };
+    return { name, id: tradeNodeId(name), maritime, grey, secondary, requirement };
 }
 
 function parseTradeCards() {
@@ -2205,12 +1859,22 @@ export function build() {
     // One record per realm: the aid gives tax/capital, the setup card the rest.
     const byId = new Map();
     for (const r of aid) {
+        const capital = year => {
+            if (!r['y' + year]) return null;
+            const pair = r.capitalArea.split('/').map(s => s.trim());
+            return pair.length === 1 ? pair[0] : pair[year === 1444 ? 0 : 1];
+        };
+        const capitals = { capitalArea1444: capital(1444), capitalArea1618: capital(1618) };
         const prev = byId.get(r.id);
-        if (!prev) { byId.set(r.id, { ...r, boards: [r.board] }); continue; }
+        if (!prev) { byId.set(r.id, { ...r, ...capitals, boards: [r.board] }); continue; }
         // The same Realm may be listed on two boards (a capital on the other map).
         prev.boards.push(r.board);
         if (r.y1444 && !prev.y1444) prev.y1444 = r.y1444;
         if (r.y1618 && !prev.y1618) prev.y1618 = r.y1618;
+        for (const key of ['capitalArea1444', 'capitalArea1618']) {
+            if (capitals[key] && prev[key] && capitals[key] !== prev[key]) throw new Error(`${r.id}: two ${key} values`);
+            if (capitals[key]) prev[key] = capitals[key];
+        }
     }
 
     const setups = parseSetupCards();
@@ -2226,7 +1890,7 @@ export function build() {
     const realms = [...byId.values()].map(r => {
         const tax1444 = r.y1444 ? r.y1444.tax : null;
         const setup = r.setup || null;
-        // DEBT-BOT-4: a Realm with no 1444 tax AND no 1444 setup card never sat at
+        // A Realm with no 1444 tax AND no 1444 setup card never sat at
         // the 1444 table at all — it is a `*` Realm the aid itself foots as "only
         // present on the 1618 map" (e.g. Spain, Russia, Polish-Lithuania). The
         // Netherlands is the one name that looks the same (tax1444 === null) but
@@ -2239,7 +1903,9 @@ export function build() {
             name: r.name,
             boards: r.boards,
             section: r.section,
-            capitalArea: r.capitalArea,
+            capitalArea: r.capitalArea1444 || r.capitalArea1618 || r.capitalArea,
+            capitalArea1444: r.capitalArea1444 || null,
+            capitalArea1618: r.capitalArea1618 || null,
             religion1444: r.y1444 ? r.y1444.religion : null,
             tax1444,
             hasVassalToken: r.y1444 ? !!r.y1444.vassal : null,
@@ -2247,19 +1913,26 @@ export function build() {
             marker1444: r.marker || '',
             religion1618: r.y1618 ? r.y1618.religion : null,
             tax1618: r.y1618 ? r.y1618.tax : null,
+            overlord1618: r.y1618 ? r.y1618.overlord : null,
             printed: { y1444: r.y1444 ? r.y1444.printed : null, y1618: r.y1618 ? r.y1618.printed : null },
             setup,
+            // The 1618 card of the same Realm, when a Scenario table prints it.
+            setup1618: r.setup1618 || null,
             set,
             source: r.source,
         };
     }).sort((a, b) => a.id.localeCompare(b.id));
 
+    // The 1618 Setup Cards, as the Scenario tables print them.
+    attachSetup1618(realms);
     // `→ Burgundy` in the aid is a printed name: link it to an id when one exists.
     for (const r of realms) {
-        const needle = String(r.overlord1444 || '').replace(/[*()]/g, '').trim().toLowerCase();
-        r.overlordId1444 = needle
-            ? (realms.find(x => x.name.replace(/[*()]/g, '').trim().toLowerCase() === needle) || {}).id || null
-            : null;
+        for (const year of [1444, 1618]) {
+            const needle = String(r['overlord' + year] || '').replace(/[*()]/g, '').trim().toLowerCase();
+            r['overlordId' + year] = needle
+                ? (realms.find(x => x.name.replace(/[*()]/g, '').trim().toLowerCase() === needle) || {}).id || null
+                : null;
+        }
     }
 
     const symbols = parseSymbols().map(s => {
@@ -2272,20 +1945,13 @@ export function build() {
     const symbols2 = symbols.map(s2 => TERMS.has(s2.id) ? { ...s2, kind: 'term', icon: null } : s2);
 
     const actionCards = parseActionCards();
-    const areaBookWE = parseAreas();
-    const distant = parseDistantAreas();
-    // The Main Map's Areas (from the table walk) and the Distant Continents'
-    // (hand-transcribed from e3's prose, DEBT-DC-1) are two disjoint books —
-    // checked disjoint above — concatenated into the one `areas.json` every
-    // reader (EUNpr, EUView, the bot) already expects as a single table.
-    const areaBook = {
-        ...areaBookWE,
-        areas: areaBookWE.areas.concat(distant.areas),
-        province: { ...areaBookWE.province, ...distant.province },
-    };
+    const geography = buildGeography(ROOT);
     const tradeCards = parseTradeCards();
-    const curia = parseCuria();
+    const curia = parseCuria(realms);
     const scenarios = parseScenarios(realms);
+    for (const scenario of scenarios.scenarios) for (const area of scenario.offLimitsAreas || []) {
+        if (!Object.hasOwn(geography.adjacency, area)) throw new Error(`${scenario.id}: unknown off-limits Area ${area}`);
+    }
     const bots = parseBots();
     const targeting = parseTargeting();
     const extra = parseIdeasAndMissions();
@@ -2333,12 +1999,15 @@ export function build() {
         noteTokens: aliases.filter(a => a.kind === 'note').length,
         actionCards: actionCards.cards.length,
         actionGroups: actionCards.groups.length,
-        areas: areaBook.areas.length,
-        areaProvinces: Object.keys(areaBook.province).length,
-        areaConflicts: areaBook.conflicts.length,
-        areaUnnamed: areaBook.unnamed.map(u => u.name + ' (' + u.provinces.length + ')'),
-        capitals: areaBook.capitals.length,
-        faiths: Object.keys(areaBook.faiths).length,
+        geography: Object.fromEntries(Object.entries(geography.years).map(([year, data]) => [year, {
+            areas: data.areas.length, provinces: Object.keys(data.province).length,
+            territories: data.areas.filter(a => a.territory).length, capitals: data.capitals.length,
+            faiths: Object.keys(data.faiths).length, ports: Object.keys(data.ports).length,
+            hreProvinces: data.hre.provinces.length,
+        }])),
+        landLinks: geography.edges.length,
+        seaZones: geography.seas.zones.length,
+        seaConnections: geography.seas.connections.length,
         tradeCards: tradeCards.length,
         tradeGoods: [...new Set(tradeCards.map(c => c.good))].length,
         tradeNodes: [...new Set(tradeCards.flatMap(c => c.nodes.map(n => n.id)))]
@@ -2369,14 +2038,9 @@ export function build() {
         })(),
         'cards.json': { version: 1, source: 'cards/actions-*.md', groups: actionCards.groups, cards: actionCards.cards },
         'trade.json': { version: 1, source: 'cards/trade-*.md', alias: TRADE_NODE_ALIAS, cards: tradeCards },
-        'areas.json': { version: 1,
-            source: 'boards/e[124][a-f]?-*.md (Areas and their Provinces, as the boards print them)',
-            areas: areaBook.areas, province: areaBook.province,
-            uncertain: areaBook.uncertain, conflicts: areaBook.conflicts,
-            capitals: areaBook.capitals, faiths: areaBook.faiths,
-            faithsUncertain: areaBook.faithsUncertain },
+        'geography.json': geography,
         'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
-            cards: parseEvents() },
+            cards: parseEvents(realms) },
         'curia.json': { version: 1,
             source: 'scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)',
             scenarios: curia.scenarios },

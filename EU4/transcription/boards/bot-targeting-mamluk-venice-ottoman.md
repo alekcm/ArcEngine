@@ -4,6 +4,8 @@
 
 **Чтение:** `START` — исходный бросок. Строка цели перечисляет исходящие стрелки и числа на них; стрелка без числа — единственная неподписанная стрелка. Одинаковые названия в одной схеме относятся к одному узлу, а у целей без исходящих стрелок отдельной строки нет. Правила допустимости целей, замены и выбора потомков — `rules/solo-bot-04-06-limitations-warfare-targeting.md`, Targeting Charts. Обозначения `>Realm`, `Realm in Area`, `Owner of Province` сохранены.
 
+**Перепечатки в книге II:** `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf` — OttomanBot: PDF 9, печатная 17; VeniceBot и MamlukBot: PDF 11, печатная 21.
+
 ## MamlukBot
 
 **Setup Card:** 015-1.

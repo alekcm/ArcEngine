@@ -34,6 +34,15 @@ Set the game up as described on page 6 of the Main Rules, with the following add
 
 Use the 1444 setup side of the Western Europe, Eastern Europe, and Distant Continents map boards. Large parts of Northern Europe are off-limits, as shown by the shaded region of the map image below.
 
+**Основная схема 1444 на пяти игроков:** `EU4/Карты/S2-03 5P.PNG` (1440 × 863); PDF, физическая страница 4, печатные 6–7.
+
+- **Вне игры:** NETHERLANDS, FLANDERS & WALLONIA, RHINELAND, BOHEMIA, **BAVARIA & SWABIA**.
+- **В игре:** AUSTRIA, TIROL, SWITZERLAND.
+- Британия, Ирландия, северная полоса Европы и вставка Northern & Central Asia находятся под тенью. Видимая раскраска держав под затенением не означает доступности.
+- **ROYAL HUNGARY, HUNGARIAN PLAIN и TRANSYLVANIA закрыты в основном старте.**
+
+Вариант 1618 на шесть игроков отдельно добавляет эти три венгерские области. Его схема — `EU4/Карты/S2-03 6P.PNG` (1591 × 940); команды, порядок хода, колоды и дополнительные ресурсы сохранены в разделе варианта ниже.
+
 ### Trade Deck
 
 Take out all cards that are marked with a †, as well as T09-1 and T16-1, and set them aside. From the cards set aside, return the cards marked with a [green 2] or a [orange 3] symbol to the Trade deck. The remaining cards that were set aside may only be added to the Trade deck later (see main rules, section 12.6, p. 35).
@@ -141,4 +150,4 @@ Realm setups are also described on the Setup Cards, which should be handed to th
 | Age II | 21A-1, 22A-1, 23A-1, 24A-3; 251B, 255B, 259B; 202-1, 204-1, 206-1, 214-1, 215-1 | 21A-2, 22A-2, 23A-2, 24A-4; 254B, 257B, 258B; 202-2, 204-2, 206-2, 214-2, 215-2 |
 | Age III | 31A-1, 32A-1, 33A-1, 34A-3; 357B, 359B, 361B; 302-1, 304-1, 306-1, 314-1, 315-1 | 31A-2, 32A-2, 33A-2, 34A-2; 351B, 354B, 362B; 302-2, 304-2, 306-2, 314-2, 315-2 |
 
-**Примечание о пропущенных значках:** в разделе Trade Deck в оригинале после «return the cards marked with a … or a … symbol» стоят два значка Trade Card (цветные квадраты с цифрой). При извлечении текста PDF они не перенеслись. По визуальной сверке значков: первый — **[green 2]** (маркер Африки, xref 19, зелёный квадрат с цифрой 2), второй — **[orange 3]** (маркер India & Arabia, xref 21, оранжевый квадрат с цифрой 3). Сопоставление подтверждено формулировной S1-03 («return the cards marked with a [green 2] symbol») и цветами континентальных маркеров на карте.
+**Значки Trade Deck:** **[green 2]** — зелёный квадрат с цифрой 2, маркер Африки; **[orange 3]** — оранжевый квадрат с цифрой 3, маркер India & Arabia.

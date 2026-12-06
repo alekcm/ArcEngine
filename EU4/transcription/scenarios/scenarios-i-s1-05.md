@@ -36,6 +36,8 @@ Set the game up as described on page 6 of the main rules, with the following add
 
 Use the 1618 setup side of the Western Europe and Distant Continents map boards.
 
+**Карта на печатной странице 14:** Western Europe и четыре мини-карты Distant Continents, сторона 1618, без дополнительного затенения. Eastern Europe в изображение не входит. Общая география — `../../review/areas.md`.
+
 ### Monarch Power
 
 All PRs start with 3 extra [Monarch Power]. They may choose what types these [Monarch Power] should be, but can start with no more than 5 [Monarch Power] of any particular type.
@@ -78,10 +80,6 @@ We recommend including the following DNPRs, with [DNPR tokens] placed below PR [
 - **›Hungary** (pink), <u>Poszony</u> (C), Sopron, Zagreb, and Rijeka
 - **›Viceroyalty of Peru** (bright green), <u>Cuzco</u> (C), Quito, New Granada, Charcas, Chile, and La Plata
 - **›Viceroyalty of New Spain** (orange), <u>Mexico</u> (C), Central America, Florida, and Antilles.
-
-### Изображение карты, страница 14
-
-Иллюстрация показывает сторону 1618 игрового поля Western Europe и четыре карты Distant Continents; территории и исходные символы напечатаны на изображении поля. Текстовые инструкции к используемым полям и размещению DNPR приведены выше. Подробная расшифровка всех надписей и знаков карты ещё не выполнена.
 
 ## Player Realm Setups
 

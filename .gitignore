@@ -1,6 +1,8 @@
 # Do not upload to GitHub: personal stuff and what gets built by itself. A leading "/" — root only
 # (without it build/ would also hide claude/skills/build/).
 /.claude/
+# Scratch runs of the rules probes (in-repo so they resolve relative imports).
+/.arena/
 /upload.bat
 /_utils/.backups/
 /build/

@@ -17,11 +17,11 @@ const EUView = {
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
-        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'start', 'say', 'undo',
+        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -30,13 +30,15 @@ const EUView = {
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botSeat', 'botTurn', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
-            'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'cardinal', 'papalAction'],
-        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'say',
+            'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
+            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
+            'replaceDeadPaper'],
+        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'say',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
-            'recruit', 'disband', 'refreshManpower', 'move', 'fight', 'retreat',
+            'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace',
             'research', 'scoreMission', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -45,8 +47,10 @@ const EUView = {
             'convertArea', 'stateReligion', 'papalAction', 'scorePrestige', 'seatCuria',
             'retire', 'botEvent', 'botCard', 'botScore', 'botSiege',
             'botDefend', 'botAction', 'botPass', 'botClaim', 'botRecruit', 'botMarch', 'botEndChart', 'botDeclareWar',
-            'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
-            'botSpendInfluence', 'cardinal', 'papalAction'],
+            'botNaval', 'botInfluence', 'botAnnex', 'botAlliance', 'botMarriage', 'botCovert',
+            'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
+            'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
+            'replaceDeadPaper'],
         spectator: [],
     },
 
@@ -63,10 +67,11 @@ const EUView = {
         return {
             seq: state.seq,
             phase: state.phase,
-            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '' },
+            opts: { maxSeats: state.opts.maxSeats, scenario: state.opts.scenario || '', startYear: EUGeography.year(state) },
             // The starting Missions this seat chooses from before the start (S2-01):
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
+            provinceChoice: own ? EURules.provinceChoiceOf(state, seat) : null,
             seats: state.seats.map(s => ({
                 seat: s.seat,
                 name: s.name,
@@ -80,6 +85,9 @@ const EUView = {
             // Every mat is public on a real table: ducats, towns and units are
             // printed tokens. Hidden information arrives with the card hand (V2).
             mats: state.mats,
+            // §13: the Unrest the table has laid on the Towns of Realms without a mat
+            // — `{ bohemia: ['Praha', …] }`, read from the same list the rules write.
+            nprUnrest: state.nprUnrest,
             pending: state.pending,
             round: state.round.slice(-3),
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
@@ -189,7 +197,7 @@ const EUView = {
                                 .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
                         });
                         return { units: d.units, mc: d.mc, ally: d.ally,
-                            capitalArea: String(realm.capitalArea || '').toUpperCase() === String(where).toUpperCase() };
+                            capitalArea: EUGeography.capitalArea(realm, state) === EUGeography.areaName(where, state) };
                     })() })),
                 }));
                 // The NPRs a PR may still declare War on: every other Realm without
@@ -207,7 +215,7 @@ const EUView = {
                     allyHalf: EURulesData.NPR.ALLY_HALF,
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
-                    said: 'провинции NPR читаются по печатной столичной области: картуш столицы называет одну провинцию, остальные делят державы этой области по напечатанному налогу, а земля вассала считается землёй сюзерена для войны и мира',
+                    said: 'владения NPR 1444 читаются точной переписью стартовых карт; только провинция, которой в переписи нет, делится по области и налогу — это эвристика, а не карта владельцев',
                 };
             })(),
             // §20.2 and §21 (V25): a table that plays without bots says so with
@@ -435,6 +443,12 @@ const EUView = {
             // being fought. Dice and casualties are public, as on a real table.
             battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8),
             adjacency: state.adjacency || {},
+            // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
+            // the game has ended (§4.7). Ships themselves are in `mats` armies.
+            protection: state.protection || {},
+            final: state.final || null,
+            // The Sea spaces this Realm's Ships reach this turn (the rule's own list).
+            naval: Number.isInteger(seat) ? EURules.navalTargets(state, seat) : [],
             // Movement and Battle numbers, so the panel prints instead of guessing.
             war: {
                 move: EURulesData.WAR.LAND_MOVE,
@@ -456,7 +470,13 @@ const EUView = {
                         atkUnits: atk ? atk.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0,
                         defUnits: def ? def.armies.reduce((n, a) => n + a.units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).reduce((k, u) => k + u.count, 0), 0) : 0 };
                 }),
-                marriages: (state.mats[seat] && state.mats[seat].marriages) || [],
+                // §11.2: a token may be on its Disputed Succession side; the panel
+                // keeps the Realm's name and says which tokens are disputed.
+                marriages: ((state.mats[seat] && state.mats[seat].marriages) || [])
+                    .map(m => (m && typeof m === 'object' ? m.realm : m)).filter(Boolean),
+                disputed: ((state.mats[seat] && state.mats[seat].marriages) || [])
+                    .filter(m => m && typeof m === 'object' && m.disputed)
+                    .map(m => m.realm),
                 alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
                 maxMarriages: EURulesData.DIPLO.MARRIAGES,
                 maxAlliances: EURulesData.DIPLO.ALLIANCES,
@@ -480,8 +500,11 @@ const EUView = {
                 hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
                     const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
                         .find(m => m.id === h.id) || null;
+                    // §4.7: a Mission in hand is shown with the table's own verdict
+                    // of its requirement — the player reveals the ones that hold.
+                    const met = seat >= 0 && state.mats[seat] ? EURules.missionMet(state, state.mats[seat], h.id) : null;
                     return { id: h.id, scored: h.scored, title: face ? face.title : h.id,
-                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '' };
+                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met };
                 }),
                 size: EURulesData.CARDS.MISSIONS,
                 milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,
@@ -597,8 +620,11 @@ const EUView = {
 
     /** Which state fields does the view read? Used by the guard check. */
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
-        'battles', 'adjacency', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
+        'battles', 'adjacency', 'protection', 'final', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
+        // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
+        // the board, and the panel shows who suffers it.
+        'nprUnrest',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks'],
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
 };

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
 
-const LAYER = ['js/eu/EUData.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
+const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 function page() {
@@ -51,15 +51,23 @@ test('бюджет: налог с городов и вассалов сходи�
     assert.equal(tax.ducats, 12);
     assert.equal(tax.small + tax.large, 9);
 
-    // The aid prints Venice as "7+v": 7 ducats and a Vassal token. A small town is
-    // 1 and Naxos is ½, so the card reads 6 towns + a vassal = 7.5 on the mat; the
-    // printed 7 is a rounding of the same position, and the mat is what the game counts.
+    // The aid prints Venice as "7+v": 7 ducats and one Vassal token. A Vassal counts
+    // in pairs (the owner's rule), so the single odd Vassal adds nothing: Venice is 7.
     const venice = matOf(P, 'venice');
-    assert.equal(P.Budget.taxIncome(venice).ducats, 7.5);
+    assert.equal(P.Budget.taxIncome(venice).ducats, 7);
+    assert.equal(P.Budget.taxIncome(venice).vassalsTaxed, 0);
 
     // A vassal is half a ducat (07-governing §7.5): two of them are one ducat.
     const withVassals = { ...castile, vassals: [{ name: 'a' }, { name: 'b' }] };
     assert.equal(P.Budget.taxIncome(withVassals).ducats, 13);
+
+    // Vassals count in pairs (the owner's rule): an odd Vassal adds nothing until
+    // its pair comes, so seven Vassals pay exactly as six (12 + 3 = 15).
+    const six = { ...castile, vassals: Array.from({ length: 6 }, (_, i) => ({ name: 'v' + i })) };
+    const seven = { ...castile, vassals: Array.from({ length: 7 }, (_, i) => ({ name: 'v' + i })) };
+    assert.equal(P.Budget.taxIncome(six).ducats, 15);
+    assert.equal(P.Budget.taxIncome(seven).ducats, 15, '7 вассалов платят как 6');
+    assert.equal(P.Budget.taxIncome(seven).vassalsTaxed, 6);
 });
 
 test('бюджет: содержание войск — 1 за регуляр, 2 за наёмника, ½ за корабль', () => {
@@ -71,8 +79,11 @@ test('бюджет: содержание войск — 1 за регуляр, 2
             { type: 'infantry', count: 3 },
             { type: 'cavalry', count: 1 },
             { type: 'infantry', count: 2, mercenary: true },
-            { type: 'lightShip', count: 2 },
-            { type: 'galley', count: 1 },
+        ],
+        // rules/04 §4.4 B: ½ Ducat for each Ship at sea; a Ship in a Port is not paid for.
+        armies: [
+            { where: 'AEGEAN SEA', units: [{ type: 'lightShip', count: 2 }, { type: 'galley', count: 1 }] },
+            { where: 'port:Venezia', units: [{ type: 'lightShip', count: 5 }] },
         ],
     };
     const upkeep = P.Budget.upkeep(mat);
@@ -100,11 +111,12 @@ test('бюджет: налог с вассалов не удваивается �
     const mat = { towns: [{ size: 'large' }], vassals: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
         units: [], advisors: [], interest: [], stability: 0 };
     const budget = P.Budget.budget(mat);
-    assert.equal(budget.tax.ducats, 3.5, '2 (город) + 1.5 (три вассала по ½)');
-    assert.equal(budget.income, 3.5);
-    assert.equal(budget.total, 3.5, 'итог раунда равен доходу — вассалы не считаются дважды');
+    // Three Vassals pay as two (a pair, ½ each): 2 (город) + 1 (пара вассалов).
+    assert.equal(budget.tax.ducats, 3, '2 (город) + 1 (пара вассалов по ½)');
+    assert.equal(budget.income, 3);
+    assert.equal(budget.total, 3, 'итог раунда равен доходу — вассалы не считаются дважды');
     assert.equal(budget.rows.find(r => r.id === 'tax').value, 2, 'строка — только налог с городов');
-    assert.equal(budget.rows.find(r => r.id === 'vassalTax').value, 1.5);
+    assert.equal(budget.rows.find(r => r.id === 'vassalTax').value, 1);
 });
 
 test('бюджет: §18.1 — Imperial Authority Императора добавляется к Манпауэру и Налогу', () => {
@@ -229,6 +241,43 @@ test('партия: заём даёт 5, возврат стоит 6, больш
     assert.match(over.reason, /5\+/);
 });
 
+test('партия: 07 Loans — дефицит закрывается принудительными займами по 5 до нуля казны', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // 20 regulars and nothing else: the round costs 20 Ducats more than it brings.
+    Object.assign(mat, { ducats: 0, towns: [], vassals: [], armies: [], advisors: [], interest: [],
+        stability: 0, units: [{ type: 'infantry', count: 20 }] });
+    const total = P.Budget.budget(mat).total;
+    assert.equal(total, -20);
+    const first = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(first.ok, true);
+    // Four Loans of 5 bring the Treasury back to 0; no Bankruptcy.
+    assert.equal(mat.interest.length, 4, 'четыре принудительных займа');
+    assert.equal(mat.ducats, 0);
+    assert.ok(!mat.bankrupt, 'банкротства нет, казна дошла до нуля');
+    assert.equal(state.round[state.round.length - 1].forcedLoans, 4);
+});
+
+test('партия: 07 Bankruptcy — дефицит сверх пяти займов: казна 0, штрафы и наёмники уходят', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // 40 regulars and 2 mercenaries against 0 Ducats: five Loans (25) still leave it at −19.
+    Object.assign(mat, { ducats: 0, towns: [], vassals: [], armies: [], advisors: [{ name: 'a' }], interest: [],
+        stability: 0, prestige: 10,
+        units: [{ type: 'infantry', count: 40 }, { type: 'infantry', count: 2, mercenary: true }] });
+    const apply = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(apply.ok, true);
+    assert.equal(mat.bankrupt, 1, 'банкротство записано один раз');
+    assert.equal(mat.ducats, 0, 'казна — 0, а не отрицательная');
+    assert.equal(mat.stability, -3, 'стабильность −3');
+    assert.equal(mat.prestige, 5, 'престиж −5');
+    assert.equal(mat.interest.length, 2, 'пять займов минус три жетона, сброшенных при банкротстве');
+    assert.ok(mat.units.every(u => !u.mercenary), 'наёмники распущены');
+    assert.equal(mat.advisors.length, 0, 'все советники уволены');
+});
+
 test('партия: фазы идут по порядку, уборка заканчивает раунд', () => {
     const P = page();
     const state = party(P, 'peace');
@@ -264,4 +313,43 @@ test('партия: расходы режутся в фазе дохода, до
     const units = mat.units.length;
     assert.equal(P.Rules.apply(state, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { seat: 0 }).ok, true);
     assert.ok(mat.units.length <= units, 'отряд распущен или уменьшен');
+});
+
+test('фаза 4 A: корабли в море уходят в порт бесплатно, у бота — на своём шаге', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // Castile's fleet at sea: 2 Light Ships, 1/2 Ducat each in Upkeep (§4.4 B).
+    const atSea = () => mat.armies.filter(a => !String(a.where).startsWith('port:'))
+        .flatMap(a => a.units.filter(u => P.Data.ARMY.SEA.includes(u.type)));
+    assert.ok(atSea().length > 0, 'флот Кастилии на море');
+    const before = P.Budget.upkeep(mat);
+    assert.ok(before.ships > 0);
+    // A player keeps the choice and recalls through cutCosts at no Power cost.
+    const power = JSON.parse(JSON.stringify(mat.monarch));
+    const res = P.Rules.apply(state, { t: 'cutCosts', kind: 'recall' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.result.log.data.what, 'recall');
+    assert.deepEqual({ ...mat.monarch }, power, 'возврат в порт бесплатен');
+    const after = P.Budget.upkeep(mat);
+    assert.equal(after.ships, 0, 'в порту корабли не содержатся');
+    assert.ok(after.ducats < before.ducats);
+    // A Port is filled to its printed room, never beyond (§9b).
+    const again = P.Rules.apply(state, { t: 'cutCosts', kind: 'recall' }, { seat: 0 });
+    assert.equal(again.ok, false, 'в море больше нет кораблей');
+    // The Bot has no hand: its own Income step recalls first, then bills.
+    const botState = party(P, 'income');
+    const bot = botState.mats[1];
+    bot.bot = true;
+    bot.ducats = 0;
+    // A Zone one of France's own Ports faces, else no Port can take the Ship.
+    const seaZone = 'BAY OF BISCAY';
+    bot.armies.push({ id: 'bot-sea', where: seaZone, units: [{ type: 'lightShip', count: 1, mercenary: false }] });
+    bot.units.push({ type: 'lightShip', count: 1, mercenary: false });
+    const botRes = P.Rules.apply(botState, { t: 'collect' }, { seat: 1 });
+    assert.equal(botRes.ok, true, botRes.reason);
+    assert.equal(botRes.result.log.data.bot, true, 'бот собирает доход как бот');
+    assert.equal(bot.armies.filter(a => a.where === seaZone && a.units.length).length, 0,
+        'корабль бота вернулся в порт до подсчёта');
+    assert.ok(bot.armies.some(a => String(a.where).startsWith('port:')), 'корабль стоит в порту');
 });

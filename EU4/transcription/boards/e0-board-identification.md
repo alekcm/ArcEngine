@@ -17,7 +17,7 @@
 | `EU4/Карты/Делюкс 1444.jpg` | 1444: Western Europe, Eastern Europe, четыре мини-карты Distant Continents и врезка Northern & Central Asia. |
 | `EU4/Карты/Делюкс 1618.jpg` | 1618: те же части поля. |
 | `EU4/Карты/База 1444.jpg` | Та же компоновка 1444, без дополнительных игровых данных; восточная часть от x ≈ 4409 затемнена примерно до 0,40 исходной яркости. |
-| `EU4/Карты/S1-02.jpg` | 1444 с маской сценария Imperial Waltz; описание — в `e6a-scenario-s1-02-imperial-waltz.md`. |
+| `EU4/Карты/S1-02.jpg` | 1444 с маской сценария Imperial Waltz; описание — в `../scenarios/scenarios-i-s1-02.md`. |
 
 Заголовок поля: **EUROPA UNIVERSALIS — THE PRICE OF POWER — 1444 SETUP / 1618 SETUP**.
 Копирайт: **Europa Universalis: The Price of Power™ © 2021 Paradox Interactive AB (publ)**.
@@ -52,4 +52,4 @@
 | Middle East | Aleppo |
 
 Морские узлы и их слоты перечислены только в «Моря и океаны.txt».
-Сценарные маски и состав используемых частей поля сохранены в `e6a`–`e6g` и в текстах сценариев.
+Сценарные маски и состав используемых частей поля находятся в разделе Boards and Areas in play соответствующих текстов `../scenarios/`.

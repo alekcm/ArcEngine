@@ -8,13 +8,13 @@
 // Provinces of an NPR on its own, the panel would promise a defence the Battle
 // does not field.
 //
-// Where the Provinces of an NPR come from: the boards print a Capital Area and a
-// Base Tax for every Realm (`data/realms.json`), and the map prints which Area
-// each Province belongs to (`data/areas.json`). An NPR therefore Owns every
-// Province of its Capital Area that no Realm with a setup card claims — that is
-// the only reading of the two printed tables that does not invent land. When the
-// transcription grows a Province list per NPR, this one function is where it
-// enters, and nothing else changes.
+// The approved geography supplies Areas, sizes and capital markers, not owners.
+// Owners come from the printed 1444 holdings (review/holdings-1444.txt ->
+// data/holdings1444.json): `areaHolders` asks the exact census first and only a
+// Province the census does not name falls back to the capital-Area share, so that
+// heuristic is never confused with an imported shield census. Never use its
+// output as a source for geography or invent capital markers to make every Realm
+// own a Province. Only 1444 holdings are currently modelled.
 //
 // Pure: nothing is written here.
 /** The words of an Area's printed name, lower case: "CROATIA & BOSNIA" -> croatia, bosnia. */
@@ -24,68 +24,19 @@ function wordsOf(name) {
 
 /** @satisfies {Record<string, any>} */
 const EUNpr = {
-    /** The Province -> Area table of the map, built once. */
-    areaOf() {
-        if (this._areaOf) return this._areaOf;
-        const book = typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas : { province: {} };
-        this._areaOf = book.province || {};
-        return this._areaOf;
+    /** The approved Province -> Area table, selected by board year. */
+    areaOf(stateOrYear) {
+        return EUGeography.snapshot(stateOrYear).province;
     },
 
-    /**
-     * The Area name as the map prints it. The boards abbreviate ("Moscow & R.",
-     * "Wall. & Bul."), the map does not ("MOSCOW & RYAZAN"), so a printed name is
-     * matched word by word: same number of words, each one a beginning of the
-     * map's word. A name that matches nothing is null — never a guess.
-     * @returns {string|null}
-     */
-    resolveArea(name) {
-        const norm = s => String(s || '').toUpperCase().replace(/[.’']/g, '').replace(/\s+/g, ' ').trim();
-        const book = (typeof EU_DATA !== 'undefined' && EU_DATA.areas ? EU_DATA.areas.areas : []) || [];
-        const want = norm(name);
-        if (!want) return null;
-        const exact = book.find(a => norm(a.name) === want);
-        if (exact) return exact.name;
-        // The aid abbreviates freely — "Cro. & Bosn." is CROATIA & BOSNIA, "Maz. &
-        // Malop." is MAZOVIA & MALOPOLSKA, "Lower Saxony" is LOWER SAXONY — so the
-        // name is matched word by word: every word of the short form must begin a
-        // word of the Area, and every word of the Area must be covered by one of
-        // the short form's words (an abbreviation may stand for two: "Cro." =
-        // CROATIA). One fit is the answer; two are a doubt, never a guess.
-        const words = want.replace(/\./g, '').split(' ').filter(w => w && w !== 'AND' && w !== '&');
-        const fits = book.filter(a => {
-            const full = norm(a.name).replace(/[&]/g, ' ').replace(/\./g, '')
-                .replace(/\s+/g, ' ').trim().split(' ').filter(w => w && w !== 'AND');
-            const covered = full.map((_, i) => false);
-            const used = full.map(() => false);
-            const open = words.slice();
-            // A word of the short form covers the longest run of Area words it is a
-            // beginning of ("maz" -> "MAZOVIA", "malop" -> "MALOPOLSKA").
-            for (const word of open) {
-                const at = full.findIndex((f, i) => !used[i] && f.startsWith(word));
-                if (at < 0) {
-                    // "CROATIA" printed as "Cro.": the short word is a beginning of
-                    // the Area's word, never the other way round — a long form that
-                    // merely starts with the short one is the same Area under a
-                    // fuller name ("Lombardy" for LOMBARDI).
-                    const loose = full.findIndex((f, i) => !used[i] && word.startsWith(f));
-                    if (loose < 0) return false;
-                    used[loose] = true; covered[loose] = true;
-                    continue;
-                }
-                used[at] = true; covered[at] = true;
-            }
-            return covered.every(Boolean);
-        });
-        return fits.length === 1 ? fits[0].name : null;
+    resolveArea(name, stateOrYear) {
+        return EUGeography.areaName(name, stateOrYear);
     },
 
-    /** The Area a printed Province belongs to, or null. */
-    areaName(province) {
-        const table = this.areaOf();
-        if (!province) return null;
-        const key = Object.keys(table).find(k => String(k).toLowerCase() === String(province).toLowerCase());
-        return key ? table[key] : null;
+    /** Exact spelling/explicit alias only: an absent Province stays absent. */
+    areaName(province, stateOrYear) {
+        const row = EUGeography.province(province, stateOrYear);
+        return row ? row.area : null;
     },
 
     /**
@@ -98,8 +49,8 @@ const EUNpr = {
         const area = this.areaName(province);
         if (!area) return null;
         const holders = this.areaHolders(area);
-        const key = Object.keys(holders).find(k => String(k).toLowerCase() === String(province).toLowerCase());
-        return key ? holders[key] : null;
+        const key = EUGeography.provinceName(province);
+        return key ? holders.get(key) || null : null;
     },
 
     /** Every Realm record of the transcription: playable (a setup card) or NPR. */
@@ -123,15 +74,15 @@ const EUNpr = {
         if (this._claimedBy) return this._claimedBy;
         const taken = new Map();
         for (const realm of this.realms()) {
-            for (const p of (realm.setup && realm.setup.provinces) || []) {
+            for (const p of ((realm.setup && realm.setup.provinces) || []).concat((realm.setup && realm.setup.distantProvinces) || [])) {
                 if (!p || !p.name) continue;
-                const key = String(p.name).toLowerCase();
-                // Two cards may list the same Town (Constantinople is on the cards
-                // of both the Ottomans and Byzantium — the map prints both shields
-                // there). The FIRST card that names it keeps it: a later write would
-                // silently hand the Town, and every Province ranked behind it in a
-                // shared Area, to whichever Realm the data file happens to list last.
-                if (!taken.has(key)) taken.set(key, realm.id);
+                const name = EUGeography.provinceName(p.name);
+                if (!name) continue;
+                const key = name.toLowerCase();
+                if (taken.has(key) && taken.get(key) !== realm.id) {
+                    throw new Error(name + ': две стартовые карты задают разных владельцев');
+                }
+                taken.set(key, realm.id);
             }
         }
         this._claimedBy = taken;
@@ -165,7 +116,7 @@ const EUNpr = {
         if (this._claims) return this._claims;
         const out = new Map();
         for (const realm of this.realms()) {
-            const capital = this.resolveArea(realm.capitalArea);
+            const capital = EUGeography.capitalArea(realm);
             if (!capital) continue;
             const key = String(capital).toUpperCase();
             if (!out.has(key)) out.set(key, []);
@@ -217,18 +168,37 @@ const EUNpr = {
      *     largest, in the order `areaOwner` sorts them, until each Realm has as
      *     many Provinces as it has Tax Value to hold (its Tax Value counts the
      *     Towns of its setup card too, which are on their own mats).
-     * A Province nobody can hold stays with the first in that order. Nothing is
-     * invented: every Province lands on a Realm that prints this Area.
+     * A Province nobody can hold stays with the first in that order. No owner is
+     * imported here: this is a fallback allocation, not a printed ownership fact.
      * @returns {Map<string, string>} Province (as the map prints it) -> Realm id
      */
+    /** The printed 1444 holdings, Province (map name) -> Realm id; null if absent. */
+    exactHoldings() {
+        if (this._exact !== undefined) return this._exact;
+        const h = (typeof EU_DATA !== 'undefined' && EU_DATA.holdings1444) || null;
+        this._exact = h && h.provinces ? h.provinces : null;
+        return this._exact;
+    },
+
     areaHolders(name) {
         const want = String(name || '').toUpperCase();
         this._holders = this._holders || new Map();
         if (this._holders.has(want)) return this._holders.get(want);
         const out = new Map();
         const mine = this.areaClaims().get(want) || [];
-        const entry = ((typeof EU_DATA !== 'undefined' && EU_DATA.areas && EU_DATA.areas.areas) || [])
-            .find(a => String(a.name).toUpperCase() === want);
+        const entry = EUGeography.area(want);
+        // The printed 1444 holdings (EU4/review/holdings-1444.txt ->
+        // data/holdings1444.json) are the owners of record; the allocation below is
+        // the fallback for a Province the census does not name.
+        const exact = this.exactHoldings();
+        if (exact && entry) {
+            for (const province of entry.provinces || []) {
+                const key = EUGeography.provinceName(province) || province;
+                if (exact[key]) out.set(key, exact[key]);
+            }
+            this._holders.set(want, out);
+            return out;
+        }
         if (!mine.length || !entry) {
             this._holders.set(want, out);
             return out;
@@ -269,7 +239,7 @@ const EUNpr = {
         // A card is a CARD, not a word: "Amsterdam and Zeeland, or Brugge and Gent"
         // is a printed choice, and counting its four Towns as four Provinces read a
         // whole Area as already on the mat.
-        const real = name => !/\s|,|(^|\s)(and|or)($|\s)/i.test(String(name || ''));
+        const real = name => !!EUGeography.province(name);
         const offMap = r => ((r.setup && r.setup.provinces) || [])
             .filter(p => p && p.name && real(p.name) && !here_.has(String(p.name).toLowerCase())).length;
         const want_ = new Map(order.map(r => [r.id, Math.max(0, tax(r) - offMap(r))]));
@@ -294,13 +264,13 @@ const EUNpr = {
             if (on) {
                 const prints = (this.areaClaims().get(want) || []).some(r => r.id === on);
                 if (!prints) continue;
+                // Explicit setup holdings outrank the fallback split. In a shared
+                // Area Selanik must not leave the Ottoman setup for Byzantium.
+                out.set(province, on);
+                got.set(on, (got.get(on) || 0) + 1);
+                continue;
             }
-            // A Province the boards print in two Areas (Köln, Nürnberg, Bremen,
-            // Rudohori) belongs to the one the map's own table gives it, so two
-            // Areas never hand the same Province to two Realms.
-            // A Province the boards print in two Areas (Köln, Nürnberg, Bremen,
-            // Rudohori, Trier, Frankfurt) belongs to the one the map's own table
-            // gives it. Two Areas must never hand the same Province to two Realms.
+            // Only the approved Province -> Area mapping is used here.
             const given = this.areaName(province);
             if (given && String(given).toUpperCase() !== want) continue;
             const key = String(province).toLowerCase();
@@ -368,6 +338,8 @@ const EUNpr = {
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
     provinces(state, id) {
+        // The imported 1618 geometry is not a 1618 ownership/setup implementation.
+        if (EUGeography.year(state) !== EUGeography.book().defaultYear) return [];
         // The answer is the same for the whole game (it reads printed tables, not
         // the board), and every Siege row asks it for every NPR: one cache, and a
         // copy out so a caller cannot edit the shared list.
@@ -383,26 +355,24 @@ const EUNpr = {
         const sizes = this.sizes();
         const out = [];
         const areas = new Set();
-        const capital = this.resolveArea(realm.capitalArea);
+        const capital = EUGeography.capitalArea(realm);
         if (capital) areas.add(capital);
         // §13.2: the Provinces of an NPR's Vassals count as its own, and a Vassal
         // keeps its own land too — the Areas of both sides are read, so an Overlord
         // does not take the single Province of its Vassal (Novgorod and Pskov).
         for (const realm2 of this.realms()) {
             if (!realm2.overlordId1444 || realm2.overlordId1444 !== id) continue;
-            const over = this.resolveArea(realm && realm.capitalArea);
-            const vassalArea = this.resolveArea(realm2.capitalArea);
+            const over = EUGeography.capitalArea(realm);
+            const vassalArea = EUGeography.capitalArea(realm2);
             if (vassalArea) areas.add(vassalArea);
             if (over) areas.add(over);
         }
-        // The Province a Realm's capital cartouche stands on is its own, whatever
-        // the boards' Area tables say about the Area around it (the cartouche on
-        // Bremen's Town is Bremen's Realm, even where two boards disagree about
-        // whether that Town sits in WESTPHALIA or in LOWER SAXONY).
+        // Only a retained capital marker, linked to an explicit setup holder,
+        // can identify a capital Province; the fallback split cannot create one.
         const own = this.capitalProvince(id);
         const seenOwn = new Set();
         if (own) {
-            const area = this.areaName(own) || this.resolveArea(realm.capitalArea);
+            const area = this.areaName(own) || EUGeography.capitalArea(realm);
             if (area) {
                 out.push({ name: own, area, size: sizes[String(own).toLowerCase()] || 'small',
                     tax: sizes[String(own).toLowerCase()] === 'large' ? 2 : 1 });
@@ -418,24 +388,45 @@ const EUNpr = {
         // A Town another Realm's card ALSO names (`claimedBy` keeps the first card)
         // is not added here: one Town belongs to one Realm.
         const mineCards = this.claimedBy();
-        for (const p of (realm.setup && realm.setup.provinces) || []) {
+        for (const p of ((realm.setup && realm.setup.provinces) || []).concat((realm.setup && realm.setup.distantProvinces) || [])) {
             if (!p || !p.name) continue;
-            const key = String(p.name).toLowerCase();
+            const canonical = EUGeography.provinceName(p.name);
+            if (!canonical) continue;
+            const key = canonical.toLowerCase();
             // A printed choice ("Amsterdam and Zeeland, or Brugge and Gent") is not
             // a Town list: none of its words is a Province the map prints.
             const row = this.areaName(p.name);
             if (!row) continue;
             if (mineCards.get(key) !== id) continue;
             if (seenOwn.has(key)) continue;
-            // A Town the Area's split already handed to another Realm stays there:
-            // the split is the map's reading, the card is the mat's, and a Town on
-            // both is the map's (Selanik is a Town of the Ottoman card AND the one
-            // Province of MACEDONIA & THRACE that Byzantium also prints).
+            // The shared-Area reader respects explicit setup holdings before
+            // distributing any remaining, unidentified NPR holdings.
             const holder = this.holderOf(p.name);
             if (holder && holder !== id) continue;
-            out.push({ name: p.name, area: row, size: p.large ? 'large' : 'small',
-                tax: p.large ? 2 : 1 });
+            const province = EUGeography.province(canonical);
+            out.push({ name: canonical, area: row, size: province.size, tax: province.tax });
             seenOwn.add(key);
+        }
+        // The printed 1444 holdings are the owners of record (EU4/review/
+        // holdings-1444.txt -> holdings1444.json): every Province a Realm holds is
+        // its land, in whatever Area it lies, not only in its Capital Area. A
+        // Realm that prints Provinces of four Areas (Hungary: Royal Hungary,
+        // Hungarian Plain, Transylvania, Serbia & Albania) holds all of them —
+        // reading one Area lost three quarters of its land.
+        const exactMap = this.exactHoldings();
+        if (exactMap) {
+            for (const [name, who] of Object.entries(exactMap)) {
+                if (who !== id) continue;
+                const canonical = EUGeography.provinceName(name);
+                if (!canonical || seenOwn.has(canonical.toLowerCase())) continue;
+                // A Town another Realm's setup card names is that Realm's land
+                // (one Town, one Realm), exactly as the card loop above reads it.
+                if (claimed.has(canonical.toLowerCase())) continue;
+                const row = EUGeography.province(canonical);
+                if (!row) continue;
+                out.push({ name: canonical, area: row.area, size: row.size, tax: row.tax || (row.size === 'large' ? 2 : 1) });
+                seenOwn.add(canonical.toLowerCase());
+            }
         }
         // The Realm's own land. A Vassal's Provinces are read in `allProvinces`
         // instead: they count for War and Peace (§13.2) but the map prints them
@@ -446,9 +437,7 @@ const EUNpr = {
                 if (!share.has(name)) share.set(name, { area, owner });
             }
         }
-        // A Province the boards mark with another Realm's capital cartouche is
-        // that Realm's, whatever the Area's split says (Frankfurt's cartouche is
-        // Frankfurt's Realm, not the neighbour the split happened to reach).
+        // Retained capital markers outrank the fallback allocation.
         const capitals = this.capitals().byRealm;
         const marked = new Map([...capitals].map(([who, province]) => [String(province).toLowerCase(), who]));
         for (const [name, own] of share) {
@@ -469,8 +458,8 @@ const EUNpr = {
      * marker on ONE Province (London for England, Paris for France), and a setup
      * card lists its Provinces alphabetically, so "the first Town is the capital"
      * was a guess that named Bourges and Badajoz. The markers are read from the
-     * boards by the extractor (`areas.json`): the board names the Realm when it
-     * prints that ("Dresden … столица ›Saxony"), and when it does not ("London —
+     * approved review by the extractor (`geography.json`): the source names the
+     * Realm only when printed (Roma / Papal St.); otherwise ("London —
      * столица") the marker belongs to the Realm whose Capital Area prints it and
      * that holds the Province. No marker promises nothing: a Realm without one has
      * no Capital here, and a Peace term that must Occupy a Capital says so instead
@@ -493,7 +482,7 @@ const EUNpr = {
         /** @type {Map<string,string>} */
         const byRealm = new Map();
         const pool = [];                    // markers that name no Realm
-        for (const mark of (EU_DATA.areas && EU_DATA.areas.capitals) || []) {
+        for (const mark of EUGeography.snapshot().capitals) {
             const province = mark && mark.province;
             if (!province) continue;
             if (mark.realm) {
@@ -508,8 +497,8 @@ const EUNpr = {
             // A marker the board did not name goes to the Realm whose Capital Area
             // prints it and that holds the Province ("London" -> England).
             const here = this.realms().filter(r => r.setup
-                && (r.setup.provinces || []).some(p => p && String(p.name).toLowerCase() === province.toLowerCase())
-                && this.resolveArea(r.capitalArea) === area);
+                && (r.setup.provinces || []).some(p => p && EUGeography.provinceName(p.name) === province)
+                && EUGeography.capitalArea(r) === area);
             // 2+ claimants of one Province is a doubt, not a fact: the marker is
             // left unread rather than handed to the louder Realm, and the screen
             // says which Provinces the boards mark without naming a Realm.
@@ -521,17 +510,10 @@ const EUNpr = {
         return { byRealm, unnamed: orphans };
     },
 
-    /** Province -> printed size (the setup cards mark a Large Province). */
-    sizes() {
-        if (this._sizes) return this._sizes;
-        const out = {};
-        for (const realm of this.realms()) {
-            for (const p of (realm.setup && realm.setup.provinces) || []) {
-                if (p && p.name) out[String(p.name).toLowerCase()] = p.large ? 'large' : 'small';
-            }
-        }
-        this._sizes = out;
-        return out;
+    /** Every Province's approved size, not just the playable setup cards. */
+    sizes(stateOrYear) {
+        return Object.fromEntries(Object.values(EUGeography.snapshot(stateOrYear).provinces)
+            .map(p => [p.name.toLowerCase(), p.size]));
     },
 
     /** The Areas an NPR Owns Provinces in. */
@@ -580,6 +562,7 @@ const EUNpr = {
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
     allProvinces(state, id) {
+        if (EUGeography.year(state) !== EUGeography.book().defaultYear) return [];
         this._all = this._all || new Map();
         if (this._all.has(id)) return this._all.get(id).slice();
         const out = this.provinces(state, id).slice();
@@ -607,8 +590,8 @@ const EUNpr = {
      */
     strength(state, id) {
         const realm = this.realmById(id);
-        const printed = realm && realm.tax1444 !== null && realm.tax1444 !== undefined
-            ? Number(realm.tax1444) : null;
+        const value = realm && realm['tax' + EUGeography.year(state)];
+        const printed = value === null || value === undefined ? null : Number(value);
         const held = this.allProvinces(state, id).reduce((n, p) => n + p.tax, 0);
         return printed === null ? held : Math.max(printed, held);
     },

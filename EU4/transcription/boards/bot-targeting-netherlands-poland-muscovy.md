@@ -4,11 +4,13 @@
 
 **Чтение:** `START` — исходный бросок. Строка цели перечисляет исходящие стрелки и напечатанные на них значения; стрелка без числа — единственная неподписанная стрелка. Одинаковые названия в одной схеме означают один узел; отсутствие строки — отсутствие исходящих стрелок. Правила допустимости, замены и выбора потомков — `rules/solo-bot-04-06-limitations-warfare-targeting.md`, Targeting Charts. Сохранены типы `>Realm`, `Realm in Area`, `Owner of Province` и звёздочки.
 
+**Перепечатки:** книга I, `EU4/842524C2E21DB21334A78A329DA90A4E6EA6047F_Europa_Universalis-Scenarios_I-2.0-spreads.pdf` — NetherlandsBot: PDF 12, печатная 23. Книга II, `EU4/B1A521405560618B94AE75EB02EB4729E42D8488_Europa_Universalis-Scenarios_II-2.0-spreads.pdf` — PolandBot: PDF 10, печатная 18; MuscovyBot/RussiaBot: PDF 9, печатная 16.
+
 ## NetherlandsBot
 
 **Setup Cards:** 011-1, 011-2.
 
-**Setup note (добавлено 2026-12-02, партия 9.151 по странице 23 книги Scenarios I):** We recommend giving NetherlandsBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
+**Setup note (Scenarios I, печатная страница 23):** We recommend giving NetherlandsBot 1 extra [Manpower] upon setup, indicated by placing a +1 [Manpower] token in their Manpower Reserve.
 
 ### Military Targeting Chart
 

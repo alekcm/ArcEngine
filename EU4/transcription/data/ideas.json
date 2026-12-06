@@ -184,7 +184,7 @@
       "text": [
         "Add one more ⚑[пиктограмма «скрещённые молотки/топоры»] and one more ⚑[пиктограмма «три короны»] to your Supply.",
         "**Instant effect:** You may gain a Royal Marriage with an NPR that has the same State Religion as you.",
-        "⚑ Обе пиктограммы отсутствуют в легенде значков `rules/02-overview.md`; описаны буквально. Контекст: слоты Supply/Player Tray (Available Manpower и сопоставимый слот); название не подтверждено источником."
+        "⚑ Контекст: слоты Supply/Player Tray (Available Manpower и сопоставимый слот)."
       ],
       "source": "cards/ideas-diplomatic-2023.md #2"
     },
@@ -247,7 +247,7 @@
       "text": [
         "If you have 3+ ⚑[пиктограмма «куб со звездой»] from Key Provinces when collecting Trade Income, gain 3 [Ducats] extra, while Opponents gain 3 [Ducats] less.",
         "You may not have more than 2 Merchants, and you lose this Idea if you *Research* the “Free Trade” Idea.",
-        "⚑ Пиктограмма отсутствует в легенде `rules/02-overview.md`; описана буквально. Контекст («from Key Provinces», «more than 2 Merchants») — жетоны Merchant в Trade Node; название не подтверждено источником."
+        "⚑ Контекст («from Key Provinces», «more than 2 Merchants») — жетоны Merchant в Trade Node."
       ],
       "source": "cards/ideas-diplomatic-2023.md #6"
     },
@@ -2374,7 +2374,7 @@
       "title": "Hohenzollern Dynasty",
       "prestige": 2,
       "chain": "**1C** → 2C, 2G, 2H, 2I.",
-      "requirement": "Герб: Brandenburg. Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
+      "requirement": "Have a [Royal Marriage] and [Alliance] with a Realm in the HRE.",
       "text": [
         "Герб: Brandenburg. Престиж: 2. Цепочка: **1C** → 2C, 2G, 2H, 2I.",
         "Have a [Royal Marriage] and [Alliance] with a Realm in the HRE.",
@@ -2390,7 +2390,7 @@
       "title": "King in Prussia",
       "prestige": 3,
       "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
-      "requirement": "Герб: Brandenburg. Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+      "requirement": "Own or Vassalize 2+ Provinces in PRUSSIA or WIELKOPOLSKA, and have a [Manpower] of 6+.",
       "text": [
         "Герб: Brandenburg. Престиж: 3. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
         "Own or Vassalize 2+ Provinces in PRUSSIA or WIELKOPOLSKA, and have a [Manpower] of 6+.",
@@ -2406,7 +2406,7 @@
       "title": "Baltic Ports",
       "prestige": 2,
       "chain": "1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
-      "requirement": "Герб: Brandenburg. Престиж: 2. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
+      "requirement": "Own or Vassalize 2+ Provinces in POMERANIA.",
       "text": [
         "Герб: Brandenburg. Престиж: 2. Цепочка: 1F, 2A → **2F** → 3A, 3D, 3G, 3L.",
         "Own or Vassalize 2+ Provinces in POMERANIA.",
@@ -2422,7 +2422,7 @@
       "title": "Join Protestant Union",
       "prestige": 3,
       "chain": "1C, 1E → **2I** → 3C.",
-      "requirement": "Герб: Brandenburg. Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
+      "requirement": "State Religion is Protestant. Have [Alliances] with 2+ Protestant Realms, of which 1+ must be in the HRE. There are 2+ Protestant Elector Areas.",
       "text": [
         "Герб: Brandenburg. Престиж: 3. Цепочка: 1C, 1E → **2I** → 3C.",
         "State Religion is Protestant. Have [Alliances] with 2+ Protestant Realms, of which 1+ must be in the HRE. There are 2+ Protestant Elector Areas.",
@@ -2438,7 +2438,7 @@
       "title": "Control the Spice Trade",
       "prestige": 2,
       "chain": "**1D** → 2A, 2B, 2D.",
-      "requirement": "Герб: Mamluks. Престиж: 2. Цепочка: **1D** → 2A, 2B, 2D.",
+      "requirement": "Occupy 2+ Trade Protection slots adjacent to the Indian Ocean [Trade Node] and 2+ Trade Protection slots adjacent to the Alexandria [Trade Node].",
       "text": [
         "Герб: Mamluks. Престиж: 2. Цепочка: **1D** → 2A, 2B, 2D.",
         "Occupy 2+ Trade Protection slots adjacent to the Indian Ocean [Trade Node] and 2+ Trade Protection slots adjacent to the Alexandria [Trade Node].",
@@ -2454,7 +2454,7 @@
       "title": "Pacify the Bedouins",
       "prestige": 4,
       "chain": "1A, 1D → **2A** → 3A, 2F.",
-      "requirement": "Герб: Mamluks. Престиж: 4. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
+      "requirement": "Own or Vassalize 3+ of Hejaz, Najd, Yemen, and Hormuz.",
       "text": [
         "Герб: Mamluks. Престиж: 4. Цепочка: 1A, 1D → **2A** → 3A, 2F.",
         "Own or Vassalize 3+ of Hejaz, Najd, Yemen, and Hormuz.",
@@ -2470,7 +2470,7 @@
       "title": "Charm the Beyliks",
       "prestige": 2,
       "chain": "1A, 1C → **2H** → 3H.",
-      "requirement": "Герб: Mamluks. Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H.",
+      "requirement": "Either have 1+ [Vassal] in KARAMAN or KURDISTAN, <u>or</u> have [Alliances] or [Royal Marriages] with 2+ different NPRs there.",
       "text": [
         "Герб: Mamluks. Престиж: 2. Цепочка: 1A, 1C → **2H** → 3H.",
         "Either have 1+ [Vassal] in KARAMAN or KURDISTAN, <u>or</u> have [Alliances] or [Royal Marriages] with 2+ different NPRs there.",
@@ -2486,7 +2486,7 @@
       "title": "Restore the Caliphate",
       "prestige": 7,
       "chain": "3A, 3H → **4O** → 5A.",
-      "requirement": "Герб: Mamluks. Престиж: 7. Цепочка: 3A, 3H → **4O** → 5A.",
+      "requirement": "Own or Vassalize 9+ Provinces in NORTHERN MOROCCO, ALGIERS, TUNISIA, TRIPOLITANIA, KURDISTAN, or IRAQ.",
       "text": [
         "Герб: Mamluks. Престиж: 7. Цепочка: 3A, 3H → **4O** → 5A.",
         "Own or Vassalize 9+ Provinces in NORTHERN MOROCCO, ALGIERS, TUNISIA, TRIPOLITANIA, KURDISTAN, or IRAQ.",
@@ -2502,7 +2502,7 @@
       "title": "Monopolize Channel Trade",
       "prestige": 2,
       "chain": "**1D** → 2B, 2D.",
-      "requirement": "Герб: Netherlands. Престиж: 2. Цепочка: **1D** → 2B, 2D.",
+      "requirement": "Occupy 5+ Trade Protection slots adjacent to the English Channel [Trade Node].",
       "text": [
         "Герб: Netherlands. Престиж: 2. Цепочка: **1D** → 2B, 2D.",
         "Occupy 5+ Trade Protection slots adjacent to the English Channel [Trade Node].",
@@ -2518,7 +2518,7 @@
       "title": "Unite the Low Countries",
       "prestige": 4,
       "chain": "1A, 1F → **2A** → 3A, 3K, 2F.",
-      "requirement": "Герб: Netherlands. Престиж: 4. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
+      "requirement": "Own or Vassalize all Provinces in NETHERLANDS, plus Antwerpen, Gent, and Brugge.",
       "text": [
         "Герб: Netherlands. Престиж: 4. Цепочка: 1A, 1F → **2A** → 3A, 3K, 2F.",
         "Own or Vassalize all Provinces in NETHERLANDS, plus Antwerpen, Gent, and Brugge.",
@@ -2534,7 +2534,7 @@
       "title": "Fight the Catholic League",
       "prestige": 2,
       "chain": "1C → **2H** → 3H.",
-      "requirement": "Герб: Netherlands. Престиж: 2. Цепочка: 1C → **2H** → 3H.",
+      "requirement": "State Religion is Protestant. Have 2+ [Alliances] with Realms in Protestant Elector Areas. Be at War with an HRE Realm with a different State Religion than your own.",
       "text": [
         "Герб: Netherlands. Престиж: 2. Цепочка: 1C → **2H** → 3H.",
         "State Religion is Protestant. Have 2+ [Alliances] with Realms in Protestant Elector Areas. Be at War with an HRE Realm with a different State Religion than your own.",
@@ -2550,7 +2550,7 @@
       "title": "Establish the VOC",
       "prestige": 4,
       "chain": "2B, 3K → **3B** → 4B.",
-      "requirement": "Герб: Netherlands. Престиж: 4. Цепочка: 2B, 3K → **3B** → 4B.",
+      "requirement": "Own 4+ of Cape of Good Hope, Goa, Coromandel, Malacca, Brunei, South Sumatra, Java, Timor, or Moluccas.",
       "text": [
         "Герб: Netherlands. Престиж: 4. Цепочка: 2B, 3K → **3B** → 4B.",
         "Own 4+ of Cape of Good Hope, Goa, Coromandel, Malacca, Brunei, South Sumatra, Java, Timor, or Moluccas.",
@@ -2566,7 +2566,7 @@
       "title": "Patrimony of St. Peter",
       "prestige": 2,
       "chain": "**1F** → 2A, 2F.",
-      "requirement": "Герб: Papal States. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+      "requirement": "Own or Vassalize 2+ Provinces in CENTRAL ITALY that are not among your Core Provinces.",
       "text": [
         "Герб: Papal States. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
         "Own or Vassalize 2+ Provinces in CENTRAL ITALY that are not among your Core Provinces.",
@@ -2582,7 +2582,7 @@
       "title": "Counter the Reformation",
       "prestige": 3,
       "chain": "2A, 2C → **3K** → 3H.",
-      "requirement": "Герб: Papal States. Престиж: 3. Цепочка: 2A, 2C → **3K** → 3H.",
+      "requirement": "Counter-Reformed Areas outnumber Protestant Areas on the board. There are 2+ Counter-Reformed HRE Elector Areas, and you have an [Alliance] with an NPR in one of them.",
       "text": [
         "Герб: Papal States. Престиж: 3. Цепочка: 2A, 2C → **3K** → 3H.",
         "Counter-Reformed Areas outnumber Protestant Areas on the board. There are 2+ Counter-Reformed HRE Elector Areas, and you have an [Alliance] with an NPR in one of them.",
@@ -2598,7 +2598,7 @@
       "title": "Holy League",
       "prestige": 3,
       "chain": "2H, 3K → **3H** → 4O, 4P.",
-      "requirement": "Герб: Papal States. Престиж: 3. Цепочка: 2H, 3K → **3H** → 4O, 4P.",
+      "requirement": "Be at War with a Realm which is a valid target under an ongoing Crusade. Have an [Alliance] with 2+ Catholic Realms also at War with target. Target has 2+ Provinces occupied by Catholic Realms.",
       "text": [
         "Герб: Papal States. Престиж: 3. Цепочка: 2H, 3K → **3H** → 4O, 4P.",
         "Be at War with a Realm which is a valid target under an ongoing Crusade. Have an [Alliance] with 2+ Catholic Realms also at War with target. Target has 2+ Provinces occupied by Catholic Realms.",
@@ -2614,7 +2614,7 @@
       "title": "Reclaim the Holy Land",
       "prestige": 4,
       "chain": "3A, 3H → **4P**.",
-      "requirement": "Герб: Papal States. Престиж: 4. Цепочка: 3A, 3H → **4P**.",
+      "requirement": "All Provinces in PALESTINE are Owned by you or a Catholic Realm Allied to you. PALESTINE is Catholic.",
       "text": [
         "Герб: Papal States. Престиж: 4. Цепочка: 3A, 3H → **4P**.",
         "All Provinces in PALESTINE are Owned by you or a Catholic Realm Allied to you. PALESTINE is Catholic.",
@@ -2630,7 +2630,7 @@
       "title": "Continue Reconquista",
       "prestige": 3,
       "chain": "**1F** → 2A, 2F.",
-      "requirement": "Герб: Portugal. Престиж: 3. Цепочка: **1F** → 2A, 2F.",
+      "requirement": "Own or Vassalize 2+ Ports in NORTHERN MOROCCO or ALGIERS, that are not among your Core Provinces.",
       "text": [
         "Герб: Portugal. Престиж: 3. Цепочка: **1F** → 2A, 2F.",
         "Own or Vassalize 2+ Ports in NORTHERN MOROCCO or ALGIERS, that are not among your Core Provinces.",
@@ -2646,7 +2646,7 @@
       "title": "Sea Route to India",
       "prestige": 3,
       "chain": "1B, 1D → **2B** → 3B, 2C.",
-      "requirement": "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
+      "requirement": "Own 1+ Ports facing the SOUTHEASTERN ATLANTIC, and 1+ Ports facing the EAST AFRICAN COAST or INDIAN OCEAN, and have 2+ Ships adjacent to the Indian Ocean [Trade Node].",
       "text": [
         "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3B, 2C.",
         "Own 1+ Ports facing the SOUTHEASTERN ATLANTIC, and 1+ Ports facing the EAST AFRICAN COAST or INDIAN OCEAN, and have 2+ Ships adjacent to the Indian Ocean [Trade Node].",
@@ -2662,7 +2662,7 @@
       "title": "Found Brazilian Colony",
       "prestige": 3,
       "chain": "1B, 1D → **2D** → 3B, 3D, 3M.",
-      "requirement": "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3D, 3M.",
+      "requirement": "Own 2+ of Pernambuco, Bahia, Rio de Janeiro, Minas Gerais, or Amazonas.",
       "text": [
         "Герб: Portugal. Престиж: 3. Цепочка: 1B, 1D → **2D** → 3B, 3D, 3M.",
         "Own 2+ of Pernambuco, Bahia, Rio de Janeiro, Minas Gerais, or Amazonas.",
@@ -2678,7 +2678,7 @@
       "title": "Dominate Spice Trade",
       "prestige": 5,
       "chain": "2B, 2D → **3B** → 4B.",
-      "requirement": "Герб: Portugal. Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
+      "requirement": "Own 4+ Ports facing the Indian Ocean [Trade Node] or the East Indies [Trade Node].",
       "text": [
         "Герб: Portugal. Престиж: 5. Цепочка: 2B, 2D → **3B** → 4B.",
         "Own 4+ Ports facing the Indian Ocean [Trade Node] or the East Indies [Trade Node].",
@@ -2694,7 +2694,7 @@
       "title": "Expand the Terrafirma",
       "prestige": 2,
       "chain": "**1F** → 2A, 2F.",
-      "requirement": "Герб: Venice. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
+      "requirement": "Own or Vassalize 2+ Provinces in LOMBARDY or CENTRAL ITALY, that are not among your Core Provinces.",
       "text": [
         "Герб: Venice. Престиж: 2. Цепочка: **1F** → 2A, 2F.",
         "Own or Vassalize 2+ Provinces in LOMBARDY or CENTRAL ITALY, that are not among your Core Provinces.",
@@ -2710,7 +2710,7 @@
       "title": "Expand the Arsenal",
       "prestige": 3,
       "chain": "1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
-      "requirement": "Герб: Venice. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
+      "requirement": "Have 12+ Ships deployed, of which 6+ are Light Ships. No Opponent has more Ships in total in Sea Zones marked with a †.",
       "text": [
         "Герб: Venice. Престиж: 3. Цепочка: 1B, 1D → **2B** → 3D, 3L, 3M, 2C.",
         "Have 12+ Ships deployed, of which 6+ are Light Ships. No Opponent has more Ships in total in Sea Zones marked with a †.",
@@ -2726,7 +2726,7 @@
       "title": "Stato da Mar",
       "prestige": 7,
       "chain": "2B, 2F → **3L**.",
-      "requirement": "Герб: Venice. Престиж: 7. Цепочка: 2B, 2F → **3L**.",
+      "requirement": "Own or Vassalize 10+ Ports in DALMATIA, GREECE, CYPRUS, AEGEAN ARCHIPELAGO, MACEDONIA & THRACE, EGYPT, SICILY, or CORSICA & SARDINIA.",
       "text": [
         "Герб: Venice. Престиж: 7. Цепочка: 2B, 2F → **3L**.",
         "Own or Vassalize 10+ Ports in DALMATIA, GREECE, CYPRUS, AEGEAN ARCHIPELAGO, MACEDONIA & THRACE, EGYPT, SICILY, or CORSICA & SARDINIA.",
@@ -2742,7 +2742,7 @@
       "title": "Monopolize the Adriatic",
       "prestige": 4,
       "chain": "2B, 2D → **3M** → 4P.",
-      "requirement": "Герб: Venice. Престиж: 4. Цепочка: 2B, 2D → **3M** → 4P.",
+      "requirement": "Own or Vassalize 8+ Ports facing the ADRIATIC SEA. The Adriatic Sea [Trade Node] is Expanded.",
       "text": [
         "Герб: Venice. Престиж: 4. Цепочка: 2B, 2D → **3M** → 4P.",
         "Own or Vassalize 8+ Ports facing the ADRIATIC SEA. The Adriatic Sea [Trade Node] is Expanded.",

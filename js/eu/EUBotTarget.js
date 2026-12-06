@@ -120,29 +120,20 @@ const EUBotTarget = {
      * @returns {string|null} the Realm id the Province belongs to
      */
     ownerOf(state, province) {
-        const want = String(province || '').toLowerCase();
-        if (!want) return null;
-        /** @type {any} */
-        const book = (EU_DATA && EU_DATA.areas) || {};
-        const areaOf = book.province || {};
+        const name = EUGeography.provinceName(province, state);
         const seats = Object.values(state.mats || {}).filter(Boolean);
-        const holds = areaName => seats.find(m => (m.towns || []).some(t =>
-            String(t.area || t.name).toUpperCase() === areaName));
-        // 1. The name is a Province of the boards: its Area's owner is the answer.
-        const provinceName = Object.keys(areaOf).find(p => String(p).toLowerCase() === want);
-        if (provinceName) {
-            const areaName = String(areaOf[provinceName]).toUpperCase();
-            const seat = holds(areaName);
+        if (name) {
+            const seat = seats.find(m => (m.towns || []).some(t =>
+                EUGeography.provinceName(t.name, state) === name));
             if (seat) return seat.id;
-            const npr = EUNpr.areaOwner(areaName);
-            if (npr) return npr;
+            return EUNpr.holderOf(name);
         }
-        // 2. The name is an Area on its own ("Owner of Navarra" where the boards
-        //    print the Area NAVARRA): the same question, asked of the Area.
-        const areaName = want.toUpperCase();
-        const seat = holds(areaName);
-        if (seat) return seat.id;
-        return EUNpr.areaOwner(areaName) || null;
+        // Some chart targets name an Area, rather than a Province. Do not map
+        // an unknown Province to a similar-looking one in a different Area.
+        const area = EUGeography.areaName(province, state);
+        if (!area) return null;
+        const seat = seats.find(m => (m.towns || []).some(t => t.area === area));
+        return seat ? seat.id : EUNpr.areaOwner(area);
     },
 
     /**
@@ -155,15 +146,12 @@ const EUBotTarget = {
         const want = String(area || '').toUpperCase();
         if (!want) return null;
         const found = [];
-        const prov = (EU_DATA.areas && EU_DATA.areas.province) || {};
-        const lands = name => Object.keys(prov).filter(p => String(prov[p]).toUpperCase() === name);
         for (const mat of Object.values(state.mats || {})) {
             if (!mat) continue;
             const towns = (mat.towns || []).filter(t => String(t.area || t.name).toUpperCase() === want);
             if (!towns.length) continue;
             const book = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === mat.id);
-            const capital = book && book.capitalArea
-                && String(book.capitalArea).toUpperCase() === want;
+            const capital = EUGeography.capitalArea(book, state) === want;
             const tax = towns.reduce((n, t) => n + (t.tax || 0), 0);
             found.push({ id: mat.id, capital: !!capital, tax });
         }
@@ -174,10 +162,8 @@ const EUBotTarget = {
             if (!own.has(want)) continue;
             if (found.some(f => f.id === id)) continue;
             const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id);
-            found.push({ id, capital: !!(realm && realm.capitalArea
-                && String(realm.capitalArea).toUpperCase() === want), tax: 0, npr: true });
+            found.push({ id, capital: EUGeography.capitalArea(realm, state) === want, tax: 0, npr: true });
         }
-        void lands;
         if (!found.length) return null;
         found.sort((a, b) => (b.capital - a.capital) || (b.tax - a.tax));
         const top = found.filter(f => f.capital === found[0].capital && f.tax === found[0].tax);
@@ -384,7 +370,7 @@ EUBotTarget.provincesOf = function provincesOf(state, realmId) {
     if (seat) {
         return (seat.towns || []).map(t => String(t.name || t.area || '')).filter(Boolean);
     }
-    const book = (EU_DATA.areas && EU_DATA.areas.province) || {};
+    const book = EUGeography.snapshot(state).province;
     const areas = new Set(EUBotTarget.areasOf(state, realmId));
     return Object.keys(book).filter(p => areas.has(String(book[p]).toUpperCase()));
 };
@@ -396,8 +382,9 @@ EUBotTarget.holdingArea = function holdingArea(state, realmId, province) {
         return (seat.towns || []).some(t => String(t.name || t.area || '').toLowerCase()
             === String(province).toLowerCase());
     }
-    const book = (EU_DATA.areas && EU_DATA.areas.province) || {};
-    const area = book[province] || province;
+    const book = EUGeography.snapshot(state).province;
+    const name = EUGeography.provinceName(province, state);
+    const area = (name && book[name]) || province;
     return EUBotTarget.ownedBy(state, area, realmId);
 };
 
@@ -425,8 +412,8 @@ EUBotTarget.influenceOn = function influenceOn(state, mat, areas) {
 /** "Owner of target's Capital": the Realm that holds the capital Area now. */
 EUBotTarget.ownerOfCapital = function ownerOfCapital(state, realmId) {
     const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === realmId);
-    if (!realm || !realm.capitalArea) return null;
-    const want = String(realm.capitalArea).toUpperCase();
+    const want = EUGeography.capitalArea(realm, state);
+    if (!want) return null;
     for (const mat of Object.values(state.mats || {})) {
         if (!mat) continue;
         if ((mat.towns || []).some(t => String(t.area || t.name).toUpperCase() === want)) return mat.id;

@@ -1,0 +1,161 @@
+// EUGeography.js — read the one imported map book, in browser and on server.
+// A board year is its starting side, NOT the current Age/round. Both board sides
+// are available here; this does not provide the missing 1618 setup/deck rules.
+// The HRE fields describe the PRINTED boundary, never a Realm's membership or
+// the scenario's Not HRE tokens. Ownership is not part of this geography book.
+/** @satisfies {Record<string, any>} */
+const EUGeography = {
+    book() {
+        const book = typeof EU_DATA !== 'undefined' && EU_DATA.geography;
+        if (!book || !book.years || !book.adjacency || !book.seas) {
+            throw new Error('География не импортирована: выполните eu-extract.mjs и eu-import.mjs');
+        }
+        return book;
+    },
+
+    /** Accept an explicit board year, or a state with opts.startYear. */
+    year(stateOrYear) {
+        const value = typeof stateOrYear === 'number' || typeof stateOrYear === 'string'
+            ? stateOrYear : stateOrYear && stateOrYear.opts && stateOrYear.opts.startYear;
+        const year = value == null ? this.book().defaultYear : Number(value);
+        if (!Object.hasOwn(this.book().years, year)) throw new Error('Нет географии для года ' + value);
+        return year;
+    },
+
+    snapshot(stateOrYear) {
+        return this.book().years[this.year(stateOrYear)];
+    },
+
+    /** Typography only. Different words need explicit aliases in generated data. */
+    nameKey(value) {
+        const letters = { ø: 'o', æ: 'ae', œ: 'oe', ß: 'ss', ł: 'l', đ: 'd' };
+        return String(value || '').toLowerCase().replace(/[øæœßłđ]/g, c => letters[c])
+            .normalize('NFD').replace(/\p{M}/gu, '').replace(/[’'`]/g, '')
+            .replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\band\b/g, ' ').replace(/\s+/g, ' ').trim();
+    },
+
+    /** Exact name, explicit alias, or one unambiguous word-for-word abbreviation. */
+    resolveName(raw, names, aliases = {}) {
+        const key = this.nameKey(raw);
+        if (!key) return null;
+        const exact = names.find(n => this.nameKey(n) === key);
+        if (exact) return exact;
+        if (aliases[key] && names.includes(aliases[key])) return aliases[key];
+        const words = key.split(' ');
+        const fits = names.filter(n => {
+            const full = this.nameKey(n).split(' ');
+            return full.length === words.length && words.every((w, i) => w && full[i].startsWith(w));
+        });
+        return fits.length === 1 ? fits[0] : null;
+    },
+
+    provinceName(raw, stateOrYear) {
+        const s = this.snapshot(stateOrYear);
+        // One index per snapshot, not one global 1444 cache reused for 1618.
+        this._provinceNames = this._provinceNames || new WeakMap();
+        if (!this._provinceNames.has(s)) {
+            this._provinceNames.set(s, new Map(Object.keys(s.provinces).map(n => [this.nameKey(n), n])));
+        }
+        const key = this.nameKey(raw), alias = this.book().provinceAliases[key];
+        return this._provinceNames.get(s).get(key)
+            || (alias && Object.hasOwn(s.provinces, alias) ? alias : null);
+    },
+
+    province(raw, stateOrYear) {
+        const name = this.provinceName(raw, stateOrYear);
+        return name ? this.snapshot(stateOrYear).provinces[name] : null;
+    },
+
+    areaName(raw, stateOrYear) {
+        return this.resolveName(raw, this.snapshot(stateOrYear).areas.map(a => a.name), this.book().areaAliases);
+    },
+
+    area(raw, stateOrYear) {
+        const name = this.areaName(raw, stateOrYear);
+        return this.snapshot(stateOrYear).areas.find(a => a.name === name) || null;
+    },
+
+    /**
+     * The board side a printed calendar year is played on: the latest side the
+     * book has that is not after the year, else the earliest (a 1783 Scenario is
+     * the 1618 map, whose board covers every later Age of the box).
+     * @param {number} year
+     * @returns {number}
+     */
+    sideOfYear(year) {
+        const sides = Object.keys(this.book().years).map(Number).sort((a, b) => a - b);
+        const notAfter = sides.filter(s => s <= Number(year));
+        return notAfter.length ? notAfter[notAfter.length - 1] : sides[0];
+    },
+
+    /** Capital AREA from the realm aid. This never invents a capital PROVINCE. */
+    capitalArea(realm, stateOrYear) {
+        if (!realm) return null;
+        const year = this.year(stateOrYear), field = 'capitalArea' + year;
+        const raw = Object.hasOwn(realm, field) ? realm[field] : realm.capitalArea;
+        return raw ? this.areaName(raw, year) : null;
+    },
+
+    /**
+     * The capital AREA a Realm's card shows on one side of the board. It is the
+     * aid's own column for that year; when the aid lists the power only under
+     * another name (`Spain*` is Castile's 1618 row), the Realm's own printed
+     * Area stands, since that is the same board Area.
+     * @param {any} realm
+     * @param {any} [stateOrYear]
+     * @returns {string|null}
+     */
+    capitalAreaFor(realm, stateOrYear) {
+        const year = this.year(stateOrYear);
+        const own = this.capitalArea(realm, year);
+        if (own) return own;
+        const raw = realm && realm.capitalArea ? realm.capitalArea : '';
+        return raw ? this.areaName(raw, year) : null;
+    },
+
+    /** A room owns its mutable copy: never write into the generated book. */
+    adjacency() {
+        return Object.fromEntries(Object.entries(this.book().adjacency).map(([name, list]) => [name, list.slice()]));
+    },
+
+    border(from, to) {
+        const a = this.areaName(from), b = this.areaName(to);
+        return this.book().edges.find(e => (e.from === a && e.to === b) || (e.from === b && e.to === a)) || null;
+    },
+
+    seaName(raw) {
+        return this.resolveName(raw, this.book().seas.zones.map(z => z.name), this.book().seas.aliases);
+    },
+
+    sea(raw) {
+        const name = this.seaName(raw);
+        return this.book().seas.zones.find(z => z.name === name) || null;
+    },
+
+    seaLink(from, to) {
+        const a = this.seaName(from), b = this.seaName(to);
+        return this.book().seas.edges.find(e => (e.from === a && e.to === b) || (e.from === b && e.to === a)) || null;
+    },
+
+    /** Sea Zones next to a Sea Zone (letters A–I included), a fresh list. */
+    seaNeighbours(raw) {
+        const name = this.seaName(raw);
+        return name ? (this.book().seas.adjacency[name] || []).slice() : [];
+    },
+
+    port(raw, stateOrYear) {
+        const key = this.provinceName(raw, stateOrYear) || this.areaName(raw, stateOrYear);
+        return key ? this.snapshot(stateOrYear).ports[key] || null : null;
+    },
+
+    /** null = unknown Province, false = outside the printed boundary. */
+    inHre(raw, stateOrYear) {
+        const province = this.province(raw, stateOrYear);
+        return province ? province.hre : null;
+    },
+
+    tradeNodeId(raw) {
+        const key = this.nameKey(raw);
+        return this.book().seas.tradeNodeAliases[key] || key.replaceAll(' ', '-');
+    },
+};

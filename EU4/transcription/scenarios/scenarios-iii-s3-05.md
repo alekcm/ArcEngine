@@ -1,10 +1,6 @@
 # S3-05: The Sun God Awakens (4 players / Solo)
 
-**Партия 9.162 (шаг C5a), 2026-12-02.**
-
-**Источник:** `EU4/Scenarios book 3.pdf`, физ. 11–12 (печат. 10–11). Нижняя колонка физ. 11: «Written by Antoine Bursaux» (в TXT отсутствует — сохранено). Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, G = Claim, A = Alliance, M = Royal Marriage, H = Ill Health, m = Manpower, D = Ducats; в текстовом слое этого буклета глиф Monarch Power отображается как «d» (щит с короной — верифицировано кропом в S3-03), «a/b/c» = Administrative/Diplomatic/Military Power, «s» = Stability, «<» = Colonist (куб + две фигуры — верифицировано кропом), «=» = Trade Power, «u» = религиозный токен (безымянный пиктограммный глиф), [Not HRE] = орёл с косой чертой. MC = Military Capacity (глоссарий главных правил). Числа страниц — как напечатано.
-
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 418–557):** состав и формулировки совпадают; TXT раскрывает все иконки миссий словами и исправляет две печатные опечатки PDF («with with», пропущенное «at» в Victory — верифицированы кропами). Одно расхождение описания: TXT называет глиф Native Uprising «flame icon», тогда как кроп показывает круглую пиктограмму воина с посохом на чёрно-оранжевом поле — принято по рендеру.
+**Источник:** `EU4/Scenarios book 3.pdf`, физ. 11–12 (печат. 10–11). Нижняя колонка физ. 11: «Written by Antoine Bursaux». Иконки переданы `[названиями]`: 0 = Prestige, t = Town, v = Vassal, æ = DNPR token, C = Cardinal, I = Influence, N = Trade Node, G = Claim, A = Alliance, M = Royal Marriage, H = Ill Health, m = Manpower, D = Ducats; в текстовом слое этого буклета глиф Monarch Power отображается как «d» (щит с короной), «a/b/c» = Administrative/Diplomatic/Military Power, «s» = Stability, «<» = Colonist (куб + две фигуры), «=» = Trade Power, «u» = религиозный токен (безымянный пиктограммный глиф), [Not HRE] = орёл с косой чертой. MC = Military Capacity (глоссарий главных правил). Числа страниц — как напечатано.
 
 ## Key Information
 
@@ -39,7 +35,7 @@ Use the 1444 setup side of the Western Europe and Distant Continents map boards.
 
 ### Trade deck
 
-Take out all cards that are marked with with [sic; TXT-вариант: «with»] a † or * and set them aside. These are only added later, as per page 35 of the main rules, but ignoring ›Cusco/Inca and the DNPRs that start in America.
+Take out all cards that are marked with with [sic; исправление: «with»] a † or * and set them aside. These are only added later, as per page 35 of the main rules, but ignoring ›Cusco/Inca and the DNPRs that start in America.
 
 Remove the following cards from the game: T12-2, T18-1, T26-2.
 
@@ -59,14 +55,14 @@ Remove the following cards from the game: T12-2, T18-1, T26-2.
 
 ### American natives
 
-- **Native Uprising:** ›Cusco/Inca may fully ignore the [Native Uprising] effect. (Глиф верифицирован кропом: круглая пиктограмма воина с посохом на чёрно-оранжевом поле — символ Native Uprising из §16.5; TXT описывает его как «the flame icon» — расхождение зафиксировано.)
+- **Native Uprising:** ›Cusco/Inca may fully ignore the [Native Uprising] effect. (Глиф: круглая пиктограмма воина с посохом на чёрно-оранжевом поле — символ Native Uprising из §16.5.)
 - **Reminder:** The Development card can be used in Distant Areas.
 - **Distant Realm:** ›Cusco/Inca is a PR, but also a Distant Realm. This can come into play when resolving some Events or Bot decisions. Additionally, this means that ›Cusco/Inca has double MC (but not Tax Income nor [Manpower]) in its provinces in America. (MC = Military Capacity; ср. главные правила: «Distant Realms have double MC for defense».)
 - **Smallpox:** When resolving the Event Smallpox Epidemic (252B), the initial [Ill Health] must be placed in an Area adjacent to a [Claim] or [Town] that does not belong to ›Cusco/Inca, or adjacent to a [DNPR token] belonging to ›Portugal. In affected Areas, ›Cusco/Inca loses ½ of its Units as Casualties, and ½ of its Tax Income during Phase 4.
 - **Weak Neighbors:** The starting Native American DNPRs, ›Quillacos, ›Charcas and ›Mapuche do not benefit from double MC when defending a Distant Province against ›Cusco/Inca.
 - **Inti Religion:** Use Diverse Faiths tokens to represent Inti Religion. Inti allows Royal Marriages with NPRs in America.
 
-  Inti Realms gain 1 additional [Colonist] during Phase 4, and can use [Colonists] as [Influence] when playing Royal Marriage and Subjugate cards. (Глиф «<» верифицирован кропом: куб + две фигуры = Colonist; раскрытие по TXT.)
+  Inti Realms gain 1 additional [Colonist] during Phase 4, and can use [Colonists] as [Influence] when playing Royal Marriage and Subjugate cards. (Глиф «<»: куб + две фигуры = Colonist.)
 
 ### European colonizers
 
@@ -83,7 +79,7 @@ Follow these DNPR Expansion rules for European DNPRs:
 
 All HRE member Realms and all Realms with Muslim State Religion are invalid as targets for the Declare War Action, the Subjugate card, for the DNPR Expansion effect, and for all Bot Actions.
 
-At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy. (Глиф = орёл с косой чертой, как в S3-02/S3-04; TXT: «a Not HRE token».)
+At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy. (Глиф = орёл с косой чертой, как в S3-02/S3-04.)
 
 ### Cusco/Inca Starting Limitations
 
@@ -94,7 +90,7 @@ At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy.
 
 ## Cusco/Inca Missions
 
-›Cusco/Inca may at any time complete any of the Missions from the list below, as long as they satisfy the stated requirements and have completed at least one Mission from the previous tier. (Число после тире — награда [Prestige]; раскрытие по TXT.)
+›Cusco/Inca may at any time complete any of the Missions from the list below, as long as they satisfy the stated requirements and have completed at least one Mission from the previous tier. (Число после тире — награда [Prestige].)
 
 - **1A «Form Inca Empire» – 3 [Prestige]**
   - Requirements: ›Quillacos, ›Charcas and ›Mapuche no longer exist.
@@ -107,7 +103,7 @@ At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy.
   - E: Gain a [Claim] in a vacant Territory adjacent to Mexico.
 - **2C «Adopt Western religion» – Lose 1 [Prestige]**
   - R: Your PR is adjacent to 1+ Realms with its Capital on the main map.
-  - E: Adopt the State Religion of one of those Realms. Add [Religion token] to all your [Town]/[Vassal] that are not adjacent to a Realm of that Religion. Lose 1 [Stability] and all [Royal Marriages]. The Followers of Ancient Ways rule is now lifted. (Глиф религиозного токена в буклете безымянный — приведён в скобках, как в TXT.)
+  - E: Adopt the State Religion of one of those Realms. Add [Religion token] to all your [Town]/[Vassal] that are not adjacent to a Realm of that Religion. Lose 1 [Stability] and all [Royal Marriages]. The Followers of Ancient Ways rule is now lifted. (Глиф религиозного токена в буклете безымянный — обозначен Religion token.)
 - **3A «Improve administration» – 1 [Prestige]**
   - R: Have Researched 1+ Administrative Ideas.
   - E: The Limited Administration rule no longer applies. You may Appoint an Advisor for free from any of the discard piles.
@@ -144,7 +140,7 @@ At the start of Age II, place [Not HRE] in Burgundy, Lombardy and Central Italy.
 
 ## Victory Conditions
 
-The winner is the player with the most [Prestige] the end [sic; пропущено «at» — верифицировано кропом 600 DPI; TXT-вариант: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).
+The winner is the player with the most [Prestige] the end [sic; пропущено «at»; исправление: «at the end»] of Age III. Normal endgame triggers apply (see main rules, page 11).
 
 ## Player Realm Setups
 
@@ -156,9 +152,9 @@ The winner is the player with the most [Prestige] the end [sic; пропущен
 | ›Cusco/Inca (Ruler: MIL-01-1) | t: Cusco (L) | [Colonists]: 1 | State Religion: Inti | – | Cusco (Army 1: 1 Infantry) |
 
 Примечания:
-- В издании для ›France/›Castile/›England вся строка — «same setup as in S1-01» (TXT дублирует эту фразу по всем колонкам; здесь — один раз на строку).
-- Заголовок 4-й колонки: иконки «Z/A/M/G/<» (в TXT: «State Religion, Colonists»); «<»-столбец для ›Cusco/Inca содержит «Colonists: 1».
-- Сетапы S1-01 — см. `scenarios-i-*` (перенос шага A); Setup Cards 004-1/002-1/003-1.
+- В издании для ›France/›Castile/›England вся строка — «same setup as in S1-01».
+- Заголовок 4-й колонки: иконки «Z/A/M/G/<» — State Religion и Colonists; «<»-столбец для ›Cusco/Inca содержит «Colonists: 1».
+- Сетапы S1-01 — см. `scenarios-i-s1-01.md`; Setup Cards 004-1/002-1/003-1.
 
 ## Event Decks
 
@@ -167,7 +163,3 @@ The winner is the player with the most [Prestige] the end [sic; пропущен
 | Age I | 11A-1, 12A-1, 13A-1, 14A-1; 151B, 153B, 154B; 102-1, 103-1, 104-1 | 11A-3, 12A-2, 13A-2, 14A-2; 152B, 156B, 159B; 102-2, 103-2, 104-2 |
 | Age II | 21A-1, 22A-1, 23A-1, 24A-1; 252B, 260B, 262B; 202-1, 203-1, 204-1 | 21A-2, 22A-2, 23A-2, 24A-2; 255B, 258B, 261B; 202-2, 203-2, 204-2 |
 | Age III | 31A-2, 32A-1, 33A-1, 34A-3; 352B, 359B, 360B; 302-1, 303-1, 304-1 | 31A-1, 32A-2, 33A-2, 34A-2; 354B, 357B, 361B; 302-2, 303-2, 304-2 |
-
----
-
-*Примечание о порядке разделов: в PDF «Cusco/Inca Missions» стоит на физ. 12 перед Victory Conditions и Player Realm Setups; в TXT — после Event Decks. Состав совпадает полностью.*

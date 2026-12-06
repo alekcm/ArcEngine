@@ -1,0 +1,199 @@
+Столицы всех фракций — Europa Universalis: The Price of Power
+Источник: EU4/4912D7434E45551C87026F1934A55A5FD33F23EA_EU_Realm_Player_Aid-2023-TTS.pdf (Realm Player Aid, 2023, все 3 страницы).
+
+«Столица» — Capital Area, как напечатано в Realm Player Aid. В PDF названия городов-столиц не указаны, только области.
+Обозначения: * — держава есть только на карте 1618; в скобках — столица на другой карте (например, (Castile)).
+Налог: 1444 и 1618 — как напечатано (C — Catholic, CR — Counter-Reformed, P — Protestant, O — Orthodox, M — Muslim); +v — вассальный знак.
+Повторы из алфавитного списка на страницах 2–3 объединены; у держав с несколькими столицами (Knights, Nogai) строки разные.
+Всего фракций и столиц: 188.
+
+Фракция | Столица (Capital Area) | 1444 | 1618 | Карта
+-----------------------------------------------------------------------
+Granada | Andalucia | M 2 | — | Западная Европа
+Aragon | Aragon | C 9+v | — | Западная Европа
+Navarra | Aragon | C 1 | — | Западная Европа
+Brittany | Brit. & Norm. | C 2 | — | Западная Европа
+Castile | Castile | C 12 | — | Западная Европа
+Spain* | Castile | — | CR 52 | Дальние континенты, Западная Европа
+England | East Anglia | C 16 | P 15 | Западная Европа
+Desmond | Ireland | C 1 | — | Западная Европа
+Leinster | Ireland | C 1 | C 1 | Западная Европа
+Tyrone | Ireland | C 1 | — | Западная Европа
+Provence | Languedoc | C 3 | — | Западная Европа
+Portugal | Portugal | C 6 | C 15+v | Дальние континенты, Западная Европа
+Scotland | Scotland | C 4 | P 4 | Западная Европа
+France | Seine | C 16 | CR 29 | Западная Европа
+Denmark | Sjæll. & Fyn | C 7+v | P 12+v | Западная Европа
+Sweden | Svealand | C 7 | P 10 | Восточная Европа, Западная Европа
+Norway | Østlandet | C 4 | — | Западная Европа
+Algiers* | Algiers | — | M 2 → Ottomans | Западная Европа
+Tlemcen | Algiers | M 2 | — | Западная Европа
+Morocco | N. Morocco | M 6 | M 5 | Западная Европа
+Djerid | N. Sahara | M 1 | — | Западная Европа
+Tripoli* | Tripolitania | — | M 1 → Ottomans | Западная Европа
+Tunis | Tunisia | M 6 | M 4 → Ottomans | Западная Европа
+Augsburg | Bavaria & Swa. | C 1 | C 1 | Западная Европа
+Bavaria | Bavaria & Swa. | C 3 | C 3 | Западная Европа
+Salzburg | Bavaria & Swa. | C 1 | C 1 | Западная Европа
+Ulm | Bavaria & Swa. | C 1 | P 1 | Западная Европа
+Bohemia | Bohemia | C 5+v | C 6 | Западная Европа
+Brandenburg | Brandenburg | C 3 | — | Западная Европа
+Bran.-Prussia* | Brandenburg | — | P 7 | Восточная Европа, Западная Европа
+Burgundy | Burgundy | C 7+v | — | Западная Европа
+Savoy | Burgundy | C 4 | CR 3 | Западная Европа
+Brabant | Flan. & Wall. | C 2 → Burgundy | — | Западная Европа
+Flanders | Flan. & Wall. | C 2 → Burgundy | — | Западная Европа
+Liege | Flan. & Wall. | C 1 | C 1 | Западная Европа
+Holstein | Jutland | C 2 → Denmark | P 1 → Denmark | Западная Европа
+Bremen | Lower Saxony | C 1 | P 1 | Западная Европа
+Brunswick | Lower Saxony | C 2 | P 2 | Западная Европа
+Hamburg | Lower Saxony | C 1 | P 1 | Западная Европа
+Magdeburg | Lower Saxony | C 1 | P 1 | Западная Европа
+Friesland | Netherlands | C 1 | — | Западная Европа
+Gelre | Netherlands | C 1 | — | Западная Европа
+Holland | Netherlands | C 2 → Burgundy | — | Западная Европа
+Netherlands* | Netherlands | — | P 9 | Дальние континенты, Западная Европа
+Lübeck | Pomerania | C 1 | P 1 | Западная Европа
+Mecklenburg | Pomerania | C 1 | P 1 | Западная Европа
+Pomerania | Pomerania | C 2 | — | Западная Европа
+Stettin* | Pomerania | — | P 2 | Западная Европа
+Wolgast* | Pomerania | — | P 1 | Западная Европа
+Lorraine | Rhineland | C 2 | P 2 | Западная Европа
+Mainz | Rhineland | C 1 | P 1 | Западная Европа
+The Palatinate | Rhineland | C 1 | P 1 | Западная Европа
+Nuremberg | Saxony | C 1 | P 1 | Западная Европа
+Saxony | Saxony | C 3 | P 3 | Западная Европа
+Cleves | Westphalia | C 1 | — | Западная Европа
+Cologne | Westphalia | C 1 | C 2 | Западная Европа
+Frankfurt | Westphalia | C 1 | C 1 | Западная Европа
+Münster | Westphalia | C 1 | — | Западная Европа
+Trier | Westphalia | C 1 | C 1 | Западная Европа
+Silesia | Wielkopolska | C 1 → Bohemia | — | Западная Европа
+Austria | Austria | C 9 | CR 14 | Восточная Европа, Западная Европа
+Ferrara | C. Italy | C 1 | — | Западная Европа
+Florence | C. Italy | C 3 | — | Западная Европа
+Papal St. | C. Italy | C 4 | CR 5 | Западная Европа
+Siena | C. Italy | C 1 | — | Западная Европа
+Tuscany* | C. Italy | — | CR 4 | Западная Европа
+Genoa | Lombardy | C 4 | CR 3 | Восточная Европа, Западная Европа
+Mantua | Lombardy | C 1 | CR 1 | Западная Европа
+Milan | Lombardy | C 4 | — | Западная Европа
+Parma* | Lombardy | — | CR 1 | Западная Европа
+Knights* | Sicily | On East Eur. | C 1 | Западная Европа
+Naples | Naples | C 4 → Aragon | — | Западная Европа
+Switzerland | Switzerland | C 2 | P 3 | Западная Европа
+Venice | Venetia | C 7+v | C 7 | Восточная Европа, Западная Европа
+Hungary | Hun. Plain | C 8+v | — | Восточная Европа, Западная Европа
+Bosnia | Cro. & Bosn. | C 2 | — | Западная Европа
+Croatia | Cro. & Bosn. | C 2 → Hungary | — | Западная Европа
+Ragusa | Dalmatia | C 1 | C 1 → Ottomans | Западная Европа
+Poland | (Maz. & Malop.) | C 9+v | — | Восточная Европа, Западная Европа
+Polish-Lith. C.* | (Maz. & Malop.) | — | C 22+v | Западная Европа
+Ottomans* | (Mace. & Thr.) | On East Eur. | M 53+v | Восточная Европа, Дальние континенты, Западная Европа
+Teutonic Ord. | Prussia | C 4 | — | Западная Европа
+Naxos | Aegean Arch. | C 1 → Venice | — | Восточная Европа
+Knights | Aegean Arch. | C 1 | On West Eur. | Восточная Европа
+Yaroslavl | C. Russia | O 1 → Muscovy | — | Восточная Европа
+Crimea | Crimea | M 4 | M 2 → Ottomans | Восточная Европа
+Zaporozhie* | Crimea | — | O 2 → Polish-Lith. C. | Восточная Европа
+Kurland* | Estonia & Liv. | — | P 1 → Polish-Lith. C. | Восточная Европа
+Livonian Ord. | Estonia & Liv. | C 3 | — | Восточная Европа
+Riga | Estonia & Liv. | C 1 | — | Восточная Европа
+Athens | Greece | C 1 → Byzantium | — | Восточная Европа
+Kazan | Kazan | M 3 | — | Восточная Европа, Дальние континенты
+Lithuania | Lithuania | C 12 | — | Восточная Европа
+Byzantium | Mace. & Thr. | O 3+v | — | Восточная Европа
+Mazovia | Maz. & Malop. | C 1 → Poland | — | Восточная Европа
+Polish-Lith C.* | Maz. & Malop. | — | C 22+v | Восточная Европа
+Moldavia | Moldavia | O 2 → Poland | O 1 → Ottomans | Восточная Европа
+Muscovy | Moscow & R. | O 10+v | — | Восточная Европа
+Odoyev | Moscow & R. | O 1 | — | Восточная Европа
+Russia* | Moscow & R. | — | O 29+v | Восточная Европа, Дальние континенты
+Ryazan | Moscow & R. | O 1 | — | Восточная Европа
+Tver | Moscow & R. | O 1 | — | Восточная Европа
+Novgorod | Novgorod | O 7 | — | Восточная Европа
+Pskov | Novgorod | O 1 → Muscovy | — | Восточная Европа
+Perm | Perm | O 1 → Muscovy | — | Восточная Европа
+Teutonic O. | Prussia | C 4 | — | Восточная Европа
+Great Horde | Saratov | M 7 | — | Восточная Европа
+Albania | Serbia & Alb. | C 1 | — | Восточная Европа
+Serbia | Serbia & Alb. | O 2 | — | Восточная Европа
+Transylvania* | Transylvania | — | P 2 → Ottomans | Восточная Европа
+Beloozero | Vologda | O 1 → Muscovy | — | Восточная Европа
+Wallachia | Wall. & Bul. | O 2 | O 2 → Ottomans | Восточная Европа
+Nogai* | Astrakhan | On Distant C. | M 1 → Russia | Восточная Европа
+Gazikumukh* | Caucasus | — | M 1 | Восточная Европа
+Shirvan | Caucasus | M 1 | — | Восточная Европа
+Circassia | Circassia | O 1 | O 1 | Восточная Европа
+Imereti | Circassia | O 2 | O 2 | Восточная Европа
+Cyprus | Cyprus | C 1 | — | Восточная Европа
+Mamluks | Egypt | M 15+v | — | Восточная Европа, Дальние континенты
+Karaman | Karaman | M 2 | — | Восточная Европа
+Ramazan | Karaman | M 1 | — | Восточная Европа
+Aq Qoyunlu | Kurdistan | M 3 | — | Восточная Европа
+Bitlis | Kurdistan | M 1 → Qara Qoyunlu | — | Восточная Европа
+Candar | N. Anatolia | M 1 | — | Восточная Европа
+Trebizond | Rum | O 1 | — | Восточная Европа
+Georgia | Transcaucasia | O 1 | — | Восточная Европа
+Qara Qoyunlu | Transcaucasia | M 7+v | — | Восточная Европа
+Persia* | (Isfahan) | — | 10 | Восточная Европа, Дальние континенты
+C. America | C. America | 2D | — | Дальние континенты
+Inca | Cuzco | 5D | — | Дальние континенты
+Aztec | Mexico | 2D | — | Дальние континенты
+Adal | Adal | 1D | — | Дальние континенты
+Warsangali* | Adal | — | 1D | Дальние континенты
+Ajuuraan | Ajuuraan | 1D | 1D | Дальние континенты
+Benin | Benin | 1D | 1D | Дальние континенты
+C. Africa | C. Africa | 2D | 2D | Дальние континенты
+Ethiopia | Ethiopia | 2D | 2D | Дальние континенты
+Kanem Bornu* | Katsina | — | 2D | Дальние континенты
+Katsina | Katsina | 1D | — | Дальние континенты
+Kilwa | Kilwa | 1D | 1D; сюзерен Portugal | Дальние континенты
+Kongo | Kongo | 2D | 2D; сюзерен Portugal | Дальние континенты
+Madagascar | Madagascar | 1D | 1D | Дальние континенты
+Fulo* | Mali | — | 2D | Дальние континенты
+Mali | Mali | 2D | — | Дальние континенты
+Mutapa | Mutapa | 1D | 1D | Дальние континенты
+Jenne* | Songhai | — | 1D | Дальние континенты
+Songhai | Songhai | 2D | — | Дальние континенты
+Timbuktu | Timbuktu | 1D | 1D | Дальние континенты
+Baluchistan | Baluchistan | 1D | 1D | Дальние континенты
+Basra* | Basra | — | 1D; сюзерен Ottomans | Дальние континенты
+Mushasha | Basra | 1D | — | Дальние континенты
+Bengal | Bengal | 2D | — | Дальние континенты
+Vijayanagar | Deccan/Coro. | 3D | 1D | Дальние континенты
+Delhi | Delhi | 4D | — | Дальние континенты
+Mughals* | Delhi | — | 8D | Дальние континенты
+Fars | Fars | 1D; сюзерен Timurids | — | Дальние континенты
+Bijapur | Goa/Deccan | 1D | 2D | Дальние континенты
+Gujarat | Gujarat | 2D | — | Дальние континенты
+Hejaz | Hejaz | 1D; сюзерен Mamluks | 1D; сюзерен Ottomans | Дальние континенты
+Timurids | Herat | 3D+v | — | Дальние континенты
+Hormuz | Hormuz | 1D | — | Дальние континенты
+Ajam | Isfahan | 2D | — | Дальние континенты
+Khiva* | Khiva | — | 1D | Дальние континенты
+Najd | Najd | 1D | 1D | Дальние континенты
+Bukhara* | Samarkand | — | 3D | Дальние континенты
+Transoxiana | Samarkand | 3D; сюзерен Timurids | — | Дальние континенты
+Yemen | Yemen | 1D | — | Дальние континенты
+Aceh* | Aceh | — | 1D | Дальние континенты
+Pasai | Aceh | 1D | — | Дальние континенты
+Ming | Beijing | 10D | 10D | Дальние континенты
+Brunei | Brunei | 1D | 1D | Дальние континенты
+Ava | Burma | 1D | — | Дальние континенты
+Taungu* | Burma | — | 2D | Дальние континенты
+Japan | Honshu | 3D | 3D | Дальние континенты
+Demak* | Java | — | 1D | Дальние континенты
+Majapahit | Java | 1D | — | Дальние континенты
+Korea | Korea | 1D | 1D | Дальние континенты
+Malacca | Malacca | 1D | — | Дальние континенты
+Ayutthaya | Siam | 2D | 2D | Дальние континенты
+Banten* | S. Sumatra | — | 1D | Дальние континенты
+Chagatai | Chagatai | 2D | — | Дальние континенты
+Kazakh* | Kazakhstan | — | 3D | Дальние континенты
+Manchu | Manchu | 2D | 2D | Дальние континенты
+Mongolia | Mongolia | 2D; сюзерен Oirat | 3D | Дальние континенты
+Nogai | Nogai | 2D | On East Eur. | Дальние континенты
+Oirat | Oirat | 2D+v | — | Дальние континенты
+Uzbek | Tyumen | 4D | — | Дальние континенты
+Yarkand* | Yarkand | — | 2D | Дальние континенты

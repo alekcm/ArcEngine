@@ -1,13 +1,12 @@
 // EU4: Territories, the Colonist Pool, Explore and Colonize (rules/05 p. 12 and p. 14,
-// Cleanup A5 in rules/04 p. 10). The land graph is data/adjacency.json; sea links are
-// not on the map yet, so every chain in these tests runs over land.
+// Cleanup A5 in rules/04 p. 10). The land graph comes from the same EUState as
+// the server. Sea data exists; maritime supply is not implemented here yet.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { test } from 'node:test';
 
 import { page as fakePage } from './eu-page.mjs';
 
-const MAP = JSON.parse(fs.readFileSync(new URL('../data/adjacency.json', import.meta.url), 'utf8'));
+const MAP = fakePage().State.create().adjacency;
 
 function page() {
     const fake = fakePage();
@@ -30,7 +29,6 @@ function party(P, seed = 3) {
     P.R.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
     P.R.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
-    state.adjacency = JSON.parse(JSON.stringify(MAP));
     state.turn.phase = 'action';
     state.turn.seat = 0;
     state.mats[0].monarch = { adm: 6, dip: 6, mil: 6 };

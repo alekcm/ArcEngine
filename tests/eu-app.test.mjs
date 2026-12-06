@@ -436,3 +436,29 @@ test('панель: вкладка «Идеи» показывает уборк�
     // A Round that refreshed nobody and ended no Age says nothing.
     assert.doesNotMatch(html, /Раунд 1/);
 });
+
+test('панель: вкладка «Державы» показывает сторону стола 1618, а не семнадцать 1444', () => {
+    const P = page();
+    P.App.init();
+    P.Net.code = 'ABCD';
+    P.Net.state = 'on';
+    P.Net.seat = 0;
+    const state = P.State.create({ seed: 5, scenario: 'S3-03' });
+    state.seats.push({ seat: 0, name: 'Аня', realm: 'austria', ready: true, host: true, connected: true });
+    P.App.view = P.View.build(state, 0);
+    P.made.length = 0;
+    P.App.show('realms');
+
+    const wrap = P.made.find(e => e.className === 'eu-realms');
+    assert.ok(wrap, 'вкладка «Державы» построена');
+    assert.match(wrap.innerHTML, /1618 года/, 'заголовок называет год стола');
+    // Only the seven Realms whose Scenario tables print a 1618 card are offered:
+    // Venice is a 1444 Realm and has no card on this side.
+    assert.match(wrap.innerHTML, /Austria/);
+    assert.doesNotMatch(wrap.innerHTML, /Venice/);
+    // The card is the 1618 face: Russia's 1618 religion differs from the 1444 one.
+    const russia = P.made.find(e => e.className === 'eu-card' && /Russia/.test(e.innerHTML));
+    assert.ok(russia, 'карточка России на вкладке');
+    assert.match(russia.innerHTML, /православие/);
+    assert.match(russia.innerHTML, /MOSCOW &amp; RYAZAN|MOSCOW & RYAZAN/);
+});

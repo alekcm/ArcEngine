@@ -4,8 +4,8 @@
 //  node tools/eu-data-check.mjs            check, print the coverage report
 //  node tools/eu-data-check.mjs --strict   a coverage gap is a failure
 //
-//  The transcription is trusted; this tool does not re-read it for facts. It
-//  checks the SHAPE of what eu-extract.mjs produced:
+//  Checks structure, cross-references and drift against the trusted editable
+//  sources (including all four geography files):
 //    * every Realm id is unique, every setup card has a Realm;
 //    * every printed symbol has an icon id, every icon id is used by something;
 //    * every playable Realm has a capital Area and a starting tax;
@@ -16,6 +16,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
+import { build, write } from './eu-extract.mjs';
+import { validateGeography, resolveProvince, resolveArea, YEARS } from './eu-geography.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const DATA = path.join(ROOT, 'EU4', 'transcription', 'data');
@@ -231,63 +233,73 @@ for (const r of playable) {
     }
 }
 
-// --- 2b. Areas and their Provinces (boards/e1*-e4) --------------------------
-// The Areas are printed on the maps as a table; a Province is placed by the
-// transcription, not by a guess. So: every Town a Realm starts with must land in
-// an Area, or the game cannot ask "is this the Capital Area" about it; and a
-// Province put in two Areas must be a conflict the boards themselves mark.
-const areasBook = read('areas.json');
-const provinceOf = areasBook.province || {};
-const areaNames = new Set((areasBook.areas || []).map(a => a.name));
-const uncertain = areasBook.uncertain || {};
-for (const [area, of] of Object.entries(provinceOf)) {
-    if (!areaNames.has(of)) fail(`провинция ${area} отнесена к области «${of}», которой нет в списке`);
-}
-// §15 Religion: a faith is written on an Area only when a board printed it, and
-// only a faith the rules name. An Area the boards never mention stays null, and
-// the game says so; a faith invented by a reader would be a rule of its own.
-const FAITHS = new Set(['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse']);
-const printedFaiths = areasBook.faiths || {};
-for (const [area, faith] of Object.entries(printedFaiths)) {
-    if (!areaNames.has(area)) fail(`вера записана области «${area}», которой нет в списке`);
-    if (!FAITHS.has(faith)) fail(`область ${area} записана в веру «${faith}», которой нет в правилах §15`);
-}
-let unprinted = 0;
-for (const area of areasBook.areas || []) {
-    const faith = printedFaiths[area.name] || null;
-    if ((area.religion || null) !== faith) fail(`область ${area.name}: религия в списке и в таблице вер разошлись`);
-    if (!faith) unprinted += 1;
-}
-if (unprinted) {
-    warn(`областей без напечатанной веры: ${unprinted} из ${(areasBook.areas || []).length} — ` +
-        'на досках вера названа только там, где её подписали');
-}
-for (const c of areasBook.conflicts || []) {
-    if (provinceOf[c.province] !== c.a && provinceOf[c.province] !== c.b) {
-        fail(`расхождение по ${c.province} записано, но провинция не в ${c.a} и не в ${c.b}`);
+// --- 2b. The approved land/sea geography, both printed board sides -----------
+const geography = read('geography.json');
+for (const error of validateGeography(geography)) fail(error);
+for (const year of YEARS) {
+    const s = geography.years[year], names = s.areas.map(a => a.name);
+    for (const realm of realms) {
+        const capital = realm['capitalArea' + year];
+        if (capital && !resolveArea(capital, names, geography.areaAliases)) {
+            fail(`${realm.id}: неизвестная столичная область ${capital} (${year})`);
+        }
+        if (realm['tax' + year] !== null && !capital) fail(`${realm.id}: нет столичной области (${year})`);
+    }
+    const counts = report.geography && report.geography[year];
+    if (!counts || counts.areas !== s.areas.length || counts.provinces !== Object.keys(s.province).length
+        || counts.territories !== s.areas.filter(a => a.territory).length
+        || counts.capitals !== s.capitals.length || counts.faiths !== Object.keys(s.faiths).length
+        || counts.ports !== Object.keys(s.ports).length || counts.hreProvinces !== s.hre.provinces.length) {
+        fail(`${year}: отчёт географии разошёлся с данными`);
     }
 }
-for (const [province, why] of Object.entries(uncertain)) {
-    if (!areaNames.has(why.area)) fail(`неуверенное чтение ${province} ссылается на область «${why.area}»`, why.why);
-}
-const townAreas = [];      // Towns of the starting position that no board places
+const opening = geography.years[geography.defaultYear];
+const areaNames = opening.areas.map(a => a.name);
+const seaNames = geography.seas.zones.map(z => z.name);
+const setupOwners = new Map();
 for (const r of playable) {
-    for (const p of r.setup.provinces) {
-        if (provinceOf[p.name] || uncertain[p.name]) continue;
-        townAreas.push(`${p.name} (${r.id})`);
+    const setup = r.setup;
+    if (setup.provinceChoice && (!setup.provinceOptions?.length || setup.provinces.length)) {
+        fail(`${r.id}: выбор провинций смешан с владениями`);
+    }
+    const lists = [setup.provinces, setup.vassals, setup.distantProvinces, ...(setup.provinceOptions || [])];
+    for (const p of lists.flat()) {
+        const name = resolveProvince(p.name, opening);
+        if (!name) { fail(`${r.id}: стартовая провинция «${p.name}» не найдена`); continue; }
+        if (p.large !== (opening.provinces[name].size === 'large')) {
+            fail(`${r.id}/${p.name}: размер на карте настройки не совпал со справочником 1444`);
+        }
+    }
+    for (const p of setup.provinces.concat(setup.distantProvinces)) {
+        const name = resolveProvince(p.name, opening);
+        if (setupOwners.has(name) && setupOwners.get(name) !== r.id) fail(`${name}: стартовые карты задают разных владельцев`);
+        setupOwners.set(name, r.id);
+    }
+    for (const i of setup.influence.concat(setup.imperialInfluence)) {
+        if (!resolveArea(i.area, areaNames, geography.areaAliases)) fail(`${r.id}: влияние вне карты — ${i.area}`);
+    }
+    for (const m of setup.military) {
+        const names = /Ship|Galley|Galleys/i.test(m.what) ? seaNames : areaNames;
+        const aliases = names === seaNames ? geography.seas.aliases : geography.areaAliases;
+        if (!resolveArea(m.where, names, aliases)) fail(`${r.id}: войска вне карты — ${m.where}`);
     }
 }
-if (townAreas.length) {
-    // Not an error while the boards of a region are not transcribed yet; but the
-    // screen must be able to say "this Province has no Area", so the count is
-    // checked here and printed by the game, never filled in by a guess.
-    warn(`${townAreas.length} стартовых провинций без области на напечатанных картах: ` +
-        townAreas.slice(0, 8).join(', ') + (townAreas.length > 8 ? ' …' : ''));
+for (const [id, zones] of Object.entries(geography.seas.tradeZones)) {
+    if (!nodeIds.has(id)) fail(`морские зоны ссылаются на торговый узел ${id}, которого нет в колоде`);
+    if (!zones.length || zones.some(n => !seaNames.includes(n))) fail(`${id}: неизвестная торговая морская зона`);
 }
-for (const [province, of] of Object.entries(provinceOf)) {
-    const area = (areasBook.areas || []).find(a => a.name === of);
-    if (area && !area.provinces.includes(province)) fail(`${province} указана в области ${of}, но её нет в списке провинций этой области`);
+for (const card of trade.cards) for (const node of card.nodes) for (const p of node.provinces) {
+    // Some Key Provinces are Territories on one or both starting sides. Keep
+    // them as such; never manufacture Towns just to complete the trade list.
+    const present = YEARS.some(year => {
+        const s = geography.years[year];
+        return resolveProvince(p.name, s) || s.areas.some(a => a.territory
+            && resolveArea(p.name, areaNames, geography.areaAliases) === a.name);
+    });
+    if (!present) fail(`${card.id}/${node.name}: ключевая провинция ${p.name} не найдена ни на одной стороне`);
 }
+if (report.landLinks !== geography.edges.length || report.seaZones !== geography.seas.zones.length
+    || report.seaConnections !== geography.seas.connections.length) fail('отчёт связей карты разошёлся с данными');
 
 // --- 2c. Event Cards (§16) --------------------------------------------------
 const events = read('events.json');
@@ -323,7 +335,7 @@ for (const c of events.cards.filter(c => c.realm)) {
     if (!realms.some(r => r.id === c.realm)) eventRealmGap.add(c.realmName + ' (' + c.realm + ')');
 }
 if (eventRealmGap.size) {
-    warn(`события держав, которых нет в памятке 1444: ${[...eventRealmGap].join(', ')} — такие карты в колоду не попадут`);
+    fail(`события держав, которых нет в справочнике: ${[...eventRealmGap].join(', ')} — такие карты в колоду не попадут`);
 }
 // §16.5: every symbol printed along the bottom edge of a card has to be read as
 // one of the twelve the section names, in the order the card prints them; a card
@@ -336,6 +348,12 @@ for (const c of events.cards) {
     const read = c.effects || { keys: [], mortality: '', colours: [] };
     if (!printed && read.keys.length) fail(`событие ${c.id}: символы прочитаны, а напечатанных нет`);
     if (printed && !read.keys.length) fail(`событие ${c.id}: вторичные эффекты напечатаны, но не прочитаны: ${printed}`);
+    if (/Activate Power Struggle/i.test(printed) && !read.keys.includes('powerStruggle')) {
+        fail(`событие ${c.id}: потерян Activate Power Struggle`);
+    }
+    const powerColour = /Activate Power Struggle \(значок (белый|серый)\)/i.exec(printed);
+    const expectedColour = powerColour ? (powerColour[1].toLowerCase() === 'белый' ? 'white' : 'gray') : undefined;
+    if (read.powerStruggleColour !== expectedColour) fail(`событие ${c.id}: цвет Activate Power Struggle разошёлся с источником`);
     for (const key of read.keys) {
         if (!EFFECT_KEYS.has(key)) fail(`событие ${c.id}: символ «${key}» не назван в §16.5`);
     }
@@ -370,7 +388,9 @@ for (const id of canonical) {
     if (!used.has(id) && !MAP_ICONS.has(id)) fail(`иконка ${id} объявлена, но её не использует ни одно обозначение`);
 }
 
-// --- 4. Generated file ------------------------------------------------------
+// --- 4. Source -> JSON -> runtime drift ------------------------------------------------------
+const stale = write(build(), { check: true });
+if (stale.length) fail('JSON устарел относительно источников: ' + stale.join(', ') + '; запустите node tools/eu-extract.mjs');
 const { render, buildData } = await import('./eu-import.mjs');
 const generated = path.join(ROOT, 'js', 'eu', 'EUData.js');
 const expected = render(buildData());
@@ -388,6 +408,14 @@ const coverage = [
     ['группы карт (общий текст действий)', cards.groups.length, 27],
     ['торговые карты', trade.cards.length, 44],
     ['торговые узлы (упоминаний на картах)', nodeCount, 0],
+    ...YEARS.flatMap(year => [
+        ['области ' + year, geography.years[year].areas.length, 0],
+        ['провинции ' + year, Object.keys(geography.years[year].provinces).length, 0],
+        ['территории ' + year, geography.years[year].areas.filter(a => a.territory).length, 0],
+    ]),
+    ['сухопутные связи', geography.edges.length, 0],
+    ['морские зоны', geography.seas.zones.length, 0],
+    ['буквенные морские переходы', geography.seas.connections.length, 0],
 ];
 
 console.log('\n' + C.cyn + C.b + '  EU4 — данные' + C.r);
@@ -398,6 +426,7 @@ console.log(C.dim + `  ${realms.length} держав, ${playable.length} игр�
 
 for (const [label, got, want] of coverage) {
     const ok = want === 0 ? true : got >= want;
+    if (strict && !ok) fail(`${label}: покрытие ${got}, требуется ${want}`);
     console.log(`  ${ok ? C.grn + 'ok  ' : C.ylw + '--  '}${C.r}${label}: ${got}${want ? ' / ' + want : ''}`);
 }
 

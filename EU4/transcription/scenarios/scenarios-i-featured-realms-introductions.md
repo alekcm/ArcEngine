@@ -10,7 +10,7 @@
 
 **Remove the following cards from their Bot Deck:** Age I: 3/11/12/15; Age II: 3/11/12/14; Age III: 3/8/14/23; Age IV*: 3/4/8/14; *(в книге строка оканчивается точкой с запятой — сохранено как напечатано).*
 
-Military START: 1 → Owner of Akershus; 2–4 → >Sweden; 5–6 → Realm in Pomerania. Полные деревья схем и условие выбора KalmarBot находятся в `../boards/bot-targeting-denmark-sweden-kalmar.md`, раздел DenmarkBot. Здесь сохранены настройка и остальные тексты страницы; расположение всех перепечаток — в `scenarios-i-appendix-charts.md`.
+Military START: 1 → Owner of Akershus; 2–4 → >Sweden; 5–6 → Realm in Pomerania. Полные деревья схем и условие выбора KalmarBot находятся в `../boards/bot-targeting-denmark-sweden-kalmar.md`, раздел DenmarkBot. Здесь сохранены настройка и остальные тексты страницы; страницы перепечаток указаны непосредственно в файлах `../boards/bot-targeting-*.md`.
 
 ## Introductions to the Featured Realms
 

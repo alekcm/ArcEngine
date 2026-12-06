@@ -433,29 +433,29 @@
   "aliases": [
     {
       "raw": "Military Power",
-      "count": 454,
+      "count": 451,
       "kind": "icon",
       "icon": "mil-power",
       "files": [
-        "BATCHES.md",
-        "boards/e1d-we-1444-central-italy-med.md",
-        "boards/status-and-player-mats.md"
+        "boards/status-and-player-mats.md",
+        "cards/actions-military-rows01-02.md",
+        "cards/actions-military-rows03-04.md"
       ]
     },
     {
       "raw": "Unrest",
-      "count": 344,
+      "count": 339,
       "kind": "icon",
       "icon": "unrest",
       "files": [
-        "BATCHES.md",
         "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row01.md"
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md"
       ]
     },
     {
       "raw": "Claim",
-      "count": 316,
+      "count": 313,
       "kind": "icon",
       "icon": "claim",
       "files": [
@@ -466,68 +466,68 @@
     },
     {
       "raw": "Town",
-      "count": 309,
+      "count": 306,
       "kind": "icon",
       "icon": "town",
       "files": [
-        "BATCHES.md",
         "boards/bot-targeting-austria-england-france.md",
-        "cards/actions-administrative-row01.md"
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md"
       ]
     },
     {
       "raw": "Diplomatic Power",
-      "count": 308,
+      "count": 303,
       "kind": "icon",
       "icon": "dip-power",
       "files": [
-        "BATCHES.md",
         "boards/status-and-player-mats.md",
-        "cards/actions-diplomatic-rows01-02.md"
-      ]
-    },
-    {
-      "raw": "Prestige",
-      "count": 298,
-      "kind": "icon",
-      "icon": "prestige",
-      "files": [
-        "BATCHES.md",
-        "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row04.md"
+        "cards/actions-diplomatic-rows01-02.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {
       "raw": "Trade Node",
-      "count": 290,
+      "count": 286,
       "kind": "icon",
       "icon": "trade-node",
       "files": [
-        "BATCHES.md",
         "boards/bot-targeting-aragon-portugal-castile.md",
-        "boards/bot-targeting-denmark-sweden-kalmar.md"
+        "boards/bot-targeting-denmark-sweden-kalmar.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md"
       ]
     },
     {
       "raw": "Influence",
-      "count": 289,
+      "count": 285,
       "kind": "icon",
       "icon": "influence",
       "files": [
-        "BATCHES.md",
         "boards/bot-targeting-aragon-portugal-castile.md",
-        "boards/bot-targeting-denmark-sweden-kalmar.md"
+        "boards/bot-targeting-denmark-sweden-kalmar.md",
+        "boards/bot-targeting-hungary-burgundy-brandenburg.md"
       ]
     },
     {
       "raw": "Alliance",
-      "count": 283,
+      "count": 280,
       "kind": "icon",
       "icon": "alliance",
       "files": [
         "cards/actions-diplomatic-rows01-02.md",
         "cards/dd-diplomatic-action-cards.md",
         "cards/dd-events-age-1-aragon-hungary.md"
+      ]
+    },
+    {
+      "raw": "Prestige",
+      "count": 278,
+      "kind": "icon",
+      "icon": "prestige",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row04.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {
@@ -543,7 +543,7 @@
     },
     {
       "raw": "Stability",
-      "count": 221,
+      "count": 219,
       "kind": "icon",
       "icon": "stability",
       "files": [
@@ -565,51 +565,51 @@
     },
     {
       "raw": "Ducats",
-      "count": 207,
+      "count": 205,
       "kind": "icon",
       "icon": "ducats",
       "files": [
-        "BATCHES.md",
         "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row01.md"
+        "cards/actions-administrative-row01.md",
+        "cards/actions-administrative-rows02-03.md"
       ]
     },
     {
       "raw": "Royal Marriage",
-      "count": 167,
+      "count": 164,
       "kind": "icon",
       "icon": "royal-marriage",
       "files": [
-        "BATCHES.md",
         "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
+        "boards/bot-targeting-novgorod-lithuania-bohemia.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {
       "raw": "Bot Power",
-      "count": 165,
+      "count": 162,
       "kind": "icon",
       "icon": "bot-power",
       "files": [
-        "BATCHES.md",
         "boards/status-and-player-mats.md",
-        "cards/bot-deck.md"
+        "cards/bot-deck.md",
+        "rules/solo-bot-01-03-setup-sequence-choices.md"
       ]
     },
     {
       "raw": "Manpower",
-      "count": 155,
+      "count": 147,
       "kind": "icon",
       "icon": "manpower",
       "files": [
-        "BATCHES.md",
         "boards/bot-targeting-hungary-burgundy-brandenburg.md",
-        "boards/bot-targeting-netherlands-poland-muscovy.md"
+        "boards/bot-targeting-netherlands-poland-muscovy.md",
+        "boards/bot-targeting-novgorod-lithuania-bohemia.md"
       ]
     },
     {
       "raw": "Cardinal",
-      "count": 110,
+      "count": 108,
       "kind": "icon",
       "icon": "cardinal",
       "files": [
@@ -620,7 +620,7 @@
     },
     {
       "raw": "Rebel Units",
-      "count": 106,
+      "count": 103,
       "kind": "icon",
       "icon": "rebel-unit",
       "files": [
@@ -631,13 +631,13 @@
     },
     {
       "raw": "Imperial Authority",
-      "count": 96,
+      "count": 92,
       "kind": "icon",
       "icon": "imperial-authority",
       "files": [
-        "BATCHES.md",
         "boards/status-and-player-mats.md",
-        "cards/dd-events-age-2-b-events-265-269.md"
+        "cards/dd-events-age-2-b-events-265-269.md",
+        "cards/dd-events-age-2-b-events-270-274.md"
       ]
     },
     {
@@ -652,19 +652,8 @@
       ]
     },
     {
-      "raw": "Monarch Power",
-      "count": 65,
-      "kind": "icon",
-      "icon": "monarch-power",
-      "files": [
-        "BATCHES.md",
-        "boards/status-and-player-mats.md",
-        "cards/actions-administrative-row04.md"
-      ]
-    },
-    {
       "raw": "Ill Health token",
-      "count": 62,
+      "count": 61,
       "kind": "icon",
       "icon": "ill-health",
       "files": [
@@ -675,18 +664,18 @@
     },
     {
       "raw": "Vassal token",
-      "count": 59,
+      "count": 57,
       "kind": "icon",
       "icon": "vassal-token",
       "files": [
-        "BATCHES.md",
-        "boards/e2-ee-1444.md",
-        "cards/actions-diplomatic-rows03-04.md"
+        "cards/actions-diplomatic-rows03-04.md",
+        "cards/dd-administrative-action-cards.md",
+        "cards/dd-events-age-1-general.md"
       ]
     },
     {
       "raw": "серый",
-      "count": 54,
+      "count": 53,
       "kind": "note",
       "files": [
         "cards/trade-row01.md",
@@ -703,6 +692,17 @@
         "cards/actions-administrative-rows02-03.md",
         "cards/dd-events-age-1-aragon-hungary.md",
         "cards/dd-events-age-1-general.md"
+      ]
+    },
+    {
+      "raw": "Monarch Power",
+      "count": 51,
+      "kind": "icon",
+      "icon": "monarch-power",
+      "files": [
+        "boards/status-and-player-mats.md",
+        "cards/actions-administrative-row04.md",
+        "cards/actions-diplomatic-rows03-04.md"
       ]
     },
     {
@@ -761,16 +761,6 @@
       ]
     },
     {
-      "raw": "sic",
-      "count": 31,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-iii-index.md",
-        "scenarios/scenarios-iii-optional-rules.md"
-      ]
-    },
-    {
       "raw": "все названия серые",
       "count": 31,
       "kind": "note",
@@ -791,17 +781,6 @@
       ]
     },
     {
-      "raw": "Claim token",
-      "count": 29,
-      "kind": "icon",
-      "icon": "claim",
-      "files": [
-        "BATCHES.md",
-        "cards/dd-generic-missions-columns-1-3.md",
-        "cards/dd-generic-missions-columns-4-8.md"
-      ]
-    },
-    {
       "raw": "Core token",
       "count": 29,
       "kind": "icon",
@@ -810,6 +789,17 @@
         "cards/dd-administrative-action-cards.md",
         "cards/dd-events-age-2-morocco-norway-novgorod.md",
         "cards/dd-events-age-2-persia-savoy-saxony.md"
+      ]
+    },
+    {
+      "raw": "Claim token",
+      "count": 28,
+      "kind": "icon",
+      "icon": "claim",
+      "files": [
+        "cards/dd-generic-missions-columns-1-3.md",
+        "cards/dd-generic-missions-columns-4-8.md",
+        "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md"
       ]
     },
     {
@@ -824,17 +814,6 @@
       ]
     },
     {
-      "raw": "Interest token",
-      "count": 21,
-      "kind": "icon",
-      "icon": "interest",
-      "files": [
-        "BATCHES.md",
-        "cards/dd-administrative-action-cards.md",
-        "cards/dd-events-age-1-general.md"
-      ]
-    },
-    {
       "raw": "3 Prestige",
       "count": 20,
       "kind": "value",
@@ -843,17 +822,6 @@
         "cards/dd-generic-missions-columns-4-8.md",
         "cards/dd-missions-hordes-hungary-lithuania-savoy-saxony.md",
         "cards/dd-power-struggles.md"
-      ]
-    },
-    {
-      "raw": "Vassal",
-      "count": 20,
-      "kind": "icon",
-      "icon": "vassal-token",
-      "files": [
-        "boards/bot-targeting-austria-england-france.md",
-        "cards/milestones-age-1.md",
-        "cards/milestones-age-4.md"
       ]
     },
     {
@@ -868,14 +836,25 @@
       ]
     },
     {
-      "raw": "Not HRE",
+      "raw": "Interest token",
       "count": 18,
       "kind": "icon",
-      "icon": "not-hre",
+      "icon": "interest",
       "files": [
-        "BATCHES.md",
-        "cards/dd-events-age-2-b-events-265-269.md",
-        "scenarios/scenarios-i-s1-05.md"
+        "cards/dd-administrative-action-cards.md",
+        "cards/dd-events-age-1-general.md",
+        "cards/dd-events-age-3-burgundy-florence-great-horde.md"
+      ]
+    },
+    {
+      "raw": "Vassal",
+      "count": 18,
+      "kind": "icon",
+      "icon": "vassal-token",
+      "files": [
+        "boards/bot-targeting-austria-england-france.md",
+        "cards/milestones-age-1.md",
+        "cards/milestones-age-4.md"
       ]
     },
     {
@@ -943,29 +922,14 @@
       ]
     },
     {
-      "raw": "DI",
+      "raw": "Not HRE",
       "count": 12,
-      "kind": "abbrev",
+      "kind": "icon",
+      "icon": "not-hre",
       "files": [
-        "BATCHES.md",
-        "boards/e1d-we-1444-central-italy-med.md",
-        "boards/e1e-we-1444-north-east.md"
-      ]
-    },
-    {
-      "raw": "",
-      "count": 11,
-      "kind": "note",
-      "files": [
-        "REVIEW-waha-nemesis-ports.md"
-      ]
-    },
-    {
-      "raw": "D",
-      "count": 11,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
+        "cards/dd-events-age-2-b-events-265-269.md",
+        "scenarios/scenarios-i-s1-05.md",
+        "scenarios/scenarios-ii-s2-04.md"
       ]
     },
     {
@@ -1002,14 +966,6 @@
       ]
     },
     {
-      "raw": "IA",
-      "count": 9,
-      "kind": "abbrev",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
       "raw": "Rebel Unit",
       "count": 9,
       "kind": "icon",
@@ -1018,17 +974,6 @@
         "cards/dd-events-age-1-lithuania-tunis.md",
         "cards/dd-events-age-2-a-events.md",
         "cards/events-age-1-row01.md"
-      ]
-    },
-    {
-      "raw": "Royal Marriage token",
-      "count": 9,
-      "kind": "icon",
-      "icon": "royal-marriage",
-      "files": [
-        "BATCHES.md",
-        "cards/actions-diplomatic-rows01-02.md",
-        "scenarios/scenarios-ii-s2-07.md"
       ]
     },
     {
@@ -1043,26 +988,6 @@
       ]
     },
     {
-      "raw": "gold",
-      "count": 8,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "boards/e4-middle-east-africa-1444.md"
-      ]
-    },
-    {
-      "raw": "Ill Health",
-      "count": 8,
-      "kind": "icon",
-      "icon": "ill-health",
-      "files": [
-        "BATCHES.md",
-        "cards/dd-events-age-1-general.md",
-        "rules/solo-bot-14-16-actions-peace-battles.md"
-      ]
-    },
-    {
       "raw": "Rebel Towns",
       "count": 8,
       "kind": "icon",
@@ -1074,6 +999,17 @@
       ]
     },
     {
+      "raw": "Royal Marriage token",
+      "count": 8,
+      "kind": "icon",
+      "icon": "royal-marriage",
+      "files": [
+        "cards/actions-diplomatic-rows01-02.md",
+        "scenarios/scenarios-ii-s2-07.md",
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
       "raw": "Battleground Areas",
       "count": 7,
       "kind": "icon",
@@ -1081,17 +1017,6 @@
       "files": [
         "scenarios/scenarios-iii-s3-03.md",
         "scenarios/scenarios-iii-s3-08.md"
-      ]
-    },
-    {
-      "raw": "Cube",
-      "count": 7,
-      "kind": "icon",
-      "icon": "cube",
-      "files": [
-        "BATCHES.md",
-        "rules/solo-bot-14-16-actions-peace-battles.md",
-        "scenarios/scenarios-ii-s2-07.md"
       ]
     },
     {
@@ -1106,13 +1031,14 @@
       ]
     },
     {
-      "raw": "icon",
+      "raw": "Ill Health",
       "count": 7,
-      "kind": "note",
+      "kind": "icon",
+      "icon": "ill-health",
       "files": [
-        "BATCHES.md",
-        "dd/dd-index.md",
-        "dd/dd-s4-05.md"
+        "cards/dd-events-age-1-general.md",
+        "rules/solo-bot-14-16-actions-peace-battles.md",
+        "scenarios/scenarios-iii-s3-01.md"
       ]
     },
     {
@@ -1124,6 +1050,17 @@
         "cards/dd-generic-missions-columns-4-8.md",
         "cards/dd-milestones-age-1-4.md",
         "cards/dd-missions-aragon-bavaria-bohemia-burgundy-florence-milan.md"
+      ]
+    },
+    {
+      "raw": "Cube",
+      "count": 6,
+      "kind": "icon",
+      "icon": "cube",
+      "files": [
+        "rules/solo-bot-14-16-actions-peace-battles.md",
+        "scenarios/scenarios-ii-s2-07.md",
+        "scenarios/scenarios-iii-s3-07.md"
       ]
     },
     {
@@ -1188,16 +1125,6 @@
       ]
     },
     {
-      "raw": "green 2",
-      "count": 5,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-i-s1-03.md",
-        "scenarios/scenarios-ii-s2-03.md"
-      ]
-    },
-    {
       "raw": "Revolutionary tokens",
       "count": 5,
       "kind": "icon",
@@ -1219,19 +1146,12 @@
       ]
     },
     {
-      "raw": "DP",
-      "count": 4,
-      "kind": "abbrev",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
-      "raw": "m",
+      "raw": "icon",
       "count": 4,
       "kind": "note",
       "files": [
-        "BATCHES.md"
+        "dd/dd-index.md",
+        "dd/dd-s4-05.md"
       ]
     },
     {
@@ -1243,43 +1163,6 @@
         "scenarios/scenarios-i-s1-01.md",
         "scenarios/scenarios-i-s1-02.md",
         "scenarios/scenarios-i-s1-04.md"
-      ]
-    },
-    {
-      "raw": "Power Struggle token",
-      "count": 4,
-      "kind": "icon",
-      "icon": "battleground",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-iii-index.md",
-        "scenarios/scenarios-iii-s3-04.md"
-      ]
-    },
-    {
-      "raw": "…",
-      "count": 3,
-      "kind": "note",
-      "files": [
-        "PLAN-computer-game.md"
-      ]
-    },
-    {
-      "raw": "Alliance token",
-      "count": 3,
-      "kind": "icon",
-      "icon": "alliance",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-ii-s2-07.md"
-      ]
-    },
-    {
-      "raw": "B",
-      "count": 3,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
       ]
     },
     {
@@ -1302,6 +1185,15 @@
       ]
     },
     {
+      "raw": "green 2",
+      "count": 3,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-i-s1-03.md",
+        "scenarios/scenarios-ii-s2-03.md"
+      ]
+    },
+    {
       "raw": "hazard icon",
       "count": 3,
       "kind": "note",
@@ -1316,15 +1208,6 @@
       "icon": "imperial-favor",
       "files": [
         "scenarios/scenarios-iii-s3-04.md"
-      ]
-    },
-    {
-      "raw": "orange 3",
-      "count": 3,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-ii-s2-03.md"
       ]
     },
     {
@@ -1388,6 +1271,15 @@
       ]
     },
     {
+      "raw": "Alliance token",
+      "count": 2,
+      "kind": "icon",
+      "icon": "alliance",
+      "files": [
+        "scenarios/scenarios-ii-s2-07.md"
+      ]
+    },
+    {
       "raw": "Area",
       "count": 2,
       "kind": "icon",
@@ -1416,25 +1308,6 @@
       ]
     },
     {
-      "raw": "Blockade token",
-      "count": 2,
-      "kind": "icon",
-      "icon": "blockade",
-      "files": [
-        "cards/dd-events-age-1-lithuania-tunis.md",
-        "README-computer-game.md"
-      ]
-    },
-    {
-      "raw": "blue 1",
-      "count": 2,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-ii-s2-05.md"
-      ]
-    },
-    {
       "raw": "Covert Action",
       "count": 2,
       "kind": "icon",
@@ -1452,15 +1325,6 @@
       "files": [
         "rules/solo-bot-01-03-setup-sequence-choices.md",
         "rules/solo-bot-07-09-turn-defend-siege-colonize-event.md"
-      ]
-    },
-    {
-      "raw": "Diverse Faiths",
-      "count": 2,
-      "kind": "icon",
-      "icon": "religion",
-      "files": [
-        "BATCHES.md"
       ]
     },
     {
@@ -1513,11 +1377,20 @@
       ]
     },
     {
-      "raw": "P",
+      "raw": "orange 3",
       "count": 2,
       "kind": "note",
       "files": [
-        "BATCHES.md"
+        "scenarios/scenarios-ii-s2-03.md"
+      ]
+    },
+    {
+      "raw": "Power Struggle token",
+      "count": 2,
+      "kind": "icon",
+      "icon": "battleground",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
       ]
     },
     {
@@ -1527,6 +1400,14 @@
       "icon": "province",
       "files": [
         "rules/solo-bot-04-06-limitations-warfare-targeting.md"
+      ]
+    },
+    {
+      "raw": "sic",
+      "count": 2,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
       ]
     },
     {
@@ -1545,48 +1426,6 @@
       "kind": "note",
       "files": [
         "scenarios/scenarios-iii-s3-07.md"
-      ]
-    },
-    {
-      "raw": "названия",
-      "count": 2,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-iii-index.md"
-      ]
-    },
-    {
-      "raw": "оранжевый круг",
-      "count": 2,
-      "kind": "note",
-      "files": [
-        "BATCHES.md",
-        "scenarios/scenarios-iii-s3-08.md"
-      ]
-    },
-    {
-      "raw": "\"unrest\", \"character-mortality:square\"",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "PLAN-computer-game.md"
-      ]
-    },
-    {
-      "raw": "\"w-mediterranean\", \"c-atlantic\"",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "PLAN-computer-game.md"
-      ]
-    },
-    {
-      "raw": "\\x{4E00}-\\x{9FFF}...",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
       ]
     },
     {
@@ -1778,6 +1617,23 @@
       ]
     },
     {
+      "raw": "Blockade token",
+      "count": 1,
+      "kind": "icon",
+      "icon": "blockade",
+      "files": [
+        "cards/dd-events-age-1-lithuania-tunis.md"
+      ]
+    },
+    {
+      "raw": "blue 1",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-ii-s2-05.md"
+      ]
+    },
+    {
       "raw": "Cavalry",
       "count": 1,
       "kind": "icon",
@@ -1796,52 +1652,12 @@
       ]
     },
     {
-      "raw": "DIP",
-      "count": 1,
-      "kind": "abbrev",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
       "raw": "Fortresses",
       "count": 1,
       "kind": "icon",
       "icon": "fortress",
       "files": [
         "cards/dd-events-age-4-saxony-scotland-tunis.md"
-      ]
-    },
-    {
-      "raw": "gold-картуш",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "boards/e4-middle-east-africa-1444.md"
-      ]
-    },
-    {
-      "raw": "H",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
-      "raw": "hazard",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "boards/e7f-1-minor-flags-closed.md"
-      ]
-    },
-    {
-      "raw": "icon-name",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "boards/e0-board-identification.md"
       ]
     },
     {
@@ -1878,14 +1694,6 @@
       "icon": "merchant",
       "files": [
         "scenarios/scenarios-iii-s3-05.md"
-      ]
-    },
-    {
-      "raw": "MP",
-      "count": 1,
-      "kind": "abbrev",
-      "files": [
-        "BATCHES.md"
       ]
     },
     {
@@ -1951,15 +1759,6 @@
       ]
     },
     {
-      "raw": "province",
-      "count": 1,
-      "kind": "icon",
-      "icon": "province",
-      "files": [
-        "README-computer-game.md"
-      ]
-    },
-    {
       "raw": "Reaction",
       "count": 1,
       "kind": "icon",
@@ -1969,47 +1768,15 @@
       ]
     },
     {
-      "raw": "sic — пропущено «at»",
+      "raw": "sic; «Constantinople»",
       "count": 1,
       "kind": "note",
       "files": [
-        "scenarios/scenarios-iii-index.md"
+        "scenarios/scenarios-iii-s3-06.md"
       ]
     },
     {
-      "raw": "sic; TXT-вариант: «at least»",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-s3-02.md"
-      ]
-    },
-    {
-      "raw": "sic; TXT-вариант: «circumstances»",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-optional-rules.md"
-      ]
-    },
-    {
-      "raw": "sic; TXT-вариант: «Commonwealth»",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-s3-03.md"
-      ]
-    },
-    {
-      "raw": "sic; TXT-вариант: «display»",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-optional-rules.md"
-      ]
-    },
-    {
-      "raw": "sic; TXT-вариант: «enjoys a»",
+      "raw": "sic; «Prussia»",
       "count": 1,
       "kind": "note",
       "files": [
@@ -2017,7 +1784,15 @@
       ]
     },
     {
-      "raw": "sic; TXT-вариант: «the»",
+      "raw": "sic; в Provinces — «Moscow & Ryazan»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-03.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «at least»",
       "count": 1,
       "kind": "note",
       "files": [
@@ -2025,7 +1800,7 @@
       ]
     },
     {
-      "raw": "sic; TXT-вариант: «unbreakable»",
+      "raw": "sic; исправление: «circumstances»",
       "count": 1,
       "kind": "note",
       "files": [
@@ -2033,7 +1808,47 @@
       ]
     },
     {
-      "raw": "sic; TXT-вариант: «with»",
+      "raw": "sic; исправление: «Commonwealth»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-03.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «display»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «enjoys a»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «the»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-02.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «unbreakable»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-optional-rules.md"
+      ]
+    },
+    {
+      "raw": "sic; исправление: «with»",
       "count": 1,
       "kind": "note",
       "files": [
@@ -2046,6 +1861,38 @@
       "kind": "note",
       "files": [
         "scenarios/scenarios-iii-s3-05.md"
+      ]
+    },
+    {
+      "raw": "sic; печатно «in on»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "sic; печатно «take» вместо «taken»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-08.md"
+      ]
+    },
+    {
+      "raw": "sic; пропущена запятая после «(1)»",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-01.md"
+      ]
+    },
+    {
+      "raw": "sic; см. примечание",
+      "count": 1,
+      "kind": "note",
+      "files": [
+        "scenarios/scenarios-iii-s3-04.md"
       ]
     },
     {
@@ -2063,30 +1910,6 @@
       "kind": "note",
       "files": [
         "scenarios/scenarios-iii-s3-06.md"
-      ]
-    },
-    {
-      "raw": "жёлтая точка-порт на карте",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
-      "raw": "жетон Battleground Area + жёлтый круг",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-s3-08.md"
-      ]
-    },
-    {
-      "raw": "жетон+жёлтый круг",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
       ]
     },
     {
@@ -2122,22 +1945,6 @@
       ]
     },
     {
-      "raw": "обозначение",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "PLAN-computer-game.md"
-      ]
-    },
-    {
-      "raw": "печатно",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
-      ]
-    },
-    {
       "raw": "пиктограмма «куб со звездой»",
       "count": 1,
       "kind": "note",
@@ -2159,38 +1966,6 @@
       "kind": "note",
       "files": [
         "cards/ideas-diplomatic-2023.md"
-      ]
-    },
-    {
-      "raw": "Предложение есть в PDF; в TXT опущено.",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-s3-07.md"
-      ]
-    },
-    {
-      "raw": "скобках",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "scenarios/scenarios-iii-index.md"
-      ]
-    },
-    {
-      "raw": "товар-иконка",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "boards/e3-distant-continents.md"
-      ]
-    },
-    {
-      "raw": "щит-корона",
-      "count": 1,
-      "kind": "note",
-      "files": [
-        "BATCHES.md"
       ]
     }
   ]

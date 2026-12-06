@@ -1,10 +1,6 @@
 # S3-01: Old and New Pretenders (4 players)
 
-**Партия 9.158 (шаг C3a), 2026-12-02.**
-
 **Источник:** `EU4/Scenarios book 3.pdf`, физ. 3–4 (печат. 2–3). Иконки переданы `[названиями]`; стрелочные префиксы `›` сохранены как в издании. Глифы: 0 = Prestige, t = Town, v = Vassal, A = Alliance, M = Royal Marriage, G = Claim, < = Colonist, æ = DNPR token, C = Cardinal, F = Core, E = Imperial Authority, H = Ill Health, N = Trade Node, D = Ducats, b = Diplomatic Power. Числа страниц main rules напечатаны в тёмных квадратах — переданы как [стр. N].
-
-**Сверка с `EU4/Книга сценариев 3.txt` (строки 60–155):** состав и формулировки совпадают; TXT раскрывает иконки словами, добавляет `›` в Key Information (в PDF в этом блоке имён без `›`), исправляет две печатные опечатки PDF (зафиксированы ниже как «TXT-вариант») и восстанавливает запятую в списке ›England. Артефакт извлечения «THis» проверен по рендеру — печатный текст «This».
 
 ## Key Information
 
@@ -60,7 +56,7 @@ All players may pick two Missions from their green starting Missions. (Стар�
 
 ### Emperor and HRE
 
-NPR ›Austria is the Emperor of the HRE (starting at +3 [Imperial Authority]). Use the NPR Emperor rules in on page [45] of the main rules. [«in on» — печатная опечатка PDF; TXT-вариант тот же («in on page 45»).]
+NPR ›Austria is the Emperor of the HRE (starting at +3 [Imperial Authority]). Use the NPR Emperor rules in on page [45] of the main rules. [sic; печатно «in on»]
 
 ### Papal Curia
 
@@ -101,7 +97,7 @@ Realm setups are also described on the Setup Cards, which should be handed to th
 | ›Venice (Setup card 014-1) | t: Venezia (L), Verona, Treviso, Brescia, Zara, Creta; v: Naxos | Lombardy (1), Central Italy (1), Dalmatia (1), Greece (1), Aegean Archipelago (1), Egypt (1) | State Religion: Catholic; A: ›Albania, ›Knights | Adriatic Sea [Trade Node], Alexandria [Trade Node] | Venetia (Army 1: 2 Infantry), Adriatic Sea (L. Ship, Fleet: 2 Galleys), Eastern Med. (L. Ship), Aegean Sea (L. Ship) |
 | ›Portugal (Setup card 010-1) | t: Lisboa (L), Porto, Beira, Ceuta, Madeira | Aragon (2), Central Italy (1) | State Religion: Catholic; A & M: ›England; G: Gold Coast | Sevilla [Trade Node], Bordeaux [Trade Node] | Portugal (Army 1: 2 Infantry), Central Atlantic (2 L. Ships) |
 
-Примечания: «L» в скобках у Province = Large Town (как напечатано); «L. Ship» = Light Ship (терминология main rules); TXT-заготовка раскрывает заголовок 4-й колонки как «State Religion, Alliance (A), Royal Marriage (M), Claims (G)».
+Примечания: «L» в скобках у Province = Large Town (как напечатано); «L. Ship» = Light Ship (терминология main rules); 4-я колонка содержит State Religion, Alliance (A), Royal Marriage (M), Claims (G).
 
 ## Event Decks
 
@@ -112,19 +108,17 @@ Realm setups are also described on the Setup Cards, which should be handed to th
 | Age III | 31A-1, 32A-1, 33A-1, 34A-3; 355B, 359B; 309-1, 310-1, 311-1, 314-1 | 31A-3, 32A-2, 33A-2, 34A-2; 351B, 357B; 309-2, 310-2, 311-2, 314-2 |
 | Age IV | 41A-1, 42A-1, 43A-1, 44-1; 451B, 452B; 409-1, 410-1, 411-1, 414-1 | 41A-2, 42A-2, 43A-2, 44-2; 457B, 458B; 409-2, 410-2, 411-2, 414-2 |
 
-Примечание: «44-1»/«44-2» (Age IV, без буквы A) — как напечатано в PDF и в TXT (вероятно, опечатка издания; ID без «A» встречается только здесь).
+Примечание: «44-1»/«44-2» (Age IV, без буквы A) — как напечатано в PDF (вероятно, опечатка издания; ID без «A» встречается только здесь).
 
 ## Scenario-Specific DNPR Rules
 
 Place the [DNPR token] with the "C" of the associated color on the Capital of each of these Realms: ›England (pink); ›France (light blue); ›Spain (orange). Each DNPR is considered to Own all the Core Provinces that belong to that Realm, in addition to any Provinces with [DNPR tokens] that match their color. The DNPRs will never Ally with any of the PRs.
 
-[Примечание: «with the "C" of the associated color» — дословно как напечатано (PDF и TXT совпадают); смысл надписи на токенах в книге не поясняется.]
-
 When resolving DNPR Expansion [значок DNPR Expansion], place [DNPR token] as normal (see main rules p. [41]), but also roll a standard die and place another [DNPR token] of the same color on the Territory matching the die roll:
 
 - ›Spain (orange): Antilles (1), New Granada (2), La Plata (3), California (4), Florida (5), Philippines (6).
 - ›France (light blue): Canada (1), Mississippi (2), Florida (3), Guyana (4), Gold Coast (5), Madagascar (6).
-- ›England (pink): New England (1) Virginia (2), Hudson Bay (3), Cape of Good Hope (4), Coromandel (5), Eastern Australia (6). [Запятая после «(1)» отсутствует в печатном PDF [sic]; TXT-вариант: «New England (1), Virginia (2)».]
+- ›England (pink): New England (1) Virginia (2), Hudson Bay (3), Cape of Good Hope (4), Coromandel (5), Eastern Australia (6). [sic; пропущена запятая после «(1)»]
 
 If at any time, any of the three DNPRs (›Spain, ›France, or ›England) roll for a Territory where either a [DNPR token] or a player's [Town]/[Vassal] is already present, increase the die value to the next vacant Territory choice (wrap around if necessary).
 

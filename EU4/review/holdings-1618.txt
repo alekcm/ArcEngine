@@ -1,0 +1,392 @@
+Владения провинций — карта 1618 (Делюкс 1618.jpg)
+Формат: Провинция — держава (id из realms.json). Владельцы читаются по щитам на доске; территории без владельца не записываются.
+Статус: прочитаны все участки (r0c0–r2c3). Провинции, которых нет на стороне 1618 (Ryazan — «нет» в areas.md, Osterode, Qusantinah, Yarkand), не записываются: имя должно совпасть с geography.json.
+
+## АМЕРИКА (участок r0c0)
+Florida — spain
+Mexico — spain
+Central America — spain
+Antilles — spain
+New Grenada — spain
+Quito — spain
+Cuzco — spain
+Charcas — spain
+Chile — spain
+La Plata — spain
+Guyana — netherlands
+Pernambuco — portugal
+Bahia — portugal
+Rio de Janeiro — portugal
+
+## БРИТАНИЯ, СЕВЕР (участок r0c1)
+Aberdeen — scotland
+Perth — scotland
+Lothian — scotland
+Ayrshire — scotland
+Northumberland — england
+York — england
+Lancashire — england
+Ulaith — england
+Pale — england
+Vestjylland — denmark
+Bergenhus — denmark
+
+## СКАНДИНАВИЯ И БАЛТИКА (участок r0c2)
+Trondheim — denmark
+Akershus — denmark
+Borgarsysla — denmark
+Østjylland — denmark
+Lund — denmark
+København — denmark
+Gotland — denmark
+Slesvig — denmark
+Hälsingland — sweden
+Bergslagen — sweden
+Stockholm — sweden
+Östergötland — sweden
+Österbotten — sweden
+Åbo — sweden
+Nyland — sweden
+Reval — sweden
+Livland — polish-lithuania
+Riga — polish-lithuania
+Goldingen — kurland
+Zemaitija — polish-lithuania
+Königsberg — brandenburg-prussia
+Holstein — denmark
+
+## РОССИЯ, УРАЛ, СИБИРЬ (участок r0c3)
+Arkhangelsk — russia
+Olonets — russia
+Ladoga — russia
+Neva — sweden
+Pskov — russia
+Novgorod — russia
+Tver — russia
+Moskva — russia
+Beloozero — russia
+Vologda — russia
+Vladimir — russia
+Yaroslavl — russia
+Suzdal — russia
+Murom — russia
+Nizhny Novgorod — russia
+Perm — russia
+Viatka — russia
+Kazan — russia
+Volga — russia
+Ural — russia
+Tyumen — russia
+West Siberia — russia
+Polockas — polish-lithuania
+Nogai — nogai
+Kazakhstan — kazakh
+Oirat — oirat
+Mongolia — mongolia
+Manchu — manchu
+Furdan — manchu
+
+## АФРИКА (участок r1c0)
+Timbuktu — timbuktu
+Songhai — songhai
+Mali — mali
+Gold Coast — portugal
+Katsina — katsina
+Benin — benin
+Kongo — kongo
+Angola — portugal
+Central Africa — c-africa
+Kilwa — kilwa
+Mutapa — mutapa
+Ethiopia — ethiopia
+Adal — adal
+Ajuuraan — ajuuraan
+Upper Egypt — ottomans
+Madagascar — madagascar
+
+## ИНДИЯ, АРАВИЯ, ИРАН (участок r1c0)
+Khiva — khiva
+Samarkand — bukhara
+Balkh — bukhara
+Isfahan — persia
+Herat — persia
+Basra — basra
+Fars — fars
+Baluchistan — baluchistan
+Najd — najd
+Hormuz — portugal
+Goa — portugal
+Delhi — mughals
+Doab — mughals
+Bengal — bengal
+Gujarat — gujarat
+Deccan — bijapur
+Hejaz — hejaz
+Mhumhain — england
+
+## ФРАНЦИЯ, БЕНИЛЮКС, ГЕРМАНИЯ, ШВЕЙЦАРИЯ, ИТАЛИЯ (участок r1c1)
+Laighin — leinster
+Wales — england
+Shrewsbury — england
+Oxford — england
+London — england
+Essex — england
+Wessex — england
+Amsterdam — netherlands
+Zeeland — netherlands
+Gelre — netherlands
+Friesland — netherlands
+Breda — netherlands
+Brugge — spain
+Gent — spain
+Antwerpen — spain
+Namur — spain
+Luxembourg — spain
+Artois — spain
+Liège — liege
+Picardie — france
+Caux — france
+Normandie — france
+Rennes — france
+Nante — france
+Maine — france
+Anjou — france
+Saintonge — france
+Bordeaux — france
+Poitou — france
+Orléans — france
+Berry — france
+Bourbon — france
+Limousin — france
+Armagnac — france
+Paris — france
+Champagne — france
+Lyon — france
+Bourgogne — france
+Franche-Comté — spain
+Avignon — papal-states
+Savoie — savoy
+Piemonte — savoy
+Genève — switzerland
+Bern — switzerland
+Sundgau — austria
+Lorraine — lorraine
+Pfalz — the-palatinate
+Trier — trier
+Köln — cologne
+Münster — munster
+Kleve — cleves
+
+## ГЕРМАНИЯ, БОГЕМИЯ, ПОЛЬША, АВСТРИЯ, ВЕНГРИЯ, ИТАЛИЯ (участок r1c2)
+Stettin — stettin
+Hamburg — hamburg
+Lübeck — lubeck
+Hannover — brunswick
+Braunschweig — brunswick
+Magdeburg — magdeburg
+Altmark — brandenburg-prussia
+Berlin — brandenburg-prussia
+Potsdam — brandenburg-prussia
+Neumark — brandenburg-prussia
+Kulm — polish-lithuania
+Poznań — polish-lithuania
+Kalisz — polish-lithuania
+Sieradz — polish-lithuania
+Warszawa — polish-lithuania
+Kraków — polish-lithuania
+Lublin — polish-lithuania
+Lwów — polish-lithuania
+Voluine — polish-lithuania
+Vilnius — polish-lithuania
+Silesia — bohemia
+Olomouc — bohemia
+Praha — bohemia
+Rudohori — bohemia
+Budejovice — bohemia
+Dresden — saxony
+Leipzig — saxony
+Wittenberg — saxony
+Nürnberg — nuremberg
+Regensburg — bavaria
+Landshut — bavaria
+München — bavaria
+Augsburg — augsburg
+Ulm — ulm
+Salzburg — salzburg
+Österreich — austria
+Wien — austria
+Tirol — austria
+Lienz — austria
+Karnten — austria
+Steiermark — austria
+Krain — austria
+Zagreb — austria
+Pozsony — austria
+Szepes — austria
+Sopron — austria
+Rijeka — austria
+Pest — ottomans
+Szabolcs — ottomans
+Bosnia — ottomans
+Beograd — ottomans
+Torda — transylvania
+Hunyad — transylvania
+Tirgoviste — wallachia
+Treviso — venice
+Brescia — venice
+Verona — venice
+Venezia — venice
+Cremona — spain
+Mantova — mantua
+Parma — parma
+Ferrara — papal-states
+Danzig — polish-lithuania
+
+## ВОСТОЧНАЯ ЕВРОПА, КРЫМ, ПРИЧЕРНОМОРЬЕ, КАВКАЗ (участок r1c3)
+Minskas — polish-lithuania
+Smolenskas — polish-lithuania
+Cernigovas — polish-lithuania
+Kijevas — polish-lithuania
+Podole — polish-lithuania
+Poltava — polish-lithuania
+Odoyev — russia
+
+Tambov — russia
+Saratov — russia
+Sarai — russia
+Astrakhan — russia
+Majar — nogai
+Terek — gazikumukh
+Circassia — circassia
+Zaporoze — zaporozhie
+Edisanas — zaporozhie
+Crimea — crimea
+Kyzyl-Yar — crimea
+Azov — ottomans
+Caffa — ottomans
+Basarabia — ottomans
+Suceava — moldavia
+Buzau — wallachia
+
+## КИТАЙ, ЯПОНИЯ, ЮГО-ВОСТОЧНАЯ АЗИЯ, ИНДОНЕЗИЯ, ПОРТУГАЛИЯ (участок r2c0)
+Beijing — ming
+Xi'an — ming
+Chengdu — ming
+Hangzhou — ming
+Canton — ming
+Korea — korea
+Honshu — japan
+Kyushu — japan
+Burma — taungu
+Siam — ayutthaya
+Malacca — portugal
+Aceh — aceh
+Brunei — brunei
+South Sumatra — banten
+Java — demak
+Moluccas — netherlands
+Timor — netherlands
+Philippines — spain
+Coromandel — vijayanagar
+Lisboa — portugal
+Porto — portugal
+Madeira — portugal
+Canarias — spain
+
+## ИБЕРИЯ, МАРОККО, АЛЖИР, ТУНИС (участок r2c1)
+Navarra — spain
+Burgos — spain
+Salamanca — spain
+Madrid — spain
+Badajoz — spain
+Córdoba — spain
+Sevilla — spain
+Granada — spain
+Murcia — spain
+Zaragoza — spain
+Barcelona — spain
+València — spain
+Baleares — spain
+Gibraltar — spain
+Oran — spain
+Tlemcen — spain
+Mitidja — algiers
+Qafsah — tunis
+Tangiers — portugal
+Ceuta — portugal
+Beira — portugal
+Fez — morocco
+Gharb — morocco
+Sus — morocco
+Tafiltalt — morocco
+Provence — france
+Montpellier — france
+Toulouse — france
+
+## ИТАЛИЯ, БАЛКАНЫ, ГРЕЦИЯ, ЛИВИЯ, ЭГЕЙСКОЕ МОРЕ (участок r2c2)
+Corsica — genoa
+Sardenya — spain
+Firenze — tuscany
+Pisa — tuscany
+Siena — tuscany
+Roma — papal-states
+Ancona — papal-states
+Napoli — spain
+Bari — spain
+Salerno — spain
+Palermo — spain
+Mesina — spain
+Malta — knights
+Ragusa — ragusa
+Zara — venice
+Creta — venice
+Kosovo — ottomans
+Albania — ottomans
+Yanya — ottomans
+Selanik — ottomans
+Edirne — ottomans
+Sofya — ottomans
+Athina — ottomans
+Morea — ottomans
+Naxos — ottomans
+Bangazi — ottomans
+Tunis — tunis
+Sousse — tunis
+Tripolis — tripoli
+
+## АНАТОЛИЯ, БЛИЖНИЙ ВОСТОК, ЕГИПЕТ, КАВКАЗ, ИРАН (участок r2c3)
+Constantinople — ottomans
+Hüdavendigar — ottomans
+Kastamonu — ottomans
+Ankara — ottomans
+Amasya — ottomans
+Trebizond — ottomans
+Erzurum — ottomans
+Mush — ottomans
+Urfa — ottomans
+Mosul — ottomans
+Kirkuk — ottomans
+Tikrit — ottomans
+Baghdad — ottomans
+Halab — ottomans
+Tarabulus — ottomans
+Dimashq — ottomans
+Jaffa — ottomans
+Gazzah — ottomans
+Al-Quds — ottomans
+Qahirah — ottomans
+Iskandariyya — ottomans
+Dumyat — ottomans
+Adana — ottomans
+Karaman — ottomans
+Teke — ottomans
+Izmir — ottomans
+Menteşe — ottomans
+Rhodes — ottomans
+Cyprus — ottomans
+Tabriz — persia
+Tblisi — georgia
+Yerevan — georgia
+Shirvan — shirvan
+Imereti — imereti
+Guria — imereti

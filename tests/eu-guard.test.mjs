@@ -140,6 +140,9 @@ test('гейт debts видит пришедшее поле ports', () => {
     const ports = runGuards({ 'EU4/transcription/DEBTS.json': one({}),
         'data/a.json': '{"areas":[{"name":"SCOTLAND","ports":["Aberdeen"]}]}' });
     assert.ok(ports.debts.some(p => p.includes('ports')), 'поле ports закрывает долг');
+    const years = runGuards({ 'EU4/transcription/DEBTS.json': one({}),
+        'data/a.json': JSON.stringify({ years: { 1444: { areas: [{ name: 'SCOTLAND', ports: ['Aberdeen'] }] } } }) });
+    assert.ok(years.debts.some(p => p.includes('ports')), 'новый годовой формат тоже закрывает старый долг');
     const none = runGuards({ 'EU4/transcription/DEBTS.json': one({}),
         'data/a.json': '{"areas":[{"name":"SCOTLAND"}]}' });
     assert.deepEqual(none.debts, []);
