@@ -45,8 +45,12 @@ const EUPlayers = {
         const sc = scenario !== undefined ? scenario
             : (typeof EURules !== 'undefined' && EURules.scenarioOf ? EURules.scenarioOf(stateOrYear) : null);
         const own = sc && sc.setups && realm ? sc.setups[realm.id] : null;
-        // A Scenario row is one side's card: it is used only on that side.
-        if (own && (!own.set || own.set === year)) return own;
+        // A Scenario row is one side's card: it is used only on that side. A row
+        // merged from the printed 1444 Setup Card carries no `set` of its own, so
+        // the side is the Scenario's `edition` — which is the page's own calendar
+        // and never contradicts a card that does print one (checked over the book).
+        const side = own && (own.set || sc.edition || null);
+        if (own && (!side || side === year)) return own;
         return base;
     },
 
