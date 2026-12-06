@@ -28,10 +28,16 @@ function realmsOf(env, id) {
  * @returns {{seed:number, ok:boolean, why?:string, phase?:string, steps:number, ms?:number,
  *   round?:string, reason?:string|null, winners?:number[]|null, standing?:any[]}}
  */
-export function playOne(seed, { scenario = 'S2-01', limit = 20000 } = {}) {
+export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given } = {}) {
     const env = loadScripts(FILES);
     const R = env.get('EURules'), State = env.get('EUState'), B = env.get('EUBot');
-    const realms = realmsOf(env, scenario);
+    const realms = (given && given.length ? given : null) || realmsOf(env, scenario);
+    if (!realms.length) {
+        // A Scenario this build has no card set for (S3-08, S2-04: their Realm
+        // tables name powers of the 1618 side this build does not seat) still has
+        // a table: the caller names the Realms, and the harness never seats none.
+        throw new Error('у сценария ' + scenario + ' нет списка держав — назови их через realms');
+    }
     const state = State.create({ seed, scenario });
     const host = (cmd) => R.apply(state, cmd, { seat: 0 });
     for (let i = 0; i < realms.length; i++) {
