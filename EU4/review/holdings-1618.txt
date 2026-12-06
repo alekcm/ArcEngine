@@ -7,7 +7,7 @@ Florida — spain
 Mexico — spain
 Central America — spain
 Antilles — spain
-New Granada — spain
+New Grenada — spain
 Quito — spain
 Cuzco — spain
 Charcas — spain
@@ -26,7 +26,7 @@ Ayrshire — scotland
 Northumberland — england
 York — england
 Lancashire — england
-Ulaidh — england
+Ulaith — england
 Pale — england
 Vestjylland — denmark
 Bergenhus — denmark
@@ -144,28 +144,27 @@ Antwerpen — spain
 Namur — spain
 Luxembourg — spain
 Artois — spain
-Liege — liege
+Liège — liege
 Picardie — france
 Caux — france
 Normandie — france
 Rennes — france
-Nantes — france
+Nante — france
 Maine — france
 Anjou — france
 Saintonge — france
 Bordeaux — france
 Poitou — france
-Orleans — france
+Orléans — france
 Berry — france
 Bourbon — france
 Limousin — france
 Armagnac — france
-Languedoc — france
 Paris — france
 Champagne — france
 Lyon — france
 Bourgogne — france
-Franche-Comte — spain
+Franche-Comté — spain
 Avignon — papal-states
 Savoie — savoy
 Piemonte — savoy
@@ -182,7 +181,7 @@ Kleve — cleves
 ## ГЕРМАНИЯ, БОГЕМИЯ, ПОЛЬША, АВСТРИЯ, ВЕНГРИЯ, ИТАЛИЯ (участок r1c2)
 Stettin — stettin
 Hamburg — hamburg
-Lubeck — lubeck
+Lübeck — lubeck
 Hannover — brunswick
 Braunschweig — brunswick
 Magdeburg — magdeburg
@@ -192,13 +191,13 @@ Potsdam — brandenburg-prussia
 Neumark — brandenburg-prussia
 Osterode — brandenburg-prussia
 Kulm — polish-lithuania
-Poznan — polish-lithuania
+Poznań — polish-lithuania
 Kalisz — polish-lithuania
 Sieradz — polish-lithuania
 Warszawa — polish-lithuania
-Krakow — polish-lithuania
+Kraków — polish-lithuania
 Lublin — polish-lithuania
-Lwow — polish-lithuania
+Lwów — polish-lithuania
 Voluine — polish-lithuania
 Vilnius — polish-lithuania
 Silesia — bohemia
@@ -206,18 +205,17 @@ Olomouc — bohemia
 Praha — bohemia
 Rudohori — bohemia
 Budejovice — bohemia
-Saxony — saxony
 Dresden — saxony
 Leipzig — saxony
 Wittenberg — saxony
-Nurnberg — nuremberg
+Nürnberg — nuremberg
 Regensburg — bavaria
 Landshut — bavaria
-Munchen — bavaria
+München — bavaria
 Augsburg — augsburg
 Ulm — ulm
 Salzburg — salzburg
-Osterreich — austria
+Österreich — austria
 Wien — austria
 Tirol — austria
 Lienz — austria
@@ -303,13 +301,13 @@ Burgos — spain
 Salamanca — spain
 Madrid — spain
 Badajoz — spain
-Cordoba — spain
+Córdoba — spain
 Sevilla — spain
 Granada — spain
 Murcia — spain
 Zaragoza — spain
 Barcelona — spain
-Valencia — spain
+València — spain
 Baleares — spain
 Gibraltar — spain
 Oran — spain
@@ -323,9 +321,10 @@ Beira — portugal
 Fez — morocco
 Gharb — morocco
 Sus — morocco
-Tafilalt — morocco
+Tafiltalt — morocco
 Provence — france
 Montpellier — france
+Toulouse — france
 
 ## ИТАЛИЯ, БАЛКАНЫ, ГРЕЦИЯ, ЛИВИЯ, ЭГЕЙСКОЕ МОРЕ (участок r2c2)
 Corsica — genoa
@@ -356,11 +355,11 @@ Naxos — ottomans
 Bangazi — ottomans
 Tunis — tunis
 Sousse — tunis
-Tripoli — tripoli
+Tripolis — tripoli
 
 ## АНАТОЛИЯ, БЛИЖНИЙ ВОСТОК, ЕГИПЕТ, КАВКАЗ, ИРАН (участок r2c3)
 Constantinople — ottomans
-Hudavendigar — ottomans
+Hüdavendigar — ottomans
 Kastamonu — ottomans
 Ankara — ottomans
 Amasya — ottomans
@@ -385,7 +384,7 @@ Adana — ottomans
 Karaman — ottomans
 Teke — ottomans
 Izmir — ottomans
-Mentese — ottomans
+Menteşe — ottomans
 Rhodes — ottomans
 Cyprus — ottomans
 Tabriz — persia
