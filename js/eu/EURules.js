@@ -4711,6 +4711,25 @@ function rebelsInOwnRealm(mat) {
     return units > 0 || EURebels.provinces(mat).some(p => p.rebel);
 }
 
+/**
+ * Owned Provinces adjacent to the listed Areas (§02 Adjacency): a Province in an Area is
+ * adjacent to that Area and to every Area that shares a land border with it.
+ */
+function countAdjacentOwned(state, mat, areaText, withVassals) {
+    const target = missionTargets(state, areaText, 'areas');
+    if (!target) return null;
+    const adj = EUGeography.adjacency();
+    const region = new Set();
+    for (const area of target.areas) {
+        region.add(EUColonies.upper(area));
+        const key = Object.keys(adj).find(k => EUColonies.upper(k) === EUColonies.upper(area));
+        for (const n of (key ? adj[key] : [])) region.add(EUColonies.upper(n));
+    }
+    const owned = ownedProvinceNames(mat, withVassals);
+    const snapshot = EUGeography.snapshot(state);
+    return [...owned].filter(n => snapshot.provinces[n] && region.has(EUColonies.upper(snapshot.provinces[n].area))).length;
+}
+
 /** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
 function fleetCount(mat, kind) {
     return (mat.armies || []).reduce((n, a) => n + (a.units || [])
@@ -5371,6 +5390,10 @@ const MISSION_CHECKS = [
             if (verdicts.some(v => v === null)) return null;
             return verdicts.some(Boolean);
         } },
+    { re: /^Own or Vassalize (\d+)\+ Provinces adjacent to (?!the )((?![^.]*Sea Zone)[^.]+)\.$/,
+        test: (state, mat, m) => { const n = countAdjacentOwned(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own (\d+)\+ Provinces adjacent to (?!the )((?![^.]*Sea Zone)[^.]+)\.$/,
+        test: (state, mat, m) => { const n = countAdjacentOwned(state, mat, m[2], false); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

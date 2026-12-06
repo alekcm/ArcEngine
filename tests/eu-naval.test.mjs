@@ -722,3 +722,25 @@ test('итог §4.7: религия — вера областей по сост
     assert.equal(parts(), 0, 'Арагон католический и не переведён — не выполнено');
     state.areaFaiths = {};
 });
+
+test('итог §4.7: «N+ Provinces adjacent to X» — провинции области и соседних по суше (§02 Adjacency)', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    // POLAND-r02c02: "Own or Vassalize 3+ Provinces adjacent to SAXONY."
+    const saxony = area('SAXONY').provinces;
+    const bohemia = area('BOHEMIA').provinces;
+    const far = area('CASTILE').provinces;
+    assert.ok(saxony.length >= 2 && bohemia.length >= 1 && far.length >= 1, 'в данных есть провинции Саксонии, Богемии и Кастилии');
+    mat.missions = [{ id: 'POLAND-r02c02', scored: false }];
+    mat.towns = towns([saxony[0], saxony[1], far[0]]);
+    mat.vassals = [];
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.equal(parts(), 0, 'две провинции Саксонии и одна далёкая — мало');
+    mat.towns = towns([saxony[0], saxony[1], bohemia[0]]);
+    assert.ok(parts() > 0, 'две в Саксонии и одна в соседней Богемии — три, выполнено');
+});
