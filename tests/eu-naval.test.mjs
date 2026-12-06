@@ -358,6 +358,13 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'четырнадцать — мало');
     mat.towns = towns(pool.slice(0, 15));
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 8, 'пятнадцать — выполнено, престиж 8');
+    // GENERIC-r04c09: "Own or Vassalize all Provinces in 2+ of DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, or WALLACHIA & BULGARIA." (prestige 5)
+    const dalmatia = area('DALMATIA').provinces, croatia = area('CROATIA & BOSNIA').provinces;
+    mat.towns = towns([...dalmatia, ...croatia]);
+    mat.missions = [{ id: 'GENERIC-r04c09', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 5, 'две области целиком — выполнено');
+    mat.towns = towns(dalmatia);
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна область целиком — мало');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {

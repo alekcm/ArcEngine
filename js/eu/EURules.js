@@ -5061,6 +5061,18 @@ function fleetCount(mat, kind) {
     return n;
 }
 
+/** How many of the named Areas the Realm holds entirely (every Province, Towns and Vassals). */
+function fullAreas(state, mat, text, withVassals) {
+    const target = missionTargets(state, text, 'areas');
+    if (!target) return null;
+    const owned = ownedProvinceNames(mat, withVassals);
+    const snapshot = EUGeography.snapshot(state);
+    return target.areas.filter(name => {
+        const area = snapshot.areas.find(a => a.name === name);
+        return !!area && area.provinces.every(n => owned.has(n));
+    }).length;
+}
+
 /** Owned Towns (and Vassalized Provinces) that are Ports facing any of the named Sea Zones. */
 function countPorts(state, mat, text, withVassals) {
     const seas = missionList(text).map(token => EUGeography.seaName(token));
@@ -5087,6 +5099,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize all Provinces in (\d+)\+ of (.+)\.$/,
+        test: (state, mat, m) => { const n = fullAreas(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
