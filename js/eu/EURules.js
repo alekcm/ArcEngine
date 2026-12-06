@@ -4681,6 +4681,22 @@ function anyAreaAllOwned(state, mat, text, withVassals) {
     return target.areas.some(a => allOwned(state, mat, a, withVassals, 'areas') === true);
 }
 
+/** The Areas where the Realm holds a Town or a Vassal (§04 G: "their Areas"), canonical names. */
+function realmAreas(state, mat) {
+    const names = new Set();
+    for (const t of [...(mat.towns || []), ...(mat.vassals || [])]) {
+        const a = t && t.area && EUGeography.areaName(t.area, state);
+        if (a) names.add(a);
+    }
+    return [...names];
+}
+
+/** The faith an Area was printed with on the board (its starting faith, §15.3). */
+function printedFaith(state, areaName) {
+    const area = EUGeography.snapshot(state).areas.find(a => a.name === areaName);
+    return area ? (area.religion || null) : null;
+}
+
 /** Any Rebel Units or Rebel Towns in one Area, of any Realm at the table (§14). */
 function rebelsInArea(state, areaName) {
     const key = EUColonies.upper(areaName);
@@ -5323,6 +5339,38 @@ const MISSION_CHECKS = [
     { re: /^Have (\d+)\+ \[Alliances\], a \[Royal Marriage\], and a Ruler \(not Interregnum\), in play\.$/,
         test: (state, mat, m) => (mat.alliances || []).length >= Number(m[1]) && (mat.marriages || []).length >= 1
             && !!mat.ruler && !mat.interregnum },
+    { re: /^State Religion is ([^.]+)\.$/,
+        test: (state, mat, m) => {
+            const faiths = m[1].split(/\s+or\s+/i).map(f => f.trim().toLowerCase());
+            const known = ['catholic', 'orthodox', 'muslim', 'protestant', 'counter-reformed', 'diverse'];
+            if (!faiths.every(f => known.includes(f))) return null;
+            return faiths.includes(String(mat.religion || '').toLowerCase());
+        } },
+    { re: /^All your Areas follow your State Religion\.$/,
+        test: (state, mat) => {
+            const areas = realmAreas(state, mat);
+            const faiths = areas.map(a => EURules.faithOf(a, state));
+            if (faiths.some(f => !f)) return null;
+            return faiths.every(f => f === mat.religion);
+        } },
+    { re: /^Maximum one of your Areas does not have the State Religion\.$/,
+        test: (state, mat) => {
+            const faiths = realmAreas(state, mat).map(a => EURules.faithOf(a, state));
+            if (faiths.some(f => !f)) return null;
+            return faiths.filter(f => f !== mat.religion).length <= 1;
+        } },
+    { re: /^At least one of these Areas has been converted from another starting Religion\.$/,
+        test: (state, mat) => {
+            const areas = realmAreas(state, mat);
+            const verdicts = areas.map(a => {
+                const now = EURules.faithOf(a, state);
+                const start = printedFaith(state, a);
+                if (!now || !start) return null;
+                return now === mat.religion && start !== now;
+            });
+            if (verdicts.some(v => v === null)) return null;
+            return verdicts.some(Boolean);
+        } },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

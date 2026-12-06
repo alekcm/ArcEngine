@@ -695,3 +695,30 @@ test('итог §4.7: союзы, браки и правитель — «2+ Alli
     mat.ruler = null;
     assert.equal(parts(), 0, 'правителя нет');
 });
+
+test('итог §4.7: религия — вера областей по состоянию (§15.3): «all your Areas follow», «maximum one», «converted»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    const firstOf = area => P.Geo.snapshot(state).areas.find(a => a.name === area).provinces[0];
+    // ENGLAND-r01c09: "State Religion is Protestant or Counter-Reformed. Maximum one of your Areas does not have the State Religion."
+    mat.religion = 'protestant';
+    state.areaFaiths = { ANDALUCIA: 'protestant' };
+    mat.missions = [{ id: 'ENGLAND-r01c09', scored: false }];
+    mat.towns = towns([firstOf('ANDALUCIA'), firstOf('ARAGON')]);
+    mat.vassals = [];
+    assert.equal(unchecked(), 0, 'требование читается по вере областей');
+    assert.ok(parts() > 0, 'одна область с иной верой (Арагон) — допустимо');
+    mat.towns = towns([firstOf('ANDALUCIA'), firstOf('ARAGON'), firstOf('LEON')]);
+    assert.equal(parts(), 0, 'две области с иной верой — больше одной');
+    // GENERIC-r02c10: "All your Areas follow your State Religion. At least one of these Areas has been converted from another starting Religion."
+    mat.missions = [{ id: 'GENERIC-r02c10', scored: false }];
+    mat.towns = towns([firstOf('ANDALUCIA')]);
+    assert.ok(parts() > 0, 'единственная область протестантская и переведена из католической — выполнено');
+    mat.towns = towns([firstOf('ARAGON')]);
+    assert.equal(parts(), 0, 'Арагон католический и не переведён — не выполнено');
+    state.areaFaiths = {};
+});
