@@ -56,6 +56,9 @@
 - `stun-break.test.mjs` (Shriek с одним взрослым) остаётся валидным: при одной цели выбор не запрашивается.
 - `chytrids.test.mjs` вызывает `OPS['item.grenade']` напрямую — порядок очереди не влияет на его ассерты.
 
+## Дополнение: Манипулятор-зонд (Xenobiologist)
+На печати: «If in a Room with an Intruder: place a Malfunction marker on this Item to deal 1 Hit and gain 1 Tissue», а «Overmind»/«Vivisection» — «Discard a Malfunction marker from your Probe Arm». В коде был выдуманный запас из 3 «зарядов» (три использования подряд). Теперь на предмете может лежать один жетон поломки: после использования Манипулятор заблокирован, пока «Сверхразум» или «Вивисекция» не снимут жетон (`ITEMS.probeArm.markers = 1`; тест `audit.test.mjs` и подпись в HUD обновлены).
+
 ## Проверено и совпадает (выборочно, по изображениям)
 
 - **Атаки чужих Redux** (`ATTACK_CARDS` → `applyAttackEffects`): Укус/Когти/Ярость/Хвост/Заражение/Промах — ветки adult/drone/queen, `dieIf`, `furyRoom` (тяжелораненые гибнут, остальные по 1 травме), `followIfMoving`, перемешивание при промахе. Усиленная броня — выбор игрока и условие «здоровья хватает» (`health > 2`). Страж (Лайка) срабатывает только на летальные эффекты.

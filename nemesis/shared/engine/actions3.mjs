@@ -8,14 +8,16 @@ import { ROOM_TILES } from '../ship.mjs';
 import { phantomAttack, dealHits } from './combat.mjs';
 import { choice } from './actions.mjs';
 
-/** Probe Arm (Xenobiologist): in a room with an intruder, spend one of 3 markers to deal 1 hit and gain 1 Tissue. */
+/** Probe Arm (Xenobiologist, printed): "If in a Room with an Intruder: place a Malfunction marker on this
+ *  Item to deal 1 Hit to an Intruder and gain 1 Tissue." The marker blocks the item until Overmind or
+ *  Vivisection discards it, so `charge` is 1 (free) or 0 (marker on the card). */
 OPS['item3.probeArm'] = (state, step) => {
     const p = player(state, step.player); const a = probeArm(p); const back = step.then || BACK;
     const targets = intrudersIn(state, p.room);
     if (!a || !targets.length) { log(state, 'Манипулятор-зонд: в комнате нет чужих.', 'minor'); next(state, back); return; }
-    if ((a.charge ?? ITEMS.probeArm.markers) <= 0) { log(state, 'Манипулятор-зонд: все жетоны уже на предмете.', 'minor'); next(state, back); return; }
+    if ((a.charge ?? ITEMS.probeArm.markers) <= 0) { log(state, 'Манипулятор-зонд: на предмете лежит жетон поломки — сначала снимите его («Сверхразум»/«Вивисекция»).', 'minor'); next(state, back); return; }
     a.charge = (a.charge ?? ITEMS.probeArm.markers) - 1;
-    p.tissue = (p.tissue || 0) + 1; log(state, pname(p) + ' берёт образец зондом (ткань ' + p.tissue + ', жетонов свободно ' + a.charge + ').', 'good');
+    p.tissue = (p.tissue || 0) + 1; log(state, pname(p) + ' берёт образец зондом (ткань ' + p.tissue + '); на Манипуляторе-зонде жетон поломки.', 'good');
     // "Deal 1 Hit": damage like any other, so the usual kill-check die follows (same as Field Experience).
     if (targets.length === 1) { next(state, { op: 'card.fieldExpHit', player: p.id, target: targets[0].uid, then: back }); return; }
     ask(state, { kind: 'choice', player: p.id, title: 'Манипулятор-зонд: цель', options: targets.map(t => ({ id: t.uid, label: intruderLabel(state, t) })) }, { op: 'card.hitOne', player: p.id, then: back });

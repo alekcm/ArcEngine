@@ -866,7 +866,7 @@ test('START-10 / the personal gear that has no printed card still sits in the ri
     assert.equal(ITEMS.wheelchair.kind, 'armor', 'the wheelchair takes the Armor slot');
     assert.equal(ITEMS.wheelchair.legWoundFree, true);
     assert.equal(ITEMS.probeArm.kind, 'armor', 'the Probe Arm takes the Armor slot');
-    assert.equal(ITEMS.probeArm.markers, 3);
+    assert.equal(ITEMS.probeArm.markers, 1, 'printed: one Malfunction marker blocks the Probe Arm until a card discards it');
     for (const k of ['cuffs', 'robot', 'laika', 'probeArm', 'synthetic']) assert.equal(ITEMS[k].noDrop, true, k + ' cannot be dropped');
     assert.equal(ITEMS.cuffs.markers, 6); assert.equal(ITEMS.robot.markers, 5);
     assert.equal(ITEMS.synthetic.name, 'Синтетик');
