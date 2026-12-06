@@ -4948,7 +4948,8 @@ function lostTaxValue(mat) {
  * Prestige it has on the track. The most Prestige wins; ties go to Monarch Power,
  * then Ducats; a tie after that shares the victory.
  * Missions are scored by the player (`scoreMission`) before the end: this build
- * does not check Mission requirements for the player, so none are added here.
+ * counts Missions in hand whose requirement the table can read (see missionsInHand);
+ * the others are listed in `missionsUnchecked` and are not added.
  */
 function finalRows(state) {
     const control = EURules.curiaController(state);
@@ -4968,15 +4969,52 @@ function finalRows(state) {
             occupied: -lostTaxValue(mat),
             interest: -((mat.interest || []).length),
         };
+        // §4.7: Missions in hand whose requirement holds count their printed Prestige.
+        // Only requirements the table can read from its own state are checked here;
+        // the rest are listed as unchecked, never guessed.
+        const hand = missionsInHand(mat);
+        parts.missions = hand.met.reduce((n, m) => n + m.prestige, 0);
         const bonus = Object.values(parts).reduce((n, v) => n + v, 0);
         const monarch = mat.monarch ? (mat.monarch.adm | 0) + (mat.monarch.dip | 0) + (mat.monarch.mil | 0) : 0;
         rows.push({
             seat: Number(key), realm: mat.id, track: mat.prestige || 0, parts,
+            missionsUnchecked: hand.unchecked,
             prestige: round1((mat.prestige || 0) + bonus), monarch, ducats: mat.ducats || 0,
         });
     }
     rows.sort((a, b) => b.prestige - a.prestige || b.monarch - a.monarch || b.ducats - a.ducats);
     return rows;
+}
+
+/**
+ * Missions in hand for the final count (§4.7). A requirement is checked only when
+ * its text is one of the few the table can read from state; any other text goes to
+ * `unchecked` (requirement not evaluated), so no Mission is counted on a guess.
+ */
+const MISSION_CHECKS = [
+    { re: /^Have a Base Tax Income of (\d+)\+ \[Ducats\]\.?$/,
+        test: (mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
+    { re: /^Be the current Emperor of the Holy Roman Empire\.?$/,
+        test: mat => !!mat.emperor },
+];
+
+function missionsInHand(mat) {
+    const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+    const met = [];
+    let unchecked = 0;
+    for (const held of (mat.missions || [])) {
+        if (held.scored) continue;
+        const face = all.find(f => f.id === held.id);
+        if (!face) { unchecked++; continue; }
+        let verdict = null;
+        for (const check of MISSION_CHECKS) {
+            const m = check.re.exec(face.requirement || '');
+            if (m) { verdict = !!check.test(mat, m); break; }
+        }
+        if (verdict === null) unchecked++;
+        else if (verdict) met.push({ id: face.id, prestige: Number(face.prestige) || 0 });
+    }
+    return { met, unchecked };
 }
 
 /** End the game: record the standings and the winners (§4.7). */

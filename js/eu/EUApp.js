@@ -661,7 +661,7 @@ const EUApp = {
         const label = {
             tax: 'налог (база и вассалы)', cores: 'ядра', marriages: 'браки', alliances: 'союзы',
             papal: 'Папская курия', emperor: 'Император (ИА)', stability: 'стабильность ×2',
-            occupied: 'занятые города', interest: 'проценты',
+            occupied: 'занятые города', interest: 'проценты', missions: 'миссии в руке (выполнены)',
         };
         const reasons = { events: 'в колодах не осталось карт событий', prestige: '100+ престижа и отрыв в 20',
             towns: 'все города и вассалы на доске', ages: 'конец четвёртой эпохи' };

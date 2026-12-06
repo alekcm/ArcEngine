@@ -280,6 +280,22 @@ test('итог §4.7: слагаемые — ядра, союзы, стабил�
     assert.equal(row.prestige, row.track + Object.values(row.parts).reduce((n, v) => n + v, 0), 'сумма — престиж плюс слагаемые');
 });
 
+test('итог §4.7: миссии из руки — выполненные дают престиж, невыполненные нет, непроверяемые отмечены', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    // "Decline of Hungary": a Base Tax Income of 11+, printed Prestige 1.
+    // "Secure Electors": a text the table does not check, so it must stay unchecked.
+    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'AUSTRIA-r01c01', scored: false }];
+    const met = P.R.standings(state).find(r => r.seat === 0);
+    assert.equal(met.parts.missions, 1, 'налог 12 ≥ 11 — миссия выполнена, престиж 1');
+    assert.equal(met.missionsUnchecked, 1, 'текст «Secure Electors» не проверяется — не угадывается');
+    mat.towns = [];
+    mat.vassals = [];
+    const unmet = P.R.standings(state).find(r => r.seat === 0);
+    assert.equal(unmet.parts.missions, 0, 'налог ниже 11 — миссия не засчитана');
+});
+
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
     const P = page();
     const state = party(P);
