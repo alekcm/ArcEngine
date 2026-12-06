@@ -4351,6 +4351,7 @@ EURules.authorityCap = authorityCap;
 EURules.checkHreReligion = checkHreReligion;
 EURules.electEmperor = electEmperor;
 EURules.hreDefence = hreDefence;
+EURules.imperialBonus = (realm) => EUBudget.imperialPowers(realm);
 EURules.nprEmperorRoll = nprEmperorRoll;
 EURules.dissolveHreIfRevolutionary = dissolveHreIfRevolutionary;
 EURules.capitalInHre = capitalInHre;

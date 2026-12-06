@@ -393,6 +393,12 @@ const EUView = {
                         : null,
                     cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
                         religion: m.religion || null })),
+                    // §18.7: the Empire's own official Religion; §18.1: what the
+                    // current Authority level pays the Emperor this Round.
+                    religion: state.hreReligion === undefined ? 'catholic' : state.hreReligion,
+                    religionFrom: EURulesData.HRE.RELIGION_FROM_AGE,
+                    age: (state.turn && state.turn.age) || 1,
+                    bonus: EURules.imperialBonus ? EURules.imperialBonus(emperor) : null,
                     raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
                         + (Number(emperor.imperialAuthority) || 0) : EURulesData.HRE.RAISE_COST_BASE,
                 };

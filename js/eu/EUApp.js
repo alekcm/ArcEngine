@@ -1486,8 +1486,10 @@ const EUApp = {
                             + ' (предел +' + v.empire.cap + ')'
                         : 'императора за столом нет'}
                         ${v.empire.mine.cardinals ? ' · кардиналов ' + v.empire.mine.cardinals : ''}</p>
+                    <p class="eu-mat-small">религия империи: ${esc(hreReligionLine(v.empire))}</p>
                     ${v.empire.mine.emperor ? `<button type="button" class="eu-mini eu-mat-authority"
                         ${v.turn.phase === 'action' && v.turn.seat === v.you.seat ? '' : 'disabled'}>Поднять власть · −${v.empire.raiseCost} АВ</button>` : ''}
+                    ${v.empire.emperor ? '<button type="button" class="eu-mini eu-mat-elect">Имперские выборы (§18.9)</button>' : ''}
                     <h3>Курия</h3>
                     <p class="eu-mat-small eu-mat-curia">${curiaLine(v.curia)}</p>
                     ${v.curia.opening && !v.curia.track.some(x => x.realm)
@@ -1501,6 +1503,8 @@ const EUApp = {
             <div class="eu-mat-actions"></div>`;
         const authorityBtn = this.all(wrap, '.eu-mat-authority')[0];
         if (authorityBtn) authorityBtn.addEventListener('click', () => this.cmd('raiseAuthority', {}));
+        const electBtn = this.all(wrap, '.eu-mat-elect')[0];
+        if (electBtn) electBtn.addEventListener('click', () => this.cmd('electEmperor', {}));
         const seatCuriaBtn = this.all(wrap, '.eu-mat-seat-curia')[0];
         if (seatCuriaBtn) seatCuriaBtn.addEventListener('click', () => this.cmd('seatCuria', {}));
         const actions = this.pick(wrap, '.eu-mat-actions');
@@ -2272,6 +2276,16 @@ function esc(s) {
  * §19.1-19.2 on the mat: the Cardinal track left to right, the Roma slot, and who
  * controls the Curia — with the printed "Uncontested" qualification.
  */
+/** §18.7: the Empire's official Religion as the panel names it. */
+function hreReligionLine(e) {
+    if (!e) return '—';
+    if (e.religion === 'dissolved') return 'HRE распущена (революционная идеология императора)';
+    if (e.religion === null || e.religion === undefined) return 'официальной религии нет';
+    if (e.religion === 'protestant') return 'протестантская';
+    if (e.religion === 'catholic') return 'католическая';
+    return String(e.religion);
+}
+
 function curiaLine(c) {
     if (!c) return 'курия не заведена';
     if (!c.track.some(x => x.realm) && !c.roma) {
