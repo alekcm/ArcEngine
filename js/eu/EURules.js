@@ -5126,6 +5126,8 @@ const MISSION_CHECKS = [
         test: (state, mat) => { const r = EUBudget.reserve(mat); return r.available === 0 && r.exhausted === 0; } },
     { re: /^Have (\d+)\+ Heavy Ships and (\d+)\+ Light Ships\.$/,
         test: (state, mat, m) => fleetCount(mat, 'heavyShip') >= Number(m[1]) && fleetCount(mat, 'lightShip') >= Number(m[2]) },
+    { re: /^Own (\d+)\+ Provinces adjacent to (?:the )?(.+?) Sea Zones?\.$/,
+        test: (state, mat, m) => { const n = countPorts(state, mat, m[2], false); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
         test: (state, mat, m) => { const n = countPorts(state, mat, m[2], /^Own or Vassalize/.test(m[0])); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

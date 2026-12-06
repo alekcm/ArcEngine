@@ -388,6 +388,12 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     mat.towns = [];
     mat.missions = [{ id: 'FRANCE-r01c09', scored: false }];
     assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 1, 'территории Америки не провинции в данных — не угадываются');
+    // CASTILE-SPAIN-r02c02: "Own 2+ Provinces adjacent to the EAST INDIES Sea Zone." (prestige 4): a Province adjacent to a Sea Zone is one facing it by a Port.
+    mat.towns = towns(['Malacca', 'Java']);
+    mat.missions = [{ id: 'CASTILE-SPAIN-r02c02', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 4, 'две провинции у Восточной Индии — выполнено');
+    mat.towns = towns(['Malacca']);
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна — мало');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
