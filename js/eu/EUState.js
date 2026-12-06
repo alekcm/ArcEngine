@@ -114,7 +114,12 @@ const EUState = {
         const named = typeof opts.scenario === 'string' && opts.scenario
             && typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
             ? (EU_DATA.scenarios.scenarios || []).find(s => s.id === opts.scenario) : null;
-        const seatsWanted = opts.maxSeats | 0 || (named && named.players) || 4;
+        // The places of a Scenario's table are the Realms its printed table names
+        // (S3-03 "3 players + 1 Bot" prints four), and its own Number of Players
+        // when this build could not resolve that list. Without a Scenario the
+        // table keeps its four seats, as it always has.
+        const seatsWanted = opts.maxSeats | 0
+            || (named && Math.max((named.realms || []).length, named.players || 0)) || 4;
         // The side of the board a Scenario plays: its own `### Boards` line when it
         // prints one, else the year its Time Period opens in (S2-04: "1783–1821"
         // is the 1618 map even though its Boards paragraph says nothing).

@@ -283,63 +283,119 @@ const EUBotNaval = {
     },
 
     /**
-     * One walk of the page. Every answer names a step of the table.
+     * The record of what this Turn has done on the page: the node the chart
+     * stands on and whether a Ship token was placed. "Has placed a Ship this
+     * Turn?" (node 6) needs it, and it dies with the Turn.
+     */
+    turn(state, mat) {
+        const turn = state.turn.naval = state.turn.naval || {};
+        const mine = turn[mat.id] = turn[mat.id] || {};
+        mine.node = Number.isFinite(mine.node) ? mine.node : this.N.START;
+        mine.placed = !!mine.placed;
+        return mine;
+    },
+
+    /** Follow an arrow after a step was taken: the node the chart stands on now. */
+    advance(state, mat, step) {
+        const turn = this.turn(state, mat);
+        turn.node = step && Number.isFinite(step.next) ? step.next : null;
+        if (step && step.step === 'place') turn.placed = true;
+        return turn;
+    },
+
+    /**
+     * One walk of the page. Every answer names a step of the table, and a step
+     * names the node it leads to (a `next` of null closes the page).
      * @returns {{step:string, node:number, page:number, why:string, [k:string]:any}}
      */
     plan(state, seat) {
         const mat = state.mats[seat];
         const PAGE = EURulesData.BOT.PAGE.NAVAL;
-        const N = this.N;
         const at = (node, rest) => Object.assign({ node, page: PAGE }, rest);
-        if (!mat) return at(N.START, { step: 'end', why: 'у места нет планшета' });
-
-        // 1. \"Any Hostile Sea Zone adjacent to Bot's Ports or Ships?\"
-        const hostile = this.hostileTargets(state, mat);
-        if (hostile.length) {
-            return at(N.START, { step: 'battle', zone: hostile[0],
-                why: 'узел 1: враждебная зона ' + hostile[0] + ' рядом с портом или кораблём' });
+        if (!mat) return at(this.N.START, { step: 'end', why: 'у места нет планшета' });
+        const turn = this.turn(state, mat);
+        let node = Number.isFinite(turn.node) ? turn.node : this.N.START;
+        for (let i = 0; i <= Object.keys(this.N).length + 1; i++) {
+            const step = this.walk(state, mat, node, turn);
+            if (!step) return at(node, { step: 'end', why: 'узел ' + node + ' не дал ответа' });
+            if (step.step !== 'goto') return at(node, step);
+            if (!Number.isFinite(step.next)) break;
+            node = step.next;
         }
+        return at(node, { step: 'end', why: 'схема зациклилась на узлах — ход кончен' });
+    },
 
-        // 2. \"Any Sea Zone without Bot's Ships adjacent to Bot's Ports?\"
-        const empty = this.emptyZoneTargets(state, mat);
-        if (empty.length) {
-            return at(N.EMPTY_ZONE, { step: 'place', zone: empty[0],
-                why: 'узел 2: пустая зона ' + empty[0] + ' рядом с портом' });
-        }
-
-        // 3. \"Has 5+ Ships on Main Map?\"
-        if (this.shipCount(state, mat) < EURulesData.BOT.NAVAL_SHIPS) {
-            const extend = this.extendTargets(state, mat);
-            if (extend.length) {
-                return at(N.FIVE_SHIPS, { step: 'place', zone: extend[0],
-                    why: 'узел 3: зона ' + extend[0] + ' рядом с кораблём' });
+    /**
+     * One Question of the page and the arrow its printed answer follows.
+     * @returns {{step:string, next?:number|null, why:string, [k:string]:any}}
+     */
+    walk(state, mat, node, turn) {
+        const N = this.N;
+        switch (node) {
+            // 1. "Any Hostile Sea Zone adjacent to Bot's Ports or Ships?"
+            case N.START: {
+                const hostile = this.hostileTargets(state, mat);
+                if (hostile.length) {
+                    return { step: 'battle', zone: hostile[0], next: null,
+                        why: 'узел 1: враждебная зона ' + hostile[0] + ' рядом с портом или кораблём' };
+                }
+                return { step: 'goto', next: N.EMPTY_ZONE, why: 'узел 1: враждебной зоны нет — к узлу 2' };
             }
+            // 2. "Any Sea Zone without Bot's Ships adjacent to Bot's Ports?"
+            case N.EMPTY_ZONE: {
+                const empty = this.emptyZoneTargets(state, mat);
+                if (empty.length) {
+                    return { step: 'place', zone: empty[0], next: N.PIRATES,
+                        why: 'узел 2: пустая зона ' + empty[0] + ' рядом с портом' };
+                }
+                return { step: 'goto', next: N.FIVE_SHIPS, why: 'узел 2: пустой зоны нет — к узлу 3' };
+            }
+            // 3. "Has 5+ Ships on Main Map?"
+            case N.FIVE_SHIPS: {
+                if (this.shipCount(state, mat) >= EURulesData.BOT.NAVAL_SHIPS) {
+                    return { step: 'goto', next: N.PIRATES, why: 'узел 3: кораблей 5+ — к узлу 4' };
+                }
+                const extend = this.extendTargets(state, mat);
+                if (extend.length) {
+                    return { step: 'place', zone: extend[0], next: N.PIRATES,
+                        why: 'узел 3: зона ' + extend[0] + ' рядом с кораблём' };
+                }
+                return { step: 'goto', next: N.TRADE, why: 'узел 3: кораблей меньше пяти, зоны рядом нет — к узлу 5' };
+            }
+            // 4. "Has Ship adjacent to any Pirates?"
+            case N.PIRATES: {
+                const pirates = this.pirateTargets(state, mat);
+                if (pirates.length) {
+                    return { step: 'pirates', ...pirates[0], next: null,
+                        why: 'узел 4: пираты в ' + pirates[0].node };
+                }
+                return { step: 'goto', next: N.TRADE, why: 'узел 4: пиратов рядом нет — к узлу 5' };
+            }
+            // 5. "Draw a Trade Card" — the Bot's share of a Trade Action it
+            //    cannot take (it has no Monarch Power).
+            case N.TRADE: {
+                const trade = this.tradeTarget(state, mat);
+                if (trade) {
+                    return { step: 'trade', card: trade.card, node: trade.node, next: N.PLACED_SHIP,
+                        power: trade.power, pirates: trade.pirates,
+                        why: 'узел 5: торговая карта ' + trade.card.id + ' — узел ' + trade.node.name };
+                }
+                return { step: 'goto', next: N.PLACED_SHIP, why: 'узел 5: торговать нечем — к узлу 6' };
+            }
+            // 6. "Has placed a Ship this Turn? No → EXPLORE when it can."
+            case N.PLACED_SHIP: {
+                if (turn.placed) {
+                    return { step: 'end', next: null, why: 'узел 6: корабль выставлен — END TURN' };
+                }
+                if (this.exploreable(state, mat)) {
+                    return { step: 'explore', next: null,
+                        why: 'узел 6: меньше трёх колониальных щитов и есть корабль у исследуемой зоны' };
+                }
+                return { step: 'end', next: null, why: 'узел 6: корабль не выставлен, искать нечего — END TURN' };
+            }
+            default:
+                return { step: 'end', next: null, why: 'узел ' + node + ' на этой странице не напечатан' };
         }
-
-        // 4. \"Has Ship adjacent to any Pirates?\"
-        const pirates = this.pirateTargets(state, mat);
-        if (pirates.length) {
-            return at(N.PIRATES, { step: 'pirates', ...pirates[0],
-                why: 'узел 4: пираты в ' + pirates[0].node });
-        }
-
-        // 5. \"Draw a Trade Card\" — the Bot's share of a Trade Action it cannot
-        //    take (it has no Monarch Power): the card it would read, and the node.
-        const trade = this.tradeTarget(state, mat);
-        if (trade) {
-            return at(N.TRADE, { step: 'trade', card: trade.card, node: trade.node,
-                power: trade.power, pirates: trade.pirates,
-                why: 'узел 5: торговая карта ' + trade.card.id + ' — узел ' + trade.node.name });
-        }
-
-        // 6. \"Has placed a Ship this Turn? No → < 3 Colonial Claims and any Ship
-        //    in, or adjacent to, an Explorable Sea Zone? Yes → EXPLORE.\"
-        const placed = !!(mat.botCharts && mat.botCharts.placedShip);
-        if (!placed && this.exploreable(state, mat)) {
-            return at(N.PLACED_SHIP, { step: 'explore',
-                why: 'узел 6: меньше трёх колониальных щитов и есть корабль у исследуемой зоны' });
-        }
-        return at(N.PLACED_SHIP, { step: 'end', why: 'узел 6: корабль выставлен или искать нечего' });
     },
 };
 

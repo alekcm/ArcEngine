@@ -244,10 +244,13 @@ test('Боты: «чего нет в сборке» названо причин�
     const state = party(P);
     state.turn.phase = 'action';
     state.turn.seat = 2;
+    // Colonize is carried now (the chain of Towns and Light Ships, and the
+    // command of rules/05 p. 14), so it is not a missing action any more: the
+    // bot only plans it when a Colonial Claim is really connected to its Capital.
     const colonize = P.R.apply(state, { t: 'botAction', action: 'Colonize' }, { seat: 2 });
     assert.equal(colonize.ok, false);
-    // The Colonist Pool is on the mat now; what is not on the map is the sea link.
-    assert.match(colonize.reason, /Colonize: .*морск/);
+    assert.match(colonize.reason, /такого действия у бота нет/);
+    assert.equal(P.Bot.NOT_IN_BUILD.Colonize, undefined);
     // Two kinds of answer are kept apart: a chart not ported yet, and a piece of
     // data this build does not have.
     // A chart that IS carried is not on that list any more (V28: Military is in).

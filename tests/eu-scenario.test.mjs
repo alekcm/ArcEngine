@@ -312,6 +312,10 @@ test('Стол S2-01: шесть мест, порядок игры по сцен
     assert.equal(made.opts.maxSeats, 6, 'комната S2-01 — на шесть игроков');
     assert.equal(P.State.create({ seed: 5, scenario: '' }).opts.maxSeats, 4, 'без сценария — прежние четыре места');
     assert.equal(P.State.create({ seed: 5, scenario: 'S1-01' }).opts.maxSeats, 4);
+    // A Scenario that prints a bot among its Player Realms (S3-03 "3 players +
+    // 1 Bot") seats it: the room is as wide as the printed table.
+    assert.equal(P.State.create({ seed: 5, scenario: 'S3-03' }).opts.maxSeats, 4);
+    assert.equal(P.State.create({ seed: 5, scenario: 'S1-02' }).opts.maxSeats, 4);
 
     // Players sit down in the reverse of the printed order: the Ottomans come
     // last, and still open the game and are first in the clockwise order.
@@ -510,4 +514,29 @@ test('1618: напечатанные сокращения карточек чи�
     const castile = players.realmById('castile');
     assert.equal([...players.mat(castile, undefined, 1618).alliances].join(','), 'portugal');
     assert.equal([...players.mat(castile, undefined, 1618).marriages].join(','), 'portugal,austria,france');
+});
+
+test('S3-03: PolandBot садится за свой стол и начинает партию вместе с людьми', () => {
+    const P = page();
+    const rules = P.env.get('EURules');
+    const state = P.State.create({ seed: 9, scenario: 'S3-03' });
+    assert.equal(state.opts.maxSeats, 4);
+    const seated = [['austria', 0], ['brandenburg-prussia', 1], ['russia', 2]];
+    for (const [realm, seat] of seated) {
+        state.seats.push({ seat, name: realm, realm, ready: true, host: seat === 0, connected: true });
+    }
+    const bot = rules.apply(state, { t: 'botSeat', seat: 3, level: 'normal', realm: 'polish-lithuania' }, { seat: 0 });
+    assert.equal(bot.ok, true, bot.reason);
+    const start = rules.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(start.ok, true, start.reason);
+    // The printed 007-2 card: 25 Towns in the six Areas, one Army and a Ship.
+    const poland = state.mats[3];
+    assert.equal(poland.bot, true);
+    assert.equal(poland.towns.length, 25);
+    assert.ok(poland.units.length >= 1);
+    assert.equal(poland.botDeck.length, 24, 'у бота своя колода из 24 карт');
+    // S3-03 prints no Event count of its own, so the generic rule stands: one
+    // Event per PR (four, PolandBot included) plus the regular +1.
+    assert.equal(state.eventDisplay.length, 5);
+    assert.equal(state.turn.age, 3);
 });

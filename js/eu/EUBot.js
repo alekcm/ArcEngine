@@ -194,11 +194,15 @@ EUBot.plan = function plan(state, seat) {
         // 4. "Army on map board and can Siege in same Area?"
         const siege = armyToSiege(state, mat);
         if (siege) return { action: 'Siege', page: PAGE.SIEGE, why: 'армия стоит там, где можно осаждать', siege };
-        // 5. "Has 3+ [Bot Power] left and 1+ [Colonist]?" — the pool and land
-        //    chains are modelled; maritime chains remain DEBT-NAVAL-1.
-        if (sheet.power >= ASK.COLONIZE_POWER && (mat.colonists || 0) > 0) {
-            return { action: 'Colonize', page: PAGE.COLONIZE, why: 'есть колонист и сила',
-                cost: ASK.COLONIZE_COST, limit: EUBot.NOT_IN_BUILD.Colonize };
+        // 5. "Has 3+ [Bot Power] left and 1+ [Colonist]?" The Colonize chart of
+        //    p. 9 opens on a Colonial Claim "connected to Capital via a
+        //    continuous chain of Bot's [Towns] and/or Ships": without one its own
+        //    arrow leaves the page (No → EXPLORE), so the bot does not stop on a
+        //    Colonize it could not finish.
+        if (sheet.power >= ASK.COLONIZE_POWER && (mat.colonists || 0) > 0
+            && EUColonies.botColonyArea(state, mat)) {
+            return { action: 'Colonize', page: PAGE.COLONIZE, why: 'есть колонист, сила и связный щит',
+                cost: ASK.COLONIZE_COST };
         }
         // 6–7: "Spent [Bot Power] > [Bot Power] left?" and "At War, and has 4+?"
         const atWar = (state.wars || []).some(w => (w.attacker === mat.id) || (w.defender === mat.id));
@@ -1111,6 +1115,10 @@ EUBot.curiaMove = function curiaMove(state, seat, plan) {
 EUBot.navalMove = function navalMove(state, seat, plan) {
     const step = plan || EUBotNaval.plan(state, seat);
     const why = step.why;
+    // The arrow of the step is the node the chart stands on next: node 2 leads to
+    // 4, node 4 to 5, and node 6 (which asks whether a Ship was placed) closes it.
+    const mat = state.mats[seat];
+    if (mat) EUBotNaval.advance(state, mat, step);
     switch (step.step) {
         case 'battle':
             // "Place Ship in such Sea Zone → NAVAL BATTLE": the Ship is one from
@@ -1143,8 +1151,9 @@ EUBot.CHART_LATER = {
     Idea: chartLater('Idea'),
 };
 
+// Colonize is carried now: the chain of Towns and Light Ships and the command of
+// rules/05 p. 14 both exist, so the Colonize chart is walked like the others.
 EUBot.NOT_IN_BUILD = {
-    Colonize: 'морская колониальная цепочка ещё не реализована: бот колонизует по суше',
     Explore: 'география импортирована; морская часть Explore и её схема бота ещё не реализованы',
     Spy: 'нет жетонов шпионажа в разметке буклета',
 };

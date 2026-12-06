@@ -1304,3 +1304,49 @@ test('море: ход лёгкого корабля в действии Explore
     assert.equal(noShip.ok, false);
     assert.match(noShip.reason, /лёгкого корабля|одно пространство|порт/);
 });
+
+test('бот: морская схема закрывается по печатному END TURN, а не ходит вечно', () => {
+    const P = page();
+    const Naval = P.env.get('EUBotNaval');
+    const Players = P.env.get('EUPlayers');
+    const state = party(P);
+    // The third place holds a Realm without a player: its mat carries the pieces
+    // `start` would have laid out, and the bot's own chart.
+    state.seats.push({ seat: 2, name: 'Бот', realm: 'england', ready: true, host: false, connected: true });
+    state.mats[2] = Players.mat(Players.realmById('england'), undefined, state);
+    const mat = state.mats[2];
+    mat.bot = true;
+    mat.botChart = 'naval';
+    mat.botPower = 9;
+    mat.botSpent = 0;
+    mat.botDeck = ['01-1'];
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    // The page's node 6: "Has placed a Ship this Turn? No → EXPLORE". That answer
+    // prints END TURN, so the chart must close with the Turn — otherwise the next
+    // Turn re-reads the same node and the bot plays for free, forever.
+    // Node 2 is the first Question with an answer here (an empty Zone next to a
+    // Port): its Place Ship leads to node 4, so the chart stays open one step —
+    // and node 6 then closes it with END TURN.
+    P.env.get('EUBotNaval').turn(state, mat).placed = false;
+    const plan = Naval.plan(state, 2);
+    assert.ok(['place', 'explore', 'pirates', 'battle', 'trade'].includes(plan.step), plan.why);
+    const r = P.R.apply(state, { t: 'botTurn' }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason);
+    assert.equal(r.result.log.data.cmd, 'botNaval');
+    assert.notEqual(state.turn.seat, 2, 'ход передан дальше');
+    // Walk the rest of the chart through the engine: the Turn it closes prints
+    // END TURN, and the chart of the next Turn starts from node 1 again.
+    let guard = 0;
+    mat.botChart = 'naval';
+    while (mat.botChart === 'naval' && guard < 8) {
+        guard++;
+        state.turn.phase = 'action';
+        state.turn.seat = 2;
+        state.turn.final = false;
+        const step = P.R.apply(state, { t: 'botTurn' }, { seat: 0 });
+        assert.equal(step.ok, true, step.reason);
+    }
+    assert.ok(guard < 8, 'схема когда-нибудь закрывается, а не ходит вечно');
+});

@@ -6163,9 +6163,11 @@ function advanceTurn(state, fromSeat) {
     // player owes before it must Pass. The credit is set by the first Pass.
     const done = state.mats[fromSeat];
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
-    // The Diplomacy chart counts what it placed "this Turn" (nodes 10-11), so the
-    // record lives with the Turn, not with the mat, and dies with it.
+    // The Diplomacy chart counts what it placed "this Turn" (nodes 10-11) and the
+    // Naval chart remembers its node and whether it placed a Ship, so those
+    // records live with the Turn, not with the mat, and die with it.
     delete state.turn.diplo;
+    delete state.turn.naval;
     state.turn.seat = next;
     state.pending = { kind: 'turn', seat: next };
     return { kind: 'turn', data: { seat: next } };
@@ -6823,40 +6825,30 @@ EURules.add('botNaval', {
             const to = EUGeography.seaName(cmd.zone);
             if (!to) return { ok: false, reason: 'такой морской зоны нет: ' + cmd.zone };
             if (zones.includes(to)) return { ok: false, reason: 'в этой зоне уже стоят корабли бота' };
-            // Where the Ship comes from: a Zone next to the target that already
-            // holds a Ship of the Bot, else a Port of the Bot facing the target,
-            // which puts a new Ship of its Supply into the Zone. ("Place Ship"
-            // of the booklet is one of the Bot's own Ships — the mat of a bot
-            // carries its Navy; the page never makes the Bot build one.)
+            // "Place Ship": a Bot places a Ship TOKEN, and never moves one — "Bots
+            // place just one Ship token in each Sea Zone, and they never …
+            // actually move around. Each Ship token represents the presence of the
+            // Bot's navy, and not a single Ship" (solo-bot, Ship Placement). The
+            // Zone must touch one of the Bot's Ships or Ports; the token itself is
+            // new, so a Zone it leaves never empties behind it.
             const kind = B.NAVAL_SHIP;
-            let from = zones.find(z => EUGeography.seaNeighbours(z).includes(to)
-                && shipCount(mat, z, null) > 0) || null;
-            let fresh = false;
-            if (!from) {
-                const port = EUBotNaval.ports(state, mat)
-                    .find(p => (p.seas || []).some(z => EUGeography.seaName(z) === to));
-                if (port) { from = PORT_KEY + port.province; fresh = !shipCount(mat, from, null); }
+            if (!zones.length) {
+                const nearPort = EUBotNaval.ports(state, mat)
+                    .some(p => (p.seas || []).some(z => EUGeography.seaName(z) === to));
+                const nearShip = Object.keys(state.mats || {}).some(key => Number(key) === ctx.seat
+                    && shipCount(mat, null, null) > 0);
+                if (!nearPort && !nearShip) {
+                    return { ok: false, reason: 'у бота нет ни корабля рядом с зоной, ни порта у неё' };
+                }
             }
-            if (!from) return { ok: false, reason: 'у бота нет ни корабля рядом с зоной, ни порта у неё' };
-            // A fresh Ship is one of the Bot's Supply: it is laid for a moment in
-            // the harbour and sails at once, so the mat never keeps a Ship in port
-            // that the Budget would count as a Ship in harbour.
-            if (fresh) addUnits(mat, from, kind, 1, false);
-            moveShips(mat, from, to, kind, 1);
-            if (!isPortKey(from)) syncSlots(state, from, ctx.seat);
-            if (fresh) {
-                const portArmy = armyAt(mat, from);
-                if (portArmy && !portArmy.units.length) mat.armies = mat.armies.filter(a => a !== portArmy);
-            }
-            mat.botCharts = mat.botCharts || {};
-            mat.botCharts.placedShip = true;
-            log = { action: cmd.action, from, to, ship: kind };
+            addUnits(mat, to, kind, 1, false);
+            log = { action: cmd.action, to, ship: kind };
             // Node 1 ends in a Battle when the Zone is Hostile to the Bot.
             const foes = state.mats && Object.entries(state.mats).filter(([key, m]) => m && Number(key) !== ctx.seat
                 && shipCount(m, to, null) > 0
                 && warBetween(state, mat.id, m.id));
             if (cmd.action === 'battle' || (foes && foes.length)) {
-                const battle = startBattle(state, to, ctx.seat, from);
+                const battle = startBattle(state, to, ctx.seat, null);
                 if (battle) {
                     log.battle = true;
                     log.strength = battle.strength;
@@ -6907,6 +6899,10 @@ EURules.add('botNaval', {
             return { ok: false, reason: 'такого морского шага у бота нет: ' + cmd.action };
         }
 
+        // The page's own arrows: a Battle (node 1), the Pirates (node 4) and
+        // EXPLORE (node 6) each print END TURN, so the chart closes with the
+        // Turn. Nodes 2, 3 and 5 lead on to the next Question and keep it open.
+        if (['battle', 'pirates', 'explore'].includes(cmd.action)) mat.botChart = null;
         mat.hasTakenTurn = true;
         if (state.turn.final) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
@@ -7242,7 +7238,12 @@ EURules.add('botAnnex', {
         const id = String(cmd.realm || '');
         if (!id) return { ok: false, reason: 'не указана держава' };
         if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'аннексируют только державу без игрока' };
-        const areas = EUNpr.areaNames(state, id).map(a => String(a).toUpperCase());
+        // "target's Areas" is the same list the chart read when it set the price
+        // (`EUBotDiplo.areasOf`): the land the boards print for the NPR, and its
+        // printed Capital Area when they print none — an NPR with no Province row
+        // (Brunswick on this corpus's tables) is still annexable where the chart
+        // found the Influence to pay for it.
+        const areas = EUBotDiplo.areasOf(state, id).map(a => String(a).toUpperCase());
         if (areas.some(a => EURules.isOffLimits(state, a))) return { ok: false, reason: 'область вне игры по сценарию' };
         const cubes = (mat.influence || []);
         const mine = areas.reduce((n, a) => n + cubes.filter(i => String(i.area).toUpperCase() === a)
@@ -7253,6 +7254,12 @@ EURules.add('botAnnex', {
         const taken = [];
         for (const p of EUNpr.allProvinces(state, id)) {
             taken.push({ name: p.name, area: p.area, size: p.size || 'small' });
+        }
+        // An NPR whose land the tables leave unwritten hands over the Town of its
+        // printed Capital Area: the same Area the chart counted the cubes in.
+        if (!taken.length && areas.length) {
+            const area = areas[0];
+            taken.push({ name: area.charAt(0) + area.slice(1).toLowerCase(), area, size: 'small' });
         }
         mat.towns = (mat.towns || []).concat(taken.map(t => ({ name: t.name, area: t.area,
             size: t.size, capital: false, unrest: false })));

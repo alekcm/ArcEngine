@@ -47,6 +47,15 @@ export function playOne(seed, { scenario = 'S2-01', limit = 20000 } = {}) {
         const r = R.apply(state, { t: 'pickMissions', ids: c.options.slice(0, c.picks).map(o => o.id) }, { seat: i });
         if (!r.ok) throw new Error('missions ' + realms[i] + ': ' + r.reason);
     }
+    // A Realm whose setup card prints alternative pairs of Provinces (the Dutch in
+    // S1-02) starts from the pair its player chose in the lobby (DEBT-SETUP-1).
+    // A bot picks the first printed pair, as it picks the first Missions.
+    for (let i = 0; i < realms.length; i++) {
+        const pair = R.provinceChoiceOf(state, i);
+        if (!pair) continue;
+        const r = R.apply(state, { t: 'pickProvinces', index: 0 }, { seat: i });
+        if (!r.ok) throw new Error('provinces ' + realms[i] + ': ' + r.reason);
+    }
     const started = host({ t: 'start' });
     if (!started.ok) throw new Error('start: ' + started.reason);
 
