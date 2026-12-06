@@ -1051,9 +1051,9 @@ const EURulesData = {
 
     CLEANUP: {
         // §4.5 A1: Allied Units leave the Armies and go back to Available Manpower.
-        // (Allied Units arrive with an Active Ally, which is not modelled yet — V6
-        // keeps Alliances as tokens only — so this number has nothing to move yet;
-        // it is kept so the step has its printed place and not a silent absence.)
+        // An Active Ally's Units are recorded on the mat as `activeAllyStrength`
+        // when the War opens (rules/13 §13.4), so A1 moves that number out — the
+        // count is per Realm, not a constant of the rule.
         ALLIED_UNITS: 0,
         // §4.5 B1: an Alliance with a DNPR of this Base Tax or more is removed.
         DNPR_TAX_DROP: 10,
