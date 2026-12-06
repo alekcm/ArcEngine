@@ -314,3 +314,42 @@ test('партия: расходы режутся в фазе дохода, до
     assert.equal(P.Rules.apply(state, { t: 'cutCosts', kind: 'unit', index: 0, count: 1 }, { seat: 0 }).ok, true);
     assert.ok(mat.units.length <= units, 'отряд распущен или уменьшен');
 });
+
+test('фаза 4 A: корабли в море уходят в порт бесплатно, у бота — на своём шаге', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // Castile's fleet at sea: 2 Light Ships, 1/2 Ducat each in Upkeep (§4.4 B).
+    const atSea = () => mat.armies.filter(a => !String(a.where).startsWith('port:'))
+        .flatMap(a => a.units.filter(u => P.Data.ARMY.SEA.includes(u.type)));
+    assert.ok(atSea().length > 0, 'флот Кастилии на море');
+    const before = P.Budget.upkeep(mat);
+    assert.ok(before.ships > 0);
+    // A player keeps the choice and recalls through cutCosts at no Power cost.
+    const power = JSON.parse(JSON.stringify(mat.monarch));
+    const res = P.Rules.apply(state, { t: 'cutCosts', kind: 'recall' }, { seat: 0 });
+    assert.equal(res.ok, true, res.reason);
+    assert.equal(res.result.log.data.what, 'recall');
+    assert.deepEqual({ ...mat.monarch }, power, 'возврат в порт бесплатен');
+    const after = P.Budget.upkeep(mat);
+    assert.equal(after.ships, 0, 'в порту корабли не содержатся');
+    assert.ok(after.ducats < before.ducats);
+    // A Port is filled to its printed room, never beyond (§9b).
+    const again = P.Rules.apply(state, { t: 'cutCosts', kind: 'recall' }, { seat: 0 });
+    assert.equal(again.ok, false, 'в море больше нет кораблей');
+    // The Bot has no hand: its own Income step recalls first, then bills.
+    const botState = party(P, 'income');
+    const bot = botState.mats[1];
+    bot.bot = true;
+    bot.ducats = 0;
+    // A Zone one of France's own Ports faces, else no Port can take the Ship.
+    const seaZone = 'BAY OF BISCAY';
+    bot.armies.push({ id: 'bot-sea', where: seaZone, units: [{ type: 'lightShip', count: 1, mercenary: false }] });
+    bot.units.push({ type: 'lightShip', count: 1, mercenary: false });
+    const botRes = P.Rules.apply(botState, { t: 'collect' }, { seat: 1 });
+    assert.equal(botRes.ok, true, botRes.reason);
+    assert.equal(botRes.result.log.data.bot, true, 'бот собирает доход как бот');
+    assert.equal(bot.armies.filter(a => a.where === seaZone && a.units.length).length, 0,
+        'корабль бота вернулся в порт до подсчёта');
+    assert.ok(bot.armies.some(a => String(a.where).startsWith('port:')), 'корабль стоит в порту');
+});

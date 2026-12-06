@@ -326,6 +326,9 @@ const EURulesData = {
     ARMY: {
         // Recruiting is an Action: 1 Military Power for the whole recruitment.
         RECRUIT_MP: 1,
+        // §4.4 A: "Recall Ships at sea … at no Military Power cost" — free, and the
+        // Sim of Income & Upkeep then pays nothing for Ships in a Port.
+        RECALL_FREE: true,
         // Mercenary Units are capped per Turn and do not use Manpower Capacity.
         MERCENARY_PER_TURN: 3,
         // One Ship may be built in each Port you own, per Turn (2 in a Large Port).

@@ -574,10 +574,10 @@ function inPhase(state, allowed) {
     return null;
 }
 
-/** Cut costs: fire an advisor or disband a unit. Allowed in step A of Phase 4. */
+/** Cut costs: fire an advisor, disband a unit or recall Ships. Step A of Phase 4. */
 EURules.add('cutCosts', {
     hint: 'снять расход: уволить советника или распустить войска',
-    fields: { kind: 'string', index: 'int', count: 'int' },
+    fields: { kind: 'string', index: 'int?', count: 'int?', where: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -598,7 +598,21 @@ EURules.add('cutCosts', {
             if (unit.count <= 0) mat.units.splice(cmd.index, 1);
             return { ok: true, log: { kind: 'cut', data: { what: unit.type, count } } };
         }
-        return { ok: false, reason: 'распускать можно советника или отряд' };
+        // Section 4.4 A3: recall Ships at sea, at no Military Power cost. A Ship in
+        // a Sea Zone comes into a Friendly Port that Zone faces (a Port key); a
+        // Port that is full stays as it is, as no rule gives a right to overfill.
+        if (cmd.kind === 'recall') {
+            const zone = cmd.where ? zoneOfKey(cmd.where) : null;
+            if (cmd.where && !zone) return { ok: false, reason: 'это место — не морская зона' };
+            const back = recallShips(state, mat, zone);
+            if (!back.count) {
+                return { ok: false, reason: zone
+                    ? 'у этой зоны нет вашего дружественного порта со свободным местом'
+                    : 'в море нет ваших кораблей у дружественных портов' };
+            }
+            return { ok: true, log: { kind: 'cut', data: { what: 'recall', ports: back.ports, count: back.count } } };
+        }
+        return { ok: false, reason: 'распускать можно советника, отряд или вывести корабли в порт' };
     },
 });
 
@@ -654,6 +668,10 @@ EURules.add('collect', {
         }
 
         const mat = gate.mat;
+        // §4.4 A3: a Bot has no Treasury to spend on 1/2 Ducat per Ship at sea and
+        // no hand to press the recall with, so its own Income step recalls first;
+        // a player recalls through `cutCosts` and keeps the choice.
+        if (mat.bot && EURulesData.ARMY.RECALL_FREE) recallShips(state, mat);
         const budget = EUBudget.budget(mat);
         const power = EUBudget.monarchPower(mat);
 
@@ -5017,6 +5035,37 @@ function moveShips(mat, from, to, type, count) {
         if (dest) dest.hurt = (dest.hurt || 0) + Math.min(hurt, moved);
     }
     return moved;
+}
+
+/**
+ * §4.4 A3 "Recall Ships at sea": at no Military Power cost, the Ships in a Sea
+ * Zone come into a Friendly Port whose Zone they already stand in — the first
+ * step of their normal Movement, so the printed reach is kept. Ships are only
+ * recalled when doing so saves Upkeep (a Port is free, §4.4 B), and a Port that
+ * is full stays as it is: the print gives no right to overfill it.
+ * Returns the Port keys that took Ships, in the printed order of Ports.
+ */
+function recallShips(state, mat, only) {
+    const ports = [];
+    let count = 0;
+    for (const army of (mat.armies || []).slice()) {
+        if (isPortKey(army.where)) continue;
+        const here = zoneOfKey(army.where);
+        if (!here) continue;
+        if (only && here !== only) continue;
+        const ships = (army.units || []).filter(u => EURulesData.ARMY.SEA.includes(u.type) && u.count > 0);
+        if (!ships.length) continue;
+        const port = portList(state).find(p => (p.seas || []).includes(here) && friendlyPort(state, mat, p));
+        if (!port) continue;
+        const key = portKeyOf(port);
+        let room = portRoom(mat, port) - shipCount(mat, key, null);
+        if (room <= 0) continue;
+        for (const u of ships) {
+            const moved = room > 0 ? moveShips(mat, here, key, u.type, Math.min(u.count, room)) : 0;
+            if (moved) { count += moved; room -= moved; if (!ports.includes(key)) ports.push(key); }
+        }
+    }
+    return { count, ports };
 }
 
 /** Heavy Ships in a Port are repaired when they end a Turn or Round there (§9b). */
