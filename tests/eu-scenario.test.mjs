@@ -497,3 +497,17 @@ test('старт 1618 (S1-05): стол из четырёх карт 1618, Age I
     assert.equal(state.turn.seat, 0);
     assert.deepEqual([...state.turn.seating], [0, 1, 2, 3]);
 });
+
+test('1618: напечатанные сокращения карточек читаются («H. Ship» — тяжёлый, союз через «;»)', () => {
+    const P = page();
+    const players = P.env.get('EUPlayers');
+    const france = players.realmById('france');
+    const ships = players.units(france, players.setupOf(france, 1618)).filter(u => u.type !== 'infantry');
+    // "BAY OF BISCAY (L. Ship, Fleet: H. Ship)": one Light and one Heavy Ship there.
+    const bay = ships.filter(u => u.where === 'BAY OF BISCAY').map(u => u.type).sort();
+    assert.equal(bay.join(','), 'heavyShip,lightShip');
+    // "›Portugal; [Alliance]: ›Spain II" — the `;` ends a list, not a name.
+    const castile = players.realmById('castile');
+    assert.equal([...players.mat(castile, undefined, 1618).alliances].join(','), 'portugal');
+    assert.equal([...players.mat(castile, undefined, 1618).marriages].join(','), 'portugal,austria,france');
+});

@@ -203,7 +203,11 @@ const EUPlayers = {
             if (/^\s*\+\s*$/.test(list)) { pending.push(label); continue; }
             const kinds = pending.concat([label]);
             pending = [];
-            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')').split(',');
+            // The card separates one label's names with commas and labels with
+            // semicolons: "›Portugal; [Alliance]: ›Spain II" — the `;` ends the
+            // list of that label and is not part of the Realm's name.
+            const body = names.replace(/^\s*:\s*/, '').replace(/\)\s*,?\s*$/, ')')
+                .split(/[,;]/);
             for (const raw of body) {
                 const name = raw.replace(/^\s*[,:]?\s*/, '').replace(/[›»]/g, '').trim();
                 if (!name) continue;
@@ -276,7 +280,8 @@ const EUPlayers = {
         if (/infantry/.test(text)) return 'infantry';
         if (/cavalry/.test(text)) return 'cavalry';
         if (/artillery/.test(text)) return 'artillery';
-        if (/heavy/.test(text)) return 'heavyShip';
+        // The card abbreviates a Heavy Ship as "H. Ship" ("L. Ship, Fleet: H. Ship").
+        if (/heavy|\bh\.\s*ship\b/.test(text)) return 'heavyShip';
         if (/galley/.test(text)) return 'galley';
         if (/l\.\s*ship|light\s*ship|ship/.test(text)) return 'lightShip';
         return null;
