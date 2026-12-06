@@ -5052,6 +5052,19 @@ function allOwned(state, mat, text, withVassals, kind) {
     });
 }
 
+/** Owned Towns (and Vassalized Provinces) that are Ports facing any of the named Sea Zones. */
+function countPorts(state, mat, text, withVassals) {
+    const seas = missionList(text).map(token => EUGeography.seaName(token));
+    if (!seas.length || seas.some(sea => !sea)) return null;
+    const owned = ownedProvinceNames(mat, withVassals);
+    let count = 0;
+    for (const name of owned) {
+        const province = EUGeography.province(name, state);
+        if (province && (province.ports || []).some(sea => seas.includes(sea))) count++;
+    }
+    return count;
+}
+
 const MISSION_CHECKS = [
     { re: /^Have a Base Tax Income of (\d+)\+ \[Ducats\]\.?$/,
         test: (state, mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
@@ -5067,6 +5080,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
     { re: /^Own all Provinces in (.+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },
+    { re: /^Own(?: or Vassalize)? (\d+)\+ Ports facing (?:the )?([^.]+)\.$/,
+        test: (state, mat, m) => { const n = countPorts(state, mat, m[2], /^Own or Vassalize/.test(m[0])); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'provinces') },
 ];

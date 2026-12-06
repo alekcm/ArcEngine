@@ -324,6 +324,14 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'четырёх из пяти мало');
     mat.towns = towns(named);
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 6, 'все пять — выполнено, престиж 6');
+    // AUSTRIA-r01c10: "Own 4+ Ports facing the ADRIATIC SEA." (prestige 3) — a Port counts by its Sea Zones.
+    const adriatic = Object.values(P.Geo.snapshot(state).provinces).filter(p => (p.ports || []).includes('ADRIATIC SEA')).map(p => p.name);
+    assert.ok(adriatic.length >= 4, 'на Адриатике есть порты');
+    mat.towns = towns(adriatic.slice(0, 4));
+    mat.missions = [{ id: 'AUSTRIA-r01c10', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 3, 'четыре порта на Адриатике — выполнено');
+    mat.towns = towns(adriatic.slice(0, 3));
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'три порта — мало');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
