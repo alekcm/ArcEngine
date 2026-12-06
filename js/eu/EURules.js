@@ -3726,6 +3726,7 @@ function researchPrestige(state, ideaId, seat) {
  * owned — never guessed to be.
  * @returns {boolean}
  */
+EURules.effectiveClaims = effectiveClaims;
 EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
     const key = String(area || '').toUpperCase();
     if (!key) return false;
@@ -4015,6 +4016,112 @@ function missionHand(state, mat) {
     }
     return mat.missions;
 }
+
+/**
+ * §7.6: "Each Core token in play counts as a Claim in its Area." The Claims of a
+ * Realm are therefore its Claim shields plus the Areas it has a Core token in;
+ * every rule that asks "do you have a Claim here" reads this list.
+ * @param {any} mat
+ * @returns {string[]} Area names, uppercased
+ */
+function effectiveClaims(mat) {
+    const out = new Set((mat.claims || []).map(c => String(c).toUpperCase()));
+    for (const c of (mat.cores || [])) out.add(String(c).toUpperCase());
+    return [...out];
+}
+
+/**
+ * Integrate Area — the Development card (ADM-02) and §7.6 "Core tokens": "Place
+ * a [Core] token. (Cost = # of active [Core tokens]. Min. 1 [Administrative
+ * Power].)" A Core token may only go where the Realm Owns all the Provinces, it
+ * displaces any other Core token in the Area, and each token counts as a Claim
+ * there and is worth 1 Prestige in Final Scoring.
+ *   {area}
+ */
+EURules.add('coreToken', {
+    hint: 'включить область в державу: жетон Core за адм. власть (Integrate Area)',
+    fields: { area: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области нет' };
+        if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
+        if (!EURules.ownsAllProvinces(state, mat.id, area)) {
+            return { ok: false, reason: 'нужно владеть всеми провинциями области' };
+        }
+        const mine = new Set((mat.cores || []).map(c => String(c).toUpperCase()));
+        if (mine.has(String(area).toUpperCase())) {
+            return { ok: false, reason: 'здесь уже стоит ваш жетон Core' };
+        }
+        // "A Core token cannot be placed in an Area where all Provinces are already
+        // the PR's Core Provinces" (§7.6): the printed cores of the Realm's own sheet.
+        const realm = EUPlayers.realm(mat.id, state) || {};
+        const printed = (realm.cores || []).map(c => String(EUGeography.areaName(c, state) || '').toUpperCase());
+        if (printed.includes(String(area).toUpperCase())) {
+            return { ok: false, reason: 'все провинции этой области уже ваши исконные (printed Cores)' };
+        }
+        const active = (mat.cores || []).length;
+        const cost = Math.max(1, active);
+        if ((mat.monarch.adm || 0) < cost) {
+            return { ok: false, reason: `нужно ${cost} административной власти` };
+        }
+        mat.monarch.adm -= cost;
+        // "Doing so displaces any DNPR token or other Core token … in the same Area."
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            other.cores = (other.cores || []).filter(c => String(c).toUpperCase() !== String(area).toUpperCase());
+        }
+        mat.cores = (mat.cores || []).concat([area]);
+        mat.hasTakenTurn = true;
+        if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'core', data: { seat: ctx.seat, area, cost,
+            active: mat.cores.length, next: turned.data.seat === undefined ? null : turned.data.seat } } };
+    },
+});
+
+/**
+ * §17.2 "Selecting New Missions": in the Draw Cards Phase a player may put any
+ * Mission in their hand back in the deck and take a new, eligible one instead —
+ * "so that they once again have 2 Missions in hand" once at least one has been
+ * scored. The returned Mission is set aside, never re-drawn this turn.
+ *   {id}
+ */
+EURules.add('swapMission', {
+    hint: 'обменять миссию в руке на новую из колоды (фаза добора)',
+    fields: { id: 'string' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (state.turn.phase !== 'draw') {
+            return { ok: false, reason: 'миссии меняют в фазе добора карт (§17.2)' };
+        }
+        const mat = gate.mat;
+        const hand = missionHand(state, mat);
+        const held = hand.find(m => m.id === cmd.id);
+        if (!held) return { ok: false, reason: 'такой миссии в руке нет' };
+        if (held.scored) return { ok: false, reason: 'выполненную миссию не меняют' };
+        // The printed trigger: a new Mission comes only after at least one scored.
+        if (!(mat.missionsDone || []).length) {
+            return { ok: false, reason: 'новую миссию берут после первой выполненной' };
+        }
+        const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
+        const pool = all.filter(m => m.realm === mat.id);
+        const source = pool.length ? pool : all.filter(m => m.realm === 'generic');
+        const done = mat.missionsDone || [];
+        const aside = mat.missionsAside || [];
+        const next = source.find(m => m.id !== held.id && !done.includes(m.id) && !aside.includes(m.id)
+            && !mat.missions.some(x => x.id === m.id && x !== held));
+        if (!next) return { ok: false, reason: 'в колоде не осталось подходящих миссий' };
+        mat.missionsAside = aside.concat([held.id]);
+        mat.missions = mat.missions.filter(m => m !== held).concat([{ id: next.id, scored: false }]);
+        return { ok: true, log: { kind: 'missionSwap', data: {
+            seat: ctx.seat, returned: held.id, taken: next.id, title: next.title || '' } } };
+    },
+});
 
 /**
  * Score a Mission — rules/17 §17.2 "Completing a Mission": the requirements must
@@ -8493,7 +8600,9 @@ EURules.add('botClaim', {
         const area = String(cmd.area || '').toUpperCase();
         if (!area) return { ok: false, reason: 'не указана область' };
         mat.claims = mat.claims || [];
-        if (mat.claims.includes(area)) return { ok: false, reason: 'щит в этой области уже стоит' };
+        if (effectiveClaims(mat).includes(String(area).toUpperCase())) {
+            return { ok: false, reason: 'щит в этой области уже стоит (Core token тоже считается щитом)' };
+        }
         // The page counts the Bot's Claims ("Does roll match # on a non-Colonial
         // [Claim]?"): the tokens are numbered 1-6 on their face, so a Claim placed
         // here is the next free number, kept beside the Areas in `mat.claimNos`.

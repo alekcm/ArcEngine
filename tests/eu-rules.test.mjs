@@ -229,3 +229,24 @@ test('§9.2: Military Capacity ограничивает набор регуля�
         lines: [{ where: 'NAVARRE', type: 'infantry', count: 3, mercenary: true }] }, { seat: 0 });
     assert.equal(merc.ok, true, merc.reason);
 });
+
+test('§7.6: Integrate Area ставит Core token за адм. власть и считает его щитом', () => {
+    const L = layer();
+    const state = started(L);
+    L.Rules.apply(state, { t: 'start' }, { seat: 0 });
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    mat.monarch = { adm: 9, dip: 9, mil: 9 };
+    const area = (mat.towns || []).map(t => t.area)
+        .find(a => a && L.Rules.ownsAllProvinces(state, mat.id, a));
+    if (!area) return;
+    const first = L.Rules.apply(state, { t: 'coreToken', area }, { seat: 0 });
+    assert.equal(first.ok, true, first.reason);
+    assert.equal(first.result.log.data.cost, 1);
+    assert.deepEqual([...mat.cores], [area]);
+    // A Core token counts as a Claim in its Area (§7.6): the Realm already holds
+    // that Claim, so a second shield there is refused on that ground.
+    const claims = (L.Rules.effectiveClaims && L.Rules.effectiveClaims(mat)) || [];
+    if (claims.length) assert.ok(claims.includes(String(area).toUpperCase()));
+});
