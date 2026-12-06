@@ -1489,14 +1489,17 @@ function emperorMat(state) {
 
 /**
  * The cap of Imperial Authority: "1 + the current number of Elector Areas"
- * (§18.1). The five printed Elector Areas (§18.3) are the most there can be, and
- * this build has no map tokens for "Not HRE", so the cap is the printed one and
- * the reason it is not smaller is said in the view.
+ * (§18.1). §18.3: an Elector Area stops counting when a «Not HRE» token sits in
+ * it, so the cap follows the tokens on the board.
+ * @param {any} [state] the board; without it the printed five are assumed
  * @returns {number}
  */
-function authorityCap() {
-    return Math.min(EURulesData.HRE.MAX,
-        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length);
+function authorityCap(state) {
+    const areas = EURulesData.HRE.ELECTOR_AREAS;
+    const live = state
+        ? areas.filter(a => !areaLeftHre(state, a)).length
+        : areas.length;
+    return Math.min(EURulesData.HRE.MAX, EURulesData.HRE.CAP_BASE + live);
 }
 
 /**
@@ -1508,7 +1511,7 @@ function moveAuthority(state, amount) {
     const emperor = emperorMat(state);
     if (!emperor) return null;
     const before = Number(emperor.imperialAuthority) || 0;
-    const after = Math.max(EURulesData.HRE.MIN, Math.min(authorityCap(), before + amount));
+    const after = Math.max(EURulesData.HRE.MIN, Math.min(authorityCap(state), before + amount));
     emperor.imperialAuthority = after;
     return { before, after, clamped: after !== before + amount };
 }
@@ -1528,7 +1531,7 @@ EURules.add('imperialAuthority', {
         if (!emperorMat(state)) return { ok: false, reason: 'императора за столом нет' };
         if (!cmd.amount) return { ok: false, reason: 'на сколько менять власть: ±1' };
         const moved = moveAuthority(state, cmd.amount);
-        return { ok: true, log: { kind: 'authority', data: { ...moved, cap: authorityCap() } } };
+        return { ok: true, log: { kind: 'authority', data: { ...moved, cap: authorityCap(state) } } };
     },
 });
 
@@ -1547,8 +1550,8 @@ EURules.add('raiseAuthority', {
         const mat = gate.mat;
         if (!mat.emperor) return { ok: false, reason: 'имперская власть есть только у императора' };
         const before = Number(mat.imperialAuthority) || 0;
-        if (before >= authorityCap()) {
-            return { ok: false, reason: 'имперская власть уже на пределе +' + authorityCap() };
+        if (before >= authorityCap(state)) {
+            return { ok: false, reason: 'имперская власть уже на пределе +' + authorityCap(state) };
         }
         const cost = EURulesData.HRE.RAISE_COST_BASE + before;
         if ((mat.monarch.adm || 0) < cost) return { ok: false, reason: `нужно ${cost} административной власти` };
@@ -3727,6 +3730,10 @@ function researchPrestige(state, ideaId, seat) {
  * @returns {boolean}
  */
 EURules.effectiveClaims = effectiveClaims;
+EURules.sweepHreAreas = sweepHreAreas;
+EURules.provinceOwners = provinceOwners;
+EURules.provinceOwnerId = provinceOwnerId;
+EURules.areaLeftHre = areaLeftHre;
 EURules.ownsAllProvinces = function ownsAllProvinces(state, realmId, area) {
     const key = String(area || '').toUpperCase();
     if (!key) return false;
@@ -4205,6 +4212,61 @@ EURules.add('scoreMission', {
 });
 
 /**
+ * §18.6 as an Action of the table: place a «Not HRE» token in an Area.
+ *   { t: 'leaveHre', area }
+ * The printed causes are a Mission effect ("Place [Not HRE tokens] in all HRE
+ * Areas where you Own all Provinces") and Events ("choose 1–3 Areas that leave
+ * the HRE"). The token itself is the same printed counter either way, and the
+ * Emperor loses 1 Imperial Authority — unless the Event already accounted for
+ * it, which `cmd.free` says.
+ */
+EURules.add('leaveHre', {
+    hint: 'положить значок «Not HRE» в область (§18.6)',
+    fields: { area: 'string', free: 'boolean?' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        const book = EUGeography.area(area, state);
+        if (!book || book.hre !== 'inside') return { ok: false, reason: area + ' и так вне границы HRE' };
+        if (areaLeftHre(state, area)) return { ok: false, reason: 'в этой области уже стоит «Not HRE»' };
+        if (!state.hreLeft) state.hreLeft = {};
+        state.hreLeft[EUColonies.upper(area)] = true;
+        const cubes = dropImperialInfluence(state, area);
+        const moved = cmd.free ? null : moveAuthority(state, -1);
+        return { ok: true, log: { kind: 'notHre', data: {
+            seat: ctx.seat, area, place: true, influence: cubes,
+            ia: moved ? moved.after : (emperorMat(state) ? emperorMat(state).imperialAuthority : null) } } };
+    },
+});
+
+/**
+ * §18.6 "Reincorporating Areas": lift the token by hand when an Event or a
+ * peace settlement puts the Area back. The automatic sweep in `runEndOfAge`
+ * does the same check at the end of an Age; this is the table doing it at once.
+ *   { t: 'rejoinHre', area }
+ */
+EURules.add('rejoinHre', {
+    hint: 'снять значок «Not HRE» с области (§18.6)',
+    fields: { area: 'string' },
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'такой области на карте нет' };
+        if (!areaLeftHre(state, area)) return { ok: false, reason: 'в этой области нет значка «Not HRE»' };
+        delete state.hreLeft[EUColonies.upper(area)];
+        const moved = moveAuthority(state, 1);
+        return { ok: true, log: { kind: 'notHre', data: {
+            seat: ctx.seat, area, place: false,
+            ia: moved ? moved.after : (emperorMat(state) ? emperorMat(state).imperialAuthority : null) } } };
+    },
+});
+
+/**
  * Score a Milestone — rules/17 §17.3: the first three players score 5/3/1, and
  * a Milestone is public, so anyone at the table may claim it.
  */
@@ -4234,6 +4296,8 @@ EURules.researchPrestige = researchPrestige;
 EURules.ideaDisplay = ideaDisplay;
 EURules.displayOf = displayOf;
 EURules.missionHand = missionHand;
+EURules.authorityCap = authorityCap;
+EURules.capitalInHre = capitalInHre;
 EURules.dealMilestones = dealMilestones;
 
 // ---------------------------------------------------------------------------
@@ -4681,8 +4745,10 @@ EURules.add('fabricateClaims', {
  * Die is rolled; a re-roll costs 1 Diplomatic Power, at most twice, and the last roll
  * counts. A roll that matches a Territory next to the Realm places a Claim on it. A
  * hazard face costs 1 more Diplomatic Power and allows only a vacant Territory.
- * Light Ship exploration (QftNW) and Distant NPR Areas are not modelled here.
- * The rng is restored when the Action is refused, so a refusal leaves no trace.
+ * §09b "Naval Movement during other Actions": `ship {from,to}` sails one Light Ship
+ * onto a Distant Continent before the Die is rolled, so the Action itself reaches
+ * the far map. The rng is restored when the Action is refused, so a refusal
+ * leaves no trace.
  *   { t: 'explore', area: name, rerolls?: 0..2 }
  */
 EURules.add('explore', {
@@ -6999,13 +7065,157 @@ function capitalProvinceOf(mat) {
 }
 
 /**
+ * §18.6 «Not HRE»: an Area that has left the HRE. The token lives in
+ * `state.hreLeft`, and an Area inside the printed border loses it here.
+ * @param {any} state
+ * @param {string} area
+ * @returns {boolean}
+ */
+function areaLeftHre(state, area) {
+    const key = String(area || '').toUpperCase();
+    return !!(state.hreLeft && state.hreLeft[key]);
+}
+
+/**
  * Is the Capital inside the printed HRE border (rules/18 «HRE Members»)? Null = not known.
- * A «Not HRE» token is not on the map of this build (EUView says so), so only the printed border counts.
+ * §18.6: leaving the HRE (a «Not HRE» token) makes the Capital count as outside —
+ * that is exactly what the token is for.
  */
 function capitalInHre(state, mat) {
     const name = capitalProvinceOf(mat);
     const province = name ? EUGeography.province(name, state) : null;
-    return province ? province.hre === true : null;
+    if (!province) return null;
+    if (province.hre !== true) return false;
+    return province.area && areaLeftHre(state, province.area) ? false : true;
+}
+
+/**
+ * §18.6 "Leaving & Rejoining the HRE": an HRE Area whose Provinces all belong to
+ * external Realms leaves the HRE. "external" = its owner has its Capital outside
+ * the HRE and is not the Emperor. The Emperor loses 1 Imperial Authority for each
+ * such Area; an Area whose inside-border Provinces are once again held by HRE
+ * Members or by the Emperor is reincorporated, and the Emperor gains 1.
+ * @param {any} state
+ * @returns {{left:{area:string,ia:number}[], back:{area:string,ia:number}[]}}
+ */
+function sweepHreAreas(state) {
+    const emperor = emperorMat(state);
+    const left = [];
+    const back = [];
+    const snapshot = EUGeography.snapshot(state);
+    // Owner per Province, resolved once; EUNpr caches its own answers too.
+    const owners = provinceOwners(state);
+    for (const row of snapshot.areas || []) {
+        if (row.hre === 'outside' || row.hre === false) continue;
+        const area = String(row.name).toUpperCase();
+        // Every Province of the Area on the inside of the printed border.
+        const inside = (row.provinces || []).filter(name => {
+            const p = snapshot.provinces[name];
+            return p && p.hre === true;
+        });
+        if (!inside.length) continue;
+        const holders = [];
+        let unknown = false;
+        for (const name of inside) {
+            const owner = owners.get(String(name).toLowerCase());
+            if (!owner) { unknown = true; continue; }
+            holders.push(owner);
+        }
+        if (unknown || !holders.length) continue;
+        const external = holders.every(owner => {
+            if (emperor && owner === emperor.id) return false;
+            const holder = Object.values(state.mats || {}).find(m => m && m.id === owner);
+            if (!holder) {
+                // An NPR: its Capital's side of the border decides membership.
+                const realm = EUNpr.realmById(owner);
+                const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+                if (!capital) return true;
+                const capRow = (snapshot.areas || []).find(a => String(a.name).toUpperCase() === String(capital).toUpperCase());
+                return !capRow || capRow.hre === 'outside' || capRow.hre === false;
+            }
+            return capitalInHre(state, holder) === false;
+        });
+        const gone = areaLeftHre(state, area);
+        if (external && !gone) {
+            if (!state.hreLeft) state.hreLeft = {};
+            state.hreLeft[area] = true;
+            // §18.2: "If an HRE Area with Imperial Influence leaves the HRE, that
+            // Imperial Influence is immediately removed from the board".
+            const cubes = dropImperialInfluence(state, area);
+            const moved = moveAuthority(state, -1);
+            left.push({ area, ia: moved ? moved.after : null, influence: cubes });
+        } else if (!external && gone) {
+            delete state.hreLeft[area];
+            const moved = moveAuthority(state, 1);
+            back.push({ area, ia: moved ? moved.after : null });
+        }
+    }
+    return { left, back };
+}
+
+/**
+ * §18.2: the Imperial Influence placed in an Area that has just left the HRE is
+ * returned to the Supply at once. Influence lives on the Emperor's mat as
+ * `mat.influence[area]`; the cubes are taken off the area and recorded so the
+ * view can say where they went.
+ * @param {any} state
+ * @param {string} area
+ * @returns {number} how many cubes left the board
+ */
+function dropImperialInfluence(state, area) {
+    const key = String(area || '').toLowerCase();
+    let removed = 0;
+    for (const mat of Object.values(state.mats || {})) {
+        if (!mat || !Array.isArray(mat.influence)) continue;
+        const keep = [];
+        for (const cube of mat.influence) {
+            if (cube && String(cube.area || '').toLowerCase() === key) {
+                removed += Number(cube.value) || 0;
+            } else {
+                keep.push(cube);
+            }
+        }
+        mat.influence = keep;
+    }
+    return removed;
+}
+
+/**
+ * Who owns every Province on the board, as `{ provinceName: realmId }`.
+ * A seat owns its Towns and the Towns of its Vassals; an NPR with no mat owns
+ * what its printed setup card hands it. Built once per sweep — asking
+ * `EUNpr.provinces` per Province would walk every NPR for every Area.
+ * @param {any} state
+ * @returns {Map<string, string>}
+ */
+function provinceOwners(state) {
+    const out = new Map();
+    for (const mat of Object.values(state.mats || {})) {
+        if (!mat) continue;
+        for (const town of (mat.towns || [])) {
+            if (town && town.name) out.set(String(town.name).toLowerCase(), mat.id);
+        }
+        for (const v of (mat.vassals || [])) {
+            if (v && v.name) out.set(String(v.name).toLowerCase(), mat.id);
+        }
+    }
+    const seated = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+    for (const realm of EUNpr.realms()) {
+        const id = realm.id || realm;
+        if (seated.has(id)) continue;
+        for (const prov of EUNpr.provinces(state, id)) {
+            const name = prov && prov.name ? String(prov.name).toLowerCase() : '';
+            if (name && !out.has(name)) out.set(name, id);
+        }
+    }
+    return out;
+}
+
+/** The Realm that owns one Province on the board, or null. */
+function provinceOwnerId(state, province) {
+    const key = String(province || '').toLowerCase();
+    if (!key) return null;
+    return provinceOwners(state).get(key) || null;
 }
 
 /** The HRE Member status of a Realm at the table; an NPR has no mat here, so it is not known (null). */
@@ -7600,7 +7810,11 @@ function runEndOfAge(state, age) {
         }
         book.display[deck] = fresh;
     }
-    return { age, replaced };
+    // §18.6: every HRE Area is checked against who holds its Provinces now, so a
+    // «Not HRE» token is placed or lifted the moment the board says so.
+    const hre = sweepHreAreas(state);
+    state.hreSweep = (state.hreSweep || []).concat([{ age, ...hre }]);
+    return { age, replaced, hre };
 }
 
 /**
@@ -11063,9 +11277,10 @@ function applyAttrition(state, activeSeat) {
 
 /**
  * §16.5 Native Uprising: every player loses 1 Colonist from the Pool and gains
- * Unrest in a Distant Town. The Colonist is taken here; the Unrest in a Distant Town
- * is not modelled (the Distant Towns are Colonies, which carry no Unrest yet). The
- * choice to ignore one of the two effects is carried by `ignore`.
+ * Unrest in a Distant Town. Both halves are taken here — a Distant Town is an
+ * ordinary Town of the Realm, and `addUnrest` puts the token on it; a seat with
+ * none of its own puts it on an NPR's Distant Town (`nprDistantUnrest`). The
+ * printed choice to ignore one of the two effects is carried by `ignore`.
  */
 function applyNative(state, activeSeat) {
     const cfg = EURulesData.EVENT.SECONDARY;
@@ -12017,9 +12232,9 @@ EURules.add('trade', {
 /**
  * Settle the Trade Action: take the income of a node, or decline it (§05 step 2).
  * Everything the command computes comes back in the log, so the journal can
- * explain the row it paid. The one printed piece not modelled here is stated:
- * the connection to the Capital Area (§12.2 needs the Area of every Town, which
- * the data does not carry yet).
+ * explain the row it paid. §12.2's connection to the Capital Area is checked
+ * before the node is paid: EUTrade.reachable walks the printed Area and Sea Zone
+ * graph and refuses a node with no chain of the Realm's own Areas and Zones.
  *   {}                 — decline: discard the 3 cards, collect DECLINE_DUCATS
  *   {card, node}       — trade in that node of that card
  *   {card, node, ship} — the same, and 1 Light Ship moves into a Sea Zone of the
@@ -12085,6 +12300,14 @@ EURules.add('tradePay', {
             free.node = from;
             free.usedRound = '';
             return { ok: false, reason: sheet.refused };
+        }
+        // §12.2 "Eligible Trade Nodes": a node is selected only across a continuous
+        // chain of the Realm's Areas and Sea Zones from its Capital Area.
+        const reach = EUTrade.reachable(state, mat, nodeId);
+        if (!reach.ok) {
+            free.node = from;
+            free.usedRound = '';
+            return { ok: false, reason: reach.reason };
         }
         for (const entry of sheet.paid) {
             const payer = state.mats[entry.seat];

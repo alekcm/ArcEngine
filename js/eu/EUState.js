@@ -115,6 +115,10 @@ const EUState = {
         missionPicks: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
+        // §18.6 "Leaving & Rejoining the HRE": the Areas carrying a «Not HRE»
+        // token — `{ 'BURGUNDY': true }`. A printed token on the map, so the whole
+        // table sees it; `create` starts it empty.
+        hreLeft: 'public',
     },
 
     /**
@@ -178,6 +182,9 @@ const EUState = {
             final: null,
             // Both client and server start from the same approved land graph.
             adjacency: EUGeography.adjacency(),
+            // §18.6: no «Not HRE» token is on the map until the rule or an Event
+            // places one — every Area starts inside the printed border.
+            hreLeft: {},
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
             wars: [],
             warSeq: 0,

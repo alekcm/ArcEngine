@@ -384,11 +384,13 @@ const EUView = {
                         cardinals: Number(mine.cardinals) || 0 },
                     limits: { min: EURulesData.HRE.MIN, max: EURulesData.HRE.MAX,
                         capBase: EURulesData.HRE.CAP_BASE, electors: EURulesData.HRE.ELECTOR_AREAS.slice() },
-                    // The reason the cap is the printed one: the map tokens that take
-                    // an Area out of the HRE are not in this build, and the screen says so.
-                    cap: Math.min(EURulesData.HRE.MAX,
-                        EURulesData.HRE.CAP_BASE + EURulesData.HRE.ELECTOR_AREAS.length),
-                    said: 'значки «Not HRE» на карте этой сборке ещё не переданы: предел власти — печатный',
+                    // §18.1/§18.3: "1 + the current number of Elector Areas", and an
+                    // Area carrying a «Not HRE» token no longer counts (§18.6).
+                    cap: EURules.authorityCap(state),
+                    left: Object.keys(state.hreLeft || {}),
+                    said: (Object.keys(state.hreLeft || {}).length)
+                        ? 'вне HRE: ' + Object.keys(state.hreLeft).join(', ')
+                        : null,
                     cardinals: mats.map(m => ({ realm: m.id, count: Number(m.cardinals) || 0,
                         religion: m.religion || null })),
                     raiseCost: emperor ? EURulesData.HRE.RAISE_COST_BASE
@@ -532,8 +534,10 @@ const EUView = {
                 influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
                 influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
                 influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,
-                // The printed Area names, so the panel never invents one.
-                areas: EURules.areaNames(),
+                // The printed Area names, so the panel never invents one. §18.6:
+                // an Area carrying a «Not HRE» token says so on the same list.
+                areas: EURules.areaNames().map(a => ({ name: a,
+                    left: !!(state.hreLeft && state.hreLeft[String(a).toUpperCase()]) })),
                 warPower: EURulesData.DIPLO.WAR_POWER,
                 warStability: EURulesData.DIPLO.WAR_STABILITY,
                 surrenderPrestige: EURulesData.DIPLO.SURRENDER_PRESTIGE,
@@ -655,9 +659,10 @@ const EUView = {
                 power: EURulesData.TRADE.ACTION_POWER, draw: EURulesData.TRADE.DRAW,
                 decline: EURulesData.TRADE.DECLINE_DUCATS, merchants: EURulesData.TRADE.MERCHANTS,
             },
-            // §12.3 is not modelled yet: the panel says so instead of letting a
-            // player look for a Ship button that does not exist.
-            ships: { move: EURulesData.TRADE.SHIP_MOVE },
+            // §12.3: Light Ships on Trade Protection slots add Trade Power, and the
+            // pairing of node and Sea Zones is printed data (EUTrade.SHIP_ZONES).
+            ships: { move: EURulesData.TRADE.SHIP_MOVE,
+                zones: (state.protection ? Object.keys(state.protection) : []) },
             goods: [...new Set(cards.map(c => c.good))].sort(),
         };
     },

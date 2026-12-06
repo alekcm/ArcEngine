@@ -576,8 +576,14 @@ const EUNpr = {
      * @returns {number}
      */
     mc(state, id, area, occupied) {
-        const near = new Set([String(area).toUpperCase()]
-            .concat(((state.adjacency && state.adjacency[area]) || []).map(a => String(a).toUpperCase())));
+        // The Area may reach this call in any case ("Castile" from a panel, the
+        // printed "CASTILE" from the map); the adjacency table is keyed by the
+        // printed names, so the key is looked up the same way the Province rows
+        // are compared — by uppercase.
+        const key = String(area).toUpperCase();
+        const adjKey = Object.keys(state.adjacency || {}).find(k => String(k).toUpperCase() === key);
+        const near = new Set([key]
+            .concat(((adjKey ? state.adjacency[adjKey] : []) || []).map(a => String(a).toUpperCase())));
         return this.allProvinces(state, id)
             .filter(p => near.has(String(p.area).toUpperCase()))
             .filter(p => !(occupied && occupied(p.name)))
