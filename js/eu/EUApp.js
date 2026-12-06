@@ -268,6 +268,7 @@ const EUApp = {
                 bar.appendChild(start);
             }
             wrap.appendChild(bar);
+            if (v.scenarioPicker) wrap.appendChild(this.scenarioPicker(v.scenarioPicker));
             if (v.scenarioLobby) wrap.appendChild(this.scenarioLobby(v.scenarioLobby));
             if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
             if (v.provinceChoice) wrap.appendChild(this.provincePick(v.provinceChoice));
@@ -1579,6 +1580,28 @@ const EUApp = {
                 else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
                 this.cmd('pickMissions', { ids });
             });
+        }
+        return box;
+    },
+
+    /**
+     * Which page of the box this table plays. Nothing else in the lobby can be
+     * chosen until a Scenario is named: the seats, the board side, the Event decks
+     * and the Mission picks are all printed on that page. Only the host picks it.
+     */
+    scenarioPicker(p) {
+        const box = document.createElement('section');
+        box.className = 'eu-scenario-picker';
+        const current = p.options.find(o => o.id === p.current) || null;
+        box.innerHTML = `<h3>Сценарий стола</h3>
+            <p class="eu-hint">${current
+                ? 'играем: ' + esc(current.id) + ' — ' + esc(current.title)
+                : 'Сценарий не выбран. Без него нет ни держав, ни стартовых миссий, ни колоды событий.'}</p>
+            <div class="eu-scenario-options">${p.options.map(o => `<button type="button"
+                class="eu-scenario-option${o.id === p.current ? ' on' : ''}" data-scenario="${esc(o.id)}">
+                <b>${esc(o.id)}</b><span>${esc(o.title)}</span><small>${o.players} держав</small></button>`).join('')}</div>`;
+        for (const btn of this.all(box, '[data-scenario]')) {
+            btn.addEventListener('click', () => this.cmd('setScenario', { id: btn.dataset.scenario }));
         }
         return box;
     },

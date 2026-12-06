@@ -321,6 +321,44 @@ const EURules = {
 // ---------------------------------------------------------------------------
 
 /** Set your name in the lobby. */
+/**
+ * Lobby only: the Scenario this table plays. `data/scenarios.json` lists what the
+ * box prints; naming one fixes its seats, its board side, its Event decks and its
+ * Mission picks. The host chooses it before anyone takes a Realm.
+ *   { id: string }   — "" takes the Scenario off the table again
+ */
+EURules.add('setScenario', {
+    hint: 'выбрать сценарий стола (лобби)',
+    fields: { id: 'string' },
+    roles: ['host'],
+    apply(state, cmd, ctx) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'сценарий выбирают в лобби' };
+        const id = String(cmd.id || '').trim();
+        const list = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
+            ? EU_DATA.scenarios.scenarios : []) || [];
+        if (id) {
+            const found = list.find(s2 => s2.id === id);
+            if (!found) return { ok: false, reason: 'такого сценария в коробке нет: ' + id };
+            // A Scenario fixes the table: its printed Realms are the only ones on it.
+            if (state.seats.some(s2 => s2.realm && !(found.realms || []).includes(s2.realm))) {
+                return { ok: false, reason: 'сначала освободите державы, которых в ' + id + ' нет' };
+            }
+            state.opts.scenario = id;
+            // The Scenario's own printed table fixes the number of seats.
+            const want = Math.max((found.realms || []).length, found.players || 0, 0);
+            if (want) state.opts.maxSeats = want;
+            // Lobby choices belong to the previous page: a new Scenario starts clean.
+            state.missionPicks = {};
+            state.provinceChoices = {};
+        } else {
+            state.opts.scenario = '';
+        }
+        return { ok: true, log: { kind: 'scenario', data: { id: state.opts.scenario || null,
+            title: id ? (list.find(s2 => s2.id === id) || {}).title || id : null,
+            seats: state.opts.maxSeats } } };
+    },
+});
+
 EURules.add('setName', {
     hint: 'представиться в лобби',
     fields: { name: 'string' },
@@ -503,7 +541,17 @@ EURules.add('seatRoster', {
         // the first place nobody holds. A place that held a Realm the host is
         // re-dealing gives it up first — the deal is the whole table, not an add-on.
         state.bots = {};
-        state.seats = state.seats.filter(s2 => !s2.realm || !taken.has(s2.realm));
+        // The deal replaces the REALMS, never the people. A seat keeps its place,
+        // its name and its role (the host stays the host) even when the Realm it
+        // held is re-dealt to a Bot — otherwise the table loses whoever runs it.
+        // A place with no Realm yet is a person waiting for one, not a leftover:
+        // it keeps its place too, and the Realm they are dealt lands in it.
+        state.seats = state.seats.filter(s2 => !s2.realm
+            || (taken.has(s2.realm) && !taken.get(s2.realm).bot));
+        for (const s2 of state.seats) {
+            const how = taken.get(s2.realm);
+            if (how && !how.bot) how.seat = s2.seat;
+        }
         const occupants = new Set(state.seats.map(s2 => s2.seat));
         const rows = [];
         for (const [realm, how] of taken) {

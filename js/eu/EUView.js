@@ -300,6 +300,22 @@ const EUView = {
             // The Scenario's lobby (S2-01 prints all three): what its page offers and
             // what this table chose. Everything here is the page's own text, so a
             // player who has the book in hand can check it word for word.
+            // The page a table may play. A lobby with no Scenario named shows the
+            // list, because nothing else can be chosen until one is: seats, board
+            // side, Event decks and Mission picks all come from the Scenario page.
+            scenarioPicker: (() => {
+                if (state.phase !== 'lobby') return null;
+                const list = (typeof EU_DATA !== 'undefined' && EU_DATA.scenarios
+                    ? EU_DATA.scenarios.scenarios : []) || [];
+                if (!list.length) return null;
+                return {
+                    current: (state.opts && state.opts.scenario) || '',
+                    canChoose: true,
+                    options: list.map(s2 => ({ id: s2.id, title: s2.title,
+                        players: s2.players || (s2.realms || []).length }))
+                        .sort((a, b) => String(a.id).localeCompare(String(b.id))),
+                };
+            })(),
             scenarioLobby: (() => {
                 const sc = typeof EURules !== 'undefined' && EURules.tableScenario
                     ? EURules.tableScenario(state) : null;
