@@ -208,7 +208,7 @@ const EUView = {
                     allyHalf: EURulesData.NPR.ALLY_HALF,
                     invasionUnrest: EURulesData.NPR.INVASION_UNREST,
                     canInvade: state.turn.phase === 'peace',
-                    said: 'владения со стартовых карт заданы явно; остальные владения NPR пока распределяются по столичной области и налогу — это эвристика, не точная карта владельцев (DEBT-NPR-1)',
+                    said: 'владения NPR 1444 читаются точной переписью стартовых карт; только провинция, которой в переписи нет, делится по области и налогу — это эвристика, а не карта владельцев',
                 };
             })(),
             // §20.2 and §21 (V25): a table that plays without bots says so with

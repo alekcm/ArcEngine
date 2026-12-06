@@ -3459,7 +3459,7 @@ EURules.add('influence', {
  */
 EURules.add('explore', {
     hint: 'исследовать территорию дальнего континента (Explore, rules/05 p. 12)',
-    fields: { area: 'string', rerolls: 'int?' },
+    fields: { area: 'string', rerolls: 'int?', ship: 'object?' },
     roles: ['player'],
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
@@ -3467,6 +3467,27 @@ EURules.add('explore', {
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat;
         const K = EUColonies;
+        // 09b "Naval Movement during other Actions": during an Explore Action one
+        // Light Ship may sail one space, and it has to end on a Distant Continent.
+        // The move is planned before anything is paid, so a bad Ship changes nothing.
+        let sail = null;
+        if (cmd.ship) {
+            const from = spaceKeyOf(state, cmd.ship.from);
+            const to = spaceKeyOf(state, cmd.ship.to);
+            if (!from || !to) return { ok: false, reason: 'такого места отплытия или зоны нет' };
+            if (portOfKey(state, from) && !friendlyPort(state, mat, portOfKey(state, from))) {
+                return { ok: false, reason: 'корабль стоит в чужом порту' };
+            }
+            if (shipCount(mat, from, 'lightShip') < 1) return { ok: false, reason: 'в этом месте нет вашего лёгкого корабля' };
+            if (portOfKey(state, to)) return { ok: false, reason: 'лёгкий корабль идёт в море, а не в порт' };
+            if (from === to) return { ok: false, reason: 'корабль уже там' };
+            if (!spaceNeighbours(state, from).includes(to)) return { ok: false, reason: 'корабль идёт на одно пространство' };
+            if (hostileZone(state, ctx.seat, to)) return { ok: false, reason: 'зона враждебна: корабль не входит в неё исследовательским ходом' };
+            if (!K.distantZones(state).has(K.upper(to))) {
+                return { ok: false, reason: 'исследовательский ход кончается в зоне Дальнего континента' };
+            }
+            sail = { from, to };
+        }
         const wanted = Math.max(0, Math.min(K.C.REROLLS_MAX, cmd.rerolls | 0));
         const rngBefore = state.rng;
         const refuse = reason => { state.rng = rngBefore; return { ok: false, reason }; };
@@ -3505,12 +3526,16 @@ EURules.add('explore', {
 
         mat.monarch.mil -= K.C.EXPLORE_MIL;
         mat.monarch.dip -= dipSpent;
+        if (sail) {
+            moveShips(mat, sail.from, sail.to, 'lightShip', 1);
+            if (!isPortKey(sail.from)) syncSlots(state, sail.from, ctx.seat);
+        }
         mat.claims = (mat.claims || []).concat([area]);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'explore', data: {
             seat: ctx.seat, area, number: face.n, hazard: face.hazard, rolls,
-            dip: dipSpent, next: turned.data.seat } } };
+            dip: dipSpent, ship: sail, next: turned.data.seat } } };
     },
 });
 

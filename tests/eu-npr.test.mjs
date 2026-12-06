@@ -193,7 +193,8 @@ test('NPR: вид называет врагов и их оборону, и пе�
     assert.equal(v.npr.enemies[0].id, 'novgorod');
     assert.ok(v.npr.enemies[0].strength > 0);
     assert.ok(v.npr.others.length > 0, 'есть на кого объявить войну');
-    assert.match(v.npr.said, /столичной области/);
+    assert.match(v.npr.said, /точной переписью/);
+    assert.match(v.npr.said, /эвристика/);
 });
 
 test('NPR: экран «Война» показывает державы без игрока', () => {

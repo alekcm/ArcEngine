@@ -199,6 +199,21 @@ const EUColonies = {
         return { ports, adjacency: book.seas.adjacency };
     },
 
+    /**
+     * The Sea Zones that wash a Distant Continent: the Zones printed under the
+     * Ports of the Territories (rules/05: a Territory is a circled Area of such a
+     * continent). An Explore move of a Light Ship must end in one of them.
+     */
+    distantZones(state) {
+        const out = new Set();
+        for (const port of this.seaZones(state).ports) {
+            const area = this.upper(port.area);
+            if (this.territoryNumber(area, state) === null) continue;
+            for (const z of port.seas || []) out.add(this.upper(z));
+        }
+        return out;
+    },
+
     /** Sea Zones next to a Sea Zone, uppercased. */
     seaNear(state, zone) {
         const book = EUGeography.book();

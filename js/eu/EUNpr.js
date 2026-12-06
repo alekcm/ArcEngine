@@ -9,10 +9,12 @@
 // does not field.
 //
 // The approved geography supplies Areas, sizes and capital markers, not owners.
-// Setup cards give explicit holdings. The remaining NPR allocation below is the
-// existing capital-Area/Tax heuristic (DEBT-NPR-1), NOT an imported shield census.
-// Never use its output as a source for geography or invent capital markers to
-// make every Realm own a Province. Only 1444 holdings are currently modelled.
+// Owners come from the printed 1444 holdings (review/holdings-1444.txt ->
+// data/holdings1444.json): `areaHolders` asks the exact census first and only a
+// Province the census does not name falls back to the capital-Area share, so that
+// heuristic is never confused with an imported shield census. Never use its
+// output as a source for geography or invent capital markers to make every Realm
+// own a Province. Only 1444 holdings are currently modelled.
 //
 // Pure: nothing is written here.
 /** The words of an Area's printed name, lower case: "CROATIA & BOSNIA" -> croatia, bosnia. */
@@ -185,9 +187,9 @@ const EUNpr = {
         const out = new Map();
         const mine = this.areaClaims().get(want) || [];
         const entry = EUGeography.area(want);
-        // DEBT-NPR-1: the printed 1444 holdings (EU4/review/holdings-1444.txt ->
-        // holdings1444.json) are the owners of record; the allocation below is the
-        // fallback for a Province the holdings do not name.
+        // The printed 1444 holdings (EU4/review/holdings-1444.txt ->
+        // data/holdings1444.json) are the owners of record; the allocation below is
+        // the fallback for a Province the census does not name.
         const exact = this.exactHoldings();
         if (exact && entry) {
             for (const province of entry.provinces || []) {

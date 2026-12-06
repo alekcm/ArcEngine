@@ -1274,3 +1274,33 @@ test('море: морская цепочка колонизации читае�
     state.mats[0].armies = state.mats[0].armies.filter(a => a.where !== middle);
     assert.equal(Col.connected(state, mat, far), false, 'без корабля в средней зоне цепочки нет');
 });
+
+test('море: ход лёгкого корабля в действии Explore — только в зону Дальнего континента (§9b)', () => {
+    const P = page();
+    const state = party(P);
+    const Col = P.env.get('EUColonies');
+    const mat = state.mats[0];
+    const distant = [...Col.distantZones(state)].sort();
+    assert.ok(distant.length > 0, 'у Дальних континентов есть морские зоны');
+    // A Zone next to a distant one, where the Ship starts (a test's placement).
+    const target = distant.find(z => !P.Geo.seaNeighbours(z).every(n => distant.includes(n))) || distant[0];
+    const from = P.Geo.seaNeighbours(target).find(z => !distant.includes(z)) || P.Geo.seaNeighbours(target)[0];
+    assert.ok(from, 'у дальней зоны есть сосед');
+    place(state, 0, from, 'lightShip', 1);
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    mat.monarch.mil = 5;
+    mat.monarch.dip = 9;
+    // A Ship cannot end an Explore move in a Zone of the home waters.
+    const home = ['CENTRAL ATLANTIC', 'BAY OF BISCAY', 'NORTH SEA']
+        .find(z => !distant.includes(z) && P.Geo.seaNeighbours(from).includes(z));
+    if (home) {
+        const bad = P.R.apply(state, { t: 'explore', area: 'ANTILLES', ship: { from, to: home } }, { seat: 0 });
+        assert.equal(bad.ok, false);
+        assert.match(bad.reason, /Дальнего континента/);
+    }
+    // The Ship in the wrong place is refused before anything is paid.
+    const noShip = P.R.apply(state, { t: 'explore', area: 'ANTILLES', ship: { from: target, to: from } }, { seat: 0 });
+    assert.equal(noShip.ok, false);
+    assert.match(noShip.reason, /лёгкого корабля|одно пространство|порт/);
+});
