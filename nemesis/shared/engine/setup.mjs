@@ -3,7 +3,7 @@
 import { seedFromString, shuffle, randInt, pick } from '../rng.mjs';
 import { playableEnemySet, enemySetAllowed, rulesModeOf, normalizeEnemySet } from '../dlc.mjs';
 import { bindAttackCards } from './original.mjs';
-import { syncOrigHealth } from './core.mjs';
+import { syncOrigHealth, buildContamDeck } from './core.mjs';
 import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
@@ -97,6 +97,7 @@ export function createGame(config) {
     if (aftermathRooms) additional.push('defense');
     const tokens = shuffle(state, [...(rules === 'original' && state.enemySet === 'redux' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)]);
     if (rules === 'original' && state.enemySet === 'redux') {
+        buildContamDeck(state);   // p. 20: one finite Contamination deck (25 cards, 5 INFECTED)
         // Each physical Turret has its own stack containing one of each Status; the top token is
         // therefore an independent random choice, not a shared pool assigning one of each to the 3 Turrets.
         state.secret.turretStatuses = Array.from({ length: 3 }, () => shuffle(state, ['inactive', 'all', 'intruders'])[0]);

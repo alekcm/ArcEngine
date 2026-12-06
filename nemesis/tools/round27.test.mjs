@@ -780,7 +780,7 @@ test('Original Storage: pick one deck, draw 2, keep 1, no Noise roll (p. 25)', (
     assert.equal(s.itemDecks.red.length, before - 2);
     assert.equal(s.prompt.options.filter(o => o.id !== 'none').length, 2);
     answer(s, p.id, s.prompt.id, '0');
-    assert.equal(p.items.length, 2);
+    assert.equal(p.items.length + (p.armor ? 1 : 0), 2, 'one card kept (armour is worn rather than carried)');
     assert.equal(s.itemDecks.red.length, before - 1, 'the other card goes back under the deck');
     assert.ok(!s.queue.some(st => st.op === 'noise.roll'));
 });

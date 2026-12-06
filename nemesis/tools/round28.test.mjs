@@ -144,3 +144,21 @@ test('Original: Airlock control targets any other room with intact doors and put
     s.roomState['002'].tile = 'engineRoom'; s.roomState['002'].malfunction = true;
     assert.ok(roomActionAvailable(s, p).ok, 'Engine Room readable with a Malfunction marker');
 });
+
+// ---- C: finite Contamination deck ------------------------------------------------------------
+import { gainContamination, ORIG_CONTAM_DECK, ORIG_CONTAM_INFECTED } from '../shared/engine/core.mjs';
+
+test('Original: Contamination cards come from one finite 25-card deck with a fixed INFECTED count', () => {
+    const s = originalGame(), p = s.players[0];
+    assert.equal(s.secret.contamDeck.length, ORIG_CONTAM_DECK);
+    assert.equal(s.secret.contamDeck.filter(Boolean).length, ORIG_CONTAM_INFECTED);
+    for (let i = 0; i < ORIG_CONTAM_DECK; i++) gainContamination(s, p, 1);
+    const ids = p.discard.filter(c => String(c).startsWith('contam#'));
+    assert.equal(ids.length, ORIG_CONTAM_DECK);
+    assert.equal(ids.filter(c => s.secret.contamInfected[c]).length, ORIG_CONTAM_INFECTED, 'exactly the printed number of INFECTED cards were dealt');
+    assert.equal(s.secret.contamDeck.length, 0);
+    gainContamination(s, p, 1);
+    assert.equal(s.secret.contamDeck.length, ORIG_CONTAM_DECK - 1, 'an exhausted deck is rebuilt');
+    const r = reduxGame();
+    assert.equal(r.secret.contamDeck, undefined, 'Redux keeps its endless deck');
+});

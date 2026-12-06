@@ -554,6 +554,25 @@ export function infectLarva(state, p, quiet) {
     log(state, pname(p) + ' заражён личинкой!', 'bad');
     return true;
 }
+/** Original base game: one physical Contamination deck of 25 cards, ORIG_CONTAM_INFECTED of them
+ *  INFECTED (p. 20). The hidden flag of every card dealt is drawn from that finite deck, so the odds
+ *  shift as cards leave it; when the deck runs out it is rebuilt (removed cards are gone from the
+ *  game — the rulebook gives no other rule, so a fresh deck is the least surprising fallback). */
+export const ORIG_CONTAM_DECK = 25;
+export const ORIG_CONTAM_INFECTED = 5;
+export function buildContamDeck(state) {
+    const deck = [];
+    for (let i = 0; i < ORIG_CONTAM_DECK; i++) deck.push(i < ORIG_CONTAM_INFECTED);
+    state.secret.contamDeck = shuffle(state, deck);
+}
+function drawContamInfected(state) {
+    if (!(isOriginal(state) && state.enemySet === 'redux')) return rand(state) < 0.3;
+    if (!state.secret.contamDeck || !state.secret.contamDeck.length) {
+        if (state.secret.contamDeck) log(state, 'Колода заражения закончилась — собрана заново.', 'minor');
+        buildContamDeck(state);
+    }
+    return state.secret.contamDeck.pop();
+}
 export function gainContamination(state, p, n = 1) {
     if (p.armor && ITEMS[p.armor.item].contamToHp) {
         log(state, pname(p) + ': биозащитная броня — вместо заражения теряет здоровье.', 'minor');
@@ -562,7 +581,7 @@ export function gainContamination(state, p, n = 1) {
     }
     for (let i = 0; i < n; i++) {
         const id = 'contam#' + (++state.contamSeq);
-        state.secret.contamInfected[id] = rand(state) < 0.3;
+        state.secret.contamInfected[id] = drawContamInfected(state);
         p.discard.push(id);
     }
     fx(state, { type: 'contam', player: p.id, n });
