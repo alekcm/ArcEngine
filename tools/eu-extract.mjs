@@ -1721,6 +1721,22 @@ function parseScenarios(realms, printCards = new Map()) {
         const displayLine = lines.find(l => /Events? on display/i.test(l)) || '';
         const displayNamed = /place only (\d+) Events? on display/i.exec(displayLine);
         const eventDisplay = displayNamed ? Number(displayNamed[1]) : null;
+        // "### Power Struggles" followed by "1. The Italian Wars, 2. Struggle for the
+        // Balkans, …": the page's recommended order, in its own words. The cards are
+        // the BASE deck's (`PSB-*`); the order is read here and the rules resolve
+        // each name against the deck, never by position.
+        const psAt = lines.findIndex(l => /^\s*#{2,4}\s*Power Struggles/i.test(l));
+        let powerStruggles = [];
+        if (psAt >= 0) {
+            for (const line of lines.slice(psAt + 1, psAt + 8)) {
+                const row = /^\s*(\d+)\.\s*(.+)$/.exec(line);
+                if (!row) { if (powerStruggles.length) break; continue; }
+                for (const piece of row[2].split(/,\s*(?=\d+\.\s)/)) {
+                    const name = piece.replace(/^\s*\d+\.\s*/, '').trim().replace(/[.;]$/, '');
+                    if (name) powerStruggles.push(name);
+                }
+            }
+        }
         const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
         // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
         // label and the name, so the whole remainder after the colon is matched.
@@ -1738,6 +1754,7 @@ function parseScenarios(realms, printCards = new Map()) {
             tradeDeck,
             offLimitsAreas: overrides.offLimitsAreas || [],
             dynamicNprs: overrides.dynamicNprs || [],
+            powerStruggles,
             missions: {
             picks,
             substitutions: (overrides.missions && overrides.missions.substitutions) || [],
@@ -2123,6 +2140,47 @@ function parsePowerStruggles() {
             .filter(x => x && !/^\*\*Battleground/.test(x));
         out.push({ id: 'PS-' + m[1], number: Number(m[1]), title: m[2].trim(),
             battleground, battlegroundRaw: rawBg, criteria, source: rel });
+    }
+    return out;
+}
+
+/**
+ * §17.4 Power Struggle cards of the BASE game: `cards/power-struggles-fronts.md`.
+ * The Deluxe sheet in `dd-power-struggles.md` is a different deck (six cards of the
+ * add-on), and the two number their cards independently — so these carry their own
+ * id space, `PSB-<n>`, and the Scenario pages that name them ("The Italian Wars",
+ * "Seven Years' War") resolve against it.
+ * @returns {Array<{id:string, number:number, title:string, battleground:string[], battlegroundRaw:string, criteria:string[], source:string}>}
+ */
+function parsePowerStrugglesBase() {
+    const rel = 'cards/power-struggles-fronts.md';
+    if (!fs.existsSync(files(rel))) return [];
+    const text = read(rel);
+    const out = [];
+    for (const part of text.split(/^## /m).slice(1)) {
+        const lines = part.split('\n');
+        // "PS-r01c04 — The Italian Wars": row and column of the printed sheet.
+        const m = /^PS-r(\d+)c(\d+)\s+—\s+(.+)$/.exec(lines[0].trim());
+        if (!m) continue;
+        const body = lines.slice(1).join('\n');
+        const battlegroundLine = /\*\*Battleground:\*\*\s*([^\n]+)/.exec(body);
+        if (!battlegroundLine) continue;
+        const rawBg = battlegroundLine[1].trim();
+        // Same reading of the printed names as the Deluxe parser: a name that is a
+        // rule ("Areas adjacent to these Trade Nodes", "All HRE Elector Areas")
+        // stays in the criterion text and is never guessed into an Area list.
+        const battleground = rawBg
+            .split(/\s*,\s*(?:and\s+)?|\s+and\s+/)
+            .map(x => x.trim().replace(/\.$/, ''))
+            .filter(x => x && !/\badjacent\b|\bAll\b|\bwith\b/i.test(x)
+                && /^([A-ZÀ-Þ0-9 .&'’-]+|[A-Z][a-z]+)$/.test(x));
+        const criteria = body.slice(battlegroundLine.index + battlegroundLine[0].length)
+            .split('\n')
+            .map(x => x.replace(/^[-\s]+/, '').trim())
+            .filter(x => x && !/^\*\*Battleground/.test(x));
+        const col = Number(m[2]);
+        out.push({ id: 'PSB-' + col, number: col, position: 'r' + m[1] + 'c' + m[2],
+            title: m[3].trim(), battleground, battlegroundRaw: rawBg, criteria, source: rel });
     }
     return out;
 }
@@ -2649,8 +2707,11 @@ export function build() {
             bots: targeting.bots },
         'ideas.json': { version: 1, source: 'cards/ideas-*.md, cards/missions-*.md, cards/milestones-age-*.md',
             ideas: extra.ideas, missions: extra.missions, milestones: extra.milestones },
-        'powerstruggles.json': { version: 1, source: 'cards/dd-power-struggles.md (§17.4)',
-            cards: parsePowerStruggles() },
+        // §17.4 has two printed decks: the base sheet's ten cards and the Deluxe
+        // add-on's six. They are numbered independently, so each card keeps its own
+        // id space (`PS-*` and `PSB-*`) and its own source line.
+        'powerstruggles.json': { version: 1, source: 'cards/dd-power-struggles.md + cards/power-struggles-fronts.md (§17.4)',
+            cards: parsePowerStruggles().concat(parsePowerStrugglesBase()) },
         'report-extract.json': report,
     };
 }

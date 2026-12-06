@@ -67630,6 +67630,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67668,6 +67669,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67727,6 +67729,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67781,6 +67784,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67833,6 +67837,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67889,6 +67894,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67942,6 +67948,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -68020,6 +68027,14 @@ const EU_DATA = {
               "realm": "mamluks",
               "colour": "orange"
             }
+          ],
+          "powerStruggles": [
+            "The Italian Wars",
+            "Struggle for the Balkans",
+            "Thirty Years' War",
+            "War of Spanish Succession",
+            "Seven Years' War",
+            "Napoleonic Wars"
           ],
           "missions": {
             "picks": 2,
@@ -68410,6 +68425,12 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [
+            "Struggle for the Balkans",
+            "Great Northern War",
+            "The Holy League",
+            "The Deluge"
+          ],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -68555,6 +68576,12 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [
+            "The Italian Wars",
+            "Struggle for the Balkans",
+            "The Holy League",
+            "War of Spanish Succession"
+          ],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -68998,6 +69025,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -69662,6 +69690,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70331,6 +70360,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70645,6 +70675,7 @@ const EU_DATA = {
           },
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70949,6 +70980,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -71483,6 +71515,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -71811,6 +71844,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -72183,6 +72217,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -72997,6 +73032,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -73062,6 +73098,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -73101,6 +73138,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -73860,6 +73898,7 @@ const EU_DATA = {
           "tradeDeck": null,
           "offLimitsAreas": [],
           "dynamicNprs": [],
+          "powerStruggles": [],
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -92643,7 +92682,7 @@ const EU_DATA = {
     },
     powerstruggles: {
       "version": 1,
-      "source": "cards/dd-power-struggles.md (§17.4)",
+      "source": "cards/dd-power-struggles.md + cards/power-struggles-fronts.md (§17.4)",
       "cards": [
         {
           "id": "PS-1",
@@ -92742,6 +92781,196 @@ const EU_DATA = {
             "PRs ignore their own starting Core Provinces. If ›Muscovy, ›Novgorod, ›Lithuania, ›Poland, or ›Great Horde has valid [Towns] in fewer than 2 of these Areas, they lose [3 Prestige]."
           ],
           "source": "cards/dd-power-struggles.md"
+        },
+        {
+          "id": "PSB-1",
+          "number": 1,
+          "position": "r01c01",
+          "title": "Struggle for the Balkans",
+          "battleground": [
+            "HUNGARIAN PLAIN",
+            "ROYAL HUNGARY",
+            "DALMATIA",
+            "CROATIA & BOSNIA",
+            "SERBIA & ALBANIA",
+            "MOLDAVIA"
+          ],
+          "battlegroundRaw": "HUNGARIAN PLAIN, ROYAL HUNGARY, DALMATIA, CROATIA & BOSNIA, SERBIA & ALBANIA, and MOLDAVIA",
+          "criteria": [
+            "The PR with the most Units in the Battleground Areas scores [3 Prestige]. If ›Ottomans or ›Austria has fewer than 6 [Town] in these Areas, or ›Poland fewer than 4 [Town], they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-2",
+          "number": 2,
+          "position": "r01c02",
+          "title": "Distant Trade",
+          "battleground": [],
+          "battlegroundRaw": "Areas adjacent to these Trade Nodes: Indian Ocean [Trade Node], East Indies [Trade Node], and China & Japan [Trade Node]",
+          "criteria": [
+            "PRs score [2 Prestige] for each of those Trade Nodes where only they have adjacent [Town]. If ›France, ›Castile, or ›England has [Town] adjacent to fewer than two of these Nodes, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-3",
+          "number": 3,
+          "position": "r01c03",
+          "title": "The Holy League",
+          "battleground": [
+            "ALGIERS",
+            "TUNISIA",
+            "PALESTINE",
+            "AEGEAN ARCHIPELAGO",
+            "SERBIA & ALBANIA",
+            "HUNGARIAN PLAIN",
+            "CRIMEA"
+          ],
+          "battlegroundRaw": "ALGIERS, TUNISIA, PALESTINE, AEGEAN ARCHIPELAGO, SERBIA & ALBANIA, HUNGARIAN PLAIN, and CRIMEA",
+          "criteria": [
+            "PRs only score [Prestige] for [Alliance] with Realms of the same State Religion as them. If ›Castile, ›Austria, or ›Ottomans has [Town] in fewer than 2 of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-4",
+          "number": 4,
+          "position": "r01c04",
+          "title": "The Italian Wars",
+          "battleground": [
+            "FLANDERS & WALLONIA",
+            "RHINELAND",
+            "BURGUNDY",
+            "LOMBARDY",
+            "VENETIA",
+            "CENTRAL ITALY",
+            "NAPLES"
+          ],
+          "battlegroundRaw": "FLANDERS & WALLONIA, RHINELAND, BURGUNDY, LOMBARDY, VENETIA, CENTRAL ITALY, and NAPLES",
+          "criteria": [
+            "The Papal Controller scores [2 Prestige]. If ›France, ›Castile, or ›Austria has [Town] in fewer than two of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-5",
+          "number": 5,
+          "position": "r01c05",
+          "title": "Thirty Years’ War",
+          "battleground": [
+            "FLANDERS & WALLONIA",
+            "BAVARIA & SWABIA"
+          ],
+          "battlegroundRaw": "All HRE Elector Areas, as well as POMERANIA, FLANDERS & WALLONIA, and BAVARIA & SWABIA",
+          "criteria": [
+            "If 3+ Elector Areas are Catholic, increase [Imperial Authority] by 1; if fewer, decrease [Imperial Authority] by 2. Then, the Emperor scores [Prestige] equal to: 2 x [Imperial Authority] - 4. Their Allies score/lose half of this."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-6",
+          "number": 6,
+          "position": "r01c06",
+          "title": "Great Northern War",
+          "battleground": [
+            "JUTLAND",
+            "GÖTALAND & SKÅNE",
+            "POMERANIA",
+            "PRUSSIA",
+            "ESTONIA & LIVONIA",
+            "LITHUANIA",
+            "KARELIA",
+            "FINLAND"
+          ],
+          "battlegroundRaw": "JUTLAND, GÖTALAND & SKÅNE, POMERANIA, PRUSSIA, ESTONIA & LIVONIA, LITHUANIA, KARELIA, and FINLAND",
+          "criteria": [
+            "If ›Poland, ›Sweden, ›Denmark, or ›Muscovy has [Town] in fewer than three of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-7",
+          "number": 7,
+          "position": "r01c07",
+          "title": "The Deluge",
+          "battleground": [
+            "WIELKOPOLSKA",
+            "PRUSSIA",
+            "ESTONIA & LIVONIA",
+            "WHITE RUTHENIA",
+            "EASTERN UKRAINE",
+            "MOLDAVIA"
+          ],
+          "battlegroundRaw": "WIELKOPOLSKA, PRUSSIA, ESTONIA & LIVONIA, WHITE RUTHENIA, EASTERN UKRAINE, and MOLDAVIA",
+          "criteria": [
+            "›Poland loses [Prestige] = total Tax Value of Opponent [Town] in these Areas. If any PR adjacent to ›Poland has [Town] in fewer than 2 of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-8",
+          "number": 8,
+          "position": "r01c08",
+          "title": "War of Spanish Succession",
+          "battleground": [
+            "FLANDERS & WALLONIA",
+            "BURGUNDY",
+            "LOMBARDY",
+            "NAPLES",
+            "ARAGON",
+            "Florida",
+            "Virginia",
+            "Canada"
+          ],
+          "battlegroundRaw": "FLANDERS & WALLONIA, BURGUNDY, LOMBARDY, NAPLES, ARAGON, Florida, Virginia, New England, and Canada",
+          "criteria": [
+            "PRs with a [Royal Marriage] + [Alliance] with ›Castile or 6+ [Town] adjacent to the North America [Trade Node] score [3 Prestige]. If ›Castile, ›France, or ›England has [Town] in fewer than three of these Areas, they lose [3 Prestige]."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-9",
+          "number": 9,
+          "position": "r01c09",
+          "title": "Napoleonic Wars",
+          "battleground": [
+            "CASTILE",
+            "SEINE",
+            "NETHERL",
+            "BRANDENBURG",
+            "AUSTRIA",
+            "C. ITALY",
+            "MAZ. & MALOPOLSKA",
+            "MOSCOW & RYA",
+            "EGYPT"
+          ],
+          "battlegroundRaw": "CASTILE, SEINE, NETHERL., BRANDENBURG, AUSTRIA, C. ITALY, MAZ. & MALOPOLSKA, MOSCOW & RYA., and EGYPT",
+          "criteria": [
+            "PRs only score [Prestige] for Areas where they had no Core Provinces at the start of the game. PRs score [5 Prestige] if they Occupy the Capital of an Opponent."
+          ],
+          "source": "cards/power-struggles-fronts.md"
+        },
+        {
+          "id": "PSB-10",
+          "number": 10,
+          "position": "r01c10",
+          "title": "Seven Years’ War",
+          "battleground": [
+            "WESTPHALIA",
+            "LOWER SAXONY",
+            "SAXONY",
+            "POMERANIA",
+            "PRUSSIA",
+            "WIELKOPOLSKA",
+            "BOHEMIA",
+            "PORTUGAL"
+          ],
+          "battlegroundRaw": "WESTPHALIA, LOWER SAXONY, SAXONY, POMERANIA, PRUSSIA, WIELKOPOLSKA, BOHEMIA, and PORTUGAL",
+          "criteria": [
+            "PRs score [2 Prestige] for each Distant [Trade Node] where they are the only PR to have adjacent [Town], and [2 Prestige] for each Distant [Trade Node] where they are the only PR with adjacent Ships."
+          ],
+          "source": "cards/power-struggles-fronts.md"
         }
       ]
     },

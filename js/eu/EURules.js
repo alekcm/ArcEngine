@@ -10514,11 +10514,33 @@ function powerStruggleCards() {
     return (data && data.powerstruggles && data.powerstruggles.cards) || [];
 }
 
-/** The Power Struggle a step names, by id ("PS-3") or by number ("3"). */
+/**
+ * The Power Struggle a step names: by id ("PS-3", "PSB-4"), by number ("3"), or
+ * by the card's printed TITLE — the base deck and the Deluxe deck number their
+ * cards independently, and the Scenario pages name them in words ("The Italian
+ * Wars", "Seven Years' War"). A title is compared by its word set, so a curly
+ * apostrophe or the trailing "I/II" of an Event does not decide the match.
+ */
 function powerStruggleById(id) {
     const want = String(id || '').trim().toUpperCase();
-    return powerStruggleCards().find(c => String(c.id).toUpperCase() === want
-        || String(c.number) === want.replace(/^PS-/, ''));
+    if (!want) return null;
+    const cards = powerStruggleCards();
+    const key = s => String(s || '').toLowerCase().replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    // A TITLE is matched first: "The Italian Wars" ends in a numeral, and looking
+    // at numbers first would hand it back as PS-4 "Silk Route Rivalry", which
+    // carries the same number in the OTHER deck.
+    const title = cards.find(c => key(c.title) === key(want));
+    if (title) return title;
+    // "PS-3" is one deck's id, "PSB-3" the other's; a bare number belongs to the
+    // id space of the deck the caller named, and to the base deck otherwise.
+    const idHit = cards.find(c => String(c.id).toUpperCase() === want);
+    if (idHit) return idHit;
+    const num = /^(PSB?)-?\s*(\d+)$/.exec(want);
+    if (num) {
+        const prefix = num[1];
+        return cards.find(c => String(c.id).toUpperCase() === prefix + '-' + Number(num[2])) || null;
+    }
+    return null;
 }
 
 /**
@@ -10535,8 +10557,14 @@ function activatePowerStruggle(state, pick) {
     }
     const deck = state.powerStruggles;
     if (!deck.dealt) {
-        // First use: the deck is the sheet's order, face-up (§17.4).
-        deck.draw = powerStruggleCards().map(c => c.id);
+        // First use: the deck is the Scenario's own order when its page prints one
+        // (S2-01 recommends: Italian Wars, Balkans, Thirty Years, Spanish
+        // Succession, Seven Years, Napoleonic) — those are the BASE deck's cards,
+        // named in words — else the sheet's order, face-up (§17.4).
+        const named = (scenarioOf(state) || {}).powerStruggles || [];
+        const picked = named.map(name => powerStruggleById(name)).filter(Boolean).map(c => c.id);
+        const rest = powerStruggleCards().map(c => c.id).filter(id => !picked.includes(id));
+        deck.draw = picked.length ? picked.concat(rest) : powerStruggleCards().map(c => c.id);
         deck.upcoming = deck.draw[0] || null;
         deck.dealt = true;
     }

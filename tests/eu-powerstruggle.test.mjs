@@ -37,8 +37,14 @@ function party(P) {
 
 test('§17.4 the sheet is extracted with its Battleground Areas and criteria', () => {
     const P = page();
+    // §17.4 has TWO printed decks that number their cards independently: the Deluxe
+    // add-on's six (`PS-*`, dd-power-struggles.md) and the base sheet's ten
+    // (`PSB-*`, power-struggles-fronts.md). Both are in the book, so both are here.
     const cards = P.All.powerstruggles.cards;
-    assert.equal(cards.length, 6, 'the Power Struggle sheet prints six cards');
+    const deluxe = cards.filter(c => /^PS-\d+$/.test(c.id));
+    const base = cards.filter(c => /^PSB-\d+$/.test(c.id));
+    assert.equal(deluxe.length, 6, 'the Deluxe sheet prints six cards');
+    assert.equal(base.length, 10, 'the base sheet prints ten cards');
     const byId = Object.fromEntries(cards.map(c => [c.id, c]));
     // A Sea-Zone Battleground: the card names Zones, and the map has them as Zones.
     for (const zone of ['WESTERN MEDITERRANEAN', 'CENTRAL MEDITERRANEAN', 'GULF OF LION']) {
@@ -63,8 +69,13 @@ test('§17.4 a deck dealt on first use: Upcoming is the top card', () => {
     const first = P.R.apply(state, { t: 'activatePowerStruggle', card: 'PS-1' }, { seat: 0 });
     assert.equal(first.ok, true, first.reason);
     assert.equal(state.powerStruggles.active.join(','), 'PS-1', 'the card moved to Active');
-    assert.equal(state.powerStruggles.draw.length, 5, 'the rest of the deck is the pile');
-    assert.equal(state.powerStruggles.upcoming, 'PS-2', 'the next card became Upcoming');
+    // Both printed decks are in the book (6 Deluxe + 10 base), so the pile after
+    // the first card is every OTHER card, and the next one in it is Upcoming.
+    const total = P.All.powerstruggles.cards.length;
+    assert.equal(state.powerStruggles.draw.length, total - 1, 'the rest of the deck is the pile');
+    assert.equal(state.powerStruggles.draw[0], state.powerStruggles.upcoming,
+        'Upcoming is the top card of the pile');
+    assert.notEqual(state.powerStruggles.upcoming, 'PS-1', 'the active card left the pile');
     // The Areas the card prints are marked on the board — a Sea Zone is one.
     assert.equal(state.battleground.slice().sort().join(','),
         'CENTRAL MEDITERRANEAN,GULF OF LION,WESTERN MEDITERRANEAN');
@@ -153,4 +164,42 @@ test('§17.4 an Active card\'s Areas lower the Claims too, and the rule is card-
     const cheap = P.R.apply(state, { t: 'fabricateClaims', area: 'LOMBARDY' }, { seat: 4 });
     assert.equal(cheap.ok, true, cheap.reason);
     assert.equal(cheap.result.log.data.each, P.Data.POWER_STRUGGLE.CLAIM_DIP_COST);
+});
+
+test('S2-01 называет свой порядок картами базовой колоды, и он уважается', () => {
+    const P = page();
+    const sc = P.All.scenarios.scenarios.find(s => s.id === 'S2-01');
+    // "1. The Italian Wars, 2. Struggle for the Balkans, 3. Thirty Years' War,
+    // 4. War of Spanish Succession, 5. Seven Years' War, 6. Napoleonic Wars"
+    assert.deepEqual([...sc.powerStruggles], ['The Italian Wars', 'Struggle for the Balkans',
+        "Thirty Years' War", 'War of Spanish Succession', "Seven Years' War", 'Napoleonic Wars']);
+    const state = P.State.create({ seed: 21, scenario: 'S2-01' });
+    sc.realms.forEach((rid, i) => state.seats.push(
+        { seat: i, name: rid, realm: rid, ready: true, host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = P.R.missionChoiceOf(state, seat.seat);
+        P.R.apply(state, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+            { seat: seat.seat });
+    }
+    assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    // §17.4: the deck is dealt on first use, so the page's order shows itself in
+    // the first activation. "The Italian Wars" must not resolve to PS-4, whose
+    // number collides with it in the OTHER printed deck.
+    const byId = Object.fromEntries(P.All.powerstruggles.cards.map(c => [c.id, c]));
+    const first = P.R.apply(state, { t: 'activatePowerStruggle' }, { seat: 0 });
+    assert.equal(first.ok, true, first.reason);
+    assert.equal(first.result.log.data.active, 'PSB-4');
+    assert.equal(first.result.log.data.title, 'The Italian Wars');
+    assert.ok(first.result.log.data.areas.includes('LOMBARDY'));
+    // The rest of the pile follows the page, in the page's words, all from the base
+    // deck; every other printed card keeps its place behind them.
+    // The card prints a curly apostrophe ("Thirty Years’ War"), the page a straight
+    // one: the same title, compared as text rather than bytes.
+    const flat = t => String(t).replace(/[’']/g, "'");
+    assert.deepEqual([...state.powerStruggles.draw.slice(0, 5)].map(id => flat(byId[id].title)),
+        [...sc.powerStruggles].slice(1).map(flat));
+    assert.ok(state.powerStruggles.draw.slice(0, 5).every(id => /^PSB-/.test(id)),
+        'остаток порядка — карты базовой колоды');
+    assert.equal(state.powerStruggles.draw.length, P.All.powerstruggles.cards.length - 1,
+        'ни одна печатная карта не потеряна');
 });
