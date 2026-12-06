@@ -170,6 +170,14 @@ const EUNpr = {
      * imported here: this is a fallback allocation, not a printed ownership fact.
      * @returns {Map<string, string>} Province (as the map prints it) -> Realm id
      */
+    /** The printed 1444 holdings, Province (map name) -> Realm id; null if absent. */
+    exactHoldings() {
+        if (this._exact !== undefined) return this._exact;
+        const h = (typeof EU_DATA !== 'undefined' && EU_DATA.holdings1444) || null;
+        this._exact = h && h.provinces ? h.provinces : null;
+        return this._exact;
+    },
+
     areaHolders(name) {
         const want = String(name || '').toUpperCase();
         this._holders = this._holders || new Map();
@@ -177,6 +185,18 @@ const EUNpr = {
         const out = new Map();
         const mine = this.areaClaims().get(want) || [];
         const entry = EUGeography.area(want);
+        // DEBT-NPR-1: the printed 1444 holdings (EU4/review/holdings-1444.txt ->
+        // holdings1444.json) are the owners of record; the allocation below is the
+        // fallback for a Province the holdings do not name.
+        const exact = this.exactHoldings();
+        if (exact && entry) {
+            for (const province of entry.provinces || []) {
+                const key = EUGeography.provinceName(province) || province;
+                if (exact[key]) out.set(key, exact[key]);
+            }
+            this._holders.set(want, out);
+            return out;
+        }
         if (!mine.length || !entry) {
             this._holders.set(want, out);
             return out;
