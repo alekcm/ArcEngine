@@ -33,6 +33,20 @@
 
 Проверено, совпадает: Android (Always Prepared, Computer Skills, Deactivation, Power Up, Protocol Override), Sentry (Defense Plan, Facility Tour, Security Control, Stun, Weak Spot), Survivor (Desperate Attack, Distraction, Obstinate, Vents), Captain (Covering Fire, Fanning, Reload, Motivation), Lab Rat (Feel of the Dark, Sensitive Hearing), Xeno (Overmind, Pheromones, Workspace Plan), Psych (Emotion Scanner, Lend a Hand), Bounty Hunter (Determination, Go Girl!), Convict (Bash!, Intimidate).
 
+## Этап 2: предметы (зелёные/красные/жёлтые/поддержка/стартовые)
+
+Исправлено:
+- Граната в Гнезде: бросок шума ставился в очередь ПОСЛЕ возврата хода игроку (очередь LIFO) — теперь сразу после взрыва.
+- Синтетическая еда и Реагент: выбор, какого взрослого отогнать (брался первый).
+- Тесты: `CARD-08` переведён на `card.authority` (раньше вызывал «Приказ» CEO для капитана).
+
+Проверено, совпадает: все 23 вида обычных предметов (`item.use` switch), флаги оружия поддержки/стартового оружия (critOn2, plusOn5, minusOne, bonusHit, boost, reroll, sniper, plusOne, malfOn, fireOn, plasma, repelMode, grenadeMode, spread/spreadChars, firstShotBonus, drawOnKill, facesTo/facesPlus, upsOn, critDiscard, repelShot, energy, twoSlots, vest, perimeter, hatchet, bayonet, preventAttack, contamToHp, woundToHp, heavyArmor, adultGuard, redirectAttack, legWoundFree, ammoMax, discardArmor) — каждый читается движком; `loadOnly` работает через `canLoadWith` (Игольник/Гвоздомёт/Шестизарядник).
+
+## Этап 3: события / чужие (повторная проверка открытых вопросов)
+- «Охота» (оригинал): двигает Трутней (`drone`) — соответствует тексту карты.
+- «Запах добычи»: оригинал — по Слизи, Redux — по тяжёлым травмам; две разные ветки, обе верны.
+- «Поломка»: комната с наименьшим номером без поломки, кроме Гнезда/заражённой — верно.
+
 ## Проверено и совпадает (выборочно, по изображениям)
 
 - **Атаки чужих Redux** (`ATTACK_CARDS` → `applyAttackEffects`): Укус/Когти/Ярость/Хвост/Заражение/Промах — ветки adult/drone/queen, `dieIf`, `furyRoom` (тяжелораненые гибнут, остальные по 1 травме), `followIfMoving`, перемешивание при промахе. Усиленная броня — выбор игрока и условие «здоровья хватает» (`health > 2`). Страж (Лайка) срабатывает только на летальные эффекты.

@@ -452,6 +452,7 @@ OPS['card.shriek'] = (state, step) => {
     const p = player(state, step.player);
     const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
     if (!adults.length) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, BACK); return; }
+    if (adults.length === 1) { OPS['card.shriek.pick'](state, { ...step, answer: adults[0].uid }); return; }
     choice(state, p, 'Визг: кого отогнать?', adults.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'card.shriek.pick');
 };
 OPS['card.shriek.pick'] = (state, step) => {

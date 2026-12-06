@@ -154,8 +154,8 @@ OPS['item.use'] = (state, step) => {
             const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
             consume();
             if (!adults.length) { log(state, 'Взрослых чужих нет.', 'minor'); next(state, back); return; }
-            const it = adults[0];
-            if (repelIntruder(state, it)) next(state, { op: 'noise.roll', player: p.id, room: it.room }, back); else next(state, back);
+            if (adults.length === 1) { OPS['item.repelAdult'](state, { player: p.id, answer: adults[0].uid, then: back }); return; }
+            choose(def.name + ': кого отогнать?', adults.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'item.repelAdult');
             return;
         }
         case 'draw2orHeal2':
@@ -318,9 +318,10 @@ OPS['item.use'] = (state, step) => {
         case 'reagent': {
             consume();
             placeFire(state, p.room, 'реагент');
-            const a = intrudersIn(state, p.room).find(i => isAdultEquivalent(state, i));
-            if (a) repelIntruder(state, a);
-            next(state, back); return;
+            const adults = intrudersIn(state, p.room).filter(i => isAdultEquivalent(state, i));
+            if (adults.length <= 1) { if (adults[0]) repelIntruder(state, adults[0]); next(state, back); return; }
+            choose('Реагент: кого отогнать?', adults.map(i => ({ id: i.uid, label: intruderLabel(state, i) })), 'item.repelOnly');
+            return;
         }
         case 'techPlan': {
             consume();
@@ -382,6 +383,12 @@ OPS['perimeter.pay'] = (state, step) => {
     // Printed: discard 1 Action card to skip the Noise roll / Encounter in the Event Phase.
     payCost(state, p, 1, step.then, 'Охранный периметр: сбросьте 1 карту действия');
 };
+/** Synthetic Food: repel the chosen Adult, then a Noise roll in the Room it moved to. */
+OPS['item.repelAdult'] = (state, step) => {
+    const p = player(state, step.player); const it = state.intruders[step.answer];
+    if (it && repelIntruder(state, it)) next(state, { op: 'noise.roll', player: p.id, room: it.room }, step.then); else next(state, step.then);
+};
+OPS['item.repelOnly'] = (state, step) => { const it = state.intruders[step.answer]; if (it) repelIntruder(state, it); next(state, step.then); };
 OPS['item.simpleChoice'] = (state, step) => {
     const p = player(state, step.player);
     if (step.answer === 'draw') drawCards(state, p, 2); else restoreHealth(state, p, 2);
@@ -405,10 +412,12 @@ OPS['item.grenade'] = (state, step) => {
     const rs = room(state, r);
     let eggs = 0;
     for (let i = rs.objects.length - 1; i >= 0 && eggs < 2; i--) if (rs.objects[i].type === 'egg') { rs.objects.splice(i, 1); eggs++; }
-    if (tileOf(state, r) === 'nest') { while (eggs < 2 && state.nestEggs > 0) { state.nestEggs--; eggs++; } checkNest(state); next(state, { op: 'noise.roll', player: p.id, room: p.room }); }
+    let nestNoise = null;
+    if (tileOf(state, r) === 'nest') { while (eggs < 2 && state.nestEggs > 0) { state.nestEggs--; eggs++; } checkNest(state); nestNoise = { op: 'noise.roll', player: p.id, room: p.room }; }
     if (eggs) log(state, 'Уничтожено яиц: ' + eggs + '.', 'event');
     for (const o of playersInRoom(state, r)) loseHealth(state, o, 3, 'взрыв гранаты');
-    next(state, step.then);
+    // The Nest noise roll must happen before control returns to the player (queue is LIFO).
+    next(state, nestNoise, step.then);
 };
 OPS['item.energy'] = (state, step) => {
     const p = player(state, step.player);

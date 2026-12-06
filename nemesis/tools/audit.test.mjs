@@ -998,7 +998,7 @@ test('CARD-08 / Intercom lets Authority reach any Room', () => {
         const s = fresh(['captain', 'soldier']), p = s.players[0], other = s.players[1];
         other.room = Object.keys(s.ship.rooms).find(r => r !== p.room && !neighboursOf(s, p.room).includes(r));
         if (withCard) p.items.push(inst(s, 'intercom', { quest: true }));
-        execute(s, { op: 'card.command', player: 0, effect: 'command' });
+        execute(s, { op: 'card.authority', player: 0, effect: 'authority' });
         return (s.prompt.options || []).some(o => o.id === String(other.id));
     };
     assert.equal(reach(false), false, 'not without the card');
