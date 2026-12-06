@@ -4972,7 +4972,7 @@ function finalRows(state) {
         // §4.7: Missions in hand whose requirement holds count their printed Prestige.
         // Only requirements the table can read from its own state are checked here;
         // the rest are listed as unchecked, never guessed.
-        const hand = missionsInHand(mat);
+        const hand = missionsInHand(state, mat);
         parts.missions = hand.met.reduce((n, m) => n + m.prestige, 0);
         const bonus = Object.values(parts).reduce((n, v) => n + v, 0);
         const monarch = mat.monarch ? (mat.monarch.adm | 0) + (mat.monarch.dip | 0) + (mat.monarch.mil | 0) : 0;
@@ -4988,17 +4988,90 @@ function finalRows(state) {
 
 /**
  * Missions in hand for the final count (§4.7). A requirement is checked only when
- * its text is one of the few the table can read from state; any other text goes to
- * `unchecked` (requirement not evaluated), so no Mission is counted on a guess.
+ * its text is one the table can read from state (MISSION_CHECKS): the Prestige is
+ * counted if it holds, and a text that is not read goes to `unchecked` — it is never
+ * guessed. Province ownership is the Towns a Realm holds plus its Vassalized
+ * Provinces (`mat.vassals`); "Own" counts the Towns only.
  */
+function missionList(text) {
+    // "A, B, or C" / "A, B, and C" / "A or B" / "A and B" -> ['A','B','C']
+    const cleaned = String(text || '').replace(/^any\s+/i, '').replace(/\s+(?:or|and)\s+/gi, ', ');
+    return cleaned.split(',').map(t => t.trim().replace(/^(?:or|and)\s+/i, '')).filter(Boolean);
+}
+
+/**
+ * Resolve a list to canonical Provinces or Areas, or null if any name is not read.
+ * `kind` is fixed by the requirement's wording: "Provinces in X" names Areas,
+ * "of A, B" and "A, B" name Provinces (a name can be both: Basra is an Area and a Province).
+ */
+function missionTargets(state, text, kind) {
+    const tokens = missionList(text);
+    if (!tokens.length || !EUGeography) return null;
+    const names = [];
+    for (const token of tokens) {
+        if (kind === 'areas') {
+            const area = EUGeography.areaName(token, state);
+            if (!area) return null;
+            names.push(area);
+        } else {
+            const province = EUGeography.province(token, state);
+            if (!province) return null;
+            names.push(province.name);
+        }
+    }
+    return kind === 'areas' ? { provinces: [], areas: names } : { provinces: names, areas: [] };
+}
+
+function ownedProvinceNames(mat, withVassals) {
+    const names = new Set((mat.towns || []).map(t => t.name));
+    if (withVassals) for (const v of mat.vassals || []) if (v && v.name) names.add(v.name);
+    return names;
+}
+
+function countOwned(state, mat, text, withVassals, kind) {
+    const target = missionTargets(state, text, kind);
+    if (!target) return null;
+    const owned = ownedProvinceNames(mat, withVassals);
+    if (target.provinces.length) return target.provinces.filter(n => owned.has(n)).length;
+    const areaSet = new Set(target.areas);
+    const inAreas = [...owned].filter(n => {
+        const province = EUGeography.province(n, state);
+        return province && areaSet.has(province.area);
+    });
+    return inAreas.length;
+}
+
+function allOwned(state, mat, text, withVassals, kind) {
+    const target = missionTargets(state, text, kind);
+    if (!target) return null;
+    const owned = ownedProvinceNames(mat, withVassals);
+    if (target.provinces.length) return target.provinces.every(n => owned.has(n));
+    return target.areas.every(name => {
+        const area = EUGeography.snapshot(state).areas.find(a => a.name === name);
+        return !!area && area.provinces.every(n => owned.has(n));
+    });
+}
+
 const MISSION_CHECKS = [
     { re: /^Have a Base Tax Income of (\d+)\+ \[Ducats\]\.?$/,
-        test: (mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
+        test: (state, mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
     { re: /^Be the current Emperor of the Holy Roman Empire\.?$/,
-        test: mat => !!mat.emperor },
+        test: (state, mat) => !!mat.emperor },
+    { re: /^Own or Vassalize (\d+)\+ Provinces in (.+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize (\d+)\+ of (.+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own (\d+)\+ of (.+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize all Provinces in (.+)\.$/,
+        test: (state, mat, m) => allOwned(state, mat, m[1], true, 'areas') },
+    { re: /^Own all Provinces in (.+)\.$/,
+        test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') },
+    { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,
+        test: (state, mat, m) => allOwned(state, mat, m[1], true, 'provinces') },
 ];
 
-function missionsInHand(mat) {
+function missionsInHand(state, mat) {
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
     const met = [];
     let unchecked = 0;
@@ -5009,9 +5082,9 @@ function missionsInHand(mat) {
         let verdict = null;
         for (const check of MISSION_CHECKS) {
             const m = check.re.exec(face.requirement || '');
-            if (m) { verdict = !!check.test(mat, m); break; }
+            if (m) { verdict = check.test(state, mat, m); break; }
         }
-        if (verdict === null) unchecked++;
+        if (verdict === null || verdict === undefined) unchecked++;
         else if (verdict) met.push({ id: face.id, prestige: Number(face.prestige) || 0 });
     }
     return { met, unchecked };

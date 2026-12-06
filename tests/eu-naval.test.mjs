@@ -296,6 +296,36 @@ test('итог §4.7: миссии из руки — выполненные да
     assert.equal(unmet.parts.missions, 0, 'налог ниже 11 — миссия не засчитана');
 });
 
+test('итог §4.7: «N+ провинций в областях» и «все провинции в области» считаются по владению', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    // CASTILE-SPAIN-r01c01: "Own or Vassalize 4+ Provinces in ARAGON."
+    const aragon = area('ARAGON').provinces;
+    mat.towns = towns(aragon.slice(0, 4));
+    mat.missions = [{ id: 'CASTILE-SPAIN-r01c01', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 4, 'четыре провинции Арагона — выполнено');
+    mat.towns = towns(aragon.slice(0, 3));
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'три — не хватает');
+    // CASTILE-SPAIN-r01c02: "Own all Provinces in ANDALUCIA." (prestige 2)
+    const andalucia = area('ANDALUCIA').provinces;
+    mat.towns = towns(andalucia);
+    mat.missions = [{ id: 'CASTILE-SPAIN-r01c02', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 2, 'все провинции Андалусии — выполнено');
+    mat.towns = towns(andalucia.slice(1));
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одной провинции нет — не выполнено');
+    // OTTOMANS-r02c01: "Own or Vassalize Mosul, Kirkuk, Tikrit, Baghdad, and Basra." — named provinces, all needed.
+    const named = ['Mosul', 'Kirkuk', 'Tikrit', 'Baghdad', 'Basra'].map(n => P.Geo.province(n, state) && P.Geo.province(n, state).name);
+    assert.ok(named.every(Boolean), 'названия провинций читаются из географии');
+    mat.towns = towns(named.slice(0, 4));
+    mat.missions = [{ id: 'OTTOMANS-r02c01', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'четырёх из пяти мало');
+    mat.towns = towns(named);
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 6, 'все пять — выполнено, престиж 6');
+});
+
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
     const P = page();
     const state = party(P);
