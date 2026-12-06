@@ -672,3 +672,26 @@ test('итог §4.7: мятежи — «Own all … Have no Rebel Units or Rebe
     mat.towns = towns(scot).map((t, i) => (i === 1 ? { ...t, rebel: true } : t));
     assert.equal(parts(), 0, 'мятежный город у себя — не выполнено');
 });
+
+test('итог §4.7: союзы, браки и правитель — «2+ Alliances, a Royal Marriage, and a Ruler (not Interregnum)»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    // POLAND-r01c01: "Have 2+ [Alliances], a [Royal Marriage], and a Ruler (not Interregnum), in play."
+    mat.missions = [{ id: 'POLAND-r01c01', scored: false }];
+    mat.towns = [];
+    mat.alliances = ['france'];
+    mat.marriages = ['france'];
+    mat.ruler = { name: 'Х', skill: {}, years: null };
+    mat.interregnum = false;
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).missionsUnchecked, 0, 'требование читается');
+    assert.equal(parts(), 0, 'один союз — мало');
+    mat.alliances = ['france', 'england'];
+    assert.ok(parts() > 0, 'два союза, брак и правитель — выполнено');
+    mat.interregnum = true;
+    assert.equal(parts(), 0, 'межцарствие — правителя нет');
+    mat.interregnum = false;
+    mat.ruler = null;
+    assert.equal(parts(), 0, 'правителя нет');
+});

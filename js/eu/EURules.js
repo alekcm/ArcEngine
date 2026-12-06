@@ -5320,6 +5320,9 @@ const MISSION_CHECKS = [
             });
             return ok.length >= Number(m[1]);
         } },
+    { re: /^Have (\d+)\+ \[Alliances\], a \[Royal Marriage\], and a Ruler \(not Interregnum\), in play\.$/,
+        test: (state, mat, m) => (mat.alliances || []).length >= Number(m[1]) && (mat.marriages || []).length >= 1
+            && !!mat.ruler && !mat.interregnum },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,
