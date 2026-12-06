@@ -579,3 +579,39 @@ test('NPR: карта настройки — это карта, а не стро
     assert.equal(holders.every(([, who]) => who !== 'netherlands'), true,
         'Нидерланды не держат область, которой их тауны не принадлежат');
 });
+
+test('§13.4: NPR обороняет морскую зону флотом по своему NC', () => {
+    const P = page();
+    const state = P.State.create({ seed: 77, scenario: 'S2-01' });
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            assert.equal(R(P).apply(state, { t: 'pickMissions',
+                ids: pick.options.slice(0, 2).map(m => m.id) }, { seat: seat.seat }).ok, true);
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    state.turn.phase = 'action';
+    state.turn.seat = 0;
+    const mat = state.mats[0];
+    // The printed example (p. 23): Venice's Ports facing the Adriatic Sea are
+    // Treviso, Verona, Venezia (a Large Port, 2) and Zara — NC 5.
+    const nc = P.Npr.nc(state, 'venice', 'ADRIATIC SEA');
+    assert.equal(nc.nc, 5);
+    assert.equal(new Set(nc.ports).size, 4);
+    for (const port of ['Treviso', 'Verona', 'Venezia', 'Zara']) {
+        assert.ok(nc.ports.includes(port), port);
+    }
+    state.wars = (state.wars || []).concat([{ id: 'w', attacker: 'ottomans', defender: 'venice',
+        since: { age: 1, round: 1 } }]);
+    mat.armies = (mat.armies || []).concat([{ where: 'ADRIATIC SEA', units: [{ type: 'lightShip', count: 2 }] }]);
+    const open = R(P).apply(state, { t: 'defendNprSea', where: 'ADRIATIC SEA' }, { seat: 0 });
+    assert.equal(open.ok, true, open.reason);
+    const battle = (state.battles || []).find(b => b.open);
+    assert.equal(battle.npr, 'venice');
+    assert.equal(battle.nprUnits, 5);
+    assert.equal(battle.sea, true);
+});

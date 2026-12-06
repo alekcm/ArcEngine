@@ -624,6 +624,29 @@ const EUNpr = {
     },
 
     /**
+     * §9.2 Naval Capacity of an NPR in one Sea Zone: the Tax Value of its own
+     * Ports and its Vassals' Ports facing that Zone. Used by §13.4 "NPRs
+     * defending Sea Zones": a PR moving Ships into an Enemy NPR's Zone is met by
+     * Light Ships equal to this number.
+     * @param {any} state
+     * @param {string} id
+     * @param {string} zone
+     * @returns {{nc:number, ports:string[]}}
+     */
+    nc(state, id, zone) {
+        const key = String(zone).toUpperCase();
+        const ports = [];
+        let nc = 0;
+        for (const province of this.allProvinces(state, id)) {
+            const port = EUGeography.port(province.name, state) || EUGeography.port(province.area, state);
+            if (!port || !(port.seas || []).some(z => String(z).toUpperCase() === key)) continue;
+            ports.push(province.name);
+            nc += Number(province.tax) || 0;
+        }
+        return { nc, ports };
+    },
+
+    /**
      * §§13.4, 13 "NPR Strength": the Tax Value of all its Provinces and Vassals'.
      * The aid prints the Realm's 1444 Base Tax, and §13 makes that the total of
      * its Provinces, so the printed number answers whenever the boards' tables

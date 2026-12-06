@@ -1174,6 +1174,28 @@ function nprDefence(state, id, area) {
 }
 
 /**
+ * §13.4 "NPRs defending Sea Zones": "Each time a PR moves any of their Ships
+ * into a Sea Zone adjacent to an Enemy NPR, they will engage you in a Naval
+ * Battle with a number of Light Ships equal to their NC for that Sea Zone."
+ * Only Ports that face this Zone count, and only NPRs at War with the mover do.
+ * @returns {Array<{npr:string, nc:number, ports:string[]}>}
+ */
+function nprSeaDefences(state, zone, seat) {
+    const mover = matOf(state, seat >= 0 ? (state.mats[seat] || {}).id : null);
+    const out = [];
+    for (const realm of EUNpr.realms()) {
+        const id = realm.id;
+        if (!EUNpr.isNpr(state, id)) continue;
+        const atWar = state.wars.some(w => !w.ended && ((w.attacker === id && w.defender === (mover && mover.id))
+            || (w.defender === id && w.attacker === (mover && mover.id))));
+        if (!atWar) continue;
+        const { nc, ports } = EUNpr.nc(state, id, zone);
+        if (nc > 0) out.push({ npr: id, nc, ports });
+    }
+    return out.sort((a, b) => b.nc - a.nc);
+}
+
+/**
  * The Leader an NPR force gets for one Battle (§13.4 "NPR behavior in Battle"):
  * a card from the top of the Military deck, kept only if it carries a Leader, and
  * discarded when the Battle ends. The deck is the table's own, so the draw and
@@ -1275,6 +1297,59 @@ EURules.add('defendNpr', {
         return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: cmd.npr,
             where: cmd.where, units: defence.units, mc: defence.mc, ally: defence.ally,
             leader: leader ? { name: leader.name, dice: leader.dice } : null } } };
+    },
+});
+
+/**
+ * §13.4 "NPRs defending Sea Zones": the Naval Battle a PR fights when it sails
+ * into a Zone an Enemy NPR's Ports face. The NPR fields Light Ships equal to its
+ * NC there; the Battle object is the same shape as the land one (`defender: -1`),
+ * so the dice, the Casualties and the Aftermath rules are the printed ones.
+ *   {where, npr?}
+ */
+EURules.add('defendNprSea', {
+    hint: 'морской бой с обороной NPR в зоне (§13.4)',
+    fields: { where: 'string', npr: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const zone = String(cmd.where || '').toUpperCase();
+        if (!zone) return { ok: false, reason: 'не указана зона' };
+        const mine = shipCount(mat, zone, null);
+        if (!mine) return { ok: false, reason: 'в этой зоне нет ваших кораблей' };
+        const open = (state.battles || []).find(b => b.open && b.where === zone);
+        if (open) return { ok: false, reason: 'бой в этой зоне уже идёт' };
+        const defences = nprSeaDefences(state, zone, ctx.seat);
+        if (!defences.length) return { ok: false, reason: 'NPR не обороняет эту зону' };
+        const pick = cmd.npr ? defences.find(d => d.npr === cmd.npr) : defences[0];
+        if (!pick) return { ok: false, reason: 'этот NPR не обороняет зону' };
+        // "If there are Ships Hostile to your NPR Enemy already located in the Sea
+        // Zone …, no Battle is triggered."
+        if (thirdPartyShipsVs(state, ctx.seat, zone, pick.npr)) {
+            return { ok: false, reason: 'в зоне уже стоят враждебные ему корабли: бой не начинается' };
+        }
+        const battle = {
+            id: 'battle-' + ((state.battleSeq || 0) + 1),
+            where: zone,
+            attacker: ctx.seat,
+            defender: -1,
+            npr: pick.npr,
+            nprUnits: pick.nc,
+            sea: true,
+            nprHits: 0,
+            nprLeader: pick.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
+            open: true,
+            round: 1,
+            dice: null,
+            wounds: {},
+            retreated: [],
+        };
+        state.battles = (state.battles || []).concat([battle]);
+        state.battleSeq = (state.battleSeq || 0) + 1;
+        state.pending = { kind: 'battle', seat: ctx.seat, where: zone };
+        return { ok: true, log: { kind: 'nprBattle', data: { seat: ctx.seat, npr: pick.npr,
+            where: zone, sea: true, ships: pick.nc, nc: pick.nc, ports: pick.ports } } };
     },
 });
 
@@ -5513,12 +5588,18 @@ EURules.add('fight', {
         const nprSide = battle.defender < 0;
         const atkArmy = armyAt(state.mats[battle.attacker], battle.where);
         const paper = nprSide ? sideUnits(state, battle, -1) : 0;
+        // A sea Battle (§13.4 "NPRs defending Sea Zones") is fought by Light Ships,
+        // which hit on the Artillery result exactly as any other Ship does (§9.9);
+        // a land Battle keeps the NPR's Infantry.
+        const nprUnit = battle.sea ? 'lightShip' : 'infantry';
         const defArmy = nprSide
-            ? (paper ? { where: battle.where, units: [{ type: 'infantry', count: paper, mercenary: false }] } : null)
+            ? (paper ? { where: battle.where, units: [{ type: nprUnit, count: paper, mercenary: false }] } : null)
             : armyAt(state.mats[battle.defender], battle.where);
         if (!atkArmy || !defArmy) return finishBattle(state, battle, null, null);
 
-        const sea = atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
+        const sea = battle.sea
+            ? true
+            : atkArmy.units.every(u => EURulesData.ARMY.SEA.includes(u.type));
         // §09a: a General with Battle Dice on its banner adds them, one Leader per
         // side. A Battle Action's own dice come on top, capped by the printed limit.
         if (cmd.dieKind && !Object.prototype.hasOwnProperty.call(EURulesData.WAR.DIE, cmd.dieKind)) {
@@ -6178,8 +6259,16 @@ EURules.add('naval', {
             return { ok: false, reason: 'порт не ваш: в чужой порт корабли не входят' };
         }
         const toZone = toPort ? null : toKey;
+        // §13.4 "NPRs defending Sea Zones": sailing into a Zone an Enemy NPR's
+        // Ports face is a Naval Battle. When there are no hostile Ships in the
+        // Zone already, the fight is opened here and its dice are rolled as any
+        // other; `hostileZoneShips` is the rule's own exception.
         if (toZone && nprHostileZone(state, ctx.seat, toZone) && !hostileZoneShips(state, ctx.seat, toZone)) {
-            return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны: морской бой с ними в этой сборке не сведён' };
+            const foes = nprSeaDefences(state, toZone, ctx.seat);
+            if (!foes.length) {
+                return { ok: false, reason: 'там стоят порты державы без игрока, с которой нет войны' };
+            }
+            cmd.engage = foes[0];
         }
         const cost = EURulesData.NAVAL.ACTIVATION_MP;
         if (mat.monarch.mil < cost) return { ok: false, reason: `нужна ${cost} военная власть` };
@@ -6260,6 +6349,24 @@ EURules.add('naval', {
             return { ok: true, battle, log: { kind: 'naval', data: {
                 seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true, strength: battle.strength } } };
         }
+        // §13.4: the Zone belongs to an Enemy NPR — the Naval Battle opens with the
+        // Ships in it, and the Turn stays with the mover until the dice are rolled.
+        if (cmd.engage) {
+            const foe = cmd.engage;
+            const openBattle = {
+                id: 'battle-' + ((state.battleSeq || 0) + 1),
+                where: toZone, attacker: ctx.seat, defender: -1,
+                npr: foe.npr, nprUnits: foe.nc, sea: true, nprHits: 0,
+                nprLeader: foe.nc >= EURulesData.NPR.LEADER_MIN_UNITS ? nprLeader(state) : null,
+                open: true, round: 1, dice: null, wounds: {}, retreated: [],
+            };
+            state.battles = (state.battles || []).concat([openBattle]);
+            state.battleSeq = (state.battleSeq || 0) + 1;
+            state.pending = { kind: 'battle', seat: ctx.seat, where: toZone };
+            return { ok: true, log: { kind: 'naval', data: {
+                seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: true,
+                npr: foe.npr, nprShips: foe.nc, strength: { [ctx.seat]: arriving, [-1]: foe.nc } } } };
+        }
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'naval', data: {
             seat: ctx.seat, to: toKey, ships: arriving, mp: cost, battle: false, next: turned.data.seat } } };
@@ -6270,6 +6377,27 @@ EURules.add('naval', {
 function hostileZoneShips(state, seat, zone) {
     return Object.entries(state.mats || {}).some(([key, mat]) => mat && Number(key) !== seat
         && shipCount(mat, zone, null) > 0);
+}
+
+/**
+ * §13.4 "NPRs defending Sea Zones": "If there are Ships Hostile to your NPR
+ * Enemy already located in the Sea Zone …, no Battle is triggered." These are
+ * somebody else's Ships at War with that NPR — not the mover's own Fleet, which
+ * is the very thing sailing in.
+ * @param {any} state
+ * @param {number} seat the mover
+ * @param {string} zone
+ * @param {string} npr
+ * @returns {boolean}
+ */
+function thirdPartyShipsVs(state, seat, zone, npr) {
+    for (const [key, mat] of Object.entries(state.mats || {})) {
+        if (!mat || Number(key) === seat) continue;
+        if (shipCount(mat, zone, null) <= 0) continue;
+        if (state.wars.some(w => !w.ended && ((w.attacker === mat.id && w.defender === npr)
+            || (w.defender === mat.id && w.attacker === npr)))) return true;
+    }
+    return false;
 }
 
 /**
