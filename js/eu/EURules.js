@@ -5169,6 +5169,20 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => EUBudget.taxIncome(mat).ducats >= Number(m[1]) },
     { re: /^Be the current Emperor of the Holy Roman Empire\.?$/,
         test: (state, mat) => !!mat.emperor },
+    { re: /^Own or Vassalize any (\d+)\+ Provinces in (.+)\.$/,
+        test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^([A-Za-z ]+?) has no \[Towns\] in (.+)\.$/,
+        test: (state, mat, m) => {
+            const key = m[1].trim().toLowerCase();
+            const other = Object.values(state.mats || {}).find(x => x && x.id === key);
+            if (!other) return true;
+            if (missionTargets(state, m[2], 'areas') === null) return null;
+            const names = missionList(m[2]).flatMap(t => {
+                const area = EUGeography.areaName(t, state);
+                return area ? areaProvinces(state, area) : [];
+            });
+            return !(other.towns || []).some(t => names.includes(t.name));
+        } },
     { re: /^Own or Vassalize (\d+)\+ Provinces in ((?:(?!, of which ).)+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'areas'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of these Distant Provinces: (.+)\.$/,
@@ -5227,6 +5241,33 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => allOwned(state, mat, m[1], true, 'provinces') },
 ];
 
+/** The verdict of one printed sentence, or null when no check reads it. */
+function verdictOf(state, mat, text) {
+    for (const check of MISSION_CHECKS) {
+        const m = check.re.exec(text);
+        if (m) return check.test(state, mat, m);
+    }
+    return null;
+}
+
+/**
+ * The verdict of a whole requirement. A requirement is one or more sentences that must all
+ * hold ("Own X. Have Y."). A sentence no check reads makes the whole unchecked (null).
+ */
+function requirementVerdict(state, mat, text) {
+    const whole = verdictOf(state, mat, text);
+    if (whole !== null && whole !== undefined) return whole;
+    const sentences = String(text || '').split(/(?<=\.)\s+(?=[A-Z])/).map(s => s.trim()).filter(Boolean);
+    if (sentences.length < 2) return whole;
+    let all = true;
+    for (const sentence of sentences) {
+        const v = verdictOf(state, mat, sentence);
+        if (v === null || v === undefined) return null;
+        if (!v) all = false;
+    }
+    return all;
+}
+
 function missionsInHand(state, mat) {
     const all = (typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [];
     const met = [];
@@ -5235,11 +5276,7 @@ function missionsInHand(state, mat) {
         if (held.scored) continue;
         const face = all.find(f => f.id === held.id);
         if (!face) { unchecked++; continue; }
-        let verdict = null;
-        for (const check of MISSION_CHECKS) {
-            const m = check.re.exec(face.requirement || '');
-            if (m) { verdict = check.test(state, mat, m); break; }
-        }
+        const verdict = requirementVerdict(state, mat, face.requirement || '');
         if (verdict === null || verdict === undefined) unchecked++;
         else if (verdict) met.push({ id: face.id, prestige: Number(face.prestige) || 0 });
     }

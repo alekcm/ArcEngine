@@ -525,3 +525,46 @@ test('итог §4.7: «Own X and Y» по территориям — колон
     assert.ok(parts() > 0, 'колонии на обеих территориях — выполнено');
     mat.colonies = [];
 });
+
+test('итог §4.7: «any N+ Provinces in», «England has no Towns in», и сочетание фраз через точку', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const towns = names => names.map(name => ({ name, area: P.Geo.province(name, state).area, size: 'small', capital: false, unrest: false }));
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    // MUSCOVY-RUSSIA-r01c05: "Own or Vassalize any 4+ Provinces in WHITE RUTHENIA, WESTERN UKRAINE, or EASTERN UKRAINE."
+    const ukraine = ['WHITE RUTHENIA', 'WESTERN UKRAINE', 'EASTERN UKRAINE'].flatMap(n => area(n).provinces);
+    assert.ok(ukraine.length >= 4, 'в этих областях есть четыре провинции');
+    mat.missions = [{ id: 'MUSCOVY-RUSSIA-r01c05', scored: false }];
+    mat.towns = towns(ukraine.slice(0, 3));
+    assert.equal(unchecked(), 0, 'требование читается');
+    assert.equal(parts(), 0, 'три провинции — мало');
+    mat.towns = towns(ukraine.slice(0, 4));
+    assert.ok(parts() > 0, 'четыре провинции — выполнено');
+    // FRANCE-r01c01: "England has no [Towns] in AQUITAINE and BRITTANY & NORMANDY." England at the table, with and without Towns there.
+    const three = P.State.create({ seed: 41 });
+    for (let i = 0; i < 3; i++) three.seats.push({ seat: i, name: 'Игрок ' + i, realm: null, ready: false, host: i === 0, connected: true });
+    for (const [seat, realm] of [[0, 'castile'], [1, 'france'], [2, 'england']]) {
+        P.R.apply(three, { t: 'pickRealm', realm }, { seat });
+        P.R.apply(three, { t: 'setReady', ready: true }, { seat });
+    }
+    P.R.apply(three, { t: 'start' }, { seat: 0 });
+    three.turn.phase = 'action';
+    three.turn.seat = 1;
+    const franceMat = three.mats[1];
+    const englandMat = three.mats[2];
+    assert.equal(englandMat.id, 'england', 'Англия за столом');
+    const parts3 = () => P.R.standings(three).find(r => r.seat === 1).parts.missions;
+    const aquitaine = P.Geo.snapshot(three).areas.find(a => a.name === 'AQUITAINE').provinces[0];
+    franceMat.towns = [];
+    franceMat.missions = [{ id: 'FRANCE-r01c01', scored: false }];
+    englandMat.towns = [{ name: aquitaine, area: 'AQUITAINE', size: 'small', capital: false, unrest: false }];
+    assert.equal(parts3(), 0, 'у Англии есть город в Аквитании — не выполнено');
+    englandMat.towns = [];
+    assert.ok(parts3() > 0, 'у Англии нет городов в этих областях — выполнено');
+    // Two sentences: a Rebel clause the state does not read keeps the whole unchecked.
+    mat.missions = [{ id: 'ENGLAND-r01c04', scored: false }];
+    assert.equal(unchecked(), 1, 'фраза про мятежи не читается — миссия не засчитывается и не отбрасывается молча');
+});
