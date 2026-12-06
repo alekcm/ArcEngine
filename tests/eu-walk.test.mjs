@@ -118,6 +118,13 @@ test('обход: четыре раунда всеми командами, ка�
     // An unnamed table prints no starting Missions or Province pairs to pick:
     // the refusal is the answer, and the walk reaches the commands that way.
     act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
+    // The Scenario's own lobby (S2-01 prints all three): the walking table is
+    // unnamed, so the DNPR and the variant answer that they need a Scenario page —
+    // the refusal IS the answer the walk reaches. The roster deal works anywhere.
+    act(0, { t: 'setDnprs', on: true }, { must: false, reached: true });
+    act(0, { t: 'setVariant', on: true }, { must: false, reached: true });
+    act(0, { t: 'seatRoster', humans: [{ seat: 0, realm: 'castile' }, { seat: 1, realm: 'france' }],
+        level: 'normal' }, { must: false, reached: true });
     act(0, { t: 'pickProvinces', index: 0 }, { must: false, reached: true });
     act(0, { t: 'start' });
     const seats = [0, 1, 2];

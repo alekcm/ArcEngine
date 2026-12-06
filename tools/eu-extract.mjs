@@ -1737,6 +1737,36 @@ function parseScenarios(realms, printCards = new Map()) {
                 }
             }
         }
+        // "### Variant with Muscovy" prints a whole way of playing S2-01: one PR
+        // replaced ("you can replace ›Austria with ›Muscovy, using Setup Card
+        // 005-1") and a list of Event swaps, per Age. Both halves are read, because
+        // the lobby offers the variant and the Event deck must follow it.
+        const mvAt = lines.findIndex(l => /^\s*#{2,4}\s*Variant with /i.test(l));
+        let variant = null;
+        if (mvAt >= 0) {
+            const block = lines.slice(mvAt + 1, mvAt + 14);
+            const swap = /replace\s*›?\s*([A-Z][\w' -]+?)\s+with\s*›?\s*([A-Z][\w' -]+?)\s*[,.]\s*(?:using\s+Setup Card\s*([\d-]+))?/i
+                .exec(block.join(' '));
+            if (swap) {
+                const swaps = [];
+                for (const line of block) {
+                    const row = /^\s*-\s*Age\s+(I{1,3}V?|IV)\s*:\s*(.+)$/i.exec(line);
+                    if (!row) continue;
+                    const AGE = { I: 1, II: 2, III: 3, IV: 4 };
+                    for (const pair of row[2].split('/')) {
+                        // "101-1 → 105-1" — the arrow is printed, the pair is the fact.
+                        for (const one of pair.split(',')) {
+                            const m2 = /([\dA-Z-]+)\s*→\s*([\dA-Z-]+)/.exec(one);
+                            if (m2) swaps.push({ age: AGE[row[1].toUpperCase()] || 1,
+                                out: m2[1].trim(), in: m2[2].trim() });
+                        }
+                    }
+                }
+                variant = { title: 'Variant with ' + swap[2].trim(),
+                    replaces: swap[1].trim(), with: swap[2].trim(),
+                    card: swap[3] || null, eventSwaps: swaps };
+            }
+        }
         const firstLine = lines.find(l => /1st Player Round 1/i.test(l)) || '';
         // "**1st Player Round 1:** ›Ottomans" — the bold markers sit between the
         // label and the name, so the whole remainder after the colon is matched.
@@ -1755,6 +1785,7 @@ function parseScenarios(realms, printCards = new Map()) {
             offLimitsAreas: overrides.offLimitsAreas || [],
             dynamicNprs: overrides.dynamicNprs || [],
             powerStruggles,
+            variant,
             missions: {
             picks,
             substitutions: (overrides.missions && overrides.missions.substitutions) || [],

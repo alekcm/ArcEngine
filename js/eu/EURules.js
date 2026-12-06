@@ -350,7 +350,7 @@ EURules.add('pickRealm', {
         // and a 1444-only Realm cannot leak into a 1618 lobby, or the reverse.
         // A named Scenario with a resolved Player Realms list (`data/scenarios.json`)
         // only seats the Realms it prints — S2-01 is 6 named Realms, not any 17.
-        const sc = scenarioOf(state);
+        const sc = tableScenario(state);
         const playable = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : [])
             .some(r => r.id === cmd.realm && !!EUPlayers.setupFor(r, state, sc));
         if (!playable) return { ok: false, reason: 'нет такой державы: ' + cmd.realm };
@@ -369,6 +369,169 @@ EURules.add('pickRealm', {
         if (old && old !== cmd.realm) delete state.realms[old];
         state.realms[cmd.realm] = { seat: ctx.seat };
         return { ok: true, log: { kind: 'pick', data: { realm: cmd.realm, from: old || null } } };
+    },
+});
+
+/**
+ * The lobby choices a Scenario page prints about the TABLE itself (S2-01):
+ * which DNPRs start, whether the printed variant replaces a Realm, and who sits
+ * in the seats. All three are the host's and all three are lobby-only — a table
+ * that has begun is not re-dealt.
+ *   { on: bool, dnprs?: string[], colours?: Record<string,string> }
+ */
+EURules.add('setDnprs', {
+    hint: 'стартовые DNPR: включить/выключить и выбрать, кто именно выходит на карту (лобби)',
+    fields: { on: 'bool', dnprs: 'array?', colours: 'object?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'DNPR выбирают в лобби' };
+        const sc = scenarioOf(state);
+        if (!sc) return { ok: false, reason: 'сценарий не назван: DNPR печатает его страница' };
+        if (!cmd.on) {
+            state.opts.dnprs = [];
+            return { ok: true, log: { kind: 'lobby', data: { dnprs: [] } } };
+        }
+        // The Realm list is the page's when it prints one ("we suggest using
+        // ›Denmark (pink), ›Portugal (green), and ›Mamluks (orange)"); otherwise the
+        // host names Realms and the colour comes from the card that will use it.
+        const printed = (sc.dynamicNprs || []).map(r => r.realm);
+        const wanted = Array.isArray(cmd.dnprs) && cmd.dnprs.length ? cmd.dnprs : printed;
+        const colours = cmd.colours || {};
+        const resolved = [];
+        for (const raw of wanted) {
+            const id = realmIdByTitle(raw) || (typeof raw === 'string' ? raw : null);
+            if (!id) return { ok: false, reason: 'такой державы нет: ' + raw };
+            const known = (sc.dynamicNprs || []).find(r => r.realm === id);
+            const colour = String(colours[id] || (known && known.colour) || '').toLowerCase() || null;
+            if (!colour) return { ok: false, reason: `укажите цвет DNPR для ${realmTitle(id)}` };
+            // One colour, one DNPR: an Event symbol "picks a DNPR of that colour".
+            if (resolved.some(r => r.colour === colour)) {
+                return { ok: false, reason: `цвет ${colour} уже занят` };
+            }
+            resolved.push({ realm: id, colour });
+        }
+        state.opts.dnprs = resolved;
+        return { ok: true, log: { kind: 'lobby', data: { dnprs: resolved } } };
+    },
+});
+
+/**
+ * Start with the printed variant (S2-01: "›Austria replaced by ›Muscovy, using
+ * Setup Card 005-1"). The page prints both halves — the Realm swap and the Event
+ * swaps — so the flag only says yes; what it means is read from the Scenario.
+ *   { on: bool }
+ */
+EURules.add('setVariant', {
+    hint: 'играть напечатанный вариант сценария (Muscovy вместо Austria) — лобби',
+    fields: { on: 'bool' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'вариант выбирают в лобби' };
+        const sc = scenarioOf(state);
+        if (!sc) return { ok: false, reason: 'сценарий не назван' };
+        if (!sc.variant || !sc.variant.replaces) {
+            return { ok: false, reason: `у сценария ${sc.id} напечатанного варианта нет` };
+        }
+        if (!cmd.on) {
+            state.opts.variant = false;
+            return { ok: true, log: { kind: 'lobby', data: { variant: false } } };
+        }
+        // The swap takes a Realm OUT of the printed roster and puts one IN: a seat
+        // already holding either of them would be left without a card.
+        const out = realmIdByTitle(sc.variant.replaces);
+        const into = realmIdByTitle(sc.variant.with);
+        if (!out || !into) return { ok: false, reason: 'вариант называет державы, которых нет в книге' };
+        const occupant = state.seats.find(s2 => s2.realm === out);
+        if (occupant) {
+            return { ok: false, reason: `сначала освободите место ${realmTitle(out)}: вариант заменяет её` };
+        }
+        state.opts.variant = true;
+        return { ok: true, log: { kind: 'lobby', data: { variant: true, replaces: out, with: into } } };
+    },
+});
+
+/**
+ * Who plays whom: the Scenario's printed roster dealt to seats, each one a person
+ * or a Bot, and the Realms nobody took played as Bots — "за кого играю я, за кого
+ * другие, кто останется ботом". The host makes the deal; a seat the host names is
+ * seated and ready, and every unclaimed printed PR gets a Bot in a free seat.
+ *   { humans?: Array<{seat: int, realm: string}>, bots?: object|string[], level?: string, fill?: bool }
+ */
+EURules.add('seatRoster', {
+    hint: 'раздать державы сценария: кто человек, кто бот, кто остаётся непринятым (лобби)',
+    fields: { humans: 'array?', bots: 'array?', level: 'string?', fill: 'bool?' },
+    roles: ['host'],
+    apply(state, cmd) {
+        if (state.phase !== 'lobby') return { ok: false, reason: 'состав стола выбирают в лобби' };
+        const sc = tableScenario(state);
+        if (!sc || !Array.isArray(sc.realms) || !sc.realms.length) {
+            return { ok: false, reason: 'у этого стола нет напечатанного состава держав' };
+        }
+        const level = EUBot.level(cmd.level || EURulesData.BOT.DEFAULT_LEVEL);
+        if (!level) return { ok: false, reason: 'такой сложности буклет не печатает: ' + cmd.level };
+        const humans = Array.isArray(cmd.humans) ? cmd.humans : [];
+        const botsWanted = Array.isArray(cmd.bots) ? cmd.bots : [];
+        const taken = new Map();
+        for (const one of humans) {
+            const seat = Number(one && one.seat);
+            const realm = realmIdByTitle(one && one.realm) || (one && one.realm);
+            if (!realm || !sc.realms.includes(realm)) {
+                return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${one && one.realm}` };
+            }
+            if (!(seat >= 0 && seat < state.opts.maxSeats)) {
+                return { ok: false, reason: 'нет такого места: ' + seat };
+            }
+            if (taken.has(realm)) return { ok: false, reason: 'держава названа дважды: ' + realmTitle(realm) };
+            taken.set(realm, { seat, bot: false });
+        }
+        for (const raw of botsWanted) {
+            const one = typeof raw === 'string' ? { realm: raw } : raw;
+            const realm = realmIdByTitle(one.realm) || one.realm;
+            if (!realm || !sc.realms.includes(realm)) {
+                return { ok: false, reason: `сценарий ${sc.id} не разыгрывает державу ${one.realm}` };
+            }
+            if (taken.has(realm)) return { ok: false, reason: 'держава названа дважды: ' + realmTitle(realm) };
+            taken.set(realm, { seat: null, bot: true });
+        }
+        // A Realm nobody took stays out of the game unless the host asks for Bots
+        // to fill the rest; `fill: false` is how a two-person table is set up.
+        const rest = sc.realms.filter(id => !taken.has(id));
+        if (cmd.fill !== false && rest.length) {
+            for (const id of rest) taken.set(id, { seat: null, bot: true });
+        }
+        // Seats: a person keeps the place they are already sitting in; a Bot takes
+        // the first place nobody holds. A place that held a Realm the host is
+        // re-dealing gives it up first — the deal is the whole table, not an add-on.
+        state.bots = {};
+        state.seats = state.seats.filter(s2 => !s2.realm || !taken.has(s2.realm));
+        const occupants = new Set(state.seats.map(s2 => s2.seat));
+        const rows = [];
+        for (const [realm, how] of taken) {
+            const human = !how.bot;
+            let seat = human && how.seat !== null && how.seat !== undefined ? Number(how.seat) : null;
+            if (seat === null) {
+                seat = [...Array(state.opts.maxSeats).keys()].find(i => !occupants.has(i));
+                if (seat === undefined) return { ok: false, reason: 'места за столом кончились' };
+            }
+            // A person may already hold the place; a Bot must not take a held one.
+            const sitting = state.seats.find(s2 => s2.seat === seat);
+            if (sitting && (!human || sitting.host === false && sitting.realm)) {
+                return { ok: false, reason: 'место уже занято: ' + seat };
+            }
+            if (sitting) {
+                sitting.realm = realm;
+                sitting.ready = true;
+            } else {
+                state.seats.push({ seat, name: human ? 'Игрок ' + (seat + 1) : 'Бот ' + (seat + 1),
+                    realm, ready: true, host: false, connected: true });
+                occupants.add(seat);
+            }
+            if (!human) state.bots[seat] = { realm, level: level.level };
+            rows.push({ seat, realm, bot: !human });
+        }
+        state.seats.sort((a, b) => a.seat - b.seat);
+        state.realms = Object.fromEntries(state.seats.filter(s2 => s2.realm).map(s2 => [s2.realm, { seat: s2.seat }]));
+        return { ok: true, log: { kind: 'lobby', data: { roster: rows } } };
     },
 });
 
@@ -404,7 +567,7 @@ EURules.add('start', {
     roles: ['host'],
     apply(state) {
         if (state.phase !== 'lobby') return { ok: false, reason: 'уже начато' };
-        const sc = scenarioOf(state);
+        const sc = tableScenario(state);
         const seated = state.seats.filter(s => s.realm);
         // Every side of the board starts only from printed setup cards: a Realm
         // this build has no card for cannot be dealt a mat (§3).
@@ -436,6 +599,16 @@ EURules.add('start', {
         if (state.seats.some(s => s.realm && !s.ready)) return { ok: false, reason: 'не все готовы' };
         const picks = sc && sc.missions && sc.missions.picks ? sc.missions.picks : 0;
         if (picks) {
+            // A BOT does not choose: its starting Missions are the first of its own
+            // green ones, taken here in the printed order, so a table of two people
+            // and four Bots is not held up by four seats that never answer.
+            for (const s of seated) {
+                if (!state.bots || !state.bots[s.seat]) continue;
+                if (((state.missionPicks || {})[s.seat] || []).length === picks) continue;
+                state.missionPicks = state.missionPicks || {};
+                state.missionPicks[s.seat] = startingMissions(state, s.realm)
+                    .map(m => m.id).slice(0, picks);
+            }
             const lacking = seated.filter(s => ((state.missionPicks || {})[s.seat] || []).length !== picks);
             if (lacking.length) {
                 return { ok: false, reason: `выберите по ${picks} стартовые миссии: ${lacking.map(s => realmTitle(s.realm)).join(', ')}` };
@@ -1461,6 +1634,61 @@ function scenarioOf(state) {
     return list.find(s2 => s2.id === want) || null;
 }
 EURules.scenarioOf = scenarioOf;
+
+/**
+ * The Scenario as THIS lobby has configured it: its own printed record, with the
+ * choices the host made in the lobby applied on top. Only what the page itself
+ * offers can be chosen — a variant the page does not print is not invented here.
+ *
+ * Choices live in `state.opts` (public: every seat sees the table it is buying
+ * into), and they are three, each printed by a Scenario page:
+ *   `variant`  — "### Variant with Muscovy" (S2-01): one PR replaced by another;
+ *   `dnprs`    — "### Dynamic NPRs (æ)": which DNPRs start on the board, and the
+ *                page's own colours, since an Event symbol matches a colour;
+ *   `roster`   — who plays whom: each printed PR is a person or a Bot.
+ * @returns {any|null} a shallow copy, so a caller may read `realms` freely
+ */
+function tableScenario(state) {
+    const base = scenarioOf(state);
+    if (!base) return null;
+    const opts = (state && state.opts) || {};
+    const sc = { ...base };
+    // The printed variant is a CHOICE: with it off, the page's own record stands and
+    // its Event swaps must not touch the deck. `variant: null` is what the Event
+    // deck reads to know there is nothing to swap.
+    if (!(opts.variant === true && base.variant)) sc.variant = null;
+    if (base.variant && opts.variant === true && base.variant.replaces) {
+        // The page names both sides in words; the Realm ids are the ones the
+        // Scenario already seats, so nothing new is introduced by the swap.
+        const out = realmIdByTitle(base.variant.replaces);
+        const into = realmIdByTitle(base.variant.with);
+        if (out && into) {
+            sc.realms = (base.realms || []).map(id => (id === out ? into : id));
+            // The replacement keeps the printed seat: turn order is by list index.
+            sc.replaced = { out, in: into, card: base.variant.card || null };
+        }
+    }
+    const picked = Array.isArray(opts.dnprs) ? opts.dnprs : null;
+    if (picked) {
+        // A colour is the page's ("Denmark (pink)"); an entry without one keeps the
+        // colour the Scenario printed for that Realm, when it printed one.
+        const printed = new Map(((base.dynamicNprs) || []).map(r => [r.realm, r.colour]));
+        sc.dynamicNprs = picked
+            .map(one => (typeof one === 'string' ? { realm: one } : one))
+            .filter(one => one && one.realm)
+            .map(one => ({ realm: one.realm, colour: one.colour || printed.get(one.realm) || null }));
+    }
+    return sc;
+}
+EURules.tableScenario = tableScenario;
+
+/** A Realm id from its printed title ("Muscovy", "Austria"), or null. */
+function realmIdByTitle(title) {
+    const list = (typeof EU_DATA !== 'undefined' ? EU_DATA.realms.realms : []) || [];
+    const key = String(title || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    return (list.find(r => String(r.name).replace(/\*/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '') === key)
+        || list.find(r => String(r.id).replace(/[^a-z0-9]+/g, '') === key) || {}).id || null;
+}
 
 /**
  * Is this Area off-limits for the Scenario in play (§2 "Boards and Areas in
@@ -8688,11 +8916,17 @@ EURules.eventDeck = function eventDeck(state, age, half) {
     const seated = new Set(state.seats.filter(s => s.realm).map(s => s.realm));
     // A named Scenario that prints its own Event decks (S2-01) deals each half of
     // the Age from its printed list, shuffled on its own (§16.1 and the book).
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const printed = sc && sc.eventDecks ? sc.eventDecks.find(d => d.age === age) : null;
     if (printed && half) {
+        // "Replace Events as follows" (S2-01's Muscovy variant): the printed pair
+        // is a swap of one card for another, read from the Scenario's own table.
+        const swaps = new Map(((sc.variant && sc.variant.eventSwaps) || [])
+            .filter(x => x.age === Number(age)).map(x => [x.out, x.in]));
         const ids = (half === 2 ? printed.second : printed.first) || [];
-        return EUState.shuffle(state, ids.filter(id => {
+        return EUState.shuffle(state, (swaps.size
+            ? ids.map(id => swaps.get(id) || id)
+            : ids.slice()).filter(id => {
             const card = eventById(id);
             if (!card) return false;
             // A Realm-Event of a Realm not at this table is never dealt (§16.1).
@@ -8728,7 +8962,7 @@ EURules.dealEvents = function dealEvents(state) {
     // §20.2: "reveal Events as in a 4-player game" — five cards, not three. A
     // Scenario that prints its own display size (S1-05: "place only 4 Events on
     // display … even if it has 4 players") overrides the generic +1.
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const size = sc && sc.eventDisplay
         ? sc.eventDisplay
         : (twoPlayerVariant(state) ? EURulesData.TWO_PLAYERS.DECK_AS_PLAYERS : seated)
@@ -10709,7 +10943,7 @@ function scorePowerStruggles(state) {
  * @returns {Record<string, string>} colour -> Realm id
  */
 function dnprByColour(state) {
-    const sc = scenarioOf(state);
+    const sc = tableScenario(state);
     const out = {};
     for (const row of (sc && sc.dynamicNprs) || []) {
         if (row && row.colour && row.realm) out[row.colour] = row.realm;

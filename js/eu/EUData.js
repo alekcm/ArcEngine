@@ -67631,6 +67631,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67670,6 +67671,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67730,6 +67732,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67785,6 +67788,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67838,6 +67842,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -67895,6 +67900,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -67949,6 +67955,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -68036,6 +68043,54 @@ const EU_DATA = {
             "Seven Years' War",
             "Napoleonic Wars"
           ],
+          "variant": {
+            "title": "Variant with Muscovy",
+            "replaces": "Austria",
+            "with": "Muscovy",
+            "card": "005-1",
+            "eventSwaps": [
+              {
+                "age": 1,
+                "out": "101-1",
+                "in": "105-1"
+              },
+              {
+                "age": 1,
+                "out": "101-2",
+                "in": "105-2"
+              },
+              {
+                "age": 2,
+                "out": "201-1",
+                "in": "205-1"
+              },
+              {
+                "age": 2,
+                "out": "259B",
+                "in": "205-2"
+              },
+              {
+                "age": 3,
+                "out": "34A-1",
+                "in": "305-1"
+              },
+              {
+                "age": 3,
+                "out": "364B",
+                "in": "305-2"
+              },
+              {
+                "age": 4,
+                "out": "401-1",
+                "in": "405-1"
+              },
+              {
+                "age": 4,
+                "out": "401-2",
+                "in": "405-2"
+              }
+            ]
+          },
           "missions": {
             "picks": 2,
             "substitutions": [
@@ -68431,6 +68486,7 @@ const EU_DATA = {
             "The Holy League",
             "The Deluge"
           ],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -68582,6 +68638,7 @@ const EU_DATA = {
             "The Holy League",
             "War of Spanish Succession"
           ],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -69026,6 +69083,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -69691,6 +69749,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70361,6 +70420,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70676,6 +70736,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -70981,6 +71042,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -71516,6 +71578,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -71845,6 +71908,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -72218,6 +72282,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -73033,6 +73098,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -73099,6 +73165,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
@@ -73139,6 +73206,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": 2,
             "substitutions": [],
@@ -73899,6 +73967,7 @@ const EU_DATA = {
           "offLimitsAreas": [],
           "dynamicNprs": [],
           "powerStruggles": [],
+          "variant": null,
           "missions": {
             "picks": null,
             "substitutions": [],
