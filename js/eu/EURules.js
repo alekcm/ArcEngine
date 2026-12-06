@@ -4756,6 +4756,39 @@ function countAdjacentOwned(state, mat, areaText, withVassals) {
     return [...owned].filter(n => snapshot.provinces[n] && region.has(EUColonies.upper(snapshot.provinces[n].area))).length;
 }
 
+/** The Realm's seat key in state.mats (the table keys mats by seat). */
+function seatOf(state, mat) {
+    return Object.keys(state.mats || {}).find(k => state.mats[k] === mat);
+}
+
+/** Trade Protection slots the Realm occupies, per Sea Zone, with the Trade Nodes next to each (§09b). */
+function occupiedSlots(state, mat) {
+    const seat = seatOf(state, mat);
+    if (seat === undefined) return [];
+    const out = [];
+    for (const [zone, row] of Object.entries(state.protection || {})) {
+        const count = Number(row && row[seat]) || 0;
+        if (count > 0) out.push({ zone, count, nodes: (EUGeography.sea(zone) || {}).nodes || [] });
+    }
+    return out;
+}
+
+/** Sea Zones where the Realm has Light Ships at sea, with the Trade Nodes next to each. */
+function lightShipZones(mat) {
+    const out = [];
+    for (const army of mat.armies || []) {
+        const light = (army.units || []).reduce((n, u) => n + (u.type === 'lightShip' ? u.count : 0), 0);
+        const zone = light > 0 && EUGeography.sea(army.where);
+        if (zone) out.push({ zone: zone.name, nodes: zone.nodes || [] });
+    }
+    return out;
+}
+
+/** Distinct Trade Nodes next to a list of Sea Zones. */
+function distinctNodes(zones) {
+    return new Set(zones.flatMap(z => z.nodes)).size;
+}
+
 /** Ships of one kind the Realm holds, in every Army and Fleet (mission checks). */
 function fleetCount(mat, kind) {
     return (mat.armies || []).reduce((n, a) => n + (a.units || [])
@@ -5444,6 +5477,14 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countAdjacentOwned(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ Provinces adjacent to (?!the )((?![^.]*Sea Zone)[^.]+)\.$/,
         test: (state, mat, m) => { const n = countAdjacentOwned(state, mat, m[2], false); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Occupy (\d+)\+ Trade Protection [Ss]lots, adjacent to (?:a total of )?at least (\d+) Trade Nodes(?: in total)?\.$/,
+        test: (state, mat, m) => {
+            const slots = occupiedSlots(state, mat);
+            const count = slots.reduce((n, z) => n + z.count, 0);
+            return count >= Number(m[1]) && distinctNodes(slots) >= Number(m[2]);
+        } },
+    { re: /^Have Light Ships adjacent to (\d+)\+ Maritime Trade Nodes\.$/,
+        test: (state, mat, m) => distinctNodes(lightShipZones(mat)) >= Number(m[1]) },
     { re: /^Own (?!or |all |\d)([^.]+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[1], false, 'provinces'); return n === null ? null : n === missionList(m[1]).length; } },
     { re: /^Own or Vassalize ((?!\d)[^.]+)\.$/,

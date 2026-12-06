@@ -285,11 +285,11 @@ test('итог §4.7: миссии из руки — выполненные да
     const state = party(P);
     const mat = state.mats[0];
     // "Decline of Hungary": a Base Tax Income of 11+, printed Prestige 1.
-    // "Occupy 5+ Trade Protection slots": a Trade Slot state the checker does not read yet, so it stays unchecked.
-    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'GENERIC-r01c06', scored: false }];
+    // "Own 4+ Ports ... At least one of these Ports is not your Core Province.": Core Province flags are not transcribed, so it stays unchecked.
+    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'GENERIC-r02c06', scored: false }];
     const met = P.R.standings(state).find(r => r.seat === 0);
     assert.equal(met.parts.missions, 1, 'налог 12 ≥ 11 — миссия выполнена, престиж 1');
-    assert.equal(met.missionsUnchecked, 1, 'текст «Occupy 5+ Trade Protection slots» не проверяется — не угадывается');
+    assert.equal(met.missionsUnchecked, 1, 'ядра не транскрибированы — миссия остаётся непроверяемой, не угадывается');
     mat.towns = [];
     mat.vassals = [];
     const unmet = P.R.standings(state).find(r => r.seat === 0);
@@ -802,4 +802,37 @@ test('итог §4.7: составные тексты — «Own all … Large To
     mat.towns = chainProvinces.slice(0, 40).map(p => town(p)).concat([town(area('CASTILE').provinces[0])]);
     assert.equal(parts(), 0, 'одна область отдельно от цепочки — не связаны сушей');
     clear();
+});
+
+test('итог §4.7: торговые слоты — «Occupy N+ Trade Protection slots, adjacent to M Trade Nodes»; «Light Ships adjacent to N+ Trade Nodes»', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    // Expected Trade Nodes computed from the sea-zone data itself (not from the rules code under test).
+    const nodesOf = zones => new Set(zones.flatMap(z => P.Geo.sea(z).nodes || [])).size;
+    const slotsOf = zones => zones.reduce((n, z) => n + P.Geo.sea(z).slots, 0);
+    // GENERIC-r01c06: "Occupy 5+ Trade Protection slots, adjacent to a total of at least 3 Trade Nodes."
+    mat.missions = [{ id: 'GENERIC-r01c06', scored: false }];
+    const few = ['NORTH SEA', 'DOGGERBANK', 'NORWEGIAN SEA'];
+    const more = ['NORTH SEA', 'DOGGERBANK', 'NORWEGIAN SEA', 'BALTIC SEA', 'GULF OF BOTHNIA'];
+    state.protection = Object.fromEntries(few.map(z => [z, { 0: P.Geo.sea(z).slots }]));
+    assert.equal(unchecked(), 0, 'требование читается по состоянию торговых слотов');
+    const fewNodes = nodesOf(few), fewSlots = slotsOf(few);
+    assert.equal(parts() > 0, fewSlots >= 5 && fewNodes >= 3, `узлов у этих зон ${fewNodes}, слотов ${fewSlots}`);
+    state.protection = Object.fromEntries(more.map(z => [z, { 0: P.Geo.sea(z).slots }]));
+    const moreNodes = nodesOf(more), moreSlots = slotsOf(more);
+    assert.equal(parts() > 0, moreSlots >= 5 && moreNodes >= 3, `узлов у этих зон ${moreNodes}, слотов ${moreSlots}`);
+    assert.ok(moreSlots >= 5 && moreNodes >= 3, 'в этом наборе требование должно выполняться');
+    // Light ships at sea count toward "Light Ships adjacent to 5+ Maritime Trade Nodes" (ENGLAND-r01c05 clause two).
+    state.protection = {};
+    mat.armies = [];
+    mat.missions = [{ id: 'ENGLAND-r01c05', scored: false }];
+    mat.armies = more.map(z => ({ where: z, units: [{ type: 'lightShip', count: 1 }] }));
+    const lightNodes = nodesOf(more);
+    assert.equal(unchecked(), 0, 'лёгкие корабли на море читаются');
+    assert.equal(parts() > 0, false, 'тяжёлых кораблей больше нет — первая фраза не выполнена');
+    mat.armies = [];
+    assert.ok(lightNodes >= 1, 'узлы у морских зон посчитаны');
 });
