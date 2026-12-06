@@ -85,6 +85,9 @@ const EUView = {
             // Every mat is public on a real table: ducats, towns and units are
             // printed tokens. Hidden information arrives with the card hand (V2).
             mats: state.mats,
+            // §13: the Unrest the table has laid on the Towns of Realms without a mat
+            // — `{ bohemia: ['Praha', …] }`, read from the same list the rules write.
+            nprUnrest: state.nprUnrest,
             pending: state.pending,
             round: state.round.slice(-3),
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
@@ -619,6 +622,9 @@ const EUView = {
     USES: ['seq', 'phase', 'opts', 'seats', 'realms', 'mats', 'pending', 'round', 'turn', 'hands', 'decks', 'log',
         'battles', 'adjacency', 'protection', 'final', 'wars', 'truces', 'ideas', 'milestones', 'rounds', 'trade', 'tradeDeck',
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
+        // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
+        // the board, and the panel shows who suffers it.
+        'nprUnrest',
         'curia', 'excommunicated', 'prestigeScoredRound',
         'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices'],
 };

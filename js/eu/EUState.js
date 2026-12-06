@@ -81,6 +81,11 @@ const EUState = {
         curia: 'public',
         // V24: the Realm carrying the Excommunicated token, if any (§19.3).
         excommunicated: 'public',
+        // V25: Unrest on the Towns of a Realm with no mat (§13, §14.1). A seat's
+        // Unrest lives on its Towns (`mat.towns[i].unrest`); an NPR owns Towns too,
+        // and an Event that says "add [Unrest] to all [Towns] in BOHEMIA" must be
+        // able to put it there. `{ 'bohemia': ['Praha'] }`.
+        nprUnrest: 'public',
         // V24: which Round's Prestige (Phase 4, Step E) was already scored.
         prestigeScoredRound: 'public',
         // V25 (§21): the Realms whose player left the game — their Towns and
@@ -194,6 +199,8 @@ const EUState = {
             // V24: the Curia starts empty; a Scenario seats its printed opening.
             curia: { track: [], roma: null, actions: 0, round: '', crusade: null },
             excommunicated: null,
+            // V25: the same tracks as a mat, for the Realms that have no mat.
+            nprUnrest: {},
             prestigeScoredRound: '',
             retired: [],
             eliminated: [],

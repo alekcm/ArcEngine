@@ -670,7 +670,15 @@ const EUEffects = {
                 const hit = EUNpr.realms().find(r => stem.length > 2 && r.id.startsWith(stem.toLowerCase()));
                 if (hit) of = hit.id;
             }
-            return { kind: 'realm', of, word };
+            // "all [Towns] and [Vassal tokens] on ›Hungarian Core Provinces": the
+            // Realm's land is more than one Area, so the answer is EVERY Area it
+            // holds — `all` tells the caller to write the token in each of them.
+            const all = /\ball\s+(?:\[[^\]]+\]|\[Royal Marriage tokens\]|their)\b/i.test(text)
+                || /\bCore Provinces\b/i.test(text);
+            // "Core Provinces" narrows the Realm's land to the Areas its own name
+            // prints (a Realm that holds a Vassal's Area does not print its name there).
+            const core = /\bCore Provinces\b/i.test(text);
+            return { kind: 'realm', of, word, all, core };
         }
         if (/\bthe chosen Realm\b/i.test(text) || /\bthe chosen Realm\b/i.test(text)) {
             const named = /\bwith either\s+(?:the\s+|›)?([A-Za-zÀ-Þ][A-Za-zÀ-Þ .'’-]+?)\s+or\s+/i.exec(text);
@@ -858,7 +866,11 @@ const EUEffects = {
             // between the verb and the Thing it lands on — one Unrest per Town, up to
             // that count. The printed number is the number of Towns, not of Unrest.
             const townsAfter = /^\s*(?:to|on)\s+(\d+)\s+\[Towns\]/i.exec(text.slice(m.index + m[0].length));
-            if (resource.field === 'unrest' && townsAfter) step.amount = sign * Number(townsAfter[1]);
+            if (resource.field === 'unrest' && townsAfter) {
+                step.amount = sign * Number(townsAfter[1]);
+                // "to 2 [Towns]" — the printed number counts TOWNS, not Unrest.
+                step.townsCounted = true;
+            }
             // "add [Unrest] to all [Towns] … in NAPLES" — the Towns of EVERY Realm in
             // that Area, not the actor's own: the card names the place, not the owner.
             // The same for "add [Unrest] to 2 [Towns]/[Vassal tokens]" — the Towns of
@@ -867,6 +879,8 @@ const EUEffects = {
                 && (/\ball\s+\[Towns\]/i.test(text) || /\b\d+\s+\[Towns\](?:\/|\s+and)/i.test(text))
                 && !/\byour\s+\[Towns\]/i.test(text)) {
                 step.everyOwner = true;
+                // "all [Towns] and [Vassal tokens]" is every Town; "2 [Towns]" is two.
+                step.allTowns = /\ball\s+\[Towns\]/i.test(text);
             }
             // A token is placed somewhere the sentence names: an Area for Influence
             // and a Claim, a Realm for an Alliance and a Royal Marriage. A sentence

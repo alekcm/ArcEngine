@@ -2107,6 +2107,31 @@ function answerPlace(state, mat, step) {
     // "on ›Hungarian Core Provinces" — the land the named Realm holds, read from
     // its mat when it sits here, else from the boards.
     if (place.kind === 'realm' || place.kind === 'chosen') {
+        // "on ›Hungarian Core Provinces": the card prints the ADJECTIVE, and the earlier
+        // resolution step (in `answerPlace`) only ran when the name did not resolve.
+        // The reader already resolved it to `of`, so nothing is left to guess here.
+        // A Realm with no mat (§13) is read from the boards, exactly as a seat is:
+        // `landOf` takes a mat, so an NPR's land comes from `EUNpr.provinces`.
+        if (place.of && !matOf(state, place.of) && typeof EUNpr !== 'undefined'
+            && EUNpr.realmById(String(place.of))) {
+            const nprLand = EUNpr.provinces(state, place.of)
+                .map(p => String(p.area || '').toUpperCase()).filter(Boolean);
+            // "‹Hungarian› Core Provinces" is the land the Realm's own name prints —
+            // ROYAL HUNGARY and HUNGARIAN PLAIN — not the Areas it happens to hold
+            // through a Vassal (SERBIA & ALBANIA is Serbia's, not Hungarian).
+            const word = String(place.word || place.of).toLowerCase()
+                .replace(/(?:i?an|ese|ish|ic|n)$/, '');
+            // The name may stand at the start or the end of the Area's own name:
+            // "HUNGARIAN PLAIN" and "ROYAL HUNGARY" are both the Hungarian land.
+            const own = [...new Set(nprLand)].filter(a => EUGeography.area(a)
+                && (!place.core || a.toLowerCase().split(/[^a-z]+/).some(w => w.startsWith(word))));
+            const names = (place.core && own.length ? own : [...new Set(nprLand)].filter(a => EUGeography.area(a))).sort();
+            if (names.length) {
+                return place.all
+                    ? { areas: names, area: names[0], why: 'все области державы ' + place.of }
+                    : { area: names[0], why: 'земли державы ' + place.of };
+            }
+        }
         // A ›Adjective the Realm table cannot resolve is still a word the map may
         // print: the Area named after it is the answer (`word` carries it).
         if (!place.of && place.word) {
@@ -2131,6 +2156,16 @@ function answerPlace(state, mat, step) {
             if (hit) of = hit.id;
         }
         place.of = of;
+        // "all [Towns] … on ›Hungarian Core Provinces": the Realm's land is many
+        // Areas, and the token goes in each one (`answerAreas` below).
+        if (place.all) {
+            const other0 = matOf(state, of);
+            const land0 = other0
+                ? EURules.landOf(state, other0).map(p => String(p.area || '').toUpperCase())
+                : (EUNpr.realmById(String(of)) ? EUNpr.provinces(state, of).map(p => String(p.area || '').toUpperCase()) : []);
+            const names0 = [...new Set(land0)].filter(a => EUGeography.area(a)).sort();
+            if (names0.length) return { areas: names0, area: names0[0], why: 'все области державы ' + of };
+        }
         const other = matOf(state, of);
         const theirs = other
             ? EURules.landOf(state, other).map(p => String(p.area || '').toUpperCase())
@@ -2187,10 +2222,107 @@ function answerPlace(state, mat, step) {
 function placeRefusal(place) {
     if (!place) return 'место токена не названо';
     if (place.kind === 'chosen') return 'выбранная держава не названа картой или у неё нет областей';
-    if (place.kind === 'realm') return 'у названной державы нет областей на карте';
+    if (place.kind === 'realm') {
+        return 'у державы «' + (place.word || place.of || '') + '» нет областей на карте';
+    }
     if (place.kind === 'near' || place.kind === 'nearOwn') return 'рядом с владениями нет области на карте';
     if (place.kind === 'above') return 'карта ссылается на область выше, но ни одна не выбрана';
     return 'место токена не читается';
+}
+
+/**
+ * The Towns of the Realms that have NO mat, inside one Area (§13: an NPR owns its
+ * Provinces the same way a seat owns its Towns). Read from `EUNpr.provinces`, the
+ * same table the Siege rules read.
+ * @returns {Array<{realm:string, town:string}>}
+ */
+function nprTownsIn(state, area) {
+    if (typeof EUNpr === 'undefined') return [];
+    const key = String(area || '').toUpperCase();
+    if (!key) return [];
+    const seated = new Set(Object.values(/** @type {Record<string, any>} */ (state.mats || {}))
+        .filter(Boolean).map(m => m.id));
+    const out = [];
+    for (const realm of EUNpr.realms()) {
+        if (seated.has(realm.id)) continue;
+        for (const province of EUNpr.provinces(state, realm.id)) {
+            if (String(province.area || '').toUpperCase() === key) {
+                out.push({ realm: realm.id, town: province.name });
+            }
+        }
+    }
+    return out;
+}
+
+/**
+ * Unrest on a Town of a Realm with no mat (§14.1). The token is the same token a
+ * seat's Town carries; it lives in `state.nprUnrest` because there is no mat.
+ * @returns {boolean} whether anything changed
+ */
+/**
+ * One Event step aimed at a Realm that has no mat (§13): Unrest lands on its Towns,
+ * a Rebel Unit on the board of its Area. A field with no NPR track is refused in
+ * the open — never silently lost.
+ * @returns {{field:string, who:string, amount:number, before:any, after:any,
+ *   printed:string, clamped:boolean, areas?:string[], rows?:Array<any>, refused?:string}}
+ */
+function applyNprStep(state, step) {
+    const realmId = String(step.who);
+    // The Areas the step is about: the place it carries (answered from the boards),
+    // or the Area it names outright.
+    const answer = step.place ? answerPlace(state, null, step) : null;
+    const areas = step.area ? [String(step.area).toUpperCase()]
+        : (answer && answer.areas ? answer.areas
+            : (answer && answer.area ? [String(answer.area).toUpperCase()] : []));
+    if (!areas.length) {
+        return { field: step.field, who: realmId, amount: step.amount, before: null, after: null,
+            printed: step.printed, clamped: false,
+            refused: step.place ? placeRefusal(step.place) : 'карта не назвала область' };
+    }
+    if (step.field === 'unrest') {
+        // "all [Towns]" is every Town of the Realm in those Areas; "2 [Towns]" is two.
+        const rows = [];
+        let left = (step.allTowns || step.everyOwner) ? Infinity : Math.abs(step.amount);
+        for (const area of areas) {
+            for (const town of nprTownsIn(state, area)) {
+                if (town.realm !== realmId) continue;
+                if (left <= 0) break;
+                const moved = applyNprUnrest(state, realmId, town.town, step.amount > 0);
+                if (moved) { rows.push({ area, town: town.town, after: step.amount > 0 ? 1 : 0, npr: true }); left -= 1; }
+            }
+        }
+        return { field: 'unrest', who: realmId, amount: step.amount, areas, rows, before: null,
+            after: rows.length, printed: step.printed, clamped: left > 0 && left !== Infinity,
+            refused: rows.length ? undefined : 'у державы «' + realmId + '» нет городов в этой области' };
+    }
+    if (step.field === 'rebelUnits') {
+        // §14.1: Rebel Units stand in the Area, not on a mat — the board carries them
+        // for the whole table, whoever owns the land.
+        state.rebels = state.rebels || {};
+        const rows = [];
+        let left = Math.abs(step.amount);
+        for (const area of areas) {
+            if (left <= 0) break;
+            state.rebels[area] = (state.rebels[area] || 0) + left;
+            rows.push({ area, count: left });
+            left = 0;
+        }
+        return { field: 'rebelUnits', who: realmId, amount: step.amount, areas, rows,
+            before: null, after: rows.reduce((n, r) => n + r.count, 0), printed: step.printed,
+            clamped: false };
+    }
+    return { field: step.field, who: realmId, amount: step.amount, before: null, after: null,
+        printed: step.printed, clamped: false,
+        refused: 'у державы «' + realmId + '» нет планшета: [' + (step.resource || step.field) + '] ставить некуда' };
+}
+
+function applyNprUnrest(state, realmId, town, on) {
+    state.nprUnrest = state.nprUnrest || {};
+    const list = state.nprUnrest[realmId] = state.nprUnrest[realmId] || [];
+    const at = list.findIndex(t => String(t).toLowerCase() === String(town).toLowerCase());
+    if (on && at < 0) { list.push(town); return true; }
+    if (!on && at >= 0) { list.splice(at, 1); return true; }
+    return false;
 }
 
 function applyRebelStep(state, mat, step) {
@@ -2206,6 +2338,14 @@ function applyRebelStep(state, mat, step) {
         for (const { mat: owner } of matsAtTable(state)) {
             const got = applyRebelStep(state, owner, Object.assign({}, step, { everyOwner: false }));
             if (!got.refused) rows.push({ realm: owner.id, ...got });
+        }
+        // §13: an NPR owns Towns too. "add [Unrest] to all [Towns] in BOHEMIA" names
+        // the Towns of the Area, and Bohemia has no mat — its Unrest is written to
+        // `state.nprUnrest` so a card that says it did something did it.
+        for (const npr of nprTownsIn(state, area)) {
+            const moved = applyNprUnrest(state, npr.realm, npr.town, step.amount > 0);
+            if (moved) rows.push({ realm: npr.realm, area, town: npr.town,
+                after: step.amount > 0 ? 1 : 0, npr: true });
         }
         return { field: step.field, who: mat.id, area, amount: step.amount, before: null,
             after: rows.length, printed: step.printed, clamped: false,
@@ -8433,20 +8573,40 @@ function applyEventStep(state, step) {
             after: moved.milestones.length + moved.ideas.length, printed: step.printed,
             clamped: moved.left > 0, replaced: moved };
     }
+    // A step of an Event that names a Realm with NO mat (§13): the card still says
+    // what happens, and what happens to it lands on the Towns it owns — the same
+    // `EUNpr.provinces` table the Siege rules read. Nothing is written to a mat, and
+    // nothing is guessed: a field with no NPR track is refused in the open.
+    if (step.who && !matOf(state, step.who)
+        && typeof EUNpr !== 'undefined' && EUNpr.realmById(String(step.who))) {
+        return applyNprStep(state, step);
+    }
     // "Place a total of 4 [Rebel Units] in the affected Areas": the Areas this
     // card has already touched are the ones the Units go to, one Unit each until
     // the card's own count is spent. A card that touched none says so.
     if (field === 'rebelUnits' && step.affected) {
+        // "Place a TOTAL of 4 [Rebel Units] in the affected Areas": all four Units
+        // are placed, spread one Area at a time until the printed count is spent —
+        // the card's own word "total" is the bound, not a per-Area rate.
         const touched = [...new Set(((state.eventTouched || []).map(x => String(x || '').toUpperCase())).filter(Boolean))];
         const landed = [];
         let left = step.amount;
         for (const area of touched) {
             if (left <= 0) break;
-            const moved = applyRebelUnits(target, area, Math.min(left, 1));
+            const moved = applyRebelUnits(target, area, left);
             if (moved.after > moved.before) { landed.push(area); left -= moved.after - moved.before; }
         }
+        // Every Area took what it could: the rest goes where the card pointed first.
+        if (left > 0 && touched.length) {
+            const first = touched[0];
+            const more = applyRebelUnits(target, first, left);
+            if (more.after > more.before) left -= more.after - more.before;
+        }
+        // `after` is how many Units stand in the Areas once the card is done — the
+        // printed count less whatever the board had no room for.
         return { field: 'rebelUnits', who: target.id, amount: step.amount, areas: touched,
-            landed, before: null, after: landed.length, printed: step.printed, clamped: left > 0,
+            landed: [...new Set(landed)], placed: step.amount - left,
+            before: null, after: step.amount - left, printed: step.printed, clamped: left > 0,
             refused: touched.length || left <= 0 ? undefined
                 : 'карта не назвала ни одной затронутой области' };
     }
@@ -8467,6 +8627,35 @@ function applyEventStep(state, step) {
             return { field: step.field, who: target.id, amount: 0, before: null, after: null,
                 printed: step.printed, clamped: false,
                 refused: placeRefusal(step.place) };
+        }
+        // "all [Towns] … on ›Hungarian Core Provinces": the card names a Realm, and
+        // its land is many Areas — the token goes in EVERY one of them, and the
+        // count of Towns is the card's own number printed beside the symbol.
+        if (answered.areas && answered.areas.length > 1) {
+            const rows = [];
+            // "all [Towns] …": every Town of the Realm in every one of its Areas.
+            // "2 [Towns] …": two Towns in total, one Area at a time. The token goes
+            // to whoever HOLDS the Town — the card names the place, not the owner —
+            // so `everyOwner` stays on, and a Realm with no mat is written to its
+            // own Unrest list by `applyRebelStep`.
+            let left = step.allTowns ? Infinity : Math.abs(step.amount);
+            for (const area of answered.areas) {
+                if (left <= 0) break;
+                const want = Math.min(left, step.allTowns ? 99 : 1);
+                const applied = applyEventStep(state, Object.assign({}, step, { place: null,
+                    area, everyOwner: step.everyOwner, amount: step.amount > 0 ? want : -want }));
+                if (applied && !applied.refused) {
+                    rows.push({ area, after: applied.after, rows: applied.rows || null });
+                    left -= (applied.rows && applied.rows.length ? applied.rows.length : 1);
+                }
+            }
+            return rows.length
+                ? { field: step.field, who: target.id, amount: step.amount, area: answered.areas[0],
+                    areas: rows.map(r => r.area), rows, before: null,
+                    after: rows.reduce((n, r) => n + (r.after || 0), 0), printed: step.printed,
+                    clamped: left > 0 && left !== Infinity, placeOf: answered.why }
+                : { field: step.field, who: target.id, amount: 0, before: null, after: null,
+                    printed: step.printed, clamped: false, refused: placeRefusal(step.place) };
         }
         step = Object.assign({}, step, { area: answered.area, place: null, placeOf: answered.why });
     }
@@ -8690,6 +8879,13 @@ function applyFactWar(state, step) {
                 .some(p => areas.includes(String(p.area || '').toUpperCase())
                     && (p.town || p.vassal || (mat.towns || []).some(t => String(t.area || '').toUpperCase() === String(p.area || '').toUpperCase())));
             if (holds) owners.push(mat.id);
+        }
+        // §13: an NPR holding a Town in those Areas is an Owner too, and a War on it
+        // is a War the rules already allow (`state.wars` keeps NPR sides by id).
+        for (const area of areas) {
+            for (const npr of nprTownsIn(state, area)) {
+                if (!owners.includes(npr.realm)) owners.push(npr.realm);
+            }
         }
         const done = [];
         for (const owner of owners) {
