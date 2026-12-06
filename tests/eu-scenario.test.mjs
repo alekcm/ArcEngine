@@ -41,7 +41,7 @@ test('сценарии: data/scenarios.json несёт S2-01 с 6 держава
     for (const area of ['ASTRAKHAN', 'KAZAKHSTAN', 'KARELIA', 'POMORYE']) assert.ok(s2.offLimitsAreas.includes(area), area);
     assert.equal(s2.missions.picks, 2);
     assert.deepEqual(plain(s2.missions.substitutions), [
-        { realm: 'poland', remove: 'POLAND-r01c07', add: 'SECONDARY-REALMS-r01c03' },
+        { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
     ]);
 });
 
@@ -149,13 +149,15 @@ test('Миссии: Польша в S2-01 получает generic 2F вмест
     // is replaced from Poland's own deck, until the substitute comes up.
     const seat = state.seats.find(s => s.realm === 'poland').seat;
     state.turn.phase = 'action';
-    for (let i = 0; i < 12 && !poland.missions.some(m => m.id === 'SECONDARY-REALMS-r01c03'); i++) {
+    for (let i = 0; i < 12 && !poland.missions.some(m => m.id === 'GENERIC-r02c06'); i++) {
         const held = poland.missions[0];
         const res = P.R.apply(state, { t: 'scoreMission', id: held.id }, { seat });
         assert.equal(res.ok, true, res.reason);
     }
-    assert.ok(poland.missions.some(m => m.id === 'SECONDARY-REALMS-r01c03'),
-        'generic 2F («Baltic Ports») должна быть достижима из колоды Польши');
+    assert.ok(poland.missions.some(m => m.id === 'GENERIC-r02c06'),
+        'generic 2F («Dominate Trade», GENERIC-r02c06) должна быть достижима из колоды Польши');
+    assert.ok(!poland.missions.some(m => String(m.id).startsWith('SECONDARY-REALMS')),
+        'Secondary Realms не входят в колоду Польши: сценарий её не называет');
 });
 
 test('Миссии: выбор двух из зелёных стартовых миссий, до старта и тайно', () => {
@@ -401,6 +403,20 @@ test('События S2-01: колоды по эпохам и половинам
     assert.ok(age4.first.includes('44A-1'), '44-1 в первой половине Эпохи IV — это 44A-1');
 });
 
+test('итог §4.7: колоды кончились только после второй половины Эпохи IV, а не после первой', () => {
+    const P = page();
+    const state = started(P, 'S2-01', S2_REALMS);
+    // Age IV, first half exhausted, second half still to be dealt (Rounds 4.3–4.4).
+    state.turn.age = 4;
+    state.turn.round = 3;
+    state.eventDeck = { age: 4, half: 1, draw: [] };
+    assert.equal(P.R.endReason(state), null, 'вторая половина Эпохи IV ещё не разыграна');
+    // Only when the last half is exhausted do the decks run out (§4.7).
+    state.turn.round = 4;
+    state.eventDeck = { age: 4, half: 2, draw: [] };
+    assert.equal(P.R.endReason(state), 'events', 'колоды кончились — конец по событиям');
+});
+
 test('События S2-01: игра не берёт Realm-Events держав вне стола', () => {
     const P = page();
     const state = started(P, 'S2-01', S2_REALMS);
@@ -417,4 +433,29 @@ test('Без сценария: колода событий одна на эпо�
     const open = started(P, '', ['france', 'castile', 'england', 'austria']);
     assert.equal(open.eventDeck.half, 0, 'без сценария половин нет');
     assert.equal(open.eventDisplay.length, 5);
+});
+
+test('DEBT-SETUP-1: Netherlands выбирает одну из трёх пар провинций в лобби; без выбора старт отклоняется', () => {
+    const P = page();
+    const state = lobby(P, '', 2);
+    const R = P.R;
+    assert.equal(R.apply(state, { t: 'pickRealm', realm: 'netherlands' }, { seat: 0 }).ok, true);
+    assert.equal(R.apply(state, { t: 'pickRealm', realm: 'castile' }, { seat: 1 }).ok, true);
+    R.apply(state, { t: 'setReady', ready: true }, { seat: 0 });
+    R.apply(state, { t: 'setReady', ready: true }, { seat: 1 });
+    // The printed options (realms.json, Netherlands setup): three pairs.
+    const pc = R.provinceChoiceOf(state, 0);
+    assert.deepEqual([...pc.options.map(p => [...p])], [['Amsterdam', 'Zeeland'], ['Brugge', 'Gent'], ['Antwerpen', 'Breda']]);
+    assert.equal(pc.picked, null, 'пока не выбрано');
+    const early = R.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(early.ok, false, 'старт без выбора пары — отказ');
+    assert.match(early.reason, /стартовые провинции/);
+    assert.equal(R.apply(state, { t: 'pickProvinces', index: 3 }, { seat: 0 }).ok, false, 'индекса 3 нет');
+    assert.equal(R.apply(state, { t: 'pickProvinces', index: 1 }, { seat: 1 }).ok, false, 'у Кастилии пара одна — не выбирается');
+    assert.equal(R.apply(state, { t: 'pickProvinces', index: 1 }, { seat: 0 }).ok, true, 'Brugge и Gent');
+    assert.equal(R.provinceChoiceOf(state, 0).picked, 1);
+    const started = R.apply(state, { t: 'start' }, { seat: 0 });
+    assert.equal(started.ok, true, started.reason);
+    const nl = state.mats[0];
+    assert.deepEqual([...nl.towns.map(t => t.name).sort()], ['Brugge', 'Gent'], 'в мате две выбранные Towns');
 });
