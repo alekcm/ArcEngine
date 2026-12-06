@@ -9041,6 +9041,90 @@ EURules.add('botMarriage', {
  * the published table of the page is the only thing that decides.
  *   { realm: 'milan', tax?: 9 }
  */
+/**
+ * Subjugate — rules/11 §11.4 and the Subjugate Action Card (DIP-07): vassalize an
+ * NPR Ally, or annex a Vassal or a 1-Tax Ally. Both Realms must be at Peace; the
+ * Influence price is the target's Base Tax plus any Opponent Influence in its
+ * Realm; and the tax test is 2× without a Royal Marriage, merely greater with one.
+ *   {realm, mode?: 'vassalize'|'annex'}
+ */
+EURules.add('subjugate', {
+    hint: 'присоединить союзника-NPR: вассализация картой Subjugate (§11.4)',
+    fields: { realm: 'string', mode: 'string?' },
+    apply(state, cmd, ctx) {
+        const gate = myMat(state, ctx.seat);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+        const mat = gate.mat;
+        const id = String(cmd.realm || '');
+        if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'подчиняют державу без игрока' };
+        if (warBetween(state, mat.id, id)) return { ok: false, reason: 'сначала мир: карта требует мира' };
+        if (!hasToken(mat, 'alliances', id) && mat.vassalsOf !== id) {
+            return { ok: false, reason: 'этот NPR должен быть вашим союзником' };
+        }
+        const realm = EUNpr.realmById(id) || {};
+        const theirTax = Number(EUNpr.strength(state, id)) || 0;
+        const myTax = EUBudget.taxIncome(mat).ducats;
+        const married = (mat.marriages || []).some(m => m === id);
+        // "With Royal Marriage: Your Base Tax > target's. W/o: ≥ 2× target's."
+        if (married ? myTax <= theirTax : myTax < theirTax * 2) {
+            return { ok: false, reason: married
+                ? `с браком нужен налог больше ${theirTax}`
+                : `без брака нужен налог не меньше ${theirTax * 2}` };
+        }
+        // "Discard Influence … equal to target's Base Tax plus any Opponent
+        // Influence in target's Realm."
+        const areas = new Set(EUNpr.areaNames(state, id).map(a => String(a).toUpperCase()));
+        let opponents = 0;
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            for (const i of (other.influence || [])) {
+                if (areas.has(String(i.area).toUpperCase())) opponents += i.value || 0;
+            }
+        }
+        const price = theirTax + opponents;
+        const paid = removeInfluence(state, mat, price, areas.size ? areas : null);
+        if (paid.removed < price) {
+            return { ok: false, reason: `нужно ${price} влияния в областях цели, есть ${paid.removed}` };
+        }
+        const mode = cmd.mode === 'annex' ? 'annex' : 'vassalize';
+        if (mode === 'annex' && !(theirTax <= 1 || mat.vassalOf === id || (mat.vassals || []).length)) {
+            return { ok: false, reason: 'аннексируют своего вассала или союзника с налогом 1' };
+        }
+        const provinces = EUNpr.allProvinces(state, id).map(p => ({ name: p.name, area: p.area,
+            size: p.size || 'small' }));
+        if (!provinces.length && areas.size) {
+            const area = [...areas][0];
+            provinces.push({ name: area.charAt(0) + area.slice(1).toLowerCase(), area, size: 'small' });
+        }
+        // "remove your Alliance token from their Realm"; the other side loses it too.
+        mat.alliances = (mat.alliances || []).filter(a => a !== id);
+        mat.activeAllies = (mat.activeAllies || []).filter(a => a !== id);
+        if (mode === 'annex') {
+            // "Replace all your Vassal tokens … with your Towns."
+            mat.towns = (mat.towns || []).concat(provinces.map(p => ({ name: p.name, area: p.area,
+                size: p.size, capital: false, unrest: false })));
+            mat.vassals = (mat.vassals || []).filter(v => v.realm !== id);
+            mat.annexed = (mat.annexed || []).concat([id]);
+        } else {
+            // "place Vassal tokens on each of their Provinces (2 on Large Provinces)."
+            mat.vassals = (mat.vassals || []).concat(provinces.map(p => ({ name: p.name,
+                realm: id, size: p.size })));
+            mat.vassalized = (mat.vassalized || []).concat([id]);
+        }
+        // "All other PRs must remove any Royal Marriage they had on this Realm."
+        for (const other of Object.values(state.mats || {})) {
+            if (!other || other === mat) continue;
+            other.marriages = (other.marriages || []).filter(m => m !== id);
+        }
+        mat.hasTakenTurn = true;
+        const turned = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'subjugate', data: { seat: ctx.seat, realm: id, mode,
+            price, opponents, provinces: provinces.map(p => p.name),
+            next: turned.data.seat === undefined ? null : turned.data.seat } } };
+    },
+});
+
 EURules.add('botAnnex', {
     hint: 'бот аннексирует NPR по схеме (solo §p. 11, узел 4)',
     fields: { realm: 'string', tax: 'number?' },
@@ -11519,7 +11603,7 @@ EURules.add('discardCard', {
  */
 EURules.add('playCard', {
     hint: 'сыграть карту действия (стоит хода)',
-    fields: { instance: 'string' },
+    fields: { instance: 'string', realm: 'string?', mode: 'string?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -11530,6 +11614,22 @@ EURules.add('playCard', {
         if (!card.paid) return { ok: false, reason: 'за карту не заплачено: сбросьте её' };
         const face = cardById(card.id);
         const mat = gate.mat;
+        // The Subjugate card is the one card whose whole effect is a rules Action
+        // (rules/11 §11.4): playing it runs that Action, and a refusal leaves the
+        // hand, the Influence and the clock exactly as they were.
+        if (/^Subjugate$/i.test(String(face.title || ''))) {
+            if (!cmd.realm) return { ok: false, reason: 'выберите, кого подчинять' };
+            const run = EURules.subjugate.apply(state, { t: 'subjugate', realm: cmd.realm,
+                mode: cmd.mode }, ctx);
+            if (!run.ok) return run;
+            const c2 = cardInHand(state, ctx.seat, cmd.instance);
+            if (c2) {
+                const h2 = state.hands[ctx.seat];
+                h2.splice(h2.indexOf(c2), 1);
+                state.decks.DIP.discard.push(c2.id);
+            }
+            return run;
+        }
         const able = payAbility(mat, face);
         if (!able.ok) return { ok: false, reason: able.reason };
         const price = EUBudget.spendCard(mat, face);

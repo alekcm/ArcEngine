@@ -655,3 +655,40 @@ test('§11.3/§5.2: зов союзника — влияние, активный
     assert.ok(eng.activeAllies.includes('portugal'));
     assert.ok(state.wars.some(w => w.attacker === 'portugal' && w.defender === 'castile'));
 });
+
+test('§11.4: карта Subjugate — вассализация союзника по налогу и влиянию', () => {
+    const P = page();
+    const sc = P.env.get('EU_DATA').scenarios.scenarios.find(s => s.id === 'S2-01');
+    const state = P.State.create({ seed: 95, scenario: 'S2-01' });
+    sc.realms.forEach((rid, i) => state.seats.push({ seat: i, name: rid, realm: rid, ready: true,
+        host: i === 0, connected: true }));
+    for (const seat of state.seats) {
+        const pick = R(P).missionChoiceOf(state, seat.seat);
+        if (pick) {
+            R(P).apply(state, { t: 'pickMissions', ids: pick.options.slice(0, 2).map(m => m.id) },
+                { seat: seat.seat });
+        }
+    }
+    assert.equal(R(P).apply(state, { t: 'start' }, { seat: 0 }).ok, true);
+    const ott = Object.values(state.mats).find(m => m.id === 'ottomans');
+    const seat = Number(Object.keys(state.mats).find(k => state.mats[k] === ott));
+    state.turn.phase = 'action';
+    state.turn.seat = seat;
+    ott.monarch = { adm: 9, dip: 9, mil: 9 };
+    const venice = P.Npr.realms().find(r => r.id === 'venice');
+    ott.alliances = (ott.alliances || []).concat([venice.id]);
+    const areas = P.Npr.areaNames(state, venice.id);
+    ott.influence = (ott.influence || []).concat(areas.map(a => ({ area: a, value: 6 })));
+    // \"W/o [Royal Marriage]: Your Base Tax ≥ 2× target's\" — Ottoman 15 is under
+    // twice Venice's 8, so the card is refused until a Marriage is in place.
+    const bare = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
+    assert.equal(bare.ok, false);
+    assert.match(bare.reason, /без брака/);
+    ott.marriages = (ott.marriages || []).concat(['venice']);
+    const wed = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
+    assert.equal(wed.ok, true, wed.reason);
+    // The price is the target's Base Tax plus any Opponent Influence there.
+    assert.equal(log(wed).price, 8 + log(wed).opponents);
+    assert.ok((ott.vassals || []).some(v => v.realm === 'venice'));
+    assert.ok(!(ott.alliances || []).includes('venice'));
+});
