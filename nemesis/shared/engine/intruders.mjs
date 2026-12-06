@@ -18,9 +18,9 @@ OPS['phase.intruder'] = (state) => {
     log(state, '— Фаза чужих —', 'phase');
     if (state.enemySet === 'carnomorphs') { next(state, { op: 'carnomorph.phaseStart' }); return; }
     if (state.enemySet === 'voidseeders') { next(state, { op: 'void.phaseStart' }); return; }
-    if (isOriginal(state) && state.enemySet === 'redux') {
+    if (isOriginal(state) && (state.enemySet === 'redux' || state.enemySet === 'chytrids')) {
         // Original base-game rules, p. 10: 4. Time -> 5. Intruder Attacks -> 6. Fire Damage -> 7. Event Card -> 8. Hive Development.
-        // Expansion sets keep their own (Redux-adapted or printed) phase order.
+        // Lockdown p. 6 keeps steps 4–7 and 10 unchanged, so Chytrids follow the same order (fire burns growths/spores at step 8).
         if (originalTimeStep(state)) return;
         if (intruderPlayerActive(state)) {
             // p. 27: with an Intruder player only Time and Fire Damage remain of the Event Phase.

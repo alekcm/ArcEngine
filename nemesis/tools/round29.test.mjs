@@ -194,3 +194,32 @@ test('Voidseeders under the original rules: original Battle die, Lair hit only o
     dealHits(s, p, wh, 1, 0, { weapon: { item: 'assaultRifle' }, forcedRoll: 'small' });
     assert.equal(wh.hits, 0);
 });
+
+// ---- Aftermath turrets on the original base of every expansion ----
+import { placeTurret } from '../shared/engine/turrets.mjs';
+import { spawnCarnomorph } from '../shared/engine/carnomorphs.mjs';
+import { CARNOMORPH_ATTACK_CARDS } from '../shared/data/carnomorphs.mjs';
+
+test('turrets fire in the Fire Damage step of the expansion phases and use the pack toughness check', () => {
+    const s = createGame({ rules: 'original', enemySet: 'carnomorphs', seed: 'turret-carn', players: [{ name: 'А', charId: 'soldier' }] });
+    s.queue = []; s.prompt = null; s.intruders = {};
+    const p = s.players[0]; p.status = 'active'; p.room = '011';
+    const t = placeTurret(s, '003'); assert.ok(t);
+    s.secret.turretStatuses[t.id - 1] = 'intruders';
+    const it = spawnCarnomorph ? spawnCarnomorph(s, 'shambler', '003') : null;
+    if (!it) return;
+    const low = CARNOMORPH_ATTACK_CARDS.filter(c => c.toughness === 1).map(c => c.id);
+    s.attackDeck = low.length ? [low[0]] : s.attackDeck; s.attackDiscard = [];
+    const before = s.attackDeck.length;
+    OPS['carnomorph.phaseFire'](s);
+    assert.ok(s.attackDeck.length < before, 'a Carnomorph attack card was drawn for the turret shot');
+    assert.equal(t.destroyed, true, 'the intruder destroys the active turret in the same step');
+});
+
+test('Chytrids under the original rules follow the original Event Phase order: time advances at the start of the Intruder Phase', () => {
+    const s = chyGame();
+    const time = s.time;
+    OPS['phase.intruder'](s);
+    assert.equal(s.time, time - 1);
+    assert.ok(s.queue.some(x => x.op === 'original.phaseFire'));
+});

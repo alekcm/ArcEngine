@@ -12,6 +12,7 @@ import { NOISE_DIE, COMBAT_DIE, BLUE_DIE, intruderLabel, log, next, roll, remove
     ORIGINAL_COMBAT_DIE, ORIGINAL_FACE_TEXT, ORIGINAL_BAG_MEANING, isOriginal, combatDieFor,
     noiseDieFor, ORIGINAL_INTRUDERS, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, recordTurretEntry } from './core.mjs';
 import { INTRUDER_NAMES, ITEMS, EVENT_CARDS } from '../data/cards.mjs';
+import { burnChytrids } from './chytrids.mjs';
 import { ORIGINAL_ATTACK_BY_ID, ORIGINAL_EVENT_BY_ID } from '../data/original-cards.mjs';
 import { shuffle } from '../rng.mjs';
 
@@ -356,9 +357,12 @@ OPS['original.phaseFire'] = state => next(state,
     { op: 'original.fireDamage' });
 
 OPS['original.fireDamage'] = state => {
+    // Lockdown p. 6 step 8: every Chytrid (growths, stinkhorns, deathcaps, the Queen) takes 1 Injury,
+    // spores burn away; the kill check belongs to character attacks only.
+    if (state.enemySet === 'chytrids') burnChytrids(state);
     for (const [id, rs] of Object.entries(state.roomState)) {
         if (!rs.fire) continue;
-        for (const it of intrudersIn(state, id)) {
+        if (state.enemySet !== 'chytrids') for (const it of intrudersIn(state, id)) {
             const fireHits = hasWeak(state, 'fireVuln') ? 2 : 1;
             originalApplyWounds(state, it, fireHits);
         }

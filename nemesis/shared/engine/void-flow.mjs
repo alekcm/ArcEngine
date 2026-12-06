@@ -1,5 +1,5 @@
 // Queue adapters for the Voidseeder round. The public createGame guard remains closed.
-import { OPS, ask, next, log, player, pname, playersInRoom, intrudersIn, room, roomName, corridorsOf,
+import { OPS, ask, next, log, isOriginal, player, pname, playersInRoom, intrudersIn, room, roomName, corridorsOf,
     placeNoise, cardDef, gainContamination, turnOrder, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, tileOf } from './core.mjs';
 import { VOID_TYPES } from '../data/voidseeders.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
@@ -100,6 +100,7 @@ OPS['void.phaseStart'] = (state) => {
     next(state, ...attacks, { op: 'void.phaseFire' }, { op: 'phase.event' });
 };
 OPS['void.phaseFire'] = (state) => {
+    if (isOriginal(state)) OPS['turret.eventPhase'](state);   // Aftermath turrets fire in the Fire Damage step
     for (const [id, rs] of Object.entries(state.roomState)) {
         if (!rs.fire) continue;
         for (const it of [...intrudersIn(state, id)]) if (state.intruders[it.uid] && (VOID_TYPES.includes(it.type) || it.type === 'lair')) voidPowerCheck(state, it, 1);

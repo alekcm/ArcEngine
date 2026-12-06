@@ -514,10 +514,10 @@ test('Time advances once in the phase assigned to each Original, Redux and DLC r
     assert.equal(chy.rules, 'original', 'this is the actual lobby configuration for a DLC set');
     chy.queue = []; chy.prompt = null; chy.resume = null; chy.phase = 'player'; chy.time = 10;
     OPS['phase.intruder'](chy);
-    assert.equal(chy.time, 10, 'Redux-adapted Chytrids do not take the Original base-game time step');
-    assert.ok(!chy.queue.some(step => step.op === 'original.phaseFire'));
+    assert.equal(chy.time, 9, 'Chytrids on the Original base take the Original time step (Lockdown p. 6: steps 4–7 unchanged)');
+    assert.ok(chy.queue.some(step => step.op === 'original.phaseFire'));
     chy.queue = []; OPS['phase.cleanup'](chy);
-    assert.equal(chy.time, 9, 'Redux-adapted Chytrids advance time at Cleanup');
+    assert.equal(chy.time, 9, 'Chytrids on the Original base must not decrement time again at Cleanup');
 
     for (const [enemySet, startOp] of [['carnomorphs', 'carnomorph.phaseStart'], ['voidseeders', 'void.phaseStart']]) {
         const s = createGame({ enemySet, seed: 'audit-' + enemySet + '-time', players: [

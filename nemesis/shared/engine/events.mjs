@@ -605,10 +605,9 @@ OPS['phase.cleanup'] = (state) => {
         const need = Math.max(0, limit - p.hand.length);
         if (need) drawCards(state, p, need);
     }
-    // Chytrids use the Redux phase order in this adaptation, so their time advances at Cleanup even
-    // when the lobby's rules selector is Original. Carnomorphs and Voidseeders advance time in their
-    // own phase-start handlers; Original base intruders advance it at the start of the Intruder Phase.
-    if ((!isOriginal(state) || state.enemySet === 'chytrids') && state.enemySet !== 'carnomorphs' && state.enemySet !== 'voidseeders') {
+    // Carnomorphs and Voidseeders advance time in their own phase-start handlers; the Original base
+    // (and Chytrids under it) advance it at the start of the Intruder Phase.
+    if (!isOriginal(state) && state.enemySet !== 'carnomorphs' && state.enemySet !== 'voidseeders') {
         state.time--;
         log(state, '⏱ Время: ' + state.time + (state.time <= HIBERNATION_TIME ? ' (гибернация доступна)' : '') + '.', 'info');
         if (state.selfDestruct > 0) {

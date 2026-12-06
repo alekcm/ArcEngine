@@ -3,7 +3,7 @@
 
 import { OPS, ask, next, log, roomName, tileOf, loseHealth, intrudersIn, recordTurretEntry } from './core.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
-import { originalApplyWounds } from './original.mjs';
+import { applyHitsNoRoll } from './combat.mjs';
 
 const STATUS_LABELS = { inactive: 'Неактивна', all: 'Цель: все', intruders: 'Цель: пришельцы' };
 export const turretStatusLabel = status => STATUS_LABELS[status] || 'Статус скрыт';
@@ -87,7 +87,7 @@ OPS['turret.eventPhase'] = state => {
             const it = state.intruders[e.id];
             if (!it) continue;
             log(state, 'Турель стреляет по ' + (INTRUDER_NAMES[it.type] || it.type) + ' в фазе урона от огня.', 'combat');
-            originalApplyWounds(state, it, 1);
+            applyHitsNoRoll(state, it, 1);
         }
         // The Intruder destruction and Turret shot are simultaneous: use the room occupancy captured
         // before firing, so even a Turret-killed Intruder still destroys the active Turret this step.

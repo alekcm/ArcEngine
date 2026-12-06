@@ -9,7 +9,7 @@ import { initialExpansionBag, isReduxCarnomorphs } from '../dlc.mjs';
 import { INTRUDER_NAMES } from '../data/cards.mjs';
 import { roomOfKind } from '../ship.mjs';
 import { faceValue } from './original.mjs';
-import { woundTotal } from './core.mjs';
+import { woundTotal, isOriginal } from './core.mjs';
 import { OPS, ask, log, next, intrudersIn, playersInRoom, room, roomName, tileOf, spawnIntruder, removeIntruder, loseHealth, gainContamination, killPlayer, turnOrder, corridorsOf, placeNoise, cardDef, HIBERNATION_TIME, SELF_DESTRUCT_LENGTH, destroyShip, fx } from './core.mjs';
 
 const RANK = { butcher: 0, breeder: 1, shambler: 2, metagorger: 3 };
@@ -528,6 +528,7 @@ OPS['carnomorph.phaseAct'] = (state, step) => {
         next(state, { op: 'attack', intruder: it.uid, context: 'phase' });
 };
 OPS['carnomorph.phaseFire'] = (state) => {
+    if (isOriginal(state)) OPS['turret.eventPhase'](state);   // Aftermath turrets fire in the Fire Damage step
     for (const [id, rs] of Object.entries(state.roomState)) {
         if (!rs.fire) continue;
         if (isReduxCarnomorphs(state)) {
