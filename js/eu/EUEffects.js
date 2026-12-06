@@ -90,6 +90,13 @@ const EUEffects = {
         // "then" and "must" in front of the verb are the card's sequence, not a
         // condition: they are dropped before the conditional words are looked for.
         const flat = bare.replace(/\b(?:then|must|also|first|thereafter|immediately)\b/gi, ' ').trim();
+        // "may discard up to 3 Milestones …": an arithmetic order, not a fact about
+        // two Realms — read here so its own line is not turned into a refusal.
+        const paper = /^(?:and\s+)?(?:may\s+)?discard\s+up\s+to\s+(\d+)\s+Milestones\s+and(?:\/or)?\s+unpicked\s+non-Basic\s+Ideas\b/i.exec(flat);
+        if (paper) {
+            return { steps: [{ who: 'you', field: 'deadPaper', kind: 'choice',
+                amount: Number(paper[1]), printed: raw }] };
+        }
         if (EUEffects.NOT_SIMPLE.exec(flat)) return null;     // a condition, not a fact
         const pair = (a, b) => {
             const first = EUEffects.realmKey(a);
@@ -159,6 +166,9 @@ const EUEffects = {
         // "Existing [Alliances]/[Royal Marriages] in NAPLES remain." — a card note
         // that nothing is removed; it moves no number and is not a step.
         if (/^(?:existing|any)\b.*\bremain\b/i.test(bare)) return { steps: [] };
+        // "One of these [Towns] must be your own." — a bound on the Towns the sentence
+        // before it marked, not a number of its own.
+        if (/^one\s+of\s+these\s+\[Towns\]\s+must\s+be\s+your\s+own\b/i.test(bare)) return { steps: [] };
         // "Then all players must choose:" is the card's lead-in to its own A/B
         // options: the choice is the option the player takes, not a step.
         if (/^(?:then\s+)?all\s+players\s+must\s+choose\b/i.test(bare)) return { steps: [] };
@@ -348,13 +358,28 @@ const EUEffects = {
      * the mats use.
      */
     realmKey(name) {
-        return String(name).toLowerCase()
-            .replace(/^›/, '')
+        const key = String(name).toLowerCase()
+            .replace(/›/g, '')
             .replace(/\*+/g, '')
             .replace(/[’']/g, '')
+            .replace(/\(.*?\)/g, '')
             .trim()
+            .replace(/^the\s+/, '')
             .replace(/\s+/g, '-')
-            .replace(/[^a-z0-9-]/g, '');
+            .replace(/[^a-z-]/g, '')
+            .replace(/-+/g, '-')
+            .replace(/^-|-$/g, '');
+        // "The Papal Controller", "The Owner of Granada", "Both", "Then" — a word
+        // that is not the name of a Realm. Only a name the game knows is a Realm.
+        if (!key) return '';
+        if (typeof EUNpr !== 'undefined' && EUNpr.realms) {
+            const known = EUNpr.realms().some(r => r.id === key);
+            if (known) return key;
+            // "Papal States" prints as "papal-states" already; a spelling the game
+            // does not know is not a Realm, and the caller refuses it in the open.
+            return '';
+        }
+        return key;
     },
 
     /**
@@ -693,10 +718,47 @@ const EUEffects = {
      */
     steps(sentence, actor) {
         const narrowed = EUEffects.narrowPick(String(sentence).replace(/\*\*/g, '').trim());
-        const text = narrowed.text;
-        const conditional = EUEffects.NOT_SIMPLE.exec(text);
+        // "Milestones and/or unpicked Ideas" is one conjunction, and the card says
+        // what a player may do with either list — not a choice this reader refuses.
+        // "All players with [Town] in this Area" is the card's own narrowing of WHO,
+        // not a place the token goes: it is read by `actorOf`, not again here.
+        const text = narrowed.text
+            .replace(/\band\/or\b/gi, 'and')
+            .replace(/\bwith\s+\[[^\]]+\]\s+in\s+this\s+Area\b/gi, ' ')
+            .replace(/^(?:all|each|every)\s+(?:other\s+)?players?\b\s*/i,
+                (m) => (/\bwith\b/i.test(m) ? m : ''));
+        // Some printed "choices" are arithmetic this reader can do: a rate that
+        // counts Things on the board ("for each Large [Town]"), and the dead paper
+        // a card trades for fresh faces ("discard up to 3 Milestones and/or …").
+        // Those are not refused; every other "may / if / for each" is.
+        // The dead-paper order on its own line: "discard up to 3 Milestones and/or
+        // unpicked non-Basic Ideas and draw random replacements of matching type".
+        const paperOnly = /^(?:and\s+)?(?:may\s+)?discard\s+up\s+to\s+(\d+)\s+Milestones\s+and(?:\/or)?\s+unpicked\s+non-Basic\s+Ideas\b/i.exec(text);
+        if (paperOnly) {
+            return { steps: [{ who: actor.who, field: 'deadPaper', kind: 'choice',
+                amount: Number(paperOnly[1]), printed: text }] };
+        }
+        const shapes = [
+            // "and/or" is already folded to "and" above, so both spellings pass.
+            /\b(?:may\s+)?discard\s+up\s+to\s+\d+\s+Milestones\s+and(?:\/or)?\s+unpicked\s+non-Basic\s+Ideas\b/i,
+            /^\s*(?:add|place|remove)\s+\[Unrest\]\s+(?:to|on)\s+\d+\s+\[Towns\](?:\/\[Vassal tokens\])?\s+in\s+each\s+Area\b/i,
+            /^\s*choose\s+an?\s+Area\s+where\s+you\s+have\s+a\s+\[Town\]\s+without\s+\[Unrest\]\s*,/i,
+        ].some(r => r.test(text));
+        // "All players with [Town] in this Area": the predicate is the card's own
+        // narrowing, and `actorOf` already resolved it to the seats that hold one —
+        // the words "with … in this Area" are not a second condition to refuse.
+        const townsHere = actor && actor.who === 'townsIn';
+        const conditional = (shapes || townsHere) ? null : EUEffects.NOT_SIMPLE.exec(text);
         if (conditional) return { steps: [], error: 'условие или выбор в предложении: «' + conditional[1].trim() + '»' };
         const steps = [];
+        // "Add [Unrest] to 2 [Towns] in each Area" — the Areas are the ones the card's
+        // own "Choose …" sentence just named, and the count is per Area.
+        const eachArea = /^\s*(add|place|remove)\s+\[Unrest\]\s+(?:to|on)\s+(\d+)\s+\[Towns\](?:\/\[Vassal tokens\])?\s+in\s+each\s+Area\b/i.exec(text);
+        if (eachArea) {
+            return { steps: [{ who: actor.who, field: 'unrest', resource: 'Unrest', kind: 'area',
+                amount: (eachArea[1].toLowerCase() === 'remove' ? -1 : 1) * Number(eachArea[2]),
+                eachChosen: true, printed: text }] };
+        }
         // "You gain 2 [Diplomatic Power]", "lose 1 [Stability]", "pay 5 [Ducats]".
         // "any" / "all" in front of a symbol is still one token: there is one
         // Alliance with a Realm, and losing it means losing that one. "Add" is a
@@ -1107,6 +1169,16 @@ const EUEffects = {
                 if (choose) {
                     steps.push({ who: actor.who, field: 'chooseArea', kind: 'choice',
                         amount: 1, adjacent: true, printed: sentence });
+                    continue;
+                }
+                // "Choose an Area where you have a [Town] without [Unrest], and another
+                // Area adjacent to it" (§16.3): two Areas, the first the actor's own
+                // land, the second a neighbour of it. Both are kept for the sentences
+                // after it ("in each Area").
+                const chooseTwo = /^\s*choose\s+an?\s+Area\s+where\s+you\s+have\s+a\s+\[Town\]\s+without\s+\[Unrest\],\s+and\s+another\s+Area\s+adjacent\s+to\s+it/i.exec(sentence);
+                if (chooseTwo) {
+                    steps.push({ who: actor.who, field: 'chooseArea', kind: 'choice',
+                        amount: 2, ownTown: true, andAdjacent: true, printed: sentence });
                     continue;
                 }
                 // §11.2: a Disputed Succession flips Marriage tokens; the reader

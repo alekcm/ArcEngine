@@ -8320,10 +8320,21 @@ function conditionHolds(state, when, who, other) {
     return null;
 }
 
+/**
+ * The Realms an Event may name. A card speaks of the whole board, not only of the
+ * seats: "›Burgundy", "›Great Horde", "›Teutonic Order" are Realms of the game
+ * with no player, and §13 makes them part of the table all the same. A name the
+ * game knows is read as a step for that Realm; a name it does not know is the
+ * refusal. `then` is the pair the sentence before named, for "they both".
+ * @returns {Record<string, any>}
+ */
 function realmNamesOf(state) {
-    const out = {};
+    const out = /** @type {Record<string, any>} */ ({});
     for (const mat of Object.values(/** @type {Record<string, any>} */ (state.mats || {}))) {
         if (mat && mat.id) out[mat.id] = true;
+    }
+    if (typeof EUNpr !== 'undefined' && EUNpr.realms) {
+        for (const realm of EUNpr.realms()) out[realm.id] = out[realm.id] || 'npr';
     }
     return out;
 }
@@ -8375,6 +8386,43 @@ function applyEventStep(state, step) {
         const flipped = flipMarriagesOn(state, picked);
         return { field: 'dispute', who: target.id, realm: picked, flipped, amount: flipped.length,
             before: null, after: flipped.length, printed: step.printed, clamped: false };
+    }
+    // "Add [Unrest] to 2 [Towns] in each Area" — the Areas of the card's own
+    // "Choose …" sentence. Each Area takes the count on the Towns of the Realm
+    // holding it (the actor for its own Area), and an Area with fewer Towns takes
+    // what it has — the printed "(if possible)" of the same shape.
+    if (field === 'unrest' && step.eachChosen) {
+        const areas = (state.eventPicked && state.eventPicked.chooseAreas)
+            || (state.eventPicked && state.eventPicked.chooseArea ? [state.eventPicked.chooseArea] : []);
+        if (!areas.length) {
+            return { field: 'unrest', who: target.id, amount: step.amount, before: null, after: 0,
+                printed: step.printed, clamped: false,
+                refused: 'карта не назвала область для беспокойства' };
+        }
+        const rows = [];
+        for (const area of areas) {
+            // The Realm that holds Towns in the Area: the actor when it does, else
+            // the first seat of the table that does (the card says "in each Area").
+            const holder = matsAtTable(state).find(x => EURules.landOf(state, x.mat)
+                .some(p => String(p.area || '').toUpperCase() === String(area).toUpperCase()));
+            if (!holder) continue;
+            const got = applyRebelStep(state, holder.mat, { field: 'unrest', area,
+                amount: step.amount, printed: step.printed });
+            if (!got.refused) rows.push({ area, realm: holder.mat.id, after: got.after - got.before });
+        }
+        return { field: 'unrest', who: target.id, amount: step.amount, areas, before: null,
+            after: rows.reduce((n, r) => n + r.after, 0), printed: step.printed,
+            clamped: rows.reduce((n, r) => n + r.after, 0) < step.amount * areas.length,
+            rows, refused: rows.length ? undefined
+                : 'в областях карты нет городов под беспокойство' };
+    }
+    // "… may discard up to 3 Milestones and/or unpicked non-Basic Ideas …"
+    // (§16.3): the card trades dead paper for fresh faces of the matching type.
+    if (field === 'deadPaper') {
+        const moved = replaceDeadPaper(state, Math.max(0, Number(step.amount) || 0));
+        return { field: 'deadPaper', who: target.id, amount: step.amount, before: null,
+            after: moved.milestones.length + moved.ideas.length, printed: step.printed,
+            clamped: moved.left > 0, replaced: moved };
     }
     // "Place a total of 4 [Rebel Units] in the affected Areas": the Areas this
     // card has already touched are the ones the Units go to, one Unit each until
@@ -8730,6 +8778,97 @@ function applyTokenStep(state, mat, step) {
 }
 
 /**
+ * The unpicked, non-Basic Ideas of one type on the display (rules/08-ideas), which
+ * is what a card's "unpicked non-Basic Ideas" shuffles back into the deck.
+ * @returns {string[]} idea ids in display order
+ */
+function unpickedIdeas(state, deck) {
+    const book = ideaDisplay(state);
+    return (book.display[deck] || []).filter(id => {
+        const face = ideaFaces().find(i => i.id === id);
+        if (!face) return false;
+        return !face.basic && !(book.researched[id] || []).length;
+    });
+}
+
+/**
+ * §16.3 / rules/08-ideas: "discard up to 3 Milestones and/or unpicked non-Basic
+ * Ideas and draw random replacements of matching type" — the card lets the player
+ * trade the dead paper of the Age for fresh faces.
+ *
+ * What is replaced is the FIRST face of each list, in the order the card prints
+ * them (Milestones first, then Ideas by their columns, adm → dip → mil): the card
+ * gives a bound, not a pick, so the table's default is the top of each list.
+ *   - a Milestone whose row is already scored by somebody is not discarded: the
+ *     scores on it are the table's, and the card cannot unscore them;
+ *   - an Idea goes back to its own column's deck and a face of the same type that
+ *     is neither on display nor researched takes its place — no new deck is opened.
+ * @returns {{milestones:Array<{id:string,title:string,replacement:any}>, ideas:Array<{id:string,deck:string,replacement:string|null}>,
+ *   left:number, notes:string[]}}
+ */
+function replaceDeadPaper(state, limit) {
+    const out = { milestones: [], ideas: [], left: limit, notes: [] };
+    if (!(limit > 0)) return out;
+    // Milestones of the Age, unscored only, in the order they were dealt.
+    for (const milestone of (state.milestones || [])) {
+        if (out.left <= 0) break;
+        if ((milestone.scored || []).length) continue;
+        const age = milestone.age;
+        const taken = new Set((state.milestones || []).map(m => m.id));
+        const pool = milestoneFaces().filter(f => f.age === age && f.category === milestone.category
+            && !taken.has(f.id));
+        out.left -= 1;
+        if (!pool.length) {
+            out.notes.push('мевех эпохи больше нет: ' + (milestone.title || milestone.id));
+            continue;
+        }
+        const face = pool[EUState.pick(state, pool.length)];
+        const replacement = { id: face.id, age: face.age, category: face.category, title: face.title,
+            requirement: face.requirement,
+            reward: { kind: face.rewardKind, amount: face.rewardAmount, power: face.rewardPower || null },
+            scored: [] };
+        const at = state.milestones.indexOf(milestone);
+        state.milestones[at] = replacement;
+        out.milestones.push({ id: milestone.id, title: milestone.title, replacement: replacement.id });
+    }
+    // Ideas: one column at a time, the top unpicked face of each.
+    for (const deck of EURulesData.IDEAS.DECKS) {
+        if (out.left <= 0) break;
+        const book = ideaDisplay(state);
+        const list = book.display[deck] || [];
+        const at = list.findIndex(id => unpickedIdeas(state, deck).includes(id));
+        if (at < 0) continue;
+        const old = list[at];
+        const used = new Set([].concat(...EURulesData.IDEAS.DECKS.map(d => book.display[d] || []),
+            Object.keys(book.researched || {})));
+        const pool = ideaFaces().filter(i => i.deck === deck && !i.basic && !used.has(i.id));
+        out.left -= 1;
+        if (!pool.length) {
+            out.notes.push('в колоде ' + deck + ' не осталось новых идей');
+            continue;
+        }
+        const face = pool[EUState.pick(state, pool.length)];
+        list[at] = face.id;
+        out.ideas.push({ id: old, deck, replacement: face.id });
+    }
+    return out;
+}
+
+/**
+ * A card's "may discard up to 3 Milestones and/or unpicked non-Basic Ideas and draw
+ * random replacements of matching type" (§16.3): the count is the card's, the
+ * faces are the ones the decks still hold.
+ */
+EURules.add('replaceDeadPaper', {
+    hint: 'заменить до N вех и/или неисследованных не-базовых идей случайными того же типа',
+    fields: { limit: 'number' },
+    apply(state, cmd) {
+        const moved = replaceDeadPaper(state, Math.max(0, Number(cmd.limit) || 0));
+        return { ok: true, log: { kind: 'event', data: { deadPaper: moved } } };
+    },
+});
+
+/**
  * Play the printed text of one Event (§16.3): read it into steps (EUEffects), then
  * apply each step. "You" is the player who took the card. Everything the reader
  * could not turn into a step comes back in `refused`, with its sentence and the
@@ -8752,6 +8891,36 @@ EURules.eventPlay = function eventPlay(state, card, option, seat) {
     const apply = (step) => {
         // "Choose an Area adjacent to your Realm." — the choice the sentences after
         // it live on: an Area of the map touching the actor's land.
+        if (step.field === 'chooseArea' && step.ownTown) {
+            // "Choose an Area where you have a [Town] without [Unrest], and another
+            // Area adjacent to it" (§16.3): the first Area is the actor's own, the
+            // second a neighbour of it. Both are kept for "in each Area".
+            const mat = matOf(state, actor);
+            const land = mat ? EURules.landOf(state, mat) : [];
+            const own = [...new Set(land.map(p => String(p.area || '').toUpperCase()))]
+                .filter(a => EURebels.provinces(mat).some(p => String(p.area || '').toUpperCase() === a && !p.unrest))
+                .sort();
+            const want = picked.chooseArea || state.eventPicked.chooseArea;
+            const first = (want ? EUGeography.areaName(want) : null) || own[0] || null;
+            if (!first) {
+                refused.push({ sentence: step.printed, why: 'у державы нет области с городом без беспокойства' });
+                return;
+            }
+            const near = ((state.adjacency || {})[first] || []).map(a => String(a).toUpperCase())
+                .filter(a => EUGeography.area(a)).sort();
+            const second = (picked.chooseAreaTwo || state.eventPicked.chooseAreaTwo || near[0] || null);
+            if (!second) {
+                refused.push({ sentence: step.printed, why: 'у области «' + first + '» нет соседней на карте' });
+                return;
+            }
+            state.eventPicked.chooseArea = first;
+            state.eventPicked.chooseAreaTwo = second;
+            state.eventPicked.chooseAreas = [first, second];
+            done.push({ field: 'chooseArea', who: actor, area: first, also: second, amount: 2,
+                printed: step.printed, chosen: true,
+                notes: ['область своей земли: ' + first, 'соседняя область: ' + second] });
+            return;
+        }
         if (step.field === 'chooseArea') {
             const key = 'chooseArea';
             const want = picked[key] || state.eventPicked[key];

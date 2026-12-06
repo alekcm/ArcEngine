@@ -929,6 +929,10 @@ const EURulesData = {
         SHARED_UP_TO: 3,
         // 08-ideas "Government Forms": only one such Idea at a time.
         GOVERNMENT_FORMS: 1,
+        // The three columns of the display, one per Monarch Power type, are the
+        // decks an unpicked Idea of "matching type" goes back to (§08-ideas). The
+        // key of `state.ideas.display` is the deck.
+        DECKS: ['adm', 'dip', 'mil'],
     },
 
     MISSIONS: {
