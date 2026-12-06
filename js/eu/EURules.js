@@ -4697,6 +4697,32 @@ function printedFaith(state, areaName) {
     return area ? (area.religion || null) : null;
 }
 
+/** Towns of the Realm (not Vassals) in the listed Areas that are Large. */
+function largeTownsIn(mat, areaNames) {
+    const keys = new Set(areaNames.map(a => EUColonies.upper(a)));
+    return (mat.towns || []).filter(t => t.size === 'large' && keys.has(EUColonies.upper(t.area))).length;
+}
+
+/** Are the Areas one land-connected group (§02 Adjacency: they share borders)? */
+function connectedByLand(areaNames) {
+    if (areaNames.length <= 1) return true;
+    const adj = EUGeography.adjacency();
+    const neighbours = a => {
+        const key = Object.keys(adj).find(k => EUColonies.upper(k) === EUColonies.upper(a));
+        return new Set((key ? adj[key] : []).map(n => EUColonies.upper(n)));
+    };
+    const want = new Set(areaNames.map(a => EUColonies.upper(a)));
+    const seen = new Set([EUColonies.upper(areaNames[0])]);
+    const queue = [areaNames[0]];
+    while (queue.length) {
+        const here = queue.shift();
+        for (const n of neighbours(here)) {
+            if (want.has(n) && !seen.has(n)) { seen.add(n); queue.push(n); }
+        }
+    }
+    return seen.size === want.size;
+}
+
 /** Any Rebel Units or Rebel Towns in one Area, of any Realm at the table (§14). */
 function rebelsInArea(state, areaName) {
     const key = EUColonies.upper(areaName);
@@ -5234,6 +5260,30 @@ function countPorts(state, mat, text, withVassals) {
 }
 
 const MISSION_CHECKS = [
+    // Compound texts first: the general patterns below would read a second sentence as part of a list.
+    { re: /^Own all Provinces in (.+?)\. Have (\d+)\+ Large \[Towns\] in these Areas\.$/,
+        test: (state, mat, m) => {
+            const target = missionTargets(state, m[1], 'areas');
+            if (!target) return null;
+            return allOwned(state, mat, m[1], false, 'areas') === true && largeTownsIn(mat, target.areas) >= Number(m[2]);
+        } },
+    { re: /^Own all Provinces in (.+?)\. Have at least \+(\d+) \[Stability\]\.$/,
+        test: (state, mat, m) => allOwned(state, mat, m[1], false, 'areas') === true && (mat.stability || 0) >= Number(m[2]) },
+    { re: /^Own or Vassalize (\d+)\+ Provinces in (.+?)\. No Opponents have \[Towns\] or \[Vassals\] in (.+)\.$/,
+        test: (state, mat, m) => {
+            const n = countOwned(state, mat, m[2], true, 'areas');
+            const target = missionTargets(state, m[3], 'areas');
+            if (n === null || !target) return null;
+            const others = Object.values(state.mats || {}).filter(o => o && o !== mat);
+            const held = others.some(o => [...(o.towns || []), ...(o.vassals || [])]
+                .some(t => target.areas.some(a => EUColonies.upper(a) === EUColonies.upper(t.area))));
+            return n >= Number(m[1]) && !held;
+        } },
+    { re: /^Have a Base Tax Income of (\d+)\+ \[Ducats\], all in Areas connected to each other by land\.$/,
+        test: (state, mat, m) => {
+            const tax = EUBudget.taxIncome(mat).ducats;
+            return tax >= Number(m[1]) && connectedByLand(realmAreas(state, mat));
+        } },
     // Compound texts first: a general pattern below would read the second sentence as part of its list.
     { re: /^Own all Provinces in (.+?)\. Have no \[Rebel Units\] or \[Rebel Towns\] in any of these Areas\.$/,
         test: (state, mat, m) => {

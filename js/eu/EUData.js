@@ -50074,7 +50074,8 @@ const EU_DATA = {
       },
       "areaAliases": {
         "lombardi": "LOMBARDY",
-        "yarkand": "CHAGATAI"
+        "yarkand": "CHAGATAI",
+        "c russia": "CENTRAL RUSSIA"
       }
     },
     events: {

@@ -744,3 +744,62 @@ test('итог §4.7: «N+ Provinces adjacent to X» — провинции об
     mat.towns = towns([saxony[0], saxony[1], bohemia[0]]);
     assert.ok(parts() > 0, 'две в Саксонии и одна в соседней Богемии — три, выполнено');
 });
+
+test('итог §4.7: составные тексты — «Own all … Large Towns», «Own all … +N Stability», «No Opponents have Towns», налог 40+ по связанным областям', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const other = state.mats[1];
+    const parts = () => P.R.standings(state).find(r => r.seat === 0).parts.missions;
+    const unchecked = () => P.R.standings(state).find(r => r.seat === 0).missionsUnchecked;
+    const area = name => P.Geo.snapshot(state).areas.find(a => a.name === name);
+    const town = (name, size = 'small') => ({ name, area: P.Geo.province(name, state).area, size, capital: false, unrest: false });
+    const clear = () => { mat.towns = []; mat.vassals = []; other.towns = []; other.vassals = []; };
+    // ENGLAND-r01c07: "Own all Provinces in IRELAND, SCOTLAND, NORTHUMBRIA, WALES & WESSEX, and EAST ANGLIA. Have 2+ Large [Towns] in these Areas."
+    const eng = ['IRELAND', 'SCOTLAND', 'NORTHUMBRIA', 'WALES & WESSEX', 'EAST ANGLIA'];
+    const engProvinces = eng.flatMap(n => area(n).provinces);
+    clear();
+    mat.missions = [{ id: 'ENGLAND-r01c07', scored: false }];
+    assert.equal(unchecked(), 0, 'требование читается');
+    mat.towns = engProvinces.map((p, i) => town(p, i < 2 ? 'large' : 'small'));
+    assert.ok(parts() > 0, 'все провинции и два крупных города в этих областях — выполнено');
+    mat.towns = engProvinces.map((p, i) => town(p, i < 1 ? 'large' : 'small'));
+    assert.equal(parts(), 0, 'один крупный город — мало');
+    // MUSCOVY-RUSSIA-r01c08: "... C. RUSSIA ... Have at least +1 [Stability]." — 'C. Russia' is CENTRAL RUSSIA (alias, §areas.md).
+    const mus = ['MOSCOW & RYAZAN', 'CENTRAL RUSSIA', 'VOLOGDA', 'PERM', 'NOVGOROD', 'KARELIA', 'POMORYE'];
+    const musProvinces = mus.flatMap(n => area(n).provinces);
+    clear();
+    mat.missions = [{ id: 'MUSCOVY-RUSSIA-r01c08', scored: false }];
+    assert.equal(unchecked(), 0, 'сокращение «C. Russia» читается');
+    mat.towns = musProvinces.map(p => town(p));
+    mat.stability = 0;
+    assert.equal(parts(), 0, 'стабильности нет — не выполнено');
+    mat.stability = 1;
+    assert.ok(parts() > 0, 'все провинции и стабильность +1 — выполнено');
+    // CASTILE-SPAIN-r01c10: "Own or Vassalize 5+ Provinces in LOMBARDY, VENETIA, or CENTRAL ITALY. No Opponents have [Towns] or [Vassals] in CENTRAL ITALY."
+    const lom = ['LOMBARDY', 'VENETIA', 'CENTRAL ITALY'].flatMap(n => area(n).provinces);
+    assert.ok(lom.length >= 6, 'в этих областях достаточно провинций');
+    clear();
+    mat.missions = [{ id: 'CASTILE-SPAIN-r01c10', scored: false }];
+    mat.towns = lom.slice(0, 5).map(p => town(p));
+    assert.ok(parts() > 0, 'пять провинций, соперников в Центральной Италии нет — выполнено');
+    other.towns = [town(area('CENTRAL ITALY').provinces[0])];
+    assert.equal(parts(), 0, 'соперник с городом в Центральной Италии — не выполнено');
+    // GENERIC-r04c10: "Have a Base Tax Income of 40+ [Ducats], all in Areas connected to each other by land."
+    // Grow a land-connected group of Areas from SAXONY (§02 Adjacency) until it holds 40+ Provinces.
+    const adjacency = P.Geo.adjacency();
+    const chain = ['SAXONY'];
+    const provincesOf = () => chain.flatMap(n => area(n).provinces);
+    for (let i = 0; i < chain.length && provincesOf().length < 40; i++) {
+        for (const n of adjacency[chain[i]] || []) if (!chain.includes(n) && area(n)) chain.push(n);
+    }
+    const chainProvinces = provincesOf();
+    assert.ok(chainProvinces.length >= 40, `связанная группа из ${chain.length} областей, ${chainProvinces.length} провинций — нужно 40+`);
+    clear();
+    mat.missions = [{ id: 'GENERIC-r04c10', scored: false }];
+    mat.towns = chainProvinces.slice(0, 40).map(p => town(p));
+    assert.ok(parts() > 0, 'налог 40 в связанных областях — выполнено');
+    mat.towns = chainProvinces.slice(0, 40).map(p => town(p)).concat([town(area('CASTILE').provinces[0])]);
+    assert.equal(parts(), 0, 'одна область отдельно от цепочки — не связаны сушей');
+    clear();
+});

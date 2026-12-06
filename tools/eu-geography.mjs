@@ -24,7 +24,9 @@ export const PROVINCE_ALIASES = {
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.
-const AREA_ALIASES = { lombardi: 'LOMBARDY', yarkand: 'CHAGATAI' };
+// 'C. Russia' is the printed short form of CENTRAL RUSSIA: realm-player-aid-eastern-europe.md
+// lists Yaroslavl as 'C. Russia', and areas.md puts Yaroslavl in CENTRAL RUSSIA.
+const AREA_ALIASES = { lombardi: 'LOMBARDY', yarkand: 'CHAGATAI', 'c russia': 'CENTRAL RUSSIA' };
 const TRADE_NODE_ALIASES = {
     'north america': 'n-america', 'n america': 'n-america',
     'south america': 's-america', 's america': 's-america',
