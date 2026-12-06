@@ -5027,7 +5027,12 @@ export class Scene3D {
      *  The server room is the only shared action where the original art is already playable, so its
      *  model is swapped in; the alarm and workshop rooms are gallery-only until their actions land. */
     visualTile(view, tile) {
-        return view && view.rules === 'original' && tile === 'server' ? 'originalServer' : tile;
+        if (!view || view.rules !== 'original') return tile;
+        if (tile === 'server') return 'originalServer';
+        // Original base game deals the 2018 pool: Radio Room and the Slime-covered Room reuse the
+        // Redux keys `comms` / `contaminated` in the engine, so swap in their printed models.
+        if (view.enemySet === 'redux') { if (tile === 'comms') return 'radioRoom'; if (tile === 'contaminated') return 'slimeRoom'; }
+        return tile;
     }
 
     updateRoom(view, r) {

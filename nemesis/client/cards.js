@@ -11,7 +11,7 @@ function crewCard(owner, key) {
     const ch = CHARACTERS[owner];
     return ch && ch.cards[key] ? ch.cards[key] : null;
 }
-import { ROOM_TILES } from '/shared/ship.mjs';
+import { ORIGINAL_ROOM_TEXT, ROOM_TILES } from '/shared/ship.mjs';
 
 export function describeCard(cardId, enemySet = 'redux') {
     if (cardId.startsWith('contam#')) return { name: 'Заражение', text: 'Нельзя разыграть или сбросить для оплаты. Проверяется в Хирургии, Автодоке или картой «Отдых».', contam: true };
@@ -27,6 +27,8 @@ export function describeCard(cardId, enemySet = 'redux') {
 
 export function roomActionText(tile, enemySet = 'redux') {
     const room = ROOM_TILES[tile]; if (!room) return '';
+    // Original (2018) base game: the printed room texts of the 2018 rulebook (pp. 24–25).
+    if (RULES === 'original' && enemySet === 'redux' && ORIGINAL_ROOM_TEXT[tile]) return ORIGINAL_ROOM_TEXT[tile].action;
     const overrides = {
         laboratory: {
             voidseeders: 'Проанализируйте объект или безумие персонажа (уровень 3+): получите знания и раскройте уязвимость кошмаров.',

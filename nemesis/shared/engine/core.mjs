@@ -9,7 +9,7 @@ import { giveChySpore } from './chytrids.mjs';
 import { rand, randInt, shuffle } from '../rng.mjs';
 import { CHARACTERS, FIELD_DATA, ITEMS, WOUNDS, INTRUDER_NAMES } from '../data/cards.mjs';
 import { ORIGINAL_CHARACTERS } from '../data/original-characters.mjs';
-import { ROOM_TILES } from '../ship.mjs';
+import { tileName, ROOM_TILES } from '../ship.mjs';
 
 /** @type {Record<string, (state: any, step: any) => void>} */
 export const OPS = {};
@@ -268,7 +268,7 @@ export function roomName(state, roomId) {
     // flipped stays "???" here as well: the log and the die prompt must never name a room before
     // the players have seen it (the engine-room trio is face up from setup, so it is explored).
     if (!t || !state.roomState[roomId].explored) return '??? [' + roomId + ']';
-    let name = ROOM_TILES[t].name;
+    let name = tileName(t, state.rules);
     if (r.kind === 'engine') name += ' №' + r.engineNo;
     return name + ' [' + roomId + ']';
 }

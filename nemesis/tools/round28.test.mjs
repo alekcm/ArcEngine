@@ -89,3 +89,58 @@ test('Original: Bite kills at 2 Serious Wounds counting dressed ones; Tail at 1'
     OPS.attack(s, { op: 'attack', player: p.id, intruder: it.uid, context: 'phase', noReaction: true }); run(s);
     assert.equal(p.status, 'dead', 'two dressed Serious Wounds still count for Bite');
 });
+
+// ---- B: original room pool -------------------------------------------------------------------
+import { ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, tileName } from '../shared/ship.mjs';
+import { originalDrawPhase } from '../shared/engine/original.mjs';
+import { roomActionAvailable } from '../shared/engine/rooms.mjs';
+
+test('Original: the 2018 tile pool is dealt (11 Basic, 5 of 9 Additional); Redux keeps its pool', () => {
+    const s = originalGame();
+    const dealt = Object.values(s.secret.tiles);
+    const basic = dealt.filter(t => ORIGINAL_BASIC_TILES.includes(t)), add = dealt.filter(t => ORIGINAL_ADDITIONAL_TILES.includes(t));
+    assert.equal(basic.length, 11); assert.equal(new Set(basic).size, 11); assert.equal(add.length, 5);
+    assert.ok(!dealt.some(t => ['archives', 'repository', 'containment', 'decon', 'server'].includes(t)), 'no Redux-only rooms');
+    assert.equal(tileName('comms', 'original'), 'Радиорубка'); assert.equal(tileName('comms', 'redux'), 'Пункт связи');
+    assert.equal(tileName('contaminated', 'original'), 'Комната, покрытая слизью');
+    const r = reduxGame();
+    assert.ok(!Object.values(r.secret.tiles).some(t => ['cabins', 'observation', 'shower'].includes(t)));
+});
+
+test('Original: Cabins draw +1 at the Player Phase start; Cafeteria has no such passive', () => {
+    const s = originalGame(), p = s.players[0], q = s.players[1];
+    p.room = '002'; s.roomState['002'].tile = 'cabins'; q.room = '003'; s.roomState['003'].tile = 'cafeteria';
+    p.deck = p.deck.concat(p.hand); p.hand = []; q.deck = q.deck.concat(q.hand); q.hand = [];
+    originalDrawPhase(s);
+    assert.equal(p.hand.length, 6); assert.equal(q.hand.length, 5);
+    s.roomState['002'].malfunction = true; p.deck = p.deck.concat(p.hand); p.hand = [];
+    originalDrawPhase(s);
+    assert.equal(p.hand.length, 5, 'a Malfunction switches the Cabins off');
+});
+
+test('Original: Observation Room shows an unexplored tile and its token privately; Shower removes Slime', () => {
+    const s = originalGame(), p = s.players[0];
+    s.current = p.id; s.phase = 'player'; p.room = '002'; s.roomState['002'].tile = 'observation';
+    const target = Object.keys(s.ship.rooms).find(r => !s.roomState[r].explored && r !== '002');
+    assert.ok(roomActionAvailable(s, p).ok);
+    OPS['room.action'](s, { player: p.id, tile: 'observation', then: { op: 'noop' } });
+    assert.equal(s.prompt.kind, 'room');
+    OPS['room.observation'](s, { player: p.id, answer: target, then: { op: 'noop' } });
+    assert.equal(p.knownTiles[target], s.secret.tiles[target]);
+    assert.ok(s.prompt.text.includes('Жетон исследования'));
+    s.prompt = null; s.queue = [];
+    s.roomState['002'].tile = 'shower'; p.slime = true;
+    OPS['room.action'](s, { player: p.id, tile: 'shower', then: { op: 'noop' } });
+    assert.equal(!!p.slime, false); assert.equal(s.prompt.title.startsWith('Душевая'), true);
+});
+
+test('Original: Airlock control targets any other room with intact doors and puts out its Fire; Engine Room works under Malfunction', () => {
+    const s = originalGame(), p = s.players[0];
+    s.current = p.id; s.phase = 'player'; p.room = '002'; s.roomState['002'].tile = 'airlock';
+    assert.ok(roomActionAvailable(s, p).ok, 'no Intruder requirement');
+    s.roomState['003'].fire = true;
+    OPS['room.airlock'](s, { player: p.id, answer: '003', then: { op: 'noop' } }); run(s);
+    assert.equal(s.roomState['003'].fire, false); assert.equal(s.roomState['003'].airlock, true);
+    s.roomState['002'].tile = 'engineRoom'; s.roomState['002'].malfunction = true;
+    assert.ok(roomActionAvailable(s, p).ok, 'Engine Room readable with a Malfunction marker');
+});

@@ -374,7 +374,12 @@ export function originalDrawPhase(state) {
     for (const p of state.players) {
         if (p.status !== 'active') continue;
         let limit = drawLimit(p);
-        if (tileOf(state, p.room) === 'cafeteria' && !room(state, p.room).malfunction && !inCombat(state, p)) limit++;
+        const t = tileOf(state, p.room);
+        // Original p. 25 «Каюты»: +1 card when you start the Player Phase there with no Intruder and no
+        // Malfunction. The Redux Cafeteria passive belongs to the Redux tile pool only.
+        if (state.enemySet === 'redux' ? t === 'cabins' : t === 'cafeteria') {
+            if (!room(state, p.room).malfunction && !inCombat(state, p)) limit++;
+        }
         const need = Math.max(0, limit - p.hand.length);
         if (need) drawCards(state, p, need);
     }

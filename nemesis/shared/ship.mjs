@@ -91,6 +91,38 @@ export const BASIC_TILES = Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slo
 export const ADDITIONAL_TILES = Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slot === '2' && !ROOM_TILES[k].aftermathOnly);
 export const AFTERMATH_ADDITIONAL_TILES = [...ADDITIONAL_TILES, ...Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].slot === '2' && ROOM_TILES[k].aftermathOnly)];
 export const ADDITIONAL_IN_PLAY = 5;
+// Original (2018) rulebook, pp. 24–25: 11 Basic Rooms «1» (all in play) and 9 Additional Rooms «2»
+// (5 dealt). Tiles that share a Redux counterpart reuse its key (Radio Room = `comms`, Slime-covered
+// Room = `contaminated`); the others are original-only tiles. Names/texts come from ORIGINAL_ROOM_TEXT.
+export const ORIGINAL_BASIC_TILES = ['armory', 'comms', 'emergency', 'evacA', 'evacB', 'fireControl', 'generator', 'laboratory', 'nest', 'storage', 'surgery'];
+export const ORIGINAL_ADDITIONAL_TILES = ['airlock', 'cabins', 'cafeteria', 'commandCenter', 'engineRoom', 'hatchControl', 'observation', 'contaminated', 'shower'];
+export const ORIGINAL_ROOM_TEXT = {
+    armory:       { action: 'Перезарядите энергооружие: добавьте 2 боезапаса одному вашему энергооружию (не выше максимума карты).' },
+    comms:        { name: 'Радиорубка', action: 'Отправьте сигнал: поместите маркер Сигнала на планшет персонажа.' },
+    emergency:    { name: 'Лазарет', action: 'Первая помощь: обработайте все ваши тяжёлые травмы ИЛИ вылечите 1 обработанную тяжёлую травму ИЛИ вылечите все лёгкие травмы.' },
+    evacA:        { name: 'Спасательный отсек A', action: 'Если есть разблокированная капсула со свободным местом и в комнате нет чужих: бросок шума; если чужой не появился — войдите в капсулу.' },
+    evacB:        { name: 'Спасательный отсек B', action: 'Если есть разблокированная капсула со свободным местом и в комнате нет чужих: бросок шума; если чужой не появился — войдите в капсулу.' },
+    fireControl:  { name: 'Комната пожарной безопасности', action: 'Запустите пожаротушение: выберите любую комнату — уберите из неё огонь; все чужие в ней отступают (случайное направление по карте события).' },
+    generator:    { action: 'Запустите/остановите самоуничтожение. Нельзя запустить, пока кто-то в анабиозе. На жёлтых полях отсчёт не остановить, капсулы разблокируются.' },
+    laboratory:   { action: 'Изучите 1 объект (труп персонажа, останки чужого или яйцо) в комнате или в руках: раскройте 1 карту слабости чужих. Объект остаётся.' },
+    nest:         { name: 'Улей', action: 'Возьмите 1 яйцо с планшета чужих, затем бросок шума. Яйца также можно уничтожать стрельбой/рукопашной. Поиск в Улье невозможен.' },
+    storage:      { name: 'Склад', action: 'Выберите колоду предметов (красную, жёлтую или зелёную): вытяните 2 карты, одну возьмите, другую положите под низ колоды.' },
+    surgery:      { name: 'Операционная', action: 'Просканируйте все ваши карты заражения (колода, рука, сброс), удалите инфицированные и личинку. Затем 1 лёгкая травма, пас и замешивание всех карт в колоду.' },
+    airlock:      { name: 'Контроль воздушных шлюзов', action: 'Экстренная декомпрессия: выберите любую другую комнату без разрушенных дверей рядом — закройте её двери; если в конце фазы игроков они закрыты, все в ней погибают. Огонь там гаснет.' },
+    cabins:       { name: 'Каюты', action: 'Переведите дух: если в начале фазы игроков вы здесь и в комнате нет чужих (и нет неисправности), доберите на 1 карту больше (до 6).' },
+    cafeteria:    { name: 'Столовая', action: 'Перекусите: вылечите 1 лёгкую травму. Также можно просканировать заражения в руке: чистые удаляются, инфекция — личинка (вторая личинка — смерть).' },
+    commandCenter:{ name: 'Центр управления', action: 'Выберите любую комнату и откройте/закройте любые двери в коридорах, ведущих в неё.' },
+    engineRoom:   { name: 'Машинное отделение', action: 'Проверьте состояние всех 3 двигателей (даже при неисправности в комнате). Менять состояние здесь нельзя.' },
+    hatchControl: { name: 'Система блокировки капсул', action: 'Переверните 1 спасательную капсулу на заблокированную или разблокированную сторону.' },
+    observation:  { name: 'Комната наблюдения', action: 'Тайно посмотрите оборот любой неисследованной комнаты и жетон исследования на ней. Говорить правду не обязательно.' },
+    contaminated: { name: 'Комната, покрытая слизью', action: 'Вы вляпались в слизь! Входя сюда, получаете маркер Слизи. Поиск невозможен.' },
+    shower:       { name: 'Душевая', action: 'Примите душ: сбросьте маркер Слизи. Также можно просканировать заражения в руке: чистые удаляются, инфекция — личинка (вторая личинка — смерть).' },
+};
+/** Printed name of a tile under the given ruleset. */
+export function tileName(tile, rules) {
+    const o = rules === 'original' && ORIGINAL_ROOM_TEXT[tile];
+    return (o && o.name) || (ROOM_TILES[tile] ? ROOM_TILES[tile].name : tile);
+}
 // Rooms with art but no rules slot: they exist for the gallery and the 3D prop test only.
 export const VISUAL_TILES = Object.keys(ROOM_TILES).filter(k => ROOM_TILES[k].visualOnly);
 

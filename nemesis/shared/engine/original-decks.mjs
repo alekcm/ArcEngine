@@ -14,6 +14,7 @@ import { applyHitsNoRoll, canFire } from './combat.mjs';
 import { roomActionAvailable } from './rooms.mjs';
 import { ITEMS, COORDINATE_CARDS, DESTINATION_NAMES, WOUNDS, dropLocked } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
+import { tileName } from '../ship.mjs';
 import { tileOf } from './movement.mjs';
 
 const BACK = { op: 'turn.choose' };
@@ -22,7 +23,7 @@ const neighbours = (state, roomId) => state.ship.rooms[roomId].exits.map(e => e.
 const compOk = (state, p) => computerHere(state, p) && !room(state, p.room).malfunction;
 const roomOpt = (state, p, opts, label = 'Выполнить действие комнаты бесплатно') => {
     const ra = roomActionAvailable(state, p);
-    if (ra.ok) opts.push({ id: 'room', label: label + ': ' + ROOM_TILES[tileOf(state, p.room)].name });
+    if (ra.ok) opts.push({ id: 'room', label: label + ': ' + tileName(tileOf(state, p.room), state.rules) });
     return ra.ok;
 };
 const doorsAround = (state, p) => doorOptions(state, p.room);
@@ -181,7 +182,7 @@ OPS['card.origPeekOrDoor.pick'] = (state, step) => {
     if (a === 'room') { next(state, { op: 'room.action', player: p.id, then: BACK }); return; }
     const r = a.slice(5);
     p.knownTiles = p.knownTiles || {}; p.knownTiles[r] = secretTile(state, r);
-    let text = 'Комната ' + r + ': ' + ROOM_TILES[secretTile(state, r)].name;
+    let text = 'Комната ' + r + ': ' + tileName(secretTile(state, r), state.rules);
     if (step.withToken) {
         const tok = state.secret.tokens && state.secret.tokens[r];
         if (tok) text += '\nЖетон исследования: ' + (typeof tok === 'object' ? tok.label || tok.effect : tok);

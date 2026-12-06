@@ -8,6 +8,7 @@ import { isReduxCarnomorphs } from '../dlc.mjs';
 import { repairOptions } from './actions.mjs';
 import { ITEMS, dropLocked, CHARACTERS, OBJECTIVES, WOUNDS, FEATS, objectiveTextOf, hasOpenQuest } from '../data/cards.mjs';
 import { ROOM_TILES } from '../ship.mjs';
+import { tileName } from '../ship.mjs';
 import { canFire } from './combat.mjs';
 import { mutationActionAvailability } from './carnomorph-mutations.mjs';
 import { isOriginal, originalDrawPhase } from './original.mjs';
@@ -106,7 +107,7 @@ export function buildMenu(state, p) {
     const comp = computerHere(state, p);
     add('computer', 'Компьютер', 1, !!comp && !rs.malfunction && !!state.computerCard && noCombatOk, !comp ? 'Нет компьютера' : rs.malfunction ? 'Поломка' : !state.computerCard ? 'Нет карты' : 'Нельзя в бою');
     const ra = roomActionAvailable(state, p);
-    add('room', 'Действие комнаты' + (tile ? ': ' + ROOM_TILES[tile].name : ''), roomActionCost(state, p), ra.ok, ra.reason);
+    add('room', 'Действие комнаты' + (tile ? ': ' + tileName(tile, state.rules) : ''), roomActionCost(state, p), ra.ok, ra.reason);
     const closedQuest = (p.quests || []).find(q => !q.open);
     if (closedQuest) {
         const qd = ITEMS[closedQuest.item];

@@ -549,7 +549,7 @@ test('The Aftermath option guarantees the Defense Room only in Original base gam
 });
 
 test('Original Aftermath Turret statuses are independently randomized per miniature', () => {
-    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'turret-seed-0', players: [
+    const s = createGame({ rules: 'original', enemySet: 'redux', seed: 'turret-seed-4', players: [
         { name: 'A', charId: 'soldier' }, { name: 'B', charId: 'scout' },
     ] });
     assert.equal(s.secret.turretStatuses.length, 3);

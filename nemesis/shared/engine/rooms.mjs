@@ -9,7 +9,7 @@ import { OPS, ask, next, log, player, pname, intrudersIn, playersInRoom, room, r
     clearNoiseAround, removeIntruder, corridorsOf, gainContamination, fx, intruderLabel, healthState, payableCards,
     askEngineKnown, askEngineReading, removeSlime, combatDieFor, roll, needDice, fmtRoll, isOriginal, isInfected, infectLarva, origWounds, woundChoiceOptions, applyWoundChoice, dressWound, cureDressed } from './core.mjs';
 import { dealHits, phosphateWound } from './combat.mjs';
-import { ROOM_TILES, engineRooms } from '../ship.mjs';
+import { ROOM_TILES, engineRooms, tileName } from '../ship.mjs';
 import { ITEMS, WOUNDS, COMPUTER_CARDS, COORDINATE_CARDS, DESTINATION_NAMES, INTRUDER_NAMES, ADAPTATIONS, WEAKNESSES, EVENT_CARDS, canLoadWith } from '../data/cards.mjs';
 import { shuffle } from '../rng.mjs';
 import { startSelfDestruct, stopSelfDestruct } from './events.mjs';
@@ -25,8 +25,13 @@ export function roomActionAvailable(state, p, opts = {}) {
     const tile = tileOf(state, roomId), rs = room(state, roomId);
     if (!tile) return { ok: false, reason: 'Комната не разведана' };
     if (inCombat(state, p)) return { ok: false, reason: 'Нельзя в бою' };
-    if (rs.malfunction && tile !== 'engine' && !opts.allowMalfunction) return { ok: false, reason: 'Поломка в комнате' };
+    const origBase = isOriginal(state) && state.enemySet === 'redux';
+    // Original p. 25: the Engine Room may be read even with a Malfunction marker in it.
+    if (rs.malfunction && tile !== 'engine' && !opts.allowMalfunction && !(origBase && tile === 'engineRoom')) return { ok: false, reason: 'Поломка в комнате' };
     switch (tile) {
+        case 'cabins': return { ok: false, reason: 'У комнаты нет действия (свойство срабатывает при доборе карт)' };
+        case 'observation': return Object.keys(state.ship.rooms).some(r => !room(state, r).explored) ? { ok: true } : { ok: false, reason: 'Все комнаты разведаны' };
+        case 'shower': return { ok: true };
         case 'archives': return p.knowledgeActive ? { ok: false, reason: 'Жетон знаний уже активирован' } : { ok: true };
         case 'comms': return p.signal ? { ok: false, reason: 'Сигнал уже отправлен' } : { ok: true };
         case 'emergency': return { ok: true };
@@ -50,9 +55,12 @@ export function roomActionAvailable(state, p, opts = {}) {
         case 'surgery': return { ok: true };
         case 'repository': return p.supportUsed ? { ok: false, reason: 'Уже использовано' } : { ok: true };
         case 'airlock': {
-            const ok = Object.keys(state.ship.rooms).some(r => state.ship.rooms[r].tech && intrudersIn(state, r).length
-                && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
-            return ok ? { ok: true } : { ok: false, reason: 'Нет комнаты с тех. входом, чужим и целыми дверями' };
+            // Original p. 25: any OTHER room whose corridors have no destroyed Door (no Intruder needed).
+            const ok = origBase
+                ? Object.keys(state.ship.rooms).some(r => r !== roomId && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'))
+                : Object.keys(state.ship.rooms).some(r => state.ship.rooms[r].tech && intrudersIn(state, r).length
+                    && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
+            return ok ? { ok: true } : { ok: false, reason: origBase ? 'Нет комнаты с целыми дверями' : 'Нет комнаты с тех. входом, чужим и целыми дверями' };
         }
         case 'armory': return p.items.some(i => ITEMS[i.item].weapon && i.ammo < ITEMS[i.item].weapon.max && canLoadWith(i.item, 'armory')) ? { ok: true } : { ok: false, reason: 'Нечего заряжать' };
         case 'cafeteria': return { ok: true };
@@ -79,7 +87,7 @@ OPS['room.action'] = (state, step) => {
     const roomId = step.room || p.room;
     const back = step.then || { op: 'turn.choose' };
     const rs = room(state, roomId);
-    log(state, pname(p) + ' использует комнату «' + ROOM_TILES[tile].name + '».', 'action');
+    log(state, pname(p) + ' использует комнату «' + tileName(tile, state.rules) + '».', 'action');
     switch (tile) {
         case 'archives':
             p.knowledgeActive = true; gainKnowledge(state, p, 2); log(state, 'Жетон знаний активирован.', 'good'); next(state, back); return;
@@ -160,9 +168,23 @@ OPS['room.action'] = (state, step) => {
             p.supportUsed = true;
             keepOneOf(state, p, drawSupport(state, 3), 'support', back, 1, true);
             return;
+        case 'observation': {
+            const rooms = Object.keys(state.ship.rooms).filter(r => !room(state, r).explored);
+            ask(state, { kind: 'room', player: p.id, title: 'Комната наблюдения: какую неисследованную комнату посмотреть?', rooms }, { op: 'room.observation', player: p.id, then: back });
+            return;
+        }
+        case 'shower':
+            // Original p. 25 «Душевая»: discard your Slime marker; you MAY scan the Contamination cards in hand.
+            removeSlime(state, p);
+            ask(state, { kind: 'choice', player: p.id, title: 'Душевая: просканировать карты заражения в руке?',
+                options: [{ id: 'yes', label: 'Сканировать (чистые удаляются, инфекция — личинка)' }, { id: 'no', label: 'Не сканировать' }] },
+                { op: 'room.origScanHand', player: p.id, then: back });
+            return;
         case 'airlock': {
-            const rooms = Object.keys(state.ship.rooms).filter(r => state.ship.rooms[r].tech && intrudersIn(state, r).length
-                && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
+            const origBase = isOriginal(state) && state.enemySet === 'redux';
+            const rooms = Object.keys(state.ship.rooms).filter(r => origBase
+                ? r !== roomId && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed')
+                : state.ship.rooms[r].tech && intrudersIn(state, r).length && state.ship.rooms[r].exits.every(e => state.ship.corridors[e.corridor].door !== 'destroyed'));
             ask(state, { kind: 'room', player: p.id, title: 'Шлюзование: какую комнату продуть? (всё в ней погибнет)', rooms }, { op: 'room.airlock', player: p.id, then: back });
             return;
         }
@@ -435,8 +457,17 @@ OPS['room.nestMelee'] = (state, step) => {
     if (step.noNoise) next(state, then);
     else next(state, { op: 'noise.roll', player: p.id, room: p.room }, then);
 };
+OPS['room.observation'] = (state, step) => {
+    const p = player(state, step.player), r = step.answer;
+    p.knownTiles = p.knownTiles || {}; p.knownTiles[r] = secretTile(state, r);
+    const tok = state.secret.tokens[r];
+    const TOK = { malfunction: 'поломка', fire: 'огонь', corpse: 'труп', door: 'закрытая дверь' };
+    const tokenLabel = tok ? (typeof tok === 'object' ? (tok.label || TOK[tok.effect] || tok.effect || 'жетон') : (TOK[tok] || tok)) : 'нет';
+    ask(state, { kind: 'info', player: p.id, title: 'Комната наблюдения (только вы это видите)', text: 'Комната ' + r + ': ' + tileName(secretTile(state, r), state.rules) + '\nЖетон исследования: ' + tokenLabel }, { op: 'noop', then: step.then });
+};
 OPS['room.airlock'] = (state, step) => {
     const r = step.answer;
+    if (isOriginal(state) && state.enemySet === 'redux' && room(state, r).fire) removeFire(state, r);   // original: the Fire there goes out
     // Printed: close all nearby Doors and place the Airlock Procedure token; characters there are
     // Unpassed. The room is vented at the END of the Player Phase, not immediately.
     for (const c of corridorsOf(state, r)) if (c.id !== 'tech' && state.ship.corridors[c.id].door === 'open') state.ship.corridors[c.id].door = 'closed';
@@ -780,7 +811,7 @@ OPS['computer.scan'] = (state, step) => {
     const tok = state.secret.tokens[step.answer];
     const TOK = { malfunction: 'поломка', fire: 'огонь', corpse: 'труп', door: 'закрытая дверь' };
     const tokenLabel = tok ? (typeof tok === 'object' ? (tok.label || TOK[tok.effect] || tok.effect || 'жетон') : (TOK[tok] || tok)) : 'нет';
-    ask(state, { kind: 'info', player: p.id, title: 'Сканер (только вы это видите)', text: 'Комната ' + step.answer + ': ' + ROOM_TILES[secretTile(state, step.answer)].name + '\nЖетон исследования: ' + tokenLabel }, { op: 'noop', then: step.then });
+    ask(state, { kind: 'info', player: p.id, title: 'Сканер (только вы это видите)', text: 'Комната ' + step.answer + ': ' + tileName(secretTile(state, step.answer), state.rules) + '\nЖетон исследования: ' + tokenLabel }, { op: 'noop', then: step.then });
 };
 
 // ---------------------------------------------------------------------------------------------

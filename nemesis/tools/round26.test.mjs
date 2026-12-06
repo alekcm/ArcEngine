@@ -26,7 +26,7 @@ test('R26-01: a click on my own room opens a one-item list named after the room 
     const body = bodyOf(app, 'onRoomClick');
     assert.match(app, /onComputer: onComputerClick, onPlayer: onPlayerClick/, 'the scene forwards figure clicks');
     assert.match(body, /if \(id === me\.room\)/, 'my own room has its own branch');
-    assert.match(body, /openWorldPop\(roomLabel\(id\), def \? def\.name/, 'the list is the room and its tile');
+    assert.match(body, /openWorldPop\(roomLabel\(id\), def \? tileName\(tile, v\.rules\)/, 'the list is the room and its tile');
     assert.match(body, /label: 'Действие комнаты:', sub: def \? roomActionText\(tile, v\.enemySet\)/, 'one item, named after the DLC-aware action description');
     assert.match(body, /do: \(\) => act\(\{ action: 'room' \}\)/, 'and the press is what acts');
     // Out of turn the same list opens, its single button explaining why it cannot be pressed.

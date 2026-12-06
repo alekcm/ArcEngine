@@ -15,7 +15,7 @@ import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
-import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits } from '/shared/ship.mjs';
+import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, objectiveTextOf,
     EVENT_CARDS, ATTACK_CARDS, QUEEN_CARDS, WOUNDS, DECK_NAMES } from '/shared/data/cards.mjs';
 import { adaptationSlots, toughnessText, attackDisplayText } from './carnomorph-ui.mjs';
@@ -1058,7 +1058,7 @@ function roomLabel(id) {
     const v = app.view; const r = v.ship.rooms[id]; const rs = v.roomState[id];
     const tile = rs.tile || (r.kind === 'cockpit' ? 'cockpit' : r.kind === 'hibernatorium' ? 'hibernatorium' : r.kind === 'engine' ? 'engine' : null);
     // An unexplored slot room is "???" for everyone until somebody flips its tile.
-    return (tile ? ROOM_TILES[tile].name + (r.kind === 'engine' ? ' №' + r.engineNo : '') : '???') + ' [' + id + ']';
+    return (tile ? tileName(tile, v.rules) + (r.kind === 'engine' ? ' №' + r.engineNo : '') : '???') + ' [' + id + ']';
 }
 
 function renderLog() {
@@ -1465,7 +1465,7 @@ function onRoomHover(id, x, y) {
     const tile = rs.tile || (r.kind === 'cockpit' ? 'cockpit' : r.kind === 'hibernatorium' ? 'hibernatorium' : r.kind === 'engine' ? 'engine' : null);
     let html = '<b>' + esc(roomLabel(id)) + '</b>';
     if (tile) html += '<div>' + esc(roomActionText(tile, v.enemySet)) + '</div><div class="dim">Предметы: ' + (ROOM_TILES[tile].items.map(c => ({ green: '🟢', red: '🔴', yellow: '🟡' })[c]).join('') || '—') + (ROOM_TILES[tile].computer ? ' · 💻 компьютер' : '') + '</div>';
-    else if (me && me.knownTiles && me.knownTiles[id]) html += '<div class="dim">Вам известно: ' + esc(ROOM_TILES[me.knownTiles[id]].name) + '</div>';
+    else if (me && me.knownTiles && me.knownTiles[id]) html += '<div class="dim">Вам известно: ' + esc(tileName(me.knownTiles[id], v.rules)) + '</div>';
     else html += '<div class="dim">??? — не разведана</div>';
     const flags = [];
     if (rs.chySpore) flags.push('🟢 споры'); if (rs.chyGerm) flags.push((rs.chyGerm.color === 'green' ? '🟩' : '🟪') + ' нарост: ' + rs.chyGerm.level); if (rs.chyMycelium) flags.push('🍄 мицелий');
@@ -1554,7 +1554,7 @@ function onRoomClick(id) {
     if (id === me.room) {
         const tile = roomTileOf(v, id), def = tile ? ROOM_TILES[tile] : null;
         const a = menuActionOf(menu, 'room');
-        openWorldPop(roomLabel(id), def ? def.name : 'Комната ещё не исследована', [{
+        openWorldPop(roomLabel(id), def ? tileName(tile, v.rules) : 'Комната ещё не исследована', [{
             label: 'Действие комнаты:', sub: def ? roomActionText(tile, v.enemySet) : 'Сначала разведайте комнату',
             disabled: !a || !a.enabled, reason: a ? a.reason : 'Не ваш ход',
             do: () => act({ action: 'room' }),

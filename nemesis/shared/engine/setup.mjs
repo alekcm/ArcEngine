@@ -7,7 +7,7 @@ import { syncOrigHealth } from './core.mjs';
 import { initCarnomorphPack } from './carnomorph-setup.mjs';
 import { initVoidseeders } from './voidseeders.mjs';
 import { characterParts } from '../appearance.mjs';
-import { originalShip, randomShip, BASIC_TILES, ADDITIONAL_TILES, ADDITIONAL_IN_PLAY, EXPLORATION_TOKENS, ORIGINAL_EXPLORATION_TOKENS, roomOfKind } from '../ship.mjs';
+import { originalShip, randomShip, BASIC_TILES, ADDITIONAL_TILES, ORIGINAL_BASIC_TILES, ORIGINAL_ADDITIONAL_TILES, ADDITIONAL_IN_PLAY, EXPLORATION_TOKENS, ORIGINAL_EXPLORATION_TOKENS, roomOfKind } from '../ship.mjs';
 import { ATTACK_CARDS, EVENT_CARDS, WOUNDS, ITEMS, CHARACTERS, FIELD_DATA, COMPUTER_CARDS, OBJECTIVES, COORDINATE_CARDS, QUEEN_CARDS, FEATS, ADAPTATIONS, WEAKNESSES, COMMON_CARDS } from '../data/cards.mjs';
 import { ORIGINAL_ATTACK_CARDS, ORIGINAL_EVENT_CARDS } from '../data/original-cards.mjs';
 import { OPS, ask, log, next, run, pname, fx } from './core.mjs';
@@ -88,10 +88,12 @@ export function createGame(config) {
     state.ship = state.mode === 'random' ? randomShip(state) : originalShip();
 
     // Room tiles
-    const basic = shuffle(state, [...BASIC_TILES]);
-    const aftermathRooms = rules === 'original' && state.enemySet === 'redux' && !!config.aftermathRooms;
+    const origRooms = rules === 'original' && state.enemySet === 'redux';
+    // Original pp. 24–25: the 2018 tile set (11 Basic + 5 of 9 Additional); Redux tables deal the Redux pool.
+    const basic = shuffle(state, [...(origRooms ? ORIGINAL_BASIC_TILES : BASIC_TILES)]);
+    const aftermathRooms = origRooms && !!config.aftermathRooms;
     state.aftermathRooms = aftermathRooms;
-    const additional = shuffle(state, [...ADDITIONAL_TILES]).slice(0, aftermathRooms ? ADDITIONAL_IN_PLAY - 1 : ADDITIONAL_IN_PLAY);
+    const additional = shuffle(state, [...(origRooms ? ORIGINAL_ADDITIONAL_TILES : ADDITIONAL_TILES)]).slice(0, aftermathRooms ? ADDITIONAL_IN_PLAY - 1 : ADDITIONAL_IN_PLAY);
     if (aftermathRooms) additional.push('defense');
     const tokens = shuffle(state, [...(rules === 'original' && state.enemySet === 'redux' ? ORIGINAL_EXPLORATION_TOKENS : EXPLORATION_TOKENS)]);
     if (rules === 'original' && state.enemySet === 'redux') {

@@ -1007,7 +1007,7 @@ OPS['item2.use'] = (state, step) => {
         case 'sampleJar': { const c = p.hand.find(isContam); if (c) { p.hand = p.hand.filter(x => x !== c); log(state, pname(p) + ' убирает заражение в контейнер.', 'good'); } next(state, back); return; }
         case 'torchDoor': {
             // Printed: open or close 1 Door; a destroyed Door can be closed this way.
-            const cs = corridorsOf(state, p.room);
+            const cs = corridorsOf(state, p.room).map(c => c.id).filter(cid => cid !== 'tech' && state.ship.corridors[cid]);
             if (!cs.length) { log(state, 'В комнате нет дверей.', 'minor'); next(state, back); return; }
             ask(state, { kind: 'choice', player: p.id, title: ITEMS[inst.item].name + ': какую дверь переключить?',
                 options: cs.map(cid => ({ id: cid, label: 'Дверь ' + cid + ' — ' + (state.ship.corridors[cid].door === 'closed' ? 'закрыта' : state.ship.corridors[cid].door === 'destroyed' ? 'разрушена' : 'открыта') })) },
