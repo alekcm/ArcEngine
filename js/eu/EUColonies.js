@@ -9,8 +9,6 @@
 //   review/areas.md   Territories are the Distant Areas with a circled number
 //
 // Known limits, stated where they bite and not hidden:
-//   * Sea links are imported, but maritime supply/Light Ship chains are not yet
-//     implemented (DEBT-NAVAL-1). Colonize chains are read over land only.
 //   * The Exploration Die faces are read from its die sheet, not from the text;
 //     see DIE_FACES below.
 
@@ -103,14 +101,46 @@ const EUColonies = {
     },
 
     /**
-     * rules/05 Colonize: a continuous chain from the capital Area through Areas that
-     * hold this Realm's Towns (or Colonies) ends next to the target. Land only;
-     * maritime supply remains a separate implementation task.
+     * rules/05 Colonize: "This Colonial Claim must be connected to your Capital
+     * Area through a continuous chain of intermediate Areas and Sea Zones with
+     * your Towns and/or Light Ships." The chain walks Areas that hold this
+     * Realm's Towns (or Colonies) and Sea Zones that hold its Light Ships; a Port
+     * joins its Province's Area to the Zones the Port faces, so an Area with a
+     * Ship in one of its Ports' Zones is one step from those Zones.
+     *
+     * The capital is a start of the chain even without a Town token of its own:
+     * a Realm's Capital Area is where its chain begins.
      */
     connected(state, mat, area) {
         const start = this.capitalOf(mat, state);
         const target = this.upper(area);
         if (!start) return false;
+        // The Sea Zones next to an Area, read through its Ports: a Zone and the
+        // Port facing it are neighbours, exactly as a Ship enters and leaves it.
+        const zones = this.seaZones(state);
+        const portZones = new Map();     // AREA -> Set(Zone)
+        for (const port of zones.ports) {
+            if (!port.area) continue;
+            const key = this.upper(port.area);
+            if (!portZones.has(key)) portZones.set(key, new Set());
+            for (const z of port.seas || []) portZones.get(key).add(this.upper(z));
+        }
+        const zonePorts = new Map();     // Zone -> [AREA]
+        for (const [a, set] of portZones) {
+            for (const z of set) {
+                if (!zonePorts.has(z)) zonePorts.set(z, []);
+                zonePorts.get(z).push(a);
+            }
+        }
+        const ships = new Set();
+        for (const army of mat.armies || []) {
+            if (!army || !army.where) continue;
+            if (String(army.where).startsWith('port:')) continue;
+            if ((army.units || []).some(u => u.count > 0 && String(u.type).includes('Ship'))
+                || (army.units || []).some(u => u.count > 0 && u.type === 'galley')) {
+                ships.add(this.upper(army.where));
+            }
+        }
         const towns = new Set([
             ...(mat.towns || []).map(t => this.upper(t.area)).filter(Boolean),
             ...(mat.colonies || []).map(c => this.upper(c.area)),
@@ -119,15 +149,52 @@ const EUColonies = {
         const queue = [start];
         while (queue.length) {
             const here = queue.shift();
-            const nbrs = this.near(state, here);
-            if (nbrs.has(target)) return true;
-            for (const next of nbrs) {
+            const land = this.near(state, here);
+            if (land.has(target)) return true;
+            for (const next of land) {
                 if (seen.has(next) || !towns.has(next)) continue;
                 seen.add(next);
                 queue.push(next);
             }
+            // The Sea: from a Zone with a Light Ship of mine, to any Port Zone the
+            // Ship's Zone faces, and on through Zones joined by Ships.
+            if (ships.has(here)) {
+                for (const next of this.seaNear(state, here)) {
+                    if (seen.has(next) || !ships.has(next)) continue;
+                    seen.add(next);
+                    queue.push(next);
+                }
+                for (const next of zonePorts.get(here) || []) {
+                    if (seen.has(next)) continue;
+                    seen.add(next);
+                    queue.push(next);
+                }
+            } else if (portZones.has(here)) {
+                for (const z of portZones.get(here)) {
+                    if (seen.has(z) || !ships.has(z)) continue;
+                    seen.add(z);
+                    queue.push(z);
+                }
+            }
         }
         return false;
+    },
+
+    /** The printed Sea table of the board: Ports and Zone adjacency. */
+    seaZones(state) {
+        const book = EUGeography.book();
+        const ports = [];
+        for (const [name, entry] of Object.entries(EUGeography.snapshot(state).ports || {})) {
+            ports.push({ name, province: entry.province, area: entry.area, seas: (entry.seas || []).slice(), island: !!entry.island });
+        }
+        return { ports, adjacency: book.seas.adjacency };
+    },
+
+    /** Sea Zones next to a Sea Zone, uppercased. */
+    seaNear(state, zone) {
+        const book = EUGeography.book();
+        const key = Object.keys(book.seas.adjacency).find(k => this.upper(k) === this.upper(zone));
+        return new Set((key ? book.seas.adjacency[key] : []).map(z => this.upper(z)));
     },
 
     /**

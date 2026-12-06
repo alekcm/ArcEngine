@@ -88,6 +88,10 @@ const EURulesData = {
                 INFLUENCE_HIGH: 5, INFLUENCE_ADD: 6, ALLIANCE: 7, CHART: 8, MARRIAGE: 9,
                 END: 10, SPEND: 11, END_TURN: 12,
             },
+            // Page 12, the Naval Action.
+            NAVAL: {
+                START: 1, EMPTY_ZONE: 2, FIVE_SHIPS: 3, PIRATES: 4, TRADE: 5, PLACED_SHIP: 6,
+            },
         },
         // Node 8 of p. 10: "Target's strength >= 2x Bot's strength?" — the War is
         // refused while the target stands at twice the Bot's army.
@@ -175,6 +179,24 @@ const EURulesData = {
         DOW_POWER: 1,
         // "Siege Hostile Provinces of up to 3 Tax Value" (p. 8, node 1).
         SIEGE_TAX: 3,
+        // --- page 12, the Naval Action ----------------------------------------
+        // Node 3: "Has 5+ Ships on Main Map?"; node 4: one Zone per Turn is
+        // enough for a Pirate hunt; node 5's Trade Card pays 3 Power for a
+        // Distant Node and 2 for any other, less 1 per Pirate in that node.
+        NAVAL_SHIPS: 5,
+        NAVAL_TRADE_POWER: { distant: 3, home: 2 },
+        NAVAL_PIRATE_POWER: 1,
+        // "Resolving Bot gains 2 [Prestige] per human player who collects Income."
+        NAVAL_TRADE_PRESTIGE: 2,
+        // Node 6: "Has < 3 Colonial [Claims]…?"
+        NAVAL_EXPLORE_CLAIMS: 3,
+        // The ship a bot puts to sea: its own Light Ship, one per Action.
+        NAVAL_SHIP: 'lightShip',
+        // p. 16, "Replacing Humans": a Realm that becomes a Bot turns its treasury
+        // into Bot Power — every 5 Ducats are 1 Power, at most 5 — and each
+        // Interest token takes 1 back. The Bot Mats keep no Treasury (p. 1).
+        DUCATS_PER_POWER: 5,
+        DUCATS_POWER_MAX: 5,
         // The card named on a Bot Card is a Bot Action; the chart of each one is
         // the page of the booklet. "Focus (Eco.)" and its three sisters share the
         // Focus chart, so the four spellings fold into one action.
@@ -733,10 +755,11 @@ const EURulesData = {
         INCOME_ROWS: 3,
         // §05 step 3 / §12.3: a Light Ship moved by a Trade Action must enter a Sea
         // Zone adjacent to the chosen node, and each such Ship adds 1 Trade Power.
-        // Port/Sea Zone/Trade Node links now come from the geography importer.
-        // Slot placement, capacity checks and movement are implemented in the
-        // Naval Activation (EURules `naval`), which is what turns this on.
+        // The Trade Action carries that move itself (`tradePay.ship`) now that
+        // Port/Sea Zone/Trade Node links come from the geography importer.
         SHIP_MOVE: true,
+        // §9b "Naval Movement during other Actions": the Trade Action moves 1 Ship.
+        MOVE_SHIPS: 1,
     },
 
     /**

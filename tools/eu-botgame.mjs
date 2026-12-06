@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // The classic scripts in the order the page loads them (index.html, without the screen).
 const FILES = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUIcons.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js',
     'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
-    'js/eu/EUColonies.js', 'js/eu/EUState.js', 'js/eu/EUBotTarget.js', 'js/eu/EUBotDiplo.js', 'js/eu/EUBotCuria.js',
+    'js/eu/EUColonies.js', 'js/eu/EUState.js', 'js/eu/EUBotTarget.js', 'js/eu/EUBotDiplo.js', 'js/eu/EUBotCuria.js', 'js/eu/EUBotNaval.js',
     'js/eu/EUBot.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
 
 /** Realms of the Scenario, as its own page prints them (data/scenarios.json). */

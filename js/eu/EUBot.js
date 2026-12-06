@@ -895,11 +895,13 @@ EUBot.move = function move(state, seat) {
     if (mat.botChart) {
         const step = mat.botChart === 'military' ? this.militaryPlan(state, seat)
             : mat.botChart === 'diplomacy' ? this.diploPlan(state, seat)
-                : mat.botChart === 'papal' ? EUBotCuria.plan(state, seat) : { step: 'end' };
+                : mat.botChart === 'papal' ? EUBotCuria.plan(state, seat)
+                    : mat.botChart === 'naval' ? EUBotNaval.plan(state, seat) : { step: 'end' };
         if (step.step === 'end') return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
         const cmd = mat.botChart === 'military' ? this.militaryMove(state, seat, step)
             : mat.botChart === 'diplomacy' ? this.diploMove(state, seat, step)
-                : this.curiaMove(state, seat, step);
+                : mat.botChart === 'naval' ? this.navalMove(state, seat, step)
+                    : this.curiaMove(state, seat, step);
         if (cmd) return cmd;
         return { cmd: { t: 'botEndChart' }, action: 'EndChart', why: step.why };
     }
@@ -946,6 +948,11 @@ EUBot.move = function move(state, seat) {
         // The Papal Curia chart (p. 12), one step at a time.
         case 'Papal Curia':
             return this.curiaMove(state, seat, EUBotCuria.plan(state, seat));
+        // The Naval chart (p. 12), one step at a time. Its first Question is
+        // answered by the board, so a Bot whose card says Naval always has a
+        // command: a place for a Ship, a Pirate hunt, or the Trade it reads.
+        case 'Naval':
+            return this.navalMove(state, seat, EUBotNaval.plan(state, seat));
         default:
             return null;
     }
@@ -1094,8 +1101,41 @@ EUBot.curiaMove = function curiaMove(state, seat, plan) {
     }
 };
 
+/**
+ * Turn one step of the Naval chart into the command the table accepts. The page
+ * places a Ship, hunts Pirates, reads a Trade Card, or hands the Turn to Explore;
+ * every one of those is a command of `EURules` (`botNaval`), paid in Bot Power
+ * where the page pays and ending the Turn where the page ends it.
+ * @returns {{cmd:any, action:string, why:string}|null}
+ */
+EUBot.navalMove = function navalMove(state, seat, plan) {
+    const step = plan || EUBotNaval.plan(state, seat);
+    const why = step.why;
+    switch (step.step) {
+        case 'battle':
+            // "Place Ship in such Sea Zone → NAVAL BATTLE": the Ship is one from
+            // the map (the first the mat lists) and the Zone is the target.
+            return { cmd: { t: 'botNaval', action: 'battle', zone: step.zone },
+                action: 'Naval', why };
+        case 'place':
+            return { cmd: { t: 'botNaval', action: 'place', zone: step.zone },
+                action: 'Naval', why };
+        case 'pirates':
+            return { cmd: { t: 'botNaval', action: 'pirates', node: step.node },
+                action: 'Naval', why };
+        case 'trade':
+            return { cmd: { t: 'botNaval', action: 'trade', card: step.card.id, node: step.node.id },
+                action: 'Naval', why };
+        case 'explore':
+            // The page's own end: it hands the Turn to the Explore chart (p. 13),
+            // which this build does not carry; the Turn still ends here, named.
+            return { cmd: { t: 'botNaval', action: 'explore' }, action: 'Naval', why };
+        default:
+            return null;
+    }
+};
+
 EUBot.CHART_LATER = {
-    Naval: chartLater('Naval'),
     // Papal Curia is carried since V34: it is a chart of the table now.
     Unrest: chartLater('Unrest'),
     Convert: chartLater('Convert'),

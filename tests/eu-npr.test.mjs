@@ -32,7 +32,7 @@ function party(P) {
     return state;
 }
 
-test('NPR: провинции читаются по печатной столичной области', () => {
+test('NPR: провинции читаются по печатным владениям 1444', () => {
     const P = page();
     const state = party(P);
     // "Novgorod" is the boards' abbreviation, NOVGOROD is the map's Area.
@@ -43,7 +43,16 @@ test('NPR: провинции читаются по печатной столи�
     assert.equal(P.Npr.resolveArea('Atlantis'), null);
     const novgorod = P.Npr.provinces(state, 'novgorod');
     assert.ok(novgorod.length >= 1, 'у Новгорода есть провинции');
-    assert.equal(novgorod.every(p => p.area === 'NOVGOROD'), true);
+    // The owners of record are the printed 1444 holdings
+    // (EU4/review/holdings-1444.txt), so a Realm holds every Province they name
+    // for it — in whatever Area, not only in its Capital Area.
+    const held = P.Npr.exactHoldings();
+    const want = Object.keys(held).filter(name => held[name] === 'novgorod');
+    assert.equal(novgorod.map(p => p.name).sort().join(','), want.sort().join(','));
+    assert.equal(novgorod.every(p => !!p.area), true, 'у каждой провинции есть область');
+    // Hungary prints Provinces in four Areas; the old capital-Area read gave 2 of 8.
+    const hungary = P.Npr.provinces(state, 'hungary').map(p => p.name).sort().join(',');
+    assert.equal(hungary, 'Beograd,Hunyad,Pest,Pozsony,Sopron,Szabolcs,Szepes,Torda');
     // The aid prints a Capital Area, not a Province list, so the boards' tables
     // are the only place the Provinces come from — and the Realm printed next to
     // one of them (Pskov) takes that one, not the Area's host.

@@ -180,6 +180,19 @@ const EURules = {
      */
     endRoundBots: null,
 
+    /**
+     * The Final Scoring of §4.7, the reason the game ends, and the end itself.
+     * @type {(state:any)=>Array<any>}
+     */
+    standings: null,
+    /** @type {(state:any)=>string|null} */
+    endReason: null,
+    /** @type {(state:any, reason:string)=>any} */
+    finish: null,
+    /** The Sea spaces a Realm's Ships reach this Turn (§9b) — what the panel prints. */
+    /** @type {(state:any, seat:number)=>Array<any>} */
+    navalTargets: null,
+
     /** The Peace Terms of §10 and their printed requirements; see the table below. */
     /** @type {Record<string, any>} */
     PEACE_TERMS: {},
@@ -637,6 +650,34 @@ EURules.add('collect', {
         const mat = gate.mat;
         const budget = EUBudget.budget(mat);
         const power = EUBudget.monarchPower(mat);
+
+        // "Bot Mats … do not have Treasury or Stability tracks, since Bots do not
+        // deal with Ducats or Stability" (solo-bot p. 1). A Bot's mat therefore
+        // keeps no treasury to go negative or to go Bankrupt: the printed
+        // conversion is the table's own — every 5 Ducats of income is 1 [Bot
+        // Power], at most 5, and an Interest token is -1 [Bot Power] (p. 16,
+        // the conversion the booklet prints for a Realm that becomes a Bot).
+        if (mat.bot) {
+            const perPower = EURulesData.BOT.DUCATS_PER_POWER;
+            const cap = EURulesData.BOT.DUCATS_POWER_MAX;
+            const ducatsIn = round1(budget.total);
+            const gained = ducatsIn > 0 ? Math.min(cap, Math.floor(ducatsIn / perPower)) : 0;
+            const debt = (mat.interest || []).length;
+            mat.botPower = Math.max(0, (mat.botPower || 0) + gained - debt);
+            mat.ducats = 0;
+            state.round.push({
+                age: state.turn.age, round: state.turn.round, seat: ctx.seat, realm: mat.id,
+                income: budget.income, costs: budget.costs, total: budget.total,
+                ducats: 0, botPower: mat.botPower, botGained: gained, botDebt: debt,
+                forcedLoans: 0, bankrupt: false,
+            });
+            const seatsNow = state.seats.filter(s => s.realm).map(s => s.seat);
+            const doneNow = state.round.filter(r => r.age === state.turn.age && r.round === state.turn.round).map(r => r.seat);
+            if (seatsNow.every(s => doneNow.includes(s))) state.turn.step = 'collected';
+            return { ok: true, log: { kind: 'income', data: {
+                total: budget.total, ducats: 0, bot: true, power: mat.botPower,
+                gained, debt } } };
+        }
 
         let ducats = round1(mat.ducats + budget.total);
         // 07 Loans: a Realm that cannot cover its expenses is forced to take Loans
@@ -4483,7 +4524,7 @@ EURules.add('fight', {
         const atkLoss = hitSide(battle.attacker, defHits);
         // Hits on an NPR kill its paper Infantry: there is no mat to take them from.
         const defLoss = nprSide
-            ? { removed: Math.min(atkHits, paper), exhausted: 0 }
+            ? { removed: Math.min(atkHits, paper), exhausted: 0, sunk: 0, types: [] }
             : hitSide(battle.defender, atkHits);
         if (nprSide) battle.nprHits = (battle.nprHits || 0) + defLoss.removed;
 
@@ -4522,8 +4563,9 @@ EURules.add('fight', {
         // Ships sunk in it. The Enemy decides which ones go (here: in order).
         if (sea && !nprSide && sideUnits(state, battle, battle.defender) === 0
             && sideUnits(state, battle, battle.attacker) > 0) {
-            const taken = Math.min(atk.doubles, (defLoss.types || []).length);
-            for (let i = 0; i < taken; i++) addUnits(state.mats[battle.attacker], battle.where, defLoss.types[i], 1, false);
+            const sunk = /** @type {any} */ (defLoss).types || [];
+            const taken = Math.min(atk.doubles, sunk.length);
+            for (let i = 0; i < taken; i++) addUnits(state.mats[battle.attacker], battle.where, sunk[i], 1, false);
             battle.captured = taken;
         }
 
@@ -5189,7 +5231,7 @@ function lostTaxValue(mat) {
     const names = new Set();
     for (const t of towns) if (t.occupiedBy) names.add(String(t.name).toLowerCase());
     for (const row of EURebels.provinces(mat)) {
-        if (row.rebel || row.occupied) names.add(String(row.name || row.province).toLowerCase());
+        if (row.rebel || row.occupied) names.add(String(row.name).toLowerCase());
     }
     let value = 0;
     for (const t of towns) {
@@ -6179,7 +6221,7 @@ EURules.add('botCard', {
         // A chart this slice DOES carry is played now, inside the card's own Turn:
         // the card is paid above, and the chart's steps follow as their own
         // commands (the Military card is the first of them, p. 10).
-        const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal' };
+        const carried = { Military: 'military', Diplomacy: 'diplomacy', 'Papal Curia': 'papal', Naval: 'naval' };
         if (carried[EUBot.actionKey(next.action)]) {
             // The chart is played inside the card's own Turn: it stays "open" on
             // the mat until one of its Questions answers END TURN, and every step
@@ -6485,7 +6527,8 @@ EURules.add('botEndChart', {
         if (!chart) return { ok: false, reason: 'у бота нет открытой схемы' };
         const step = chart === 'military' ? EUBot.militaryPlan(state, ctx.seat)
             : chart === 'diplomacy' ? EUBotDiplo.plan(state, ctx.seat)
-                : chart === 'papal' ? EUBotCuria.plan(state, ctx.seat) : null;
+                : chart === 'papal' ? EUBotCuria.plan(state, ctx.seat)
+                    : chart === 'naval' ? EUBotNaval.plan(state, ctx.seat) : null;
         mat.botChart = null;
         mat.botRoll = null;
         mat.hasTakenTurn = true;
@@ -6622,6 +6665,133 @@ EURules.add('botMarch', {
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'bot', data: { action: 'March', from, to, units: moved,
             battle: false, next: turned.data.seat === undefined ? null : turned.data.seat } } };
+    },
+});
+
+/**
+ * The Naval Action of the booklet (p. 12), as the chart's answers:
+ *   {action:'battle', zone}  — node 1: put a Ship into the Hostile Zone and let the
+ *                              table's Naval Battle follow from the map. The Bot
+ *                              pays 1 Bot Power only when it wins (the chart's own
+ *                              reward), which the Battle's log settles.
+ *   {action:'place', zone}   — nodes 2-3: a Ship from a home Port (or from a Zone
+ *                              next to the target) goes to sea, at no Bot Power.
+ *   {action:'pirates', node} — node 4: remove all Pirates of that Trade Node, and
+ *                              the Rival Ships that fed them leave the node.
+ *   {action:'trade', card, node} — node 5: the Bot's share of the Trade Action it
+ *                              cannot take: Bot Power for a Distant/Home node less
+ *                              the Pirates there, its Merchant moved to the node,
+ *                              and 2 Prestige per human who collects Income.
+ *   {action:'explore'}       — node 6's Yes: the page hands the Turn to Explore
+ *                              (p. 13), which this build does not carry; the Turn
+ *                              ends here and the journal names the page.
+ * Every ending is the page's END TURN: the Turn is spent and the next seat acts.
+ */
+EURules.add('botNaval', {
+    hint: 'морской ход бота по печатной схеме (solo §p. 12)',
+    fields: { action: 'string', zone: 'string?', node: 'string?', card: 'string?' },
+    roles: ['player'],
+    apply(state, cmd, ctx) {
+        const gate = botMat(state, ctx);
+        if (!gate.mat) return { ok: false, reason: gate.error };
+        const mat = gate.mat;
+        const B = EURulesData.BOT;
+        const zones = EUBotNaval.zones(state, mat);
+        let log = { action: cmd.action };
+
+        if (cmd.action === 'battle' || cmd.action === 'place') {
+            const to = EUGeography.seaName(cmd.zone);
+            if (!to) return { ok: false, reason: 'такой морской зоны нет: ' + cmd.zone };
+            if (zones.includes(to)) return { ok: false, reason: 'в этой зоне уже стоят корабли бота' };
+            // Where the Ship comes from: a Zone next to the target that already
+            // holds a Ship of the Bot, else a Port of the Bot facing the target,
+            // which puts a new Ship of its Supply into the Zone. ("Place Ship"
+            // of the booklet is one of the Bot's own Ships — the mat of a bot
+            // carries its Navy; the page never makes the Bot build one.)
+            const kind = B.NAVAL_SHIP;
+            let from = zones.find(z => EUGeography.seaNeighbours(z).includes(to)
+                && shipCount(mat, z, null) > 0) || null;
+            let fresh = false;
+            if (!from) {
+                const port = EUBotNaval.ports(state, mat)
+                    .find(p => (p.seas || []).some(z => EUGeography.seaName(z) === to));
+                if (port) { from = PORT_KEY + port.province; fresh = !shipCount(mat, from, null); }
+            }
+            if (!from) return { ok: false, reason: 'у бота нет ни корабля рядом с зоной, ни порта у неё' };
+            // A fresh Ship is one of the Bot's Supply: it is laid for a moment in
+            // the harbour and sails at once, so the mat never keeps a Ship in port
+            // that the Budget would count as a Ship in harbour.
+            if (fresh) addUnits(mat, from, kind, 1, false);
+            moveShips(mat, from, to, kind, 1);
+            if (!isPortKey(from)) syncSlots(state, from, ctx.seat);
+            if (fresh) {
+                const portArmy = armyAt(mat, from);
+                if (portArmy && !portArmy.units.length) mat.armies = mat.armies.filter(a => a !== portArmy);
+            }
+            mat.botCharts = mat.botCharts || {};
+            mat.botCharts.placedShip = true;
+            log = { action: cmd.action, from, to, ship: kind };
+            // Node 1 ends in a Battle when the Zone is Hostile to the Bot.
+            const foes = state.mats && Object.entries(state.mats).filter(([key, m]) => m && Number(key) !== ctx.seat
+                && shipCount(m, to, null) > 0
+                && warBetween(state, mat.id, m.id));
+            if (cmd.action === 'battle' || (foes && foes.length)) {
+                const battle = startBattle(state, to, ctx.seat, from);
+                if (battle) {
+                    log.battle = true;
+                    log.strength = battle.strength;
+                    return { ok: true, battle, log: { kind: 'bot', data: log } };
+                }
+            }
+        } else if (cmd.action === 'pirates') {
+            const node = String(cmd.node || '');
+            const pirates = ((state.trade && state.trade.pirates) || {})[node] || 0;
+            if (!(pirates > 0)) return { ok: false, reason: 'в этом узле нет пиратов' };
+            state.trade = state.trade || {};
+            state.trade.pirates[node] = 0;
+            log = { action: 'pirates', node, removed: pirates };
+        } else if (cmd.action === 'trade') {
+            const card = EUTrade.card(cmd.card || '');
+            if (!card) return { ok: false, reason: 'такой торговой карты нет' };
+            const node = EUTrade.node(card, cmd.node || '');
+            if (!node) return { ok: false, reason: 'на этой карте нет такого узла' };
+            if (!EUBotNaval.qualifies(state, mat, node)) {
+                return { ok: false, reason: 'бот не может торговать в этом узле' };
+            }
+            const distant = EUBotNaval.isDistant(node);
+            const pirates = ((state.trade && state.trade.pirates) || {})[node.id] || 0;
+            const power = (distant ? B.NAVAL_TRADE_POWER.distant : B.NAVAL_TRADE_POWER.home)
+                - pirates * B.NAVAL_PIRATE_POWER;
+            mat.botPower = (mat.botPower || 0) + Math.max(0, power);
+            // "Move Merchant of Bots that gained [Bot Power] to topmost valid node
+            // on the card": the Merchant of the mat goes to that node.
+            const seatKey = String(ctx.seat);
+            state.trade = state.trade || {};
+            state.trade.merchants = state.trade.merchants || {};
+            state.trade.merchants[seatKey] = node.id;
+            // "Gain 2 [Prestige] per human player who collects Income" — this
+            // reading pays for the humans whose Merchant already stands in the node.
+            const humans = Object.entries(state.mats || {}).filter(([key, m]) => m && !m.bot
+                && Number(key) !== ctx.seat
+                && (state.trade.merchants || {})[key] === node.id).length;
+            const prestige = humans * B.NAVAL_TRADE_PRESTIGE;
+            if (prestige) mat.prestige = (mat.prestige || 0) + prestige;
+            log = { action: 'trade', card: card.id, node: node.id, distant, pirates,
+                power: Math.max(0, power), prestige, humans };
+        } else if (cmd.action === 'explore') {
+            // Node 6's Yes: the Explore chart (p. 13) is not in this build — the
+            // Turn still ends, and the journal names the page the page sent it to.
+            log = { action: 'explore', chart: 'explore', page: EURulesData.BOT.PAGE.EXPLORE,
+                why: 'схема Explore (стр. 13) — следующая веха порта' };
+        } else {
+            return { ok: false, reason: 'такого морского шага у бота нет: ' + cmd.action };
+        }
+
+        mat.hasTakenTurn = true;
+        if (state.turn.final) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        log.next = moved.data.seat === undefined ? null : moved.data.seat;
+        return { ok: true, log: { kind: 'bot', data: log } };
     },
 });
 
@@ -8381,17 +8551,20 @@ EURules.add('trade', {
 /**
  * Settle the Trade Action: take the income of a node, or decline it (§05 step 2).
  * Everything the command computes comes back in the log, so the journal can
- * explain the row it paid. Two printed pieces are deliberately NOT modelled here
- * and are not pretended: the connection to the Capital Area (§12.2 needs the
- * Area of every Town, which the data does not carry yet) and moving a Light Ship
- * to a Sea Zone adjacent to the node (§05 step 3 needs the node-to-Zone table,
- * which the board transcription does not print).
+ * explain the row it paid. The one printed piece not modelled here is stated:
+ * the connection to the Capital Area (§12.2 needs the Area of every Town, which
+ * the data does not carry yet).
  *   {}                 — decline: discard the 3 cards, collect DECLINE_DUCATS
  *   {card, node}       — trade in that node of that card
+ *   {card, node, ship} — the same, and 1 Light Ship moves into a Sea Zone of the
+ *                        node (§9b "Naval Movement during other Actions"):
+ *                        `{ from, to, displace? }`. The Ship may take a Trade
+ *                        Protection slot of the destination Zone, displacing an
+ *                        Opponent's Ship when no slot is free.
  */
 EURules.add('tradePay', {
-    hint: 'завершить торговлю: доход узла или отказ за 2 дуката',
-    fields: { card: 'string?', node: 'string?' },
+    hint: 'завершить торговлю: доход узла, отказ за 2 дуката или ход лёгкого корабля',
+    fields: { card: 'string?', node: 'string?', ship: 'object?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
@@ -8471,13 +8644,89 @@ EURules.add('tradePay', {
             slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
         }
 
+        // §9b "Naval Movement during other Actions": during a Trade Action one
+        // Light Ship may move to a non-Hostile Sea Zone next to this node, and it
+        // may take (or displace a rival from) a Trade Protection slot there. The
+        // move is planned before the cards are burnt, so a refusal changes nothing.
+        let shipMoved = null;
+        if (cmd.ship && typeof cmd.ship === 'object') {
+            const plan = planTradeShip(state, ctx.seat, mat, nodeId, card, cmd.ship);
+            if (plan.error) {
+                free.node = from;
+                free.usedRound = '';
+                return { ok: false, reason: plan.error };
+            }
+            shipMoved = plan;
+        }
+
         state.tradeDeck.discard.push(...pending.cards);
         const end = tradeEnd(state, ctx.seat, mat);
+        if (shipMoved) moveTradeShip(state, mat, ctx.seat, shipMoved);
         return { ok: true, log: { kind: 'tradePay', data: {
             seat: ctx.seat, card: card.id, good: card.good, node: node.name,
-            primary, rows: sheet.table, paid: sheet.paid, gold, slaves, next: end } } };
+            primary, rows: sheet.table, paid: sheet.paid, gold, slaves,
+            ship: shipMoved ? shipMoved.log : null, next: end } } };
     },
 });
+
+/**
+ * Plan the Light Ship of a Trade Action (§9b). The Ship moves one space, to a
+ * Sea Zone the trade node of the card lists (`EUTrade.SHIP_ZONES`), from a space
+ * of the same Realm — a Port or a Sea Zone. The destination must not be Hostile,
+ * and the slot it takes must be free or held by an Opponent ("the Ship that was
+ * moved may be used to displace an Opponent's Ship from a Trade Protection Slot
+ * in its destination Sea Zone if no free slots").
+ * @returns {{error?:string, from?:string, to?:string, wantSlot?:boolean, displace?:number|null, log?:any}}
+ */
+function planTradeShip(state, seat, mat, nodeId, card, ship) {
+    const node = EUTrade.node(card, nodeId);
+    const zones = (EUTrade.SHIP_ZONES[nodeId] || []).map(z => EUGeography.seaName(z)).filter(Boolean);
+    if (!zones.length) return { error: 'у этого узла нет морских зон' };
+    const to = spaceKeyOf(state, ship.to);
+    if (!to) return { error: 'такой морской зоны нет' };
+    if (portOfKey(state, to)) return { error: 'лёгкий корабль идёт в море, а не в порт' };
+    if (!zones.includes(EUGeography.seaName(to))) {
+        return { error: 'эта зона не торгует этим узлом: выберите зону узла ' + node.name };
+    }
+    const from = spaceKeyOf(state, ship.from);
+    if (!from) return { error: 'такого места отплытия нет' };
+    if (from === to) return { error: 'корабль уже там' };
+    if (!spaceNeighbours(state, from).includes(to)) return { error: 'корабль идёт на одно пространство' };
+    if (shipCount(mat, from, 'lightShip') < 1) return { error: 'в этом месте нет лёгкого корабля' };
+    if (hostileZone(state, seat, to)) return { error: 'зона враждебна: корабль не входит в неё торговым ходом' };
+    const zone = EUGeography.sea(to);
+    const free = Math.max(0, (zone && zone.slots ? zone.slots : 0) - slotsTaken(state, to))
+        + slotsOf(state, to, seat);
+    const wantSlot = ship.slots !== false;
+    let displace = null;
+    if (wantSlot && free < 1) {
+        // "displace an Opponent's Ship": the Realm whose Ships are at War with
+        // mine goes first, then the largest holder, by seat for a stable order.
+        const row = (state.protection || {})[to] || {};
+        const rivals = Object.entries(row).map(([k, v]) => [Number(k), v | 0])
+            .filter(([who, n]) => who !== seat && n > 0)
+            .sort((a, b) => (Number(warBetween(state, mat.id, (state.mats[a[0]] || {}).id)) - Number(warBetween(state, mat.id, (state.mats[b[0]] || {}).id)))
+                || (b[1] - a[1]) || (a[0] - b[0]));
+        if (!rivals.length) {
+            return { error: 'свободных торговых слотов нет, а вытеснять некого' };
+        }
+        displace = rivals[0][0];
+    }
+    return { from, to, wantSlot, displace,
+        log: { from, to, zone: to, slot: wantSlot, displaced: displace } };
+}
+
+/** Carry out the planned Trade Ship move: the Ship sails, and the slot changes hands. */
+function moveTradeShip(state, mat, seat, plan) {
+    moveShips(mat, plan.from, plan.to, 'lightShip', 1);
+    if (!isPortKey(plan.from)) syncSlots(state, plan.from, seat);
+    if (!plan.wantSlot) return;
+    if (plan.displace !== null) {
+        // The displaced Ship is not sunk: it leaves the slot and stays in the Zone.
+        setSlots(state, plan.to, plan.displace, Math.max(0, slotsOf(state, plan.to, plan.displace) - 1));
+    }
+    setSlots(state, plan.to, seat, slotsOf(state, plan.to, seat) + 1);
+}
 
 /** Close the Trade Action and hand the Turn on: one place, both endings use it. */
 function tradeEnd(state, seat, mat) {
@@ -8727,6 +8976,19 @@ EURules.add('siege', {
             ? rows.filter(p => cmd.provinces.some(n => String(n).toLowerCase() === String(p.name).toLowerCase()))
             : rows;
         if (!named.length) return { ok: false, reason: 'в области нет вражеских провинций для осады' };
+        // §9.8 step 3: "If you wish to Siege an Island Province (blue Port), you
+        // need to have 1+ Ships in a Sea Zone that the Port is facing." An island
+        // Province of the Area with no Ship of mine in a Zone its Port faces
+        // cannot be sieged at all — the Army stands on the mainland side.
+        const islandPort = row => {
+            const port = EUGeography.port(/** @type {string} */ (row.name), state);
+            return port && port.island ? port : null;
+        };
+        const facingShip = port => (port.seas || []).some(zone => shipCount(mat, zone, null) > 0);
+        const noFleet = named.filter(row => { const port = islandPort(row); return port && !facingShip(port); });
+        if (noFleet.length) {
+            return { ok: false, reason: `островная провинция ${noFleet[0].name} требует 1+ корабль в её море` };
+        }
 
         // Steps 2-3: the price of the Units and the printed Strength limit.
         const land = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type));
@@ -8763,21 +9025,50 @@ EURules.add('siege', {
             if (!Array.isArray(mat.occupied)) mat.occupied = [];
             mat.occupied.push({ name: town.name, owner: owner.id, size: town.size });
         }
+        // §9.8 step 6: "Ships in the Port of a Sieged Province must immediately be
+        // moved into an adjacent Sea Zone – if this is a Hostile Sea Zone, a Naval
+        // Battle will immediately take place." The Ships of the owner (a seat or an
+        // NPR) leave harbour for the first Zone the Port faces and that is not
+        // Hostile to them; otherwise the Ship is disbanded (09b, "Ships in Ports").
+        const harbour = [];
+        for (const row of taken) {
+            const port = EUGeography.port(/** @type {string} */ (row.name), state);
+            if (!port) continue;
+            const key = portKeyOf(port);
+            // A Seat's Ships stand on its mat; an NPR has none of its own.
+            const ownerSeat = row.owner === 'npr' ? null
+                : Object.entries(state.mats || {}).find(([, m]) => m && m.id === row.owner);
+            if (!ownerSeat) continue;
+            const ownerMat = /** @type {any} */ (ownerSeat[1]);
+            const ownerIndex = Number(ownerSeat[0]);
+            if (!shipCount(ownerMat, key, null)) continue;
+            const zones = (port.seas || []).slice();
+            const out = zones.find(z => !hostileZone(state, ownerIndex, z)) || null;
+            const left = [];
+            for (const u of (armyAt(ownerMat, key) || { units: [] }).units.filter(x => EURulesData.ARMY.SEA.includes(x.type)).map(x => ({ ...x }))) {
+                if (out) { moveShips(ownerMat, key, out, u.type, u.count); left.push(u.type); }
+                else takeUnits(ownerMat, key, u.type, u.count, false);
+            }
+            harbour.push({ province: row.name, seat: ownerIndex, realm: ownerMat.id,
+                to: out, disbanded: out ? 0 : left.length });
+        }
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= EURulesData.TURN.EVENT_PER_ROUND) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'siege', data: {
             seat: ctx.seat, where, power, strength, provinces: taken,
-            npr: taken.filter(t => t.owner === 'npr').length,
+            npr: taken.filter(t => t.owner === 'npr').length, harbour,
             next: moved.data.seat === undefined ? null : moved.data.seat } } };
     },
 });
 
 // Read helpers for the table, the panels and the tests: the standings of the
 // Final Scoring (§4.7), the reason the game ends after a Round, and the end itself.
-EURules.standings = function standings(state) { return finalRows(state); };
-EURules.endReason = function endReason(state) { return finalReason(state); };
-EURules.finish = function finish(state, reason) { return finishGame(state, reason); };
+// Declared on the singleton above (see the shape at the top of this file) and
+// assigned here, where the helpers themselves live.
+EURules.standings = finalRows;
+EURules.endReason = finalReason;
+EURules.finish = finishGame;
 
 /**
  * The Sea spaces a Realm's Ships can reach this turn (§9b, the same route `naval`

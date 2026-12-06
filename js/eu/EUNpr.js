@@ -405,6 +405,27 @@ const EUNpr = {
             out.push({ name: canonical, area: row, size: province.size, tax: province.tax });
             seenOwn.add(key);
         }
+        // The printed 1444 holdings are the owners of record (EU4/review/
+        // holdings-1444.txt -> holdings1444.json): every Province a Realm holds is
+        // its land, in whatever Area it lies, not only in its Capital Area. A
+        // Realm that prints Provinces of four Areas (Hungary: Royal Hungary,
+        // Hungarian Plain, Transylvania, Serbia & Albania) holds all of them —
+        // reading one Area lost three quarters of its land.
+        const exactMap = this.exactHoldings();
+        if (exactMap) {
+            for (const [name, who] of Object.entries(exactMap)) {
+                if (who !== id) continue;
+                const canonical = EUGeography.provinceName(name);
+                if (!canonical || seenOwn.has(canonical.toLowerCase())) continue;
+                // A Town another Realm's setup card names is that Realm's land
+                // (one Town, one Realm), exactly as the card loop above reads it.
+                if (claimed.has(canonical.toLowerCase())) continue;
+                const row = EUGeography.province(canonical);
+                if (!row) continue;
+                out.push({ name: canonical, area: row.area, size: row.size, tax: row.tax || (row.size === 'large' ? 2 : 1) });
+                seenOwn.add(canonical.toLowerCase());
+            }
+        }
         // The Realm's own land. A Vassal's Provinces are read in `allProvinces`
         // instead: they count for War and Peace (§13.2) but the map prints them
         // under the Vassal's flag, and one Province belongs to one Realm.

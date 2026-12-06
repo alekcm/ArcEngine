@@ -115,9 +115,10 @@ test('обход: четыре раунда всеми командами, ка�
         act(seat, { t: 'pickRealm', realm });
         act(seat, { t: 'setReady', ready: true });
     }
-    // An unnamed table prints no starting Missions to pick: the refusal is the
-    // answer, and the walk reaches the command that way.
+    // An unnamed table prints no starting Missions or Province pairs to pick:
+    // the refusal is the answer, and the walk reaches the commands that way.
     act(0, { t: 'pickMissions', ids: [] }, { must: false, reached: true });
+    act(0, { t: 'pickProvinces', index: 0 }, { must: false, reached: true });
     act(0, { t: 'start' });
     const seats = [0, 1, 2];
 
@@ -686,6 +687,24 @@ test('обход: четыре раунда всеми командами, ка�
     act(2, { t: 'cardinal', realm: state.mats[2].id }, { must: false });
     act(2, { t: 'papalAction', action: 'crusade', area: home }, { must: false, reached: true });
     act(2, { t: 'papalAction', action: 'excommunicate', realm: partner || 'scotland' }, { must: false, reached: true });
+    state.mats[2].botChart = null;
+    // V35 (solo-bot §p. 12): the Naval chart's own steps — a Ship to sea, the
+    // Pirates of a node, the Trade share the bot reads, and the hand-over to
+    // Explore. Every Area and Zone is read off the walk's own board.
+    state.turn.phase = 'action';
+    state.turn.seat = 2;
+    state.turn.final = false;
+    state.mats[2].hasPassed = false;
+    state.mats[2].botChart = 'naval';
+    const zone = (P.env.get('EUBotNaval').portZones(state, state.mats[2])[0])
+        || Object.keys(state.seaAdjacency || {})[0] || null;
+    const abroad = state.mats[2].armies.find(a => String(a.where).indexOf('port:') === 0);
+    const openZone = zone || (state.adjacency && Object.keys(state.adjacency)[0]) || null;
+    act(2, { t: 'botNaval', action: 'place', zone: openZone }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'battle', zone: abroad ? String(abroad.where) : '' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'pirates', node: 'genoa' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'trade', card: 'T01-1', node: 'genoa' }, { must: false, reached: true });
+    act(2, { t: 'botNaval', action: 'explore' }, { must: false, reached: true });
     state.mats[2].botChart = null;
 
     // V25 (§21): a Realm leaves the table at the end of a Round, in Cleanup, after

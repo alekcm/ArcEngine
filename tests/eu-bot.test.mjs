@@ -254,7 +254,9 @@ test('Боты: «чего нет в сборке» названо причин�
     assert.equal(P.Bot.CHART_LATER.Military, undefined);
     // A chart that IS carried is not on that list any more (V31: Diplomacy is in).
     assert.equal(P.Bot.CHART_LATER.Diplomacy, undefined);
-    assert.ok(P.Bot.CHART_LATER.Naval);
+    // Naval is carried now (p. 12), so it is a chart, not a refusal.
+    assert.equal(P.Bot.CHART_LATER.Naval, undefined);
+    assert.ok(P.Bot.CHART_LATER.Unrest);
     assert.ok(P.Bot.NOT_IN_BUILD.Explore);
     assert.equal(P.Bot.CHART_LATER.Colonize, undefined);
     // Diplomacy IS carried now (V31), so it is a chart, not a refusal: asking
@@ -262,7 +264,7 @@ test('Боты: «чего нет в сборке» названо причин�
     const carried = P.R.apply(state, { t: 'botAction', action: 'Diplomacy' }, { seat: 2 });
     assert.equal(carried.ok, false);
     assert.match(carried.reason, /такого действия у бота нет/);
-    const later = P.R.apply(state, { t: 'botAction', action: 'Naval' }, { seat: 2 });
+    const later = P.R.apply(state, { t: 'botAction', action: 'Unrest' }, { seat: 2 });
     assert.equal(later.ok, false);
     assert.match(later.reason, /следующая веха/);
 });
@@ -644,26 +646,32 @@ test('Дипломатия: «Ignore all Distant NPRs» — дальняя де�
     assert.equal(D.myTax(state, mat), 16, 'Англия: налог 16');
 });
 
-test('Дипломатия: узел 3 — Шотландия рядом и с влиянием, союз сразу', () => {
+test('Дипломатия: узел 3 — ближняя держава с влиянием, союз сразу и по высшему налогу', () => {
     // DEBT-MAP-1 (partial): once Britain's own white-line Areas are read off
     // the board (SCOTLAND touches NORTHUMBRIA, England's own printed Area),
     // Scotland becomes a genuine node-3 candidate — England's setup card
     // already prints 2 [Influence] there (realms.json: `influence: [{area:
-    // "SCOTLAND", value: 2}]`), which is exactly `DIPLO_INFLUENCE_NEEDED` —
-    // so the very first `plan()` call now answers node 3's own question
-    // ("2+ Influence and no Alliance in any NPR adjacent to Bot?") with
-    // Scotland and allies immediately, never touching nodes 5/6 at all.
+    // "SCOTLAND", value: 2}]`), which is exactly `DIPLO_INFLUENCE_NEEDED`.
+    // The printed step then says "Select such NPR with highest Base Tax": with
+    // the exact 1444 holdings Burgundy also holds 2 cubes in its Areas
+    // (SEINE touches BRITTANY & NORMANDY) and its tax is 7 against Scotland's 4,
+    // so the very first `plan()` answers node 3 with Burgundy and allies at once,
+    // never touching nodes 5/6 at all.
     const P = page();
     const state = diplo(P);
     const D = P.Diplo;
     const mat = state.mats[2];
+    const eligible = D.around(state, mat).filter(r => r.adjacent
+        && r.cubes >= P.Data.BOT.DIPLO_INFLUENCE_NEEDED);
+    assert.ok(eligible.length >= 2, 'узлу 3 есть из кого выбирать: ' + eligible.map(r => r.id).join(','));
+    const top = eligible.slice().sort((a, b) => (b.tax - a.tax) || a.id.localeCompare(b.id))[0];
     const first = D.plan(state, 2);
     assert.equal(first.step, 'alliance', first.why);
-    assert.equal(first.target, 'scotland');
+    assert.equal(first.target, top.id, 'напечатанное предпочтение — высший налог');
     assert.equal(first.next, D.N.END_TURN, 'узел 3 + 7 отвечает сразу и закрывает ход');
     const ally = P.Bot.diploMove(state, 2, first);
     assert.equal(P.R.apply(state, ally.cmd, { seat: 2 }).ok, true);
-    assert.ok(mat.alliances.includes('scotland'), 'союз с Шотландией записан на планшете');
+    assert.ok(mat.alliances.includes(top.id), 'союз записан на планшете');
 });
 
 test('Дипломатия: узел 6 кладёт 2 влияния в столицу цели, узел 7 — союз', () => {
