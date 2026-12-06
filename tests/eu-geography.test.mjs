@@ -206,7 +206,7 @@ test('порты: явные варианты имён, острова и пор
     assert.equal(g.provinceName('Nanets'), null, 'опечатку не подбираем по расстоянию');
 });
 
-test('морская торговля: слоты и названия узлов импортированы; движение кораблей не включается само', () => {
+test('морская торговля: слоты и названия узлов импортированы; движение кораблей включено (naval)', () => {
     const P = page(), g = P.env.get('EUGeography'), trade = P.env.get('EUTrade');
     assert.equal(g.sea('SEA OF OKHOTSK').slots, null);
     assert.equal(g.sea('EASTERN PACIFIC').slots, 0);
@@ -215,9 +215,10 @@ test('морская торговля: слоты и названия узлов
     assert.ok(trade.SHIP_ZONES['indian-ocean'].includes('INDIAN OCEAN'));
     assert.equal(trade.nodeId(null, 'North America'), 'n-america');
     assert.equal(trade.nodeId(null, 'Indian Ocn.'), 'indian-ocean');
-    assert.equal(P.env.get('EURulesData.TRADE.SHIP_MOVE'), false);
+    assert.equal(P.env.get('EURulesData.TRADE.SHIP_MOVE'), true, 'корабли ходят командой naval (§9b)');
     const node = trade.node(trade.card('T08-1'), 'sevilla');
-    assert.equal(trade.power(node, { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 9 }), 1);
+    // Merchant (1) and the Light Ships on the slots of the Sea Zones next to the node (9).
+    assert.equal(trade.power(node, { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 9 }), 10);
 });
 
 test('серверные комнаты и клиент: граф общий по источнику, но копии состояния независимы', () => {
@@ -254,7 +255,7 @@ test('старт 1618 и невыбранная пара Netherlands не мас
     assert.equal(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').length, 0);
     const state = P.State.create();
     state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'netherlands', ready: true });
-    assert.match(rules.apply(state, { t: 'start' }, { seat: 0 }).reason, /выбор стартовых провинций/);
+    assert.match(rules.apply(state, { t: 'start' }, { seat: 0 }).reason, /выберите стартовые провинции/);
 });
 
 test('старты: канонические имена, размеры, столицы по годам и отдельные альтернативы', () => {

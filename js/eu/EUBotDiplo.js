@@ -33,7 +33,7 @@ const EUBotDiplo = {
         for (const id of EUBotDiplo.nprIds(state)) {
             if (id === mat.id) continue;
             if (EUBotDiplo.isDistant(state, id)) continue; // "Ignore all Distant NPRs"
-            const areas = EUBotDiplo.areasOf(state, id);
+            const areas = EUBotDiplo.openAreas(state, id);
             // A Realm with no land on these boards is not a candidate for a node
             // that speaks of "target's Areas": there would be nowhere to put a
             // cube, so the page has nothing to answer.
@@ -55,8 +55,13 @@ const EUBotDiplo = {
         return [...areas];
     },
 
+    /** The Areas of an NPR the table keeps open: an Area the Scenario sets aside is no place to act. */
+    openAreas(state, id) {
+        return EUBotDiplo.areasOf(state, id).filter(a => !EURules.isOffLimits(state, a));
+    },
+
     row(state, mat, id, areas, adjacent) {
-        const list = areas || EUBotDiplo.areasOf(state, id);
+        const list = areas || EUBotDiplo.openAreas(state, id);
         const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id) || null;
         const capital = EUGeography.capitalArea(realm, state);
         // "Base Tax" of a Realm: the printed tax of its setup row (an NPR prints a

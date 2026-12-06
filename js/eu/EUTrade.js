@@ -10,8 +10,8 @@
 // themselves are data (EU_DATA.trade), never prose parsed at run time.
 /** @satisfies {Record<string, any>} */
 const EUTrade = {
-    // Printed pairing only. SHIP_MOVE stays false until protection-slot placement,
-    // capacity and movement are implemented; see DEBT-NAVAL-1.
+    // The printed pairing of Trade Nodes and Sea Zones (§12.5). Light Ships on the
+    // slots of these Sea Zones add Trade Power when TRADE.SHIP_MOVE is on (§9b).
     SHIP_ZONES: EUGeography.book().seas.tradeZones,
 
     deck() {

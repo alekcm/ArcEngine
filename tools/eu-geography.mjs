@@ -18,13 +18,15 @@ const FAITHS = {
 // Spelling correspondences, not a second geography. Targets are names in the
 // approved list; diacritics/case are handled by nameKey, not individual aliases.
 export const PROVINCE_ALIASES = {
-    ulaidh: 'Ulaith', nantes: 'Nante', canaries: 'Canarias',
+    ulaidh: 'Ulaith', nantes: 'Nante', canaries: 'Canarias', sardegna: 'Sardenya',
     iskandariya: 'Iskandariyya', tripoli: 'Tripolis', 'new granada': 'New Grenada',
     tbilisi: 'Tblisi', tafilalt: 'Tafiltalt', 'nizhny novgor': 'Nizhny Novgorod',
 };
 // Yarkand names the same position in 1618 (realm-player-aid-distant-continents.md).
 // The approved area's stable name remains CHAGATAI; the two Realms stay separate.
-const AREA_ALIASES = { lombardi: 'LOMBARDY', yarkand: 'CHAGATAI' };
+// 'C. Russia' is the printed short form of CENTRAL RUSSIA: realm-player-aid-eastern-europe.md
+// lists Yaroslavl as 'C. Russia', and areas.md puts Yaroslavl in CENTRAL RUSSIA.
+const AREA_ALIASES = { lombardi: 'LOMBARDY', yarkand: 'CHAGATAI', 'c russia': 'CENTRAL RUSSIA' };
 const TRADE_NODE_ALIASES = {
     'north america': 'n-america', 'n america': 'n-america',
     'south america': 's-america', 's america': 's-america',

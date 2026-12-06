@@ -40,6 +40,10 @@ const EUState = {
         // Scenario exclusions are applied by the rules, not by deleting map facts.
         battles: 'public',
         battleSeq: 'secret',
+        // Ships on Trade Protection slots: `{ zone: { seat: count } }`, printed on the map.
+        protection: 'public',
+        // The Final Scoring of the game, once it has ended (§4.7).
+        final: 'public',
         adjacency: 'public',
         // V6: wars and truces, all of them printed tokens on the board.
         wars: 'public',
@@ -95,6 +99,8 @@ const EUState = {
         // V28 (S2-01): the starting Missions each seat chose in the lobby, `{ seat: [id…] }`.
         // Each seat's choice is secret until the table starts.
         missionPicks: 'secret',
+        // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
+        provinceChoices: 'secret',
     },
 
     /**
@@ -142,6 +148,10 @@ const EUState = {
             // Open battles: `{ id, where, attacker, defender, open, round, dice }`.
             battles: [],
             battleSeq: 0,
+            // Light Ships on Trade Protection slots: `{ zone: { seat: count } }`.
+            protection: {},
+            // §4.7 result, set when the game ends.
+            final: null,
             // Both client and server start from the same approved land graph.
             adjacency: EUGeography.adjacency(),
             // Wars: `{ id, attacker, defender, since: {round}, note }`.
@@ -183,6 +193,7 @@ const EUState = {
             unpickedResolved: null,
             bots: {},
             missionPicks: {},
+            provinceChoices: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

@@ -27225,6 +27225,7 @@
     "ulaidh": "Ulaith",
     "nantes": "Nante",
     "canaries": "Canarias",
+    "sardegna": "Sardenya",
     "iskandariya": "Iskandariyya",
     "tripoli": "Tripolis",
     "new granada": "New Grenada",
@@ -27234,6 +27235,7 @@
   },
   "areaAliases": {
     "lombardi": "LOMBARDY",
-    "yarkand": "CHAGATAI"
+    "yarkand": "CHAGATAI",
+    "c russia": "CENTRAL RUSSIA"
   }
 }

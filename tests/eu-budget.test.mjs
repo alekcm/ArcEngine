@@ -51,15 +51,23 @@ test('бюджет: налог с городов и вассалов сходи�
     assert.equal(tax.ducats, 12);
     assert.equal(tax.small + tax.large, 9);
 
-    // The aid prints Venice as "7+v": 7 ducats and a Vassal token. A small town is
-    // 1 and Naxos is ½, so the card reads 6 towns + a vassal = 7.5 on the mat; the
-    // printed 7 is a rounding of the same position, and the mat is what the game counts.
+    // The aid prints Venice as "7+v": 7 ducats and one Vassal token. A Vassal counts
+    // in pairs (the owner's rule), so the single odd Vassal adds nothing: Venice is 7.
     const venice = matOf(P, 'venice');
-    assert.equal(P.Budget.taxIncome(venice).ducats, 7.5);
+    assert.equal(P.Budget.taxIncome(venice).ducats, 7);
+    assert.equal(P.Budget.taxIncome(venice).vassalsTaxed, 0);
 
     // A vassal is half a ducat (07-governing §7.5): two of them are one ducat.
     const withVassals = { ...castile, vassals: [{ name: 'a' }, { name: 'b' }] };
     assert.equal(P.Budget.taxIncome(withVassals).ducats, 13);
+
+    // Vassals count in pairs (the owner's rule): an odd Vassal adds nothing until
+    // its pair comes, so seven Vassals pay exactly as six (12 + 3 = 15).
+    const six = { ...castile, vassals: Array.from({ length: 6 }, (_, i) => ({ name: 'v' + i })) };
+    const seven = { ...castile, vassals: Array.from({ length: 7 }, (_, i) => ({ name: 'v' + i })) };
+    assert.equal(P.Budget.taxIncome(six).ducats, 15);
+    assert.equal(P.Budget.taxIncome(seven).ducats, 15, '7 вассалов платят как 6');
+    assert.equal(P.Budget.taxIncome(seven).vassalsTaxed, 6);
 });
 
 test('бюджет: содержание войск — 1 за регуляр, 2 за наёмника, ½ за корабль', () => {
@@ -71,8 +79,11 @@ test('бюджет: содержание войск — 1 за регуляр, 2
             { type: 'infantry', count: 3 },
             { type: 'cavalry', count: 1 },
             { type: 'infantry', count: 2, mercenary: true },
-            { type: 'lightShip', count: 2 },
-            { type: 'galley', count: 1 },
+        ],
+        // rules/04 §4.4 B: ½ Ducat for each Ship at sea; a Ship in a Port is not paid for.
+        armies: [
+            { where: 'AEGEAN SEA', units: [{ type: 'lightShip', count: 2 }, { type: 'galley', count: 1 }] },
+            { where: 'port:Venezia', units: [{ type: 'lightShip', count: 5 }] },
         ],
     };
     const upkeep = P.Budget.upkeep(mat);
@@ -100,11 +111,12 @@ test('бюджет: налог с вассалов не удваивается �
     const mat = { towns: [{ size: 'large' }], vassals: [{ name: 'a' }, { name: 'b' }, { name: 'c' }],
         units: [], advisors: [], interest: [], stability: 0 };
     const budget = P.Budget.budget(mat);
-    assert.equal(budget.tax.ducats, 3.5, '2 (город) + 1.5 (три вассала по ½)');
-    assert.equal(budget.income, 3.5);
-    assert.equal(budget.total, 3.5, 'итог раунда равен доходу — вассалы не считаются дважды');
+    // Three Vassals pay as two (a pair, ½ each): 2 (город) + 1 (пара вассалов).
+    assert.equal(budget.tax.ducats, 3, '2 (город) + 1 (пара вассалов по ½)');
+    assert.equal(budget.income, 3);
+    assert.equal(budget.total, 3, 'итог раунда равен доходу — вассалы не считаются дважды');
     assert.equal(budget.rows.find(r => r.id === 'tax').value, 2, 'строка — только налог с городов');
-    assert.equal(budget.rows.find(r => r.id === 'vassalTax').value, 1.5);
+    assert.equal(budget.rows.find(r => r.id === 'vassalTax').value, 1);
 });
 
 test('бюджет: §18.1 — Imperial Authority Императора добавляется к Манпауэру и Налогу', () => {
@@ -227,6 +239,43 @@ test('партия: заём даёт 5, возврат стоит 6, больш
     const over = P.Rules.apply(state, { t: 'takeLoan' }, { seat: 0 });
     assert.equal(over.ok, false);
     assert.match(over.reason, /5\+/);
+});
+
+test('партия: 07 Loans — дефицит закрывается принудительными займами по 5 до нуля казны', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // 20 regulars and nothing else: the round costs 20 Ducats more than it brings.
+    Object.assign(mat, { ducats: 0, towns: [], vassals: [], armies: [], advisors: [], interest: [],
+        stability: 0, units: [{ type: 'infantry', count: 20 }] });
+    const total = P.Budget.budget(mat).total;
+    assert.equal(total, -20);
+    const first = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(first.ok, true);
+    // Four Loans of 5 bring the Treasury back to 0; no Bankruptcy.
+    assert.equal(mat.interest.length, 4, 'четыре принудительных займа');
+    assert.equal(mat.ducats, 0);
+    assert.ok(!mat.bankrupt, 'банкротства нет, казна дошла до нуля');
+    assert.equal(state.round[state.round.length - 1].forcedLoans, 4);
+});
+
+test('партия: 07 Bankruptcy — дефицит сверх пяти займов: казна 0, штрафы и наёмники уходят', () => {
+    const P = page();
+    const state = party(P, 'income');
+    const mat = state.mats[0];
+    // 40 regulars and 2 mercenaries against 0 Ducats: five Loans (25) still leave it at −19.
+    Object.assign(mat, { ducats: 0, towns: [], vassals: [], armies: [], advisors: [{ name: 'a' }], interest: [],
+        stability: 0, prestige: 10,
+        units: [{ type: 'infantry', count: 40 }, { type: 'infantry', count: 2, mercenary: true }] });
+    const apply = P.Rules.apply(state, { t: 'collect' }, { seat: 0 });
+    assert.equal(apply.ok, true);
+    assert.equal(mat.bankrupt, 1, 'банкротство записано один раз');
+    assert.equal(mat.ducats, 0, 'казна — 0, а не отрицательная');
+    assert.equal(mat.stability, -3, 'стабильность −3');
+    assert.equal(mat.prestige, 5, 'престиж −5');
+    assert.equal(mat.interest.length, 2, 'пять займов минус три жетона, сброшенных при банкротстве');
+    assert.ok(mat.units.every(u => !u.mercenary), 'наёмники распущены');
+    assert.equal(mat.advisors.length, 0, 'все советники уволены');
 });
 
 test('партия: фазы идут по порядку, уборка заканчивает раунд', () => {

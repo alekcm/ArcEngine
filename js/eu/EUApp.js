@@ -27,6 +27,7 @@ const EUApp = {
         ['trade', 'Торговля'],
         ['events', 'События'],
         ['sieges', 'Осады'],
+        ['final', 'Итог'],
         ['rebels', 'Мятежи'],
         ['chars', 'Персонажи'],
         ['ideas', 'Идеи'],
@@ -170,6 +171,7 @@ const EUApp = {
         else if (this.tab === 'trade') this.renderTrade();
         else if (this.tab === 'events') this.renderEvents();
         else if (this.tab === 'sieges') this.renderSieges();
+        else if (this.tab === 'final') this.renderFinal();
         else if (this.tab === 'rebels') this.renderRebels();
         else if (this.tab === 'chars') this.renderChars();
         else if (this.tab === 'ideas') this.renderIdeas();
@@ -266,6 +268,7 @@ const EUApp = {
             }
             wrap.appendChild(bar);
             if (v.missionChoice) wrap.appendChild(this.missionPick(v.missionChoice));
+            if (v.provinceChoice) wrap.appendChild(this.provincePick(v.provinceChoice));
         }
 
         if (v.phase === 'play') {
@@ -603,6 +606,7 @@ const EUApp = {
                         ${roll}${acts}</article>`;
                 }).join('') : '<p class="eu-lede">Сражений нет.</p>'}
             </section>
+            ${this.navalBlock(v, seat)}
             <section class="eu-npr">
                 <h3>Державы без игрока (§13.4)</h3>
                 <p class="eu-hint">${esc(v.npr.said)}</p>
@@ -634,10 +638,96 @@ const EUApp = {
         for (const btn of this.all(wrap, '[data-fight]')) {
             btn.addEventListener('click', () => this.cmd('fight', { where: btn.dataset.fight }));
         }
+        for (const btn of this.all(wrap, '[data-naval]')) {
+            btn.addEventListener('click', () => this.sendNaval(v, seat, btn.dataset.from, btn.dataset.to, btn.dataset.slot === '1'));
+        }
         for (const btn of this.all(wrap, '[data-retreat]')) {
             btn.addEventListener('click', () => this.cmd('retreat', { where: btn.dataset.retreat }));
         }
         this.body.appendChild(wrap);
+    },
+
+    /**
+     * The Final Scoring (§4.7) as the table counted it. The numbers are the rule's,
+     * stored at the end (`view.final`); this panel only prints them.
+     */
+    renderFinal() {
+        const v = this.view;
+        const f = v && v.final;
+        if (!f) {
+            this.body.innerHTML = '<p class="eu-lede">Итог откроется, когда партия окончена (§4.7): '
+                + 'в колодах не осталось событий, или у державы 100+ престижа и отрыв в 20, или все города и вассалы на доске.</p>';
+            return;
+        }
+        const label = {
+            tax: 'налог (база и вассалы)', cores: 'ядра', marriages: 'браки', alliances: 'союзы',
+            papal: 'Папская курия', emperor: 'Император (ИА)', stability: 'стабильность ×2',
+            occupied: 'занятые города', interest: 'проценты', missions: 'миссии в руке (выполнены)',
+        };
+        const reasons = { events: 'в колодах не осталось карт событий', prestige: '100+ престижа и отрыв в 20',
+            towns: 'все города и вассалы на доске', ages: 'конец четвёртой эпохи' };
+        const winners = (f.winners || []).map(x => this.seatName(v, x)).join(', ');
+        const wrap = document.createElement('div');
+        wrap.className = 'eu-final';
+        wrap.innerHTML = `
+            <header class="eu-final-head">
+                <h2>Итог партии</h2>
+                <span class="eu-hint">Конец: ${esc(reasons[f.reason] || f.reason || '—')}</span>
+                <p><b>Победитель:</b> ${esc(winners || 'никто')}${(f.winners || []).length > 1 ? ' (общая победа)' : ''}</p>
+            </header>
+            <table class="eu-final-table">
+                <thead><tr><th>Место</th><th>Держава</th><th>Трек</th><th>Слагаемые §4.7</th><th>Престиж</th><th>Монарх</th><th>Дукаты</th></tr></thead>
+                <tbody>${f.rows.map((row, i) => `<tr${(f.winners || []).includes(row.seat) ? ' class="win"' : ''}>
+                    <td>${i + 1}</td>
+                    <td>${esc(this.seatName(v, row.seat))} · ${esc(this.realmName(row.realm))}</td>
+                    <td>${esc(String(row.track))}</td>
+                    <td><ul class="eu-final-parts">${Object.entries(row.parts).filter(([, n]) => n !== 0)
+                        .map(([k, n]) => `<li>${esc(label[k] || k)}: ${esc(String(n))}</li>`).join('')}</ul></td>
+                    <td><b>${esc(String(row.prestige))}</b></td>
+                    <td>${esc(String(row.monarch))}</td>
+                    <td>${esc(String(row.ducats))}</td></tr>`).join('')}</tbody>
+            </table>`;
+        this.body.appendChild(wrap);
+    },
+
+    /**
+     * One sailing: the Ships the Army at `from` has (all of them, or only Light
+     * Ships to a Trade Protection slot), sent as the `naval` command's own lines.
+     */
+    sendNaval(v, seat, from, to, slot) {
+        const army = ((v.mats[seat] && v.mats[seat].armies) || []).find(a => a.where === from);
+        const sea = EURulesData.ARMY.SEA;
+        const lines = ((army && army.units) || [])
+            .filter(u => sea.includes(u.type) && (!slot || u.type === 'lightShip'))
+            .map(u => ({ from, type: u.type, count: u.count }));
+        if (!lines.length) {
+            this.toast_(slot ? 'в слот торговли встаёт только лёгкий корабль' : 'в этом месте нет кораблей', 'warn');
+            return;
+        }
+        this.cmd('naval', Object.assign({ to, lines }, slot ? { slots: 1 } : {}));
+    },
+
+    /**
+     * The sea of this seat (rules/05, 09b): its Ships, the Ports they lie in, and
+     * the Sea spaces each one reaches this turn. The list is the rule's own
+     * (`view.naval`); the panel only prints it and sends the choice as `naval`.
+     */
+    navalBlock(v, seat) {
+        const mat = (v.mats && v.mats[seat]) || {};
+        const sea = EURulesData.ARMY.SEA;
+        const unitName = t => UNIT_NAME[t] || t;
+        const ships = (mat.armies || []).filter(a => (a.units || []).some(u => sea.includes(u.type)));
+        if (!ships.length) return '<section class="eu-naval"><h3>Флот</h3><p class="eu-hint">Кораблей нет. Строятся в своём порту (Recruit).</p></section>';
+        const reach = v.naval || [];
+        return `<section class="eu-naval">
+            <h3>Флот</h3>
+            <p class="eu-hint">Выход в море — ${EURulesData.NAVAL.ACTIVATION_MP} военная власть; до ${EURulesData.NAVAL.RANGE} пространств. Лёгкий корабль может встать в слот торговли.</p>
+            <ul>${ships.map(a => `<li><b>${esc(a.where)}</b>: ${a.units.filter(u => sea.includes(u.type))
+                .map(u => `${u.count} × ${esc(unitName(u.type))}`).join(', ')}
+                <div class="eu-area-acts">${reach.filter(r => r.from === a.where).map(r => `<button type="button" class="eu-btn march" data-naval data-from="${esc(a.where)}" data-to="${esc(r.to)}">→ ${esc(r.to)}${r.battle ? ' · бой' : ''}</button>`
+                    + (!r.battle && r.slots > 0 && a.units.some(u => u.type === 'lightShip') ? `<button type="button" class="eu-mini" data-naval data-slot="1" data-from="${esc(a.where)}" data-to="${esc(r.to)}">лёгкие — в слот торговли</button>` : '')).join('')}</div>
+            </li>`).join('')}</ul>
+        </section>`;
     },
 
     // --- tab: diplomacy ----------------------------------------------------
@@ -1445,6 +1535,9 @@ const EUApp = {
         if (v.missionChoice && v.missionChoice.chosen.length < v.missionChoice.picks) {
             return `Выберите стартовые миссии: ${v.missionChoice.chosen.length} из ${v.missionChoice.picks}.`;
         }
+        if (v.provinceChoice && v.provinceChoice.picked === null) {
+            return 'Выберите стартовую пару провинций вашей державы.';
+        }
         if (seated.some(s => !s.ready)) return 'Ждём готовности всех за столом.';
         return v.you.role === 'host' ? 'Все готовы — можно начинать.' : 'Все готовы. Партию начинает хозяин стола.';
     },
@@ -1471,6 +1564,23 @@ const EUApp = {
                 else { this.toast_('Миссии уже выбраны: снимите одну, чтобы взять другую', 'note'); return; }
                 this.cmd('pickMissions', { ids });
             });
+        }
+        return box;
+    },
+
+    /**
+     * The printed alternative starting Province pairs of this seat's Realm (DEBT-SETUP-1).
+     * One click picks a pair; the server keeps it secret until the table starts.
+     */
+    provincePick(pc) {
+        const box = document.createElement('section');
+        box.className = 'eu-province-pick';
+        box.innerHTML = `<h3>Стартовая пара провинций</h3>
+            <p class="eu-hint">Выберите одну из пар. Выбор тайный, до начала партии.</p>
+            <div class="eu-mission-options">${pc.options.map((pair, i) => `<button type="button" class="eu-mission-option${pc.picked === i ? ' on' : ''}" data-pair="${i}">
+                <b>${esc(pair.join(' и '))}</b></button>`).join('')}</div>`;
+        for (const btn of this.all(box, '[data-pair]')) {
+            btn.addEventListener('click', () => this.cmd('pickProvinces', { index: Number(btn.dataset.pair) }));
         }
         return box;
     },
@@ -1617,6 +1727,9 @@ const EUApp = {
             case 'move': return 'идёт из ' + d.from + ' в ' + d.to + (d.battle ? ' — бой!' : '');
             case 'fight': return 'бросает кубики в ' + d.where + ': ' + d.atk + ' против ' + d.def;
             case 'retreat': return 'отступает из ' + d.where + (d.to ? ' в ' + d.to : '');
+            case 'naval': return 'выводит ' + d.ships + ' кор. в ' + d.to + (d.battle ? ' — морской бой!' : '');
+            case 'lostAtSea': return 'теряет корабль в море: ' + d.where;
+            case 'shipRepair': return 'чинит корабль в порту ' + d.where;
             case 'influence': return 'вкладывает влияние в ' + d.area + (d.ducats ? ' за дукаты' : '');
             case 'marriage': return 'заключает брак с ' + d.realm;
             case 'alliance': return 'заключает союз с ' + d.realm;
@@ -1626,6 +1739,9 @@ const EUApp = {
             case 'mission': return 'выполняет миссию «' + d.title + '» (+' + d.prestige + ')';
             case 'milestone': return 'закрывает веху «' + d.title + '» (+' + d.prestige + ')';
             case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '');
+            case 'over': return d.final && d.final.winners
+                ? 'партия окончена: ' + d.final.winners.map(x => this.seatName(v, x)).join(', ') + ' — победа'
+                : 'партия окончена';
             case 'battleEnd': return d.winner == null ? 'бой в ' + d.where + ' закончился вничью'
                 : 'победа в ' + d.where + ': ' + d.winner;
             default: return line.kind;
