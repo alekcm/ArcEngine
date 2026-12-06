@@ -1526,7 +1526,7 @@ EURules.add('cardinal', {
         if (!count) return { ok: false, reason: 'сколько кардиналов: ±1' };
         const catholic = EURulesData.CURIA.CATHOLIC.includes(String(target.religion || '').toLowerCase());
         if (count > 0 && !catholic) {
-            // §19: \"Only PRs whose State Religion is Catholic may have Cardinals\".
+            // §19: "Only PRs whose State Religion is Catholic may have Cardinals".
             return { ok: false, reason: 'кардиналы бывают только у католических держав' };
         }
         const curia = curiaOf(state);
@@ -3260,15 +3260,6 @@ function capitalOf(mat) {
     return mat && mat.capital ? mat.capital : (mat && mat.towns && mat.towns[0] ? mat.towns[0].name : null);
 }
 
-/** Total Influence of a Realm, and what it holds in one Area. */
-function influenceIn(mat, area) {
-    // The setup cards print an Area in lower case ("languedoc"); the map prints it
-    // in capitals. One Area, so one comparison.
-    const key = String(area || '').toLowerCase();
-    return (mat.influence || []).filter(i => String(i.area).toLowerCase() === key)
-        .reduce((n, i) => n + i.value, 0);
-}
-
 /**
  * What a bot's Diplomacy chart has done this Turn (p. 11 nodes 10-11 speak of
  * "Areas where no [Influence] has been placed this Turn" and of "any previous
@@ -4661,7 +4652,8 @@ function countDistinctOwned(state, mat, text, withVassals) {
     return [...names].filter(n => owned.has(n)).length + [...territories].filter(t => held.has(t)).length;
 }
 
-/** Influence the Realm holds in one Area (imperial Influence included: it sits in mat.influence). */
+/** Influence the Realm holds in one Area (imperial Influence included: it sits in mat.influence).
+ * The setup cards print an Area in lower case; the map prints it in capitals, so the compare ignores case. */
 function influenceIn(mat, areaName) {
     return (mat.influence || []).filter(t => String(t.area).toUpperCase() === EUColonies.upper(areaName))
         .reduce((n, t) => n + (Number(t.value) || 0), 0);
@@ -5297,6 +5289,30 @@ function countPorts(state, mat, text, withVassals) {
     return count;
 }
 
+/** §15: Counter-Reformed is still Catholic, so both count as the Catholic family. */
+const CATHOLIC_FAMILY = ['catholic', 'counter-reformed'];
+
+/** The printed Elector Areas (§18.3) and the faith each one has now (null = not known). */
+function electorFaiths(state) {
+    return EURulesData.HRE.ELECTOR_AREAS.map(a => ({ area: a, faith: EURules.faithOf(a, state) || null }));
+}
+
+/**
+ * Towns the other Realms own in the Elector Areas, Vassals not counted (the
+ * same Towns the Realm count uses). Each entry carries the owner's State Religion.
+ */
+function opponentElectorTowns(state, mat) {
+    const keys = new Set(EURulesData.HRE.ELECTOR_AREAS.map(a => EUColonies.upper(a)));
+    const out = [];
+    for (const other of Object.values(state.mats || {})) {
+        if (!other || other.id === mat.id) continue;
+        for (const t of other.towns || []) {
+            if (keys.has(EUColonies.upper(t.area))) out.push({ owner: other, town: t });
+        }
+    }
+    return out;
+}
+
 const MISSION_CHECKS = [
     // Compound texts first: the general patterns below would read a second sentence as part of a list.
     { re: /^Own all Provinces in (.+?)\. Have (\d+)\+ Large \[Towns\] in these Areas\.$/,
@@ -5490,6 +5506,39 @@ const MISSION_CHECKS = [
         } },
     { re: /^Have Light Ships adjacent to (\d+)\+ Maritime Trade Nodes\.$/,
         test: (state, mat, m) => distinctNodes(lightShipZones(mat)) >= Number(m[1]) },
+    { re: /^There are (\d+)\+ Catholic Elector Areas\.$/,
+        test: (state, mat, m) => {
+            const faiths = electorFaiths(state);
+            const n = faiths.filter(e => CATHOLIC_FAMILY.includes(e.faith)).length;
+            if (n >= Number(m[1])) return true;
+            return faiths.some(e => !e.faith) ? null : false;
+        } },
+    { re: /^There are (\d+)\+ Elector Areas that have the same Religion as you\.$/,
+        test: (state, mat, m) => {
+            // Counter-Reformed and Catholic are one family (§15), but "the same Religion" is not
+            // said to join them: where that choice would change the answer, the check is unknown.
+            const faiths = electorFaiths(state);
+            if (faiths.some(e => !e.faith)) return null;
+            const exact = faiths.filter(e => e.faith === mat.religion).length;
+            if (exact >= Number(m[1])) return true;
+            const ambiguous = mat.religion === 'counter-reformed' || mat.religion === 'catholic'
+                ? faiths.some(e => e.faith !== mat.religion && CATHOLIC_FAMILY.includes(e.faith) && CATHOLIC_FAMILY.includes(mat.religion))
+                : false;
+            return ambiguous ? null : false;
+        } },
+    { re: /^(?:Maximum|Max\.) (\d+) \[Towns\] in Elector Areas are Owned by (non-Catholic Opponents|Opponents of a different State Religion)\.$/,
+        test: (state, mat, m) => {
+            const towns = opponentElectorTowns(state, mat);
+            if (towns.some(t => !t.owner.religion)) return null;
+            if (m[2] === 'non-Catholic Opponents') {
+                return towns.filter(t => !CATHOLIC_FAMILY.includes(t.owner.religion)).length <= Number(m[1]);
+            }
+            // "a different State Religion": Catholic and Counter-Reformed are one family (§15), but a
+            // strict reading would call them different. Where that matters the check is unknown.
+            const sameFamily = o => CATHOLIC_FAMILY.includes(o) && CATHOLIC_FAMILY.includes(mat.religion) && o !== mat.religion;
+            if (towns.some(t => sameFamily(t.owner.religion))) return null;
+            return towns.filter(t => t.owner.religion !== mat.religion).length <= Number(m[1]);
+        } },
     { re: /^Occupy, Own, or Vassalize (\d+)\+ Provinces in (.+)\.$/,
         test: (state, mat, m) => {
             const target = missionTargets(state, m[2], 'areas');

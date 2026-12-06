@@ -865,3 +865,45 @@ test('итог §4.7: «Occupy, Own, or Vassalize N+ Provinces in X» — сво
     assert.equal(parts(), 0, 'одна провинция у себя и та же оккупирована — 3 различных, мало');
     other.towns = [];
 });
+
+test('миссии с выборными областями: AUSTRIA-r01c04 и GENERIC-r03c03 (§18.3, §15)', () => {
+    const P = page();
+    const state = party(P);
+    const mat = state.mats[0];
+    const other = state.mats[1];
+    const verdict = id => {
+        mat.missions = [{ id, scored: false }];
+        const row = P.R.standings(state).find(r => r.seat === 0);
+        return { parts: row.parts.missions, unchecked: row.missionsUnchecked };
+    };
+    const towns = (area, count, owner) => Array.from({ length: count }, (_, i) =>
+        ({ name: 'T' + i + area, area, size: 'small', capital: false, unrest: false }));
+    // Printed Elector Areas (§18.3): Brandenburg, Rhineland, Saxony, Westphalia are Catholic; Bohemia is Diverse.
+    mat.towns = []; other.towns = [];
+    mat.religion = 'counter-reformed';
+    other.religion = 'orthodox';
+    // AUSTRIA-r01c04: "There are 4+ Catholic Elector Areas." — Counter-Reformed is Catholic (§15), so 4 are.
+    let v = verdict('AUSTRIA-r01c04');
+    assert.equal(v.unchecked, 0, 'требования AUSTRIA-r01c04 читаются');
+    assert.ok(v.parts > 0, 'четыре католические выборные области — выполнено, соперников в них нет');
+    // Three of an Orthodox Opponent's Towns in Elector Areas is at the limit; four is over it.
+    other.towns = towns('BRANDENBURG', 3, other);
+    assert.ok(verdict('AUSTRIA-r01c04').parts > 0, 'три города соперника — в пределе (не более 3)');
+    other.towns = towns('BRANDENBURG', 4, other);
+    assert.equal(verdict('AUSTRIA-r01c04').parts, 0, 'четыре города соперника — больше предела');
+    other.towns = [];
+    // GENERIC-r03c03: "4+ Elector Areas that have the same Religion as you." — none of the printed
+    // Elector Areas is Counter-Reformed, but Counter-Reformed and Catholic share a family (§15):
+    // with a Counter-Reformed Realm this is not decided, so the check is unknown, not failed.
+    mat.religion = 'counter-reformed';
+    v = verdict('GENERIC-r03c03');
+    assert.equal(v.unchecked, 1, 'Counter-Reformed Realm: «same Religion» неоднозначно (§15), миссия непроверяема и помечена, а не молча выполнена');
+    // Orthodox Realm: no Elector Area shares its faith, and no family question arises — checked, not met.
+    mat.religion = 'orthodox';
+    other.religion = 'protestant';
+    const same = verdict('GENERIC-r03c03');
+    assert.equal(same.unchecked, 0, 'православный Realm: требования читаются');
+    assert.equal(same.parts, 0, 'ни одной выборной области с его верой — 0 из 4, не выполнено');
+    mat.towns = [];
+    other.towns = [];
+});
