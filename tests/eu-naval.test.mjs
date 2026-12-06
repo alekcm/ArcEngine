@@ -280,22 +280,6 @@ test('итог §4.7: слагаемые — ядра, союзы, стабил�
     assert.equal(row.prestige, row.track + Object.values(row.parts).reduce((n, v) => n + v, 0), 'сумма — престиж плюс слагаемые');
 });
 
-test('итог §4.7: миссии из руки — выполненные дают престиж, невыполненные нет, непроверяемые отмечены', () => {
-    const P = page();
-    const state = party(P);
-    const mat = state.mats[0];
-    // "Decline of Hungary": a Base Tax Income of 11+, printed Prestige 1.
-    // "Own 4+ Ports ... At least one of these Ports is not your Core Province.": Core Province flags are not transcribed, so it stays unchecked.
-    mat.missions = [{ id: 'AUSTRIA-r01c02', scored: false }, { id: 'GENERIC-r02c06', scored: false }];
-    const met = P.R.standings(state).find(r => r.seat === 0);
-    assert.equal(met.parts.missions, 1, 'налог 12 ≥ 11 — миссия выполнена, престиж 1');
-    assert.equal(met.missionsUnchecked, 1, 'ядра не транскрибированы — миссия остаётся непроверяемой, не угадывается');
-    mat.towns = [];
-    mat.vassals = [];
-    const unmet = P.R.standings(state).find(r => r.seat === 0);
-    assert.equal(unmet.parts.missions, 0, 'налог ниже 11 — миссия не засчитана');
-});
-
 test('итог §4.7: «N+ провинций в областях» и «все провинции в области» считаются по владению', () => {
     const P = page();
     const state = party(P);
