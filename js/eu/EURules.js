@@ -5061,6 +5061,19 @@ function fleetCount(mat, kind) {
     return n;
 }
 
+/** Tax Value (the printed Ducats of each Province) of owned Provinces in the named Areas. */
+function taxValueIn(state, mat, text, withVassals) {
+    const target = missionTargets(state, text, 'areas');
+    if (!target) return null;
+    const owned = ownedProvinceNames(mat, withVassals);
+    let sum = 0;
+    for (const name of owned) {
+        const province = EUGeography.province(name, state);
+        if (province && target.areas.includes(province.area)) sum += Number(province.tax) || 0;
+    }
+    return sum;
+}
+
 /** How many of the named Areas the Realm holds entirely (every Province, Towns and Vassals). */
 function fullAreas(state, mat, text, withVassals) {
     const target = missionTargets(state, text, 'areas');
@@ -5099,6 +5112,8 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], true, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = countOwned(state, mat, m[2], false, 'provinces'); return n === null ? null : n >= Number(m[1]); } },
+    { re: /^Own or Vassalize Provinces worth (\d+)\+ \[Ducats\] of Tax Value in any of (.+)\.$/,
+        test: (state, mat, m) => { const t = taxValueIn(state, mat, m[2], true); return t === null ? null : t >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in (\d+)\+ of (.+)\.$/,
         test: (state, mat, m) => { const n = fullAreas(state, mat, m[2], true); return n === null ? null : n >= Number(m[1]); } },
     { re: /^Own or Vassalize all Provinces in (.+)\.$/,

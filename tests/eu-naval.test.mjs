@@ -365,6 +365,18 @@ test('итог §4.7: «N+ провинций в областях» и «все 
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 5, 'две области целиком — выполнено');
     mat.towns = towns(dalmatia);
     assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'одна область целиком — мало');
+    // ENGLAND-r01c03: "Own or Vassalize Provinces worth 7+ [Ducats] of Tax Value in any of SEINE, AQUITAINE, BRITTANY & NORMANDY, LOIRE, or BURGUNDY." (prestige 5)
+    const france = ['SEINE', 'AQUITAINE', 'BRITTANY & NORMANDY', 'LOIRE', 'BURGUNDY'].flatMap(name => area(name).provinces);
+    const taxOf = name => Number(P.Geo.province(name, state).tax) || 0;
+    const ordered = france.slice().sort((a, b) => taxOf(b) - taxOf(a));
+    let picked = [], sum = 0;
+    for (const name of ordered) { if (sum >= 7) break; picked.push(name); sum += taxOf(name); }
+    assert.ok(sum >= 7, 'в этих областях налога хватает для проверки порога');
+    mat.towns = towns(picked);
+    mat.missions = [{ id: 'ENGLAND-r01c03', scored: false }];
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 5, 'налог 7 и больше — выполнено');
+    mat.towns = towns(picked.slice(0, -1));
+    assert.equal(P.R.standings(state).find(r => r.seat === 0).parts.missions, 0, 'налога меньше семи — не выполнено');
 });
 
 test('конец партии: 100 престижа и отрыв в 20 — конец после раунда; меньше — нет', () => {
