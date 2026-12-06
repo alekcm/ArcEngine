@@ -813,7 +813,7 @@ const EUApp = {
         const pick = row('influence', 'Влияние',
             `<input type="text" class="eu-dr-area" placeholder="область" aria-label="Область влияния"
                  list="eu-area-names">
-             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a)}"></option>`).join('')}</datalist>
+             <datalist id="eu-area-names">${areaNames.map(a => `<option value="${esc(a.name || a)}"${a.left ? ' label="вне HRE (§18.6)"' : ''}></option>`).join('')}</datalist>
              <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
              <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
@@ -1164,10 +1164,9 @@ const EUApp = {
                 <h2>Торговля</h2>
                 <span class="eu-hint">Действие торговли: ${t.numbers.power} дипломатия, ${t.numbers.draw} карты.
                     Отказ — ${t.numbers.decline} дуката. Колода: ${t.deck.draw} / сброс: ${t.deck.discard}.</span>
-                ${t.ships && !t.ships.move
-                    ? '<span class="eu-hint">Корабль в торговлю (правила 12.3) пока не ходит: ' +
-                        'в переносе поля нет пар «узел — морская зона», поэтому торговое могущество ' +
-                        'считается без лёгких кораблей.</span>'
+                ${t.ships && t.ships.move
+                    ? '<span class="eu-hint">Правила 12.3: лёгкий корабль в ячейке защиты торговли ' +
+                        'даёт +1 торгового могущества в узлах рядом с его морской зоной.</span>'
                     : ''}
             </header>
             <section class="eu-trade-merch">
