@@ -1932,6 +1932,7 @@ STEPS.fightConsequences = (state) => {
         if (f.vt && f.vt.cheap) steps.push({ op: 'vtCheapAsk', seat: p.seat });
         p.gold += 2;
         p.monstersDefeated++;
+        p.monsterPoints = (p.monsterPoints || 0) + mon.level;
         log(state, `${p.name} побеждает: ${mon.name}! +2 золота и трофей`, { kind: 'victory' });
         slot.mon = null;
         if (ab(f) === 'MON-18') state.turn.p3fixed = 1;

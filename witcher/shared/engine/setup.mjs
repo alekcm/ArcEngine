@@ -5,7 +5,7 @@ import { setupAttackDeck, onMonsterAppears, vulnOn } from './vuln.mjs';
 import './vtoken.mjs';
 import { setupLegend } from './legend.mjs';
 import { setupSkellige } from './skellige.mjs';
-import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, trailOn } from '../data/rules-data.mjs';
+import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, normalizeTurnVariant, trailOn } from '../data/rules-data.mjs';
 import { MASTERS, MUTAGENS, UNIQUE_OF } from '../data/trail-data.mjs';
 import { MONSTER, LOC, CARDS, shuffle, randInt, log, drawCards } from './util.mjs';
 import { MAGE_COMMON, MAGE_START, MAGE_UNIQUES } from '../data/mages-data.mjs';
@@ -21,11 +21,12 @@ export function createGame(opts) {
     const state = {
         v: 1, rng: (opts.seed ?? Date.now()) | 0, seed: opts.seed ?? null,
         stage: 'setup', round: 1, solo: n === 1, sandbox: opts.sandbox || null,
+        ...(normalizeTurnVariant(opts.turnVariant) === 'rounds' ? { roundFirst: 0, roundPassed: [] } : {}),
         players: [], turn: null, fight: null, prompt: null, queue: [], log: [], events: [],
         row: [], actionDeck: [], elixirDeck: [], elixirDiscard: [], bombDeck: [], bombDiscard: [],
         skillTrophies: [], locPiles: {}, slots: [], monsterStacks: { 1: [], 2: [], 3: [] }, chased: { 1: [], 2: [], 3: [] },
         extraStack: [], attackDeck: [], closedTavern: null, winner: null, removedRow: [],
-        ...normalizeRules(opts.mode, opts.rules), exp: normalizeExp(opts.exp), eventsUsed: [],
+        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), exp: normalizeExp(opts.exp), eventsUsed: [],
     };
     let order = opts.players.map((p, i) => i);
     if (opts.randomFirst) shuffle(state, order);
@@ -116,14 +117,14 @@ export function createGame(opts) {
         // «Чародеи»: the mage's personal card (Маги/Уникальные карты.md) — the same rule.
         const deck = mage ? shuffle(state, [...MAGE_START.filter(c => c.mage === school).map(c => c.id), ...(trailOn(state, 'unique') ? MAGE_UNIQUES.filter(c => c.mage === school).map(c => c.id) : [])])
             : shuffle(state, [...STARTER.filter(c => c.school === school).map(c => c.id), ...(trailOn(state, 'unique') && UNIQUE_OF[school] ? [UNIQUE_OF[school]] : [])]);
-        const [cards, gold] = n === 1 ? [5, 3] : START_RES[n][seat];
+        const [cards, gold] = state.turnVariant === 'rounds' ? [3, 2] : n === 1 ? [5, 3] : START_RES[n][seat];
         const p = {
             seat, name: lp.name || SCHOOLS[school].hero, school, bot: lp.bot || 0, loc: SCHOOLS[school].home,
             ...(mage ? { mage: true, home: null, barrier: 0 } : {}),
             gold, hand: [], deck, discard: [], removed: [], elixirs: [], bombs: [],
             skills: { combat: 1, defense: 1, alchemy: 1, spec: 1 }, level: 1, shield: 1,
             trophies: [], track: 0, witcherTrophies: n - 1, trackTokens: { forest: null, mountain: null, water: null },
-            hunts: [], quests: [], gear: [], keeps: [], mutagens: [], monstersDefeated: 0, turns: 0,
+            hunts: [], quests: [], gear: [], keeps: [], mutagens: [], monstersDefeated: 0, monsterPoints: 0, turns: 0,
             ...(state.exp.includes('legendary') ? { ruins: [] } : {}),
         };
         state.players.push(p);

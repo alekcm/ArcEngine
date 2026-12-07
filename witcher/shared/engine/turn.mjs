@@ -25,6 +25,7 @@ export const skillGen = (p, s) => (s === 'defense' && isMage(p) ? 'мудрос�
 STEPS.startTurn = (state, step) => {
     const p = state.players[step.seat];
     state.turn = { seat: p.seat, phase: 1, moved: false, startLoc: p.loc, usedLoc: [], pokered: [], drawDelta: 0, p3fixed: null, doubleMoveUsed: false };
+    if (state.turnVariant === 'rounds') { state.turn.roundsMove = true; state.turn.p3fixed = 3; }
     if (p.drawLater) { state.turn.drawDelta += p.drawLater; p.drawLater = 0; }
     p.turns++;
     log(state, `Ход: ${p.name}`, { kind: 'turn', seat: p.seat });
@@ -36,6 +37,12 @@ STEPS.endTurn = (state) => {
     const p = state.players[t.seat];
     // «Скеллиге», gift 04: once per turn after phase III.
     if (gift04Pending(state, p)) { push(state, { op: 'skGift04Ask', seat: p.seat }, { op: 'endTurn' }); return; }
+    // In rounds 2.0, finishing phase III passes for the rest of this round.
+    if (state.turnVariant === 'rounds' && !state.roundPassed.includes(p.seat)) {
+        state.roundPassed.push(p.seat);
+        state.roundPassOrder = state.roundPassOrder || [];
+        state.roundPassOrder.push(p.seat);
+    }
     // Trophies that trigger at the end of the turn.
     if (hasTrophy(p, 'MON-03') && LOC[p.loc].terrain === 'water') push(state, { op: 'gainElixir', seat: p.seat, n: 1, why: 'трофей «Гнездо гулей»' });
     if (hasTrophy(p, 'MON-20')) { p.gold += 1; log(state, `${p.name}: +1 золото (трофей «Водная баба»)`); }
@@ -44,10 +51,34 @@ STEPS.endTurn = (state) => {
 };
 STEPS.nextPlayer = (state) => {
     const n = state.players.length;
+    if (state.turnVariant === 'rounds') {
+        const passed = new Set(state.roundPassed || []);
+        let next = null;
+        for (let offset = 1; offset <= n; offset++) {
+            const seat = (state.turn.seat + offset) % n;
+            if (!passed.has(seat)) { next = seat; break; }
+        }
+        if (next == null) {
+            const reached = state.players.filter(p => p.track >= TROPHIES_TO_WIN);
+            if (reached.length) {
+                const passRank = new Map((state.roundPassOrder || []).map((seat, i) => [seat, i]));
+                reached.sort((a, b) => b.level - a.level || (b.monsterPoints || b.monstersDefeated) - (a.monsterPoints || a.monstersDefeated) || b.gold - a.gold || (passRank.get(a.seat) ?? 99) - (passRank.get(b.seat) ?? 99));
+                push(state, { op: 'gameOver', seat: reached[0].seat });
+                return;
+            }
+            state.round++;
+            state.roundFirst = (state.roundFirst + 1) % n;
+            state.roundPassed = [];
+            state.roundPassOrder = [];
+            next = state.roundFirst;
+            if (state.legend) push(state, { op: 'legendMove' });
+        }
+        push(state, { op: 'startTurn', seat: next });
+        return;
+    }
     const next = (state.turn.seat + 1) % n;
     if (next === 0) state.round++;
     push(state, { op: 'startTurn', seat: next });
-    // «Легендарная охота»: the last player ends the turn — the legendary monster moves.
     if (next === 0 && state.legend) push(state, { op: 'legendMove' });
 };
 
@@ -195,8 +226,8 @@ STEPS.gainTrophy = (state, step) => {
     fx(state, { k: 'trophy', seat: p.seat, kind: step.kind, id: step.id, track: p.track });
     if (state.solo) {
         const won = p.monstersDefeated >= 3 && p.trophies.some(t => t.kind === 'skill');
-        if (won) { push(state, { op: 'gameOver', seat: p.seat }); return; }
-    } else if (p.track >= TROPHIES_TO_WIN) { push(state, { op: 'gameOver', seat: p.seat }); return; }
+        if (won && state.turnVariant !== 'rounds') { push(state, { op: 'gameOver', seat: p.seat }); return; }
+    } else if (p.track >= TROPHIES_TO_WIN && state.turnVariant !== 'rounds') { push(state, { op: 'gameOver', seat: p.seat }); return; }
     const ex = EXHAUST[Math.min(p.track, EXHAUST.length - 1)];
     if (ex > 0) push(state, { op: 'exhaustAsk', seat: p.seat, n: ex });
 };

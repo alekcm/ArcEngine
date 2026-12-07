@@ -246,6 +246,8 @@ export function phase2(id) {
     else if (id === 'legend') cmd({ t: 'legend' }, 'битва с легендарным монстром');
     else if (id === 'skFight') cmd({ t: 'skFight' }, 'битва в локации Дагона');
     else if (id.startsWith('duel-')) cmd({ t: 'duel', seat: a.seat }, 'битва ведьмаков');
+    else if (id === 'roundsContinue') cmd({ t: 'roundsContinue' }, 'завершение короткого хода');
+    else if (id === 'roundsFinish') cmd({ t: 'roundsFinish' }, 'завершение раунда');
     else if (id === 'endExplore') cmd({ t: 'endExplore' }, 'фаза III');
     else if (id === 'skipPhase2') cmd({ t: 'skipPhase2' }, 'фаза III');
     else if (id === 'meditate') {

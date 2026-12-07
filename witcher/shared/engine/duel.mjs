@@ -55,7 +55,7 @@ STEPS.duelStart = (state, step) => {
     const a = state.players[step.seat], d = state.players[step.target];
     state.turn.phase = 2;
     state.fight = {
-        kind: 'duel', seat: a.seat, att: a.seat, def: d.seat, loc: a.loc, sides: { [d.seat]: freshSide() },
+        kind: 'duel', seat: a.seat, att: a.seat, def: d.seat, defHandBefore: d.hand.length, loc: a.loc, sides: { [d.seat]: freshSide() },
         mon: null, slot: null, level: 0, terrain: null, controller: null, chooser: null, life: [], monDiscard: [], turn: null,
         mTurns: 0, lastAttack: null, stage: 'busy', over: null, track: false, pendingHarpy: false,
         vuln: false, dice: 0, nextM: null, mCur: null, whole: {}, bets: [], oppDeckLoss: 0,
@@ -199,6 +199,7 @@ STEPS.duelConsequences = (state) => {
     state.closedTavern = f.loc;
     log(state, `Корчма в локации ${LOC[f.loc].name} закрыта для битв ведьмаков`);
     fx(state, { k: 'fightEnd', seat: a.seat, vs: d.seat, result: f.result, winner: winner.seat });
+    if (state.turnVariant === 'rounds') steps.push({ op: 'roundsDefenderRefill', seat: d.seat, count: f.defHandBefore + (attWon ? 0 : 1) });
     steps.push({ op: 'duelCleanup' }, { op: 'phase3' });
     push(state, ...steps);
 };
@@ -207,6 +208,13 @@ function freeTrophyCard(state, school) {
     const taken = new Set(state.players.flatMap(p => p.trophies.filter(t => t.kind === 'witcher').map(t => t.card)));
     return wtrophyCards(school).find(c => !taken.has(c)) || wtrophyCards(school)[0];
 }
+STEPS.roundsDefenderRefill = (state, step) => {
+    const p = state.players[step.seat];
+    const n = Math.max(0, step.count - p.hand.length);
+    const got = drawCards(state, p, n);
+    if (got) log(state, `${p.name} добирает ${got} карт(ы) после битвы ведьмаков`);
+};
+
 STEPS.duelCleanup = (state) => {
     const f = state.fight;
     if (!f) return;

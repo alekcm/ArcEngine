@@ -4,7 +4,7 @@ import { S, $, send, btn } from './ctx.js';
 import { Store } from './store.js';
 import { icon } from './icons.js';
 import { esc } from './cards.js';
-import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, TURN_VARIANTS } from '/shared/data/rules-data.mjs';
 import { TRAIL_PARTS } from '/shared/data/trail-data.mjs';
 import { LEGENDS } from '/shared/data/gen-data.mjs';
 import { ARMOR, SOLO_MOVES, SOLO_NAME, legendOpts } from '/shared/data/legend-data.mjs';
@@ -63,7 +63,8 @@ export function renderLobby() {
             <div class="seat-list">${seats}</div>
             ${isHost ? `<div style="margin-top:8px">${btn({ id: 'lBot', label: 'Добавить бота', icon: icon('bot'), small: true, why: L.seats.length >= 5 ? 'Мест больше нет' : null })}</div>` : ''}
             <h3>Партия</h3>
-            <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`}</div>
+            <div style="color:var(--dim);font-size:13px;margin-bottom:8px">${legendOpts(L.settings.exp) ? (solo ? 'Одиночная «Легендарная охота»: победите легендарного монстра, пока не кончились карты его перемещения.' : `${L.seats.length} игрока(ов): цель — победить легендарного монстра.`) : solo ? 'Одиночная игра (по правилам соло: 3 монстра I–III, победа — убить всех и получить трофей навыка).' : `${L.seats.length} игрока(ов): цель — 4 трофея.`} ${L.settings.turnVariant === 'rounds' ? 'Раунды 2.0: каждый начинает с 2 золотом и 3 картами; победа проверяется в конце раунда.' : ''}</div>
+            ${turnVariantHtml(L, isHost)}
             ${modeHtml(L, isHost)}
             ${isHost ? `<label class="check"><input type="checkbox" id="lRandom" ${L.settings.randomFirst ? 'checked' : ''}> Случайный первый игрок</label>
             <div class="row" style="margin-top:8px"><label>Зерно случайности (необязательно)</label><input id="lSeed" maxlength="20" value="${esc(L.settings.seed || '')}" placeholder="любая строка"></div>` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
@@ -90,6 +91,7 @@ export function renderLobby() {
     on('lSeed', 'onchange', (e) => send({ t: 'lobby', settings: { seed: e.target.value } }));
     on('lStart', 'onclick', () => send({ t: 'start' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
+    for (const b of el.querySelectorAll('[data-turn-variant]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { turnVariant: b.dataset.turnVariant } }); };
     for (const c of el.querySelectorAll('[data-exp]')) c.onchange = () => {
         let exp = [...el.querySelectorAll('[data-exp]:checked')].map(x => x.dataset.exp);
         // «Легендарная охота»: the monster / difficulty selects stay while the expansion is on.
@@ -163,6 +165,12 @@ function magesParts(L, isHost) {
     return `<div class="subexp ${on ? '' : 'off'}" title="${on ? '' : 'Сначала включите «Чародеи»'}">
         <label class="check"><input type="checkbox" data-exp="mages:koshchei" ${on && exp.includes('mages:koshchei') ? 'checked' : ''} ${dis}><span><b>Кащей</b> — монстр III уровня: фиолетовые эффекты не действуют; с уязвимостями — своя большая карта</span></label>
     </div>`;
+}
+
+/** Select the turn structure independently from optional table rules. */
+function turnVariantHtml(L, isHost) {
+    const active = L.settings.turnVariant || 'classic';
+    return `<h3>Порядок ходов</h3><div class="modes">${Object.entries(TURN_VARIANTS).map(([id, v]) => `<button class="mode ${active === id ? 'on' : ''}" data-turn-variant="${id}" ${isHost ? '' : 'disabled'} title="${esc(v.text)}"><b>${esc(v.name)}</b><small>${esc(v.text)}</small></button>`).join('')}</div>`;
 }
 
 /** Game creation mode: «Кастомная игра» (house rules toggled freely) or «Игра на MMR» (all on). */

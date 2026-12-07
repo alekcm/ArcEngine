@@ -123,6 +123,11 @@ export const GAME_MODES = {
     custom: { name: 'Кастомная игра', text: 'Правила стола выбираются свободно.' },
     mmr: { name: 'Игра на MMR', text: 'Рейтинговая партия: все правила стола включены и не меняются.' },
 };
+export const TURN_VARIANTS = {
+    classic: { name: 'Классические ходы', text: 'Каждый игрок выполняет полный ход по базовым правилам.' },
+    rounds: { name: 'Раунды 2.0', text: 'Короткие ходы фазы I; в конце раунда — фазы II и III. По правилам PDF.' },
+};
+export const normalizeTurnVariant = (variant) => TURN_VARIANTS[variant] ? variant : 'classic';
 export const HOUSE_RULES = [
     { id: 'elixirReturn', name: 'Возврат эликсиров', text: 'После битвы каждый выпитый в ней эликсир можно вернуть за 1 золото.' },
     { id: 'bombs', name: 'Выбор бомбы и восстановление', text: 'Бомбу выбираете при получении; после битвы использованную бомбу можно восстановить за 2 золота.', needs: 'trail:bombs', needsText: 'Бомбы — из дополнения «По следу монстра»: правило работает, когда включены бомбы.' },

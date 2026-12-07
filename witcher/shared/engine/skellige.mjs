@@ -464,6 +464,7 @@ export function skConsequences(state, f, p, mon) {
             result = 'win';
             p.gold += 2;
             p.monstersDefeated++;
+            p.monsterPoints = (p.monsterPoints || 0) + mon.level;
             log(state, `${p.name} побеждает: ${mon.name}! +2 золота и трофей`, { kind: 'victory' });
             steps.push({ op: 'gainTrophy', seat: p.seat, kind: 'monster', id: mon.id });
         } else {

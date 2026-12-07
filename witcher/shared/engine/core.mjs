@@ -157,6 +157,13 @@ export function options(state, seat) {
     }
     // Покер с ведьмаком (pp. 13–14): in phase I, after moving into the location.
     o.pokers = state.solo ? [] : state.players.filter(q => q.seat !== p.seat && q.loc === p.loc).map(q => ({ seat: q.seat, label: `Покер с ведьмаком: ${q.name}`, err: witcherPokerError(state, p, q.seat) }));
+    if (state.turnVariant === 'rounds' && t.roundsMove) {
+        o.phase2 = [
+            { id: 'roundsContinue', label: 'Завершить ход фазы I', err: t.moved ? null : 'Сначала переместитесь хотя бы один раз' },
+            { id: 'roundsFinish', label: 'Завершить раунд: фаза II и III', err: null },
+        ];
+        return o;
+    }
     const med = meditationOptions(state, p);
     o.phase2.push({ id: 'meditate', label: 'Медитация', err: med.length ? null : 'Нужен навык 5 и свободный трофей за него', trophies: med.map(m => m.id) });
     for (const d of ['city', 'wild']) o.phase2.push({ id: 'explore-' + d, label: d === 'city' ? 'Исследовать город' : 'Исследовать окрестности', err: exploreError(state, p, d) });
@@ -226,6 +233,20 @@ function turnCmd(state, p, cmd) {
     if (t.phase !== 1) return err('Сейчас не фаза I');
     if (t.afterExplore && !['loc', 'endExplore'].includes(cmd.t)) return err('После события: только действие локации, затем фаза III');
     switch (cmd.t) {
+        case 'roundsContinue': {
+            if (state.turnVariant !== 'rounds' || !t.roundsMove || !t.moved) return err('Сначала переместитесь хотя бы один раз');
+            t.roundsMove = false;
+            endPhase1(state, p);
+            state.queue.push({ op: 'nextPlayer' });
+            push(state, { op: 'trapCheck', seat: p.seat, on: 'end' });
+            return ok();
+        }
+        case 'roundsFinish': {
+            if (state.turnVariant !== 'rounds' || !t.roundsMove) return err('Сейчас нельзя завершить раунд');
+            t.roundsMove = false;
+            t.p3fixed = 3;
+            return ok();
+        }
         case 'endExplore': {
             if (!t.afterExplore) return err('Сейчас нечего завершать');
             t.phase = 2;

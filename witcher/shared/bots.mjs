@@ -239,6 +239,10 @@ export function botCommand(view, opts = {}) {
 
 /** Phase II once the moving is over. */
 function phase2(view, p, o, fightOpt, here) {
+    const short = o.phase2.find(x => x.id === 'roundsContinue');
+    const finishRound = o.phase2.find(x => x.id === 'roundsFinish');
+    if (short && !short.err && finishRound && p.turns % 2 === 1) return { t: 'roundsContinue' };
+    if (finishRound) return { t: 'roundsFinish' };
     const canFight = fightOpt && !fightOpt.err;
     const wc = canFight && here ? winChance(view, p, here) : 0;
     const med = o.phase2.find(x => x.id === 'meditate');
