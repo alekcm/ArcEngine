@@ -5,7 +5,7 @@ import { setupAttackDeck, onMonsterAppears, vulnOn } from './vuln.mjs';
 import './vtoken.mjs';
 import { setupLegend } from './legend.mjs';
 import { setupSkellige } from './skellige.mjs';
-import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, normalizeTurnVariant, trailOn } from '../data/rules-data.mjs';
+import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, normalizeRules, normalizeExp, normalizeTurnVariant, normalizeBalance, trailOn } from '../data/rules-data.mjs';
 import { MASTERS, MUTAGENS, UNIQUE_OF } from '../data/trail-data.mjs';
 import { MONSTER, LOC, CARDS, shuffle, randInt, log, drawCards } from './util.mjs';
 import { MAGE_COMMON, MAGE_START, MAGE_UNIQUES } from '../data/mages-data.mjs';
@@ -26,8 +26,11 @@ export function createGame(opts) {
         row: [], actionDeck: [], elixirDeck: [], elixirDiscard: [], bombDeck: [], bombDiscard: [],
         skillTrophies: [], locPiles: {}, slots: [], monsterStacks: { 1: [], 2: [], 3: [] }, chased: { 1: [], 2: [], 3: [] },
         extraStack: [], attackDeck: [], closedTavern: null, winner: null, removedRow: [],
-        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), exp: normalizeExp(opts.exp), eventsUsed: [],
+        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), balance: normalizeBalance(opts.balance), exp: normalizeExp(opts.exp), eventsUsed: [],
     };
+    // The alternative balance owns the elixir return itself (unlocked by the Alchemy skill);
+    // the printed 1-gold house rule stays classic-only.
+    if (state.balance === 'alt') state.rules.elixirReturn = false;
     let order = opts.players.map((p, i) => i);
     if (opts.randomFirst) shuffle(state, order);
     const lobby = order.map(i => opts.players[i]);

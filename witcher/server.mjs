@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process';
 import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
-import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeTurnVariant } from './shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { objToMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
@@ -174,7 +174,7 @@ class Socket {
 const room = {
     phase: 'lobby',
     seats: [],      // { token, name, school, bot, socket }
-    settings: { randomFirst: false, seed: '', exp: [], turnVariant: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
+    settings: { randomFirst: false, seed: '', exp: [], turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
     state: null,
     undo: [],       // { json, seat, label, self }
     chat: [],
@@ -327,6 +327,7 @@ function onMessage(sock, m) {
                     if (typeof m.settings.randomFirst === 'boolean') room.settings.randomFirst = m.settings.randomFirst;
                     if (typeof m.settings.seed === 'string') room.settings.seed = m.settings.seed.slice(0, 20);
                     if (typeof m.settings.turnVariant === 'string') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
+                    if (typeof m.settings.balance === 'string') room.settings.balance = normalizeBalance(m.settings.balance);
                     if (m.settings.exp) {
                         room.settings.exp = normalizeExp(m.settings.exp);
                         for (const o of room.seats) if (!schoolAllowed(o.school)) { o.school = '-'; o.school = freeSchool(); }
@@ -356,7 +357,7 @@ function onMessage(sock, m) {
             const order = room.seats.slice();
             if (room.settings.randomFirst) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
             room.seats = order;
-            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, turnVariant: room.settings.turnVariant });
+            room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, turnVariant: room.settings.turnVariant, balance: room.settings.balance });
             room.phase = 'playing'; room.undo = [];
             console.log('Game started:', room.seats.map(s => s.name + '/' + s.school).join(', '));
             broadcastLobby(); broadcastState(); scheduleBots();
@@ -394,7 +395,10 @@ function onMessage(sock, m) {
             if (!isHost(sock)) return;
             if (loadGame(m.name)) {
                 // Sandboxes take the lobby's current mode and house rules (to try them out).
-                if (/^Песочница/.test(m.name) && room.state) Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { exp: normalizeExp([...(room.state.exp || []), ...(room.settings.exp || [])]) });
+                if (/^Песочница/.test(m.name) && room.state) {
+                    Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { balance: normalizeBalance(room.settings.balance), exp: normalizeExp([...(room.state.exp || []), ...(room.settings.exp || [])]) });
+                    if (room.state.balance === 'alt') room.state.rules.elixirReturn = false;
+                }
                 notice('Загружена партия: ' + m.name); for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i >= 0 ? room.seats[i].token : null, seat: i, build: BUILD }); } broadcastLobby(); broadcastState(); scheduleBots();
             }
             break;

@@ -2,9 +2,10 @@
 // instead of the generated placeholder (the server lists the folder in /art-index.json, so
 // there are no 404 probes). Placeholders are deterministic vector compositions — every card
 // id gets its own sky, ridge line, emblem and pattern, so cards stay distinguishable.
+import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, potionName, mutagenName } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
 import { EVENTS } from '/shared/data/events-data.mjs';
@@ -165,12 +166,14 @@ function printedAction(c, opts) {
         ${opts.order ? `<div class="order">${opts.order}</div>` : ''}
     </div>`;
 }
-/** Mutagen card («По следу монстра»): printed scan. opts: {sel, cls, used, off} */
+/** Mutagen card («По следу монстра»): printed scan. opts: {sel, cls, used, off, owner}
+ *  — mages under the alternative balance see glyphs instead of mutagens. */
 export function mutagenCard(id, opts = {}) {
     const m = MUTAGEN[id];
     if (!m) return '';
+    const nm = mutagenName(S.view, ownerOf(opts), id);
     const fx = fxText(m.fx) + (m.alt ? ' или ' + fxText(m.alt) : '');
-    return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${m.name}. ${m.cond} ${fx}. Раз за битву.`)}">
+    return `<div class="card mutagen ${opts.sel ? 'sel' : ''} ${opts.used ? 'used' : ''} ${opts.cls || ''}" data-id="${esc(id)}" title="${esc(`${nm}. ${m.cond} ${fx}. Раз за битву.`)}">
         <div class="art" style="background-image:${artCss(id, CARD_COLOR[m.color] || '#555', 'alchemy')}"></div>
     </div>`;
 }
@@ -292,13 +295,21 @@ export function attackCard(id, type, opts = {}) {
         <div class="face">${img('attack-bg', 'frame')}${sec('strike')}${sec('bite')}</div></div>`;
 }
 
+/** The player an item card belongs to: `opts.owner`, else the current player (their own
+ *  potions and mutagens are what the HUD and prompts show). */
+const ownerOf = (opts) => opts.owner || (S.view && S.you >= 0 ? S.view.players[S.you] : null);
 export function elixirCard(inst, opts = {}) {
     const id = String(inst).split('#')[0];
     const e = POTION[id];
     if (!e) return '';
-    return `<div class="card elixir ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(e.name + ': ' + e.text)}">
+    // The alternative balance renames the potion for mages and marks an improved recipe.
+    const v = S.view;
+    const owner = ownerOf(opts);
+    const nm = potionName(v, owner, inst);
+    const up = !!(owner && (owner.recipes || []).includes(id));
+    return `<div class="card elixir ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + e.text + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(id, '#2c5a4a', 'potion')}"></div>
-        <div class="name">${esc(e.name)}</div><div class="txt">${esc(e.text)}</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${esc(e.text)}</div></div>`;
 }
 
 /** Bomb card («По следу монстра»): art cut from Бомбы.jpg, name and effect. */

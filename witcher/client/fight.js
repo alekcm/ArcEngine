@@ -9,7 +9,7 @@ import { restrictError } from '/shared/engine/vuln.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
 import { CARDS, MONSTER, POTION, ATTACK } from '/shared/engine/util.mjs';
-import { SCHOOLS, SPEC_TABLE, trailOn, isMage } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, SPEC_TABLE, trailOn, isMage, potionName, mutagenName, elixirCategory, mutagenCategory } from '/shared/data/rules-data.mjs';
 import { linkIndex, comboTotals, comboError, bloodFx, wlinkIndex } from '/shared/engine/fight.mjs';
 import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
@@ -19,6 +19,22 @@ let logFrom = 0;
 export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; }
 /** «Чародеи»: indices of the combo cards whose additional effect is paid with energy. */
 const payOf = () => (S.ui.mpay || []).filter(i => i < (S.ui.combo || []).length && CARDS[S.ui.combo[i]] && CARDS[S.ui.combo[i]].extra);
+/** The index of the free «Пурга» card in the chosen combo (null — none): the printed effect
+ *  only lets the last card break the chain; the enhanced recipe (the alternative balance,
+ *  `blizzardAny`) lets any one card do it — the first non-linking transition that is not
+ *  covered by «Старшая Кровь» or the Цири trophy. */
+function comboFreeAt(f, combo, blood, wlink) {
+    if (!f || !f.cur || !f.cur.blizzard || combo.length < 2) return null;
+    if (f.cur.blizzardAny) {
+        for (let i = combo.length - 1; i >= 1; i--) {
+            if (i === blood || i === wlink) continue;
+            if (linkIndex(CARDS[combo[i - 1]], CARDS[combo[i]]) < 0) return i;
+        }
+        return null;
+    }
+    const n = combo.length;
+    return linkIndex(CARDS[combo[n - 2]], CARDS[combo[n - 1]]) < 0 ? n - 1 : null;
+}
 /** Can `id` follow `prev` in a mage's combo: a printed link, or a link of any colour (printed or bought). */
 const mageJoins = (prev, id, i) => linkIndex(prev, CARDS[id]) >= 0 || !!prev.fx.anyLink || !!(prev.extra && prev.extra.fx.anyLink)
     || (prev.special === 'philLink' && ['cat', 'owl'].includes(S.view.fight && S.view.fight.once && S.view.fight.once.philForm));   // «Трансформация»
@@ -88,9 +104,10 @@ export function renderFight() {
     const wlink = wlinkAt();
     const wArmed = S.ui.wlink === 'armed' && combo.length > 0 && CARDS[combo[combo.length - 1]].links.length > 0;
     const lifePct = duel ? 0 : Math.max(0, Math.min(100, (f.lifeCount / m.life) * 100));
-    const free = !!(f.cur && f.cur.blizzard && combo.length >= 2 && linkIndex(CARDS[combo[combo.length - 2]], CARDS[combo[combo.length - 1]]) < 0);
-    const tot = p && mine && combo.length ? comboTotals(v, p, combo, { free, blood, wlink, pay, ...mutOpts() }) : null;
-    const cErr = p && mine ? comboError(v, p, combo, { free, blood, wlink, pay }) : 'Не ваш ход';
+    const freeAt = comboFreeAt(f, combo, blood, wlink);
+    const free = freeAt != null;
+    const tot = p && mine && combo.length ? comboTotals(v, p, combo, { free, freeAt, blood, wlink, pay, ...mutOpts() }) : null;
+    const cErr = p && mine ? comboError(v, p, combo, { free, freeAt, blood, wlink, pay }) : 'Не ваш ход';
 
     const last = f.lastAttack ? `<div class="lastatk"><span>${f.lastAttack.type === 'special' ? 'Особая атака' : 'Последняя атака'}</span>${f.lastAttack.type === 'special' ? specialCard(f.lastAttack.id, f.mon) : attackCard(f.lastAttack.id, f.lastAttack.type)}</div>` : '';
     // «Уязвимости и особые атаки»: restrictions in force now / next turn, monster's next turn, whole fight.
@@ -119,7 +136,7 @@ export function renderFight() {
 
     const fbtns = [];
     if (myStage && o) {
-        for (const e of o.elixirs) { const po = POTION[e.id.split('#')[0]]; fbtns.push(btn({ label: `${esc(po.name)}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button title="${esc(po.text)}"`)); }
+        for (const e of o.elixirs) { const po = POTION[e.id.split('#')[0]]; const up = (p.recipes || []).includes(e.id.split('#')[0]); fbtns.push(btn({ label: `${esc(potionName(v, p, e.id))}`, icon: icon('elixir', 'c-forest'), why: e.err, data: `data-el="${esc(e.id)}"`, small: true }).replace('<button', `<button title="${esc(po.text + (up ? ' (улучшенный рецепт)' : ''))}"`)); }
         for (const e of o.vulnElixir || []) { const po = POTION[e.id.split('#')[0]]; fbtns.push(btn({ label: `${esc(po.name)} → верхняя карта сброса`, icon: icon('skull', 'c-vuln'), why: e.err, data: `data-vel="${esc(e.id)}"`, small: true }).replace('<button', `<button title="Уязвимость: сбросьте неиспользованный эликсир, чтобы взять верхнюю карту своего сброса (считается в лимит алхимии)"`)); }
         for (const b of o.bombs || []) { const bd = bombOf(b.id); fbtns.push(btn({ label: `Бомба: ${esc(bd.name)}`, icon: icon('bomb', 'c-bomb'), why: b.err, data: `data-bomb="${esc(b.id)}"`, small: true }).replace('<button', `<button title="${esc(bd.text)}"`)); }
         const sc = SCHOOLS[p.school];
@@ -149,7 +166,10 @@ export function renderFight() {
         let why = '';
         if (ok && combo.length) {
             const lastC = CARDS[combo[combo.length - 1]];
-            if (linkIndex(lastC, CARDS[id]) < 0 && !(mage && mageJoins(lastC, id)) && !(f.cur && f.cur.blizzard && !free) && !armed && !wArmed) { ok = false; why = bOpt === null ? 'Не соединяется с последней картой (можно через «Старшую Кровь»)' : 'Не соединяется с последней картой'; }
+            // «Пурга»: the printed effect frees the last card only; the enhanced recipe frees
+            // one slot anywhere — allowed while that slot is still unused.
+            const blizFreeOk = !!(f.cur && f.cur.blizzard) && (f.cur.blizzardAny ? freeAt == null : freeAt != null);
+            if (linkIndex(lastC, CARDS[id]) < 0 && !(mage && mageJoins(lastC, id)) && !blizFreeOk && !armed && !wArmed) { ok = false; why = bOpt === null ? 'Не соединяется с последней картой (можно через «Старшую Кровь»)' : 'Не соединяется с последней картой'; }
             if (f.cur && f.cur.onlyOne) { ok = false; why = 'Только 1 карта'; }
         }
         if (!mine && duel) { ok = false; why = 'Сейчас ход противника'; }
@@ -166,7 +186,7 @@ export function renderFight() {
         ${duel && (f.bets || []).length ? `<span class="turnbadge" title="Ставки игроков, не участвующих в битве">${icon('coin')} ставки: ${f.bets.map(b => `${esc(v.players[b.seat].name)} → ${esc(v.players[b.on === 'att' ? f.att : f.def].name)}`).join(', ')}</span>` : ''}
         ${f.track ? `<span class="turnbadge">${icon('track')} жетон следа: ведьмак ходит первым</span>` : ''}
         ${f.legend ? `<span class="turnbadge" title="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
-        <span class="turnbadge" title="Лимит по навыку алхимии">${trailOn(v, 'bombs') ? 'Эликсиры и бомбы' : 'Эликсиры'}: ${f.elixirsUsed}</span>
+        <span class="turnbadge" title="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}</div>
     ${duel ? oppPanel(v, f, opp) : `<div class="mon">
         <div id="fMonCard">${f.vuln || f.legend ? bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, cls: 'infight', armor: f.legend ? (f.cur && f.turn === 'witcher' ? Math.max(0, f.cur.armor - (f.cur.armorUsed || 0)) : f.armorBase) : null, hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null }) : monsterCard(f.mon, { big: true, life: f.lifeCount })}</div>
@@ -174,7 +194,7 @@ export function renderFight() {
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>
-        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('spec')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw">${icon('draw')}<b>${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${free ? '<span style="color:#9ccff0">Пурга: последняя карта без связки</span>' : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
+        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('spec')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw">${icon('draw')}<b>${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
         ${rulesNow.length ? `<div class="rules-now">${rulesNow.join('')}</div>` : ''}
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
         ${lastCombo}
@@ -225,7 +245,7 @@ function oppPanel(v, f, q) {
                 <span class="c-shield">${icon(isMage(q) ? 'spec' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('shield')}${q.barrier}<small>барьер</small></span>` : ''}
                 <span>${icon('deck')}${q.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${q.handCount}<small>рука</small></span>
-                <span>${icon('elixir', 'c-forest')}${q.elixirs.length}<small>эликсиры</small></span>
+                <span>${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
             </div>
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь = колода + рука: ${q.deckCount + q.handCount} · сброс: ${q.discard.length}</div>
             ${tro ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${tro}</div>` : ''}
@@ -245,9 +265,9 @@ function mutagensHtml(ps, f, tot, mine) {
         const m = st[id];
         const cls = used ? 'used' : m && m.on ? 'on' : m && m.ok ? 'off' : '';
         const cap = used ? 'использован' : m && m.on ? (id === 'MUT-08' ? (S.ui.mut8 === 'draw' ? 'сработает: +2 карты' : 'сработает: урон 1') : 'сработает') : m && m.ok ? 'выключен' : MUTAGEN[id].when === 'end' ? 'в конце хода' : 'условие не выполнено';
-        return `<div class="fmut ${cls}" ${mine && m && m.ok ? `data-mut="${id}"` : ''}>${mutagenCard(id, { cls: 'small', used })}<small>${cap}</small></div>`;
+        return `<div class="fmut ${cls}" ${mine && m && m.ok ? `data-mut="${id}"` : ''}>${mutagenCard(id, { cls: 'small', used, owner: ps })}<small>${cap}</small></div>`;
     }).join('');
-    return `<div class="fmuts panel"><div class="ttl">Мутагены — раз за битву</div><div class="row2">${cards}</div></div>`;
+    return `<div class="fmuts panel"><div class="ttl">${esc(mutagenCategory(S.view, ps))} — раз за битву</div><div class="row2">${cards}</div></div>`;
 }
 function toggleMut(id, tot) {
     const off = S.ui.mutOff = S.ui.mutOff || [];
@@ -293,13 +313,13 @@ export function playCombo() {
     const v = S.view, p = me(), f = v.fight;
     if (!f || !p) return;
     const combo = S.ui.combo || [];
-    const free = !!(f.cur && f.cur.blizzard && combo.length >= 2 && linkIndex(CARDS[combo[combo.length - 2]], CARDS[combo[combo.length - 1]]) < 0);
+    const freeAt = comboFreeAt(f, combo, bloodAt(), wlinkAt());
     const blood = bloodAt(), wlink = wlinkAt();
     const pay = payOf();
-    const e = comboError(v, p, combo, { free, blood, wlink, pay });
+    const e = comboError(v, p, combo, { free: freeAt != null, freeAt, blood, wlink, pay });
     if (e) { toast(e); return; }
     sfx('sword');
-    cmd({ t: 'combo', ids: combo.slice(), free, ...(blood != null ? { blood } : {}), ...(wlink != null ? { wlink } : {}), ...(pay.length ? { pay } : {}), ...mutOpts() }, 'комбинация');
+    cmd({ t: 'combo', ids: combo.slice(), ...(freeAt != null ? { freeAt } : {}), ...(blood != null ? { blood } : {}), ...(wlink != null ? { wlink } : {}), ...(pay.length ? { pay } : {}), ...mutOpts() }, 'комбинация');
     S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null;
 }
 export function fightKey(e) {

@@ -3,15 +3,15 @@
 import { STEPS, push, ask } from './flow.mjs';
 import { vulnPickup } from './vtoken.mjs';
 import {
-    CARDS, LOC, ADJ, MONSTER, card, log, fx, drawCards, removeFrom, shuffle, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowDeckOf, clearRowCard,
+    CARDS, LOC, ADJ, MONSTER, POTION, card, log, fx, drawCards, removeFrom, shuffle, randInt, skillVal, maxShield, clampShield, potionOf, pname, rowOf, rowKey, rowDeckOf, clearRowCard, allRowCards,
 } from './util.mjs';
 import {
     SCHOOLS, ROW_MODS, LOC_ACTIONS, SKILL_NAME, LEVEL_DRAW, ELIXIR_LIMIT, PHASE3_HAND, TERRAIN_NAME, EXHAUST, TRACK_GOLD, TROPHIES_TO_WIN, trailOn,
-    isMage, skillName,
+    isMage, skillName, altOn, potionName, mutagenName,
 } from '../data/rules-data.mjs';
 import { MUTAGEN, MUTAGEN_GAIN } from '../data/trail-data.mjs';
 import { SKILLTROPHIES } from '../data/gen-data.mjs';
-import { hasTrophy, hasGear, keepOf, elixirCap, trainCost, GEAR_MOVES } from './effects.mjs';
+import { hasTrophy, hasGear, keepOf, elixirCap, trainCost, GEAR_MOVES, takeElixirOfType, availablePotions } from './effects.mjs';
 import { bombOfferError, askElixirOrBomb } from './bombs.mjs';
 import { skCanEnter, skArrived, gift04Pending } from './skellige.mjs';
 
@@ -92,8 +92,21 @@ STEPS.raiseSkill = (state, step) => {
     log(state, `${p.name}: навык ${skillGen(p, step.skill)} → ${p.skills[step.skill]}${step.why ? ' (' + step.why + ')' : ''}`);
     fx(state, { k: 'skill', seat: p.seat, skill: step.skill, v: p.skills[step.skill] });
     const after = [];
-    if (step.skill === 'defense') { p.shield = Math.min(maxShield(state, p), p.shield + 1); }
-    if (step.skill === 'alchemy') after.push({ op: 'gainElixir', seat: p.seat, n: 1, why: 'навык алхимии' }, { op: 'trapCheck', seat: p.seat, on: 'skillUp', skill: 'alchemy' });
+    if (step.skill === 'defense') {
+        p.shield = Math.min(maxShield(state, p), p.shield + 1);
+        // The alternative balance: on levels 2/3/4 a free card of base cost 0/1/2 to the discard.
+        if (altOn(state) && p.skills.defense >= 2 && p.skills.defense <= 4) after.push({ op: 'defReward', seat: p.seat, level: p.skills.defense });
+    }
+    if (step.skill === 'alchemy') {
+        if (altOn(state)) {
+            // Levels 2/3/4: one of 3 random recipes — declining it takes the mutagen pick of
+            // «По следу монстра» instead (recipeAsk resolves that); level 5: the mutagen pick
+            // directly. Instead of the random elixir; the secret-card check stays.
+            if (p.skills.alchemy >= 2 && p.skills.alchemy <= 4) after.push({ op: 'recipeAsk', seat: p.seat });
+            else if (trailOn(state, 'mutagens')) after.push({ op: 'mutagenPick2', seat: p.seat });
+            after.push({ op: 'trapCheck', seat: p.seat, on: 'skillUp', skill: 'alchemy' });
+        } else after.push({ op: 'gainElixir', seat: p.seat, n: 1, why: 'навык алхимии' }, { op: 'trapCheck', seat: p.seat, on: 'skillUp', skill: 'alchemy' });
+    }
     after.push({ op: 'levelCheck', seat: p.seat, ...(step.noLevelCards ? { noCards: true } : {}) });
     push(state, ...after);
 };
@@ -116,6 +129,13 @@ STEPS.levelCheck = (state, step) => {
             fx(state, { k: 'level', seat: p.seat, v: p.level });
             continue;
         }
+        // The alternative balance: the character level grants neither cards nor mutagens —
+        // the mutagen pick lives on the Alchemy skill (2 of 5), the cards on combat draws.
+        if (altOn(state)) {
+            log(state, `${p.name} достигает ${p.level}-го уровня ведьмака — по альтернативному балансу без карт и мутагенов`, { kind: 'level' });
+            fx(state, { k: 'level', seat: p.seat, v: p.level });
+            continue;
+        }
         // «По следу монстра», мутагены: mutagens instead of the cards for the new level.
         if (trailOn(state, 'mutagens')) {
             const m = MUTAGEN_GAIN[p.level] || 0;
@@ -130,6 +150,11 @@ STEPS.levelCheck = (state, step) => {
         drawCards(state, p, n);
     }
 };
+/** Item nouns: mages under the alternative balance see «алхимические составы» and «глифы». */
+const elixirNoun = (state, p) => (altOn(state) && isMage(p) ? 'алхимический состав' : 'эликсир');
+const mutNoun = (state, p) => (altOn(state) && isMage(p) ? 'глиф' : 'мутаген');
+const mutNounPl = (state, p) => (altOn(state) && isMage(p) ? 'глифа' : 'мутагена');
+
 /** Mutagen: reveal 3, keep 1, shuffle the other 2 back (По следу монстра.md p. 3). */
 STEPS.mutagenGain = (state, step) => {
     const p = state.players[step.seat];
@@ -137,7 +162,8 @@ STEPS.mutagenGain = (state, step) => {
     const top = deck.splice(0, 3);
     if (!top.length) { log(state, 'Колода мутагенов пуста'); return; }
     if (top.length === 1 || p.bot) { push(state, { op: 'mutagenTake', seat: p.seat, ids: [top[0]], rest: top.slice(1) }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', ids: top, min: 1, max: 1, big: true, title: 'Мутаген', text: 'Выберите 1 мутаген. Его эффект можно применять раз в каждой битве; остальные вернутся в колоду.', op: 'mutagenTake', args: { seat: p.seat, rest: top } });
+    const w = mutNoun(state, p);
+    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', ids: top, min: 1, max: 1, big: true, title: w === 'глиф' ? 'Глиф' : 'Мутаген', text: `Выберите 1 ${w}. Его эффект можно применять раз в каждой битве; остальные вернутся в колоду.`, op: 'mutagenTake', args: { seat: p.seat, rest: top } });
 };
 STEPS.mutagenTake = (state, step) => {
     const p = state.players[step.seat];
@@ -146,10 +172,153 @@ STEPS.mutagenTake = (state, step) => {
     p.mutagens.push(id);
     state.mutagenDeck.push(...step.rest.filter(x => x !== id));
     shuffle(state, state.mutagenDeck);
-    log(state, `${p.name} получает мутаген: ${MUTAGEN[id].name} — ${MUTAGEN[id].cond.replace(/:$/, '')}`);
+    log(state, `${p.name} получает ${mutNoun(state, p)}: ${mutagenName(state, p, id)} — ${MUTAGEN[id].cond.replace(/:$/, '')}`);
     fx(state, { k: 'mutagenGain', seat: p.seat, id });
 };
 
+/** Base cost of the card «Защита» lets you take to the discard on levels 2/3/4 (alt balance). */
+const DEF_REWARD_COST = { 2: 0, 3: 1, 4: 2 };
+/** The alternative balance, «Защита»: a free pick of one of 3 random cards of the printed cost. */
+STEPS.defReward = (state, step) => {
+    const p = state.players[step.seat];
+    const level = step.level || p.skills.defense;
+    if (!altOn(state) || level < 2 || level > 4 || level > p.skills.defense) return;
+    p.altDefRewards = p.altDefRewards || [];
+    if (p.altDefRewards.includes(level)) return;
+    p.altDefRewards.push(level);
+    const cost = DEF_REWARD_COST[level];
+    // From the deck when it holds such a card, otherwise from the shared row (which refills).
+    const deck = rowDeckOf(state, p);
+    const inDeck = deck.filter(id => CARDS[id] && CARDS[id].cost === cost);
+    const from = inDeck.length ? 'deck' : 'row';
+    const pool = inDeck.length ? inDeck : allRowCards(state).filter(id => CARDS[id] && CARDS[id].cost === cost);
+    if (!pool.length) { log(state, `${p.name}: навык Защиты — карты стоимости ${cost} нет ни в колоде, ни в ряду`); return; }
+    const ids = [];
+    while (ids.length < Math.min(3, pool.length)) {
+        const id = pool[randInt(state, pool.length)];
+        if (!ids.includes(id)) ids.push(id);
+    }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ui: 'defReward', ids, min: 1, max: 1, title: 'Навык защиты', text: `Защита ${level}: бесплатно возьмите в сброс одну из этих карт базовой стоимости ${cost}.`, op: 'defRewardTake', args: { seat: p.seat, from } });
+};
+STEPS.defRewardTake = (state, step) => {
+    const p = state.players[step.seat];
+    const id = (step.ids || [])[0];
+    if (!id || !CARDS[id]) return;
+    let ok = false;
+    if (step.from === 'deck') {
+        const deck = rowDeckOf(state, p);
+        ok = removeFrom(deck, id);
+        if (ok) p.discard.push(id);
+    } else {
+        ok = clearRowCard(state, id);
+        if (ok) { p.discard.push(id); refillRow(state); }
+    }
+    // The card may have moved between the prompt and the answer — fall back to the other source.
+    if (!ok && step.from === 'deck') {
+        ok = clearRowCard(state, id);
+        if (ok) { p.discard.push(id); refillRow(state); }
+    }
+    if (!ok && step.from === 'row') {
+        const deck = rowDeckOf(state, p);
+        ok = removeFrom(deck, id);
+        if (ok) p.discard.push(id);
+    }
+    if (!ok) { log(state, `${p.name}: «${CARDS[id].name}» уже недоступна — награда навыка Защиты не получена`); return; }
+    log(state, `${p.name}: навык Защиты — «${CARDS[id].name}» (стоимость ${CARDS[id].cost}) бесплатно в сброс`);
+    fx(state, { k: 'gain', seat: p.seat, id });
+};
+/** The alternative balance, «Алхимия»: 3 random not-yet-improved potions to choose the recipe
+ *  from; with «По следу монстра» an empty answer declines it and takes the mutagen pick. */
+STEPS.recipeAsk = (state, step) => {
+    const p = state.players[step.seat];
+    if (!altOn(state) || p.skills.alchemy < 2 || p.skills.alchemy > 4) return;
+    const owned = p.recipes || [];
+    const pool = Object.keys(POTION).filter(id => !owned.includes(id));
+    const ids = [];
+    while (ids.length < Math.min(3, pool.length)) {
+        const id = pool[randInt(state, pool.length)];
+        if (!ids.includes(id)) ids.push(id);
+    }
+    const canMut = trailOn(state, 'mutagens') && (state.mutagenDeck || []).length > 0;
+    const muts = altOn(state) && isMage(p) ? 'глифа' : 'мутагена';
+    ask(state, {
+        seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', recipe: true, ids,
+        min: canMut ? 0 : 1, max: 1, title: 'Алхимия',
+        text: canMut
+            ? `Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе. Либо откажитесь: вместо рецепта возьмёте 2 ${muts} из 5 открытых.`
+            : 'Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе.',
+        op: 'recipeTake', args: { seat: p.seat },
+        ...(canMut ? { skipLabel: 'Взять мутагены вместо рецепта' } : {}),
+    });
+};
+STEPS.recipeTake = (state, step) => {
+    const p = state.players[step.seat];
+    if (!altOn(state) || p.skills.alchemy < 2 || p.skills.alchemy > 4) return;
+    const id = String((step.ids || [])[0] || '').split('#')[0];
+    if (!id) {
+        // Declined: the mutagen pick instead of the recipe — the choice cannot come back.
+        const muts = isMage(p) ? 'глифы' : 'мутагены';
+        log(state, `${p.name}: отказывается от рецепта Алхимии — вместо него ${muts}`);
+        if (trailOn(state, 'mutagens')) push(state, { op: 'mutagenPick2', seat: p.seat });
+        return;
+    }
+    if (!POTION[id]) return;
+    p.recipes = p.recipes || [];
+    const first = !p.recipes.includes(id);
+    if (first) p.recipes.push(id);
+    let inst = takeElixirOfType(state, id);
+    if (!inst) {
+        // Every printed copy is with the players: mint a fresh one so the reward is never lost.
+        state.elixirX = (state.elixirX || 0) + 1;
+        inst = id + '#x' + state.elixirX;
+    }
+    p.elixirs.push(inst);
+    log(state, `${p.name}: рецепт «${POTION[id].name}»${first ? ' улучшен' : ' уже был улучшен'} — берёт ${potionName(state, p, inst)}`);
+    fx(state, { k: 'elixir', seat: p.seat, id: inst });
+    push(state, { op: 'elixirLimit', seat: p.seat });
+};
+/** The alternative balance, «Алхимия»: 2 of the 5 top mutagens («По следу монстра»). */
+STEPS.mutagenPick2 = (state, step) => {
+    const p = state.players[step.seat];
+    if (!altOn(state) || !trailOn(state, 'mutagens')) return;
+    const top = state.mutagenDeck.splice(0, 5);
+    if (!top.length) return;
+    const need = Math.min(2, top.length);
+    if (p.bot || p.away) { push(state, { op: 'mutagenPick2Do', seat: p.seat, ids: top.slice(0, need), rest: top }); return; }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'mutagens', big: true, ids: top, min: need, max: need, title: mutNounPl(state, p) === 'глифа' ? 'Глифы' : 'Мутагены', text: `Рост Алхимии: выберите 2 ${mutNounPl(state, p)} из 5 открытых — они останутся у вас, остальные вернутся в колоду.`, op: 'mutagenPick2Do', args: { seat: p.seat, rest: top } });
+};
+STEPS.mutagenPick2Do = (state, step) => {
+    const p = state.players[step.seat];
+    const rest = step.rest || [];
+    p.mutagens = p.mutagens || [];
+    for (const id of step.ids) p.mutagens.push(id);
+    state.mutagenDeck.push(...rest.filter(x => !step.ids.includes(x)));
+    shuffle(state, state.mutagenDeck);
+    log(state, `${p.name} получает ${step.ids.length} ${mutNounPl(state, p)}(ов): ${step.ids.map(id => mutagenName(state, p, id)).join(', ')}`);
+    for (const id of step.ids) fx(state, { k: 'mutagenGain', seat: p.seat, id });
+};
+
+/** The alternative balance, cities: choose the exact potion (no recipe upgrade, no bomb swap). */
+STEPS.gainElixirPick = (state, step) => {
+    const p = state.players[step.seat];
+    const avail = availablePotions(state);
+    if (!altOn(state) || !avail.length) { push(state, { op: 'gainElixir', seat: step.seat, n: 1, why: step.why }); return; }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', ids: avail, min: 1, max: 1, title: String(step.why || 'Зелье'), text: 'Выберите конкретное зелье — вы получите именно его (без улучшенного рецепта).', op: 'gainElixirPickDo', args: { seat: p.seat, why: step.why } });
+};
+STEPS.gainElixirPickDo = (state, step) => {
+    const p = state.players[step.seat];
+    const base = String((step.ids || [])[0] || '').split('#')[0];
+    if (!altOn(state) || !POTION[base]) { push(state, { op: 'gainElixir', seat: step.seat, n: 1, why: step.why }); return; }
+    let inst = takeElixirOfType(state, base);
+    if (!inst) {
+        state.elixirX = (state.elixirX || 0) + 1;
+        inst = base + '#x' + state.elixirX;
+    }
+    p.elixirs.push(inst);
+    log(state, `${p.name} берёт ${potionName(state, p, inst)}${step.why ? ` (${step.why})` : ''}`);
+    fx(state, { k: 'elixir', seat: p.seat, id: inst });
+    push(state, { op: 'elixirLimit', seat: p.seat });
+};
 STEPS.gainElixir = (state, step) => {
     const p = state.players[step.seat];
     const n = step.n == null ? 1 : step.n;
@@ -162,7 +331,7 @@ STEPS.gainElixir = (state, step) => {
     const e = drawElixir(state);
     if (!e) { push(state, { ...next, n: 0 }); return; }
     p.elixirs.push(e);
-    log(state, `${p.name} берёт эликсир «${potionOf(e).name}»${step.why ? ' (' + step.why + ')' : ''}`);
+    log(state, `${p.name} берёт ${elixirNoun(state, p)} «${potionName(state, p, e)}»${step.why ? ' (' + step.why + ')' : ''}`);
     fx(state, { k: 'elixir', seat: p.seat, id: e });
     push(state, next);
 };
@@ -187,7 +356,7 @@ STEPS.elixirLook3Done = (state, step) => {
     p.elixirs.push(take);
     state.elixirDeck.push(...state.elixirLook.filter(e => e !== take));
     delete state.elixirLook;
-    log(state, `${p.name} берёт эликсир «${potionOf(take).name}»`);
+    log(state, `${p.name} берёт ${elixirNoun(state, p)} «${potionName(state, p, take)}»`);
     push(state, { op: 'elixirLimit', seat: p.seat });
 };
 STEPS.elixirLimit = (state, step) => {

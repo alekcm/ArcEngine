@@ -8,11 +8,11 @@ import { viewFor } from '../shared/view.mjs';
 import { botCommand } from '../shared/bots.mjs';
 import { CARDS, maxShield } from '../shared/engine/util.mjs';
 import { comboTotals, comboError } from '../shared/engine/fight.mjs';
-import { SCHOOLS, wtrophyCards } from '../shared/data/rules-data.mjs';
+import { SCHOOLS, wtrophyCards, TRACK_GOLD } from '../shared/data/rules-data.mjs';
 
 const ok = (r) => assert.ok(r.ok, r.err);
-function game({ seed = 7, players = 2, schools = ['wolf', 'cat', 'bear'], bots = [] } = {}) {
-    const st = createGame({ seed, exp: {}, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: schools[i], bot: bots.includes(i) ? 1 : 0 })) });
+function game({ seed = 7, players = 2, schools = ['wolf', 'cat', 'bear'], bots = [], balance = 'classic' } = {}) {
+    const st = createGame({ seed, exp: {}, balance, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: schools[i], bot: bots.includes(i) ? 1 : 0 })) });
     while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
     return st;
 }
@@ -92,6 +92,40 @@ test('битва ведьмаков до конца: трофей, золото 
         assert.equal(a.shield, maxShield(st, a));
         assert.ok([...a.deck, ...a.hand, ...a.discard].length + [...d.deck, ...d.hand, ...d.discard].length > 0);
     }
+});
+
+// Альтернативный баланс: трофей за битву ведьмаков двигает жетон только вверх по шкале.
+test('альтернативный баланс: трофей за победу над отстающим не полагается', () => {
+    const fight = (balance, aTrack, dTrack) => {
+        let wins = 0;
+        for (const seed of [3, 4, 5, 6, 7, 8]) {
+            const st = meet(game({ seed, bots: [0, 1], balance }));
+            const [a, d] = st.players;
+            a.track = aTrack; d.track = dTrack;
+            d.hand = d.hand.slice(0, 1); d.deck = d.deck.slice(0, 2); d.discard = [];
+            const g0 = a.gold, wt0 = d.witcherTrophies;
+            ok(apply(st, 0, { t: 'duel', seat: 1 }));
+            playOut(st);
+            if (!st.lastFight || st.lastFight.winner !== 0) continue;
+            wins++;
+            assert.equal(a.gold - g0, TRACK_GOLD[Math.min(dTrack, TRACK_GOLD.length - 1)], 'золото по репутации побеждённого');
+            if (balance === 'alt' && aTrack > dTrack) {
+                assert.equal(a.track, aTrack, 'жетон трофеев не двигается');
+                assert.equal(a.trophies.filter(t => t.kind === 'witcher').length, 0, 'карта трофея не взята');
+                assert.equal(d.witcherTrophies, wt0, 'карта остаётся у защищающегося');
+                assert.ok(logHas(st, /трофей не полагается/), 'причина в журнале');
+            } else {
+                assert.ok(!logHas(st, /трофей не полагается/), 'отказа не было');
+                assert.equal(a.track, aTrack + 1, 'трофей засчитан');
+                assert.equal(a.trophies.filter(t => t.kind === 'witcher').length, 1, 'карта трофея взята');
+                assert.equal(d.witcherTrophies, wt0 - 1, 'карта ушла из-под планшета соперника');
+            }
+        }
+        assert.ok(wins >= 1, 'нападающий хотя бы раз победил в сценарии ' + balance + ' ' + aTrack + '>' + dTrack);
+    };
+    fight('alt', 2, 0);      // впереди по шкале — только золото
+    fight('alt', 0, 2);      // позади — трофей и карта
+    fight('classic', 2, 0);  // классика: прежнее правило, трофей всегда
 });
 
 test('второй трофей той же школы не берётся; ставки при 3 игроках', () => {

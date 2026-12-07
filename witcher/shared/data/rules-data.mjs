@@ -6,6 +6,8 @@
 
 import { SK_LOC_ACTIONS, SK_LOC_ACTION_TEXT } from './skellige-data.mjs';
 import { MAGES, MAGE_TROPHIES } from './mages-data.mjs';
+import { POTIONS } from './gen-data.mjs';
+import { MUTAGENS } from './trail-data.mjs';
 
 /** Schools: hero name (Начальные колоды.md), home location (Игровой стол.md), colour of the board art. */
 export const SCHOOLS = {
@@ -167,4 +169,65 @@ export function normalizeRules(mode, rules = {}) {
     const out = {};
     for (const r of HOUSE_RULES) out[r.id] = m === 'mmr' ? true : !!rules[r.id];
     return { mode: m, rules: out };
+}
+
+// -------------------------------------------------------------------------------------------
+// Alternative balance (альтернативный баланс): a separate lobby setting, not a house rule
+// (modes.test.mjs pins normalizeRules to exactly the printed house-rule ids). Design notes and
+// the reasoning for each change live in docs/witcher/02-decisions.md.
+// -------------------------------------------------------------------------------------------
+
+/** The two balances the lobby can choose from; `classic` reproduces the printed rules. */
+export const BALANCES = {
+    classic: { name: 'Классический баланс', text: 'Правила по книгам: «Сражение» даёт добор в ходе битвы, зелья в городах и за события — случайные, за уровень — карты колоды.' },
+    alt: {
+        name: 'Альтернативный баланс',
+        text: '«Сражение» раздаёт карты перед сражением и даёт добор по уровню персонажа; Алхимия при росте выбирает рецепт зелья и 2 мутагена из 5; навык Защиты — карту в сброс за рост; зелья в городах выбираются; после битвы эликсиры возвращаются по уровню Алхимии. Трофей Дагона считается в счёте трофеев.',
+    },
+};
+/** Keeps a known balance id (saves made before the setting existed are classic). */
+export const normalizeBalance = (b) => (BALANCES[b] ? b : 'classic');
+/** Is the alternative balance on? Accepts a state, a view or a plain balance id. */
+export const altOn = (s) => (typeof s === 'string' ? s : s && s.balance) === 'alt';
+
+/** Mage renames of the potion cards (point 12): the card keeps its id and effect. */
+export const MAGE_POTION_NAME = {
+    'POTION-01': 'Состав на основе Рубедо',
+    'POTION-02': 'Нигредо',
+    'POTION-03': 'Вермильон',
+    'POTION-04': 'Фульгура',
+    'POTION-05': 'Каэлума',
+    'POTION-06': 'Эфира',
+    'POTION-07': 'Ребис',
+};
+/** Mage renames of the mutagen cards (glyphs); keyed by the printed MUT-NN id. */
+export const MAGE_GLYPH_NAME = {
+    'MUT-01': 'Глиф Аксия', 'MUT-06': 'Глиф Аксия', 'MUT-13': 'Глиф Аксия',
+    'MUT-02': 'Глиф Квена', 'MUT-05': 'Глиф Квена', 'MUT-11': 'Глиф Квена',
+    'MUT-03': 'Глиф Игни', 'MUT-09': 'Глиф Игни', 'MUT-15': 'Глиф Игни',
+    'MUT-04': 'Глиф Аарда', 'MUT-07': 'Глиф Аарда', 'MUT-14': 'Глиф Аарда',
+    'MUT-08': 'Глиф Ирден', 'MUT-10': 'Глиф Ирден', 'MUT-12': 'Глиф Ирден',
+};
+const POTION_BY_ID = Object.fromEntries(POTIONS.map(p => [p.id, p]));
+const MUTAGEN_BY_ID = Object.fromEntries(MUTAGENS.map(m => [m.id, m]));
+/** Display name of an elixir/potion instance (`POTION-01#3` or a base id); mages under the
+ *  alternative balance see the alchemical names. */
+export function potionName(state, owner, inst) {
+    const id = String(inst || '').split('#')[0];
+    if (altOn(state) && isMage(owner) && MAGE_POTION_NAME[id]) return MAGE_POTION_NAME[id];
+    return (POTION_BY_ID[id] && POTION_BY_ID[id].name) || id;
+}
+/** Display name of a mutagen: mages under the alternative balance see glyphs. */
+export function mutagenName(state, owner, id) {
+    const key = String(id || '');
+    if (altOn(state) && isMage(owner) && MAGE_GLYPH_NAME[key]) return MAGE_GLYPH_NAME[key];
+    return (MUTAGEN_BY_ID[key] && MUTAGEN_BY_ID[key].name) || key;
+}
+/** Category nouns for the HUD/prompts: «Эликсиры»/«Мутагены» become «Алхимические
+ *  составы»/«Глифы» for mages under the alternative balance. */
+export function elixirCategory(state, owner) {
+    return altOn(state) && isMage(owner) ? 'Алхимические составы' : 'Эликсиры';
+}
+export function mutagenCategory(state, owner) {
+    return altOn(state) && isMage(owner) ? 'Глифы' : 'Мутагены';
 }

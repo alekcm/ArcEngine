@@ -2,6 +2,23 @@
 // player triggers by hand during step 1 of a fight turn (База.md p. 22).
 import { MONSTER } from './util.mjs';
 import { ELIXIR_LIMIT } from '../data/rules-data.mjs';
+import { POTIONS } from '../data/gen-data.mjs';
+
+/** Take one free instance of a base potion id from the deck, else from the elixir discard.
+ *  Returns null when every printed copy sits with the players. Used by the alternative
+ *  balance (the Alchemy recipe reward and the city potion choice). */
+export function takeElixirOfType(state, base) {
+    let i = state.elixirDeck.findIndex(x => x.startsWith(base + '#'));
+    if (i >= 0) return state.elixirDeck.splice(i, 1)[0];
+    i = state.elixirDiscard.findIndex(x => x.startsWith(base + '#'));
+    if (i >= 0) return state.elixirDiscard.splice(i, 1)[0];
+    return null;
+}
+/** Base ids of the seven potions that still have a free copy (deck or discard). */
+export function availablePotions(state) {
+    return POTIONS.map(p => p.id).filter(base =>
+        state.elixirDeck.some(x => x.startsWith(base + '#')) || state.elixirDiscard.some(x => x.startsWith(base + '#')));
+}
 
 /** Monster trophy: the trophy side of the defeated monster card (MON-NN). */
 export const hasTrophy = (p, monId) => p.trophies.some(t => t.kind === 'monster' && t.id === monId);

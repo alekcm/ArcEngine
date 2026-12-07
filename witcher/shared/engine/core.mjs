@@ -4,7 +4,7 @@
 import { STEPS, push, run, ask } from './flow.mjs';
 import { vtElixirTopError, vtActs, vtActError } from './vtoken.mjs';
 import { CARDS, LOC, ADJ, MONSTER, log, fx, removeFrom, potionOf, d6, homeOf, rowOf, allRowCards } from './util.mjs';
-import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName } from '../data/rules-data.mjs';
+import { LOC_ACTIONS, LOC_ACTION_TEXT, SKILL_NAME, SCHOOLS, TERRAIN_NAME, skillName, altOn } from '../data/rules-data.mjs';
 import { movePaymentError, canEnter, meditationOptions, SKILL_GEN, skillGen, autoReroll, comparePoker, pokerValue, POKER_NAMES, SOLO_POKER, gearMoveError } from './turn.mjs';
 import { monsterFightError, elixirError, specError, activeEffectError, comboError, bloodError, wlinkError, bombError } from './fight.mjs';
 import { duelError } from './duel.mjs';
@@ -339,7 +339,7 @@ function turnCmd(state, p, cmd) {
                     if (c && !c.err) push(state, { op: 'locHunt', seat: p.seat, slot: Number(c.id) });
                     break;
                 }
-                case 'elixir': mark(); push(state, { op: 'gainElixir', seat: p.seat, n: 1, why: LOC[p.loc].name }); break;
+                case 'elixir': mark(); push(state, { op: altOn(state) ? 'gainElixirPick' : 'gainElixir', seat: p.seat, n: 1, why: LOC[p.loc].name }); break;
                 case 'poker': mark(); push(state, { op: 'pokerStart', seat: p.seat, vs: 'town', loc: true }); push(state, { op: 'trapCheck', seat: p.seat, on: 'poker' }); break;
                 case 'poor': {
                     mark();
@@ -445,10 +445,13 @@ function fightCmd(state, p, cmd) {
             const wlink = cmd.wlink == null ? null : Number(cmd.wlink);
             // «Чародеи»: indices of the cards whose additional effect is paid with energy.
             const pay = Array.isArray(cmd.pay) ? [...new Set(cmd.pay.map(Number).filter(Number.isInteger))] : [];
-            const e = comboError(state, p, ids, { free: !!cmd.free, blood, wlink, pay });
+            // «Пурга»: `free` — the printed last-card effect; `freeAt` — the enhanced recipe
+            // may put the free card at any position of the combo.
+            const freeAt = Number.isInteger(cmd.freeAt) ? cmd.freeAt : null;
+            const e = comboError(state, p, ids, { free: !!cmd.free, freeAt, blood, wlink, pay });
             if (e) return err(e);
             const mutOff = Array.isArray(cmd.mutOff) ? cmd.mutOff.filter(x => typeof x === 'string') : [];
-            push(state, { op: 'playCombo', fight: 1, ids, free: !!cmd.free, links: cmd.links || null, blood, wlink, mutOff, mut8: cmd.mut8 === 'draw' ? 'draw' : 'dmg', pay });
+            push(state, { op: 'playCombo', fight: 1, ids, free: !!cmd.free, freeAt, links: cmd.links || null, blood, wlink, mutOff, mut8: cmd.mut8 === 'draw' ? 'draw' : 'dmg', pay });
             return ok();
         }
     }

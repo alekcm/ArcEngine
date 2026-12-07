@@ -7,8 +7,8 @@
 // one waits in `f.sides[seat]` and is swapped in at the change of turn (`sideSwap`).
 import { STEPS, push, ask } from './flow.mjs';
 import { CARDS, LOC, log, fx, shuffle, maxShield, drawCards, removeFrom, randInt } from './util.mjs';
-import { SCHOOLS, TRACK_GOLD, wtrophyCards } from '../data/rules-data.mjs';
-import { hasWitcherTrophy, hasTrophy, hasGear } from './effects.mjs';
+import { SCHOOLS, TRACK_GOLD, wtrophyCards, altOn } from '../data/rules-data.mjs';
+import { hasWitcherTrophy, hasTrophy, hasGear, hasSkillTrophy } from './effects.mjs';
 import { skAfterBattle } from './skellige.mjs';
 
 const F = (op, args) => ({ op, fight: 1, ...(args || {}) });
@@ -70,7 +70,7 @@ STEPS.duelStart = (state, step) => {
     const S = (to) => F('duelSide', { to });
     push(state, ...bettors,
         S(a.seat), F('mushroomAsk'), F('preLife'), S(d.seat), F('mushroomAsk'), F('preLife'),
-        S(a.seat), F('duelLife'), F('postLife'), S(d.seat), F('postLife'),
+        S(a.seat), F('duelLife'), F('postLife'), F('altStart', { seat: a.seat }), S(d.seat), F('postLife'), F('altStart', { seat: d.seat }),
         S(a.seat), F('duelOscar'), F('witcherTurn'));
 };
 STEPS.duelSide = (state, step) => { if (state.fight && !state.fight.over) sideSwap(state, step.to); };
@@ -175,7 +175,13 @@ STEPS.duelConsequences = (state) => {
     const steps = [];
     if (attWon) {
         log(state, `${a.name} побеждает ${d.name}: +${gold} золото`, { kind: 'victory' });
-        if (!hasWitcherTrophy(a, d.school)) {
+        // Alt balance: a trophy only moves up the track — beating a trailer pays gold by the
+        // beaten one's reputation but no trophy, so the leader cannot farm trophies down;
+        // attacking up is what moves the marker (catch-up). Classic keeps the printed rule
+        // (База.md p. 27: the attacker always takes the trophy).
+        const canTrophy = !altOn(state) || a.track <= d.track;
+        if (!canTrophy) log(state, `${a.name}: трофей не полагается — у вас больше трофеев, чем у соперника`);
+        else if (!hasWitcherTrophy(a, d.school)) {
             // The card comes from under the defender's board (one per opponent at setup).
             d.witcherTrophies = Math.max(0, (d.witcherTrophies || 0) - 1);
             steps.push({ op: 'gainTrophy', seat: a.seat, kind: 'witcher', id: d.school, card: freeTrophyCard(state, d.school) });
@@ -234,6 +240,14 @@ STEPS.duelCleanup = (state) => {
         if (s.usedBombs.length) { if (!state.bombDiscard) state.bombDiscard = []; state.bombDiscard.push(...s.usedBombs); }
         p.deck = shuffle(state, [...p.deck, ...p.discard.splice(0), ...p.hand.splice(0)]);
         if (state.rules && state.rules.elixirReturn && s.usedElixirs.length && p.gold > 0) back.push({ op: 'elixirReturnAsk', seat: p.seat, ids: s.usedElixirs.slice() });
+        // The alternative balance (the house rule is forced off there): by the Alchemy skill — 1/2/2 potions for 2/1/0 gold, the skill trophy raises the count to 4.
+        else if (altOn(state) && s.usedElixirs.length) {
+            const lvl = p.skills.alchemy;
+            let max = lvl >= 3 ? 2 : lvl >= 2 ? 1 : 0;
+            const cost = lvl >= 4 ? 0 : lvl >= 3 ? 1 : 2;
+            if (hasSkillTrophy(p, 'alchemy')) max = 4;
+            if (max > 0 && (cost === 0 || p.gold >= cost)) back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, cost });
+        }
         if (state.rules && state.rules.bombs && s.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: s.usedBombs.slice() });
     }
     log(state, `${a.name} и ${d.name}: щит (энергия) восстановлен, все карты перемешаны в колоду`);

@@ -5,7 +5,7 @@ import { STEPS, push, ask } from './flow.mjs';
 import {
     CARDS, MONSTER, ATTACK, LOC, card, log, fx, drawCards, removeFrom, shuffle, randInt, d6, skillVal, maxShield, clampShield, potionOf, shieldWord,
 } from './util.mjs';
-import { SPEC_TABLE, HAND_LIMIT, ELIXIR_LIMIT, TERRAIN_NAME, COLOR_SHORT, SCHOOLS, isMage } from '../data/rules-data.mjs';
+import { SPEC_TABLE, HAND_LIMIT, ELIXIR_LIMIT, TERRAIN_NAME, COLOR_SHORT, SCHOOLS, isMage, altOn, potionName } from '../data/rules-data.mjs';
 import { hasTrophy, hasWitcherTrophy, hasSkillTrophy, ACTIVE_EFFECTS, hasGear, keepOf } from './effects.mjs';
 import { SKILL_GEN } from './turn.mjs';
 import { bombsOn } from './bombs.mjs';
@@ -63,7 +63,7 @@ STEPS.fightStart = (state, step) => {
     push(state,
         ...(mon.id === 'MON-06' ? [F('archesporeAsk')] : []),
         { op: 'trapCheck', seat: p.seat, on: 'fightStart' },
-        F('mushroomAsk'), F('vtStart'), F('preLife'), F('vtPre'), F('formLife'), F('postLife'), F('vtPost'), F('firstTurn'));
+        F('mushroomAsk'), F('vtStart'), F('preLife'), F('vtPre'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('vtPost'), F('firstTurn'));
 };
 
 /** «Легендарная охота» (p. 6): the legendary fight — the base fight with its own combat deck,
@@ -84,7 +84,7 @@ STEPS.legendFightStart = (state, step) => {
     };
     log(state, `${p.name} вступает в битву с легендарным монстром: ${mon.name} (броня ${state.fight.armorBase})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
-    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('firstTurn'));
+    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('firstTurn'));
 };
 /** Armor of the legendary monster: the memo side, by the attacker's trophy track division. */
 export function legendArmor(state, p) { return ARMOR[state.legend.side][Math.max(0, Math.min(4, p.track))]; }
@@ -370,6 +370,67 @@ STEPS.viperDo = (state, step) => {
 // ---------------------------------------------------------------------------------------------
 // Witcher's fight turn
 // ---------------------------------------------------------------------------------------------
+/** The alternative balance at the start of a fight, once the pools are formed: the Cat's
+ *  sequential mulligan (replacing «Прыть»), its level-4 bonus card, and the combat draw. */
+const CAT_MULLIGAN = [1, 2, 3, 3, 3];  // by specialization level I..V
+const COMBAT_PRE = [0, 0, 1, 2, 3, 3]; // by combat skill level: 0/1/2/3/3
+STEPS.altStart = (state, step) => {
+    if (!altOn(state) || !state.fight || state.fight.over) return;
+    const p = state.players[step.seat];
+    if (!p) return;
+    const seq = [];
+    if (p.school === 'cat') {
+        // The mulligan replaces the printed «Прыть» for this fight.
+        state.fight.once.spec = true;
+        const n = CAT_MULLIGAN[Math.max(0, p.skills.spec - 1)] || 0;
+        if (n && p.hand.length) seq.push(F('catMulligan', { seat: p.seat, n }));
+        if (p.skills.spec >= 4) seq.push(F('altCatDraw', { seat: p.seat }));
+    }
+    seq.push(F('altCombatDraw', { seat: p.seat }));
+    push(state, ...seq);
+};
+/** The combat skill draw before the battle: 0/1/2/3/3 cards by skill level. */
+STEPS.altCombatDraw = (state, step) => {
+    if (!altOn(state) || !state.fight || state.fight.over) return;
+    const p = state.players[step.seat];
+    const n = COMBAT_PRE[Math.max(0, Math.min(5, p.skills.combat))] || 0;
+    if (!n) return;
+    const got = drawCards(state, p, n);
+    log(state, `${p.name}: навык Сражения ${p.skills.combat} — ${got} карт(ы) перед сражением`, { kind: 'draw' });
+};
+/** «Прыть» IV (alt): one extra card at the start of the battle. */
+STEPS.altCatDraw = (state, step) => {
+    if (!altOn(state) || !state.fight || state.fight.over) return;
+    const p = state.players[step.seat];
+    const got = drawCards(state, p, 1);
+    log(state, `${p.name}: «Прыть» (4-й уровень) — +${got} карта в начале битвы`, { kind: 'draw' });
+};
+/** The Cat's alt mulligan: strictly sequential — the picked card returns to the deck, the deck
+ *  is shuffled, a new card is drawn and seen, and only then the next pick may happen (the
+ *  just-drawn card may be picked too). min 0 — the player may stop at any moment. */
+STEPS.catMulligan = (state, step) => {
+    if (!altOn(state) || !state.fight || state.fight.over) return;
+    const p = state.players[step.seat];
+    if (!(step.n > 0) || !p.hand.length) return;
+    if (p.bot || p.away) { push(state, F('catMulliganDo', { seat: step.seat, n: step.n, ids: [] })); return; }
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 0, max: 1, title: 'Муллиган', text: `Верните в колоду до ${step.n} карт(ы): каждая возвращается в колоду, колода перемешивается, берётся новая карта — и только потом вы решаете, возвращать ли следующую (можно и только что взятую). Пропустите — битва продолжится.`, op: 'catMulliganDo', args: { fight: 1, seat: step.seat, n: step.n } });
+};
+STEPS.catMulliganDo = (state, step) => {
+    if (!state.fight || state.fight.over) return;
+    const p = state.players[step.seat];
+    const id = (step.ids || [])[0];
+    if (id && removeFrom(p.hand, id)) {
+        p.deck.push(id);
+        shuffle(state, p.deck);
+        const got = drawCards(state, p, 1);
+        log(state, `${p.name}: муллиган — «${CARDS[id].name}» в колоду, взята ${got ? '1 новая карта' : 'новой карты нет'}`);
+        push(state, F('catMulligan', { seat: step.seat, n: Math.max(0, (step.n || 1) - 1) }));
+    }
+};
+
+// ---------------------------------------------------------------------------------------------
+// Witcher's fight turn
+// ---------------------------------------------------------------------------------------------
 STEPS.witcherTurn = (state) => {
     if (!alive(state)) return;
     const f = state.fight, p = fp(state);
@@ -378,7 +439,7 @@ STEPS.witcherTurn = (state) => {
     const r = f.nextW || {};
     f.nextW = null;
     f.cur = {
-        drawMod: 0, shieldGain: 0, dmgDealt: 0, onlyOne: false, blizzard: false, forcedFirst: null, combatZero: false, combo: null,
+        drawMod: 0, shieldGain: 0, dmgDealt: 0, onlyOne: false, blizzard: false, blizzardAny: false, forcedFirst: null, combatZero: false, combo: null,
         // «Уязвимости и особые атаки»: restrictions of this turn and the discard-ability bookkeeping.
         r, ign: { all: false, n: r.ignoreDmg || 0, half: false, hc: 0 }, harpy: [], takenBack: [], comboDone: false, after25: 0, mistTop: 0, noDrawFx: false,
     };
@@ -554,11 +615,35 @@ export function elixirError(state, p, inst) {
     if (ab(f) === 'MON-20' && f.usedElixirs.length >= 1) return 'Водная баба: не больше 1 эликсира за битву';
     const id = inst.split('#')[0];
     if (id === 'POTION-02' && !p.hand.length) return 'Нужна карта в руке, чтобы сбросить';
-    if (id === 'POTION-04' && p.shield < 1) return 'Щит уже 0';
+    if (id === 'POTION-04' && p.shield < 1 && !(altOn(state) && (p.recipes || []).includes(id))) return 'Щит уже 0';
     if (id === 'POTION-06' && p.hand.length > 1) return 'Только если в руке 1 карта или меньше';
     if (id === 'POTION-07' && p.hand.length > 2) return 'Только если в руке 2 карты или меньше';
     if (id === 'POTION-07' && !p.discard.length) return 'Сброс пуст';
     return null;
+}
+/** The word for the drinkable item: mages under the alt balance see «алхимические составы». */
+const elixirWord = (state, p) => (altOn(state) && isMage(p) ? 'алхимический состав' : 'эликсир');
+/** Resolves a potion's effect — the printed text, plus the enhanced recipe (the alternative
+ *  balance: every copy of a recipe-upgraded potion is stronger). */
+function applyElixirEffect(state, p, e) {
+    const f = state.fight;
+    const up = altOn(state) && (p.recipes || []).includes(e.id);
+    const nm = potionName(state, p, e.id);
+    switch (e.id) {
+        case 'POTION-01': gainShield(state, p, up ? 2 : 1, nm); f.cur.drawMod -= 1; break;
+        case 'POTION-02': push(state, F('petriAsk', { dmg: up ? 3 : 2, src: nm })); break;
+        case 'POTION-03': f.cur.onlyOne = true; push(state, F('dealDamage', { n: up ? 2 : 1, src: nm })); break;
+        case 'POTION-04':
+            if (up) { drawCards(state, p, 2); log(state, `${p.name}: ${nm} — без потери щита, +2 карты`); }
+            else { p.shield -= 1; drawCards(state, p, 2); log(state, `${p.name}: ${nm} — щит −1, +2 карты`); }
+            break;
+        case 'POTION-05': f.cur.blizzard = true; if (up) f.cur.blizzardAny = true; break;
+        case 'POTION-06': drawCards(state, p, 2); break;
+        case 'POTION-07':
+            if (up) push(state, F('anyDiscardAsk', { n: 1 }));
+            else { p.hand.push(p.discard.pop()); log(state, `${p.name}: ${nm} — верхняя карта сброса в руку`); }
+            break;
+    }
 }
 STEPS.useElixir = (state, step) => {
     const f = state.fight, p = fp(state);
@@ -567,27 +652,20 @@ STEPS.useElixir = (state, step) => {
     f.usedElixirs.push(inst);
     f.elixirsUsed++;
     const e = potionOf(inst);
-    log(state, `${p.name} пьёт эликсир «${e.name}»`, { kind: 'elixir' });
+    log(state, `${p.name} пьёт ${elixirWord(state, p)} «${potionName(state, p, inst)}»`, { kind: 'elixir' });
     fx(state, { k: 'useElixir', seat: p.seat, id: inst });
-    switch (e.id) {
-        case 'POTION-01': gainShield(state, p, 1, 'Ласточка'); f.cur.drawMod -= 1; break;
-        case 'POTION-02': push(state, F('petriAsk')); break;
-        case 'POTION-03': f.cur.onlyOne = true; push(state, F('dealDamage', { n: 1, src: 'Чёрная кровь' })); break;
-        case 'POTION-04': p.shield -= 1; drawCards(state, p, 2); log(state, `${p.name}: Гром — щит −1, +2 карты`); break;
-        case 'POTION-05': f.cur.blizzard = true; break;
-        case 'POTION-06': drawCards(state, p, 2); break;
-        case 'POTION-07': p.hand.push(p.discard.pop()); log(state, `${p.name}: Лес Марибора — верхняя карта сброса в руку`); break;
-    }
+    applyElixirEffect(state, p, e);
     push(state, F('awaitWitcher'));
 };
-STEPS.petriAsk = (state) => {
+STEPS.petriAsk = (state, step) => {
     const p = fp(state);
-    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, title: 'Зелье Петри', text: 'Сбросьте 1 карту из руки, чтобы нанести 2 урона.', op: 'petriDo', args: { fight: 1 } });
+    const dmg = step.dmg || 2, src = step.src || 'Зелье Петри';
+    ask(state, { seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, title: src, text: `Сбросьте 1 карту из руки, чтобы нанести ${dmg} урона.`, op: 'petriDo', args: { fight: 1, dmg, src } });
 };
 STEPS.petriDo = (state, step) => {
     const p = fp(state);
     removeFrom(p.hand, step.ids[0]); p.discard.push(step.ids[0]);
-    push(state, F('dealDamage', { n: 2, src: 'Зелье Петри' }));
+    push(state, F('dealDamage', { n: step.dmg || 2, src: step.src || 'Зелье Петри' }));
 };
 
 // ---- bombs («По следу монстра», p. 4): stage 1 of your fight turn, like elixirs; elixirs and
@@ -705,6 +783,14 @@ STEPS.mushroomDo = (state, step) => {
 };
 
 // ---- specializations (manual ones: Cat, Griffin) -------------------------------------------
+/** The alt «Быстрый метаболизм»: the battle's elixir-use charges (the Alchemy scale) the
+ *  ability still has to spend, by spec level I..V — the printed «need» column. */
+function manticoreCharges(state, p) {
+    const f = state.fight;
+    const [need] = SPEC_TABLE.manticore[p.skills.spec - 1];
+    return { need, left: skillVal(p, 'alchemy') - f.elixirsUsed };
+}
+
 export function specError(state, p) {
     const f = state.fight;
     if (!f || f.stage !== 'witcher' || f.seat !== p.seat) return 'Только на этапе 1 своего хода битвы';
@@ -716,6 +802,15 @@ export function specError(state, p) {
     if (p.school === 'viper') return 'Отравленный клинок срабатывает сам, когда монстр теряет карты от вашей атаки';
     if (p.school === 'ciri') return 'Старшая Кровь включается при сборке комбинации';
     if (p.school === 'manticore') {
+        // The alternative balance: no elixir is discarded or reused — the printed effect is paid
+        // with the battle's elixir-use charges (the Alchemy scale).
+        if (altOn(state)) {
+            const { need, left } = manticoreCharges(state, p);
+            if (left >= need) return null;
+            return need === 1
+                ? `Нужен 1 заряд использования эликсиров (доступно ${Math.max(0, left)})`
+                : `Нужно ${need} заряда использования эликсиров (доступно ${Math.max(0, left)})`;
+        }
         const [need] = SPEC_TABLE.manticore[p.skills.spec - 1];
         return p.elixirs.length >= need ? null : (need === 1 ? 'Нужен 1 неиспользованный эликсир' : `Нужно ${need} неиспользованных эликсира`);
     }
@@ -746,6 +841,9 @@ STEPS.useSpec = (state) => {
         return;
     }
     if (p.school === 'manticore') {
+        // The alternative balance: the printed effect resolves at once — no elixir is discarded
+        // or reused, the cost is elixir-use charges (manticoreDo reads the table itself).
+        if (altOn(state)) { push(state, F('manticoreDo', { ids: [] })); return; }
         const [need, mdmg, mdraw] = SPEC_TABLE.manticore[lvl];
         if (p.elixirs.length > need && !p.bot) {
             const gain = `${mdmg} урон${mdmg > 1 ? 'а' : ''}${mdraw ? ` и ${mdraw} карты из колоды` : ''}`;
@@ -813,12 +911,20 @@ STEPS.useSpec = (state) => {
         push(state, F('griffinTake', { ids: [p.discard[p.discard.length - 1]], disc }));
     }
 };
-/** «Быстрый метаболизм» (Школа Мантикоры): discard unused elixirs → damage and cards from the deck. */
+/** «Быстрый метаболизм» (Школа Мантикоры): classic — discard unused elixirs; the alternative
+ *  balance — spend the battle's elixir-use charges. Either way the printed effect resolves:
+ *  damage and cards from the deck. */
 STEPS.manticoreDo = (state, step) => {
-    const p = fp(state);
-    const [, dmg, draw] = SPEC_TABLE.manticore[p.skills.spec - 1];
-    for (const id of step.ids) if (removeFrom(p.elixirs, id)) state.elixirDiscard.push(id);
-    log(state, `${p.name}: «Быстрый метаболизм» — сброшено эликсиров: ${step.ids.length}, ${dmg} урона${draw ? `, +${draw} карт(ы)` : ''}`);
+    const p = fp(state), f = state.fight;
+    const [need, dmg, draw] = SPEC_TABLE.manticore[p.skills.spec - 1];
+    if (altOn(state)) {
+        f.elixirsUsed += need;
+        const left = Math.max(0, skillVal(p, 'alchemy') - f.elixirsUsed);
+        log(state, `${p.name}: «Быстрый метаболизм» — заряды использования эликсиров −${need} (осталось ${left}), ${dmg} урона${draw ? `, +${draw} карт(ы)` : ''}`);
+    } else {
+        for (const id of step.ids) if (removeFrom(p.elixirs, id)) state.elixirDiscard.push(id);
+        log(state, `${p.name}: «Быстрый метаболизм» — сброшено эликсиров: ${step.ids.length}, ${dmg} урона${draw ? `, +${draw} карт(ы)` : ''}`);
+    }
     if (draw) drawCards(state, p, draw);
     afterSpec(state, p);
     push(state, F('dealDamage', { n: dmg, src: 'Быстрый метаболизм' }), F('awaitWitcher'));
@@ -886,7 +992,10 @@ export function activeEffectError(state, p, key) {
         case 'MON-21': return p.gold >= 2 && p.discard.length ? null : 'Нужно 2 золота и карта в сбросе';
         case 'MON-28': return p.discard.length ? null : 'Сброс пуст';
         case 'W-griffin': return p.discard.length ? null : 'Сброс пуст';
-        case 'W-manticore': return p.elixirs.length ? null : 'Нужен неиспользованный эликсир';
+        case 'W-manticore': {
+            if (altOn(state)) return f.elixirsUsed < skillVal(p, 'alchemy') ? null : 'Нет свободных зарядов использования эликсиров';
+            return p.elixirs.length ? null : 'Нужен неиспользованный эликсир';
+        }
         case 'W-alzur': return null;
         case 'W-ardea': return p.shield === 0 ? null : `Только при уровне ${isMage(p) ? 'энергии' : 'щита'} 0`;
         case 'W-gehira': return p.hand.length ? null : 'Нужна карта в руке';
@@ -924,6 +1033,8 @@ STEPS.useActive = (state, step) => {
         case 'MON-21': p.gold -= 2; askDiscardPick('Трофей «Мантикора»', 'trTakeDiscard'); break;
         case 'MON-28': askDiscardPick('Трофей «Сколопендроморф»', 'trTakeDiscard'); break;
         case 'W-manticore': {
+            // The alternative balance: one elixir-use charge instead of a discarded elixir.
+            if (altOn(state)) { push(state, F('trManticoreW', { ids: [] })); break; }
             if (p.elixirs.length === 1 || p.bot) { push(state, F('trManticoreW', { ids: [p.elixirs[0]] })); break; }
             ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: p.elixirs.slice(), min: 1, max: 1, title: 'Трофей Мантикоры', text: 'Сбросьте 1 неиспользованный эликсир, чтобы нанести 1 урон.', op: 'trManticoreW', args: { fight: 1 } });
             break;
@@ -983,10 +1094,16 @@ STEPS.trGehira = (state, step) => {
     push(state, F('dealDamage', { n: 2, src: 'трофей Гехиры' }));
 };
 STEPS.trManticoreW = (state, step) => {
-    const p = fp(state);
-    if (!removeFrom(p.elixirs, step.ids[0])) return;
-    state.elixirDiscard.push(step.ids[0]);
-    log(state, `${p.name}: трофей Мантикоры — сброшен эликсир «${potionOf(step.ids[0]).name}»`);
+    const p = fp(state), f = state.fight;
+    if (altOn(state)) {
+        f.elixirsUsed += 1;
+        const left = Math.max(0, skillVal(p, 'alchemy') - f.elixirsUsed);
+        log(state, `${p.name}: трофей Мантикоры — заряд использования эликсира −1 (осталось ${left})`);
+    } else {
+        if (!removeFrom(p.elixirs, step.ids[0])) return;
+        state.elixirDiscard.push(step.ids[0]);
+        log(state, `${p.name}: трофей Мантикоры — сброшен эликсир «${potionOf(step.ids[0]).name}»`);
+    }
     push(state, F('dealDamage', { n: 1, src: 'трофей Мантикоры' }));
 };
 STEPS.trNoonwraith = (state, step) => {
@@ -1082,10 +1199,15 @@ export function comboError(state, p, ids, opts = {}) {
     }
     if (new Set(ids).size !== ids.length || !ids.every(id => p.hand.includes(id))) return 'Карты должны быть из руки';
     if (f.cur.forcedFirst && p.hand.includes(f.cur.forcedFirst) && ids[0] !== f.cur.forcedFirst) return `Полуночница: первой должна быть «${CARDS[f.cur.forcedFirst].name}»`;
-    const chain = opts.free ? ids.slice(0, -1) : ids;
-    if (opts.free && !f.cur.blizzard) return 'Дополнительная карта — только с Пургой';
-    if (opts.free && f.cur.freeRule) {
-        const fr = f.cur.freeRule, last = CARDS[ids[ids.length - 1]];
+    // «Пурга»/vulnerability add-card: one card may sit outside the chain. Printed effect — the
+    // last card only (`free`); the enhanced recipe (alt balance) — any position (`freeAt`).
+    const freeAt = opts.freeAt != null ? opts.freeAt : (opts.free ? ids.length - 1 : null);
+    if (freeAt != null && (!f.cur.blizzard || !Number.isInteger(freeAt) || freeAt < 0 || freeAt >= ids.length)) return 'Дополнительная карта — только с Пургой';
+    // Without the enhanced recipe the free card may only close the combo (the printed effect).
+    if (freeAt != null && !f.cur.blizzardAny && freeAt !== ids.length - 1) return 'Дополнительная карта — только в конце комбинации';
+    const chain = freeAt != null ? ids.filter((_, i) => i !== freeAt) : ids;
+    if (freeAt != null && f.cur.freeRule) {
+        const fr = f.cur.freeRule, last = CARDS[ids[freeAt]];
         if (fr.blueOnly && !isColor(last, 'blue')) return 'Уязвимость: добавить можно только синюю карту';
         if (fr.needBlue && !chain.some(id => isColor(CARDS[id], 'blue'))) return 'Уязвимость: добавить карту можно, только если в комбинации есть синяя';
     }
@@ -1097,20 +1219,20 @@ export function comboError(state, p, ids, opts = {}) {
     if (blood != null) {
         const be = bloodError(state, p);
         if (be) return be;
-        if (!Number.isInteger(blood) || blood < 1 || blood >= chain.length) return 'Связь Старшей Крови должна соединять две карты комбинации';
+        if (!Number.isInteger(blood) || blood < 1 || blood >= ids.length || blood === freeAt) return 'Связь Старшей Крови должна соединять две карты комбинации';
     }
     const wlink = opts.wlink == null ? null : opts.wlink;
     if (wlink != null) {
         const we = wlinkError(state, p);
         if (we) return we;
-        if (!Number.isInteger(wlink) || wlink < 1 || wlink >= chain.length || wlink === blood) return 'Связь трофея Цири должна соединять две карты комбинации';
-        if (!CARDS[chain[wlink - 1]].links.length) return `У «${CARDS[chain[wlink - 1]].name}» нет связей`;
+        if (!Number.isInteger(wlink) || wlink < 1 || wlink >= ids.length || wlink === blood || wlink === freeAt) return 'Связь трофея Цири должна соединять две карты комбинации';
+        if (!CARDS[ids[wlink - 1]].links.length) return `У «${CARDS[ids[wlink - 1]].name}» нет связей`;
     }
-    if (isMage(p)) return mageChain(state, p, ids, chain.length, opts).mageErr;
+    if (isMage(p)) return mageChain(state, p, ids, ids.length, { ...opts, freeAt }).mageErr;
     if (opts.pay && opts.pay.length) return 'Дополнительные эффекты за энергию — только у чародеев';
-    for (let i = 1; i < chain.length; i++) {
-        if (i === blood || i === wlink) continue;
-        const prev = CARDS[chain[i - 1]], next = CARDS[chain[i]];
+    for (let i = 1; i < ids.length; i++) {
+        if (i === freeAt || i === blood || i === wlink) continue;
+        const prev = CARDS[ids[i - 1]], next = CARDS[ids[i]];
         if (linkIndex(prev, next) < 0) return `«${next.name}» (${COLOR_SHORT[next.color]}) не соединяется с «${prev.name}»`;
     }
     return null;
@@ -1130,8 +1252,10 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
     let e = p.shield;
     // «Отъём силы» (MAGE-UNIQUE-04): needs the number of barrier symbols of the whole combo — a
     // first pass without its bonus counts them.
-    const drainOn = !opts.noDrain && ids.slice(0, chainLen).some(id => CARDS[id] && CARDS[id].special === 'drain')
-        && mageChain(state, p, ids, chainLen, { ...opts, noDrain: true }).barrierSym >= 3;
+    const freeAt = opts.freeAt != null ? opts.freeAt : (opts.free ? ids.length - 1 : null);
+    const drainList = ids.filter((_, i) => i !== freeAt);
+    const drainOn = !opts.noDrain && drainList.some(id => CARDS[id] && CARDS[id].special === 'drain')
+        && mageChain(state, p, ids, chainLen, { ...opts, noDrain: true, freeAt }).barrierSym >= 3;
     // Полуденница / a special attack: the energy (the mage's «щит») grows by at most N per turn.
     let room = 99;
     if (f && f.cur) {
@@ -1189,7 +1313,9 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
                 if (c.extra.fx.anyLink) anyLink = true;
             }
         }
-        if (i >= chainLen - 1) continue;
+        // chainLen is the full combo length here; the free Пурга card neither receives nor
+        // sends a link, the last card never sends one.
+        if (i >= chainLen - 1 || i + 1 === freeAt) continue;
         const next = CARDS[ids[i + 1]];
         if (!next) continue;
         if (i + 1 === opts.wlink) {
@@ -1230,11 +1356,14 @@ export function comboTotals(state, p, ids, opts = {}) {
     const linkFx = (fxo, id, col) => { if (!R.noLinks) addFx(t, filt(colOff(fxo, col, true)), id); };
     const cardDmg = (n, id) => { if (R.onlyLinks || R.noDmg) return; t.dmg += n; t.dmgAny = true; if (id) t.byCard[id] = (t.byCard[id] || 0) + n; };
     const purpleBlocked = f && (ab(f) === 'MON-08' || ab(f) === 'MON-29');
-    const chainLen = opts.free ? ids.length - 1 : ids.length;
+    // The free Пурга card is excluded from the chain; with the enhanced recipe it may sit at
+    // any position (freeAt), with the printed effect only at the end.
+    const freeAt = opts.freeAt != null ? opts.freeAt : (opts.free ? ids.length - 1 : null);
+    const chainLen = ids.length;
     // «Чародеи» (p. 6): a mage's combo resolves card by card (base → paid extra → used link) with
     // the energy changing on the way — see mageChain; the modifiers below apply to its totals.
     const mage = !!(p && isMage(p));
-    if (mage) Object.assign(t, mageChain(state, p, ids, chainLen, opts));
+    if (mage) Object.assign(t, mageChain(state, p, ids, chainLen, { ...opts, freeAt }));
     ids.forEach((id, i) => {
         const c = CARDS[id];
         t.colors.add(c.color);
@@ -1242,14 +1371,14 @@ export function comboTotals(state, p, ids, opts = {}) {
         const cornerOff = purpleBlocked && c.color === 'purple';
         if (mage) { /* resolved by mageChain */ } else {
         if (!cornerOff) corner(c.fx, id);
-        if (i > 0 && i < chainLen && i === opts.blood && p && p.school === 'ciri') {
+        if (i > 0 && i < chainLen && i !== freeAt && i === opts.blood && p && p.school === 'ciri') {
             // «Старшая Кровь»: a link of the next card's colour, its effect set by the spec level.
             const prev = CARDS[ids[i - 1]];
             const off = (f && ab(f) === 'MON-08' && prev.color === 'purple') || (f && ab(f) === 'MON-29' && c.color === 'purple');
             const bf = bloodFx(p);
             if (!off) linkFx(bf, ids[i - 1], c.color);
             t.blood = { at: i, color: c.color, ...bf, off };
-        } else if (i > 0 && i < chainLen && i === opts.wlink) {
+        } else if (i > 0 && i < chainLen && i !== freeAt && i === opts.wlink) {
             // Трофей Цири: a printed link of the previous card takes the colour of this one.
             const prev = CARDS[ids[i - 1]];
             const li = wlinkIndex(prev, opts.links ? opts.links[i] : null);
@@ -1259,7 +1388,7 @@ export function comboTotals(state, p, ids, opts = {}) {
                 if (!off) linkFx(link.fx, ids[i - 1], link.color);
                 t.wlink = { at: i, li, from: link.color, color: c.color, off };
             }
-        } else if (i > 0 && i < chainLen) {
+        } else if (i > 0 && i < chainLen && i !== freeAt) {
             const prev = CARDS[ids[i - 1]];
             const li = linkIndex(prev, c, opts.links ? opts.links[i] : null);
             if (li >= 0) {
@@ -1267,20 +1396,20 @@ export function comboTotals(state, p, ids, opts = {}) {
                 const off = (f && ab(f) === 'MON-08' && prev.color === 'purple') || (f && ab(f) === 'MON-29' && link.color === 'purple');
                 if (!off) linkFx(link.fx, ids[i - 1], link.color);
                 // Обман: the second field of the double link — 2 cards of the link's colour anywhere after.
-                if (!off && link.cond && ids.slice(i, chainLen).filter(x => isColor(CARDS[x], link.color)).length >= link.cond.n && !R.noLinks) { linkFx(link.cond.fx, ids[i - 1], link.color); t.deception = true; }
+                if (!off && link.cond && ids.filter((_, j) => j >= i && j !== freeAt).filter(x => isColor(CARDS[x], link.color)).length >= link.cond.n && !R.noLinks) { linkFx(link.cond.fx, ids[i - 1], link.color); t.deception = true; }
             }
         }
         }
         // Пируэт: +1 damage if the card right before it has the printed colour.
-        if (c.prev && i > 0 && i < chainLen && isColor(CARDS[ids[i - 1]], c.prev)) cardDmg(1, id);
+        if (c.prev && i > 0 && i < chainLen && i !== freeAt && isColor(CARDS[ids[i - 1]], c.prev)) cardDmg(1, id);
         if (c.fx.river && !cornerOff && !R.onlyLinks) { const big = p && p.shield === 0 && deckLen(p) === 0; cardDmg(big ? 3 : 1, id); if (!R.noShield) t.shieldMax = true; }
         if (c.fx.fixedDraw != null && !R.onlyLinks && !R.noDrawFx) t.fixedDraw = c.fx.fixedDraw;
         if (c.color === 'red' && hasTrophy(p, 'MON-13')) t.dmg += 1;
         if (f && c.color === 'blue' && keepOf(p, 'blueDmg')) t.dmg += 1;          // меч школы Журавля
         if (f && c.color === 'green' && hasGear(p, 'CONT79-13')) t.shield += 1;   // доспех
     });
-    // Unique actions («По следу монстра»).
-    const chain = ids.slice(0, chainLen);
+    // Unique actions («По следу монстра»): the free card is not part of the chain.
+    const chain = freeAt != null ? ids.filter((_, i) => i !== freeAt) : ids;
     for (const id of R.onlyLinks ? [] : chain) {
         const sp = CARDS[id].special;
         if (sp === 'blue2' && chain.filter(x => isColor(CARDS[x], 'blue')).length >= 2 && !R.noShield) t.shield += 1;
@@ -1364,7 +1493,8 @@ STEPS.playCombo = (state, step) => {
     const ids = step.ids;
     for (const id of ids) removeFrom(p.hand, id);
     f.cur.combo = ids.slice();
-    const t = comboTotals(state, p, ids, { free: step.free, links: step.links, blood: step.blood, wlink: step.wlink, mutOff: step.mutOff, mut8: step.mut8, pay: step.pay });
+    const freeAt = step.freeAt != null ? step.freeAt : (step.free ? ids.length - 1 : null);
+    const t = comboTotals(state, p, ids, { free: step.free, freeAt, links: step.links, blood: step.blood, wlink: step.wlink, mutOff: step.mutOff, mut8: step.mut8, pay: step.pay });
     // Dice of the master actions (Сметающий Аард on a link, Засада on the card).
     for (const d of t.dice) {
         const r = d6(state);
@@ -1375,7 +1505,7 @@ STEPS.playCombo = (state, step) => {
     }
     if (t.deception) log(state, 'Обман: второй эффект связи — ещё 3 урона');
     if (t.lastLink) log(state, `Проворство: эффект связи карты «${CARDS[t.lastLink.from].name}»`);
-    f.lastCombo = { ids: ids.slice(), dmg: t.dmg, shield: t.shield, draw: t.draw, free: !!step.free };
+    f.lastCombo = { ids: ids.slice(), dmg: t.dmg, shield: t.shield, draw: t.draw, free: freeAt != null };
     if (t.bracers) { f.once.g28 = true; log(state, `${p.name}: наручи — щит +1`); }
     if (t.edgar) { f.once.g50 = true; log(state, `${p.name}: Эдгар де Спота — первая комбинация +3 урона`); }
     if (t.vuln) log(state, `Уязвимость: первый ход битвы — комбинация дополнительно наносит ${t.vuln} урона`);
@@ -1408,7 +1538,7 @@ STEPS.playCombo = (state, step) => {
         log(state, `${p.name}: трофей Цири — ${COLOR_SHORT[t.wlink.from]} связь «${CARDS[ids[t.wlink.at - 1]].name}» считается ${COLOR_SHORT[t.wlink.color]}${t.wlink.off ? ' (эффект подавлен монстром)' : ''}`);
     }
     let dmg = t.dmg;
-    const chainLen = step.free ? ids.length - 1 : ids.length;
+    const chainLen = ids.length - (freeAt != null ? 1 : 0);
     const wolf3 = chainLen >= 3;
     let wolfDraw = 0;
     if (wolf3 && p.school === 'wolf' && !f.once.spec) {
@@ -1426,7 +1556,7 @@ STEPS.playCombo = (state, step) => {
         F('comboDamage', { n: dmg }),
         ...(t.anyDiscard ? [F('anyDiscardAsk', { n: t.anyDiscard })] : []),
         ...(f.vt && f.vt.redRepeat && f.wTurns === 1 ? [F('vtRedAsk', { ids })] : []),
-        F('comboAfterDamage', { wolfDraw, shield: t.shield, top: t.top, ret: t.ret, draw: t.draw, ids, wasSpec: wolfDraw > 0 || (wolf3 && p.school === 'wolf') || !!t.blood, fixedDraw: t.fixedDraw, shieldMax: !!t.shieldMax, breath: !!t.breath, drawE: t.drawE || 0 }),
+        F('comboAfterDamage', { wolfDraw, shield: t.shield, top: t.top, ret: t.ret, draw: t.draw, ids, freeAt, wasSpec: wolfDraw > 0 || (wolf3 && p.school === 'wolf') || !!t.blood, fixedDraw: t.fixedDraw, shieldMax: !!t.shieldMax, breath: !!t.breath, drawE: t.drawE || 0 }),
     );
 };
 STEPS.comboDamage = (state, step) => {
@@ -1458,8 +1588,12 @@ STEPS.comboAfterDamage = (state, step) => {
     // Кащей I / V (witcher halves): a yellow card → shield +2; a 1-card combo → 2 damage.
     const vtK = vtAfterCombo(state, p, step.ids);
     f.cur.comboDone = true;
-    // 4. draw (Покаянник's discard ability: the combo's draw effects are ignored this turn)
-    const combat = f.cur.combatZero ? 0 : r.combatLess ? SKILL_VALUE[Math.max(0, p.skills.combat - r.combatLess)] : skillVal(p, 'combat');
+    // 4. draw (Покаянник's discard ability: the combo's draw effects are ignored this turn).
+    // The alternative balance: the draw equals the character's level (not the combat skill).
+    const combat = f.cur.combatZero ? 0
+        : altOn(state) ? Math.max(0, p.level - (r.combatLess || 0))
+        : r.combatLess ? SKILL_VALUE[Math.max(0, p.skills.combat - r.combatLess)]
+        : skillVal(p, 'combat');
     if (f.cur.noDrawFx && (step.draw || step.fixedDraw != null)) log(state, 'Покаянник: эффекты комбинации на добор карт игнорируются');
     // «Добор + энергия» (Чародеи p. 7): the energy at step 4, once per such symbol.
     const comboDraw = f.cur.noDrawFx ? 0 : step.draw + (step.drawE || 0) * p.shield;
@@ -2013,6 +2147,16 @@ STEPS.fightCleanup = (state) => {
     // House rule «Возврат эликсиров»: each elixir drunk in this fight may be bought back for 1 gold.
     const back = [];
     if (state.rules && state.rules.elixirReturn && f.usedElixirs.length && p.gold > 0) back.push({ op: 'elixirReturnAsk', seat: p.seat, ids: f.usedElixirs.slice() });
+    // The alternative balance (the house rule is forced off there): by the Alchemy skill —
+    // level 2: 1 potion for 2 gold, level 3: 2 for 1 gold, level 4: 2 for 0; the skill trophy
+    // raises the count to 4.
+    else if (altOn(state) && f.usedElixirs.length) {
+        const lvl = p.skills.alchemy;
+        let max = lvl >= 3 ? 2 : lvl >= 2 ? 1 : 0;
+        const cost = lvl >= 4 ? 0 : lvl >= 3 ? 1 : 2;
+        if (hasSkillTrophy(p, 'alchemy')) max = 4;
+        if (max > 0 && (cost === 0 || p.gold >= cost)) back.push({ op: 'elixirBackAsk', seat: p.seat, ids: f.usedElixirs.slice(), max, cost });
+    }
     // House rule «Выбор бомбы и восстановление»: used bombs back for 2 gold each (after the elixirs).
     if (state.rules && state.rules.bombs && f.usedBombs && f.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: f.usedBombs.slice() });
     if (back.length) push(state, ...back);
@@ -2031,6 +2175,26 @@ STEPS.elixirReturnDo = (state, step) => {
     for (const id of ids) { removeFrom(state.elixirDiscard, id); p.elixirs.push(id); }
     p.gold -= ids.length;
     log(state, `${p.name} возвращает эликсиры за ${ids.length} золота: ${ids.map(id => potionOf(id).name).join(', ')}`, { kind: 'elixir' });
+    push(state, { op: 'elixirLimit', seat: p.seat });
+};
+/** The alternative balance, after the battle: up to `max` of the used elixirs back for a flat
+ *  `cost` in gold (Alchemy 2/3/4 → 1×2g / 2×1g / 2×0g, the skill trophy → 4). */
+STEPS.elixirBackAsk = (state, step) => {
+    const p = state.players[step.seat];
+    const ids = step.ids.filter(id => state.elixirDiscard.includes(id));
+    const max = Math.min(ids.length, step.max || 0);
+    const cost = step.cost || 0;
+    if (!max || (cost > 0 && p.gold < cost)) return;
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'elixirBack', cost, ids, min: 0, max, title: 'Возврат эликсиров', text: `Навык алхимии ${p.skills.alchemy}: верните до ${step.max} эликсиров за ${cost} золота (выбрано будет не больше ${max}).`, op: 'elixirBackDo', args: { seat: p.seat, cost, max } });
+};
+STEPS.elixirBackDo = (state, step) => {
+    const p = state.players[step.seat];
+    const cost = step.cost || 0;
+    const ids = (step.ids || []).filter(id => state.elixirDiscard.includes(id)).slice(0, step.max || 0);
+    if (!ids.length || (cost > 0 && p.gold < cost)) return;
+    for (const id of ids) { removeFrom(state.elixirDiscard, id); p.elixirs.push(id); }
+    if (cost) p.gold -= cost;
+    log(state, `${p.name} возвращает ${ids.length} эликсир(ов) за ${cost} золота: ${ids.map(id => potionName(state, p, id)).join(', ')}`, { kind: 'elixir' });
     push(state, { op: 'elixirLimit', seat: p.seat });
 };
 

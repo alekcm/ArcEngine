@@ -12,7 +12,7 @@ import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
 import { sfx } from './sound.js';
 import { MONSTER, LOC } from '/shared/engine/util.mjs';
-import { SCHOOLS } from '/shared/data/rules-data.mjs';
+import { SCHOOLS, mutagenName, altOn, isMage } from '/shared/data/rules-data.mjs';
 import { EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { RUIN } from '/shared/data/legend-data.mjs';
@@ -134,13 +134,13 @@ function feedback(events, prev) {
             case 'quest': sfx('card'); if (board && prev) setTimeout(() => board.focus(e.loc, 9), 300); break;
             case 'questDone': sfx('trophy'); break;
             case 'd6': sfx('dice'); break;
-            case 'mutagenGain': sfx('elixir'); if (e.seat === S.you && MUTAGEN[e.id]) banner('Мутаген — ' + MUTAGEN[e.id].name, 'Срабатывает раз за битву', 1800); break;
+            case 'mutagenGain': sfx('elixir'); if (e.seat === S.you && MUTAGEN[e.id]) banner((altOn(v) && isMage(v.players[e.seat]) ? 'Глиф — ' : 'Мутаген — ') + mutagenName(v, v.players[e.seat], e.id), 'Срабатывает раз за битву', 1800); break;
             // «Легендарная охота»
             case 'legendCard': sfx('roar', 0.05); toast(`Легендарный монстр: ${e.pts} очк. перемещения`, 'info'); break;
             case 'legendMove': if (board && prev) board.focus(e.to, 9); break;
             case 'ruin': sfx('card'); if (e.seat === S.you) banner('Жетон руин', (RUIN[e.id] || {}).text || '', 2200); else toast(`${v.players[e.seat].name} получает жетон руин`, 'info'); break;
             case 'lost': sfx('lose'); break;
-            case 'mutagen': sfx('elixir'); if (MUTAGEN[e.id]) toast(`${v.players[e.seat].name}: ${MUTAGEN[e.id].name}`, 'info'); break;
+            case 'mutagen': sfx('elixir'); if (MUTAGEN[e.id]) toast(`${v.players[e.seat].name}: ${mutagenName(v, v.players[e.seat], e.id)}`, 'info'); break;
         }
     }
     fightEvents(events);

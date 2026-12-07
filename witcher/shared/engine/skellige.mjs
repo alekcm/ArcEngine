@@ -21,7 +21,7 @@ import { STEPS, push, ask, later } from './flow.mjs';
 import { LOC, CARDS, MONSTER, log, fx, d6, shuffle, randInt, removeFrom, drawCards, rowOf } from './util.mjs';
 import { PORTS, ISLANDS, DAGON_LOC, TRACK, TRACK_TOP, trackStart, GIFTS, GIFT, calmRange, dangerRange } from '../data/skellige-data.mjs';
 import { EVENTS, EXP_DECKS } from '../data/events-data.mjs';
-import { TERRAIN_NAME, SKILL_NAME } from '../data/rules-data.mjs';
+import { TERRAIN_NAME, SKILL_NAME, altOn } from '../data/rules-data.mjs';
 import { hasGear } from './effects.mjs';
 import { askChoose } from './explore.mjs';
 import { F, fp } from './fight.mjs';
@@ -381,7 +381,7 @@ STEPS.skFightStart = (state, step) => {
     newFight(state, p, mon, { sk: dagon ? 'dagon' : 'siren', track: dagon && !!p.skToken, vuln: vulnOn(state), bigAs: 'DAGON' });
     log(state, `${p.name} вступает в битву: ${mon.name} (уровень ${mon.level}, жизнь ${mon.life})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
-    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('firstTurn'));
+    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('firstTurn'));
 };
 STEPS.skHuntStart = (state, step) => {
     const p = state.players[step.seat];
@@ -398,7 +398,7 @@ STEPS.skHuntFight = (state, step) => {
     newFight(state, p, mon, { sk: 'hunt', huntLevel: step.level, vuln: vulnOn(state) && !!BIG[mon.id] });
     log(state, `${p.name}: ${LOC[p.loc].name} — битва со случайным монстром ${'I'.repeat(step.level)} уровня: ${mon.name}`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
-    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('firstTurn'));
+    push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('firstTurn'));
 };
 /** Dagon's ability (Дагон.md): at the start of his first turn — a random hand card, then shield −1 per trophy. */
 export function dagonFirstTurn(state) {
@@ -431,6 +431,16 @@ export function skConsequences(state, f, p, mon) {
             log(state, `${p.name} прогоняет Дагона! Дагон — на начальное деление, +2 золота, карта стоимости 0 и дар Дагона`, { kind: 'victory' });
             fx(state, { k: 'dagon', track: sk.track });
             if (sk.siren) log(state, 'Сирена возвращается в локацию Дагона');
+            // The alternative balance: Dagon's trophy counts in the general trophy total —
+            // it moves the track (normal victory at 4). In the Legendary Hunt it counts twice:
+            // Dagon is the hardest fight and his ability taxes the leader (−1 shield per trophy),
+            // so the double trophy is a risky catch-up lever; the track cap limits it to those
+            // below the top division.
+            if (altOn(state) && result === 'win') {
+                const n = state.legend ? 2 : 1;
+                if (n > 1) log(state, `${p.name}: трофей Дагона в Легендарной охоте засчитан дважды`);
+                for (let i = 0; i < n; i++) steps.push({ op: 'gainTrophy', seat: p.seat, kind: 'monster', id: 'DAGON' });
+            }
             steps.push({ op: 'takeZeroCard', seat: p.seat }, { op: 'skGift', seat: p.seat });
         } else {
             result = 'lose';

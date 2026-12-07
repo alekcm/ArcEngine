@@ -326,13 +326,17 @@ function fightable(view, p, slot) {
 // Witcher fight (pp. 20–23): only clearly stronger than the opponent in cards and shield.
 // ---------------------------------------------------------------------------------------------
 const power = (q, handLoss = 0) => Math.max(0, (q.hand ? q.hand.length : q.handCount) - handLoss) + q.deckCount + q.shield * 2;
-/** A witcher worth attacking: clearly weaker, and beating them still gives a trophy. */
+/** A witcher worth attacking: clearly weaker; in alt the trophy needs a target that is not
+ * behind on the track (see duelTarget), so only the school card is checked here. */
 const duelWorth = (view, p, q, handLoss = 0) => !view.solo && q.seat !== p.seat && !hasWitcherTrophy(p, q.school)
     && p.hand.length - handLoss >= 3 && power(p, handLoss) >= 12 && power(p, handLoss) >= power(q) + 2;
 const SCHOOL_HOMES = new Set(Object.values(SCHOOLS).map(s => s.home));
 function duelTarget(view, p, o) {
+    // Alt balance: the trophy only moves when the target is not behind — aim at a division at
+    // or above your own first; a trailer still pays gold as a fallback.
+    const tier = view.balance === 'alt' ? (q) => (q.track >= p.track ? 0 : 1) : () => 0;
     const c = o.phase2.filter(x => x.id.startsWith('duel-') && !x.err).map(x => view.players[x.seat])
-        .filter(q => duelWorth(view, p, q)).sort((a, b) => power(a) - power(b))[0];
+        .filter(q => duelWorth(view, p, q)).sort((a, b) => tier(a) - tier(b) || power(a) - power(b))[0];
     return c ? c.seat : null;
 }
 
@@ -525,6 +529,25 @@ function answerPrompt(view, p, pr) {
     // House rule: buy back drunk elixirs while keeping 2 gold for training/movement.
     if (pr.ui === 'elixirReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, p.gold - 2))) };
     if (pr.ui === 'bombReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, Math.floor((p.gold - 2) / 2)))) };
+    // The alternative balance: after-battle elixir return — a flat cost; keep 2 gold for training.
+    if (pr.ui === 'elixirBack') {
+        const cost = pr.cost || 0;
+        const take = cost === 0 || p.gold - cost >= 2 ? pr.max : 0;
+        return { t: 'answer', ids: pr.ids.slice(0, Math.min(take, pr.ids.length)) };
+    }
+    // The alternative balance: the Alchemy recipe pick and the city potion pick — a preference
+    // list (enhanced effects first for the recipe, drinking utility for the city).
+    if (pr.ui === 'potion') {
+        const pref = pr.recipe
+            ? ['POTION-07', 'POTION-01', 'POTION-02', 'POTION-04', 'POTION-03', 'POTION-06', 'POTION-05']
+            : ['POTION-07', 'POTION-06', 'POTION-01', 'POTION-02', 'POTION-04', 'POTION-03', 'POTION-05'];
+        const have = new Set(pr.ids);
+        const up = new Set(p.recipes || []);
+        for (const id of pref) if (have.has(id) && (!pr.recipe || !up.has(id))) return { t: 'answer', ids: [id] };
+        return { t: 'answer', ids: [pr.ids[0]] };
+    }
+    // The alternative balance: the free card of «Защита» — the strongest of the three.
+    if (pr.ui === 'defReward') return { t: 'answer', ids: pr.ids.slice().sort((a, b) => value(b) - value(a)).slice(0, 1) };
     // Vulnerability tokens: take the best card offered; pay with the weakest card while the hand is
     // big enough (4+); elixirs and the rest only when the prompt requires them.
     if (pr.vt) {
