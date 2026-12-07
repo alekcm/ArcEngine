@@ -380,10 +380,13 @@ STEPS.altStart = (state, step) => {
     if (!p) return;
     const seq = [];
     if (p.school === 'cat') {
-        // The mulligan replaces the printed «Прыть» for this fight.
-        state.fight.once.spec = true;
         const n = CAT_MULLIGAN[Math.max(0, p.skills.spec - 1)] || 0;
-        if (n && p.hand.length) seq.push(F('catMulligan', { seat: p.seat, n }));
+        // The mulligan replaces the printed «Прыть» — consume the specialization only when the
+        // mulligan can actually run: an empty hand keeps «Прыть» as the printed fallback.
+        if (n && p.hand.length) {
+            state.fight.once.spec = true;
+            seq.push(F('catMulligan', { seat: p.seat, n }));
+        }
         if (p.skills.spec >= 4) seq.push(F('altCatDraw', { seat: p.seat }));
     }
     seq.push(F('altCombatDraw', { seat: p.seat }));
@@ -795,6 +798,8 @@ export function specError(state, p) {
     const f = state.fight;
     if (!f || f.stage !== 'witcher' || f.seat !== p.seat) return 'Только на этапе 1 своего хода битвы';
     if (f.once.spec) return 'Специализация уже использована в этой битве';
+    // Skills start at 1, but a corrupted save must not crash `options()` (the tables index by level).
+    if (!(p.skills.spec > 0)) return 'Специализация не изучена';
     if (p.school === 'cat') { if (f.wTurns !== 1) return 'Прыть — только в первый ход битвы'; if (!p.deck.length) return 'Колода пуста'; return null; }
     if (p.school === 'griffin') { if (!p.discard.length) return 'Сброс пуст'; return null; }
     if (p.school === 'wolf') return 'Владение мечом срабатывает само после комбинации из 3+ карт';

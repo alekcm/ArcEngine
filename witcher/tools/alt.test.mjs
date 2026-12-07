@@ -550,5 +550,5 @@ test('альт: партия ботов доходит до конца на ал
     });
     assert.ok(steps > 100, 'партия пошла');
     assert.equal(state.balance, 'alt');
-    assert.ok(state.stage === 'over' || state.round > 1, 'состояние валидно');
+    assert.equal(state.stage, 'over', 'партия доходит до конца (не «дошла бы до конца, если бы»)');
 });
