@@ -46,7 +46,7 @@ function renderPlayers(v) {
         const tr = Array.from({ length: WIN }, (_, i) => `<i class="${i < p.track ? 'on' : ''}"></i>`).join('');
         const tracks = ['forest', 'mountain', 'water'].map(t => `<span class="c-${t}" title="Жетон следа: ${TERRAIN_NAME[t]}">${icon('track', p.trackTokens[t] ? 'on' : '')}</span>`).join('');
         return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}">
-            <div class="hd">${p.bot ? icon('bot', '', 'Бот') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small></div>
+            <div class="hd">${p.bot ? icon('bot', '', 'Бот') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small>${v.turnVariant === 'rounds' && (v.roundPassed || []).includes(p.seat) ? '<small style="color:var(--gold2)" title="Игрок уже завершил раунд и ходит только в следующем"> · раунд окончен</small>' : ''}</div>
             <div class="stats">
                 <span class="c-gold" title="Золото">${icon('coin')}${p.gold}</span>
                 <span title="Карты в руке">${icon('hand')}${p.handCount}</span>
@@ -226,7 +226,14 @@ function renderActions(v) {
         parts.push(btn({ label: esc(a.label), icon: icon(ic), why, primary: (a.id === 'fight' || a.id === 'legend' || a.id === 'skFight') && !a.err, data: `data-p2="${a.id}"`, key }));
     }
     box.innerHTML = parts.join('');
-    hint.textContent = t.afterExplore ? 'Событие переместило вас: можно выполнить действие этой локации, затем — фаза III' : !t.moved ? 'Фаза I: переместитесь — кликните подсвеченную локацию на карте (или сразу выберите действие фазы II)'
+    const roundsShort = v.turnVariant === 'rounds' && t.roundsMove;
+    const othersDone = roundsShort && v.players.length > 1 && v.players.every(q => q.seat === S.you || (v.roundPassed || []).includes(q.seat));
+    hint.textContent = t.afterExplore ? 'Событие переместило вас: можно выполнить действие этой локации, затем — фаза III'
+        : roundsShort ? (othersDone
+            ? 'Все соперники уже завершили раунд: «Завершить раунд» перейдёт к следующему, «Завершить ход фазы I» даст ещё один короткий ход'
+            : !t.moved ? 'Раунды 2.0: сначала переместитесь, затем завершите короткий ход фазы I или сразу раунд'
+            : 'Раунды 2.0: завершите короткий ход фазы I или сразу раунд (фазы II и III)')
+        : !t.moved ? 'Фаза I: переместитесь — кликните подсвеченную локацию на карте (или сразу выберите действие фазы II)'
         : L && L.kind && !L.err ? 'Можно выполнить действие локации, затем выберите действие фазы II' : 'Выберите действие фазы II: битва, медитация или исследование';
     for (const b of box.querySelectorAll('[data-loc]')) b.onclick = () => cmd({ t: 'loc' }, 'действие локации');
     for (const b of box.querySelectorAll('[data-loc-skill]')) b.onclick = () => cmd({ t: 'loc', skill: b.dataset.locSkill }, 'тренировка');

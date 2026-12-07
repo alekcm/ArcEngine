@@ -42,6 +42,7 @@ STEPS.endTurn = (state) => {
         state.roundPassed.push(p.seat);
         state.roundPassOrder = state.roundPassOrder || [];
         state.roundPassOrder.push(p.seat);
+        log(state, `${p.name} завершает раунд — до следующего раунда не ходит`);
     }
     // Trophies that trigger at the end of the turn.
     if (hasTrophy(p, 'MON-03') && LOC[p.loc].terrain === 'water') push(state, { op: 'gainElixir', seat: p.seat, n: 1, why: 'трофей «Гнездо гулей»' });

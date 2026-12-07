@@ -37,6 +37,8 @@ test('боты играют партию по Раундам 2.0 до завер
     assert.equal(state.stage, 'over');
     assert.ok(state.winner != null);
     assert.ok(steps < 30000);
+    assert.ok(state.log.some(l => /завершает раунд/.test(l.t)), 'завершение раунда видно в журнале');
+    assert.ok(state.roundPassed.length >= 1, 'игроки завершали раунды');
 });
 
 test('Раунды 2.0: выбор завершить раунд переключает игрока на фазу II, не на следующий полный ход', () => {
