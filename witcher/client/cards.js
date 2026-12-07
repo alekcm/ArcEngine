@@ -307,7 +307,7 @@ export function elixirCard(inst, opts = {}) {
     const owner = ownerOf(opts);
     const nm = potionName(v, owner, inst);
     const up = !!(owner && (owner.recipes || []).includes(id));
-    return `<div class="card elixir ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + e.text + (up ? ' (улучшенный рецепт)' : ''))}">
+    return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + e.text + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(id, '#2c5a4a', 'potion')}"></div>
         <div class="name">${esc(nm)}</div><div class="txt">${esc(e.text)}</div></div>`;
 }
