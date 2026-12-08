@@ -248,6 +248,28 @@ STEPS.duelCleanup = (state) => {
             if (hasSkillTrophy(p, 'alchemy')) max = 4;
             if (max > 0 && (cost === 0 || p.gold >= cost)) back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, cost });
         }
+        // Classic balance (the house rule above wins when it is on): the skill-based return —
+        // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
+        // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
+        else if (!altOn(state) && s.usedElixirs.length) {
+            const lvl = p.skills.alchemy;
+            const trophy = hasSkillTrophy(p, 'alchemy');
+            const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;
+            const price = trophy ? [0, 0, 0, 0, 0]
+                : lvl >= 4 ? [0, 0, 1]
+                : lvl >= 3 ? [0, 1, 2]
+                : lvl >= 2 ? [0, 1]
+                : [0, 2];
+            if (max > 0 && (price[1] === 0 || p.gold >= price[1])) {
+                const text = trophy
+                    ? `Трофей алхимии: верните до 4 эликсиров бесплатно.`
+                    : lvl >= 4 ? `Навык алхимии 4: верните до 2 эликсиров — первое бесплатно, второе за 1 золото.`
+                    : lvl >= 3 ? `Навык алхимии 3: верните до 2 эликсиров, каждый за 1 золото.`
+                    : lvl >= 2 ? `Навык алхимии 2: верните 1 эликсир за 1 золото.`
+                    : `Навык алхимии 1: верните 1 эликсир за 2 золота.`;
+                back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, price, text });
+            }
+        }
         if (state.rules && state.rules.bombs && s.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: s.usedBombs.slice() });
     }
     log(state, `${a.name} и ${d.name}: щит (энергия) восстановлен, все карты перемешаны в колоду`);

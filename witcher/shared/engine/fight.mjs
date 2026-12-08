@@ -2164,6 +2164,50 @@ STEPS.fightCleanup = (state) => {
         if (hasSkillTrophy(p, 'alchemy')) max = 4;
         if (max > 0 && (cost === 0 || p.gold >= cost)) back.push({ op: 'elixirBackAsk', seat: p.seat, ids: f.usedElixirs.slice(), max, cost });
     }
+    // Classic balance (the house rule above wins when it is on): the skill-based return —
+    // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
+    // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
+    else if (!altOn(state) && f.usedElixirs.length) {
+        const lvl = p.skills.alchemy;
+        const trophy = hasSkillTrophy(p, 'alchemy');
+        const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;
+        const price = trophy ? [0, 0, 0, 0, 0]
+            : lvl >= 4 ? [0, 0, 1]
+            : lvl >= 3 ? [0, 1, 2]
+            : lvl >= 2 ? [0, 1]
+            : [0, 2];
+        if (max > 0 && (price[1] === 0 || p.gold >= price[1])) {
+            const text = trophy
+                ? `Трофей алхимии: верните до 4 эликсиров бесплатно.`
+                : lvl >= 4 ? `Навык алхимии 4: верните до 2 эликсиров — первое бесплатно, второе за 1 золото.`
+                : lvl >= 3 ? `Навык алхимии 3: верните до 2 эликсиров, каждый за 1 золото.`
+                : lvl >= 2 ? `Навык алхимии 2: верните 1 эликсир за 1 золото.`
+                : `Навык алхимии 1: верните 1 эликсир за 2 золота.`;
+            back.push({ op: 'elixirBackAsk', seat: p.seat, ids: f.usedElixirs.slice(), max, price, text });
+        }
+    }
+    // Classic balance (the house rule above wins when it is on): the skill-based return —
+    // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
+    // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
+    else if (!altOn(state) && f.usedElixirs.length) {
+        const lvl = p.skills.alchemy;
+        const trophy = hasSkillTrophy(p, 'alchemy');
+        const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;
+        const price = trophy ? [0, 0, 0, 0, 0]
+            : lvl >= 4 ? [0, 0, 1]
+            : lvl >= 3 ? [0, 1, 2]
+            : lvl >= 2 ? [0, 1]
+            : [0, 2];
+        if (max > 0 && (price[1] === 0 || p.gold >= price[1])) {
+            const text = trophy
+                ? `Трофей алхимии: верните до 4 эликсиров бесплатно.`
+                : lvl >= 4 ? `Навык алхимии 4: верните до 2 эликсиров — первое бесплатно, второе за 1 золото.`
+                : lvl >= 3 ? `Навык алхимии 3: верните до 2 эликсиров, каждый за 1 золото.`
+                : lvl >= 2 ? `Навык алхимии 2: верните 1 эликсир за 1 золото.`
+                : `Навык алхимии 1: верните 1 эликсир за 2 золота.`;
+            back.push({ op: 'elixirBackAsk', seat: p.seat, ids: f.usedElixirs.slice(), max, price, text });
+        }
+    }
     // House rule «Выбор бомбы и восстановление»: used bombs back for 2 gold each (after the elixirs).
     if (state.rules && state.rules.bombs && f.usedBombs && f.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: f.usedBombs.slice() });
     if (back.length) push(state, ...back);
@@ -2191,17 +2235,37 @@ STEPS.elixirBackAsk = (state, step) => {
     const ids = step.ids.filter(id => state.elixirDiscard.includes(id));
     const max = Math.min(ids.length, step.max || 0);
     const cost = step.cost || 0;
-    if (!max || (cost > 0 && p.gold < cost)) return;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'elixirBack', cost, ids, min: 0, max, title: 'Возврат эликсиров', text: `Навык алхимии ${p.skills.alchemy}: верните до ${step.max} эликсиров за ${cost} золота (выбрано будет не больше ${max}).`, op: 'elixirBackDo', args: { seat: p.seat, cost, max } });
+    const price = Array.isArray(step.price) ? step.price : null;
+    const total = (n) => (price ? (price[n] || 0) : cost);
+    if (!max) return;
+    // A prompt needs at least one affordable option: the flat cost gates the whole action (its
+    // old behaviour), while the classic price table caps the selection by what the player can pay.
+    let n = max;
+    if (price) { while (n > 1 && total(n) > p.gold) n--; if (total(1) > p.gold) return; }
+    else if (cost > 0 && p.gold < cost) return;
+    const text = step.text
+        || `Навык алхимии ${p.skills.alchemy}: верните до ${step.max} эликсиров за ${cost} золота (выбрано будет не больше ${n}).`;
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'elixirBack', cost, price: price || undefined, ids, min: 0, max: n, title: 'Возврат эликсиров', text, op: 'elixirBackDo', args: { seat: step.seat, cost, price: step.price, max: step.max } });
 };
 STEPS.elixirBackDo = (state, step) => {
     const p = state.players[step.seat];
     const cost = step.cost || 0;
+    const price = Array.isArray(step.price) ? step.price : null;
     const ids = (step.ids || []).filter(id => state.elixirDiscard.includes(id)).slice(0, step.max || 0);
-    if (!ids.length || (cost > 0 && p.gold < cost)) return;
+    // The classic price is a total for the count chosen: trim the selection until it fits the
+    // gold; the flat cost cannot be split and gates the whole action as before.
+    while (ids.length) {
+        const total = price ? (price[ids.length] || 0) : cost;
+        if (total <= p.gold) break;
+        if (!price) return;
+        ids.pop();
+    }
+    if (!ids.length) return;
+    const total = price ? (price[ids.length] || 0) : cost;
+    if (total > p.gold) return;
     for (const id of ids) { removeFrom(state.elixirDiscard, id); p.elixirs.push(id); }
-    if (cost) p.gold -= cost;
-    log(state, `${p.name} возвращает ${ids.length} эликсир(ов) за ${cost} золота: ${ids.map(id => potionName(state, p, id)).join(', ')}`, { kind: 'elixir' });
+    if (total) p.gold -= total;
+    log(state, `${p.name} возвращает ${ids.length} эликсир(ов) за ${total} золота: ${ids.map(id => potionName(state, p, id)).join(', ')}`, { kind: 'elixir' });
     push(state, { op: 'elixirLimit', seat: p.seat });
 };
 

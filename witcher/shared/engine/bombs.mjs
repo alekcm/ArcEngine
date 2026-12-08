@@ -65,9 +65,12 @@ STEPS.bombPay = (state, step) => {
         const pool = [...state.bombDeck, ...state.bombDiscard];
         const types = bombsInPlay(trailOn(state, 'vuln')).filter(b => pool.some(x => x.startsWith(b.id + '#')));
         if (p.bot) { push(state, { ...rest, op: 'bombTake', choice: types[0].id }); return; }
+        // The human picks 1 of 3 random types, not from all of them.
+        const offer = shuffle(state, types.slice()).slice(0, 3);
         ask(state, {
-            seat: p.seat, kind: 'choice', ui: 'bombType', title: 'Выбор бомбы', text: 'Правило стола: выберите, какую бомбу получить.',
-            options: types.map(b => ({ id: b.id, label: b.name, hint: b.text })), op: 'bombTake', args: rest,
+            seat: p.seat, kind: 'choice', ui: 'bombType', title: 'Выбор бомбы',
+            text: 'Правило стола: выберите, какую бомбу получить (одна из 3 случайных).',
+            options: offer.map(b => ({ id: b.id, label: b.name, hint: b.text })), op: 'bombTake', args: rest,
         });
         return;
     }

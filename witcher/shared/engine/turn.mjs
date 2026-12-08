@@ -326,6 +326,21 @@ STEPS.gainElixirPickDo = (state, step) => {
     fx(state, { k: 'elixir', seat: p.seat, id: inst });
     push(state, { op: 'elixirLimit', seat: p.seat });
 };
+/** Classic city pick: 1 of 3 random potions — take the chosen one (no recipe gate, no re-offer). */
+STEPS.cityElixirPickDo = (state, step) => {
+    const p = state.players[step.seat];
+    const base = String((step.ids || [])[0] || '').split('#')[0];
+    if (!POTION[base]) { push(state, { op: 'gainElixir', seat: step.seat, n: step.n == null ? 1 : step.n, why: step.why, pick3: true, asked: true }); return; }
+    let inst = takeElixirOfType(state, base);
+    if (!inst) {
+        state.elixirX = (state.elixirX || 0) + 1;
+        inst = base + '#x' + state.elixirX;
+    }
+    p.elixirs.push(inst);
+    log(state, `${p.name} берёт ${potionName(state, p, inst)}${step.why ? ` (${step.why})` : ''}`);
+    fx(state, { k: 'elixir', seat: p.seat, id: inst });
+    push(state, { op: 'elixirLimit', seat: p.seat });
+};
 STEPS.gainElixir = (state, step) => {
     const p = state.players[step.seat];
     const n = step.n == null ? 1 : step.n;
@@ -334,6 +349,19 @@ STEPS.gainElixir = (state, step) => {
     const next = { ...step, n: n - 1, asked: false };
     // «По следу монстра»: each elixir may be taken as a bomb instead (one question per elixir).
     if (!step.asked && !bombOfferError(state, p)) { askElixirOrBomb(state, p, step); return; }
+    // Classic cities: the player picks 1 of 3 random potions (the bomb offer comes first and is
+    // answered before the pick). One available potion — no prompt, take it at once.
+    if (step.pick3 && !p.bot && !p.away) {
+        const pool = shuffle(state, availablePotions(state).slice()).slice(0, 3);
+        if (pool.length > 1) {
+            ask(state, {
+                seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', ids: pool, min: 1, max: 1,
+                title: String(step.why || 'Зелье'), text: 'Выберите 1 из 3 случайных зелий.',
+                op: 'cityElixirPickDo', args: { seat: step.seat, why: step.why, n: step.n, pick3: true },
+            });
+            return;
+        }
+    }
     if (hasTrophy(p, 'MON-25')) { push(state, { op: 'elixirLook3', seat: p.seat, ...(step.fight ? { fight: 1 } : {}) }, next); return; }
     const e = drawElixir(state);
     if (!e) { push(state, { ...next, n: 0 }); return; }

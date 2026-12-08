@@ -294,15 +294,19 @@ test('альт: в городе с действием «эликсир» игр�
     assert.equal(p.elixirs.length, before + 1);
     assert.ok(p.elixirs[p.elixirs.length - 1].startsWith(want + '#'), 'взято выбранное зелье');
     assert.deepEqual(p.recipes, ['POTION-01'], 'покупка рецепт не улучшает');
-    // Classic balance: the same action is a random elixir without a prompt.
+    // Classic balance: the same action is 1 of 3 random potions — the player picks one.
     const c = newGame({ seed: 8 });
     const cp = c.players[0];
     cp.loc = 11;
     c.turn.moved = true;
     const cbefore = cp.elixirs.length;
     ok(apply(c, 0, { t: 'loc' }));
-    assert.equal(c.prompt, null, 'классика: случайное зелье без выбора');
+    assert.ok(c.prompt && c.prompt.ui === 'potion', 'классика: выбор из 3 случайных зелий');
+    assert.equal(c.prompt.ids.length, 3, 'ровно 3 случайных');
+    const pick = c.prompt.ids[0];
+    ok(answerPrompt(c, [pick]));
     assert.equal(cp.elixirs.length, cbefore + 1);
+    assert.ok(cp.elixirs[cp.elixirs.length - 1].startsWith(pick + '#'), 'взято выбранное зелье');
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -56,8 +56,10 @@ test('не больше 4 бомб; правило стола — вид бом�
     ok(apply(st, 0, { t: 'answer', choice: 'bomb' }));
     ok(apply(st, 0, { t: 'answer', ids: ['POTION-02#9'] }));
     assert.equal(st.prompt.ui, 'bombType');
-    ok(apply(st, 0, { t: 'answer', choice: 'BOMB-04' }));
-    assert.ok(p.bombs[0].startsWith('BOMB-04#'));
+    assert.equal(st.prompt.options.length, 3, 'вид бомбы — один из 3 случайных');
+    const pick = st.prompt.options[0].id;
+    ok(apply(st, 0, { t: 'answer', choice: pick }));
+    assert.ok(p.bombs[0].startsWith(pick + '#'));
     for (const id of ['BOMB-01', 'BOMB-02', 'BOMB-03']) give(st, p, id);
     step(st, { op: 'gainElixir', seat: 0, n: 1 });
     assert.equal(st.prompt, null, 'с 4 бомбами — только эликсир');

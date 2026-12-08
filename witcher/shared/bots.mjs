@@ -529,11 +529,15 @@ function answerPrompt(view, p, pr) {
     // House rule: buy back drunk elixirs while keeping 2 gold for training/movement.
     if (pr.ui === 'elixirReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, p.gold - 2))) };
     if (pr.ui === 'bombReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, Math.floor((p.gold - 2) / 2)))) };
-    // The alternative balance: after-battle elixir return — a flat cost; keep 2 gold for training.
+    // After-battle elixir return — a flat cost (alt) or the classic price table; keep 2 gold for
+    // training/movement unless the return is free.
     if (pr.ui === 'elixirBack') {
+        const price = Array.isArray(pr.price) ? pr.price : null;
         const cost = pr.cost || 0;
-        const take = cost === 0 || p.gold - cost >= 2 ? pr.max : 0;
-        return { t: 'answer', ids: pr.ids.slice(0, Math.min(take, pr.ids.length)) };
+        const total = (n) => (price ? (price[n] || 0) : cost);
+        let n = Math.min(pr.max, pr.ids.length);
+        while (n > 0 && total(n) > 0 && p.gold - total(n) < 2) n--;
+        return { t: 'answer', ids: pr.ids.slice(0, n) };
     }
     // The alternative balance: the Alchemy recipe pick and the city potion pick — a preference
     // list (enhanced effects first for the recipe, drinking utility for the city).
