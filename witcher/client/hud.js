@@ -429,15 +429,23 @@ export function mapTip(loc, x, y) {
 // ---------------------------------------------------------------------------------------------
 // Viewers
 // ---------------------------------------------------------------------------------------------
-/** Own deck: the content the server sent for the viewer (`deckIds`, sorted — the draw order
- *  stays secret). Opened from the player's panel and from a choice window's «Колода» button. */
+/** Own cards in one viewer: everything the player owns — the deck (`deckIds`, sorted, the draw
+ *  order stays secret), the hand in hand order and the discard top first. Cards removed from
+ *  the game belong to none of these and are not shown. Opened from the player's panel and from
+ *  a choice window's «Колода» button. */
 export function openMyDeck() {
     const p = me();
     if (!p) return;
-    const ids = (p.deckIds || []).slice().sort((a, b) =>
+    const byCard = (a, b) =>
         ((CARDS[a] && CARDS[a].cost) || 0) - ((CARDS[b] && CARDS[b].cost) || 0)
-        || String((CARDS[a] && CARDS[a].name) || a).localeCompare(String((CARDS[b] && CARDS[b].name) || b), 'ru'));
-    openViewer(`Колода — ${ids.length} карт(ы)`, ids.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
+        || String((CARDS[a] && CARDS[a].name) || a).localeCompare(String((CARDS[b] && CARDS[b].name) || b), 'ru');
+    const deck = (p.deckIds || []).slice().sort(byCard);
+    const hand = (p.hand || []).slice();
+    const disc = (p.discard || []).slice().reverse(); // top first, as in the discard viewer
+    const group = (title, ids) => `<h3 style="width:100%;margin:10px 0 4px;color:var(--gold)">${esc(title)} (${ids.length})</h3>`
+        + (ids.length ? ids.map(id => actionCard(id, { small: true })).join('') : '<span style="color:var(--dim)">Пусто</span>');
+    openViewer(`Мои карты — колода ${deck.length}, рука ${hand.length}, сброс ${disc.length}`,
+        group('Колода', deck) + group('Рука', hand) + group('Сброс — сверху первая', disc));
 }
 export function openViewer(title, html) {
     const el = $('viewer');
