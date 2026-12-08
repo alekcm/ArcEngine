@@ -324,10 +324,12 @@ function renderMine(v) {
         ${(v.traps || []).filter(t => t.owner === p.seat).length ? `<div class="gear traps">${v.traps.filter(t => t.owner === p.seat).map(t => `<span class="el" data-secret="${esc(t.event)}" title="Событие ${EVENTS[t.event].num} для того, кто ${t.on === 'move' ? 'придёт туда' : 'закончит там ход'}">${icon('explore')}Жетон → ${esc(LOC[t.loc].name)}</span>`).join('')}</div>` : ''}
         ${p.hunts.length ? `<div class="r" style="margin-top:6px;font-size:12px;color:var(--dim)">Задания: ${p.hunts.map(h => `${TERRAIN_NAME[h.terrain]} → ${esc(LOC[h.loc].name)} (${h.gold} зол.)`).join(', ')}</div>` : ''}
         <div class="zones">
+            ${btn({ id: 'zDeck', label: `Колода ${p.deckCount}`, small: true, icon: icon('deck') })}
             ${btn({ id: 'zDiscard', label: `Сброс ${p.discard.length}`, small: true, icon: icon('card') })}
             ${btn({ id: 'zTroph', label: `Трофеи ${p.trophies.length}`, small: true, icon: icon('trophy') })}
             ${btn({ id: 'zRemoved', label: `Убраны ${p.removed.length}`, small: true })}
         </div>`;
+    $('zDeck').onclick = () => openMyDeck();
     $('zDiscard').onclick = () => openViewer('Ваш сброс', p.discard.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zRemoved').onclick = () => openViewer('Убраны из игры', p.removed.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zTroph').onclick = () => openPlayer(p.seat);
@@ -427,6 +429,16 @@ export function mapTip(loc, x, y) {
 // ---------------------------------------------------------------------------------------------
 // Viewers
 // ---------------------------------------------------------------------------------------------
+/** Own deck: the content the server sent for the viewer (`deckIds`, sorted — the draw order
+ *  stays secret). Opened from the player's panel and from a choice window's «Колода» button. */
+export function openMyDeck() {
+    const p = me();
+    if (!p) return;
+    const ids = (p.deckIds || []).slice().sort((a, b) =>
+        ((CARDS[a] && CARDS[a].cost) || 0) - ((CARDS[b] && CARDS[b].cost) || 0)
+        || String((CARDS[a] && CARDS[a].name) || a).localeCompare(String((CARDS[b] && CARDS[b].name) || b), 'ru'));
+    openViewer(`Колода — ${ids.length} карт(ы)`, ids.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
+}
 export function openViewer(title, html) {
     const el = $('viewer');
     el.innerHTML = `<div class="box"><h2>${esc(title)} ${btn({ id: 'vClose', label: '', icon: icon('close'), small: true, key: 'Esc' })}</h2><div class="cards">${html}</div></div>`;

@@ -6,7 +6,8 @@ import { actionCard, elixirCard, bombCard, attackCard, monsterCard, eventCard, m
 import { SPECIAL } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { CARDS, ATTACK, MONSTER } from '/shared/engine/util.mjs';
-import { ROW_MODS } from '/shared/data/rules-data.mjs';
+import { ROW_MODS, POTION_UP_TEXT } from '/shared/data/rules-data.mjs';
+import { openMyDeck } from './hud.js';
 import { sfx } from './sound.js';
 import { comboTotals } from '/shared/engine/fight.mjs';
 import { eventComboError } from '/shared/engine/explore.mjs';
@@ -15,7 +16,7 @@ let lastKey = '';
 export function renderPrompt() {
     const v = S.view, el = $('modal');
     const pr = v && v.prompt;
-    if (!pr || pr.kind === 'dice') { el.classList.add('hidden'); lastKey = ''; return; }
+    if (!pr || pr.kind === 'dice') { el.classList.add('hidden'); lastKey = ''; S.ui.folded = false; return; }
     if (pr.foreign) {
         // Someone else decides: a small passive notice (the HUD hint also says it).
         el.className = 'passive';
@@ -25,7 +26,16 @@ export function renderPrompt() {
         return;
     }
     const key = JSON.stringify([pr.title, pr.ids, pr.options, pr.text, pr.card, pr.stage]);
-    if (key !== lastKey) { S.ui.sel = []; lastKey = key; sfx('card'); }
+    if (key !== lastKey) { S.ui.sel = []; S.ui.folded = false; lastKey = key; sfx('card'); }
+    // Folded: only a small bar — the board underneath stays visible and clickable (the server
+    // still refuses any command until the choice is answered).
+    if (S.ui.folded) {
+        el.className = 'folded';
+        el.innerHTML = `<div class="foldpill panel">${btn({ id: 'pUnfold', label: `Выбор: ${esc(pr.title || 'карт')}`, primary: true })}${btn({ id: 'pDeckFold', label: 'Колода', small: true, icon: icon('deck') })}</div>`;
+        $('pUnfold').onclick = () => { S.ui.folded = false; renderPrompt(); };
+        $('pDeckFold').onclick = () => openMyDeck();
+        return;
+    }
     el.className = '';
     if (pr.kind === 'choice' && pr.ui === 'event') { renderEvent(el, pr); return; }
     if (pr.kind === 'choice' && pr.ui === 'row') { renderRow(el, pr); return; }
@@ -78,6 +88,8 @@ export function renderPrompt() {
         <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full' })}</div>` : ''}
         <div class="${combo ? 'combopick' : ''}"><div class="cards${pr.big ? ' bigrow' : ''}">${cardsHtml || '<span style="color:var(--dim)">Нет подходящих карт</span>'}</div>${comboInfo}</div></div>
         <div class="foot"><span class="cnt">${need}. Выбрано: ${n}</span>
+        ${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}
+        ${btn({ id: 'pFold', label: 'Свернуть', small: true })}
         ${pr.min === 0 && n === 0 ? btn({ id: 'pSkip', label: pr.skipLabel || 'Пропустить', key: 'Esc' }) : ''}
         ${btn({ id: 'pOk', label: combo ? 'Разыграть' : 'Готово', primary: true, why: okCount ? null : need, key: 'Enter' })}</div></div>`;
     if (combo) sel.forEach((id, i) => { const c = el.querySelector(`.cards [data-id="${CSS.escape(id)}"]`); if (c) c.setAttribute('data-ord', i + 1); });
@@ -92,6 +104,22 @@ export function renderPrompt() {
     };
     const ok = $('pOk'); if (ok) ok.onclick = () => cmd({ t: 'answer', ids: sel.slice() }, pr.title);
     const skip = $('pSkip'); if (skip) skip.onclick = () => cmd({ t: 'answer', ids: [] }, pr.title);
+    const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
+    const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
+    // The recipe choice: the printed potion by default; hovering shows the improved version
+    // with the changed parts in green — only this preview ever carries the highlight.
+    if (pr.recipe) {
+        for (const c of el.querySelectorAll('.cards .card.elixir[data-id]')) {
+            const up = POTION_UP_TEXT[c.dataset.id];
+            if (!up) continue;
+            const txt = c.querySelector('.txt');
+            if (!txt) continue;
+            const base = txt.innerHTML;
+            const t0 = c.getAttribute('title') || '';
+            c.addEventListener('mouseenter', () => { txt.innerHTML = up; c.title = `${t0} → улучшенный: ${up.replace(/<[^>]+>/g, '')}`; });
+            c.addEventListener('mouseleave', () => { txt.innerHTML = base; c.title = t0; });
+        }
+    }
 }
 
 // Phase III purchase: the row itself, big cards nearly touching; a card is bought by clicking
@@ -111,8 +139,11 @@ function renderRow(el, pr) {
     }).join('');
     el.innerHTML = `<div class="box rowbox"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
         <div class="buyrow">${cards}</div>
-        <p class="zoomhint">Щёлкните карту, чтобы взять её. Alt + наведение — увеличить карту.</p></div>`;
+        <p class="zoomhint">Щёлкните карту, чтобы взять её. Alt + наведение — увеличить карту.</p>
+        <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
     for (const b of el.querySelectorAll('.buyslot:not(.dis)')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
+    const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
+    const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
 }
 
 /**
@@ -179,6 +210,11 @@ function renderEvent(el, pr) {
 export function promptKey(e) {
     const v = S.view, pr = v && v.prompt;
     if (!pr || pr.foreign || pr.kind === 'dice') return false;
+    // Folded: any decision key first restores the window instead of answering blind.
+    if (S.ui.folded) {
+        if (e.key === 'Enter' || e.key === 'Escape') { S.ui.folded = false; renderPrompt(); }
+        return true;
+    }
     if (pr.kind === 'choice' && pr.ui !== 'row' && /^[1-9]$/.test(e.key)) {
         const o = pr.options[Number(e.key) - 1];
         if (o && !o.disabled) cmd({ t: 'answer', choice: o.id }, pr.title);

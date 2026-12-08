@@ -584,3 +584,12 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #fight .paytog { font-size: 11px; line-height: 1.2; padding: 3px 6px; max-width: 150px; border-radius: 6px; border: 1px solid #6b5bd0; background: #201a3a; color: #cfc6ff; cursor: pointer; }
 #fight .paytog.on { background: #4b3bb0; color: #fff; border-color: #a99cff; box-shadow: 0 0 8px #7a6aff80; }
 .fx.barrier { color: #b8e0c8; }
+
+/* Recipe choice hover preview: the changed parts of the improved potion — green only here,
+   ordinary potion cards keep the plain printed text. */
+.card .txt .upg { color: #6fd487; font-weight: 600; }
+/* Folded prompt: transparent layer, the board underneath stays clickable; only the bar
+   receives the pointer. */
+#modal.folded { background: transparent; pointer-events: none; }
+#modal.folded .foldpill { pointer-events: auto; }
+.foldpill { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 10px 14px; z-index: 61; }

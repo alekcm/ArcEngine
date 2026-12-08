@@ -32,6 +32,8 @@ export function viewFor(state, seat) {
     for (const p of s.players) {
         p.deckCount = p.deck.length;
         p.handCount = p.hand.length;
+        // Own deck: the content for the deck viewer, sorted — the draw order stays secret.
+        if (p.seat === seat) p.deckIds = [...p.deck].sort();
         delete p.deck;
         if (p.seat !== seat) delete p.hand;
         // Track tokens lie face down: their location number is secret, only the terrain is known.

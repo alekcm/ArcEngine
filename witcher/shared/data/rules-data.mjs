@@ -231,3 +231,15 @@ export function elixirCategory(state, owner) {
 export function mutagenCategory(state, owner) {
     return altOn(state) && isMage(owner) ? 'Глифы' : 'Мутагены';
 }
+/** The alternative balance recipe upgrades: the improved potion text for the recipe-choice
+ *  hover preview (client only). `<span class="upg">` marks what changes against print; green
+ *  is applied nowhere else — ordinary potion cards always show the printed text plainly. */
+export const POTION_UP_TEXT = {
+    'POTION-01': 'Увеличьте свой уровень щита на <span class="upg">2</span>. В конце этого хода битвы возьмите на 1 карту меньше.',
+    'POTION-02': 'Сбросьте 1 карту из руки, чтобы нанести <span class="upg">3</span> урона.',
+    'POTION-03': '<span class="upg">Нанесите 2 урона</span>. В этот ход битвы вы можете разыграть комбинацию только из 1 карты.',
+    'POTION-04': 'Возьмите 2 карты из своей колоды <span class="upg">без потери щита</span>.',
+    'POTION-05': 'В этот ход битвы добавьте в комбинацию ещё 1 карту из руки, даже если её цвет не совпадает ни с одной связью предыдущей карты — <span class="upg">в любом месте комбинации, а не только в конце</span>.',
+    'POTION-06': 'Если у вас в руке <span class="upg">2 карты или меньше</span>, возьмите 2 карты из своей колоды.',
+    'POTION-07': 'Если у вас в руке 2 карты или меньше, возьмите 1 карту <span class="upg">любую из своего сброса</span>.',
+};

@@ -249,9 +249,10 @@ STEPS.recipeAsk = (state, step) => {
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', recipe: true, ids,
         min: canMut ? 0 : 1, max: 1, title: 'Алхимия',
-        text: canMut
+        text: (canMut
             ? `Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе. Либо откажитесь: вместо рецепта возьмёте ${mneed} ${mword} из ${mlen} открытых.`
-            : 'Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе.',
+            : 'Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе.')
+            + ' Наведите курсор на зелье — увидите улучшенную версию.',
         op: 'recipeTake', args: { seat: p.seat },
         ...(canMut ? { skipLabel: 'Взять мутагены вместо рецепта' } : {}),
     });
@@ -309,7 +310,7 @@ STEPS.gainElixirPick = (state, step) => {
     const p = state.players[step.seat];
     const avail = availablePotions(state);
     if (!altOn(state) || !avail.length) { push(state, { op: 'gainElixir', seat: step.seat, n: 1, why: step.why }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', ids: avail, min: 1, max: 1, title: String(step.why || 'Зелье'), text: 'Выберите конкретное зелье — вы получите именно его (без улучшенного рецепта).', op: 'gainElixirPickDo', args: { seat: p.seat, why: step.why } });
+    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', ids: avail, min: 1, max: 1, title: String(step.why || 'Зелье'), text: 'Выберите конкретное зелье.', op: 'gainElixirPickDo', args: { seat: p.seat, why: step.why } });
 };
 STEPS.gainElixirPickDo = (state, step) => {
     const p = state.players[step.seat];
