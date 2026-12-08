@@ -619,7 +619,11 @@ export function elixirError(state, p, inst) {
     const id = inst.split('#')[0];
     if (id === 'POTION-02' && !p.hand.length) return 'Нужна карта в руке, чтобы сбросить';
     if (id === 'POTION-04' && p.shield < 1 && !(altOn(state) && (p.recipes || []).includes(id))) return 'Щит уже 0';
-    if (id === 'POTION-06' && p.hand.length > 1) return 'Только если в руке 1 карта или меньше';
+    if (id === 'POTION-06') {
+        // The alternative balance recipe loosens the printed gate («1 card or fewer») to 2 cards.
+        const lim = altOn(state) && (p.recipes || []).includes(id) ? 2 : 1;
+        if (p.hand.length > lim) return lim === 2 ? 'Только если в руке 2 карты или меньше' : 'Только если в руке 1 карта или меньше';
+    }
     if (id === 'POTION-07' && p.hand.length > 2) return 'Только если в руке 2 карты или меньше';
     if (id === 'POTION-07' && !p.discard.length) return 'Сброс пуст';
     return null;

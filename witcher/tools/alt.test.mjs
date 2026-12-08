@@ -256,20 +256,44 @@ test('альт: улучшенная Ласточка даёт 2 щита вме
     assert.equal(p.shield, 3, '1 + 2 = 3');
 });
 
+test('альт: Неясыть по рецепту работает при руке в 2 карты (печатно — 1 карта или меньше)', () => {
+    const st = fightScenario();
+    st.balance = 'alt';
+    const p = st.players[0];
+    p.recipes = ['POTION-06'];
+    p.elixirs.push('POTION-06#7');
+    ok(apply(st, 0, { t: 'fight' }));
+    assert.equal(drive(st), 'stop');
+    const full = p.hand.slice();
+    // The recipe loosens the printed gate: 2 cards in hand are fine, 3 are not.
+    p.hand = full.slice(0, 2);
+    assert.equal(elixirError(st, p, 'POTION-06#7'), null, 'рецепт: рука 2 разрешена');
+    p.hand = full.slice(0, 3);
+    assert.match(elixirError(st, p, 'POTION-06#7'), /2 карты или меньше/, 'рецепт: рука 3 — нет');
+    // Without the recipe the printed text holds: 1 card or fewer.
+    p.recipes = [];
+    p.hand = full.slice(0, 2);
+    assert.match(elixirError(st, p, 'POTION-06#7'), /1 карта или меньше/, 'без рецепта: рука 2 — нет');
+    p.hand = full.slice(0, 1);
+    assert.equal(elixirError(st, p, 'POTION-06#7'), null, 'без рецепта: рука 1 разрешена');
+});
+
 test('альт: в городе с действием «эликсир» игрок выбирает конкретное зелье', () => {
     const st = newGame({ seed: 8, balance: 'alt' });
     const p = st.players[0];
     p.loc = 11;                        // LOC_ACTIONS: зелья
     st.turn.moved = true;
+    p.recipes = ['POTION-01'];         // рецепт уже улучшен — в городе зелье всё равно продаётся
     const before = p.elixirs.length;
     ok(apply(st, 0, { t: 'loc' }));
     assert.ok(st.prompt && st.prompt.ui === 'potion' && !st.prompt.recipe, 'выбор зелья, не рецепта');
     assert.ok(st.prompt.ids.every(id => /^POTION-0[1-7]$/.test(id)), 'базовые id зелий');
+    assert.ok(st.prompt.ids.includes('POTION-01'), 'в городе продаются и уже улучшенные зелья');
     const want = st.prompt.ids[st.prompt.ids.length - 1];
     ok(answerPrompt(st, [want]));
     assert.equal(p.elixirs.length, before + 1);
     assert.ok(p.elixirs[p.elixirs.length - 1].startsWith(want + '#'), 'взято выбранное зелье');
-    assert.equal(p.recipes, undefined, 'без улучшенного рецепта');
+    assert.deepEqual(p.recipes, ['POTION-01'], 'покупка рецепт не улучшает');
     // Classic balance: the same action is a random elixir without a prompt.
     const c = newGame({ seed: 8 });
     const cp = c.players[0];
