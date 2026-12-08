@@ -161,7 +161,7 @@ function feedback(events, prev) {
             case 'mutagen': sfx('elixir'); if (MUTAGEN[e.id]) toast(`${v.players[e.seat].name}: ${mutagenName(v, v.players[e.seat], e.id)}`, 'info'); break;
         }
     }
-    fightEvents(events);
+    fightEvents(events, prev);
 }
 
 function renderGameOver() {

@@ -137,6 +137,9 @@ test('Чёртов гриб: до запасов жизней — +2 карты,
     slot.mon = 'MON-07';   // Баргест: before the life pools, the witcher loses 1 shield
     p.loc = slot.token; st.turn.moved = true;
     p.shield = 1;
+    // The witcher moves first (track token): the mushroom's +2 is asserted before the monster
+    // gets to act inside the same apply — otherwise combat resolution mixes into the counts.
+    p.trackTokens[slot.terrain] = 5;
     const inst = give(st, p, 'BOMB-06');
     ok(apply(st, 0, { t: 'fight' }));
     while (st.prompt && st.prompt.op !== 'mushroomDo') ok(apply(st, st.prompt.seat, botCommand(viewFor(st, st.prompt.seat), { options: options(st, st.prompt.seat) })));

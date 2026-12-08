@@ -16,7 +16,7 @@ import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
 
 let logFrom = 0;
-export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; }
+export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
 /** «Чародеи»: indices of the combo cards whose additional effect is paid with energy. */
 const payOf = () => (S.ui.mpay || []).filter(i => i < (S.ui.combo || []).length && CARDS[S.ui.combo[i]] && CARDS[S.ui.combo[i]].extra);
 /** The index of the free «Пурга» card in the chosen combo (null — none): the printed effect
@@ -81,7 +81,8 @@ export function renderFight() {
     if (!f && res) { renderResult(el, res); return; }
     S.ui.fightSnap = { mon: f.mon, seat: f.seat };
     const duel = f.kind === 'duel';
-    // Witcher fight: a participant always sees itself below and the opponent on top.
+    // Witcher fight: a participant always renders itself; the panels are laid out by role —
+    // attacker on the left, defender/monster on the right (see the grid columns below).
     const focus = focusSeat = duel && (S.you === f.att || S.you === f.def) ? S.you : f.seat;
     const fighter = v.players[focus];
     const mine = f.seat === S.you;
@@ -121,10 +122,17 @@ export function renderFight() {
         ...(f.vt && f.vt.ns.length ? [`<span class="vt" title="${esc(f.vt.ns.map(n => ROMAN[n - 1] + ': ' + vulnText(f.mon, n)).join('\n'))}">${icon('skull', 'c-vuln')} уязвимости: ${f.vt.ns.map(n => ROMAN[n - 1]).join(', ')}</span>`] : []),
         ...(f.cur && f.cur.ign && f.stage === 'witcher' && (f.cur.ign.all || f.cur.ign.half) ? [`<span>монстр игнорирует ${f.cur.ign.all ? 'весь урон' : 'половину урона'}</span>`] : []),
     ] : [];
+    // The other witcher's fight turn (or a spectator watching it): its live combo takes the
+    // center — cards, damage, shield — instead of a bare "сражается" caption.
+    const oppTurn = duel && !mine;
+    const oppCombo = oppTurn && f.cur && f.cur.combo && f.cur.combo.length ? f.cur.combo : null;
     // The previous combo as one compact line (the cards themselves are in the log and discard).
-    const lastCombo = f.lastCombo && f.lastCombo.ids.length ? `<div class="lastcombo"><span>Прошлая комбинация:</span> ${f.lastCombo.ids.map(id => esc(CARDS[id].name)).join(' › ')} <span class="fx dmg">${icon('sword')}<b>${f.lastCombo.dmg}</b></span></div>` : '';
+    const lastCombo = !oppCombo && f.lastCombo && f.lastCombo.ids.length ? `<div class="lastcombo"><span>Прошлая комбинация:</span> ${f.lastCombo.ids.map(id => esc(CARDS[id].name)).join(' › ')} <span class="fx dmg">${icon('sword')}<b>${f.lastCombo.dmg}</b></span></div>` : '';
 
-    const comboHtml = combo.length ? combo.map((id, i) => {
+    const comboHtml = oppCombo ? oppCombo.map((id, i) => (i ? '<span class="arrow">›</span>' : '') + actionCard(id, { order: i + 1 })).join('')
+        + `<span class="fx dmg">${icon('sword')}<b>${f.cur.dmgDealt || 0}</b></span>`
+        + (f.cur.shieldGain ? `<span class="fx shield">${icon('shield')}<b>+${f.cur.shieldGain}</b></span>` : '')
+        : combo.length ? combo.map((id, i) => {
         const prev = i > 0 ? CARDS[combo[i - 1]] : null;
         const arrow = !i ? '' : i === wlink ? `<span class="arrow blood" title="Трофей Цири: связь считается ${esc(COLOR_SHORT[CARDS[id].color])}">${icon('trophy')}</span>` : i === blood ? `<span class="arrow blood" title="Старшая Кровь: ${esc(COLOR_SHORT[CARDS[id].color])} связь">${icon('spec')}</span>` : '<span class="arrow">›</span>';
         const card = actionCard(id, { order: i + 1, cls: 'pick', linkHi: i < combo.length - 1 && i + 1 !== blood ? (i + 1 === wlink ? wlinkIndex(CARDS[id]) : linkIndex(CARDS[id], CARDS[combo[i + 1]])) : null });
@@ -132,7 +140,7 @@ export function renderFight() {
         const ex = mage && CARDS[id].extra;
         const payBtn = ex ? `<button class="paytog ${pay.includes(i) ? 'on' : ''}" data-pay="${i}" title="${esc(`Доп. эффект за ${ex.all ? `всю энергию (не меньше ${ex.cost})` : `${ex.cost} энергии`}: ${mageFxText(ex.fx)}. Клик — включить/выключить.`)}">${pay.includes(i) ? '✓' : '+'} ${esc(mageFxText(ex.fx))} · ${ex.all ? `вся энергия (≥${ex.cost})` : `−${ex.cost} эн.`}</button>` : '';
         return arrow + (ex ? `<div class="paycard">${card}${payBtn}</div>` : card);
-    }).join('') : `<span class="empty">${myStage ? 'Кликайте карты руки по порядку: каждая следующая должна совпадать по цвету со связкой предыдущей' + (bOpt === null ? '. «Старшая Кровь» один раз за битву соединит две любые карты' : '') : mine ? 'Подождите…' : `${esc(fighter.name)} сражается`}</span>`;
+    }).join('') : oppTurn ? `<span class="empty">${f.stage === 'witcher' ? `${esc(v.players[f.seat].name)} собирает комбинацию…` : 'Ход готовится…'}</span>` : `<span class="empty">${myStage ? 'Кликайте карты руки по порядку: каждая следующая должна совпадать по цвету со связкой предыдущей' + (bOpt === null ? '. «Старшая Кровь» один раз за битву соединит две любые карты' : '') : mine ? 'Подождите…' : `${esc(fighter.name)} сражается`}</span>`;
 
     const fbtns = [];
     if (myStage && o) {
@@ -180,6 +188,11 @@ export function renderFight() {
 
     const flog = v.log.filter(l => l.i >= logFrom).slice(-14).map(l => `<div>${esc(l.t)}</div>`).join('');
     const ps = fighter;
+    // Attacker on the left, the defender/monster on the right (in a duel by the att/def roles,
+    // in a monster fight the witcher is the one attacking).
+    const attLeft = !duel || focus === f.att;
+    const monCol = attLeft ? 3 : 1;
+    const meCol = attLeft ? 1 : 3;
     el.innerHTML = `
     <div class="ftop"><b>${duel ? `Битва ведьмаков: ${esc(v.players[f.att].name)} против ${esc(v.players[f.def].name)}` : `${esc(fighter.name)} против: ${esc(m.name)}`}</b>
         <span class="turnbadge ${f.stage === 'witcher' && (!duel || mine) ? 'me' : ''}">${duel ? `Ходит ${esc(v.players[f.seat].name)} · ход ${Math.max(1, f.wTurns)}` : f.stage === 'witcher' ? `Ход ${isMage(v.players[f.seat]) ? 'чародея' : 'ведьмака'} ${Math.max(1, f.wTurns)}` : 'Ход монстра'}</span>
@@ -188,7 +201,7 @@ export function renderFight() {
         ${f.legend ? `<span class="turnbadge" title="Урон за каждый ход битвы игрока снижается на уровень брони (памятка «Легендарной охоты», по шкале трофеев)">${icon('shield')} броня ${f.armorBase}${f.cur && f.turn === 'witcher' && f.cur.armor !== f.armorBase ? ` (в этом ходу ${f.cur.armor})` : ''}</span>` : ''}
         <span class="turnbadge" title="Лимит по навыку алхимии">${(trailOn(v, 'bombs') ? elixirCategory(v, p) + ' и бомбы' : elixirCategory(v, p))}: ${f.elixirsUsed}</span>
         ${f.noAbility ? '<span class="turnbadge">Чёртов гриб: способность монстра не действует</span>' : ''}${f.moonDust ? '<span class="turnbadge">Лунная пыль: тип следующей атаки можно сменить</span>' : ''}</div>
-    ${duel ? oppPanel(v, f, opp) : `<div class="mon">
+    ${duel ? oppPanel(v, f, opp, monCol) : `<div class="mon" style="grid-column:${monCol};grid-row:2">
         <div id="fMonCard">${f.vuln || f.legend ? bigMonsterCard(f.mon, { life: f.lifeCount, dice: f.dice, cls: 'infight', armor: f.legend ? (f.cur && f.turn === 'witcher' ? Math.max(0, f.cur.armor - (f.cur.armorUsed || 0)) : f.armorBase) : null, hi: f.stage !== 'witcher' ? spN(f.lastAttack) : null }) : monsterCard(f.mon, { big: true, life: f.lifeCount })}</div>
         <div class="pool"><div class="stack" id="fPool">${f.lifeCount}</div><div>Запас жизни монстра<div class="lifebar"><i style="width:${lifePct}%"></i></div><small style="color:var(--dim)">сброс атак: ${f.monDiscard.length}</small></div></div>
     </div>`}
@@ -199,7 +212,7 @@ export function renderFight() {
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
         ${lastCombo}
     </div>
-    <div class="me">
+    <div class="me" style="grid-column:${meCol};grid-row:2">
         <div class="wit panel" id="fWit" style="border-color:${SCHOOLS[ps.school].color}">
             <div style="font-family:var(--serif);font-size:17px;color:var(--gold2)">${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</div>
             <div class="bigstat">
@@ -218,7 +231,7 @@ export function renderFight() {
 
     const fl = el.querySelector('.flog'); if (fl) fl.scrollTop = fl.scrollHeight;
     for (const c of el.querySelectorAll('.fhand .card.pick')) c.onclick = () => addCard(c.dataset.id);
-    for (const c of el.querySelectorAll('#fCombo .card')) c.onclick = () => { const i = S.ui.combo.indexOf(c.dataset.id); S.ui.combo = S.ui.combo.slice(0, i); S.ui.mpay = (S.ui.mpay || []).filter(x => x < i); if (typeof S.ui.blood === 'number' && S.ui.blood >= i) S.ui.blood = null; if (typeof S.ui.wlink === 'number' && S.ui.wlink >= i) S.ui.wlink = null; sfx('card'); renderFight(); };
+    if (!oppCombo) for (const c of el.querySelectorAll('#fCombo .card')) c.onclick = () => { const i = S.ui.combo.indexOf(c.dataset.id); S.ui.combo = S.ui.combo.slice(0, i); S.ui.mpay = (S.ui.mpay || []).filter(x => x < i); if (typeof S.ui.blood === 'number' && S.ui.blood >= i) S.ui.blood = null; if (typeof S.ui.wlink === 'number' && S.ui.wlink >= i) S.ui.wlink = null; sfx('card'); renderFight(); };
     for (const b of el.querySelectorAll('[data-blood]')) b.onclick = () => { toggleBlood(); };
     for (const b of el.querySelectorAll('[data-wlink]')) b.onclick = () => { toggleWlink(); };
     for (const b of el.querySelectorAll('[data-el]')) b.onclick = () => { sfx('elixir'); cmd({ t: 'elixir', id: b.dataset.el }, 'эликсир'); };
@@ -233,12 +246,26 @@ export function renderFight() {
     const clr = $('fClear'); if (clr) clr.onclick = () => { S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; renderFight(); };
 }
 
-/** Witcher fight: the opponent on top — school, shield, deck, hand, elixirs and witcher trophies. */
-function oppPanel(v, f, q) {
+/** Witcher fight: the opponent panel — school, shield, deck, hand, elixirs and witcher trophies.
+ *  On its fight turn a proper turn panel joins it: potions, bombs, specialization, mutagens and
+ *  the feed of what it actually did this turn — not just chat lines. */
+function oppPanel(v, f, q, col) {
     const sc = SCHOOLS[q.school];
     const onTurn = f.seat === q.seat;
     const tro = q.trophies.filter(t => t.kind === 'witcher').map(t => `<span class="turnbadge">${esc(trophyLabel(t))}</span>`).join('');
-    return `<div class="mon duel">
+    let turn = '';
+    if (onTurn) {
+        const chips = [];
+        for (const id of f.usedElixirs || []) { const nm = potionName(v, q, id); chips.push(`<span class="turnbadge" title="${esc(nm)}">${icon('elixir', 'c-forest')} ${esc(nm)}</span>`); }
+        for (const id of f.usedBombs || []) chips.push(`<span class="turnbadge" title="${esc(bombOf(id).text)}">${icon('bomb', 'c-bomb')} ${esc(bombOf(id).name)}</span>`);
+        if (f.once && f.once.spec) chips.push(`<span class="turnbadge">${icon('spec')} Специализация</span>`);
+        if (f.once && f.once.wCiri) chips.push(`<span class="turnbadge">${icon('trophy')} Трофей Цири</span>`);
+        for (const mid of q.mutagens || []) if (f.once && f.once['m' + mid]) chips.push(`<span class="turnbadge">${icon('elixir')} ${esc(mutagenName(v, q, mid))}</span>`);
+        const markIdx = S.ui.turnMark ? (v.log || []).indexOf(S.ui.turnMark) : -1;
+        const feed = (v.log || []).slice(markIdx >= 0 ? markIdx + 1 : 0).slice(-8);
+        turn = `<div class="oturn panel"><div class="ttl">Ход: ${esc(q.name)}</div>${chips.length ? `<div class="chips">${chips.join('')}</div>` : ''}<div class="feed">${feed.map(l => `<div>${esc(l.t)}</div>`).join('') || '<div>…</div>'}</div></div>`;
+    }
+    return `<div class="mon duel" style="grid-column:${col};grid-row:2">
         <div id="fMonCard" class="wit panel" style="border-color:${sc.color}">
             <div style="font-family:var(--serif);font-size:17px;color:var(--gold2)">${esc(q.name)} · ${esc(sc.name)}${onTurn ? ' · <span style="color:var(--gold)">ходит</span>' : ''}</div>
             <div class="bigstat">
@@ -250,6 +277,7 @@ function oppPanel(v, f, q) {
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь = колода + рука: ${q.deckCount + q.handCount} · сброс: ${q.discard.length}</div>
             ${tro ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${tro}</div>` : ''}
         </div>
+        ${turn}
         <div class="pool"><div style="font-size:13px;color:var(--dim);max-width:260px">Урон по ведьмаку: сначала щит, затем верх колоды, затем карты руки на выбор. Без карт в колоде и руке — потеря сознания.</div></div>
     </div>`;
 }
@@ -364,9 +392,13 @@ function renderResult(el, r) {
     $('fResOk').onclick = () => { S.ui.fightResult = null; renderFight(); };
 }
 
-/** Visual feedback for fight events (damage numbers, shakes). */
-export function fightEvents(events) {
+/** Visual feedback for fight events (damage numbers, shakes); `prev` marks where the current
+ *  fight turn's log lines start for the opponent-turn action feed. */
+export function fightEvents(events, prev) {
     for (const e of events) {
+        // A log-entry object, not an index: the log is trimmed at 600 lines, so only identity
+        // survives — the feed shows everything logged after this marker.
+        if (e.k === 'fightStart' || (e.k === 'fightTurn' && e.who === 'witcher')) S.ui.turnMark = prev && prev.log && prev.log.length ? prev.log[prev.log.length - 1] : null;
         if (e.k === 'monsterHit') { floatNum('fMonCard', '−' + e.n); const c = $('fMonCard'); if (c) { c.classList.remove('shake'); void c.offsetWidth; c.classList.add('shake'); } sfx('hit'); }
         if (e.k === 'witcherHit') { const id = S.view && S.view.fight && S.view.fight.kind === 'duel' && e.seat !== focusSeat ? 'fMonCard' : 'fWit'; floatNum(id, '−' + e.n); const c = $(id); if (c) { c.classList.remove('flash-red'); void c.offsetWidth; c.classList.add('flash-red'); } sfx('hit', 0.1); }
         if (e.k === 'monsterAttack') sfx('roar');

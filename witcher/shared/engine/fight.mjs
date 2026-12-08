@@ -1742,14 +1742,13 @@ STEPS.monsterTurn = (state) => {
         push(state, F('monsterAttack', { type: r <= 3 ? 'strike' : 'bite' }));
         return;
     }
-    const chooser = f.chooser;
-    const cp = state.players[chooser];
-    if (cp.bot || cp.away) { push(state, F('monsterAttack', { type: botAttackType(state) })); return; }
-    ask(state, {
-        seat: chooser, kind: 'choice', ui: 'attack', title: 'Атака монстра',
-        text: `Вы выбираете, как ${MONSTER[f.mon].name} атакует ${p.name}: удар или укус. Затем откроется верхняя карта запаса жизни монстра.`,
-        options: [{ id: 'strike', label: 'Удар' }, { id: 'bite', label: 'Укус' }], op: 'monsterAttackChosen', args: { fight: 1 },
-    });
+    // The strike/bite pick happens before the card is revealed: a blind guess nobody can base
+    // anything on, and it stalled the table waiting for another player. It is a coin flip for
+    // everyone now (decision in 02-decisions); monsters whose type is chosen after the reveal
+    // (`chooseType` above) keep their real, informed choice.
+    const flip = randInt(state, 2) ? 'strike' : 'bite';
+    log(state, `Подброс монетки за ${MONSTER[f.mon].name}: ${flip === 'strike' ? 'орёл — удар' : 'решётка — укус'}`);
+    push(state, F('monsterAttack', { type: flip }));
 };
 STEPS.oscarAsk = (state) => {
     const f = state.fight, p = fp(state);
@@ -1772,8 +1771,7 @@ function worstAttack(state, ids) {
     const loss = (id) => !ATTACK[id] ? 6 : Math.max(cardLoss(state, p, ATTACK[id].strike, f.level), cardLoss(state, p, ATTACK[id].bite, f.level));
     return ids.slice().sort((a, b) => loss(b) - loss(a))[0];
 }
-STEPS.monsterAttackChosen = (state, step) => { push(state, F('monsterAttack', { type: step.choice })); };
-function botAttackType(state) { return randInt(state, 2) ? 'strike' : 'bite'; }
+
 
 /** Cards the witcher would lose to an attack (for MON-04 Туманник). */
 function cardLoss(state, p, a, level) {
