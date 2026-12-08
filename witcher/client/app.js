@@ -18,6 +18,22 @@ import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { RUIN } from '/shared/data/legend-data.mjs';
 
 let board = null;
+// The tab title follows the game: a human keeps this tab in the background and reads the
+// title to see whether the table is waiting for them.
+const TITLE0 = document.title;
+function updateTitle() {
+    const v = S.view;
+    if (!v) { document.title = TITLE0; return; }
+    let t = '';
+    if (v.stage === 'over') t = 'Игра окончена';
+    else if (v.prompt && v.prompt.seat === S.you) t = 'Ждут вашего решения';
+    else if (v.fight && v.fight.stage === 'witcher' && v.fight.seat === S.you) t = 'Ваш ход в битве';
+    else if (v.fight) t = 'Битва';
+    else if (S.options && S.options.acting) t = 'Ваш ход';
+    else if (v.prompt && v.players[v.prompt.seat]) t = `Ждём: ${v.players[v.prompt.seat].name}`;
+    else if (v.turn && v.players[v.turn.seat]) t = `Ходит ${v.players[v.turn.seat].name}`;
+    document.title = t ? `${t} — Ведьмак: Старый мир` : TITLE0;
+}
 function ensureBoard() {
     if (board) return board;
     board = S.board = new Board($('scene'), {
@@ -53,14 +69,14 @@ function onMessage(m) {
             break;
         case 'lobby':
             S.lobby = m;
-            if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); }
+            if (m.phase === 'lobby') { S.view = null; $('hud').classList.add('hidden'); hideGameLayers(); updateTitle(); }
             renderLobby();
             break;
         case 'state': onState(m); break;
         case 'error': toast(m.err); break;
         case 'notice': toast(m.text, 'info'); break;
         case 'chat': S.chat.push(m.msg); renderChat(); if (S.ui.tab !== 'chat') toast(`${m.msg.from}: ${m.msg.text}`, 'info'); break;
-        case 'reset': S.view = null; hideGameLayers(); break;
+        case 'reset': S.view = null; hideGameLayers(); updateTitle(); break;
     }
 }
 function hideGameLayers() {
@@ -70,6 +86,7 @@ function hideGameLayers() {
 function onState(m) {
     const prev = S.view;
     S.view = m.view; S.options = m.options; S.you = m.you; S.host = m.host; S.undo = m.undo;
+    updateTitle();
     if (m.chat && !S.chat.length) { S.chat = m.chat; renderChat(); }
     $('lobby').classList.add('hidden'); closeLobbyPreview();
     $('hud').classList.remove('hidden');
@@ -112,7 +129,8 @@ function feedback(events, prev) {
         switch (e.k) {
             case 'turn':
                 if (e.seat === S.you) { banner('Ваш ход', `Раунд ${v.round}`); sfx('turn'); }
-                else if (board && prev) board.focus(v.players[e.seat].loc, 9);
+                // Never steal the camera for a bot: a human keeps their own view of the table.
+                else if (board && prev && !v.players[e.seat].bot) board.focus(v.players[e.seat].loc, 9);
                 break;
             case 'move': sfx('step'); break;
             case 'draw': if (e.seat === S.you) sfx('draw'); break;
@@ -131,7 +149,7 @@ function feedback(events, prev) {
             case 'gold': sfx('coin'); break;
             case 'gear': sfx('trophy'); if (e.seat === S.you) banner(EVENTS[e.id] ? EVENTS[e.id].kind + ' — ' + EVENTS[e.id].name : 'Снаряжение', 'Карта остаётся у вас до конца игры', 1800); break;
             case 'keep': sfx('card'); if (e.seat === S.you) banner(e.name, 'Карта лежит перед вами', 1600); break;
-            case 'quest': sfx('card'); if (board && prev) setTimeout(() => board.focus(e.loc, 9), 300); break;
+            case 'quest': sfx('card'); if (board && prev && !(v.players[e.seat] && v.players[e.seat].bot)) setTimeout(() => board.focus(e.loc, 9), 300); break;
             case 'questDone': sfx('trophy'); break;
             case 'd6': sfx('dice'); break;
             case 'mutagenGain': sfx('elixir'); if (e.seat === S.you && MUTAGEN[e.id]) banner((altOn(v) && isMage(v.players[e.seat]) ? 'Глиф — ' : 'Мутаген — ') + mutagenName(v, v.players[e.seat], e.id), 'Срабатывает раз за битву', 1800); break;
@@ -172,7 +190,10 @@ window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
     }
     if (!S.view) { if (e.key === 'Enter' && $('lStart')) $('lStart').click(); return; }
-    for (const id of ['viewer', 'help']) if (!$(id).classList.contains('hidden') && e.key === 'Escape') { $(id).classList.add('hidden'); return; }
+    // While a viewer/help overlay is open only its own Esc works: a stray Enter must not
+    // answer a prompt hidden underneath.
+    const overlay = ['viewer', 'help'].find(id => !$(id).classList.contains('hidden'));
+    if (overlay) { if (e.key === 'Escape') $(overlay).classList.add('hidden'); return; }
     if (e.key === 'F1') { e.preventDefault(); openHelp(); return; }
     if (pokerKey(e)) { e.preventDefault(); return; }
     if (promptKey(e)) { e.preventDefault(); return; }
@@ -186,6 +207,8 @@ window.addEventListener('keydown', (e) => {
     if (k === 'r' || k === 'к') { S.ui.rowOpen = !S.ui.rowOpen; renderRow(S.view); return; }
     if (e.key === 'Home') { board && board.focus(null); return; }
     if (e.key === ' ') { e.preventDefault(); const p = S.view.turn ? S.view.players[S.view.turn.seat] : me(); if (p && board) board.focus(p.loc, 7.5); return; }
+    // Nothing is waiting for a confirmation: Enter opens the chat.
+    if (e.key === 'Enter') { const ci = $('chatInput'); if (ci) { ci.focus(); e.preventDefault(); } return; }
     if (!S.options || !S.options.acting || S.view.fight || S.view.prompt) return;
     // Physical keys (any layout). W/A/S/D are reserved for panning the camera (board.js).
     const c = e.code;

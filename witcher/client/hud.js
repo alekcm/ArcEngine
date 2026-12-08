@@ -52,7 +52,7 @@ function renderPlayers(v) {
                 <span title="Карты в руке">${icon('hand')}${p.handCount}</span>
                 <span title="Колода">${icon('deck')}${p.deckCount}</span>
                 ${isMage(p) ? `<span class="c-shield" title="Энергия (вне битвы — до уровня мудрости)">${icon('spec')}${p.shield}</span>` : `<span class="c-shield" title="Щит">${icon('shield')}${p.shield}</span>`}
-                <span title="${esc(elixirCategory(v, p))}" style="color:#7fd0b4">${icon('elixir')}${p.elixirs.length}</span>
+                <span title="${esc(elixirCategory(v, p) + (p.elixirs.length ? ': ' + p.elixirs.map(id => potionName(v, p, id) + ((p.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : ''))}" style="color:#7fd0b4">${icon('elixir')}${p.elixirs.length}</span>
                 ${(p.bombs || []).length ? `<span title="Бомбы: ${esc(p.bombs.map(b => bombOf(b).name).join(', '))}" class="c-bomb">${icon('bomb')}${p.bombs.length}</span>` : ''}
                 ${(p.mutagens || []).length ? `<span title="${esc(mutagenCategory(v, p))}: ${esc(p.mutagens.map(m => mutagenName(v, p, m)).join(', '))}" style="color:#9fd6e6">${icon('alchemy')}${p.mutagens.length}</span>` : ''}
                 ${(p.vulns || []).length ? `<span class="c-vuln" title="Жетоны уязвимостей (лицом вверх): ${esc(p.vulns.map(x => TERRAIN_NAME[x.terrain] + ' ' + VROMAN[x.n - 1]).join(', '))}">${icon('skull')}${p.vulns.length}</span>` : ''}
@@ -330,7 +330,7 @@ function renderMine(v) {
             ${btn({ id: 'zRemoved', label: `Убраны ${p.removed.length}`, small: true })}
         </div>`;
     $('zDeck').onclick = () => openMyDeck();
-    $('zDiscard').onclick = () => openViewer('Ваш сброс', p.discard.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
+    $('zDiscard').onclick = () => openViewer('Ваш сброс — сверху первая', p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zRemoved').onclick = () => openViewer('Убраны из игры', p.removed.map(id => actionCard(id, { small: true })).join('') || 'Пусто');
     $('zTroph').onclick = () => openPlayer(p.seat);
     for (const g of el.querySelectorAll('[data-vterrain]')) g.onclick = () => { const sl = v.slots.find(s2 => s2.terrain === g.dataset.vterrain && s2.mon); if (sl && BIG[sl.mon]) openViewer(`${MONSTER[sl.mon].name} — уязвимости`, `<div class="bigpair">${bigMonsterCard(sl.mon)}${bigMonsterBack(sl.mon, { have: myVulns(v, sl.terrain) })}</div>`); };
@@ -454,12 +454,13 @@ function openPlayer(seat) {
     const p = S.view.players[seat];
     const sc = SCHOOLS[p.school];
     const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${t.kind === 'monster' ? monsterCard(t.id, { trophy: true, cls: 'trophy-card' }) : t.kind === 'witcher' ? trophyCard(t) : `<div class="card skilltrophy"><div class="name" style="top:20%">${esc(trophyLabel(t))}</div></div>`}</div>`).join('');
-    openViewer(`${p.name} — ${sc.school}`, `<div style="width:100%;color:#d8ccb7;margin-bottom:8px">Уровень ${p.level}. ${SKILLS.map(s => `${skillName(p, s)} ${p.skills[s]}`).join(', ')}. Трофеи ведьмаков в запасе: ${p.witcherTrophies}. Побеждено монстров: ${p.monstersDefeated}.</div>
+    openViewer(`${p.name} — ${sc.school}`, `<div style="width:100%;color:#d8ccb7;margin-bottom:8px">Сейчас: ${esc(LOC[p.loc].name)}. Уровень ${p.level}. ${SKILLS.map(s => `${skillName(p, s)} ${p.skills[s]}`).join(', ')}. Трофеи ведьмаков в запасе: ${p.witcherTrophies}. Побеждено монстров: ${p.monstersDefeated}.</div>
         <h3 style="width:100%;margin:6px 0;color:var(--gold)">Трофеи (${p.track}/${WIN})</h3>${trophies || '<span style="color:var(--dim)">Пока нет</span>'}
         ${(p.mutagens || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">${esc(mutagenCategory(S.view, p))} (${p.mutagens.length})</h3>${p.mutagens.map(id => mutagenCard(id, { owner: p })).join('')}` : ''}
+        ${(p.elixirs || []).length || (p.bombs || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">${esc(elixirCategory(S.view, p))} (${p.elixirs.length})${(p.bombs || []).length ? ` · бомбы (${p.bombs.length})` : ''}</h3><div style="width:100%;color:#d8ccb7">${p.elixirs.map(id => esc(potionName(S.view, p, id)) + ((p.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') || 'нет'}${(p.bombs || []).length ? ` · ${p.bombs.map(b => esc(bombOf(b).name)).join(', ')}` : ''}</div>` : ''}
         ${p.gear.length || p.quests.length || (p.keeps || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Снаряжение, спутники и задания</h3>${p.gear.map(id => eventCard(id, { small: true })).join('')}${(p.keeps || []).map(k => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(k.card, { small: true, stage: 'outcome', pick: k.id.slice(-1) === 'A' ? 'a' : 'b' })}<span style="color:#d8ccb7;font-size:12px">${esc(k.name)}</span></div>`).join('')}${p.quests.map(q => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(q.id, { small: true, stage: 'outcome', pick: questPick(q.id) })}<span style="color:#d8ccb7;font-size:12px">→ ${esc((q.locs || [q.loc]).map(n => LOC[n].name).join(' / '))}</span></div>`).join('')}` : ''}
         ${(p.gifts || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Дары Дагона (${p.gifts.length})</h3>${p.gifts.map(g => giftCard(g)).join('')}` : ''}
-        <h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Сброс (${p.discard.length})</h3>${p.discard.map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>'}`);
+        <h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Сброс (${p.discard.length}) — сверху первая</h3>${p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>'}`);
 }
 export function openChoice(title, text, options, onPick) {
     const el = $('modal');
@@ -481,8 +482,9 @@ export function openHelp() {
     <tr><td><kbd>F</kbd> / <kbd>M</kbd></td><td>битва / медитация (исследование — только мышью)</td></tr>
     <tr><td><kbd>Q</kbd> / <kbd>E</kbd></td><td>выполнить задание / после события — к фазе III</td></tr>
     <tr><td><kbd>R</kbd></td><td>показать ряд карт</td></tr>
-    <tr><td><kbd>Enter</kbd></td><td>подтвердить (оплата, комбинация, выбор)</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>подтвердить (оплата, комбинация, выбор); когда ничего не ждёт — открыть чат</td></tr>
     <tr><td><kbd>Esc</kbd></td><td>отмена / закрыть окно</td></tr>
+    <tr><td>Колода / Свернуть</td><td>в окне выбора: посмотреть колоду или стол; <kbd>Enter</kbd>/<kbd>Esc</kbd> вернут окно</td></tr>
     <tr><td><kbd>Z</kbd></td><td>отменить своё последнее действие (если оно ничего не открыло)</td></tr>
     <tr><td><kbd>1</kbd>–<kbd>9</kbd></td><td>в битве — добавить карту руки в комбинацию; в событиях — выбрать вариант</td></tr>
     <tr><td><kbd>Alt</kbd> + наведение</td><td>увеличить карту (ряд, рука, битва)</td></tr>

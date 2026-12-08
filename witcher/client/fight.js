@@ -245,7 +245,7 @@ function oppPanel(v, f, q) {
                 <span class="c-shield">${icon(isMage(q) ? 'spec' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('shield')}${q.barrier}<small>барьер</small></span>` : ''}
                 <span>${icon('deck')}${q.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${q.handCount}<small>рука</small></span>
-                <span>${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
+                <span title="${esc(q.elixirs.length ? q.elixirs.map(id => potionName(v, q, id) + ((q.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : 'Эликсиров нет')}">${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>
             </div>
             <div style="font-size:12px;color:var(--dim);text-align:center">Жизнь = колода + рука: ${q.deckCount + q.handCount} · сброс: ${q.discard.length}</div>
             ${tro ? `<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:center">${tro}</div>` : ''}
