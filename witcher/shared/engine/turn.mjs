@@ -306,27 +306,7 @@ STEPS.mutagenPick2Do = (state, step) => {
 };
 
 /** The alternative balance, cities: choose the exact potion (no recipe upgrade, no bomb swap). */
-STEPS.gainElixirPick = (state, step) => {
-    const p = state.players[step.seat];
-    const avail = availablePotions(state);
-    if (!altOn(state) || !avail.length) { push(state, { op: 'gainElixir', seat: step.seat, n: 1, why: step.why }); return; }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ui: 'potion', ids: avail, min: 1, max: 1, title: String(step.why || 'Зелье'), text: 'Выберите конкретное зелье.', op: 'gainElixirPickDo', args: { seat: p.seat, why: step.why } });
-};
-STEPS.gainElixirPickDo = (state, step) => {
-    const p = state.players[step.seat];
-    const base = String((step.ids || [])[0] || '').split('#')[0];
-    if (!altOn(state) || !POTION[base]) { push(state, { op: 'gainElixir', seat: step.seat, n: 1, why: step.why }); return; }
-    let inst = takeElixirOfType(state, base);
-    if (!inst) {
-        state.elixirX = (state.elixirX || 0) + 1;
-        inst = base + '#x' + state.elixirX;
-    }
-    p.elixirs.push(inst);
-    log(state, `${p.name} берёт ${potionName(state, p, inst)}${step.why ? ` (${step.why})` : ''}`);
-    fx(state, { k: 'elixir', seat: p.seat, id: inst });
-    push(state, { op: 'elixirLimit', seat: p.seat });
-};
-/** Classic city pick: 1 of 3 random potions — take the chosen one (no recipe gate, no re-offer). */
+/** The alternative city pick: 1 of 3 random potions — take the chosen one (no re-offer). */
 STEPS.cityElixirPickDo = (state, step) => {
     const p = state.players[step.seat];
     const base = String((step.ids || [])[0] || '').split('#')[0];
@@ -349,9 +329,9 @@ STEPS.gainElixir = (state, step) => {
     const next = { ...step, n: n - 1, asked: false };
     // «По следу монстра»: each elixir may be taken as a bomb instead (one question per elixir).
     if (!step.asked && !bombOfferError(state, p)) { askElixirOrBomb(state, p, step); return; }
-    // Classic cities: the player picks 1 of 3 random potions (the bomb offer comes first and is
-    // answered before the pick). One available potion — no prompt, take it at once.
-    if (step.pick3 && !p.bot && !p.away) {
+    // The alternative balance: the player picks 1 of 3 random potions (the bomb offer comes
+    // first and is answered before the pick). One available potion — no prompt, take it at once.
+    if (step.pick3 && !p.away) {
         const pool = shuffle(state, availablePotions(state).slice()).slice(0, 3);
         if (pool.length > 1) {
             ask(state, {

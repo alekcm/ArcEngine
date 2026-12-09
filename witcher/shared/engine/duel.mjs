@@ -241,17 +241,10 @@ STEPS.duelCleanup = (state) => {
         p.deck = shuffle(state, [...p.deck, ...p.discard.splice(0), ...p.hand.splice(0)]);
         if (state.rules && state.rules.elixirReturn && s.usedElixirs.length && p.gold > 0) back.push({ op: 'elixirReturnAsk', seat: p.seat, ids: s.usedElixirs.slice() });
         // The alternative balance (the house rule is forced off there): by the Alchemy skill — 1/2/2 potions for 2/1/0 gold, the skill trophy raises the count to 4.
-        else if (altOn(state) && s.usedElixirs.length) {
-            const lvl = p.skills.alchemy;
-            let max = lvl >= 3 ? 2 : lvl >= 2 ? 1 : 0;
-            const cost = lvl >= 4 ? 0 : lvl >= 3 ? 1 : 2;
-            if (hasSkillTrophy(p, 'alchemy')) max = 4;
-            if (max > 0 && (cost === 0 || p.gold >= cost)) back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, cost });
-        }
-        // Classic balance (the house rule above wins when it is on): the skill-based return —
+        // The alternative balance (the house rule is forced off there): by the Alchemy skill —
         // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
         // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
-        else if (!altOn(state) && s.usedElixirs.length) {
+        else if (altOn(state) && s.usedElixirs.length) {
             const lvl = p.skills.alchemy;
             const trophy = hasSkillTrophy(p, 'alchemy');
             const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;

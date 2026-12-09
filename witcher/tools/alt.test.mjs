@@ -278,7 +278,7 @@ test('альт: Неясыть по рецепту работает при ру�
     assert.equal(elixirError(st, p, 'POTION-06#7'), null, 'без рецепта: рука 1 разрешена');
 });
 
-test('альт: в городе с действием «эликсир» игрок выбирает конкретное зелье', () => {
+test('альт: в городе с действием «эликсир» игрок выбирает 1 из 3 случайных зелий', () => {
     const st = newGame({ seed: 8, balance: 'alt' });
     const p = st.players[0];
     p.loc = 11;                        // LOC_ACTIONS: зелья
@@ -287,69 +287,105 @@ test('альт: в городе с действием «эликсир» игр�
     const before = p.elixirs.length;
     ok(apply(st, 0, { t: 'loc' }));
     assert.ok(st.prompt && st.prompt.ui === 'potion' && !st.prompt.recipe, 'выбор зелья, не рецепта');
+    assert.equal(st.prompt.ids.length, 3, '1 из 3 случайных');
     assert.ok(st.prompt.ids.every(id => /^POTION-0[1-7]$/.test(id)), 'базовые id зелий');
-    assert.ok(st.prompt.ids.includes('POTION-01'), 'в городе продаются и уже улучшенные зелья');
     const want = st.prompt.ids[st.prompt.ids.length - 1];
     ok(answerPrompt(st, [want]));
     assert.equal(p.elixirs.length, before + 1);
     assert.ok(p.elixirs[p.elixirs.length - 1].startsWith(want + '#'), 'взято выбранное зелье');
     assert.deepEqual(p.recipes, ['POTION-01'], 'покупка рецепт не улучшает');
-    // Classic balance: the same action is 1 of 3 random potions — the player picks one.
+    // Classic balance: a plain random elixir without a prompt.
     const c = newGame({ seed: 8 });
     const cp = c.players[0];
     cp.loc = 11;
     c.turn.moved = true;
     const cbefore = cp.elixirs.length;
     ok(apply(c, 0, { t: 'loc' }));
-    assert.ok(c.prompt && c.prompt.ui === 'potion', 'классика: выбор из 3 случайных зелий');
-    assert.equal(c.prompt.ids.length, 3, 'ровно 3 случайных');
-    const pick = c.prompt.ids[0];
-    ok(answerPrompt(c, [pick]));
+    assert.equal(c.prompt, null, 'классика: случайное зелье без выбора');
     assert.equal(cp.elixirs.length, cbefore + 1);
-    assert.ok(cp.elixirs[cp.elixirs.length - 1].startsWith(pick + '#'), 'взято выбранное зелье');
 });
 
 // ---------------------------------------------------------------------------------------------
-// Point 6: the after-battle elixir return by the Alchemy skill
+// Point 6: the after-battle elixir return by the Alchemy skill —
+// I: 1 for 2 gold, II: 1 for 1, III: 2 for 1 each, IV: 2 (the first free, the second 1 gold);
+// the skill trophy — 4 for free.
 // ---------------------------------------------------------------------------------------------
-test('альт: после битвы Алхимия 2 уровня возвращает 1 зелье за 2 золота (4 ур. — 2 за 0)', () => {
-    const st = fightScenario();
-    st.balance = 'alt';
-    const p = st.players[0];
-    p.skills.alchemy = 2;
-    p.gold = 5;
-    ok(apply(st, 0, { t: 'fight' }));
-    ok(apply(st, 0, { t: 'elixir', id: p.elixirs[0] }));
-    const el = st.fight.usedElixirs[0];
-    assert.equal(drive(st, { fightThrough: true, stop: () => !st.fight && (!st.prompt || st.prompt.ui === 'elixirBack') }), 'stop');
-    assert.ok(st.prompt && st.prompt.ui === 'elixirBack', 'предложен возврат');
-    assert.equal(st.prompt.cost, 2, '2 золота');
-    assert.equal(st.prompt.max, 1, '1 зелье');
-    assert.deepEqual(st.prompt.ids, [el]);
-    const gold = p.gold;
-    ok(answerPrompt(st, [el]));
-    assert.ok(p.elixirs.includes(el), 'зелье вернулось');
-    assert.equal(p.gold, gold - 2);
-    // Level 4: two elixirs for nothing.
-    const st4 = fightScenario();
-    st4.balance = 'alt';
-    const p4 = st4.players[0];
-    p4.skills.alchemy = 4;
-    p4.gold = 0;
-    ok(apply(st4, 0, { t: 'fight' }));
-    const e1 = p4.elixirs[0], e2 = p4.elixirs[1];
-    ok(apply(st4, 0, { t: 'elixir', id: e1 }));
-    ok(apply(st4, 0, { t: 'elixir', id: e2 }));
-    assert.equal(drive(st4, { fightThrough: true, stop: () => !st4.fight && (!st4.prompt || st4.prompt.ui === 'elixirBack') }), 'stop');
-    assert.ok(st4.prompt && st4.prompt.ui === 'elixirBack');
-    assert.equal(st4.prompt.cost, 0, '4 уровень — бесплатно');
-    assert.equal(st4.prompt.max, 2);
-    const g4 = p4.gold;
-    ok(answerPrompt(st4, [e1, e2]));
-    assert.ok(p4.elixirs.includes(e1) && p4.elixirs.includes(e2));
-    assert.equal(p4.gold, g4, 'без оплаты');
+test('альт: после битвы возврат по навыку Алхимии — таблица I–IV и трофей', () => {
+    /** Fight through to the return prompt with the given skill / gold / trophy / drinks. */
+    const back = ({ alchemy, gold = 5, trophy = false, drinks = 1 } = {}) => {
+        const st = fightScenario();
+        st.balance = 'alt';
+        const p = st.players[0];
+        p.skills.alchemy = alchemy;
+        p.gold = gold;
+        if (trophy) p.trophies.push({ kind: 'skill', id: 'SKILL-ALCHEMY#1' });
+        ok(apply(st, 0, { t: 'fight' }));
+        for (let i = 0; i < drinks; i++) {
+            ok(apply(st, 0, { t: 'elixir', id: p.elixirs[0] }));
+            // Some potions ask a question of their own (e.g. Петри) — answer it.
+            let g = 0;
+            while (st.prompt && g++ < 20) answerPrompt(st);
+        }
+        assert.equal(drive(st, { fightThrough: true, stop: () => !st.fight && (!st.prompt || st.prompt.ui === 'elixirBack') }), 'stop');
+        assert.ok(st.prompt && st.prompt.ui === 'elixirBack', 'предложен возврат');
+        return { st, p };
+    };
+    /** Answer the return with the first n potions; returns the gold before the payment. */
+    const answer = (st, n) => {
+        const pr = st.prompt;
+        const gold = st.players[pr.seat].gold;
+        ok(answerPrompt(st, pr.ids.slice(0, n)));
+        return gold;
+    };
+
+    // Level 1: 1 potion for 2 gold.
+    {
+        const { st, p } = back({ alchemy: 1 });
+        assert.deepEqual(st.prompt.price, [0, 2]);
+        assert.equal(st.prompt.max, 1);
+        const gold = answer(st, 1);
+        assert.equal(p.gold, gold - 2, '2 золота');
+        assert.equal(p.elixirs.length, 2, 'зелье вернулось');
+    }
+    // Level 2: 1 potion for 1 gold.
+    {
+        const { st, p } = back({ alchemy: 2 });
+        assert.deepEqual(st.prompt.price, [0, 1]);
+        assert.equal(st.prompt.max, 1);
+        const gold = answer(st, 1);
+        assert.equal(p.gold, gold - 1, '1 золото');
+        assert.equal(p.elixirs.length, 2, 'зелье вернулось');
+    }
+    // Level 3: 2 potions, 1 gold each (2 gold for both).
+    {
+        const { st, p } = back({ alchemy: 3, drinks: 2 });
+        assert.deepEqual(st.prompt.price, [0, 1, 2]);
+        assert.equal(st.prompt.max, 2);
+        const gold = answer(st, 2);
+        assert.equal(p.gold, gold - 2, 'по 1 золоту за каждое');
+        assert.equal(p.elixirs.length, 2, 'оба вернулись');
+    }
+    // Level 4: the first free, the second 1 gold (both affordable with 1 gold).
+    {
+        const { st, p } = back({ alchemy: 4, gold: 1, drinks: 2 });
+        assert.deepEqual(st.prompt.price, [0, 0, 1]);
+        assert.equal(st.prompt.max, 2);
+        const gold = answer(st, 2);
+        assert.equal(p.gold, gold - 1, 'первое бесплатно, второе за 1 золото');
+        assert.equal(p.elixirs.length, 2, 'оба вернулись');
+    }
+    // The skill trophy: 4 potions for free. The trophy also grants 2 elixirs in the fight
+    // (2 from the scenario + 2 = 4 in hand), and the drink limit equals the skill.
+    {
+        const { st, p } = back({ alchemy: 4, trophy: true, drinks: 4 });
+        assert.deepEqual(st.prompt.price, [0, 0, 0, 0, 0]);
+        assert.equal(st.prompt.max, 4, 'трофей — 4 эликсира');
+        const gold = answer(st, 4);
+        assert.equal(p.gold, gold, 'возврат бесплатный');
+        assert.equal(p.elixirs.length, 4, 'все 4 вернулись');
+    }
     // The house rule stays off in the alternative balance.
-    assert.equal(st.rules.elixirReturn, false);
+    assert.equal(newGame({ balance: 'alt' }).rules.elixirReturn, false);
 });
 
 // ---------------------------------------------------------------------------------------------

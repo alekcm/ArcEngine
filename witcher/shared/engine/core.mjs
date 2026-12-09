@@ -339,10 +339,9 @@ function turnCmd(state, p, cmd) {
                     if (c && !c.err) push(state, { op: 'locHunt', seat: p.seat, slot: Number(c.id) });
                     break;
                 }
-                case 'elixir': mark(); push(state, altOn(state)
-                    ? { op: 'gainElixirPick', seat: p.seat, n: 1, why: LOC[p.loc].name }
-                    // Classic balance: 1 of 3 random potions (the bomb offer still comes first).
-                    : { op: 'gainElixir', seat: p.seat, n: 1, why: LOC[p.loc].name, pick3: true }); break;
+                // The alternative balance: 1 of 3 random potions (the bomb offer still comes
+                // first); classic keeps a plain random elixir without a prompt.
+                case 'elixir': mark(); push(state, { op: 'gainElixir', seat: p.seat, n: 1, why: LOC[p.loc].name, ...(altOn(state) ? { pick3: true } : {}) }); break;
                 case 'poker': mark(); push(state, { op: 'pokerStart', seat: p.seat, vs: 'town', loc: true }); push(state, { op: 'trapCheck', seat: p.seat, on: 'poker' }); break;
                 case 'poor': {
                     mark();

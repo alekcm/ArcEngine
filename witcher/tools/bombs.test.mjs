@@ -12,8 +12,8 @@ import { BOMBS_IN_PLAY } from '../shared/data/bombs-data.mjs';
 import { playGame } from './sim.mjs';
 
 const ok = (r) => assert.ok(r.ok, r.err);
-function game({ exp = ['trail'], rules = {}, seed = 4 } = {}) {
-    const st = createGame({ seed, exp, rules, players: [{ name: 'P0', school: 'bear' }, { name: 'P1', school: 'cat' }] });
+function game({ exp = ['trail'], rules = {}, seed = 4, balance } = {}) {
+    const st = createGame({ seed, exp, rules, balance, players: [{ name: 'P0', school: 'bear' }, { name: 'P1', school: 'cat' }] });
     while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
     return st;
 }
@@ -56,13 +56,24 @@ test('не больше 4 бомб; правило стола — вид бом�
     ok(apply(st, 0, { t: 'answer', choice: 'bomb' }));
     ok(apply(st, 0, { t: 'answer', ids: ['POTION-02#9'] }));
     assert.equal(st.prompt.ui, 'bombType');
-    assert.equal(st.prompt.options.length, 3, 'вид бомбы — один из 3 случайных');
-    const pick = st.prompt.options[0].id;
-    ok(apply(st, 0, { t: 'answer', choice: pick }));
-    assert.ok(p.bombs[0].startsWith(pick + '#'));
+    assert.equal(st.prompt.options.length, BOMBS_IN_PLAY.length, 'классика: все виды на столе');
+    ok(apply(st, 0, { t: 'answer', choice: 'BOMB-04' }));
+    assert.ok(p.bombs[0].startsWith('BOMB-04#'));
     for (const id of ['BOMB-01', 'BOMB-02', 'BOMB-03']) give(st, p, id);
     step(st, { op: 'gainElixir', seat: 0, n: 1 });
     assert.equal(st.prompt, null, 'с 4 бомбами — только эликсир');
+    // The alternative balance: one of 3 random types instead of all of them.
+    const a = game({ rules: { bombs: true }, balance: 'alt' });
+    const ap = a.players[0];
+    ap.gold = 9; ap.elixirs = ['POTION-01#9', 'POTION-02#9'];
+    step(a, { op: 'gainElixir', seat: 0, n: 1 });
+    ok(apply(a, 0, { t: 'answer', choice: 'bomb' }));
+    ok(apply(a, 0, { t: 'answer', ids: ['POTION-02#9'] }));
+    assert.equal(a.prompt.ui, 'bombType');
+    assert.equal(a.prompt.options.length, 3, 'альт: 1 из 3 случайных');
+    const pick = a.prompt.options[0].id;
+    ok(apply(a, 0, { t: 'answer', choice: pick }));
+    assert.ok(ap.bombs[0].startsWith(pick + '#'));
 });
 
 /** A fight of seat 0 at its witcher stage (bots answer the rest). */
