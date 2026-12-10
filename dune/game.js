@@ -1690,6 +1690,30 @@
         });
         return;
       }
+      // Atreides alliance: the Atreides player may reveal one element in their ally's
+      // battle, as long as the Atreides are not the opponent in that battle.
+      const atreidesIsOpponent = current.aggressor === 'atreides' || current.defender === 'atreides';
+      const atreidesAllyPrescience = sideFaction !== 'atreides' && !atreidesIsOpponent && submitted.length
+        && state.players.some((entry) => entry.faction === 'atreides')
+        && DuneModel.allied('atreides', sideFaction, state.alliances)
+        && !encounter.allyPrescienceUsedBy;
+      if (atreidesAllyPrescience) {
+        const allyReveal = encounter.allyPrescienceReveal;
+        panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div><div class="auction-summary">План соперника записан. Атрейдесы — союзники «${safeText(faction(sideFaction).name)}» — могут применить Пресвидение за этот бой.</div>${allyReveal ? `<div class="auction-summary">Раскрыто: ${safeText(allyReveal.value?.name || 'ничего не используется')}.</div>` : `<form class="phase-action-form" id="allyPrescienceForm"><b>Пресвидение Атрейдесов за союзника</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="context-action" type="submit">Раскрыть элемент</button></form>`}<button class="text-action" type="button" id="continueAllyBattle">Продолжить план боя</button>`;
+        const allyForm = $('allyPrescienceForm');
+        if (allyForm) allyForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const element = new FormData(allyForm).get('element');
+          const result = DuneModel.useAtreidesAllyPrescience(state, sideFaction, element);
+          if (!result.ok) { showToast('Не удалось применить Пресвидение за союзника.'); return; }
+          render();
+        });
+        $('continueAllyBattle').addEventListener('click', () => {
+          encounter.allyPrescienceUsedBy = 'skipped';
+          render();
+        });
+        return;
+      }
       if (sideFaction === 'atreides' && submitted.length && !encounter.prescienceUsedBy) {
         panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div><div class="auction-summary">План соперника записан скрыто. Атрейдесы могут раскрыть один элемент перед составлением собственного плана.</div><form class="phase-action-form" id="prescienceForm"><b>Пресвидение Атрейдесов</b><label>Что раскрыть<select name="element"><option value="leader">Лидера или дешёвого героя</option><option value="weapon">Оружие</option><option value="defense">Защиту</option><option value="dial">Число на колесе</option></select></label><button class="context-action" type="submit">Раскрыть элемент</button><button class="text-action" type="button" id="skipPrescience">Пропустить</button></form>`;
         $('prescienceForm').addEventListener('submit', (event) => {

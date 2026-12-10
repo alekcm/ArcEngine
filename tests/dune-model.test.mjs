@@ -4532,3 +4532,24 @@ test('Бене Гессерит: советники разворачиваютс
   assert.equal(flipped.count, 1);
   assert.equal((state.armies.arrakeen || []).some((army) => army.faction === 'bene-gesserit' && army.count === 1), true);
 });
+
+test('Атрейдес применяют Пресвидение за союзника', () => {
+  const state = DuneModel.createGame(['atreides', 'fremen', 'harkonnen']);
+  state.alliances = [['atreides', 'fremen']];
+  state.armies = { 'arrakeen': [{ faction: 'fremen', count: 4 }, { faction: 'harkonnen', count: 4 }] };
+  state.phase = 6;
+  state.battleState = {
+    encounters: [{
+      siteId: 'arrakeen', aggressor: 'fremen', defender: 'harkonnen', remaining: ['fremen', 'harkonnen'],
+      plans: { harkonnen: { dial: 6 } },
+    }],
+    index: 0,
+  };
+  const result = DuneModel.useAtreidesAllyPrescience(state, 'fremen', 'dial');
+  assert.equal(result.ok, true);
+  assert.equal(result.value, 6);
+  assert.equal(result.forAlly, 'fremen');
+  assert.equal(state.battleState.encounters[0].allyPrescienceUsedBy, 'atreides');
+  assert.equal(DuneModel.useAtreidesAllyPrescience(state, 'fremen', 'dial').reason, 'used');
+  assert.equal(DuneModel.useAtreidesAllyPrescience(state, 'harkonnen', 'dial').reason, 'alliance');
+});

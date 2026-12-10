@@ -2786,6 +2786,41 @@ const DuneModel = {
     encounter.pendingAdvantageResponse = { kind: 'prescience', faction: opponent, usedBy: faction, resolved: false };
     return { ok: true, ...encounter.prescienceReveal };
   },
+  // Atreides alliance: Prescience may be used for an ally's battle as well.
+  useAtreidesAllyPrescience(state, allyFaction, element) {
+    if (!['leader', 'weapon', 'defense', 'dial'].includes(element)) return { ok: false, reason: 'invalid' };
+    const atreides = state?.players?.find((entry) => entry.faction === 'atreides');
+    if (!atreides || !allyFaction || allyFaction === 'atreides') return { ok: false, reason: 'faction' };
+    if (!this.allied('atreides', allyFaction, state.alliances)) return { ok: false, reason: 'alliance' };
+    const current = this.currentBattle(state);
+    if (!current || ![current.aggressor, current.defender].includes(allyFaction)) return { ok: false, reason: 'turn' };
+    const encounter = state.battleState.encounters[state.battleState.index];
+    if (encounter.allyPrescienceUsedBy) return { ok: false, reason: 'used' };
+    const opponent = allyFaction === current.aggressor ? current.defender : current.aggressor;
+    const plan = encounter.plans?.[opponent];
+    if (!plan) return { ok: false, reason: 'plan' };
+    if (element === 'dial' && this.noFieldTokenAt(state, current.siteId)) return { ok: false, reason: 'no-field' };
+    let value = null;
+    if (element === 'dial') value = Number(plan.dial) || 0;
+    if (element === 'leader') {
+      if (plan.leaderId) {
+        const leader = state.players.find((player) => player.faction === opponent)?.leaders?.find((entry) => entry.id === plan.leaderId);
+        value = leader ? { kind: 'leader', id: leader.id, name: leader.name } : null;
+      } else if (plan.cheapHeroCardId) {
+        const hero = state.players.find((player) => player.faction === opponent)?.hand?.find((card) => card.id === plan.cheapHeroCardId);
+        value = hero ? { kind: 'hero', id: hero.id, name: hero.name } : null;
+      }
+    }
+    if (element === 'weapon' || element === 'defense') {
+      const cardId = element === 'weapon' ? plan.weaponCardId : plan.defenseCardId;
+      const card = state.players.find((player) => player.faction === opponent)?.hand?.find((entry) => entry.id === cardId);
+      value = card ? { kind: 'card', id: card.id, name: card.name } : null;
+    }
+    encounter.allyPrescienceUsedBy = 'atreides';
+    encounter.allyPrescienceReveal = { faction: 'atreides', forAlly: allyFaction, opponent, element, value };
+    encounter.pendingAdvantageResponse = { kind: 'prescience', faction: opponent, usedBy: 'atreides', resolved: false, forAlly: allyFaction };
+    return { ok: true, ...encounter.allyPrescienceReveal };
+  },
   skipAtreidesPrescience(state, faction) {
     if (faction !== 'atreides') return { ok: false, reason: 'invalid' };
     const current = this.currentBattle(state);
