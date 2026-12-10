@@ -36,3 +36,48 @@
 .homeworld-meta { margin-top: 2px; color: #b9a586; font-size: 11px; }
 .homeworld-text { margin-top: 5px; color: #e7d8bd; }
 .homeworld-occupied { margin-top: 6px; padding-top: 5px; border-top: 1px dashed rgba(255, 140, 110, 0.35); color: #ffb9a2; }
+
+/* Homeworld fields on the map ring (Ecaz & Moritani homeworld variant) */
+.homeworld-sites { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.homeworld-field {
+  position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  min-width: 74px; padding: 5px 8px 6px; pointer-events: auto;
+  border: 1px solid var(--faction-color); border-radius: 12px;
+  background: linear-gradient(160deg, #1b1710f0, #0e0c09f7);
+  color: #f0e3c6; cursor: pointer; text-align: center;
+  box-shadow: 0 6px 18px #000a, inset 0 0 12px color-mix(in srgb, var(--faction-color), transparent 82%);
+  transition: transform .16s, box-shadow .16s, border-color .16s;
+}
+.homeworld-field:hover, .homeworld-field.selected {
+  transform: translate(-50%, -50%) scale(1.06);
+  box-shadow: 0 8px 22px #000c, 0 0 14px color-mix(in srgb, var(--faction-color), transparent 55%);
+}
+.homeworld-field.low { border-style: dashed; }
+.homeworld-field.occupied { border-color: #ff8a6a; }
+.homeworld-field.selected { border-color: #ffe0a0; }
+.homeworld-crest {
+  width: 20px; height: 20px; display: grid; place-items: center;
+  border: 1px solid var(--faction-color); border-radius: 50%;
+  color: var(--faction-color); font: 700 9px var(--serif);
+}
+.homeworld-label { font: 700 7px var(--font); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: #e7d7b4; }
+.homeworld-low { position: absolute; right: -4px; top: -6px; font-size: 8px; color: #ffbf7a; }
+.homeworld-flag { position: absolute; left: -4px; top: -6px; font-size: 9px; color: #ff8a6a; }
+.homeworld-pins { display: flex; gap: 1px; margin-top: 1px; }
+.homeworld-pin {
+  display: inline-flex; align-items: center; gap: 1px; padding: 0 3px;
+  border: 1px solid color-mix(in srgb, var(--faction-color), #fff 25%);
+  border-radius: 7px; background: var(--faction-color); color: #17130e;
+  font: 800 7px var(--serif); line-height: 1.5;
+}
+.homeworld-pin b { font-size: 7px; }
+@media (max-width: 560px) {
+  .homeworld-field { min-width: 54px; padding: 3px 5px 4px; }
+  .homeworld-label { font-size: 6px; }
+}
+.homeworld-reserve {
+  position: absolute; right: -6px; bottom: -6px; min-width: 16px; padding: 0 3px;
+  border: 1px solid #e5c47877; border-radius: 8px; background: #120f0bef;
+  color: #f2dcaa; font: 700 7px var(--font); line-height: 1.5;
+}

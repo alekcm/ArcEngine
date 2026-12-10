@@ -4643,3 +4643,29 @@ test('скрытая крепость Иксиан ставится после �
   assert.equal(state.hiddenMobileStrongholdSiteId, 'red-chasm');
   assert.equal(DuneModel.placeIxianHiddenStronghold(state, 'red-chasm', sites).reason, 'placed');
 });
+
+test('родные миры ложатся на карту кольцом: по полю на фракцию, без наложений', () => {
+  const two = DuneModel.createGame(['atreides', 'harkonnen']);
+  const fieldsTwo = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(two)));
+  assert.equal(fieldsTwo.length, 2);
+  assert.deepEqual(fieldsTwo.map((field) => field.name), ['Каландан', 'Гиеди Прайм']);
+  assert.deepEqual([fieldsTwo[0].x, fieldsTwo[0].y], [50, 14], 'первое поле — сверху по центру');
+  assert.deepEqual([fieldsTwo[1].x, fieldsTwo[1].y], [50, 86], 'второе — снизу');
+  const six = DuneModel.createGame(['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians']);
+  const fieldsSix = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six)));
+  assert.equal(fieldsSix.length, 6);
+  for (const field of fieldsSix) {
+    assert.ok(field.x >= 8 && field.x <= 92 && field.y >= 8 && field.y <= 92, `поле «${field.name}» не выходит за карту`);
+    assert.ok(Math.abs(Math.hypot(field.x - 50, field.y - 50) - DuneModel.HOME_WORLD_ORBIT.radius) < 0.5, 'все поля на одном радиусе');
+  }
+  for (let i = 0; i < fieldsSix.length; i += 1) for (let j = i + 1; j < fieldsSix.length; j += 1) {
+    assert.ok(Math.hypot(fieldsSix[i].x - fieldsSix[j].x, fieldsSix[i].y - fieldsSix[j].y) > 15, 'поля не накладываются друг на друга');
+  }
+  // Occupier and parked forces travel to the map field.
+  six.homeworldForces = { atreides: [{ faction: 'ecaz', count: 2 }] };
+  DuneModel.updateHomeworldOccupiers(six);
+  const caladan = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six))).find((field) => field.faction === 'atreides');
+  assert.equal(caladan.occupier, 'ecaz');
+  assert.deepEqual(JSON.parse(JSON.stringify(caladan.forces)), [{ faction: 'ecaz', count: 2 }]);
+  assert.equal(DuneModel.homeworldMapFields({ players: [] }).length, 0, 'пустой стол — пустое кольцо');
+});

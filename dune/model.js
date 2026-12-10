@@ -519,6 +519,36 @@ const DuneModel = {
       activeText: threshold === 'high' ? world.high : world.low,
     };
   },
+  // Homeworlds are drawn around Arrakis as an orbit ring: each faction in play gets
+  // its own field on the map, so forces parked there and the Occupier are visible
+  // without opening the side panel. The ring starts at the top and is split evenly
+  // between the factions that are actually seated.
+  // The map surface is a square box holding a letterboxed board image, so a share
+  // of the width and a share of the height are the same number of pixels: the ring
+  // is a plain circle. The printed disc spans 29.3% of the box, hence radius 36.
+  HOME_WORLD_ORBIT: { radius: 36, startAngle: -90 },
+  homeworldMapFields(state) {
+    const riders = (state?.players || []).map((entry) => entry.faction).filter((id) => this.homeworldFor(id));
+    const total = riders.length;
+    if (!total) return [];
+    const { radius, startAngle } = this.HOME_WORLD_ORBIT;
+    return riders.map((factionId, index) => {
+      const world = this.homeworldFor(factionId);
+      const angle = ((startAngle + (360 / total) * index) * Math.PI) / 180;
+      return {
+        key: `homeworld:${factionId}`,
+        faction: factionId,
+        id: world.id,
+        name: world.name,
+        x: Math.round((50 + radius * Math.cos(angle)) * 100) / 100,
+        y: Math.round((50 + radius * Math.sin(angle)) * 100) / 100,
+        threshold: this.homeworldThreshold(state, factionId),
+        occupier: this.homeworldOccupier(state, factionId),
+        forces: (state.homeworldForces?.[factionId] || []).filter((entry) => Number(entry.count) > 0),
+        reserve: Math.max(0, Number(state?.players?.find((entry) => entry.faction === factionId)?.reserve) || 0),
+      };
+    });
+  },
   // Shipping to a homeworld costs 1 spice per force (half, rounded up, for the
   // Guild). No faction but the Guild may ship its own forces from Arrakis to its
   // own homeworld; shipping between two homeworlds is always allowed.
