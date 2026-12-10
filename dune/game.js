@@ -2131,14 +2131,6 @@
       addLog(`Бене Гессерит развернули советника в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}»${result.fromReserve ? ' из резерва' : ' обратив бойца'}. Всего советников: ${DuneModel.beneGesseritAdvisorCount(state)}.`);
       render();
     });
-    const bgFlipForm = $('bgFlipForm');
-    if (bgFlipForm) bgFlipForm.addEventListener('submit', (event) => {
-      event.preventDefault();
-      const result = DuneModel.flipBeneGesseritAdvisors(state, String(new FormData(bgFlipForm).get('site')));
-      if (!result.ok) { showToast('Обратить советников можно только до фазы высадки.'); return; }
-      addLog(`Бене Гессерит обратили ${result.count} советников в бойцов в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}».`);
-      render();
-    });
     const troopCarrierForm = $('troopCarrierForm');
     if (troopCarrierForm) troopCarrierForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2521,6 +2513,19 @@
     if ((active.hand || []).some((card) => card.id === 'amal')) {
       forms.push(`<form class="phase-action-form" id="amalForm"><b>Амаль</b><small class="action-status">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="context-action" type="submit">Сыграть Амаль</button></form>`);
     }
+    // Karama against Richese advantages (CHOAM sheet: "how does Karama stop these").
+    const richeseInPlay = state.players.some((entry) => entry.faction === 'richese');
+    if (richeseInPlay && active.faction !== 'richese'
+      && (active.hand || []).some((card) => card.type === 'action' && card.id.startsWith('karama'))) {
+      const blocked = {
+        bidding: state.richeseLiquidationBlockedRound === state.round,
+        'black-market': state.richeseBlackMarketBlockedRound === state.round,
+        'no-field': state.richeseNoFieldBlockedRound === state.round,
+      };
+      const choices = [['bidding', 'Ликвидация (цена карт Ричез)'], ['black-market', 'Black Market'], ['no-field', 'No-Field']]
+        .filter(([id]) => !blocked[id]);
+      if (choices.length) forms.push(`<form class="phase-action-form" id="richeseKaramaBlockForm"><b>Karama · против Ричез</b><small class="action-status">Отмените одно преимущество Ричез до конца раунда: оплату ликвидации, Black Market или жетоны No-Field.</small><label>Преимущество<select name="advantage">${choices.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label><button class="context-action" type="submit">Отменить преимущество</button></form>`);
+    }
     // Bene Gesserit: advisors may flip to fighters any time before the shipping phase.
     if (active.faction === 'bene-gesserit' && DuneModel.beneGesseritAdvisorCount(state) > 0 && state.phase < 5) {
       forms.push(`<form class="phase-action-form" id="bgFlipForm"><b>Бене Гессерит · советники → бойцы</b><small class="action-status">До начала фазы высадки и движения можно обратить всех советников в области в бойцов.</small><label>Область<select name="site">${Object.entries(state.bgAdvisors || {}).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${count}</option>`).join('')}</select></label><button class="context-action" type="submit">Обратить в бойцов</button></form>`);
@@ -2554,6 +2559,24 @@
     }
     if (!forms.length) return;
     panel.insertAdjacentHTML('beforeend', forms.join(''));
+    const richeseKaramaBlockForm = $('richeseKaramaBlockForm');
+    if (richeseKaramaBlockForm) richeseKaramaBlockForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const advantage = String(new FormData(richeseKaramaBlockForm).get('advantage') || '');
+      const karamaCard = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('karama'));
+      const result = DuneModel.blockRicheseAdvantage(state, advantage);
+      if (!result.ok) { showToast('Не удалось отменить это преимущество.'); return; }
+      if (karamaCard) {
+        const index = active.hand.findIndex((card) => card.id === karamaCard.id);
+        if (index >= 0) {
+          const [played] = active.hand.splice(index, 1);
+          (state.treacheryDiscard ||= []).push(played);
+        }
+      }
+      const label = ({ bidding: 'Ликвидация', 'black-market': 'Black Market', 'no-field': 'No-Field' })[advantage] || advantage;
+      addLog(`«${faction(active.faction).name}» сыграли Karama против Ричез: преимущество «${label}» отменено до конца раунда.`);
+      render();
+    });
     const bgFlipFormAnytime = $('bgFlipForm');
     if (bgFlipFormAnytime) bgFlipFormAnytime.addEventListener('submit', (event) => {
       event.preventDefault();
