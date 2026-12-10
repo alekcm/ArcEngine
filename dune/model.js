@@ -523,15 +523,18 @@ const DuneModel = {
   // its own field on the map, so forces parked there and the Occupier are visible
   // without opening the side panel. The ring starts at the top and is split evenly
   // between the factions that are actually seated.
-  // The map surface is a square box holding a letterboxed board image, so a share
-  // of the width and a share of the height are the same number of pixels: the ring
-  // is a plain circle. The printed disc spans 29.3% of the box, hence radius 36.
-  HOME_WORLD_ORBIT: { radius: 36, startAngle: -90 },
+  // Homeworld fields sit in the dark band between the printed disc and the edge of
+  // the board image. The map surface is a square box holding the image, so a share of
+  // the width and a share of the height are the same number of pixels: the ring is a
+  // plain circle. Radius/rotation per seating are picked to keep the fields as far as
+  // possible from the printed territory labels (see tests: no field lands on a site).
+  HOME_WORLD_ORBIT: { radius: 41, startAngle: -90 },
+  HOME_WORLD_ORBIT_BY_COUNT: { 2: { radius: 41, startAngle: 6 }, 3: { radius: 41, startAngle: 0 }, 4: { radius: 44, startAngle: 54 }, 5: { radius: 41, startAngle: 36 }, 6: { radius: 41, startAngle: 56 } },
   homeworldMapFields(state) {
     const riders = (state?.players || []).map((entry) => entry.faction).filter((id) => this.homeworldFor(id));
     const total = riders.length;
     if (!total) return [];
-    const { radius, startAngle } = this.HOME_WORLD_ORBIT;
+    const { radius, startAngle } = this.HOME_WORLD_ORBIT_BY_COUNT?.[total] || this.HOME_WORLD_ORBIT;
     return riders.map((factionId, index) => {
       const world = this.homeworldFor(factionId);
       const angle = ((startAngle + (360 / total) * index) * Math.PI) / 180;

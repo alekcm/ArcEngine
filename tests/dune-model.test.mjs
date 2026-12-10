@@ -4652,31 +4652,44 @@ test('скрытая крепость Иксиан ставится после �
   assert.equal(DuneModel.placeIxianHiddenStronghold(state, 'red-chasm', sites).reason, 'placed');
 });
 
-test('родные миры ложатся на карту кольцом: по полю на фракцию, без наложений', () => {
-  const two = DuneModel.createGame(['atreides', 'harkonnen']);
-  const fieldsTwo = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(two)));
-  assert.equal(fieldsTwo.length, 2);
-  assert.deepEqual(fieldsTwo.map((field) => field.name), ['Каландан', 'Гиеди Прайм']);
-  assert.deepEqual([fieldsTwo[0].x, fieldsTwo[0].y], [50, 14], 'первое поле — сверху по центру');
-  assert.deepEqual([fieldsTwo[1].x, fieldsTwo[1].y], [50, 86], 'второе — снизу');
+test('родные миры ложатся на карту кольцом: по полю на фракцию, вне секторов', () => {
+  // Positions must stay clear of the printed territory labels, which live at the
+  // SITES anchors used by the UI.
+  const src = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
+  const sites = [...src.match(/const SITES = \[([\s\S]*?)\n  \];/)[1].matchAll(/id: '([^']+)'[^}]*x: ([\d.]+), y: ([\d.]+)/g)]
+    .map((match) => ({ id: match[1], x: Number(match[2]), y: Number(match[3]) }));
+  const counts = [2, 3, 4, 5, 6];
+  const names = { 2: ['Каландан', 'Гиеди Прайм'], 3: null, 4: null, 5: null, 6: null };
+  for (const count of counts) {
+    const rosters = [['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians', 'guild', 'choam', 'bene-gesserit', 'tleilaxu', 'richese', 'moritani']];
+    const roster = rosters[0].slice(0, count);
+    const state = DuneModel.createGame(roster);
+    const fields = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(state)));
+    assert.equal(fields.length, count, `${count} фракций — ${count} полей`);
+    if (names[count]) assert.deepEqual(fields.map((field) => field.name), names[count]);
+    for (const field of fields) {
+      assert.ok(field.x >= 9 && field.x <= 91 && field.y >= 9 && field.y <= 91, `поле «${field.name}» в пределах карты`);
+      for (const site of sites) {
+        assert.ok(Math.hypot(field.x - site.x, field.y - site.y) > 4.5,
+          `поле «${field.name}» не наезжает на территорию «${site.id}» (${count} фракций)`);
+      }
+    }
+    for (let i = 0; i < fields.length; i += 1) for (let j = i + 1; j < fields.length; j += 1) {
+      assert.ok(Math.hypot(fields[i].x - fields[j].x, fields[i].y - fields[j].y) > 20, 'поля не накладываются друг на друга');
+    }
+  }
+  const two = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(DuneModel.createGame(['atreides', 'harkonnen']))));
+  assert.deepEqual([Math.round(two[0].x), Math.round(two[0].y)], [91, 54], 'первое поле — справа, ниже экватора');
+  assert.deepEqual([Math.round(two[1].x), Math.round(two[1].y)], [9, 46], 'второе — слева, выше экватора');
   const six = DuneModel.createGame(['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians']);
-  const fieldsSix = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six)));
-  assert.equal(fieldsSix.length, 6);
-  for (const field of fieldsSix) {
-    assert.ok(field.x >= 8 && field.x <= 92 && field.y >= 8 && field.y <= 92, `поле «${field.name}» не выходит за карту`);
-    assert.ok(Math.abs(Math.hypot(field.x - 50, field.y - 50) - DuneModel.HOME_WORLD_ORBIT.radius) < 0.5, 'все поля на одном радиусе');
-  }
-  for (let i = 0; i < fieldsSix.length; i += 1) for (let j = i + 1; j < fieldsSix.length; j += 1) {
-    assert.ok(Math.hypot(fieldsSix[i].x - fieldsSix[j].x, fieldsSix[i].y - fieldsSix[j].y) > 15, 'поля не накладываются друг на друга');
-  }
-  // Occupier and parked forces travel to the map field.
   six.homeworldForces = { atreides: [{ faction: 'ecaz', count: 2 }] };
   DuneModel.updateHomeworldOccupiers(six);
   const caladan = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six))).find((field) => field.faction === 'atreides');
-  assert.equal(caladan.occupier, 'ecaz');
-  assert.deepEqual(JSON.parse(JSON.stringify(caladan.forces)), [{ faction: 'ecaz', count: 2 }]);
+  assert.equal(caladan.occupier, 'ecaz', 'оккупант виден на поле');
+  assert.deepEqual(caladan.forces, [{ faction: 'ecaz', count: 2 }], 'чужие отряды видны на поле');
   assert.equal(DuneModel.homeworldMapFields({ players: [] }).length, 0, 'пустой стол — пустое кольцо');
 });
+
 
 test('Call Sandworms: червь приходит в конце Nexus и щадит союзника, с которым договорились в Nexus', () => {
   const sites = [
