@@ -4555,3 +4555,27 @@ test('Атрейдес применяют Пресвидение за союзн
   assert.equal(DuneModel.useAtreidesAllyPrescience(state, 'fremen', 'dial').reason, 'used');
   assert.equal(DuneModel.useAtreidesAllyPrescience(state, 'harkonnen', 'dial').reason, 'alliance');
 });
+
+test('Фримены не гибнут от червя, а союзник защищён только по договорённости', () => {
+  const CITIES = [{ id: 'cielago-south', terrain: 'sand', sector: 3 }];
+  const state = DuneModel.createGame(['fremen', 'atreides']);
+  state.armies = { 'cielago-south': [{ faction: 'fremen', count: 3 }, { faction: 'atreides', count: 2 }] };
+  state.spiceOnMap = { 'cielago-south': 4 };
+  const eaten = DuneModel.devourWithWorm(state, 'cielago-south');
+  // The Fremen army survives, the unprotected Atreides force does not.
+  assert.equal((state.armies['cielago-south'] || []).find((army) => army.faction === 'fremen').count, 3);
+  assert.equal((state.armies['cielago-south'] || []).some((army) => army.faction === 'atreides'), false);
+  assert.equal(eaten.forces, 2);
+  assert.equal(eaten.spice, 4);
+  assert.equal(CITIES.length, 1);
+});
+
+test('Фрименский союзник защищён от червя при включённом праве', () => {
+  const state = DuneModel.createGame(['fremen', 'atreides']);
+  state.alliances = [{ members: ['fremen', 'atreides'], fremenPermissions: { atreides: { wormProtection: true } } }];
+  state.armies = { 'cielago-south': [{ faction: 'atreides', count: 2 }] };
+  state.spiceOnMap = { 'cielago-south': 3 };
+  const eaten = DuneModel.devourWithWorm(state, 'cielago-south');
+  assert.equal(eaten.forces, 0);
+  assert.equal(state.armies['cielago-south'][0].count, 2);
+});

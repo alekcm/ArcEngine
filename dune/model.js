@@ -3912,6 +3912,9 @@ const DuneModel = {
     const survivors = [];
     let lostForces = 0;
     for (const army of state.armies[siteId] || []) {
+      // Wormriders: the Fremen themselves are never devoured, and a Fremen alliance
+      // may extend the protection to an ally.
+      if (army.faction === 'fremen') { survivors.push(army); this.recordWormRideForces(state, siteId, [army]); continue; }
       if (this.fremenAlliancePermits(army.faction, 'wormProtection', state.alliances)) { survivors.push(army); continue; }
       const owner = state.players.find((player) => player.faction === army.faction);
       if (!owner) { survivors.push(army); continue; }
