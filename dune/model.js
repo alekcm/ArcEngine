@@ -534,7 +534,7 @@ const DuneModel = {
   // free band for homeworld fields is radius 44–48 that must also clear the printed
   // territory labels — the slots are found per seating rather than hard-coded.
   HOME_WORLD_ORBIT: {
-    minRadius: 43.5, maxRadius: 47.5, edgeMargin: 5.5, labelGap: 5.2,
+    minRadius: 43.5, maxRadius: 47.5, edgeMargin: 5.5, labelGap: 6.5,
     // Printed faction emblems on the black ring: top, right, bottom, left.
     obstacles: [{ x: 49.5, y: 7.1 }, { x: 86.8, y: 28.4 }, { x: 49.5, y: 93 }, { x: 11.8, y: 27.1 }],
   },
