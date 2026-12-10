@@ -4427,3 +4427,80 @@ test('Гильдия: Fold Space и блокировка Karama', () => {
   blocked.guildFoldSpaceBlockedRound = blocked.round;
   assert.equal(DuneModel.takeGuildFoldSpace(blocked).reason, 'karama');
 });
+
+test('Союзница Эказ сохраняет карту после проигранного боя', () => {
+  const state = DuneModel.createGame(['ecaz', 'atreides', 'harkonnen']);
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.alliances = [['ecaz', 'atreides']];
+  state.armies = { 'arrakeen': [{ faction: 'atreides', count: 4 }, { faction: 'harkonnen', count: 5 }] };
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  const weapon = { id: 'test-weapon', name: 'Крис-нож', type: 'weapon', weapon: 'kinetic' };
+  atreides.hand.push({ ...weapon });
+  const result = DuneModel.resolveBattle(state, 'arrakeen', 'atreides', 'harkonnen', {
+    atreides: { dial: 0, leaderId: atreides.leaders[0].id, weaponCardId: 'test-weapon' },
+    harkonnen: { dial: 4, leaderId: harkonnen.leaders[0].id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.winner, 'harkonnen');
+  // Without the Ecaz alliance the card would be discarded.
+  assert.equal(result.cardsDiscarded.atreides.includes('test-weapon'), false);
+  assert.equal(atreides.hand.some((card) => card.id === 'test-weapon'), true);
+});
+
+test('Союзный Харконнен называет предателя за союзника', () => {
+  const state = DuneModel.createGame(['harkonnen', 'atreides', 'fremen']);
+  state.alliances = [['harkonnen', 'atreides']];
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const fremen = state.players.find((player) => player.faction === 'fremen');
+  const fremenLeader = fremen.leaders[0];
+  harkonnen.traitorLeaderIds = [fremenLeader.id];
+  atreides.traitorLeaderIds = [];
+  fremen.traitorLeaderIds = [];
+  state.armies = { 'arrakeen': [{ faction: 'atreides', count: 4 }, { faction: 'fremen', count: 1 }] };
+  const result = DuneModel.resolveBattle(state, 'arrakeen', 'atreides', 'fremen', {
+    atreides: { dial: 1, leaderId: atreides.leaders[0].id, traitorBy: 'harkonnen' },
+    fremen: { dial: 0, leaderId: fremenLeader.id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.winner, 'atreides');
+  assert.equal(result.killedLeaders.some((entry) => entry.id === fremenLeader.id), true);
+});
+
+test('Навыки лидеров: Торговец пряностью и Риханская дешифровщица', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen'], { leaderSkills: true });
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.armies = { 'arrakeen': [{ faction: 'atreides', count: 5 }, { faction: 'harkonnen', count: 3 }] };
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  atreides.leaders[0].skill = 'spice-broker';
+  harkonnen.leaders[0].skill = null;
+  const spiceBefore = atreides.spice;
+  const result = DuneModel.resolveBattle(state, 'arrakeen', 'atreides', 'harkonnen', {
+    atreides: { dial: 4, leaderId: atreides.leaders[0].id },
+    harkonnen: { dial: 0, leaderId: harkonnen.leaders[0].id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.leaderSkillSpice, 2);
+  assert.ok(atreides.spice >= spiceBefore + 2);
+
+  const chain = DuneModel.createGame(['atreides', 'harkonnen'], { leaderSkills: true });
+  chain.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  chain.armies = { 'arrakeen': [{ faction: 'atreides', count: 5 }, { faction: 'harkonnen', count: 3 }] };
+  const a2 = chain.players.find((player) => player.faction === 'atreides');
+  const h2 = chain.players.find((player) => player.faction === 'harkonnen');
+  a2.leaders[0].skill = 'rihani-decipherer';
+  h2.leaders[0].skill = null;
+  const before = chain.traitorDeck.length;
+  const won = DuneModel.resolveBattle(chain, 'arrakeen', 'atreides', 'harkonnen', {
+    atreides: { dial: 4, leaderId: a2.leaders[0].id },
+    harkonnen: { dial: 0, leaderId: h2.leaders[0].id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(won.rihaniDecipherer, 'atreides');
+  const taken = DuneModel.useRihaniDecipherer(chain, 'atreides', 1);
+  assert.equal(taken.ok, true);
+  assert.equal(chain.traitorDeck.length, before - 1);
+  assert.equal(a2.traitorLeaderIds.length, 1);
+  assert.equal(DuneModel.useRihaniDecipherer(chain, 'atreides', 1).ok, false);
+});

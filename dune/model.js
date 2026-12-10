@@ -1130,6 +1130,20 @@ const DuneModel = {
     else return { ok: false, reason: 'advantage' };
     return { ok: true, advantage };
   },
+  // Rihani Decipherer: after a win the faction may take Traitor cards from the Traitor
+  // deck instead of revealing them.
+  useRihaniDecipherer(state, faction, count = 1) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!player) return { ok: false, reason: 'faction' };
+    if (state.rihaniDeciphererFaction !== faction) return { ok: false, reason: 'battle' };
+    const amount = Math.max(1, Math.trunc(Number(count) || 1));
+    const taken = (state.traitorDeck || []).splice(0, amount);
+    if (!taken.length) return { ok: false, reason: 'deck' };
+    player.traitorLeaderIds = [...(player.traitorLeaderIds || []), ...taken.map((card) => card.id)];
+    player.traitorLeaderId = player.traitorLeaderIds[0] || null;
+    state.rihaniDeciphererFaction = null;
+    return { ok: true, cards: taken.map((card) => ({ id: card.id, name: card.name })) };
+  },
   // Guild Troop Carrier, two extra shipment shapes: fly forces from a territory back to
   // the reserves, and cross-ship from one territory to another. Both cost the Guild
   // tariff (half price, rounded up) and use up the Guild's shipment action.
@@ -3301,7 +3315,7 @@ const DuneModel = {
       if (new Set(usedCardIds).size !== usedCardIds.length) return { ok: false, reason: 'duplicate-card', faction };
       const ecazSupportFaction = options.ecazSupportFaction === 'ecaz' && options.ecazSideFaction === faction ? 'ecaz' : null;
       const battleSpiceBonus = battleAdvantage === 'arrakeen' && spiceStrength > 0 ? 1 : 0;
-      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, sardaukarBonus, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, battleCard, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction };
+      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, sardaukarBonus, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, battleCard, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction, traitorBy: source.traitorBy || null };
     }
     const a = prepared[aggressorFaction];
     const b = prepared[defenderFaction];
@@ -3336,8 +3350,20 @@ const DuneModel = {
     const holdsTraitor = (player, leaderId) => Array.isArray(player.traitorLeaderIds)
       ? player.traitorLeaderIds.includes(leaderId)
       : player.traitorLeaderId === leaderId;
-    const aggressorReveals = !!(b.leader && !b.kwisatzHaderach && holdsTraitor(a.player, b.leader.id));
-    const defenderReveals = !!(a.leader && !a.kwisatzHaderach && holdsTraitor(b.player, a.leader.id));
+    // Harkonnen alliance: a Harkonnen ally may call the Traitor for the faction it backs.
+    // The ally's card must have been announced during Battle Plans (`traitorBy`).
+    const kHarkonnen = state.players.find((entry) => entry.faction === 'harkonnen');
+    const alliedCaller = (side, targetLeader) => {
+      if (!kHarkonnen || !targetLeader) return false;
+      const targetFaction = side.player.faction;
+      const sideAlliedWithHarkonnen = this.allied(targetFaction, 'harkonnen', state.alliances);
+      if (!sideAlliedWithHarkonnen) return false;
+      const declaredBy = side.traitorBy || targetLeader.traitorBy;
+      if (declaredBy && declaredBy === 'harkonnen') return holdsTraitor(kHarkonnen, targetLeader.id);
+      return false;
+    };
+    const aggressorReveals = !!((b.leader && !b.kwisatzHaderach && holdsTraitor(a.player, b.leader.id)) || alliedCaller(a, b.leader));
+    const defenderReveals = !!((a.leader && !a.kwisatzHaderach && holdsTraitor(b.player, a.leader.id)) || alliedCaller(b, a.leader));
     const traitorRevealed = aggressorReveals || defenderReveals;
     const choam = state.players.find((entry) => entry.faction === 'choam');
     for (const plan of [a, b]) {
@@ -3584,6 +3610,16 @@ const DuneModel = {
       const directive = options.cardDirectives?.[faction];
       const keepIds = new Set(directive?.keep || []);
       const discardIds = new Set(directive?.discard || []);
+      // Ecaz alliance: an ally that loses a decisive battle may keep one Treachery card
+      // it played. The card is chosen by the owning player (`options.ecazAllyKeepCardId`)
+      // and defaults to the first one played.
+      const ecazAllyKeep = faction !== winnerFaction && winnerFaction
+        && faction !== 'ecaz' && this.allied(faction, 'ecaz', state.alliances)
+        && state.players.some((entry) => entry.faction === 'ecaz');
+      const allyKeepId = ecazAllyKeep
+        ? (options.ecazAllyKeepCardId && plan.cardIds.includes(options.ecazAllyKeepCardId)
+          ? options.ecazAllyKeepCardId : plan.cardIds[0]) : null;
+      if (allyKeepId) keepIds.add(allyKeepId);
       for (const cardId of plan.cardIds) {
         const forcedKeep = keepIds.has(cardId);
         const forcedDiscard = discardIds.has(cardId);
@@ -3619,8 +3655,24 @@ const DuneModel = {
       }
     }
     const techTokenTransfer = winnerFaction && loserFaction ? this.transferTechToken(state, loserFaction, winnerFaction, options.techTokenChoice) : null;
+    // Passive leader skills resolved after the battle: the Spice Broker collects from the
+    // Bank on a win, and the Rihani Decipherer may take Traitor cards afterwards.
+    const winnerLeaderSkill = winnerFaction ? prepared[winnerFaction].leader?.skill : null;
+    let leaderSkillSpice = 0;
+    if (winnerFaction && winnerLeaderSkill === 'spice-broker') {
+      const winner = state.players.find((entry) => entry.faction === winnerFaction);
+      leaderSkillSpice = Math.min(2, Math.max(0, Number(state.spiceBank) || 0));
+      if (winner && leaderSkillSpice) {
+        winner.spice += leaderSkillSpice;
+        state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - leaderSkillSpice);
+      }
+    }
+    const rihaniDecipherer = winnerFaction && winnerLeaderSkill === 'rihani-decipherer' ? winnerFaction : null;
+    if (rihaniDecipherer) state.rihaniDeciphererFaction = rihaniDecipherer;
+    else state.rihaniDeciphererFaction = null;
     return {
-      ok: true, siteId, winner: winnerFaction, loser: loserFaction, tie: !explosion && score(a, b) === score(b, a), techTokenTransfer,
+      ok: true, siteId, winner: winnerFaction, loser: loserFaction,
+      leaderSkillSpice, rihaniDecipherer, tie: !explosion && score(a, b) === score(b, a), techTokenTransfer,
       winnerLeaderId: winnerFaction ? prepared[winnerFaction].leader?.id || null : null,
       winnerLeaderFaction: winnerFaction ? prepared[winnerFaction].leaderOwnerFaction : null,
       explosion, kwisatzHaderachUsed: [a, b].some((plan) => plan.kwisatzHaderach),
@@ -3630,7 +3682,15 @@ const DuneModel = {
       spicePaid: battleSpicePaid, spiceStrength: battleSpiceStrength,
       killedLeaders: killedLeaders.map(({ faction, leader }) => ({ faction, id: leader.id, name: leader.name, strength: leader.strength })),
       spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, returnedCapturedLeaders, ecazSupportLost,
-      cardsDiscarded: Object.fromEntries([aggressorFaction, defenderFaction].map((faction) => [faction, (faction !== winnerFaction || options.winnerKeepsCards === false) ? prepared[faction].cardIds.slice() : []])),
+      cardsDiscarded: Object.fromEntries([aggressorFaction, defenderFaction].map((faction) => {
+        const discarded = faction !== winnerFaction || options.winnerKeepsCards === false;
+        if (!discarded) return [faction, []];
+        // The Ecaz alliance lets the loser keep one card, so it is not reported/discarded.
+        const kept = faction !== winnerFaction && winnerFaction && faction !== 'ecaz'
+          && this.allied(faction, 'ecaz', state.alliances) && state.players.some((entry) => entry.faction === 'ecaz')
+          ? options.ecazAllyKeepCardId || prepared[faction].cardIds[0] : null;
+        return [faction, prepared[faction].cardIds.filter((cardId) => cardId !== kept)];
+      })),
       battleCards: battleCardNotices,
       strongholdCard: { advantage: battleAdvantage, dealt: this.strongholdCardFor(state, siteId) },
     };
