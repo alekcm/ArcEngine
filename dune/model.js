@@ -137,7 +137,10 @@ const DuneModel = {
   // Stronghold deck (DECK STRONGHOLDS): one card per stronghold, dealt face up at
   // setup. Each card repeats or replaces the printed stronghold advantage.
   STRONGHOLD_CARDS: [
-    { siteId: 'arrakeen', advantage: 'arrakeen', name: 'Арракин', text: 'При оплате боевой силы пряностью 2 пряности платит банк (ещё +1 сила).' },
+    // Arrakeen's card is the Bank subsidy: when paying spice for forces in a battle
+    // here, 2 spice are paid automatically by the Spice Bank (printed map advantage
+    // still adds its +1 strength).
+    { siteId: 'arrakeen', advantage: 'bank-subsidy', name: 'Арракин', text: 'При оплате пряности за силы в бою здесь 2 пряности автоматически платит банк.' },
     { siteId: 'carthag', advantage: 'carthag', name: 'Кархаг', text: 'Если вы не играете ядовитое оружие, любая неядовитая защита считается Сниффером.' },
     { siteId: 'habbanya-erg', advantage: 'habbanya-erg', name: 'Ситч Хаббанья', text: 'Победа при равенстве, несмотря на порядок бури или Сок сафо.' },
     { siteId: 'sietch-tabr', advantage: 'sietch-tabr', name: 'Ситч Табр', text: 'При победе получайте из банка половину силы, выставленной противником на колесе.' },
@@ -163,7 +166,7 @@ const DuneModel = {
   },
   strongholdCardName(advantage) {
     const card = this.STRONGHOLD_CARDS.find((entry) => entry.advantage === advantage);
-    return card ? card.name : advantage === 'bank-subsidy' ? 'Субсидия банка' : advantage;
+    return card ? card.name : advantage;
   },
   REVIVAL_LIMIT_WITH_RECRUITS: 7,
   // Storm deck (DECK STORM transcription): movement in sectors counter-clockwise,

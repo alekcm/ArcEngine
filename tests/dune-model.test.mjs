@@ -4159,6 +4159,8 @@ test('Колода крепостей раздаётся по одной кар�
   const cards = state.strongholdCards;
   assert.equal(Object.keys(cards).length, 6);
   assert.equal(cards.carthag, 'carthag');
+  // Arrakeen's printed card is the Bank subsidy ("2 spice is paid by the Bank").
+  assert.equal(cards.arrakeen, 'bank-subsidy');
   assert.equal(cards['tueks-sietch'], 'tueks-sietch');
   assert.equal(cards['hidden-mobile-stronghold'], 'copy');
   assert.equal(DuneModel.buildStrongholdDeck().length, 6);
