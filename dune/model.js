@@ -88,7 +88,533 @@ const DuneModel = {
     { id: 'truthtrance', name: 'Истинное внушение', type: 'action', copies: 1 },
     { id: 'weather-control', name: 'Контроль погоды', type: 'action', copies: 1 },
   ],
+  // Richese cache of Liquidation Treachery cards (faction sheet: "a separate cache
+  // of 10 Richese Treachery Cards ... not part of your hand").
+  RICHESE_LIQUIDATION_CARDS: [
+    { id: 'juice-of-sapho', name: 'Сок сафо', type: 'action', liquidation: true },
+    { id: 'distrans', name: 'Дистранс', type: 'action', liquidation: true },
+    { id: 'nullentropy-box', name: 'Ящик нуль-энтропии', type: 'action', liquidation: true },
+    { id: 'portable-snooper', name: 'Портативный сниффер', type: 'defense', defense: 'poison', liquidation: true },
+    { id: 'richese-lasgun', name: 'Лазган Ричез', type: 'weapon', weapon: 'lasgun', liquidation: true },
+    { id: 'holtzmann-shield', name: 'Щит Гольцмана', type: 'defense', defense: 'kinetic', liquidation: true },
+    { id: 'sapho-still', name: 'Сафо-дистиллятор', type: 'worthless', liquidation: true },
+    { id: 'metallurgical-suite', name: 'Металлургический комплект', type: 'worthless', liquidation: true },
+    { id: 'trade-contract', name: 'Торговый контракт', type: 'worthless', liquidation: true },
+    { id: 'heighliner-patent', name: 'Патент хайлайнера', type: 'worthless', liquidation: true },
+  ],
+  NO_FIELD_VALUES: [0, 3, 5],
+  // Storm deck (DECK STORM transcription): movement in sectors counter-clockwise,
+  // "pause" = the storm does not move, "marker" = reposition to the next faction marker.
+  STORM_CARDS: [
+    { id: 'storm-0', name: 'Буря стоит', move: 0, pause: true, note: 'Буря не движется; станция экологического контроля может сдвинуть её на 1 сектор.' },
+    { id: 'storm-1', name: 'Буря · 1 сектор', move: 1 },
+    { id: 'storm-2', name: 'Буря · 2 сектора', move: 2 },
+    { id: 'storm-3', name: 'Буря · 3 сектора', move: 3 },
+    { id: 'storm-5', name: 'Буря · 5 секторов', move: 5 },
+    { id: 'storm-6', name: 'Буря · 6 секторов', move: 6 },
+    { id: 'storm-7', name: 'Буря · фронт', move: 7 },
+    { id: 'storm-wheel', name: 'Колесо бури', move: 0, wheel: true, note: 'Две последние фракции в порядке бури скрыто выбирают 1–3; сумма задаёт ход бури.' },
+    { id: 'storm-marker', name: 'Метка бури', move: 0, marker: true, note: 'Буря переходит к маркеру следующей фракции и меняет первого игрока; силы в песках под ней погибают.' },
+  ],
+  // Nexus deck (DECK NEXUS transcription / Ecaz & Moritani rulebook p. 11): one card
+  // per faction with three effects — Betrayal (cancel that faction's advantage),
+  // Cunning (its own faction only) and Secret Ally (that faction absent from the game).
+  NEXUS_CARDS: [
+    { faction: 'atreides', betrayal: 'отменить обзор плана сражения Атрейдесов', cunning: 'заставить противника открыть ещё один элемент плана', secretAlly: 'узнать один элемент чужого плана в сражении' },
+    { faction: 'harkonnen', betrayal: 'отменить открытого предателя Харконненов', cunning: 'взять карту предателя и сдать одну обратно', secretAlly: 'взять две карты предателя в паузе ментата' },
+    { faction: 'bene-gesserit', betrayal: 'запретить Голос Бене Гессерит', cunning: 'перевернуть советников в бойцов', secretAlly: 'использовать Голос в сражении' },
+    { faction: 'ixians', betrayal: 'отменить торговую или технологическую способность Иксиан', cunning: 'считать всех субоидов полной силой в этом ходу', secretAlly: 'сбросить только что купленную карту и взять новую' },
+    { faction: 'choam', betrayal: 'заставить CHOAM сбросить случайную карту без компенсации', cunning: 'сбросить любую карту ради эффекта бесполезной карты', secretAlly: 'сбросить бесполезную карту за 2 пряности или посмотреть карту противника' },
+    { faction: 'moritani', betrayal: 'убрать жетон террора с поля', cunning: 'ставить жетон террора в любую территорию', secretAlly: 'сохранить одну карту из проигранного сражения' },
+    { faction: 'ecaz', betrayal: 'вернуть силы союзника Эказ в резерв', cunning: 'получить Дюка Видаля на этот ход', secretAlly: 'узнать, есть ли у игрока ваши лидеры в предателях' },
+    { faction: 'richese', betrayal: 'сбросить карту Ричез или забрать их оплату', cunning: 'использовать два жетона No-Field за одну переброску', secretAlly: 'сбросить купленную карту и взять новую' },
+    { faction: 'emperor', betrayal: 'заставить Императора платить за карту союзника либо отменить сардаукаров', cunning: 'считать 5 сил сардаукарами, если их нет в сражении', secretAlly: 'сохранить пряность при покупке карты или возродить 3 силы' },
+    { faction: 'guild', betrayal: 'забрать любую оплату перевозки себе', cunning: 'сделать вторую перевозку сразу после первой', secretAlly: 'перевозка по тарифу Гильдии и межпланетный переход' },
+    { faction: 'fremen', betrayal: 'запретить Фрименам езду на черве или двойной ход', cunning: 'проехать на черве из пустыни без сил', secretAlly: 'избежать потерь от червя или бесплатно возродить 3 силы' },
+    { faction: 'tleilaxu', betrayal: 'отменить открытого Танцора лиц', cunning: 'заменить открытых Танцоров лиц', secretAlly: 'бесплатно возродить лидера и 5 сил по 1 пряности' },
+  ],
+  buildNexusDeck(seed = 1) {
+    return this.shuffle(this.NEXUS_CARDS.map((card) => ({ ...card })), seed);
+  },
+  drawNexusCard(state) {
+    if (!Array.isArray(state.nexusDeck) || !state.nexusDeck.length) {
+      if (Array.isArray(state.nexusDeck) && state.nexusDeck.length === 0 && !state.nexusDeckEmpty) state.nexusDeckEmpty = true;
+      state.nexusDeck = this.buildNexusDeck((Number(state.rngSeed) || 1) + (Number(state.round) || 0));
+    }
+    if (!state.nexusDeck.length) state.nexusDeck = this.buildNexusDeck((Number(state.rngSeed) || 1) + (Number(state.round) || 0));
+    return state.nexusDeck.shift() || null;
+  },
+  // Rulebook: "If at the end of the Spice Blow and Nexus phase a Nexus occurred and
+  // at least one alliance exists, any player not in an alliance may draw one Nexus
+  // Card and keep it secret, or discard one they hold and draw a new one."
+  drawNexusCardsAtNexus(state) {
+    const awarded = [];
+    const nexusHappened = state.nexusRound === state.round && state.nexusWindowOpen !== true;
+    if (!nexusHappened || !(state.alliances || []).length) return { ok: false, awarded };
+    for (const player of state.players) {
+      if ((state.alliances || []).some((alliance) => (Array.isArray(alliance) ? alliance : alliance.members || []).includes(player.faction))) continue;
+      const card = this.drawNexusCard(state);
+      if (!card) continue;
+      if (player.faction === card.faction) {
+        // Own faction card may be discarded at once for a replacement.
+        const replacement = this.drawNexusCard(state);
+        if (replacement) { player.nexusCards = [...(player.nexusCards || []), replacement]; awarded.push({ faction: player.faction, card: replacement }); }
+        continue;
+      }
+      player.nexusCards = [...(player.nexusCards || []), card];
+      awarded.push({ faction: player.faction, card });
+    }
+    return { ok: true, awarded };
+  },
+  playNexusCard(state, faction, index = 0) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    const card = player?.nexusCards?.[index];
+    if (!player || !card) return { ok: false, reason: 'card' };
+    player.nexusCards.splice(index, 1);
+    (state.nexusDiscard || (state.nexusDiscard = [])).push(card);
+    state.nexusPlayed = { faction, card, round: state.round };
+    const isOwn = card.faction === faction;
+    const mode = isOwn ? 'cunning' : 'betrayal';
+    return { ok: true, faction, mode, card: card.name || `${card.faction} · ${mode}`, effect: isOwn ? card.cunning : card.betrayal };
+  },
+  // Discovery tokens (Ecaz & Moritani rulebook p. 12–13): six Discovery Spice Cards
+  // are shuffled into the Spice Deck; each drops 6 spice on a territory and a face
+  // down token. Five tokens are locations, three are one-shot rewards.
+  DISCOVERY_CARDS: [
+    { id: 'discovery-funeral-plain', site: 'funeral-plain', spice: 6, token: 'hiereg' },
+    { id: 'discovery-old-gap', site: 'old-gap', spice: 6, token: 'smuggler' },
+    { id: 'discovery-hagga-basin', site: 'hagga-basin', spice: 6, token: 'hiereg' },
+    { id: 'discovery-rock-outcroppings', site: 'rock-outcroppings', spice: 6, token: 'smuggler' },
+    { id: 'discovery-sihaya-ridge', site: 'sihaya-ridge', spice: 6, token: 'hiereg' },
+    { id: 'discovery-wind-pass-north', site: 'wind-pass-north', spice: 6, token: 'hiereg' },
+  ],
+  DISCOVERY_TOKENS: [
+    { id: 'discovery-stronghold', kind: 'location', type: 'hiereg', name: 'Крепость Хиерег', text: 'Считается обычной крепостью; при победе в ней — 1 пряность за каждую недиланную силу противника.' },
+    { id: 'discovery-charity', kind: 'location', type: 'hiereg', name: 'Сбор пряности', text: 'При сборе пряности в этой территории владелец получает 2 пряности из банка.' },
+    { id: 'discovery-weather', kind: 'location', type: 'hiereg', name: 'Ветровой проход', text: 'В фазе бури владелец может сдвинуть бурю на 1 сектор (не влияет на Контроль погоды).' },
+    { id: 'discovery-truthsayer', kind: 'location', type: 'hiereg', name: 'Правдивая пещера', text: 'Истинное внушение можно играть как Караму и наоборот.' },
+    { id: 'discovery-steal', kind: 'location', type: 'hiereg', name: 'Таможня контрабандистов', text: 'При сборе пряности владелец забирает 1 пряность из каждой добычи.' },
+    { id: 'discovery-movement', kind: 'reward', type: 'smuggler', name: 'Тайник с транспортом', text: 'Даёт 3 движения вместо обычного в один из следующих ходов.' },
+    { id: 'discovery-treachery', kind: 'reward', type: 'smuggler', name: 'Архив карт', text: 'Даёт карту предательства; если рука полна — взять и сбросить любую.' },
+    { id: 'discovery-spice', kind: 'reward', type: 'smuggler', name: 'Тайник пряности', text: 'Даёт 7 пряности из банка.' },
+  ],
+  // Spice Deck with Discovery cards mixed in (rulebook: "add these to the Spice Deck
+  // when using Discovery tokens").
+  buildSpiceDeck(state) {
+    const base = state.spiceDeckBase || this.SPICE_BLOW_DECK.map((card) => ({ ...card }));
+    const cards = state.discoveryEnabled === false ? base
+      : [...base, ...this.DISCOVERY_CARDS.map((card) => ({ ...card, discovery: true }))];
+    return this.shuffle(cards, state.rngSeed);
+  },
+  // Place a face-down Discovery token on the board for a Discovery Spice Card.
+  placeDiscoveryToken(state, card) {
+    if (!card || !(card.discovery || String(card.id || '').startsWith('discovery-'))) return null;
+    if (!Array.isArray(state.discoveryTokens) || !state.discoveryTokens.length) {
+      state.discoveryTokens = this.shuffle(this.DISCOVERY_TOKENS.map((token) => ({ ...token })), (Number(state.rngSeed) || 1) + 11);
+    }
+    const type = card.token === 'smuggler' ? 'smuggler' : 'hiereg';
+    const index = state.discoveryTokens.findIndex((token) => token.type === type);
+    const token = index >= 0 ? state.discoveryTokens.splice(index, 1)[0] : state.discoveryTokens.shift();
+    if (!token) return null;
+    const placed = { siteId: card.site, type, token: { ...token }, revealed: false, justRevealed: false };
+    state.discoveryOnMap = [...(state.discoveryOnMap || []).filter((entry) => entry.siteId !== card.site), placed];
+    return placed;
+  },
+  // Fremen may inspect Hiereg tokens, the Guild Smuggler tokens, without revealing.
+  peekDiscoveryToken(state, faction, siteId) {
+    const entry = (state?.discoveryOnMap || []).find((item) => item.siteId === siteId);
+    if (!entry) return { ok: false, reason: 'token' };
+    const allowed = entry.type === 'hiereg' ? 'fremen' : 'guild';
+    if (faction !== allowed && !state.players?.some((player) => player.faction === faction && player.discoveryInspector)) return { ok: false, reason: 'faction' };
+    return { ok: true, siteId, revealing: false, token: { ...entry.token } };
+  },
+  // Reveal a token during the Spice Collection phase from a territory with forces.
+  revealDiscoveryToken(state, faction, siteId, sites = []) {
+    const entry = (state?.discoveryOnMap || []).find((item) => item.siteId === siteId);
+    const player = state?.players?.find((item) => item.faction === faction);
+    if (!entry || !player) return { ok: false, reason: 'token' };
+    if (entry.revealed) return { ok: false, reason: 'revealed' };
+    const hasForces = (state.armies[siteId] || []).some((army) => army.faction === faction && army.count > 0);
+    if (!hasForces) return { ok: false, reason: 'forces' };
+    if (state.phase !== 7) return { ok: false, reason: 'phase' };
+    entry.revealed = true;
+    entry.justRevealed = true;
+    entry.owner = faction;
+    const token = entry.token;
+    if (token.kind === 'reward') {
+      if (token.id === 'discovery-spice') {
+        const paid = Math.min(7, Math.max(0, Number(state.spiceBank) || 0));
+        player.spice = (Number(player.spice) || 0) + paid;
+        state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - paid);
+      } else if (token.id === 'discovery-movement') {
+        player.discoveryMovementTokens = (Number(player.discoveryMovementTokens) || 0) + 1;
+      } else if (token.id === 'discovery-treachery') {
+        const card = this.drawTreacheryCard(state);
+        if (card) {
+          if (player.hand.length >= this.handLimitFor(state, player)) state.treacheryDiscard.push(card);
+          else player.hand.push(card);
+        }
+      }
+      state.discoveryOnMap = state.discoveryOnMap.filter((item) => item !== entry);
+    }
+    return { ok: true, siteId, token: { ...token }, kind: token.kind };
+  },
+  // Passive location effects used by other phases.
+  discoveryLocationAt(state, siteId, ids = []) {
+    const entry = (state?.discoveryOnMap || []).find((item) => item.siteId === siteId && item.revealed);
+    return entry && ids.includes(entry.token.id) ? entry : null;
+  },
+  clearJustRevealedDiscovery(state) {
+    for (const entry of state.discoveryOnMap || []) entry.justRevealed = false;
+  },
+  // Leadered by a faction occupying a weather location: shift the storm by one.
+  setDiscoveryStormAdjust(state, faction, adjust) {
+    const value = Math.trunc(Number(adjust));
+    if (![-1, 0, 1].includes(value)) return { ok: false, reason: 'value' };
+    const holder = (state?.discoveryOnMap || []).find((entry) => entry.revealed && entry.token.id === 'discovery-weather'
+      && (state.armies[entry.siteId] || []).some((army) => army.faction === faction && army.count > 0));
+    if (value !== 0 && !holder) return { ok: false, reason: 'location' };
+    state.discoveryStormAdjust = value;
+    return { ok: true, adjust: value };
+  },
+  // Leader Skills (DECK LEADER SKILLS): each skill has a passive effect and a bonus
+  // applied to the leader disc in battle. Skills are dealt face down and attached to
+  // a leader; `skill` lives on the leader object.
+  LEADER_SKILLS: [
+    { id: 'bureaucrat', name: 'Бюрократ', battle: 'противник уменьшает итог на 1 за каждую свою крепость', disc: 0 },
+    { id: 'diplomat', name: 'Дипломат', battle: 'недиланные силы отступают в пустую соседнюю территорию', disc: 0 },
+    { id: 'killer-medic', name: 'Медик-убийца', battle: '+3 к диску с ядом в защите', disc: 3 },
+    { id: 'swordmaster-ginaz', name: 'Мастер меча Гинаца', battle: '+3 к диску с крис-ножом', disc: 3 },
+    { id: 'master-of-assassins', name: 'Мастер убийц', battle: '+3 к диску с ядовитым оружием', disc: 3 },
+    { id: 'mentat', name: 'Ментат', battle: '+3 к диску при бесполезной карте', disc: 3 },
+    { id: 'planetologist', name: 'Планетолог', battle: '+2 к диску с зелёной картой', disc: 2 },
+    { id: 'prana-bindu', name: 'Прана-бинду', battle: '+3 к диску с кинетической защитой', disc: 3 },
+    { id: 'rihani-decipherer', name: 'Риханская дешифровщица', battle: 'после победы можно взять карты предателей', disc: 0 },
+    { id: 'spice-broker', name: 'Торговец пряностью', battle: 'пряность при движении и после победы', disc: 0 },
+    { id: 'truthsayer', name: 'Правдивая', battle: '+2 к диску', disc: 2 },
+  ],
+  // ------------------------------------------------- Homeworld runtime state --
+  homeworldFor(factionId) {
+    return this.HOMEWORLDS?.[factionId] || null;
+  },
+  // The printed interval gives the high-threshold advantage down to `lowMax`
+  // reserves; below it the low-threshold side of the card is active.
+  homeworldThreshold(state, factionId) {
+    const world = this.homeworldFor(factionId);
+    const player = state?.players?.find((entry) => entry.faction === factionId);
+    if (!world || !player) return 'high';
+    const reserve = Number(player.reserve);
+    if (!Number.isFinite(reserve)) return 'high';
+    return reserve > world.lowMax ? 'high' : 'low';
+  },
+  lowThresholdActive(state, factionId) {
+    return this.homeworldThreshold(state, factionId) === 'low';
+  },
+  // Occupier: a rival faction with forces standing on the homeworld. Allies may
+  // not ship to or occupy each other's homeworlds.
+  homeworldDisplayName(factionId) {
+    return this.homeworldFor(factionId)?.name || factionId;
+  },
+  homeworldOccupier(state, factionId) {
+    const world = this.homeworldFor(factionId);
+    const occupier = world ? state?.homeworldOccupiers?.[factionId] : null;
+    if (!occupier || occupier === factionId) return null;
+    if (!state.players?.some((entry) => entry.faction === occupier)) return null;
+    return occupier;
+  },
+  // Recomputes occupiers from the forces parked on each homeworld. Called after
+  // shipping, battles and at the Mentat pause.
+  // Ecaz Occupied: "Occupier or their ally gains Duke Vidal (and may revive him
+  // from the Tanks), overriding the Ecaz and Moritani advantage."
+  applyEcazHomeworldOccupied(state) {
+    const occupier = this.homeworldOccupier(state, 'ecaz');
+    if (!occupier || !state.players?.some((entry) => entry.faction === 'ecaz')) return { ok: false, reason: 'occupier' };
+    const tanksEntry = (state.leadersInTanks || []).find((entry) => entry.leaderId === this.DUKE_VIDAL.id);
+    // The occupier may revive Duke Vidal from the Tanks as part of taking him, so a
+    // Tanks copy does not block the transfer; a captured or ghola copy does.
+    const elsewhere = (state.capturedLeaders || []).some((entry) => entry.leaderId === this.DUKE_VIDAL.id)
+      || (state.gholaLeaders || []).some((entry) => entry.leaderId === this.DUKE_VIDAL.id);
+    if (elsewhere) return { ok: false, reason: 'vidal' };
+    if (state.dukeVidalOwner === occupier && !tanksEntry) return { ok: false, reason: 'owned' };
+    state.dukeVidalOwner = occupier;
+    state.dukeVidalTemporary = false;
+    if (tanksEntry) {
+      state.leadersInTanks = state.leadersInTanks.filter((entry) => entry !== tanksEntry);
+      const owner = state.players.find((entry) => entry.faction === occupier);
+      if (owner) owner.leaders = [...(owner.leaders || []).filter((leader) => leader.id !== this.DUKE_VIDAL.id), { ...this.DUKE_VIDAL }];
+    }
+    return { ok: true, occupier, revived: !!tanksEntry };
+  },
+  updateHomeworldOccupiers(state) {
+    if (!state) return {};
+    const next = {};
+    for (const factionId of Object.keys(this.HOMEWORLDS || {})) {
+      const groups = (state.homeworldForces?.[factionId] || []).filter((entry) => Number(entry.count) > 0 && entry.faction !== factionId);
+      const factions = [...new Set(groups.map((entry) => entry.faction))];
+      if (factions.length === 1) next[factionId] = factions[0];
+    }
+    state.homeworldOccupiers = next;
+    // Tupile is CHOAM's homeworld: keep the legacy Tupile occupant field in step.
+    if (state.players?.some((entry) => entry.faction === 'choam')) state.tupileOccupantFaction = next.choam || null;
+    return next;
+  },
+  setHomeworldOccupier(state, factionId, occupant = null) {
+    const world = this.homeworldFor(factionId);
+    if (!world) return { ok: false, reason: 'faction' };
+    if (occupant !== null) {
+      if (occupant === factionId) return { ok: false, reason: 'self' };
+      if (!state.players.some((entry) => entry.faction === occupant)) return { ok: false, reason: 'faction' };
+      if (this.allied(factionId, occupant, state.alliances)) return { ok: false, reason: 'ally' };
+      const list = state.homeworldForces?.[factionId] || (state.homeworldForces[factionId] = []);
+      if (!list.some((entry) => entry.faction === occupant && entry.count > 0)) list.push({ faction: occupant, count: 1 });
+      state.homeworldOccupiers = { ...(state.homeworldOccupiers || {}), [factionId]: occupant };
+      return { ok: true, occupant };
+    }
+    state.homeworldForces = { ...(state.homeworldForces || {}) };
+    delete state.homeworldForces[factionId];
+    state.homeworldOccupiers = { ...(state.homeworldOccupiers || {}) };
+    delete state.homeworldOccupiers[factionId];
+    return { ok: true, occupant: null };
+  },
+  // Full card state for the UI: threshold side, dial bonus, explosion cap, the
+  // currently active advantage/penalty text and the occupier.
+  homeworldStatus(state, factionId) {
+    const world = this.homeworldFor(factionId);
+    if (!world || !state?.players?.some((entry) => entry.faction === factionId)) return null;
+    const threshold = this.homeworldThreshold(state, factionId);
+    const occupier = this.homeworldOccupier(state, factionId);
+    const forces = (state.homeworldForces?.[factionId] || []).filter((entry) => entry.count > 0);
+    return {
+      faction: factionId, id: world.id, name: world.name, threshold,
+      dial: world.dial, explosionLoss: world.explosionLoss,
+      advantage: threshold === 'high' ? world.high : null,
+      penalty: threshold === 'low' ? world.low : null,
+      occupied: world.occupied, occupier, forces,
+      activeText: threshold === 'high' ? world.high : world.low,
+    };
+  },
+  // Shipping to a homeworld costs 1 spice per force (half, rounded up, for the
+  // Guild). No faction but the Guild may ship its own forces from Arrakis to its
+  // own homeworld; shipping between two homeworlds is always allowed.
+  shipToHomeworld(state, factionId, targetFactionId, count, options = {}) {
+    const player = state?.players?.find((entry) => entry.faction === factionId);
+    const target = state?.players?.find((entry) => entry.faction === targetFactionId);
+    const world = this.homeworldFor(targetFactionId);
+    const amount = Math.trunc(Number(count));
+    if (!state || state.phase !== 5 || !player || !target || !world) return { ok: false, reason: 'timing' };
+    if (!Number.isFinite(amount) || amount < 1) return { ok: false, reason: 'count' };
+    if (factionId === targetFactionId && factionId !== 'guild') return { ok: false, reason: 'own-homeworld' };
+    if (this.allied(factionId, targetFactionId, state.alliances) && factionId !== targetFactionId) return { ok: false, reason: 'ally' };
+    if (player.shipmentUsed) return { ok: false, reason: 'used' };
+    const fromHomeworld = options.fromHomeworld ? String(options.fromHomeworld) : null;
+    // `fromHomeworld` accepts either the world id (junction) or the faction id
+    // (guild) whose Homeworld card it is.
+    const sourceFaction = !fromHomeworld ? null
+      : this.HOMEWORLDS[fromHomeworld] ? fromHomeworld
+        : Object.keys(this.HOMEWORLDS).find((id) => this.HOMEWORLDS[id].id === fromHomeworld) || null;
+    if (fromHomeworld && !sourceFaction) return { ok: false, reason: 'source' };
+    // Forces parked on a homeworld are stored under the faction id; a world id
+    // key is accepted for convenience.
+    const worldForces = (factionId) => state.homeworldForces?.[factionId] || [];
+    if (sourceFaction) {
+      sourceList = worldForces(sourceFaction);
+    }
+    const fromArrakis = !fromHomeworld;
+    if (fromArrakis) {
+      const available = Math.max(0, Number(player.reserve) || 0);
+      if (amount > available) return { ok: false, reason: 'reserve', available };
+    } else {
+      const group = sourceList.find((entry) => entry.faction === factionId);
+      if (!group || amount > group.count) return { ok: false, reason: 'reserve', available: group?.count || 0 };
+    }
+    const baseCost = fromArrakis ? 1 : 1;
+    const cost = factionId === 'guild' ? Math.ceil(amount * baseCost / 2) : amount * baseCost;
+    if ((Number(player.spice) || 0) < cost) return { ok: false, reason: 'spice', cost };
+    player.spice -= cost;
+    const guild = state.players.find((entry) => entry.faction === 'guild');
+    const junctionOccupier = this.homeworldOccupier(state, 'guild');
+    if (cost && guild && factionId !== 'guild') {
+      // Low threshold on Junction: the Guild keeps half (rounded up) and the
+      // occupier collects the other half (rounded down).
+      if (this.lowThresholdActive(state, 'guild') || junctionOccupier) {
+        const half = Math.ceil(cost / 2);
+        guild.spice += half;
+        const rest = cost - half;
+        if (rest) {
+          if (junctionOccupier) {
+            const occupier = state.players.find((entry) => entry.faction === junctionOccupier);
+            if (occupier) occupier.spice += rest;
+            else state.spiceBank = (Number(state.spiceBank) || 0) + rest;
+          } else state.spiceBank = (Number(state.spiceBank) || 0) + rest;
+        }
+      } else guild.spice += cost;
+    } else if (cost) state.spiceBank = (Number(state.spiceBank) || 0) + cost;
+    if (sourceFaction) {
+      const group = worldForces(sourceFaction).find((entry) => entry.faction === factionId);
+      if (group) group.count -= amount;
+    } else {
+      player.reserve = Math.max(0, (Number(player.reserve) || 0) - amount);
+    }
+    const list = state.homeworldForces?.[targetFactionId] || (state.homeworldForces = { ...(state.homeworldForces || {}), [targetFactionId]: [] })[targetFactionId];
+    const group = list.find((entry) => entry.faction === factionId);
+    if (group) group.count += amount;
+    else list.push({ faction: factionId, count: amount });
+    player.shipmentUsed = true;
+    this.updateHomeworldOccupiers(state);
+    return { ok: true, count: amount, cost, target: world.id, homeworld: targetFactionId, occupier: this.homeworldOccupier(state, targetFactionId) };
+  },
+  // A battle on a homeworld: the native side dials with the card's bonus, the
+  // intruder with its own dial. Lasgun/shield explosions only remove the printed
+  // number of native forces, as on the Homeworld card.
+  resolveHomeworldBattle(state, targetFactionId, plans = {}) {
+    const world = this.homeworldFor(targetFactionId);
+    const native = state?.players?.find((entry) => entry.faction === targetFactionId);
+    const groups = (state?.homeworldForces?.[targetFactionId] || []).filter((entry) => entry.count > 0 && entry.faction !== targetFactionId);
+    if (!state || !world || !native || groups.length !== 1) return { ok: false, reason: 'occupier' };
+    const intruder = state.players.find((entry) => entry.faction === groups[0].faction);
+    if (!intruder) return { ok: false, reason: 'occupier' };
+    if (this.allied(targetFactionId, intruder.faction, state.alliances)) return { ok: false, reason: 'ally' };
+    const nativeDial = Math.max(0, Math.trunc(Number(plans[targetFactionId]?.dial) || 0));
+    const intruderDial = Math.max(0, Math.trunc(Number(plans[intruder.faction]?.dial) || 0));
+    if (nativeDial > native.reserve) return { ok: false, reason: 'dial', faction: targetFactionId };
+    if (intruderDial > groups[0].count) return { ok: false, reason: 'dial', faction: intruder.faction };
+    const nativeScore = nativeDial + world.dial;
+    const intruderScore = intruderDial;
+    const explosion = !!(plans[targetFactionId]?.lasgun && plans[intruder.faction]?.shield)
+      || !!(plans[intruder.faction]?.lasgun && plans[targetFactionId]?.shield);
+    if (explosion) {
+      const nativeLoss = Math.min(native.reserve, world.explosionLoss);
+      native.reserve = Math.max(0, native.reserve - nativeLoss);
+      native.tanks = (Number(native.tanks) || 0) + nativeLoss;
+      groups[0].count = 0;
+      state.homeworldForces[targetFactionId] = [];
+      this.updateHomeworldOccupiers(state);
+      return { ok: true, explosion: true, winner: null, nativeLoss, intruderLoss: intruderDial, homeworld: targetFactionId, scores: { [targetFactionId]: nativeScore, [intruder.faction]: intruderScore } };
+    }
+    const winner = nativeScore >= intruderScore ? targetFactionId : intruder.faction;
+    const nativeLoss = winner === targetFactionId ? Math.min(native.reserve, intruderDial) : Math.min(native.reserve, nativeDial);
+    native.reserve = Math.max(0, native.reserve - nativeLoss);
+    native.tanks = (Number(native.tanks) || 0) + nativeLoss;
+    const intruderLoss = winner === intruder.faction ? Math.min(groups[0].count, nativeDial) : groups[0].count;
+    groups[0].count -= intruderLoss;
+    if (groups[0].count <= 0) state.homeworldForces[targetFactionId] = [];
+    this.updateHomeworldOccupiers(state);
+    return {
+      ok: true, explosion: false, winner, homeworld: targetFactionId, world: world.id,
+      nativeLoss, intruderLoss, survivorCount: Math.max(0, groups[0].count),
+      scores: { [targetFactionId]: nativeScore, [intruder.faction]: intruderScore },
+    };
+  },
+  // Deterministic skill assignment used at table creation (Leader Skills expansion).
+  leaderSkillFor(leader, seed = 0) {
+    const pool = this.LEADER_SKILLS || [];
+    if (!pool.length) return {};
+    const pick = pool[Math.abs(Math.trunc(Number(seed) || 0)) % pool.length];
+    return { skill: pick.id, skillName: pick.name };
+  },
+  assignLeaderSkill(leader, seed = 1) {
+    if (!leader) return null;
+    const pool = this.LEADER_SKILLS;
+    const index = Math.abs(Math.trunc(Number(seed) || 0)) % pool.length;
+    leader.skill = pool[index].id;
+    leader.skillName = pool[index].name;
+    return leader.skill;
+  },
   TECH_TOKEN_IDS: ['axlotlTanks', 'heighliners', 'spiceProduction'],
+  // ------------------------------------------------------------- Homeworlds --
+  // Ecaz & Moritani variant (rulebook pp. 9-10): every faction keeps its reserves
+  // on a Homeworld card that is not a territory on the Arrakis map. A faction at
+  // or above the printed interval keeps its High Threshold advantage; below it the
+  // Low Threshold penalty applies (plus +1 Free Revival and +1 CHOAM Charity).
+  // Another faction standing on the homeworld is the Occupier and gains the card's
+  // Occupied effect. Homeworlds never match a storm sector and cannot be attacked
+  // by Traitor/Face Dancer calls or by the Voice.
+  HOMEWORLDS: {
+    atreides: {
+      id: 'caladan', name: 'Каландан', lowMax: 5, dial: 2, explosionLoss: 2,
+      high: 'После победы в бою можно добавить 1 силу из резерва в территорию или родной мир боя, если там уже есть хотя бы одна своя сила.',
+      low: 'Нельзя использовать Spice Vision (просмотр верхней карты пряности).',
+      occupied: 'Оккупант делит преимущество торгов Атрейдесов (подглядывание карты перед торгами).',
+      income: null,
+    },
+    'bene-gesserit': {
+      id: 'wallach-ix', name: 'Валлах IX', lowMax: 10, dial: 3, explosionLoss: 3,
+      high: 'Отправляя духовных советников в Полярную впадину вместе с чужой высадкой, можно отправить двоих.',
+      low: 'Нельзя отправлять духовных советников.',
+      occupied: 'Оккупант и его союзник невосприимчивы к Голосу.',
+      income: null,
+    },
+    guild: {
+      id: 'junction', name: 'Джанкшн', lowMax: 4, dial: 2, explosionLoss: 2,
+      high: 'Можно предложить другим фракциям межпланетную перевозку (полцены или полный тариф) в рамках их высадки, в том числе на родные миры.',
+      low: 'Гильдия получает только половину (округление вверх) платы за перевозку.',
+      occupied: 'Оккупант получает вторую половину (округление вниз) платы за перевозку, сделанной другими игроками.',
+      income: null,
+    },
+    ixians: {
+      id: 'ix', name: 'IX', lowMax: 4, dial: 2, explosionLoss: 2,
+      high: 'Оплачивая возрождение киборга, Иксиане бесплатно получают 2 субоида.',
+      low: 'Нельзя перемещать скрытую мобильную крепость.',
+      occupied: 'Оккупант получает контроль над преимуществом Иксиан в торгах.',
+      income: null,
+    },
+    emperor: {
+      id: 'kaitain', name: 'Кайтайн', lowMax: 4, dial: 3, explosionLoss: 3,
+      high: 'В конце торгов можно платить 2 пряности за карту, чтобы сбросить карты предательства из руки.',
+      low: 'Император получает только половину (округление вверх) платы за карты предательства.',
+      occupied: 'Оккупант получает вторую половину (округление вниз) платы за карты предательства.',
+      income: null,
+    },
+    choam: {
+      id: 'tupile', name: 'Тупиле', lowMax: 10, dial: 2, explosionLoss: 2,
+      high: 'Нельзя сбрасывать бесполезные карты за пряность (кроме продвинутой Karama).',
+      low: 'Раз за фракцию, находясь на другом родном мире или если чужая фракция на Тупиле, CHOAM может заставить фракцию раскрыть количество пряности и число оружий/защит в руке.',
+      occupied: 'Лимит руки оккупанта и его союзника +1; CHOAM теряет преимущество низкого порога.',
+      income: null,
+    },
+    moritani: {
+      id: 'grumman', name: 'Грумман', lowMax: 7, dial: 2, explosionLoss: 2,
+      high: 'Во время сбора пряности можно добавить жетон террора в крепость, где он уже есть, или убрать жетон с карты, а затем получить 4 пряности из банка.',
+      low: 'Нельзя раскрывать жетон террора, пока в территорию не вошли хотя бы 3 силы.',
+      occupied: 'Нельзя раскрывать жетон террора, когда оккупант или его союзник входит в территорию с жетоном.',
+      income: null,
+    },
+    richese: {
+      id: 'richese-home', name: 'Ричез', lowMax: 9, dial: 2, explosionLoss: 2,
+      high: 'Можно высаживать силы из резерва вместе с жетоном No-Field.',
+      low: 'Нельзя перемещать жетон No-Field.',
+      occupied: 'Оккупант выбирает, какая карта предательства Ричез продаётся на торгах, и получает половину (округление вниз) платы Ричез.',
+      income: null,
+    },
+    tleilaxu: {
+      id: 'tleilax', name: 'Тлейлакс', lowMax: 8, dial: 2, explosionLoss: 2,
+      high: 'Беря бесплатное возрождение, можно бесплатно отправить эти силы из резерва в любую территорию или родной мир с учётом бури и занятия.',
+      low: 'Если фаза возрождения начинается на низком пороге, Тлейлаксу не получают пряность за бесплатные возрождения других фракций.',
+      occupied: 'Нельзя раскрывать Face Dancers против оккупанта и его союзника.',
+      income: null,
+    },
+    fremen: {
+      id: 'southern-hemisphere', name: 'Южное полушарие', lowMax: 2, dial: 2, explosionLoss: 2,
+      high: 'Возрождённые силы со звёздочкой («Федайкины») можно сразу размещать в любой территории, где у Фрименов есть силы.',
+      low: 'Нет штрафа.',
+      occupied: 'Половина (округление вниз) всей пряности, собранной Фрименами во время сбора, отдаётся оккупанту.',
+      income: null,
+    },
+    harkonnen: {
+      id: 'giedi-prime', name: 'Гиеди Прайм', lowMax: 6, dial: 2, explosionLoss: 2,
+      high: 'Если во время сбора пряности Харконнены получают пряность из пустынных территорий или родных миров, они получают 2 пряности из банка.',
+      low: 'Нет штрафа.',
+      occupied: 'Оккупант или его союзник получает дополнительную бесплатную карту предательства Харконненов (если рука не заполнена).',
+      income: null,
+    },
+    ecaz: {
+      id: 'ecaz-home', name: 'Эказ', lowMax: 6, dial: 2, explosionLoss: 2,
+      high: 'Эказ получают 3 пряности из банка каждый раз, когда сбрасывается ядовитое оружие. Союз Эказ может победить, совместно занимая крепость и занимая два родных мира других фракций.',
+      low: 'Когда Эказ и их союзник оба в бою против другой фракции, противник выбирает, кто из них сражается.',
+      occupied: 'Оккупант или его союзник получает Дюка Видаля (и может возрождать его из Баков), отменяя преимущество Дюка Видаля у Эказ и Моретани.',
+      income: null,
+    },
+  },
   PLAYER_MARKER_SECTORS: [6, 9, 12, 15, 0, 3],
   AMBASSADOR_FACTIONS: ['atreides', 'bene-gesserit', 'choam', 'emperor', 'fremen', 'harkonnen', 'ixians', 'richese', 'guild', 'tleilaxu'],
   STARTS: {
@@ -195,6 +721,72 @@ const DuneModel = {
     const reserve = Number(choam?.reserve);
     return Number.isFinite(reserve) && reserve >= 0 && reserve <= 10 && !state.tupileOccupantFaction;
   },
+  // Tupile Low Threshold: once per faction, while CHOAM is on another homeworld
+  // or another faction sits on Tupile, CHOAM may force that faction to reveal its
+  // spice total and the number of weapons/defenses it holds.
+  choamTupileSpy(state, targetFaction) {
+    const choam = state?.players?.find((entry) => entry.faction === 'choam');
+    const target = state?.players?.find((entry) => entry.faction === targetFaction);
+    if (!state || !choam || !target || target === choam) return { ok: false, reason: 'target' };
+    if (!this.lowThresholdActive(state, 'choam')) return { ok: false, reason: 'threshold' };
+    const onAnotherHomeworld = Object.keys(this.HOMEWORLDS).some((factionId) => factionId !== 'choam'
+      && (state.homeworldForces?.[factionId] || []).some((group) => group.faction === 'choam' && group.count > 0));
+    const tupileOccupied = !!this.homeworldOccupier(state, 'choam');
+    if (!onAnotherHomeworld && !tupileOccupied) return { ok: false, reason: 'location' };
+    const used = state.choamTupileSpiedFactions || (state.choamTupileSpiedFactions = []);
+    if (used.includes(targetFaction)) return { ok: false, reason: 'used' };
+    used.push(targetFaction);
+    const hand = Array.isArray(target.hand) ? target.hand : [];
+    return {
+      ok: true, faction: targetFaction,
+      spice: Math.max(0, Number(target.spice) || 0),
+      weapons: hand.filter((card) => card.type === 'weapon').length,
+      defenses: hand.filter((card) => card.type === 'defense').length,
+    };
+  },
+  // Tleilax High Threshold: "When you take Free Revival, you may send those forces
+  // for free from your reserves to any one territory or homeworld, subject to storm
+  // and occupancy rules."
+  placeTleilaxuRevivedForces(state, siteId, count, sites = []) {
+    const tleilaxu = state?.players?.find((entry) => entry.faction === 'tleilaxu');
+    const amount = Math.trunc(Number(count));
+    if (!state || state.phase !== 4 || !tleilaxu) return { ok: false, reason: 'timing' };
+    if (this.lowThresholdActive(state, 'tleilaxu')) return { ok: false, reason: 'threshold' };
+    if (tleilaxu.revivalsPlacedThisRound >= 1) return { ok: false, reason: 'used' };
+    if (!Number.isFinite(amount) || amount < 1 || amount > (Number(tleilaxu.reserve) || 0)) return { ok: false, reason: 'reserve' };
+    const site = sites.find((entry) => entry.id === siteId);
+    if (!site) return { ok: false, reason: 'site' };
+    if (site.sector === state.stormSector) return { ok: false, reason: 'storm' };
+    if (!this.canEnter(state, 'tleilaxu', siteId, sites)) return { ok: false, reason: 'blocked' };
+    tleilaxu.reserve -= amount;
+    tleilaxu.troops = (Number(tleilaxu.troops) || 0) + amount;
+    const list = state.armies[siteId] || (state.armies[siteId] = []);
+    const army = list.find((entry) => entry.faction === 'tleilaxu');
+    if (army) army.count += amount;
+    else list.push({ faction: 'tleilaxu', count: amount, fedaykinCount: 0 });
+    tleilaxu.revivalsPlacedThisRound = 1;
+    return { ok: true, count: amount, siteId, cost: 0 };
+  },
+  // Ecaz High Threshold: "Gain 3 spice (from Spice Bank) each time a poison weapon
+  // is discarded." Called wherever a Treachery Card leaves a hand for the discard.
+  awardEcazPoisonDiscard(state, cards = []) {
+    const ecaz = state?.players?.find((entry) => entry.faction === 'ecaz');
+    if (!ecaz || this.lowThresholdActive(state, 'ecaz')) return 0;
+    const poison = cards.filter((card) => card && card.type === 'weapon' && card.weapon === 'poison').length;
+    if (!poison) return 0;
+    const total = Math.min(poison * 3, Math.max(0, Number(state.spiceBank) || 0));
+    if (!total) return 0;
+    ecaz.spice = (Number(ecaz.spice) || 0) + total;
+    state.spiceBank -= total;
+    return total;
+  },
+  // Tleilax Occupied: no Face Dancer may be revealed against the occupier or
+  // their ally. Moritani keeps its own flag for the aftermath token.
+  faceDancerBlockedAgainst(state, factionId) {
+    const occupier = this.homeworldOccupier(state, 'tleilaxu');
+    if (!occupier || !factionId) return false;
+    return factionId === occupier || this.allied(factionId, occupier, state.alliances);
+  },
   handLimitFor(state, player) {
     const normal = Math.max(1, Number(player?.handLimit) || 4);
     const hasMoritaniAtomics = (state?.moritaniAftermathSites || []).length > 0;
@@ -206,13 +798,200 @@ const DuneModel = {
     return player?.faction === occupant.faction || this.allied(player?.faction, occupant.faction, state.alliances) ? MoritaniLimit + 1 : MoritaniLimit;
   },
   freeRevivalLimitFor(state, player) {
-    const moritaniLowThreshold = player?.faction === 'moritani' && Number(player.reserve) >= 0 && Number(player.reserve) <= 7;
-    return Math.max(this.fremenFreeRevivalLimit(player, state?.alliances), player?.faction === 'choam' && this.choamTupileLowThreshold(state) ? 1 : 0) + (moritaniLowThreshold ? 1 : 0);
+    // Low Threshold on the Homeworld card (Grumman 0-7, Tupile 0-10, ...) grants
+    // "+1 Free Revival". Tupile is occupancy-aware and covered by CHOAM's own
+    // low-threshold rule, so it is counted once.
+    const homeworldLow = this.lowThresholdActive(state, player?.faction) ? 1 : 0;
+    return Math.max(this.fremenFreeRevivalLimit(player, state?.alliances), player?.faction === 'choam' && this.choamTupileLowThreshold(state) ? 1 : 0)
+      + homeworldLow;
   },
   setTupileOccupant(state, faction = null) {
     if (!state || (faction !== null && !state.players?.some((entry) => entry.faction === faction))) return { ok: false, reason: 'faction' };
     state.tupileOccupantFaction = faction;
     return { ok: true, occupant: faction };
+  },
+  // ---------------------------------------------------------------- Richese --
+  // Faction sheet: three No-Field tokens (0, 3, 5). One face-down token may be
+  // on the planet; it counts as one force for all effects and is revealed at the
+  // Battle Phase or when caught by a storm or a worm.
+  richeseNoFieldAvailable(state) {
+    const richese = state?.players?.find((entry) => entry.faction === 'richese');
+    if (!richese) return null;
+    const onBoard = (state.noFieldTokens || []).filter((token) => token.faction === 'richese');
+    if (onBoard.length) return null;
+    const used = new Set((state.noFieldUsedLast || []).filter(Boolean));
+    const values = this.NO_FIELD_VALUES.filter((value) => !used.has(value));
+    return values.length ? values : null;
+  },
+  // A No-Field token on the board stands for exactly one force until revealed.
+  noFieldTokenAt(state, siteId) {
+    return (state?.noFieldTokens || []).find((token) => token.siteId === siteId) || null;
+  },
+  // Shipment with No-Field: pays one force's freight, lands a face-down token
+  // that counts as a single force until it is revealed.
+  shipWithNoField(state, factionId, siteId, sites, { value = 0, alliedFaction = null } = {}) {
+    const richese = state?.players?.find((entry) => entry.faction === factionId);
+    const site = sites?.find((entry) => entry.id === siteId);
+    if (!state || state.phase !== 5 || factionId !== 'richese' || !richese || !site) return { ok: false, reason: 'timing' };
+    if (richese.shipmentUsed) return { ok: false, reason: 'used' };
+    if (state.richeseNoFieldBlockedRound === state.round) return { ok: false, reason: 'karama' };
+    if (!(state.noFieldTokens || []).length && !this.richeseNoFieldAvailable(state)) return { ok: false, reason: 'no-token' };
+    if (!this.NO_FIELD_VALUES.includes(Number(value))) return { ok: false, reason: 'value' };
+    const ally = alliedFaction ? state.players.find((entry) => entry.faction === alliedFaction) : null;
+    if (alliedFaction && (!ally || !this.allied('richese', alliedFaction, state.alliances))) return { ok: false, reason: 'ally' };
+    if (ally?.shipmentUsed) return { ok: false, reason: 'ally-shipped' };
+    const stormsSafe = site.sector !== state.stormSector && !(site.terrain === 'sand' && site.sector === state.stormSector);
+    if (!stormsSafe || site.id === 'polar-sink') return { ok: false, reason: 'storm' };
+    if (!this.canEnter(state, 'richese', siteId, sites)) return { ok: false, reason: 'blocked' };
+    const cost = site.city ? 1 : 2;
+    const payer = ally || richese;
+    if (cost > (Number(payer.spice) || 0)) return { ok: false, reason: 'spice', cost };
+    payer.spice -= cost;
+    const guild = state.players.find((entry) => entry.faction === 'guild');
+    if (guild && !this.allied('richese', 'guild', state.alliances)) guild.spice += cost;
+    else state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) + cost);
+    const token = { faction: 'richese', siteId, value: Number(value), revealed: false, facesAlly: alliedFaction || null };
+    state.noFieldTokens = [...(state.noFieldTokens || []).filter((entry) => entry.faction !== 'richese' && entry.siteId !== siteId), token];
+    state.noFieldUsedLast = [Number(value)];
+    richese.shipmentUsed = true;
+    richese.movementUsed = true;
+    if (ally) ally.shipmentUsed = true;
+    state.techTokenShipmentTriggered = true;
+    return { ok: true, value: Number(value), cost, siteId, alliedFaction: alliedFaction || null };
+  },
+  // Reveal a No-Field token: place the printed number of forces from the reserves
+  // (or as many as are left). Used before the Battle Phase and by storms/worms.
+  revealNoField(state, siteId, sites = []) {
+    const token = this.noFieldTokenAt(state, siteId);
+    const richese = state?.players?.find((entry) => entry.faction === 'richese');
+    if (!state || !token || !richese) return { ok: false, reason: 'token' };
+    const placed = Math.min(token.value, Math.max(0, Number(richese.reserve) || 0));
+    const armies = state.armies[siteId] || (state.armies[siteId] = []);
+    const group = armies.find((entry) => entry.faction === 'richese');
+    if (group) group.count += placed;
+    else armies.push({ faction: 'richese', count: placed, fedaykinCount: 0 });
+    richese.reserve = Math.max(0, Number(richese.reserve) - placed);
+    richese.troops = (Number(richese.troops) || 0) + placed;
+    state.noFieldTokens = (state.noFieldTokens || []).filter((entry) => entry !== token);
+    state.noFieldRevealed = [...(state.noFieldRevealed || []), { value: token.value, siteId }];
+    return { ok: true, value: token.value, placed, siteId };
+  },
+  // No-Field tokens add their value to the force count of the territory once
+  // revealed; a face-down token counts as a single force for every effect.
+  noFieldForcesAt(state, siteId) {
+    return (state?.noFieldTokens || []).filter((token) => token.siteId === siteId).length;
+  },
+  // Karama: prevent the use of No-Field tokens for the current shipment window.
+  blockRicheseNoField(state, faction = 'richese') {
+    if (!state) return { ok: false, reason: 'state' };
+    state.richeseNoFieldBlockedRound = state.round;
+    return { ok: true, faction };
+  },
+  // Faction sheet "LIQUIDATE": the first bid of the round opens with a face-up
+  // Liquidation card from the Richese cache. Richese gain the payment when
+  // somebody else wins that bid; discarded cards go to the normal discard pile.
+  richeseBeginLiquidation(state) {
+    const auction = state?.auction;
+    const richese = state?.players?.find((entry) => entry.faction === 'richese');
+    if (!state || state.phase !== 3 || !auction || !richese) return { ok: false, reason: 'timing' };
+    if (auction.richeseLiquidation || auction.richeseLiquidationDone) return { ok: false, reason: 'used' };
+    (richese.liquidationCache ||= this.RICHESE_LIQUIDATION_CARDS.map((card) => ({ ...card })));
+    if (!richese.liquidationCache.length) return { ok: false, reason: 'cache' };
+    const card = richese.liquidationCache.shift();
+    auction.richeseLiquidation = card;
+    auction.offers = [card, ...auction.offers];
+    auction.cardIndex = 0;
+    auction.richeseLiquidationDone = true;
+    auction.auctionMethod = state.players.some((entry) => entry.faction === 'richese') ? (state.auctionMethod || null) : null;
+    if (auction.completed) auction.completed = false;
+    if (auction.card === null || auction.card === undefined || auction.currentPlayer === null) {
+      if (!auction.marketManipulationPending && !auction.karamaWindow) this.startAuctionCard(state);
+    } else {
+      auction.card = auction.offers[auction.cardIndex];
+    }
+    return { ok: true, card: { id: card.id, name: card.name }, remaining: richese.liquidationCache.length };
+  },
+  // Faction sheet "BLACK MARKET": once per round, before bidding on any card after
+  // the first, Richese may add a hidden card from hand to the bid. Any winner gets
+  // both cards; Richese take half of the payment (rounded up) when somebody else wins.
+  richeseOfferBlackMarket(state, cardId) {
+    const auction = state?.auction;
+    const richese = state?.players?.find((entry) => entry.faction === 'richese');
+    if (!state || state.phase !== 3 || !auction || !richese) return { ok: false, reason: 'timing' };
+    if (state.phase === 3 && auction.cardIndex === 0) return { ok: false, reason: 'first-card' };
+    if (auction.richeseBlackMarketRound === state.round) return { ok: false, reason: 'used' };
+    if (state.richeseBlackMarketBlockedRound === state.round) return { ok: false, reason: 'karama' };
+    const index = (richese.hand || []).findIndex((card) => card.id === cardId);
+    if (index < 0) return { ok: false, reason: 'card' };
+    if (auction.highestBidder !== null) return { ok: false, reason: 'bidding' };
+    const [card] = richese.hand.splice(index, 1);
+    auction.richeseBlackMarketCard = card;
+    auction.richeseBlackMarketRound = state.round;
+    auction.richeseBlackMarketRevealBlocked = true;
+    return { ok: true, card: { id: card.id, name: card.name }, hidden: true };
+  },
+  // Alternative auctions: Once Around and Silent (faction sheet).
+  setAuctionMethod(state, method, direction = 'counter-clockwise') {
+    const auction = state?.auction;
+    if (!state || state.phase !== 3 || !auction || !['once-around', 'silent', null].includes(method)) return { ok: false, reason: 'method' };
+    if (!['counter-clockwise', 'clockwise'].includes(direction)) return { ok: false, reason: 'direction' };
+    auction.auctionMethod = method;
+    auction.auctionDirection = method === 'once-around' ? direction : null;
+    // Silent auctions collect hidden bids, so no faction is "on turn"; switching
+    // back to normal bidding restores the opener.
+    if (method === 'silent') auction.currentPlayer = null;
+    else if (auction.currentPlayer === null && auction.order?.length) {
+      auction.currentPlayer = auction.highestBidder ?? auction.order[0];
+    }
+    return { ok: true, method, direction: auction.auctionDirection, currentPlayer: auction.currentPlayer };
+  },
+  // Silent auction: every able faction commits spice in secret; highest total
+  // wins (ties by storm order). The spice actually paid is the winning amount.
+  resolveSilentAuction(state, bids = {}) {
+    const auction = state?.auction;
+    if (!state || state.phase !== 3 || !auction?.card || auction.auctionMethod !== 'silent') return { ok: false, reason: 'mode' };
+    const order = this.stormOrderIndices(state);
+    const eligible = state.players
+      .filter((player) => player.hand.length < this.handLimitFor(state, player))
+      .map((player) => state.players.indexOf(player));
+    const commits = [];
+    for (const index of order) {
+      if (!eligible.includes(index)) continue;
+      const player = state.players[index];
+      const value = Math.max(0, Math.trunc(Number(bids[player.faction]) || 0));
+      if (value > (Number(player.spice) || 0)) return { ok: false, reason: 'spice', faction: player.faction };
+      commits.push({ index, faction: player.faction, value });
+    }
+    if (!commits.length) return { ok: false, reason: 'bids' };
+    const highest = Math.max(...commits.map((entry) => entry.value));
+    if (highest <= 0) {
+      const rich = state.players.find((entry) => entry.faction === 'richese');
+      const card = auction.card;
+      if (rich && auction.richeseLiquidation === card) {
+        auction.richeseLiquidationDone = true;
+      }
+      auction.highestBid = 0;
+      auction.highestBidder = null;
+      auction.passed = eligible;
+      const settled = this.settleAuctionCard(state);
+      return { ...settled, silent: true, commits, freeCard: !!settled.noSale };
+    }
+    const winner = commits.filter((entry) => entry.value === highest)
+      .sort((x, y) => order.indexOf(x.index) - order.indexOf(y.index))[0];
+    auction.highestBid = highest;
+    auction.highestBidder = winner.index;
+    auction.passed = eligible.filter((index) => index !== winner.index);
+    const settled = this.settleAuctionCard(state);
+    return { ...settled, silent: true, commits };
+  },
+  // Karama counters to Richese advantages (CHOAM rulebook "how does Karama stop these").
+  blockRicheseAdvantage(state, advantage) {
+    if (!state) return { ok: false, reason: 'state' };
+    if (advantage === 'bidding') state.richeseLiquidationBlockedRound = state.round;
+    else if (advantage === 'black-market') state.richeseBlackMarketBlockedRound = state.round;
+    else if (advantage === 'no-field') state.richeseNoFieldBlockedRound = state.round;
+    else return { ok: false, reason: 'advantage' };
+    return { ok: true, advantage };
   },
   transferTechToken(state, fromFaction, toFaction, requestedToken = null) {
     if (!state?.techTokens || !fromFaction || !toFaction || fromFaction === toFaction) return null;
@@ -319,9 +1098,11 @@ const DuneModel = {
     const moritani = state?.players?.find((player) => player.faction === 'moritani');
     const intruder = state?.players?.find((player) => player.faction === faction);
     if (!token || !site || !moritani || !intruder || Number(enteredCount) < 1 || faction === 'moritani' || this.allied('moritani', faction, state.alliances)) return { ok: false, reason: 'no-trigger' };
-    const grummanOccupied = siteId === 'grumman' && state.moritaniGrummanOccupiedFaction === faction;
+    const homeworldOccupier = this.homeworldOccupier(state, 'moritani');
+    const grummanOccupied = siteId === 'grumman' && (state.moritaniGrummanOccupiedFaction === faction
+      || homeworldOccupier === faction || (homeworldOccupier && this.allied(faction, homeworldOccupier, state.alliances)));
     if (grummanOccupied) return { ok: false, reason: 'occupied' };
-    if (siteId === 'grumman' && Number(moritani.reserve) < 8 && Number(enteredCount) < 3) return { ok: false, reason: 'low-threshold' };
+    if (siteId === 'grumman' && this.lowThresholdActive(state, 'moritani') && Number(enteredCount) < 3) return { ok: false, reason: 'low-threshold' };
     state.pendingMoritaniTerror = { siteId, faction, enteredCount: Math.max(0, Math.trunc(Number(enteredCount) || 0)), type: token.type, stage: 'offer', round: state.round };
     return { ok: true, pending: { ...state.pendingMoritaniTerror } };
   },
@@ -808,7 +1589,9 @@ const DuneModel = {
         spice: start.spice,
         troops: 0,
         hand: [],
-        leaders: (this.LEADERS[faction] || []).map((leader) => ({ ...leader })),
+        leaders: (this.LEADERS[faction] || []).map((leader, index) => (options?.leaderSkills
+          ? { ...leader, ...this.leaderSkillFor(leader, seed + index) }
+          : { ...leader })),
         traitorLeaderIds: [],
         traitorLeaderId: null,
         traitorProtectedLeaderId: null,
@@ -971,7 +1754,17 @@ const DuneModel = {
       stormOverride: null,
       stormMovementPreview: null,
       shieldWallDestroyed: false,
-      spiceDeck: this.shuffle(this.SPICE_BLOW_DECK.map((card) => ({ ...card })), seed),
+      // Discovery tokens (Ecaz & Moritani) are opt-in; the deck includes the six
+      // Discovery Spice Cards by default and can be narrowed by `options.discovery`.
+      discoveryEnabled: options?.discovery !== false,
+      spiceDeckBase: this.SPICE_BLOW_DECK.map((card) => ({ ...card })),
+      discoveryTokens: this.shuffle(this.DISCOVERY_TOKENS.map((token) => ({ ...token })), seed + 11),
+      discoveryOnMap: [],
+      discoveryStormAdjust: 0,
+      spiceDeck: this.shuffle([
+        ...this.SPICE_BLOW_DECK.map((card) => ({ ...card })),
+        ...(options?.discovery === false ? [] : this.DISCOVERY_CARDS.map((card) => ({ ...card, discovery: true }))),
+      ], seed),
       spiceDiscard: [],
       spiceDiscardA: [],
       spiceDiscardB: [],
@@ -995,8 +1788,43 @@ const DuneModel = {
       revivedLeaders: {},
       usedLeaders: [],
       battleState: null,
+      // Homeworlds (Ecaz & Moritani variant): reserves live on the faction's
+      // Homeworld card, which is not a territory of Arrakis.
+      homeworldForces: {},
+      homeworldOccupiers: {},
+      harkonnenThresholdBonusThisRound: false,
+      // Richese (CHOAM & Richese expansion)
+      noFieldTokens: [],
+      noFieldUsedLast: [],
+      noFieldRevealed: [],
+      richeseLiquidationBlockedRound: null,
+      richeseBlackMarketBlockedRound: null,
+      richeseNoFieldBlockedRound: null,
+      auctionMethod: null,
+      // Sardaukar (Emperor): five elite forces worth two standard forces.
+      sardaukar: { total: 0, reserve: 0 },
+      // Storm deck: the storm moves by the printed number of sectors.
+      stormDeck: [],
+      stormDiscard: [],
+      stormCard: null,
+      // Advanced Stronghold Cards: claimed at the end of a game turn.
+      strongholdCards: {},
+      // Nexus deck (Ecaz & Moritani expansion): secret incentives for players
+      // without an alliance.
+      nexusDeck: this.shuffle(this.NEXUS_CARDS.map((card) => ({ ...card })), seed + 7),
+      nexusDiscard: [],
+      nexusPlayed: null,
       rngSeed: seed,
     };
+    const richese = players.find((player) => player.faction === 'richese');
+    if (richese) richese.liquidationCache = this.RICHESE_LIQUIDATION_CARDS.map((card) => ({ ...card }));
+    const emperor = players.find((player) => player.faction === 'emperor');
+    if (emperor) {
+      // Start: 20 forces in reserves, five of them Sardaukar.
+      emperor.sardaukarReserve = 5;
+      emperor.sardaukarTanks = 0;
+      game.sardaukar = { total: 5, reserve: 5 };
+    }
     if (players.some((player) => player.faction === 'ecaz')) this.drawEcazAmbassadorSupply(game);
     return game;
   },
@@ -1043,6 +1871,9 @@ const DuneModel = {
       if (cardIndex < 0) return { ok: false, reason: 'card' };
     } else if (state.phase !== 0 || state.round < 2 || state.ixianStrongholdMovedRound === state.round) {
       return { ok: false, reason: state.ixianStrongholdMovedRound === state.round ? 'used' : 'timing' };
+    } else if (!karama && this.lowThresholdActive(state, 'ixians')) {
+      // Ix Low Threshold: "You may not move the Hidden Mobile Stronghold."
+      return { ok: false, reason: 'threshold' };
     }
     if (!Array.isArray(path) || path.length < 1 || path.length > maxSteps) return { ok: false, reason: 'path' };
     const sitesById = new Map((sites || []).map((site) => [site.id, site]));
@@ -1166,15 +1997,27 @@ const DuneModel = {
   },
   peekSpiceBlow(state, faction) {
     if (state?.phase !== 5 || faction !== 'atreides' || !state.players?.some((player) => player.faction === 'atreides')) return { ok: false, reason: 'unavailable' };
+    // Caladan Low Threshold: "You may not use your Movement advantage to peek at
+    // the next Spice blow."
+    if (this.lowThresholdActive(state, 'atreides')) return { ok: false, reason: 'threshold' };
     const card = state.spiceDeck?.[0] || null;
     return card ? { ok: true, card: { ...card } } : { ok: false, reason: 'empty' };
   },
   beginAuction(state) {
     const eligible = state.players.map((player, index) => player.hand.length < this.handLimitFor(state, player) ? index : -1).filter((index) => index >= 0);
     const hasIxians = state.players.some((player) => player.faction === 'ixians');
-    const desiredOffers = eligible.length + (hasIxians && eligible.length ? 1 : 0);
+    // Richese (CHOAM & Richese): "At the start of each Bidding Round, one fewer card
+    // is put up for auction. You must reveal and auction one Richese Treachery Card
+    // from your cache" — the cache card replaces it.
+    const richese = state.players.find((player) => player.faction === 'richese');
+    const liquidationDeal = !!richese && (richese.liquidationCache || []).length > 0
+      && state.richeseLiquidationBlockedRound !== state.round;
+    const desiredOffers = Math.max(0, eligible.length - (liquidationDeal ? 1 : 0)) + (hasIxians && eligible.length ? 1 : 0);
     const offers = [];
-    for (let i = 0; i < desiredOffers; i++) {
+    if (liquidationDeal) {
+      offers.push(richese.liquidationCache.shift());
+    }
+    for (let i = offers.length; i < desiredOffers; i++) {
       const card = this.drawTreacheryCard(state);
       if (!card) break;
       offers.push(card);
@@ -1191,6 +2034,9 @@ const DuneModel = {
       highestBid: 0, highestBidder: null, passed: [], completed: offers.length === 0,
       marketManipulationPending, playersToBid: eligible.length, technologyWindow: false,
       karamaResponders, karamaResponseIndex: 0, karamaWindow: karamaResponders.length > 0 && eligible.length > 0 && offers.length > 0,
+      richeseLiquidation: liquidationDeal ? offers[0] : null,
+      richeseLiquidationDone: liquidationDeal,
+      auctionMethod: liquidationDeal ? (state.auctionMethod || null) : null,
     };
     if (!state.auction.completed && !marketManipulationPending && !state.auction.karamaWindow) this.startAuctionCard(state);
     return state.auction;
@@ -1279,9 +2125,13 @@ const DuneModel = {
     const startPosition = Math.max(0, stormOrder.indexOf(start));
     const orderedPlayers = stormOrder.slice(startPosition).concat(stormOrder.slice(0, startPosition));
     const order = orderedPlayers.filter((index) => eligible.includes(index));
+    // Richese deal to CHOAM: the round may be played as a Once Around or Silent
+    // auction instead of the normal ascending bidding.
+    const method = ['once-around', 'silent'].includes(auction.auctionMethod) ? auction.auctionMethod : null;
+    if (method === 'once-around' && auction.auctionDirection === 'clockwise') order.reverse();
     auction.order = order;
     auction.opener = order[0];
-    auction.currentPlayer = order[0];
+    auction.currentPlayer = method === 'silent' ? null : order[0];
     auction.card = auction.offers[auction.cardIndex];
     auction.highestBid = 0;
     auction.highestBidder = null;
@@ -1302,6 +2152,7 @@ const DuneModel = {
     const player = state.players[playerIndex];
     const amount = Math.trunc(Number(bid));
     if (!auction || auction.completed || !auction.card || auction.currentPlayer !== playerIndex || !player) return { ok: false, reason: 'turn' };
+    if (auction.auctionMethod === 'silent') return { ok: false, reason: 'silent' };
     if (!Number.isFinite(amount) || amount < 1 || amount <= auction.highestBid) return { ok: false, reason: 'raise' };
     if (amount > player.spice) return { ok: false, reason: 'spice' };
     auction.highestBid = amount;
@@ -1311,13 +2162,32 @@ const DuneModel = {
   passAuction(state, playerIndex) {
     const auction = state.auction;
     if (!auction || auction.completed || !auction.card || auction.currentPlayer !== playerIndex) return { ok: false, reason: 'turn' };
+    if (auction.auctionMethod === 'silent') return { ok: false, reason: 'silent' };
     if (!auction.passed.includes(playerIndex)) auction.passed.push(playerIndex);
     return this.auctionNext(state, playerIndex);
   },
   settleAuctionCard(state) {
     const auction = state.auction;
     if (auction.highestBidder === null) {
-      state.treacheryDeck.unshift(...auction.offers.slice(auction.cardIndex));
+      // Unsold cards return to the bottom of the deck; a Liquidation card returns
+      // to the Richese cache and a Black Market card to the Richese hand.
+      const unsold = auction.offers.slice(auction.cardIndex);
+      const retour = [];
+      for (const card of unsold) {
+        if (auction.richeseLiquidation && card.id === auction.richeseLiquidation.id) {
+          const richese = state.players.find((player) => player.faction === 'richese');
+          if (richese) (richese.liquidationCache ||= []).push(card);
+          else retour.push(card);
+          auction.richeseLiquidation = null;
+        } else if (auction.richeseBlackMarketCard && card.id === auction.richeseBlackMarketCard.id) {
+          const richese = state.players.find((player) => player.faction === 'richese');
+          if (richese) richese.hand.push(card);
+          else retour.push(card);
+          auction.richeseBlackMarketCard = null;
+          auction.richeseBlackMarketRevealBlocked = false;
+        } else retour.push(card);
+      }
+      state.treacheryDeck.unshift(...retour);
       auction.completed = true;
       auction.currentPlayer = null;
       auction.card = null;
@@ -1329,14 +2199,61 @@ const DuneModel = {
     const handBefore = bidder.hand.length;
     bidder.spice -= bid;
     const emperor = state.players.find((player) => player.faction === 'emperor');
-    if (emperor && emperor !== bidder) emperor.spice += bid;
-    else state.spiceBank = Math.max(0, (state.spiceBank || 0) + bid);
+    const richese = state.players.find((player) => player.faction === 'richese');
+    const isLiquidation = !!(auction.richeseLiquidation && card.id === auction.richeseLiquidation.id);
+    const isBlackMarket = !!(auction.richeseBlackMarketCard && card.id === auction.richeseBlackMarketCard.id);
+    // CHOAM & Richese: Liquidation — "Richese gain the payment for the card when
+    // somebody else wins the bid." Black Market — Richese take half of the payment,
+    // rounded up, when somebody else wins. Otherwise the Emperor's Majority Share
+    // collects the whole payment (in addition to the Black Market cut).
+    let richeseShare = 0;
+    if (richese && richese !== bidder && isLiquidation) richeseShare = bid;
+    else if (richese && richese !== bidder && isBlackMarket) richeseShare = Math.ceil(bid / 2);
+    if (richeseShare) richese.spice += richeseShare;
+    // Kaitain Low Threshold / Occupied: the Emperor keeps half of Treachery Card
+    // payments, rounded up, and the occupier collects the rest, rounded down.
+    const remainder = bid - richeseShare;
+    const kaitainOccupier = this.homeworldOccupier(state, 'emperor');
+    const kaitainSplit = kaitainOccupier || this.lowThresholdActive(state, 'emperor');
+    if (emperor && emperor !== bidder && emperor !== richese) {
+      if (remainder && kaitainSplit) {
+        const emperorPart = Math.ceil(remainder / 2);
+        const rest = remainder - emperorPart;
+        emperor.spice += emperorPart;
+        const occupier = kaitainOccupier ? state.players.find((entry) => entry.faction === kaitainOccupier) : null;
+        if (rest && occupier) occupier.spice += rest;
+        else state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) + rest);
+      } else emperor.spice += remainder;
+    } else state.spiceBank = Math.max(0, (state.spiceBank || 0) + remainder);
     bidder.hand.push(card);
+    if (isLiquidation) {
+      auction.richeseLiquidation = null;
+      auction.richeseLiquidationDone = true;
+    }
+    if (isBlackMarket) {
+      // The winner of a Black Market offer receives both cards.
+      const hidden = auction.richeseBlackMarketCard;
+      auction.richeseBlackMarketCard = null;
+      auction.richeseBlackMarketRevealBlocked = false;
+      if (hidden && hidden.id !== card.id) bidder.hand.push(hidden);
+    }
+    // Harkonnen High Threshold / Giedi Prime Occupied: the extra free Treachery
+    // Card (if the hand is not full) may go to the occupier or their ally instead.
+    const harkonnenOccupier = bidder.faction === 'harkonnen' ? this.homeworldOccupier(state, 'harkonnen') : null;
+    const bonusRecipient = harkonnenOccupier
+      ? state.players.find((entry) => entry.faction === harkonnenOccupier || (entry.faction !== 'harkonnen' && this.allied(entry.faction, harkonnenOccupier, state.alliances)))
+      : null;
+    const recipientHand = bonusRecipient && bonusRecipient.hand.length < this.handLimitFor(state, bonusRecipient) ? bonusRecipient : null;
     if (bidder.faction === 'harkonnen' && handBefore < 7 && bidder.hand.length < this.handLimitFor(state, bidder)) {
       const bonus = this.drawTreacheryCard(state);
-      if (bonus) bidder.hand.push(bonus);
+      const holder = recipientHand || bidder;
+      if (bonus) holder.hand.push(bonus);
     }
-    const result = { ok: true, ended: false, winner: bidder.faction, card: card.name, bid, handSize: bidder.hand.length };
+    const result = {
+      ok: true, ended: false, winner: bidder.faction, card: card.name, bid,
+      handSize: bidder.hand.length, liquidation: isLiquidation, blackMarket: isBlackMarket,
+      richeseShare, emperorShare: emperor && emperor !== bidder && emperor !== richese ? remainder : 0,
+    };
     auction.cardIndex += 1;
     auction.nextStarter = this.nextStormOrderIndex(state, auction.opener);
     this.startAuctionCard(state);
@@ -1347,6 +2264,8 @@ const DuneModel = {
     for (const site of sites) {
       if (site.id === 'polar-sink' || site.terrain === 'polar' || site.sector === state.stormSector) continue;
       let factions = [...new Set((state.armies[site.id] || []).filter((army) => army.count > 0).map((army) => army.faction))];
+      // A lone face-down No-Field token still counts as one force in the territory.
+      if (this.noFieldTokenAt(state, site.id) && !factions.includes('richese')) factions.push('richese');
       const ecazAlliance = (state.alliances || []).find((alliance) => {
         const members = Array.isArray(alliance) ? alliance : alliance.members || [];
         return members.includes('ecaz');
@@ -1932,6 +2851,22 @@ const DuneModel = {
     }
     return returned;
   },
+  // Stronghold deck: "paying spice for forces in battles here, 2 spice is paid
+  // automatically by the Spice Bank" and the Ixian copy ability of the Hidden
+  // Mobile Stronghold. The card in play for a site is chosen once per round.
+  strongholdCardFor(state, siteId) {
+    const cards = state?.strongholdCards || {};
+    return cards[siteId] || null;
+  },
+  setStrongholdCard(state, siteId, advantage) {
+    if (!state) return { ok: false, reason: 'state' };
+    const allowed = ['bank-subsidy', 'habbanya-erg', 'carthag', 'sietch-tabr', 'tueks-sietch', null];
+    if (!allowed.includes(advantage)) return { ok: false, reason: 'advantage' };
+    state.strongholdCards ||= {};
+    if (advantage === null) delete state.strongholdCards[siteId];
+    else state.strongholdCards[siteId] = advantage;
+    return { ok: true, siteId, advantage };
+  },
   resolveBattle(state, siteId, aggressorFaction, defenderFaction, plans, options = {}) {
     const site = options.sites?.find((entry) => entry.id === siteId);
     const siteAdvantage = siteId === 'arrakeen' ? 'arrakeen'
@@ -1947,14 +2882,26 @@ const DuneModel = {
     const forceCount = (faction) => armyFor(faction)?.count || 0;
     const fedaykinCount = (faction) => Math.min(forceCount(faction), Math.max(0, Number(armyFor(faction)?.fedaykinCount) || 0));
     const regularCount = (faction) => Math.max(0, forceCount(faction) - fedaykinCount(faction));
+    // A face-down Richese No-Field token counts as one force for every effect; it is
+    // revealed as soon as battle plans are formed (CHOAM & Richese rulebook).
+    const noFieldSide = (faction) => faction === 'richese' && !!this.noFieldTokenAt(state, siteId);
+    const totalForces = (faction) => forceCount(faction) + (noFieldSide(faction) ? 1 : 0);
     const removeAllForces = (faction) => this.removeArmyForBattle(state, siteId, faction, regularCount(faction), fedaykinCount(faction));
-    if (!forceCount(aggressorFaction) || !forceCount(defenderFaction)) return { ok: false, reason: 'forces' };
+    if (!totalForces(aggressorFaction) || !totalForces(defenderFaction)) return { ok: false, reason: 'forces' };
+    if (noFieldSide(aggressorFaction) || noFieldSide(defenderFaction)) {
+      this.revealNoField(state, siteId, options.sites || []);
+    }
     const ecazSupportSide = options.ecazSupportFaction === 'ecaz' ? options.ecazSideFaction : null;
     const ecazSupportInitialCount = forceCount('ecaz');
     if (options.ecazSupportFaction && (options.ecazSupportFaction !== 'ecaz' || ![aggressorFaction, defenderFaction].includes(ecazSupportSide) || !this.allied('ecaz', ecazSupportSide, state.alliances) || !forceCount('ecaz'))) return { ok: false, reason: 'ecaz-support' };
     const usedLeaders = state.usedLeaders || (state.usedLeaders = []);
     const leadersInTanks = state.leadersInTanks || (state.leadersInTanks = []);
     const prepared = {};
+    // Sardaukar (Emperor faction sheet): "worth two standard forces in battle for
+    // dialing, and taking losses, though against the Fremen they are worth just one
+    // force each." Karama may cancel the advantage while Battle Plans are formed.
+    const sardaukarValueFor = (opponent) => (opponent === 'fremen' ? 1 : 2);
+    const enemyArmyFor = (faction) => armyFor(faction === aggressorFaction ? defenderFaction : aggressorFaction);
     for (const faction of [aggressorFaction, defenderFaction]) {
       const player = state.players.find((entry) => entry.faction === faction);
       const source = plans?.[faction];
@@ -1978,6 +2925,13 @@ const DuneModel = {
       }
       if (!Number.isInteger(dial) || dial < 0 || !hasTypedIxianForces && dial > regularCount(faction)) return { ok: false, reason: 'dial', faction };
       if (!Number.isInteger(fedaykinDial) || fedaykinDial < 0 || fedaykinDial > fedaykinCount(faction) || (fedaykinDial > 0 && faction !== 'fremen')) return { ok: false, reason: 'fedaykin', faction };
+      // Sardaukar: every Emperor force is Sardaukar. They are dialed one per token but
+      // count double — unless Karama cancels the advantage while Battle Plans are
+      // formed, or when the opponent is the Fremen (Sardaukar are worth 1 there).
+      const sardaukarAdvantage = faction === 'emperor' && !source.sardaukarCancelled
+        && !(state.battleState?.sardaukarCancelledFactions || []).includes(faction);
+      const sardaukarBonus = sardaukarAdvantage
+        ? dial * (sardaukarValueFor(faction === aggressorFaction ? defenderFaction : aggressorFaction) - 1) : 0;
       const alliedEmperor = faction !== 'emperor' && this.allied(faction, 'emperor', state.alliances);
       let spicePaid = 0;
       let spiceStrength = 0;
@@ -2027,7 +2981,7 @@ const DuneModel = {
       if (new Set(usedCardIds).size !== usedCardIds.length) return { ok: false, reason: 'duplicate-card', faction };
       const ecazSupportFaction = options.ecazSupportFaction === 'ecaz' && options.ecazSideFaction === faction ? 'ecaz' : null;
       const battleSpiceBonus = battleAdvantage === 'arrakeen' && spiceStrength > 0 ? 1 : 0;
-      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction };
+      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, sardaukarBonus, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction };
     }
     const a = prepared[aggressorFaction];
     const b = prepared[defenderFaction];
@@ -2040,9 +2994,25 @@ const DuneModel = {
       if (lost) this.removeArmyForBattle(state, siteId, 'ecaz', lost, 0);
       return lost;
     };
-    const effectiveLeaderStrength = (plan, opponent) => plan?.leader?.special === 'zoal'
+    // Leader Skills deck (DECK LEADER SKILLS): a handful of skills modify the leader
+    // disc itself while a matching weapon/defense type is in the plan.
+    const leaderSkillBonus = (plan, own) => {
+      const skill = plan?.leader?.skill || null;
+      if (!skill) return 0;
+      const weapon = own.weapon?.weapon || null;
+      const defense = own.defense?.defense || null;
+      if (skill === 'killer-medic') return defense === 'poison' ? 3 : 0;
+      if (skill === 'swordmaster-ginaz') return weapon === 'kinetic' && own.weapon?.id === 'crysknife' ? 3 : 0;
+      if (skill === 'master-of-assassins') return weapon === 'poison' ? 3 : 0;
+      if (skill === 'prana-bindu') return defense === 'kinetic' ? 3 : 0;
+      if (skill === 'mentat') return own.worthlessCardIds.length ? 3 : 0;
+      if (skill === 'planetologist') return own.planetologistCard ? 2 : 0;
+      if (skill === 'truthsayer') return 2;
+      return 0;
+    };
+    const effectiveLeaderStrength = (plan, opponent) => (plan?.leader?.special === 'zoal'
       ? Math.max(0, Number(opponent?.leader?.strength) || 0)
-      : Math.max(0, Number(plan?.leader?.strength) || 0);
+      : Math.max(0, Number(plan?.leader?.strength) || 0)) + leaderSkillBonus(plan, plan);
     const holdsTraitor = (player, leaderId) => Array.isArray(player.traitorLeaderIds)
       ? player.traitorLeaderIds.includes(leaderId)
       : player.traitorLeaderId === leaderId;
@@ -2053,6 +3023,15 @@ const DuneModel = {
     for (const plan of [a, b]) {
       if (plan.spicePaid) {
         plan.player.spice = Math.max(0, (Number(plan.player.spice) || 0) - plan.spicePaid);
+        // Stronghold deck: up to 2 spice of battle strength is subsidised by the Bank.
+        const subsidy = this.strongholdCardFor(state, siteId) === 'bank-subsidy'
+          ? Math.min(2, Math.max(0, Number(state.spiceBank) || 0)) : 0;
+        if (subsidy) {
+          plan.player.spice += subsidy;
+          state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - subsidy);
+          plan.player.spiceStrength += 0;
+          plan.bankSubsidy = subsidy;
+        }
         const choamShare = !traitorRevealed && choam && plan.player.faction !== 'choam' ? Math.floor(plan.spicePaid / 2) : 0;
         if (choamShare) choam.spice += choamShare;
         state.spiceBank = (Number(state.spiceBank) || 0) + plan.spicePaid - choamShare;
@@ -2062,6 +3041,8 @@ const DuneModel = {
     const battleSpiceStrength = { [aggressorFaction]: a.spiceStrength, [defenderFaction]: b.spiceStrength };
     const worthlessSpiceAwarded = {};
     for (const plan of [a, b]) {
+      // Stronghold deck (Tuek's Sietch): "collect 2 spice from the Spice Bank for each
+      // Worthless card you play in battles here."
       const requested = plan.worthlessCardIds.length * 2;
       const paid = Math.min(requested, Math.max(0, Number(state.spiceBank) || 0));
       if (paid) {
@@ -2094,9 +3075,14 @@ const DuneModel = {
         const plan = prepared[faction];
         if (plan.leader && !usedLeaders.some((entry) => typeof entry === 'string' ? entry === plan.leader.id : entry.leaderId === plan.leader.id && entry.siteId === siteId)) usedLeaders.push({ leaderId: plan.leader.id, siteId });
         const discard = doubleTraitor || faction === loserFaction || options.winnerKeepsCards === false;
-        if (discard) for (const cardId of plan.cardIds) {
-          const cardIndex = plan.player.hand.findIndex((card) => card.id === cardId);
-          if (cardIndex >= 0) state.treacheryDiscard.push(plan.player.hand.splice(cardIndex, 1)[0]);
+        if (discard) {
+          const discarded = [];
+          for (const cardId of plan.cardIds) {
+            const cardIndex = plan.player.hand.findIndex((card) => card.id === cardId);
+            if (cardIndex >= 0) discarded.push(plan.player.hand.splice(cardIndex, 1)[0]);
+          }
+          state.treacheryDiscard.push(...discarded);
+          this.awardEcazPoisonDiscard(state, discarded);
         }
       }
       let spiceAwarded = 0;
@@ -2149,7 +3135,7 @@ const DuneModel = {
       }
     }
     const deadLeaderIds = new Set(killedLeaders.map(({ leader }) => leader.id));
-    const score = (plan, opponent) => plan.dial + plan.fedaykinDial * 2 + plan.spiceStrength
+    const score = (plan, opponent) => plan.dial + plan.fedaykinDial * 2 + plan.spiceStrength + (plan.sardaukarBonus || 0)
       + (plan.ecazSupportFaction === 'ecaz' ? Math.ceil(forceCount('ecaz') / 2) : 0)
       + (plan.leader && !deadLeaderIds.has(plan.leader.id) ? effectiveLeaderStrength(plan, opponent) : 0)
       + (plan.kwisatzHaderach && (!plan.leader || !deadLeaderIds.has(plan.leader.id)) ? 2 : 0);
@@ -2188,7 +3174,11 @@ const DuneModel = {
         const discard = forcedDiscard || (!forcedKeep && (faction !== winnerFaction || options.winnerKeepsCards === false));
         if (!discard) continue;
         const cardIndex = plan.player.hand.findIndex((card) => card.id === cardId);
-        if (cardIndex >= 0) state.treacheryDiscard.push(plan.player.hand.splice(cardIndex, 1)[0]);
+        if (cardIndex >= 0) {
+          const [removed] = plan.player.hand.splice(cardIndex, 1);
+          state.treacheryDiscard.push(removed);
+          this.awardEcazPoisonDiscard(state, [removed]);
+        }
       }
     }
     let spiceAwarded = 0;
@@ -2360,6 +3350,28 @@ const DuneModel = {
         if (sites.find((site) => site.id === siteId)?.sector === state.stormSector) {
           events.push(`Вспышка в ${siteId} закрыта бурей — пряность не размещена.`);
         } else {
+          // Discovery Spice Card: existing spice and forces in the territory are
+          // destroyed outright before the 6 spice is placed (rulebook p. 12).
+          if (card.discovery || String(card.id || '').startsWith('discovery-')) {
+            const destroyedSpice = Math.max(0, Number(state.spiceOnMap[siteId]) || 0);
+            if (destroyedSpice) {
+              state.spiceBank = (state.spiceBank || 0) + destroyedSpice;
+              state.spiceOnMap[siteId] = 0;
+            }
+            let destroyedForces = 0;
+            for (const army of (state.armies[siteId] || []).slice()) {
+              const owner = state.players.find((player) => player.faction === army.faction);
+              const count = Math.max(0, Number(army.count) || 0);
+              if (owner && count) {
+                owner.troops = Math.max(0, (Number(owner.troops) || 0) - count);
+                owner.tanks = (Number(owner.tanks) || 0) + count;
+                destroyedForces += count;
+              }
+            }
+            state.armies[siteId] = [];
+            const token = this.placeDiscoveryToken(state, card);
+            events.push(`Discovery: в ${siteId} уничтожено ${destroyedSpice} пряности и ${destroyedForces} сил, открыт жетон (${token ? 'лицом вниз' : 'жетонов нет'}).`);
+          }
           const placed = Math.min(value, Math.max(0, state.spiceBank ?? value));
           state.spiceOnMap[siteId] = (state.spiceOnMap[siteId] || 0) + placed;
           if (Number.isFinite(state.spiceBank)) state.spiceBank -= placed;
@@ -2547,8 +3559,51 @@ const DuneModel = {
         player.spice += amount;
         available -= amount;
         events.push(`${army.faction} собрали ${amount} пряности в области «${site.name}».`);
+        // Homeworld Occupied (Southern Hemisphere): half of the Fremen collection
+        // goes to the occupier of their homeworld.
+        // Giedi Prime High Threshold: +2 spice from the bank once per collection
+        // when the Harkonnen collect spice in a desert territory.
+        if (army.faction === 'harkonnen' && site.terrain === 'sand' && amount && !state.harkonnenThresholdBonusThisRound
+          && !this.lowThresholdActive(state, 'harkonnen')) {
+          const bonus = Math.min(2, Math.max(0, Number(state.spiceBank) || 0));
+          if (bonus) {
+            player.spice += bonus;
+            state.spiceBank -= bonus;
+            state.harkonnenThresholdBonusThisRound = true;
+            events.push(`Харконнены получают +${bonus} пряности из банка по высокому порогу Гиеди Прайм.`);
+          }
+        }
+        const fremenOccupier = army.faction === 'fremen' ? this.homeworldOccupier(state, 'fremen') : null;
+        if (fremenOccupier && amount) {
+          const share = Math.floor(amount / 2);
+          const occupier = state.players.find((entry) => entry.faction === fremenOccupier);
+          if (share && occupier) {
+            player.spice -= share;
+            occupier.spice = (Number(occupier.spice) || 0) + share;
+            events.push(`Оккупант «${fremenOccupier}» родного мира Фрименов получает половину сбора: ${share} пряности.`);
+          }
+        }
       }
       state.spiceOnMap[site.id] = available;
+      // Discovery location tokens (rulebook p. 13) pay bonuses during collection.
+      for (const entry of state.discoveryOnMap || []) {
+        if (!entry.revealed || entry.siteId !== site.id) continue;
+        const holders = [...new Set(armies.filter((army) => army.count > 0).map((army) => army.faction))];
+        for (const faction of holders) {
+          const player = state.players.find((item) => item.faction === faction);
+          if (!player) continue;
+          if (entry.token.id === 'discovery-charity') {
+            const paid = Math.min(2, Math.max(0, Number(state.spiceBank) || 0));
+            if (paid) { player.spice += paid; state.spiceBank -= paid; events.push(`${faction}: Дискавери-локация даёт ${paid} пряности из банка.`); }
+          }
+          if (entry.token.id === 'discovery-steal') {
+            const others = state.players.filter((item) => item.faction !== faction && item.spice > 0);
+            const stolen = others.reduce((sum, item) => sum + Math.min(1, item.spice), 0);
+            for (const item of others) item.spice = Math.max(0, item.spice - 1);
+            if (stolen) { player.spice += stolen; events.push(`${faction}: таможня контрабандистов забрала ${stolen} пряности у соперников.`); }
+          }
+        }
+      }
     }
     if (state.advancedCollection) {
       for (const [siteId, income] of [['arrakeen', 2], ['carthag', 2], ['tueks-sietch', 1]]) {
@@ -2612,14 +3667,28 @@ const DuneModel = {
     for (const group of coalitions.values()) {
       const strongholdCount = group.sites.size + group.techTokenStronghold;
       const ecazAlly = group.factions.find((id) => id !== 'ecaz' && this.allied('ecaz', id, state.alliances));
-      const ecazCoOccupied = group.factions.includes('ecaz') && ecazAlly
-        ? [...(held.get('ecaz') || [])].filter((siteId) => held.get(ecazAlly)?.has(siteId)).length >= 3
-        : false;
+      const ecazSharedStrongholds = group.factions.includes('ecaz') && ecazAlly
+        ? [...(held.get('ecaz') || [])].filter((siteId) => held.get(ecazAlly)?.has(siteId)).length : 0;
+      const ecazCoOccupied = ecazSharedStrongholds >= 3;
+      // Ecaz Homeworld advantage: an alliance with Ecaz may win by co-occupying at
+      // least one stronghold and occupying two other factions' homeworlds.
+      const ecazHomeworlds = group.factions.includes('ecaz') && ecazAlly
+        ? Object.keys(this.HOMEWORLDS || {}).filter((factionId) => factionId !== 'ecaz'
+          && !group.factions.includes(factionId) && this.homeworldOccupier?.(state, factionId)
+          && group.factions.includes(this.homeworldOccupier(state, factionId))).length : 0;
+      // "... by co-occupying at least one stronghold and occupying two other
+      // factions' homeworlds."
+      const ecazHomeworldVictory = ecazSharedStrongholds >= 1 && ecazHomeworlds >= 2;
       const required = group.factions.length > 1 ? 4 : threshold;
-      if (ecazCoOccupied || strongholdCount >= required) {
+      if (ecazCoOccupied || ecazHomeworldVictory || strongholdCount >= required) {
         qualifiedGroups.push({
           factions: group.factions,
-          winner: { factions: group.factions, reason: group.factions.length > 1 ? 'alliance' : 'strongholds', count: ecazCoOccupied ? Math.max(3, strongholdCount) : strongholdCount },
+          winner: {
+            factions: group.factions,
+            reason: ecazHomeworldVictory ? 'ecaz-homeworlds' : group.factions.length > 1 ? 'alliance' : 'strongholds',
+            count: ecazCoOccupied ? Math.max(3, strongholdCount) : strongholdCount,
+            ...(ecazHomeworldVictory ? { homeworlds: ecazHomeworlds } : {}),
+          },
           group,
         });
       }
@@ -2777,6 +3846,11 @@ const DuneModel = {
       return { ok: true, broken: members.slice() };
     }
     if (!state.players.some((player) => player.faction === allyFaction)) return { ok: false, reason: 'faction' };
+    // Homeworlds: "No player may enter into an alliance with any faction whose
+    // forces occupy their homeworld."
+    if (this.homeworldOccupier(state, faction) === allyFaction || this.homeworldOccupier(state, allyFaction) === faction) {
+      return { ok: false, reason: 'occupier' };
+    }
     if (this.allied(faction, allyFaction, alliances)) return { ok: true, unchanged: true, factions: [faction, allyFaction] };
     const existing = [faction, allyFaction].map((id) => alliances.find((entry) => {
       const members = Array.isArray(entry) ? entry : entry.members;
@@ -2880,14 +3954,28 @@ const DuneModel = {
     const stormEntry = site.sector === state.stormSector && factionId === 'fremen';
     if (state.moritaniAftermathSites?.includes(siteId)) return { ok: false, reason: 'atomics-aftermath' };
     if (!this.canEnter(state, factionId, siteId, sites, stormEntry)) return { ok: false, reason: 'blocked' };
+    // Southern Hemisphere Low Threshold: no advantage to ship on Arrakis, and the
+    // Occupied effect sends half of the collected spice to the occupier.
     const fremenFree = factionId === 'fremen' && this.distance('great-flat', siteId) <= 2;
     const baseCost = site.city ? 1 : 2;
     const cost = fremenFree ? 0 : (factionId === 'guild' || solarisCard) ? Math.ceil(amount * baseCost / 2) : amount * baseCost;
     if (player.spice < cost) return { ok: false, reason: 'spice', cost };
     player.spice -= cost;
     const guild = state.players.find((entry) => entry.faction === 'guild');
-    if (cost && factionId !== 'guild' && guild && !solarisCard) guild.spice += cost;
-    else if (cost) state.spiceBank = (state.spiceBank || 0) + cost;
+    // Junction Low Threshold / Occupied: the Guild keeps half (rounded up) of
+    // shipping payments and the occupier takes the rest (rounded down).
+    const junctionOccupier = this.homeworldOccupier(state, 'guild');
+    const junctionSplit = junctionOccupier || this.lowThresholdActive(state, 'guild');
+    if (cost && factionId !== 'guild' && guild && !solarisCard) {
+      if (junctionSplit) {
+        const guildPart = Math.ceil(cost / 2);
+        const rest = cost - guildPart;
+        guild.spice += guildPart;
+        const occupier = junctionOccupier ? state.players.find((entry) => entry.faction === junctionOccupier) : null;
+        if (rest && occupier) occupier.spice += rest;
+        else state.spiceBank = (Number(state.spiceBank) || 0) + rest;
+      } else guild.spice += cost;
+    } else if (cost) state.spiceBank = (state.spiceBank || 0) + cost;
     if (solarisCard) {
       player.hand = player.hand.filter((card) => card.id !== solarisCard.id);
       (state.treacheryDiscard || (state.treacheryDiscard = [])).push(solarisCard);
@@ -3098,7 +4186,9 @@ const DuneModel = {
     state.nexusWindowOpen = false;
     const worm = state.pendingFremenBlessMaker
       ? this.resolvePendingFremenBlessMaker(state, sites) : null;
-    return { ok: true, closed: true, ...(worm?.ok ? { worm } : {}) };
+    // Nexus Cards are drawn after all alliances are made, at the end of the phase.
+    const nexusCards = this.drawNexusCardsAtNexus(state);
+    return { ok: true, closed: true, ...(worm?.ok ? { worm } : {}), ...(nexusCards.ok ? { nexusCards: nexusCards.awarded } : {}) };
   },
   playGuildBlockade(state, cardId, targetFaction) {
     if (!state || state.phase !== 5 || !state.players?.some((player) => player.faction === 'guild')) return { ok: false, reason: 'phase' };
@@ -3186,11 +4276,15 @@ const DuneModel = {
     if (this.interceptChoamKullWahad(state, 'emperor', cardId)) return { ok: false, reason: 'kull-blocked' };
     emperor.tanks = Math.max(0, (Number(emperor.tanks) || 0) - count);
     emperor.reserve = Math.max(0, (Number(emperor.reserve) || 0) + count);
+    // Sardaukar revived by War Machine do not count against the one-per-round limit.
+    const sardaukarReturned = Math.min(count, Math.max(0, Number(emperor.sardaukarTanks) || 0));
+    emperor.sardaukarTanks = Math.max(0, (Number(emperor.sardaukarTanks) || 0) - sardaukarReturned);
+    emperor.sardaukarExtraRevivals = Math.min(4, Math.max(0, Number(emperor.sardaukarExtraRevivals) || 0) + sardaukarReturned);
     if (deadLeader) state.leadersInTanks = state.leadersInTanks.filter((entry) => entry !== deadLeader);
     const [card] = emperor.hand.splice(cardIndex, 1);
     (state.treacheryDiscard || (state.treacheryDiscard = [])).push(card);
     emperor.warMachineUsed = true;
-    return { ok: true, forceCount: count, leader: deadLeader ? { id: deadLeader.leaderId, name: deadLeader.name } : null };
+    return { ok: true, forceCount: count, sardaukarReturned, leader: deadLeader ? { id: deadLeader.leaderId, name: deadLeader.name } : null };
   },
   revealTleilaxuFaceDancer(state, cardId) {
     const tleilaxu = state?.players?.find((entry) => entry.faction === 'tleilaxu');
@@ -3199,6 +4293,7 @@ const DuneModel = {
     const dancer = tleilaxu.faceDancers[index];
     if (!dancer.faction || dancer.faction === 'tleilaxu') return { ok: false, reason: 'faction' };
     if ((tleilaxu.revealedFaceDancerFactions || []).includes(dancer.faction)) return { ok: false, reason: 'revealed' };
+    if (this.faceDancerBlockedAgainst(state, dancer.faction)) return { ok: false, reason: 'occupied' };
     tleilaxu.faceDancers.splice(index, 1);
     tleilaxu.revealedFaceDancers ||= [];
     tleilaxu.revealedFaceDancers.push({ ...dancer });
@@ -3304,6 +4399,7 @@ const DuneModel = {
     const dancer = tleilaxu.faceDancers[dancerIndex];
     if (!dancer.faction || dancer.faction === 'tleilaxu') return { ok: false, reason: 'faction' };
     if ((tleilaxu.revealedFaceDancerFactions || []).includes(dancer.faction)) return { ok: false, reason: 'revealed' };
+    if (this.faceDancerBlockedAgainst(state, dancer.faction)) return { ok: false, reason: 'occupied' };
     const site = sites.find((entry) => entry.id === siteId);
     if (!site) return { ok: false, reason: 'site' };
     if (!(state.armies[siteId] || []).some((army) => army.faction === dancer.faction && army.count > 0)) return { ok: false, reason: 'target' };
@@ -3649,25 +4745,87 @@ const DuneModel = {
     player.harjUsedThisTurn = true;
     return { ok: true, extraMovement: true };
   },
+  // ------------------------------------------------------------ Storm deck --
+  // The Storm deck cards read "Move the storm N sectors counter-clockwise",
+  // "The storm does not move" or "Reposition the storm to the next Faction Marker".
+  buildStormDeck(seed = 1) {
+    return this.shuffle(this.STORM_CARDS.map((card) => ({ ...card })), seed);
+  },
+  drawStormCard(state) {
+    state.stormDeck ||= this.buildStormDeck((Number(state.rngSeed) >>> 0) || 1);
+    if (!state.stormDeck.length) {
+      state.stormDeck = this.shuffle((state.stormDiscard || []).splice(0), (Number(state.rngSeed) >>> 0) || 1);
+    }
+    return state.stormDeck.shift() || null;
+  },
+  // Storm card "The storm does not move": "The Ecological Testing Station may still
+  // move the storm forward or backward 1 sector." The station is held by a faction
+  // (set-up choice) and may be used once per Storm phase.
+  setEcologicalStation(state, faction = null) {
+    if (!state || (faction !== null && !state.players?.some((entry) => entry.faction === faction))) return { ok: false, reason: 'faction' };
+    state.ecologicalStationFaction = faction;
+    return { ok: true, faction };
+  },
+  useEcologicalStation(state, faction, direction) {
+    const dir = Math.trunc(Number(direction));
+    if (!state || state.ecologicalStationFaction !== faction) return { ok: false, reason: 'station' };
+    if (![-1, 1].includes(dir)) return { ok: false, reason: 'direction' };
+    if (state.ecologicalStationUsedRound === state.round) return { ok: false, reason: 'used' };
+    if (state.stormDeckMode !== true) return { ok: false, reason: 'deck' };
+    if (state.stormCard?.id !== 'storm-0' && !state.stormPauseThisRound) return { ok: false, reason: 'pause' };
+    state.stormSector = ((state.stormSector + dir) % 18 + 18) % 18;
+    state.ecologicalStationUsedRound = state.round;
+    return { ok: true, direction: dir, sector: state.stormSector };
+  },
+  // "Storm Insight" (Fremen): look at the top Storm deck card at the end of the Storm phase.
+  peekStormDeck(state) {
+    const card = state?.stormDeck?.[0];
+    return card ? { ...card } : null;
+  },
+  // Two last factions in storm order secretly dial 1-3 on the battle wheels; the
+  // sum moves the storm (Storm card "Storm").
+  resolveStormWheel(state, dials = [1, 1]) {
+    const [a, b] = [dials?.[0], dials?.[1]].map((value) => Math.max(1, Math.min(3, Math.trunc(Number(value) || 1))));
+    return { movement: a + b, dials: [a, b] };
+  },
   previewStormMovement(state, rolls = null) {
     if (!state) return null;
     if (state.stormMovementPreview) return { ...state.stormMovementPreview, dice: state.stormMovementPreview.dice?.slice() || null };
     let dice = null;
     let movement;
     let kind;
+    let card = null;
+    const useDeck = state.stormDeckMode === true && !rolls;
     if (state.round === 1 && !state.stormStarted) {
-      dice = rolls || [this.random(state, 21), this.random(state, 21)];
-      movement = dice[0] + dice[1];
-      kind = 'initial';
+      if (useDeck) {
+        card = this.peekStormDeck(state) || this.STORM_CARDS[0];
+        movement = Math.max(0, Math.trunc(Number(card.move) || 0));
+        kind = 'initial';
+      } else {
+        dice = rolls || [this.random(state, 21), this.random(state, 21)];
+        movement = dice[0] + dice[1];
+        kind = 'initial';
+      }
     } else if (Number.isInteger(state.stormOverride)) {
       movement = Math.max(0, Math.min(10, state.stormOverride));
       kind = 'weather-control';
+    } else if (useDeck) {
+      card = this.peekStormDeck(state) || this.STORM_CARDS[1];
+      movement = Math.max(0, Math.trunc(Number(card.move) || 0));
+      if (card.wheel) {
+        const wheel = this.resolveStormWheel(state, state.stormWheelDials || [1, 1]);
+        movement = wheel.movement;
+      }
+      kind = 'storm';
     } else {
       dice = rolls || (Array.isArray(state.stormForecast?.dice) ? state.stormForecast.dice : [1 + this.random(state, 3), 1 + this.random(state, 3)]);
       movement = dice[0] + dice[1];
       kind = 'storm';
     }
-    state.stormMovementPreview = { movement, dice: dice?.slice() || null, kind };
+    state.stormMovementPreview = {
+      movement, dice: dice?.slice() || null, kind,
+      ...(card ? { card: { id: card.id, name: card.name, marker: !!card.marker, pause: !!card.pause, wheel: !!card.wheel, note: card.note || null } } : {}),
+    };
     return { ...state.stormMovementPreview, dice: state.stormMovementPreview.dice?.slice() || null };
   },
   playFamilyAtomics(state, faction, cardId, sites) {
@@ -3773,31 +4931,77 @@ const DuneModel = {
   resolveStorm(state, sites, rolls = null) {
     const events = [];
     let movement;
+    let stormCard = null;
+    const consumeStormCard = () => {
+      if (state.stormDeckMode !== true) return null;
+      const card = this.drawStormCard(state);
+      if (card) (state.stormDiscard ||= []).push(card);
+      state.stormCard = card ? { id: card.id, name: card.name } : null;
+      state.stormPauseThisRound = !!card?.pause;
+      return card;
+    };
     if (state.stormMovementPreview) {
       const preview = state.stormMovementPreview;
       movement = Math.max(0, Math.min(40, Number(preview.movement) || 0));
+      const deck = state.stormDeckMode === true && !preview.dice;
+      stormCard = preview.card || null;
+      if (deck) stormCard = consumeStormCard() || stormCard;
       if (preview.kind === 'initial') {
         state.stormStarted = true;
-        events.push(`Начальная буря: ${preview.dice[0]} + ${preview.dice[1]} = ${movement} секторов.`);
+        events.push(preview.dice
+          ? `Начальная буря: ${preview.dice[0]} + ${preview.dice[1]} = ${movement} секторов.`
+          : `Начальная буря по карте «${stormCard?.name || 'буря'}»: ${movement} секторов.`);
       } else if (preview.kind === 'weather-control') {
         state.stormOverride = null;
         state.stormForecast = null;
         events.push(`Контроль погоды: выбран ход бури на ${movement} секторов.`);
       } else {
         state.stormForecast = null;
-        events.push(`Буря: ${preview.dice[0]} + ${preview.dice[1]} = ${movement} секторов.`);
+        events.push(preview.dice
+          ? `Буря: ${preview.dice[0]} + ${preview.dice[1]} = ${movement} секторов.`
+          : `Буря по карте «${stormCard?.name || 'буря'}»: ${movement} секторов.`);
+        // Discovery location "Wind pass": its holder may add or subtract one sector.
+        const adjust = Math.trunc(Number(state.discoveryStormAdjust) || 0);
+        if (adjust) {
+          const holders = (state.discoveryOnMap || []).filter((entry) => entry.revealed && entry.token.id === 'discovery-weather'
+            && (state.armies[entry.siteId] || []).some((army) => army.count > 0));
+          if (holders.length) {
+            movement = Math.max(0, Math.min(40, movement + adjust));
+            events.push(`Дискавери-локация «Ветровой проход» сдвинула бурю на ${adjust} сектор.`);
+          }
+        }
+        state.discoveryStormAdjust = 0;
       }
       state.stormMovementPreview = null;
     } else if (state.round === 1 && !state.stormStarted) {
-      const dice = rolls || [this.random(state, 21), this.random(state, 21)];
-      movement = dice[0] + dice[1];
-      state.stormStarted = true;
-      events.push(`Начальная буря: ${dice[0]} + ${dice[1]} = ${movement} секторов.`);
+      if (state.stormDeckMode === true && !rolls) {
+        stormCard = consumeStormCard();
+        movement = Math.max(0, Math.trunc(Number(stormCard?.move) || 0));
+        state.stormStarted = true;
+        events.push(`Начальная буря по карте «${stormCard?.name || 'буря'}»: ${movement} секторов.`);
+      } else {
+        const dice = rolls || [this.random(state, 21), this.random(state, 21)];
+        movement = dice[0] + dice[1];
+        state.stormStarted = true;
+        events.push(`Начальная буря: ${dice[0]} + ${dice[1]} = ${movement} секторов.`);
+      }
     } else if (Number.isInteger(state.stormOverride)) {
       movement = Math.max(0, Math.min(10, state.stormOverride));
       state.stormOverride = null;
       state.stormForecast = null;
       events.push(`Контроль погоды: выбран ход бури на ${movement} секторов.`);
+    } else if (state.stormDeckMode === true && !rolls) {
+      stormCard = consumeStormCard();
+      movement = Math.max(0, Math.trunc(Number(stormCard?.move) || 0));
+      if (stormCard?.wheel) {
+        const wheel = this.resolveStormWheel(state, state.stormWheelDials || [1, 1]);
+        movement = wheel.movement;
+        events.push(`Колесо бури: ${wheel.dials[0]} + ${wheel.dials[1]} = ${movement} секторов.`);
+      } else {
+        events.push(`Буря по карте «${stormCard?.name || 'буря'}»: ${movement} секторов.`);
+      }
+      if (stormCard?.pause || movement === 0) events.push('Карта бури говорит: буря не движется.');
+      state.stormForecast = null;
     } else {
       const dice = rolls || (Array.isArray(state.stormForecast?.dice) ? state.stormForecast.dice : [1 + this.random(state, 3), 1 + this.random(state, 3)]);
       movement = dice[0] + dice[1];
@@ -3806,8 +5010,29 @@ const DuneModel = {
     }
     const previous = state.stormSector || 0;
     const swept = [];
-    for (let step = 1; step <= movement; step++) swept.push(((previous - step) % 18 + 18) % 18);
-    state.stormSector = ((previous - movement) % 18 + 18) % 18;
+    // Storm card "Reposition the storm to the next Faction Marker, changing who is
+    // first player in storm order": only forces and spice under the storm at its
+    // stop are destroyed, not those it passes over.
+    let repositionOnly = false;
+    if (stormCard?.marker) {
+      // "Reposition the storm to the next Faction Marker, changing who is first
+      // player in storm order": the marker belongs to the faction after the current
+      // first player, and moving the storm there makes that faction first.
+      const currentFirst = Number.isInteger(state.firstPlayer) ? state.firstPlayer : 0;
+      const nextMarker = this.nextStormOrderIndex(state, currentFirst);
+      const targetPlayer = state.players?.[nextMarker >= 0 ? nextMarker : 0];
+      const target = targetPlayer?.markerSector;
+      if (Number.isInteger(target)) {
+        state.stormSector = ((target % 18) + 18) % 18;
+        repositionOnly = true;
+        state.stormMarkerFirstPlayer = Number.isInteger(nextMarker) && nextMarker >= 0 ? nextMarker : 0;
+        events.push(`Метка бури: буря переставлена к маркеру фракции (сектор ${state.stormSector + 1}); первый игрок меняется.`);
+      }
+      state.stormSector ??= previous;
+    } else {
+      for (let step = 1; step <= movement; step++) swept.push(((previous - step) % 18 + 18) % 18);
+      state.stormSector = ((previous - movement) % 18 + 18) % 18;
+    }
     const resolveForcesInSector = (sector, skipFremen = false) => {
       // A sector is a wedge containing multiple territories; the storm affects every one of them.
       for (const site of sites.filter((entry) => (entry.sector ?? entry.stormWedge) === sector)) {
@@ -3835,7 +5060,7 @@ const DuneModel = {
     // The starting sector is not affected merely because the storm leaves it.
     // Apply damage to sectors the storm passes over, including its final sector;
     // if it does not move, its starting sector is also where it stops.
-    const affectedSectors = [...new Set(swept.length ? swept : [previous])];
+    const affectedSectors = repositionOnly ? [state.stormSector] : [...new Set(swept.length ? swept : [previous])];
     for (const sector of affectedSectors) {
       for (const site of sites.filter((entry) => (entry.sector ?? entry.stormWedge) === sector)) {
         const sweptAmbassadors = this.removeEcazAmbassadorsFromSite(state, site.id);
@@ -3844,11 +5069,37 @@ const DuneModel = {
         if (spice) { state.spiceOnMap[site.id] = 0; state.spiceBank = (state.spiceBank || 0) + spice; events.push(`Буря унесла ${spice} пряности из «${site.name}».`); }
       }
       resolveForcesInSector(sector);
+      // A No-Field token caught in the storm is revealed and its forces are lost.
+      for (const token of (state.noFieldTokens || []).filter((entry) => entry.siteId
+        && (sites.find((site) => site.id === entry.siteId)?.sector ?? sites.find((site) => site.id === entry.siteId)?.stormWedge) === sector)) {
+        const richese = state.players.find((entry) => entry.faction === 'richese');
+        if (richese) {
+          richese.reserve = Math.max(0, (Number(richese.reserve) || 0) - token.value);
+          richese.tanks = (Number(richese.tanks) || 0) + token.value;
+          events.push(`Буря раскрыла жетон Нет-Поля Ричез (${token.value}) в «${sites.find((site) => site.id === token.siteId)?.name || token.siteId}»; силы потеряны.`);
+        }
+        state.noFieldTokens = state.noFieldTokens.filter((entry) => entry !== token);
+      }
+    }
+    if (repositionOnly) {
+      // "Forces and spice in sand territories covered by the storm are sent to the
+      // Tleilaxu Tanks and Spice Bank, but no forces or spice are destroyed by the
+      // storm's movement." — only the stop sector was handled above.
     }
     const forecast = this.peekNextStorm(state);
     state.rngSeed = forecast.rngSeedAfter;
-    state.stormForecast = { dice: forecast.dice, movement: forecast.movement, sector: forecast.sector };
+    // With the Storm deck the next movement is the printed card, so the forecast
+    // only carries the top card for Storm Insight.
+    state.stormForecast = state.stormDeckMode === true
+      ? { card: this.peekStormDeck(state), movement: Number(this.peekStormDeck(state)?.move) || 0, sector: ((state.stormSector - (Number(this.peekStormDeck(state)?.move) || 0)) % 18 + 18) % 18 }
+      : { dice: forecast.dice, movement: forecast.movement, sector: forecast.sector };
     this.updateStormOrder(state);
+    // The Storm card that repositions to a Faction Marker also makes that faction
+    // the first player this round.
+    if (Number.isInteger(state.stormMarkerFirstPlayer)) {
+      state.firstPlayer = state.stormMarkerFirstPlayer;
+      state.stormMarkerFirstPlayer = null;
+    }
     return events;
   },
   placeChoamInflation(state, mode) {
@@ -3899,12 +5150,17 @@ const DuneModel = {
       else state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - amount);
       events.push(`${player.faction}: CHOAM Charity +${amount} пряности${choam ? ' от CHOAM' : ' из банка'}.`);
     }
-    const moritani = state.players.find((player) => player.faction === 'moritani');
-    if (moritani && Number(moritani.reserve) >= 0 && Number(moritani.reserve) <= 7 && state.spiceBank > 0) {
-      moritani.spice += 1;
+    // Homeworld Low Threshold: the faction collects 1 extra spice directly from
+    // the Spice Bank when collecting CHOAM Charity.
+    for (const player of state.players) {
+      if (player === choam || !this.lowThresholdActive(state, player.faction)) continue;
+      // Tupile's low threshold is CHOAM's own advantage (see above).
+      if (player.faction === 'choam') continue;
+      if ((Number(state.spiceBank) || 0) < 1) break;
+      player.spice = (Number(player.spice) || 0) + 1;
       state.spiceBank -= 1;
-      charityRecipients.push('moritani');
-      events.push('Моретани: +1 пряность из банка по низкому порогу Груммана.');
+      events.push(`${player.faction}: +1 пряность из банка по низкому порогу родного мира «${this.homeworldDisplayName(player.faction)}».`);
+      if (!charityRecipients.includes(player.faction)) charityRecipients.push(player.faction);
     }
     events.push(...this.collectTechTokenIncome(state, 'spiceProduction', charityRecipients));
     return events;
@@ -3934,11 +5190,20 @@ const DuneModel = {
     if (state.phase === 8) {
       if (state.moritaniMentatResolvedRound === state.round) return [];
       const winner = this.checkVictory(state, sites);
+      // Homeworld upkeep: occupiers are recomputed from the forces parked on each
+      // card, the Harkonnen threshold bonus re-arms, and an occupier of Ecaz takes
+      // Duke Vidal.
+      this.updateHomeworldOccupiers(state);
+      state.harkonnenThresholdBonusThisRound = false;
+      const ecazOccupied = this.applyEcazHomeworldOccupied(state);
       const replacementTraitor = this.refreshMoritaniTraitorAtMentat(state);
       const extortionEvents = this.collectMoritaniExtortion(state);
       this.clearMoritaniDukeVidalAtMentat(state);
       state.moritaniMentatResolvedRound = state.round;
-      const moritaniEvents = replacementTraitor ? [`Моретани получили новую карту предателя: ${replacementTraitor.name} (${replacementTraitor.faction}).`] : [];
+      const moritaniEvents = [
+        ...(replacementTraitor ? [`Моретани получили новую карту предателя: ${replacementTraitor.name} (${replacementTraitor.faction}).`] : []),
+        ...(ecazOccupied.ok ? [`Родной мир Эказ занят «${ecazOccupied.occupier}»: Дюк Видаль переходит к оккупанту${ecazOccupied.revived ? ' и возрождается из Баков' : ''}.`] : []),
+      ];
       if (winner) return [...moritaniEvents, ...extortionEvents, `Победитель: ${winner.factions.join(' и ')}.`];
       const events = ['Победителя пока нет.', ...moritaniEvents, ...extortionEvents];
       const finalRound = Math.max(1, Math.trunc(Number(state.maxRounds) || 10));
@@ -3974,6 +5239,8 @@ const DuneModel = {
       if ('ecazAmbassadorsPlacedThisRound' in state) state.ecazAmbassadorsPlacedThisRound = 0;
       if ('advancedSpiceBlowCount' in state) state.advancedSpiceBlowCount = 0;
       if ('spiceWormsThisPhase' in state) state.spiceWormsThisPhase = 0;
+      if ('stormPauseThisRound' in state) state.stormPauseThisRound = false;
+      if ('harkonnenThresholdBonusThisRound' in state) state.harkonnenThresholdBonusThisRound = false;
       if ('revivalKaramaWindow' in state) state.revivalKaramaWindow = false;
       if ('revivalKaramaWindowInitialized' in state) state.revivalKaramaWindowInitialized = false;
       if ('revivalKaramaResponders' in state) state.revivalKaramaResponders = [];
@@ -3985,6 +5252,8 @@ const DuneModel = {
         player.leaderRevivedThisTurn = false;
         player.kwisatzHaderachUsedThisTurn = false;
         player.fedaykinRevivedThisTurn = false;
+        player.sardaukarRevivedThisTurn = 0;
+        player.sardaukarExtraRevivals = 0;
         player.charityClaimed = false;
         player.shipmentUsed = false;
         player.shipmentBlockedThisRound = false;
@@ -3997,6 +5266,7 @@ const DuneModel = {
         player.technologyUsedThisRound = false;
         player.technologyBlockedThisRound = false;
         player.revivalBlockedThisRound = false;
+        player.revivalsPlacedThisRound = 0;
         player.freeRevivalIncomeClaimedThisRound = false;
         player.faceDancerRedrawUsedThisRound = false;
       }
@@ -4068,6 +5338,8 @@ const DuneModel = {
     const tleilaxu = state?.players?.find((entry) => entry.faction === 'tleilaxu');
     const payer = state?.players?.find((entry) => entry.faction === faction);
     if (!tleilaxu || !payer || payer.freeRevivalIncomeClaimedThisRound || state.revivalIncomeBlockedThisRound) return { ok: false, reason: 'unavailable' };
+    // Tleilax Low Threshold: no spice when other factions take Free Revival.
+    if (this.lowThresholdActive(state, 'tleilaxu')) return { ok: false, reason: 'threshold' };
     if ((Number(state.spiceBank) || 0) < 1) return { ok: false, reason: 'bank' };
     state.spiceBank -= 1;
     tleilaxu.spice = (Number(tleilaxu.spice) || 0) + 1;
@@ -4108,6 +5380,11 @@ const DuneModel = {
     if (!isFree) player.spice -= actualCost;
     player.tanks -= 1;
     player.reserve += 1;
+    // Emperor: only one Sardaukar may be revived normally per round (faction sheet).
+    if (player.faction === 'emperor') {
+      player.sardaukarTanks = Math.max(0, (Number(player.sardaukarTanks) || 0) - 1);
+      player.sardaukarRevivedThisTurn = (Number(player.sardaukarRevivedThisTurn) || 0) + 1;
+    }
     if (isIxian) {
       player[`${ixianForceType}Tanks`] = Math.max(0, ixianTanks - 1);
       player[`${ixianForceType}Reserve`] = Math.max(0, (Number(player[`${ixianForceType}Reserve`]) || 0) + 1);
@@ -4130,14 +5407,41 @@ const DuneModel = {
       ? Math.max(0, Number(player[`${ixianForceType}Tanks`]) || 0)
       : Math.max(0, Number(player.tanks) - (Number(player.fedaykinTanks) || 0));
     const ixianSpiceCost = player.faction === 'ixians' && ixianForceType === 'cyborg' ? 3 : spiceCost;
+    // Sardaukar revivals: one per round beyond a one-time Karama "War Machine" boost.
+    const emperorSardaukarTanks = player.faction === 'emperor' ? Math.max(0, Number(player.sardaukarTanks) || 0) : 0;
+    const sardaukarAlreadyRevived = Math.max(0, Number(player.sardaukarRevivedThisTurn) || 0);
+    const sardaukarRevivalCap = 1 + Math.max(0, Number(player.sardaukarExtraRevivals) || 0);
     const regularWanted = Math.max(0, wanted - (useFedaykin ? 1 : 0));
-    const regularCount = Math.min(regularWanted, Math.max(0, remainingLimit - (useFedaykin ? 1 : 0)), regularTanks);
+    let regularCount = Math.min(regularWanted, Math.max(0, remainingLimit - (useFedaykin ? 1 : 0)), regularTanks);
+    // The Emperor may revive only one Sardaukar per round (plus Karama/Ghola extras);
+    // any further revivals must use standard forces.
+    if (player.faction === 'emperor') {
+      const standard = Math.max(0, regularTanks - emperorSardaukarTanks);
+      const allowedSardaukar = Math.min(emperorSardaukarTanks, Math.max(0, sardaukarRevivalCap - sardaukarAlreadyRevived));
+      regularCount = Math.min(regularCount, standard + allowedSardaukar);
+    }
     const before = Number(player.revivedThisTurn) || 0;
     let paid = 0;
+    let freeSuboids = 0;
+    // The threshold is judged on the reserves at the start of the revival, not
+    // after the revived forces have already landed back home.
+    const ixHighThreshold = state ? !this.lowThresholdActive(state, 'ixians') : true;
     for (let i = 0; i < regularCount; i++) {
       const result = this.reviveOne(player, ixianSpiceCost, false, freeRevivalLimit, forceLimit, ixianForceType);
       if (!result.ok) break;
-      if (!result.free) paid += result.spicePaid;
+      if (!result.free) {
+        paid += result.spicePaid;
+        // Ix High Threshold: "When you pay to revive a Cyborg, you get 2 Suboids
+        // for free." The pair leaves the tanks without a revival slot.
+        if (player.faction === 'ixians' && ixianForceType === 'cyborg' && ixHighThreshold) {
+          const bonus = Math.min(2, Math.max(0, Number(player.suboidTanks) || 0));
+          if (bonus) {
+            player.suboidTanks -= bonus;
+            player.suboidReserve = (Number(player.suboidReserve) || 0) + bonus;
+            freeSuboids += bonus;
+          }
+        }
+      }
     }
     let fedaykinCount = 0;
     if (useFedaykin && player.revivedThisTurn - before === regularCount) {
@@ -4148,7 +5452,7 @@ const DuneModel = {
     const freeRevived = player.faction === 'ixians' && ixianForceType === 'cyborg' ? 0
       : Math.max(0, Math.min(revived, Math.max(0, Number(freeRevivalLimit) || 0) - before));
     const techTokenIncome = freeRevived && state ? this.collectTechTokenIncome(state, 'axlotlTanks', [player.faction]) : [];
-    return { ok: revived > 0 || wanted === 0, count: revived, ...(player.faction === 'ixians' ? { ixianForceType } : {}), ...(fedaykinCount ? { fedaykinCount } : {}), paid, reason: revived === 0 && wanted > 0 ? 'unavailable' : null, ...(techTokenIncome.length ? { techTokenIncome } : {}) };
+    return { ok: revived > 0 || wanted === 0, count: revived, ...(player.faction === 'ixians' ? { ixianForceType } : {}), ...(fedaykinCount ? { fedaykinCount } : {}), ...(freeSuboids ? { freeSuboids } : {}), paid, reason: revived === 0 && wanted > 0 ? 'unavailable' : null, ...(techTokenIncome.length ? { techTokenIncome } : {}) };
   },
   leaderRevivalCandidates(state, faction) {
     const player = state.players?.find((entry) => entry.faction === faction);

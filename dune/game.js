@@ -220,7 +220,11 @@
       revivalKaramaResponders: state.revivalKaramaResponders, revivalKaramaResponseIndex: state.revivalKaramaResponseIndex,
       revivalForceLimitBoostFactions: state.revivalForceLimitBoostFactions, tleilaxuRevivalBoostSetThisRound: state.tleilaxuRevivalBoostSetThisRound,
       choamInflation: state.choamInflation, choamInflationUsed: state.choamInflationUsed,
-      pendingChoamDuplicateSale: state.pendingChoamDuplicateSale, choamDuplicatePromptSeen: state.choamDuplicatePromptSeen, choamBlockedFreeRevivalFactions: state.choamBlockedFreeRevivalFactions, pendingChoamWorthlessCancellation: state.pendingChoamWorthlessCancellation, choamMovementBlock: state.choamMovementBlock, pendingChoamAllianceTrade: state.pendingChoamAllianceTrade, choamAllianceTradeUsedRound: state.choamAllianceTradeUsedRound, choamAllianceTradePromptSeen: state.choamAllianceTradePromptSeen, choamKullArmed: state.choamKullArmed, choamKullBlocked: state.choamKullBlocked, tupileOccupantFaction: state.tupileOccupantFaction, techTokens: state.techTokens, techTokenShipmentTriggered: state.techTokenShipmentTriggered, techTokenIncomeCollected: state.techTokenIncomeCollected, moritaniSetupPending: state.moritaniSetupPending, hiddenMobileStrongholdSiteId: state.hiddenMobileStrongholdSiteId, hiddenMobileStrongholdSetupPending: state.hiddenMobileStrongholdSetupPending, hiddenMobileStrongholdAdvisors: state.hiddenMobileStrongholdAdvisors, pendingIxianStrongholdAdvisor: state.pendingIxianStrongholdAdvisor, ixianStrongholdMovedRound: state.ixianStrongholdMovedRound, ixianStrongholdKaramaUsed: state.ixianStrongholdKaramaUsed, moritaniTerrorTokens: state.moritaniTerrorTokens, moritaniSpentTerrorTypes: state.moritaniSpentTerrorTypes, moritaniAftermathSites: state.moritaniAftermathSites, pendingMoritaniTerror: state.pendingMoritaniTerror, moritaniExtortion: state.moritaniExtortion, pendingMoritaniExtortion: state.pendingMoritaniExtortion, moritaniMentatResolvedRound: state.moritaniMentatResolvedRound, moritaniExecutedFactions: state.moritaniExecutedFactions, moritaniDukeVidal: state.moritaniDukeVidal, ecazAmbassadorPool: state.ecazAmbassadorPool, ecazLoyaltyTraitor: state.ecazLoyaltyTraitor, ecazAmbassadorSupply: state.ecazAmbassadorSupply, ecazAmbassadorTriggered: state.ecazAmbassadorTriggered, ecazAmbassadors: state.ecazAmbassadors, ecazAmbassadorsPlacedThisRound: state.ecazAmbassadorsPlacedThisRound, ecazAmbassadorPlacementRound: state.ecazAmbassadorPlacementRound, pendingEcazAmbassadorPlacement: state.pendingEcazAmbassadorPlacement, pendingEcazAmbassador: state.pendingEcazAmbassador, pendingEcazAmbassadorEffect: state.pendingEcazAmbassadorEffect, pendingEcazAllianceOffer: state.pendingEcazAllianceOffer, dukeVidalOwner: state.dukeVidalOwner, dukeVidalTemporary: state.dukeVidalTemporary, dukeVidalUsedRound: state.dukeVidalUsedRound, moritaniRevealedTraitors: state.moritaniRevealedTraitors, moritaniExecutionReplacementPending: state.moritaniExecutionReplacementPending, pendingMoritaniExecution: state.pendingMoritaniExecution, pendingMoritaniAllyKeep: state.pendingMoritaniAllyKeep, moritaniTerrorUsedRound: state.moritaniTerrorUsedRound, moritaniGrummanUsedRound: state.moritaniGrummanUsedRound, stormSector: state.stormSector, stormForecast: state.stormForecast, stormOverride: state.stormOverride, stormMovementPreview: state.stormMovementPreview, shieldWallDestroyed: state.shieldWallDestroyed,
+      pendingChoamDuplicateSale: state.pendingChoamDuplicateSale, choamDuplicatePromptSeen: state.choamDuplicatePromptSeen, choamBlockedFreeRevivalFactions: state.choamBlockedFreeRevivalFactions, pendingChoamWorthlessCancellation: state.pendingChoamWorthlessCancellation, choamMovementBlock: state.choamMovementBlock, pendingChoamAllianceTrade: state.pendingChoamAllianceTrade, choamAllianceTradeUsedRound: state.choamAllianceTradeUsedRound, choamAllianceTradePromptSeen: state.choamAllianceTradePromptSeen, choamKullArmed: state.choamKullArmed, choamKullBlocked: state.choamKullBlocked, tupileOccupantFaction: state.tupileOccupantFaction, techTokens: state.techTokens, techTokenShipmentTriggered: state.techTokenShipmentTriggered, techTokenIncomeCollected: state.techTokenIncomeCollected, moritaniSetupPending: state.moritaniSetupPending, hiddenMobileStrongholdSiteId: state.hiddenMobileStrongholdSiteId, hiddenMobileStrongholdSetupPending: state.hiddenMobileStrongholdSetupPending, hiddenMobileStrongholdAdvisors: state.hiddenMobileStrongholdAdvisors, pendingIxianStrongholdAdvisor: state.pendingIxianStrongholdAdvisor, ixianStrongholdMovedRound: state.ixianStrongholdMovedRound, ixianStrongholdKaramaUsed: state.ixianStrongholdKaramaUsed, moritaniTerrorTokens: state.moritaniTerrorTokens, moritaniSpentTerrorTypes: state.moritaniSpentTerrorTypes, moritaniAftermathSites: state.moritaniAftermathSites, pendingMoritaniTerror: state.pendingMoritaniTerror, moritaniExtortion: state.moritaniExtortion, pendingMoritaniExtortion: state.pendingMoritaniExtortion, moritaniMentatResolvedRound: state.moritaniMentatResolvedRound, moritaniExecutedFactions: state.moritaniExecutedFactions, moritaniDukeVidal: state.moritaniDukeVidal, ecazAmbassadorPool: state.ecazAmbassadorPool, ecazLoyaltyTraitor: state.ecazLoyaltyTraitor, ecazAmbassadorSupply: state.ecazAmbassadorSupply, ecazAmbassadorTriggered: state.ecazAmbassadorTriggered, ecazAmbassadors: state.ecazAmbassadors, ecazAmbassadorsPlacedThisRound: state.ecazAmbassadorsPlacedThisRound, ecazAmbassadorPlacementRound: state.ecazAmbassadorPlacementRound, pendingEcazAmbassadorPlacement: state.pendingEcazAmbassadorPlacement, pendingEcazAmbassador: state.pendingEcazAmbassador, pendingEcazAmbassadorEffect: state.pendingEcazAmbassadorEffect, pendingEcazAllianceOffer: state.pendingEcazAllianceOffer, dukeVidalOwner: state.dukeVidalOwner, dukeVidalTemporary: state.dukeVidalTemporary, dukeVidalUsedRound: state.dukeVidalUsedRound, moritaniRevealedTraitors: state.moritaniRevealedTraitors, moritaniExecutionReplacementPending: state.moritaniExecutionReplacementPending, pendingMoritaniExecution: state.pendingMoritaniExecution, pendingMoritaniAllyKeep: state.pendingMoritaniAllyKeep, moritaniTerrorUsedRound: state.moritaniTerrorUsedRound, moritaniGrummanUsedRound: state.moritaniGrummanUsedRound, stormSector: state.stormSector, stormForecast: state.stormForecast, stormOverride: state.stormOverride, stormMovementPreview: state.stormMovementPreview, shieldWallDestroyed: state.shieldWallDestroyed, stormDeck: state.stormDeck, stormDiscard: state.stormDiscard, stormCard: state.stormCard, stormDeckMode: state.stormDeckMode, stormWheelDials: state.stormWheelDials, ecologicalStationFaction: state.ecologicalStationFaction, ecologicalStationUsedRound: state.ecologicalStationUsedRound, stormPauseThisRound: state.stormPauseThisRound,
+      homeworldForces: state.homeworldForces, homeworldOccupiers: state.homeworldOccupiers,
+      noFieldTokens: state.noFieldTokens, noFieldUsedLast: state.noFieldUsedLast, noFieldRevealed: state.noFieldRevealed,
+      richeseLiquidationCache: state.players.find((entry) => entry.faction === 'richese')?.liquidationCache || null,
+      richeseLiquidationBlockedRound: state.richeseLiquidationBlockedRound, richeseBlackMarketBlockedRound: state.richeseBlackMarketBlockedRound, richeseNoFieldBlockedRound: state.richeseNoFieldBlockedRound, auctionMethod: state.auctionMethod, sardaukar: state.sardaukar, strongholdCards: state.strongholdCards,
       stormStarted: state.stormStarted, spiceDeck: state.spiceDeck, spiceDiscard: state.spiceDiscard, spiceDiscardA: state.spiceDiscardA, spiceDiscardB: state.spiceDiscardB, advancedSpiceBlowCount: state.advancedSpiceBlowCount, spiceWormsThisPhase: state.spiceWormsThisPhase,
       lastSpiceSiteA: state.lastSpiceSiteA, lastSpiceSiteB: state.lastSpiceSiteB, lastSpiceSite: state.lastSpiceSite, nexusRound: state.nexusRound, nexusWindowOpen: state.nexusWindowOpen, spiceBlowResolved: state.spiceBlowResolved, pendingGreatMakerVote: state.pendingGreatMakerVote, pendingFremenBlessMaker: state.pendingFremenBlessMaker, greatMakerWormRideRound: state.greatMakerWormRideRound, wormRideSites: state.wormRideSites, wormRideForces: state.wormRideForces, fremenWormTarget: state.fremenWormTarget, winner: state.winner, alliances: state.alliances,
       lastBattleRolls: state.lastBattleRolls, leadersInTanks: state.leadersInTanks, capturedLeaders: state.capturedLeaders, revivedLeaders: state.revivedLeaders,
@@ -383,6 +387,19 @@
     state.choamKullBlocked = raw.choamKullBlocked && state.phase === Number(raw.choamKullBlocked.phase) && state.round === Number(raw.choamKullBlocked.round) && state.players.some((entry) => entry.faction === raw.choamKullBlocked.target && entry.faction !== 'choam')
       ? { target: raw.choamKullBlocked.target, round: state.round, phase: state.phase } : null;
     state.tupileOccupantFaction = state.players.some((entry) => entry.faction === raw.tupileOccupantFaction) ? raw.tupileOccupantFaction : null;
+    state.homeworldForces = {};
+    for (const [factionId, list] of Object.entries(raw.homeworldForces && typeof raw.homeworldForces === 'object' ? raw.homeworldForces : {})) {
+      if (!DuneModel.homeworldFor(factionId) || !state.players.some((entry) => entry.faction === factionId) || !Array.isArray(list)) continue;
+      const cleaned = list.filter((entry) => entry && state.players.some((player) => player.faction === entry.faction) && Number(entry.count) > 0)
+        .map((entry) => ({ faction: entry.faction, count: Math.max(0, Math.trunc(Number(entry.count)) || 0) }));
+      if (cleaned.length) state.homeworldForces[factionId] = cleaned;
+    }
+    state.homeworldOccupiers = {};
+    for (const [factionId, occupant] of Object.entries(raw.homeworldOccupiers && typeof raw.homeworldOccupiers === 'object' ? raw.homeworldOccupiers : {})) {
+      if (!DuneModel.homeworldFor(factionId) || !state.players.some((entry) => entry.faction === occupant) || occupant === factionId) continue;
+      if (!(state.homeworldForces[factionId] || []).some((entry) => entry.faction === occupant)) continue;
+      state.homeworldOccupiers[factionId] = occupant;
+    }
     state.techTokens = Object.fromEntries(DuneModel.TECH_TOKEN_IDS.map((token) => [token, state.players.some((entry) => entry.faction === raw.techTokens?.[token]) ? raw.techTokens[token] : null]));
     state.techTokenShipmentTriggered = !!raw.techTokenShipmentTriggered;
     state.techTokenIncomeCollected = Object.fromEntries(DuneModel.TECH_TOKEN_IDS.map((token) => [token, typeof raw.techTokenIncomeCollected?.[token] === 'string' ? raw.techTokenIncomeCollected[token].slice(0, 32) : null]).filter(([, value]) => value));
@@ -458,6 +475,46 @@
     state.stormForecast = raw.stormForecast && Array.isArray(raw.stormForecast.dice) && raw.stormForecast.dice.length === 2
       ? { dice: raw.stormForecast.dice.map((n) => Math.max(1, Math.min(3, Number(n) || 1))), movement: Math.max(2, Number(raw.stormForecast.movement) || 2), sector: Math.max(0, Math.min(17, Number(raw.stormForecast.sector) || 0)) }
       : null;
+    // Storm deck (DECK STORM) is optional: when the deck is in play the forecast is
+    // a card rather than a pair of dice.
+    state.stormDeck = Array.isArray(raw.stormDeck) ? raw.stormDeck.filter((card) => card && typeof card.id === 'string') : [];
+    state.stormDiscard = Array.isArray(raw.stormDiscard) ? raw.stormDiscard.filter((card) => card && typeof card.id === 'string') : [];
+    state.stormDeckMode = raw.stormDeckMode === true;
+    state.stormCard = state.stormDeckMode && raw.stormCard && typeof raw.stormCard.id === 'string' ? raw.stormCard : null;
+    state.stormWheelDials = Array.isArray(raw.stormWheelDials) ? raw.stormWheelDials.map((n) => Math.max(1, Math.min(3, Number(n) || 1))) : [];
+    state.ecologicalStationFaction = state.players.some((entry) => entry.faction === raw.ecologicalStationFaction) ? raw.ecologicalStationFaction : null;
+    state.ecologicalStationUsedRound = Number.isInteger(raw.ecologicalStationUsedRound) ? raw.ecologicalStationUsedRound : null;
+    state.stormPauseThisRound = raw.stormPauseThisRound === true;
+    if (state.stormDeckMode && raw.stormForecast && typeof raw.stormForecast.id === 'string') state.stormForecast = raw.stormForecast;
+    state.noFieldTokens = Array.isArray(raw.noFieldTokens)
+      ? raw.noFieldTokens.filter((token) => token && token.faction === 'richese' && typeof token.siteId === 'string').map((token) => ({
+        faction: 'richese', siteId: token.siteId, value: DuneModel.NO_FIELD_VALUES.includes(Number(token.value)) ? Number(token.value) : 0,
+        revealed: token.revealed === true, facesAlly: typeof token.facesAlly === 'string' ? token.facesAlly : null,
+      })) : [];
+    state.noFieldUsedLast = Array.isArray(raw.noFieldUsedLast) ? raw.noFieldUsedLast.filter((value) => DuneModel.NO_FIELD_VALUES.includes(Number(value))) : [];
+    state.noFieldRevealed = Array.isArray(raw.noFieldRevealed) ? raw.noFieldRevealed : [];
+    state.richeseLiquidationBlockedRound = Number.isInteger(raw.richeseLiquidationBlockedRound) ? raw.richeseLiquidationBlockedRound : null;
+    state.richeseBlackMarketBlockedRound = Number.isInteger(raw.richeseBlackMarketBlockedRound) ? raw.richeseBlackMarketBlockedRound : null;
+    state.richeseNoFieldBlockedRound = Number.isInteger(raw.richeseNoFieldBlockedRound) ? raw.richeseNoFieldBlockedRound : null;
+    // The Richese cache is derived data: its remaining cards live in `auction.offers`
+    // and `auction.richeseLiquidation`, so it is rebuilt after the auction is restored.
+    const restoredRichese = state.players.find((entry) => entry.faction === 'richese');
+    if (restoredRichese) {
+      restoredRichese.liquidationCache = Array.isArray(raw.richeseLiquidationCache)
+        ? raw.richeseLiquidationCache.filter((card) => card && typeof card.id === 'string')
+        : DuneModel.RICHESE_LIQUIDATION_CARDS.map((card) => ({ ...card }));
+    }
+    state.auctionMethod = ['once-around', 'silent'].includes(raw.auctionMethod) ? raw.auctionMethod : null;
+    state.sardaukar = raw.sardaukar && typeof raw.sardaukar === 'object' ? raw.sardaukar : { total: 5, reserve: 5 };
+    state.strongholdCards = raw.strongholdCards && typeof raw.strongholdCards === 'object' ? raw.strongholdCards : {};
+    state.nexusDeck = Array.isArray(raw.nexusDeck) ? raw.nexusDeck.filter((card) => card && typeof card.faction === 'string') : DuneModel.buildNexusDeck(state.rngSeed);
+    state.nexusDiscard = Array.isArray(raw.nexusDiscard) ? raw.nexusDiscard : [];
+    state.nexusPlayed = raw.nexusPlayed && typeof raw.nexusPlayed === 'object' ? raw.nexusPlayed : null;
+    state.discoveryEnabled = raw.discoveryEnabled !== false;
+    state.spiceDeckBase = Array.isArray(raw.spiceDeckBase) && raw.spiceDeckBase.length ? raw.spiceDeckBase : DuneModel.SPICE_BLOW_DECK.map((card) => ({ ...card }));
+    state.discoveryTokens = Array.isArray(raw.discoveryTokens) ? raw.discoveryTokens : DuneModel.shuffle(DuneModel.DISCOVERY_TOKENS.map((token) => ({ ...token })), state.rngSeed + 11);
+    state.discoveryOnMap = Array.isArray(raw.discoveryOnMap) ? raw.discoveryOnMap.filter((entry) => entry && typeof entry.siteId === 'string' && entry.token) : [];
+    state.discoveryStormAdjust = Number.isInteger(raw.discoveryStormAdjust) ? raw.discoveryStormAdjust : 0;
     state.stormOverride = Number.isInteger(raw.stormOverride) && raw.stormOverride >= 0 && raw.stormOverride <= 10 ? raw.stormOverride : null;
     state.stormMovementPreview = raw.stormMovementPreview && Number.isFinite(Number(raw.stormMovementPreview.movement))
       ? { movement: Math.max(0, Math.min(40, Number(raw.stormMovementPreview.movement))), dice: Array.isArray(raw.stormMovementPreview.dice) ? raw.stormMovementPreview.dice.map((n) => Math.max(0, Math.min(20, Number(n) || 0))) : null, kind: ['initial', 'weather-control', 'storm'].includes(raw.stormMovementPreview.kind) ? raw.stormMovementPreview.kind : 'storm' } : null;
@@ -615,7 +672,10 @@
       const terror = state.moritaniTerrorTokens?.some((token) => token.siteId === site.id);
       const ambassador = state.ecazAmbassadors?.find((token) => token.siteId === site.id);
       const aftermath = state.moritaniAftermathSites?.includes(site.id);
-      return `<button class="map-site${site.city ? ' city' : ''}${site.id === state.selectedSite ? ' selected' : ''}" style="--x:${site.x}%;--y:${site.y}%" data-site="${site.id}" title="${safeText(site.name)} · ${safeText(site.sub)}${terror ? ' · жетон террора лицом вниз' : ''}${ambassador ? ` · посол фракции ${safeText(faction(ambassador.tokenFaction).name)}` : ''}${aftermath ? ' · атомика: высадка запрещена' : ''}" aria-label="Выбрать: ${safeText(site.name)}">${safeText(site.name)}${terror ? '<span class="terror-pin" aria-label="Скрытый жетон террора">◉</span>' : ''}${ambassador ? `<span class="terror-pin" aria-label="Посол фракции ${safeText(faction(ambassador.tokenFaction).name)}">♟</span>` : ''}${aftermath ? '<span class="aftermath-pin" aria-label="Последствия атомики">☢</span>' : ''}</button>`;
+      const noField = (state.noFieldTokens || []).find((token) => token.siteId === site.id);
+      const discovery = (state.discoveryOnMap || []).find((entry) => entry.siteId === site.id);
+      const discoveryLabel = discovery ? (discovery.revealed ? `${discovery.token.name}` : 'жетон открытия лицом вниз') : '';
+      return `<button class="map-site${site.city ? ' city' : ''}${site.id === state.selectedSite ? ' selected' : ''}" style="--x:${site.x}%;--y:${site.y}%" data-site="${site.id}" title="${safeText(site.name)} · ${safeText(site.sub)}${terror ? ' · жетон террора лицом вниз' : ''}${ambassador ? ` · посол фракции ${safeText(faction(ambassador.tokenFaction).name)}` : ''}${aftermath ? ' · атомика: высадка запрещена' : ''}${noField ? ' · жетон No-Field Ричез' : ''}${discovery ? ` · ${safeText(discoveryLabel)}` : ''}" aria-label="Выбрать: ${safeText(site.name)}">${safeText(site.name)}${terror ? '<span class="terror-pin" aria-label="Скрытый жетон террора">◉</span>' : ''}${ambassador ? `<span class="terror-pin" aria-label="Посол фракции ${safeText(faction(ambassador.tokenFaction).name)}">♟</span>` : ''}${aftermath ? '<span class="aftermath-pin" aria-label="Последствия атомики">☢</span>' : ''}${noField ? '<span class="nofield-pin" aria-label="Жетон No-Field Ричез">◈</span>' : ''}${discovery ? `<span class="discovery-pin${discovery.revealed ? ' revealed' : ''}" aria-label="${safeText(discoveryLabel)}">⌘</span>` : ''}</button>`;
     }).join('') + (state.stormStarted ? `<span class="storm-marker" style="--x:${stormX}%;--y:${stormY}%" title="Сектор бури ${state.stormSector + 1}">✦</span>` : '');
     $('mapSites').querySelectorAll('[data-site]').forEach((el) => el.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -644,6 +704,14 @@
       const site = SITES.find((item) => item.id === siteId);
       if (site && amount > 0) pins.push(`<div class="spice-pin" style="--x:${site.x}%;--y:${site.y}%" title="${safeText(site.name)} · ${amount} пряности">✳<b>${amount}</b></div>`);
     }
+    for (const token of state.noFieldTokens || []) {
+      const site = SITES.find((item) => item.id === token.siteId);
+      if (site) pins.push(`<div class="army-pin nofield-pin" style="--x:calc(${site.x}% - 20px);--y:calc(${site.y}% + 6px);--faction-color:${faction('richese').color}" title="Ричез · жетон No-Field ${token.revealed ? token.value : ''} лицом вниз"><b>R</b><span>${token.revealed ? token.value : '?'}</span></div>`);
+    }
+    for (const entry of state.discoveryOnMap || []) {
+      const site = SITES.find((item) => item.id === entry.siteId);
+      if (site) pins.push(`<div class="army-pin discovery-pin" style="--x:calc(${site.x}% + 22px);--y:calc(${site.y}% - 10px);--faction-color:${entry.type === 'smuggler' ? '#7fd3c8' : '#f3d98f'}" title="${safeText(entry.revealed ? entry.token.name : 'Жетон открытия лицом вниз')} · ${safeText(entry.token.text || '')}"><b>${entry.type === 'smuggler' ? 'S' : 'H'}</b><span>${entry.revealed ? 'откр.' : '?'}</span></div>`);
+    }
     $('armyMarkers').innerHTML = pins.join('');
   }
   function renderTerritory() {
@@ -662,6 +730,56 @@
     $('selectionNote').textContent = site && player()
       ? `Отряды «${f.name}» в области: ${army ? army.count : 0} · пряность на земле: ${state.spiceOnMap[site.id] || 0}.`
       : 'Выберите территорию, чтобы увидеть состояние поля и доступные действия.';
+  }
+  function renderHomeworlds() {
+    const list = $('homeworldList');
+    if (!list) return;
+    if (!state.players.length) { list.innerHTML = '<small class="action-status">Откройте стол, чтобы увидеть родные миры.</small>'; return; }
+    list.innerHTML = state.players.map((entry) => {
+      const status = DuneModel.homeworldStatus(state, entry.faction);
+      if (!status) return '';
+      const f = faction(entry.faction);
+      const otherGroups = status.forces.filter((group) => group.faction !== entry.faction);
+      const lost = otherGroups.reduce((sum, group) => sum + group.count, 0);
+      const occupierName = status.occupier ? faction(status.occupier).name : null;
+      return `<div class="homeworld-card${status.threshold === 'low' ? ' low' : ''}${status.occupier ? ' occupied' : ''}" style="--faction-color:${f.color}">
+        <div class="homeworld-head"><b>${safeText(status.name)}</b><span>${safeText(f.name)}</span></div>
+        <div class="homeworld-meta">Порог ${status.threshold === 'low' ? `низкий (0–${DuneModel.HOMEWORLDS[entry.faction].lowMax})` : `высокий (${DuneModel.HOMEWORLDS[entry.faction].lowMax + 1}+)`} · резерв ${entry.reserve} · в бою здесь +${status.dial} к колесу · взрыв снимает ${status.explosionLoss}</div>
+        <div class="homeworld-text">${safeText(status.activeText)}</div>
+        ${status.occupier ? `<div class="homeworld-occupied">Занят: <b>${safeText(occupierName)}</b> · преимущество оккупанта — ${safeText(status.occupied)}${lost ? ` · чужих сил здесь ${lost}` : ''}</div>` : ''}
+      </div>`;
+    }).join('');
+  }
+  // Shipping and fighting on a homeworld happens in the Shipment & Movement phase:
+  // no faction but the Guild may send its own forces from Arrakis to its own
+  // homeworld, and nobody may ship to an ally's homeworld.
+  function homeworldPhasePanel(active) {
+    const others = state.players.filter((entry) => entry.faction !== active.faction
+      && !DuneModel.allied(active.faction, entry.faction, state.alliances));
+    const ownWorld = DuneModel.homeworldFor(active.faction);
+    const fromArrakis = active.faction === 'guild';
+    const sourceOptions = [...new Set(state.players
+      .filter((entry) => (state.homeworldForces?.[entry.faction] || []).some((group) => group.faction === active.faction && group.count > 0))
+      .map((entry) => DuneModel.homeworldFor(entry.faction)))].filter(Boolean)
+      .map((world) => `<option value="${safeText(world.id)}">${safeText(world.name)}</option>`).join('');
+    if (!others.length) return '<small class="action-status">Нет родного мира, куда можно высадиться: чужие родные миры союзников недоступны.</small>';
+    const targets = others.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(DuneModel.homeworldDisplayName(entry.faction))} · ${safeText(faction(entry.faction).name)}</option>`).join('');
+    const note = fromArrakis
+      ? `<small class="action-status">Гильдия может отправить силы с Арракиса (резерв ${active.reserve}) — это межпланетная перевозка по половине тарифа.</small>`
+      : `<small class="action-status">С Арракиса на собственный родной мир высаживаться нельзя${ownWorld ? ' — только возрождение или межпланетная перевозка Гильдии' : ''}.</small>`;
+    return `<form class="phase-action-form" id="homeworldShipForm"><b>Перевозка на родной мир</b><small class="action-status">1 пряность за силу (Гильдия — половина с округлением вверх). Между родными мирами могут высаживаться любые силы; на чужой родной мир — только враждебная фракция, не союзник.</small><label>Куда<select name="target">${targets}</select></label>${sourceOptions ? `<label>Откуда<select name="fromHomeworld"><option value="">С Арракиса (резерв)</option>${sourceOptions}</select></label>` : ''}<label>Сил<input name="count" type="number" min="1" value="1" required></label>${note}<button class="context-action" type="submit">Отправить силы</button></form>`;
+  }
+  function homeworldBattlePanel() {
+    const targets = state.players
+      .filter((entry) => DuneModel.homeworldOccupier(state, entry.faction) !== null)
+      .map((entry) => {
+        const groups = (state.homeworldForces?.[entry.faction] || []).filter((group) => group.count > 0 && group.faction !== entry.faction);
+        if (groups.length !== 1) return null;
+        const intruder = groups[0].faction;
+        return `<option value="${safeText(entry.faction)}">${safeText(DuneModel.homeworldDisplayName(entry.faction))}: ${safeText(faction(entry.faction).name)} против ${safeText(faction(intruder).name)} (${groups[0].count})</option>`;
+      }).filter(Boolean).join('');
+    if (!targets) return '';
+    return `<form class="phase-action-form" id="homeworldBattleForm"><b>Бой на родном мире</b><small class="action-status">Силы на карте родного мира сражаются: хозяин добавляет к колесу бонус порога, оккупант — только своё колесо. Взрыв Lasgun/Shield снимает не больше напечатанного числа сил хозяина.</small><label>Где<select name="target">${targets}</select></label><label>Колесо хозяина<input name="nativeDial" type="number" min="0" value="0"></label><label>Колесо оккупанта<input name="intruderDial" type="number" min="0" value="0"></label><label class="check-row"><input type="checkbox" name="lasgun"> У хозяина Lasgun</label><label class="check-row"><input type="checkbox" name="intruderShield"> У оккупанта Shield</label><button class="context-action" type="submit">Провести бой</button></form>`;
   }
   function passAuctionTurn() {
     const auction = state.auction;
@@ -875,7 +993,9 @@
         ? `<form class="phase-action-form" id="predictionForm"><b>Тайное предсказание Бене Гессерит</b><small class="action-status">Выберите другую фракцию и раунд 1–10. Если она победит обычным способом в указанном раунде, Бене Гессерит победят в одиночку.</small><label>Предсказанная фракция<select name="faction">${state.players.filter((entry) => entry.faction !== 'bene-gesserit').map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Раунд<input name="round" type="number" min="1" max="10" value="5" required></label><button class="context-action" type="submit">Запечатать предсказание</button></form>` : '';
       const weather = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('weather-control'));
       const atomics = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('family-atomics'));
-      const previewText = `<div class="auction-summary">Ход бури на этот раунд: ${stormPreview.dice ? `${stormPreview.dice.join(' + ')} = ` : ''}${stormPreview.movement} секторов${stormPreview.kind === 'weather-control' ? ' (Weather Control)' : ''}. Буря ещё не перемещена.</div>`;
+      const previewText = `<div class="auction-summary">Ход бури на этот раунд: ${stormPreview.dice ? `${stormPreview.dice.join(' + ')} = ` : ''}${stormPreview.movement} секторов${stormPreview.kind === 'weather-control' ? ' (Weather Control)' : ''}. Буря ещё не перемещена.</div>`
+        + (stormPreview.card ? `<div class="auction-summary">Карта бури: <b>${safeText(stormPreview.card.name)}</b>${stormPreview.card.note ? ` · ${safeText(stormPreview.card.note)}` : ''}. В колоде ${state.stormDeck.length}, в сбросе ${state.stormDiscard.length}.</div>` : '')
+        + (state.stormDeckMode && stormPreview.card?.wheel ? `<form class="phase-action-form" id="stormWheelForm"><b>Колесо бури</b><small class="action-status">Две последние фракции порядка бури скрыто выбирают 1–3; сумма задаёт ход.</small>${[0, 1].map((slot) => { const index = DuneModel.stormOrderIndices(state).slice(-2)[slot]; const entry = Number.isInteger(index) ? state.players[index] : null; return `<label>${entry ? safeText(faction(entry.faction).name) : `Ставка ${slot + 1}`}<input name="dial${slot}" type="number" min="1" max="3" value="${state.stormWheelDials?.[slot] || 1}" required></label>`; }).join('')}<button class="context-action" type="submit">Применить колесо бури</button></form>` : '');
       const weatherFormHtml = weather ? `<form class="phase-action-form" id="weatherControlForm"><b>Weather Control</b><small class="action-status">До перемещения бури задайте её ход от 0 до 10 секторов. В первом раунде карта недоступна.</small><label>Перемещение<input name="movement" type="number" min="0" max="10" value="${stormPreview.movement}" required></label><button class="context-action" type="submit" ${state.round <= 1 ? 'disabled' : ''}>Сыграть Weather Control</button></form>` : '';
       const atomicsFormHtml = atomics && state.round > 1 && !state.shieldWallDestroyed
         ? `<div class="phase-action-form"><b>Family Atomics</b><small class="action-status">Сыграйте до движения бури, если ваши войска стоят у Shield Wall. Все силы в Shield Wall будут уничтожены; далее буря действует на Арракин, Кархаг и Имперский бассейн.</small><button class="context-action" id="playFamilyAtomics" type="button">Сыграть Family Atomics</button></div>` : '';
@@ -906,6 +1026,32 @@
         const result = DuneModel.setBeneGesseritPrediction(state, String(values.get('faction')), Number(values.get('round')));
         if (!result.ok) { showToast('Не удалось запечатать это предсказание.'); return; }
         addLog('Бене Гессерит тайно запечатали предсказание.');
+        render();
+      });
+      const stationHolder = state.ecologicalStationFaction
+        ? state.players.find((entry) => entry.faction === state.ecologicalStationFaction) : null;
+      if (stationHolder && state.stormDeckMode && state.stormPauseThisRound && state.ecologicalStationUsedRound !== state.round) {
+        const html = `<form class="phase-action-form" id="ecoStationForm"><b>Экологическая станция · ${safeText(faction(stationHolder.faction).name)}</b><small class="action-status">Карта «Буря стоит» позволяет сдвинуть бурю на 1 сектор вперёд или назад.</small><label>Направление<select name="direction"><option value="1">Вперёд, по часовой</option><option value="-1">Назад, против часовой</option></select></label><button class="context-action" type="submit">Сдвинуть бурю</button></form>`;
+        panel.innerHTML = html + panel.innerHTML;
+        const form = $('ecoStationForm');
+        if (form) form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const direction = Number(new FormData(form).get('direction'));
+          const result = DuneModel.useEcologicalStation(state, stationHolder.faction, direction);
+          if (!result.ok) { showToast('Станция уже использована или буря не стоит.'); return; }
+          addLog(`Экологическая станция сдвинула бурю в сектор ${result.sector + 1}.`);
+          render();
+        });
+      }
+      const stormWheelForm = $('stormWheelForm');
+      if (stormWheelForm) stormWheelForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(stormWheelForm);
+        const dials = [Number(data.get('dial0')) || 1, Number(data.get('dial1')) || 1];
+        state.stormWheelDials = dials;
+        state.stormMovementPreview = null;
+        const preview = DuneModel.previewStormMovement(state);
+        addLog(`Колесо бури: ${dials[0]} + ${dials[1]} = ${preview.movement} секторов.`);
         render();
       });
       const weatherForm = $('weatherControlForm');
@@ -950,8 +1096,13 @@
       }
       const nexusOpen = state.spiceBlowResolved && state.nexusRound === state.round && state.nexusWindowOpen !== false;
       const fremenPresent = state.players.some((entry) => entry.faction === 'fremen');
-      const forecast = fremenPresent && state.stormForecast
-        ? `<div class="auction-summary">Прогноз бури по Storm Insight: ${state.stormForecast.dice.join(' + ')} = ${state.stormForecast.movement} секторов; сектор остановки ${state.stormForecast.sector + 1}.</div>` : '';
+      const forecastText = state.stormForecast
+        ? (Array.isArray(state.stormForecast.dice)
+          ? `${state.stormForecast.dice.join(' + ')} = ${state.stormForecast.movement} секторов; сектор остановки ${Number(state.stormForecast.sector || 0) + 1}`
+          : `карта «${state.stormForecast.name || 'буря'}»; сектор остановки ${Number(state.stormForecast.sector || 0) + 1}`)
+        : null;
+      const forecast = fremenPresent && forecastText
+        ? `<div class="auction-summary">Прогноз бури по Storm Insight: ${forecastText}.</div>` : '';
       const sandSites = SITES.filter((site) => site.terrain === 'sand');
       const callSandworms = fremenPresent && (!state.spiceBlowResolved || state.advancedSpiceBlows && state.advancedSpiceBlowCount === 1)
         ? `<form class="phase-action-form" id="fremenWormForm"><b>Call Sandworms</b><small class="action-status">Выберите территорию для каждого последующего червя, если он появится в этом Nexus. Выбранная цель действует на все последующие карты червя этого раунда.</small><label>Цель<select name="target"><option value="">Не использовать</option>${sandSites.map((site) => `<option value="${site.id}"${state.fremenWormTarget === site.id ? ' selected' : ''}>${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Задать цель для червя</button></form>` : '';
@@ -1060,9 +1211,97 @@
         panel.innerHTML = '<div class="action-status">Все торги завершены. Можно перейти к возрождению.</div>';
         return;
       }
+      // Richese trade privileges (CHOAM & Richese): shown above the normal bidding
+      // strip so ordinary bidding stays available. Silent auctions take over the
+      // panel because no faction is on turn.
+      const richesePanel = () => {
+        const richese = state.players.find((entry) => entry.faction === 'richese');
+        if (!richese || auction.richeseUiSkipped) return '';
+        const isFirstCard = auction.cardIndex === 0;
+        const canLiquidate = isFirstCard && !auction.richeseLiquidationDone
+          && (richese.liquidationCache || []).length > 0
+          && state.richeseLiquidationBlockedRound !== state.round;
+        const canBlackMarket = !isFirstCard && auction.highestBidder === null
+          && auction.richeseBlackMarketRound !== state.round
+          && state.richeseBlackMarketBlockedRound !== state.round;
+        const hiddenCard = auction.richeseBlackMarketCard;
+        const cards = (richese.hand || []).map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('');
+        const methodOptions = [['', 'Обычный аукцион'], ['once-around', 'Once Around'], ['silent', 'Silent']]
+          .map(([value, label]) => `<option value="${value}"${(auction.auctionMethod || '') === value ? ' selected' : ''}>${label}</option>`).join('');
+        const forms = [];
+        if (canLiquidate) forms.push('<button class="context-action" type="button" id="richeseLiquidate">Liquidate · выставить карту из тайника</button>');
+        if (hiddenCard) forms.push(`<div class="selection-note">Black Market: скрытая карта «${safeText(hiddenCard.name)}» добавлена к текущему лоту; победитель получит обе карты.</div>`);
+        else if (canBlackMarket && cards) forms.push(`<form class="phase-action-form" id="richeseBlackMarketForm"><label>Black Market · карта из руки<select name="cardId">${cards}</select></label><button class="context-action" type="submit">Добавить скрытую карту к лоту</button></form>`);
+        forms.push(`<form class="phase-action-form" id="richeseMethodForm"><label>Метод торгов<select name="method">${methodOptions}</select></label><label>Направление Once Around<select name="direction"><option value="counter-clockwise">Против часовой</option><option value="clockwise">По часовой</option></select></label><button class="context-action" type="submit">Применить метод</button></form>`);
+        return `<div class="richese-strip"><div class="auction-summary"><b>Ричез · торговые привилегии</b> · ${(richese.liquidationCache || []).length} карт в тайнике</div>${forms.join('')}<button class="text-action" type="button" id="richeseSkipUi">Скрыть панель Ричез</button></div>`;
+      };
+      const bindRichesePanel = () => {
+        const liquidate = $('richeseLiquidate');
+        if (liquidate) liquidate.addEventListener('click', () => {
+          const result = DuneModel.richeseBeginLiquidation(state);
+          if (!result.ok) { showToast('Liquidation сейчас недоступна.'); return; }
+          addLog(`Ричез выставили карту тайника: ${result.card.name}.`);
+          render();
+        });
+        const blackMarketForm = $('richeseBlackMarketForm');
+        if (blackMarketForm) blackMarketForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const cardId = String(new FormData(event.currentTarget).get('cardId'));
+          const result = DuneModel.richeseOfferBlackMarket(state, cardId);
+          if (!result.ok) { showToast('Black Market сейчас недоступна.'); return; }
+          addLog('Ричез добавили скрытую карту к текущему лоту (Black Market).');
+          render();
+        });
+        const methodForm = $('richeseMethodForm');
+        if (methodForm) methodForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const method = String(data.get('method') || '');
+          const direction = String(data.get('direction') || 'counter-clockwise');
+          const result = DuneModel.setAuctionMethod(state, method || null, direction);
+          if (!result.ok) { showToast('Не удалось сменить метод торгов.'); return; }
+          addLog(method ? `Метод торгов: ${method === 'silent' ? 'Silent Auction' : 'Once Around'}.` : 'Возвращён обычный аукцион.');
+          render();
+        });
+        const skip = $('richeseSkipUi');
+        if (skip) skip.addEventListener('click', () => { auction.richeseUiSkipped = true; render(); });
+      };
+      const richeseSilentPanel = () => {
+        const richese = state.players.find((entry) => entry.faction === 'richese');
+        if (!richese || auction.auctionMethod !== 'silent') return null;
+        const rows = state.players.map((entry) => `<label>${safeText(faction(entry.faction).name)}<input name="bid_${safeText(entry.faction)}" type="number" min="0" max="${Number(entry.spice) || 0}" value="0"></label>`).join('');
+        return `<div class="auction-summary">Silent Auction: каждая фракция тайно вносит ставку; забирает карту высшая, при равенстве — по порядку бури.</div><form class="phase-action-form" id="richSilentForm">${rows}<button class="context-action" type="submit">Раскрыть ставки</button><button class="text-action" type="button" id="richSilentCancel">Вернуться к обычному аукциону</button></form>`;
+      };
+      const bindSilentPanel = () => {
+        const silentForm = $('richSilentForm');
+        if (silentForm) silentForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const data = new FormData(event.currentTarget);
+          const bids = {};
+          for (const entry of state.players) bids[entry.faction] = Number(data.get(`bid_${entry.faction}`)) || 0;
+          const result = DuneModel.resolveSilentAuction(state, bids);
+          if (!result.ok) { showToast('Не удалось провести Silent Auction.'); return; }
+          addLog(result.winner ? `Silent Auction: ${faction(result.winner).name} забирает карту за ${result.bid} пряности.` : 'Silent Auction: карта не продана.');
+          render();
+        });
+        const cancel = $('richSilentCancel');
+        if (cancel) cancel.addEventListener('click', () => {
+          DuneModel.setAuctionMethod(state, null);
+          addLog('Возвращён обычный аукцион.');
+          render();
+        });
+      };
+      const silentPanel = richeseSilentPanel();
+      if (silentPanel) {
+        panel.innerHTML = `<div class="action-player-title">Аукцион: тихие ставки</div>${silentPanel}`;
+        bindSilentPanel();
+        return;
+      }
+      const richeseHtml = richesePanel();
       const atreidesIndex = state.players.findIndex((entry) => entry.faction === 'atreides');
       if (auction.highestBidder === null && atreidesIndex >= 0 && !auction.atreidesLookedAtCurrentCard) {
-        panel.innerHTML = `<div class="action-player-title">Закрытая информация · только Атрейдесы</div><div class="auction-summary">Перед торгами Атрейдесы могут тайно посмотреть карту. Передайте устройство игроку Атрейдесов; после просмотра начнётся обычный аукцион.</div><button class="context-action" type="button" id="atreidesBiddingInsight">Посмотреть карту до торгов</button>`;
+        panel.innerHTML = `${richeseHtml}<div class="action-player-title">Закрытая информация · только Атрейдесы</div><div class="auction-summary">Перед торгами Атрейдесы могут тайно посмотреть карту. Передайте устройство игроку Атрейдесов; после просмотра начнётся обычный аукцион.</div><button class="context-action" type="button" id="atreidesBiddingInsight">Посмотреть карту до торгов</button>`;
+        bindRichesePanel();
         $('atreidesBiddingInsight').addEventListener('click', () => {
           const result = DuneModel.peekAuctionCard(state, 'atreides');
           if (!result.ok) { showToast('Сейчас нет карты для просмотра.'); return; }
@@ -1100,7 +1339,7 @@
       const minBid = auction.highestBid + 1;
       const solarisCard = (bidder.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('solaris')) || (bidder.faction === 'bene-gesserit' && card.type === 'worthless'));
       const solarisButton = solarisCard && auction.highestBidder === null ? `<button class="context-action" type="button" id="playSolarisBid">${bidder.faction === 'bene-gesserit' && solarisCard.type === 'worthless' ? 'Трансмутировать бесполезную карту' : 'Solaris'} · получить карту бесплатно</button>` : '';
-      panel.innerHTML = `<div class="action-player-title">Аукцион: <b>${safeText(faction(bidder.faction).name)} · карта ${auction.cardIndex + 1} из ${auction.offers.length}</b></div><div class="auction-summary">${auction.highestBidder === null ? 'Ставок ещё нет' : `Текущая ставка: ${auction.highestBid} пряности`}${auction.highestBidder === auction.currentPlayer ? ' · вы лидируете' : ''}</div>${solarisButton}<form class="phase-action-form" id="bidForm"><b>Сделайте новую ставку</b><label>Пряность<input name="bid" type="number" min="${minBid}" max="${bidder.spice}" value="${Math.min(bidder.spice, Math.max(minBid, 1))}" required></label><button class="context-action" type="submit" ${bidder.spice < minBid ? 'disabled' : ''}>Сделать ставку</button><button class="text-action" type="button" id="passBid">Пас</button></form>`;
+      panel.innerHTML = `${richeseHtml}<div class="action-player-title">Аукцион: <b>${safeText(faction(bidder.faction).name)} · карта ${auction.cardIndex + 1} из ${auction.offers.length}</b></div><div class="auction-summary">${auction.highestBidder === null ? 'Ставок ещё нет' : `Текущая ставка: ${auction.highestBid} пряности`}${auction.highestBidder === auction.currentPlayer ? ' · вы лидируете' : ''}</div>${solarisButton}<form class="phase-action-form" id="bidForm"><b>Сделайте новую ставку</b><label>Пряность<input name="bid" type="number" min="${minBid}" max="${bidder.spice}" value="${Math.min(bidder.spice, Math.max(minBid, 1))}" required></label><button class="context-action" type="submit" ${bidder.spice < minBid ? 'disabled' : ''}>Сделать ставку</button><button class="text-action" type="button" id="passBid">Пас</button></form>`;
       $('bidForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const amount = Number(new FormData(event.currentTarget).get('bid'));
@@ -1112,6 +1351,7 @@
         render();
       });
       $('passBid').addEventListener('click', passAuctionTurn);
+      bindRichesePanel();
       const solarisControl = $('playSolarisBid');
       if (solarisControl) solarisControl.addEventListener('click', () => {
         const result = DuneModel.playSolarisFreeBid(state, auction.currentPlayer, solarisCard.id);
@@ -1295,7 +1535,7 @@
       const heroes = (combatPlayer.hand || []).filter((card) => card.type === 'cheap-hero' && voiceMustAvoid !== 'cheap-hero');
       const canUseKwisatz = sideFaction === 'atreides' && (readyLeaders.length || heroes.length) && combatPlayer.kwisatzHaderachActive && combatPlayer.kwisatzHaderachAlive && !combatPlayer.kwisatzHaderachUsedThisTurn;
       const fighterOptions = [
-        ...(voiceMustPlay === 'cheap-hero' ? [] : readyLeaders.map((leader) => `<option value="leader:${safeText(leader.id)}">${safeText(leader.name)}${leader.captured ? ' · захвачен' : ''} · сила ${leader.strength}</option>`)),
+        ...(voiceMustPlay === 'cheap-hero' ? [] : readyLeaders.map((leader) => `<option value="leader:${safeText(leader.id)}">${safeText(leader.name)}${leader.captured ? ' · захвачен' : ''} · сила ${leader.strength}${leader.skillName ? ` · ${safeText(leader.skillName)}` : ''}</option>`)),
         ...heroes.map((card) => `<option value="hero:${safeText(card.id)}">Дешёвый герой (${safeText(card.name)})</option>`),
       ];
       if (!readyLeaders.length && !heroes.length) fighterOptions.unshift('<option value="none">Без лидера или героя</option>');
@@ -1401,7 +1641,7 @@
         ? `Голос Бене Гессерит: ${voiceDirective.mode === 'play' ? 'разыграть' : 'не разыгрывать'} ${({ weapon: 'оружие', defense: 'защиту', 'cheap-hero': 'дешёвого героя' })[voiceDirective.element]}.`
         : 'Голос не ограничивает план: подходящей карты нет.' : '';
       const submittedName = submitted[0] ? faction(submitted[0]).name : null;
-      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
+      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
       $('battlePlanForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1527,6 +1767,12 @@
       const infiltrationTargets = infiltrationCards.flatMap((card) => SITES.filter((site) => (state.armies[site.id] || []).some((army) => army.faction === card.faction && army.count > 0)).map((site) => ({ site, faction: card.faction })));
       const infiltrationFormHtml = infiltrationCards.length && infiltrationTargets.length && active.reserve > 0
         ? `<form class="phase-action-form" id="faceDancerInfiltrationForm"><b>Face Dancer · Infiltration</b><small class="action-status">Откройте карту лидера другой фракции и бесплатно разместите в занятой ею области силы Тлейлаксу числом до силы лидера.</small><label>Face Dancer<select name="cardId">${infiltrationCards.map((card) => `<option value="${safeText(card.id)}" data-faction="${safeText(card.faction)}" data-strength="${Number(card.strength) || 0}">${safeText(card.name)} · ${safeText(faction(card.faction).name)} · сила ${Number(card.strength) || 0}</option>`).join('')}</select></label><label>Область<select name="siteId">${infiltrationTargets.map(({ site, faction: factionId }) => `<option value="${safeText(site.id)}" data-faction="${safeText(factionId)}">${safeText(site.name)} · ${safeText(faction(factionId).name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" max="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" value="${Math.min(active.reserve, Number(infiltrationCards[0].strength) || 0)}" required></label><button class="context-action" type="submit">Открыть Face Dancer и внедриться</button></form>` : '';
+      // Tleilax High Threshold: revived forces may be deployed for free to one
+      // territory per round, subject to storm and occupancy.
+      const tleilaxuPlacement = isTleilaxu && !active.revivalDone && !DuneModel.lowThresholdActive(state, 'tleilaxu')
+        && (active.revivalsPlacedThisRound || 0) < 1 && active.reserve > 0
+        ? `<form class="phase-action-form" id="tleilaxuPlacementForm"><b>Tleilax · бесплатное размещение</b><small class="action-status">Высокий порог Тлейлакса: возрождённые силы можно бесплатно отправить в одну территорию или родной мир, учитывая бурю и правила занятия.</small><label>Куда<select name="site">${SITES.filter((site) => site.sector !== state.stormSector).map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" max="${active.reserve}" value="${Math.min(2, active.reserve)}" required></label><button class="context-action" type="submit">Разместить бесплатно</button></form>`
+        : '';
       const faceDancerStatus = isTleilaxu && (active.revealedFaceDancers || []).length
         ? `<div class="auction-summary">Раскрытые Face Dancers: ${active.revealedFaceDancers.map((card) => `${safeText(card.name)} · ${safeText(faction(card.faction).name)}`).join(' · ')}.</div>` : '';
       const leaderRevival = leaderCandidates.length && !active.leaderRevivedThisTurn
@@ -1534,7 +1780,7 @@
         : active.leaderRevivedThisTurn ? '<small class="action-status">Лидер уже возрождён в этом раунде.</small>' : '';
       const kwisatzRevival = DuneModel.canReviveKwisatzHaderach(state, active.faction) && !active.leaderRevivedThisTurn
         ? '<button class="context-action" id="reviveKwisatz">Возродить Квизац Хадерах · 2 пряности</button>' : '';
-      panel.innerHTML = `<div class="action-player-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${infiltrationFormHtml}${maxCanRevive ? `<form class="phase-action-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check-row"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="action-status">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="context-action" type="submit">Возродить войска</button></form>` : '<small class="action-status">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}<button class="context-action turn-done" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
+      panel.innerHTML = `<div class="action-player-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${infiltrationFormHtml}${maxCanRevive ? `<form class="phase-action-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check-row"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="action-status">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="context-action" type="submit">Возродить войска</button></form>` : '<small class="action-status">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}${tleilaxuPlacement}<button class="context-action turn-done" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
       const revivalBoostForm = $('tleilaxuRevivalBoostForm');
       if (revivalBoostForm) revivalBoostForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1573,6 +1819,18 @@
           render();
         });
       }
+      const tleilaxuPlacementForm = $('tleilaxuPlacementForm');
+      if (tleilaxuPlacementForm) tleilaxuPlacementForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const data = new FormData(tleilaxuPlacementForm);
+        const result = DuneModel.placeTleilaxuRevivedForces(state, String(data.get('site')), Number(data.get('count')), SITES);
+        if (!result.ok) {
+          showToast(({ threshold: 'Тлейлакс на низком пороге: размещение недоступно.', used: 'Размещение уже выполнено в этом раунде.', reserve: 'В резерве недостаточно сил.', storm: 'В бурю размещать нельзя.', blocked: 'Территория недоступна.' })[result.reason] || 'Размещение не удалось.');
+          return;
+        }
+        addLog(`Тлейлакс бесплатно разместили ${result.count} возрождённых сил в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}».`);
+        render();
+      });
       const revivalForm = $('revivalForm');
       const ixianRevivalType = $('ixianRevivalType');
       const ixianRevivalCount = $('ixianRevivalCount');
@@ -1641,6 +1899,28 @@
       });
       return;
     }
+    if (state.phase === 7) {
+      // Discovery tokens: a faction with forces in the territory may look at and
+      // reveal a face-down token during Spice Collection (Ecaz & Moritani p. 12).
+      const candidates = (state.discoveryOnMap || []).filter((entry) => !entry.revealed
+        && (state.armies[entry.siteId] || []).some((army) => army.faction === active.faction && army.count > 0));
+      const inspectable = (state.discoveryOnMap || []).filter((entry) => !entry.revealed
+        && ((entry.type === 'hiereg' && active.faction === 'fremen') || (entry.type === 'smuggler' && active.faction === 'guild')));
+      if (candidates.length || inspectable.length) {
+        const options = candidates.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('');
+        panel.innerHTML = `<div class="action-player-title">Открытия · ${safeText(faction(active.faction).name)}</div><div class="auction-summary">Жетоны открытий лежат лицом вниз. Фракция с силами в области может посмотреть жетон и открыть его — локации остаются на карте, награды срабатывают сразу.</div>${options ? `<form class="phase-action-form" id="discoveryRevealForm"><label>Область<select name="site">${options}</select></label><button class="context-action" type="submit">Открыть жетон</button></form>` : '<div class="selection-note">Открывать нечего — жетонов в ваших областях нет.</div>'}${inspectable.length ? `<div class="auction-summary">Доступно тайное знание жетонов: ${inspectable.map((entry) => safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)).join(' · ')}</div>` : ''}`;
+        const form = $('discoveryRevealForm');
+        if (form) form.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const siteId = String(new FormData(form).get('site'));
+          const result = DuneModel.revealDiscoveryToken(state, active.faction, siteId, SITES);
+          if (!result.ok) { showToast('Жетон нельзя открыть сейчас.'); return; }
+          addLog(`Открыт жетон «${result.token.name}» в «${SITES.find((site) => site.id === siteId)?.name || siteId}».`);
+          render();
+        });
+        return;
+      }
+    }
     if (state.phase === 8) {
       const tleilaxu = active.faction === 'tleilaxu' ? active : null;
       const dancers = tleilaxu && !tleilaxu.faceDancerRedrawUsedThisRound ? (tleilaxu.faceDancers || []) : [];
@@ -1702,6 +1982,15 @@
     const solarisForShip = active.faction !== 'guild' ? (active.hand || []).find((card) => (card.type === 'action' && card.id.startsWith('solaris')) || (active.faction === 'bene-gesserit' && card.type === 'worthless')) : null;
     const solarisShipmentOption = solarisForShip ? `<label class="check-row"><input type="checkbox" name="solarisCardId" value="${safeText(solarisForShip.id)}"> ${active.faction === 'bene-gesserit' && solarisForShip.type === 'worthless' ? 'Трансмутировать карту: тарифы Гильдии, платёж в банк' : 'Сыграть Solaris: тарифы Гильдии, платёж в банк'}</label>` : '';
     const ship = active.shipmentUsed ? '<small class="action-status">Высадка выполнена</small>' : `<form class="phase-action-form" id="shipForm"><b>Высадка из резерва</b><label>Область<select name="site">${options}</select></label>${active.faction === 'ixians' ? `<label>Тип войск<select name="ixianForceType"><option value="suboid"${active.suboidReserve > 0 ? ' selected' : ''} ${active.suboidReserve > 0 ? '' : 'disabled'}>Субоид · в резерве ${active.suboidReserve}</option><option value="cyborg"${active.suboidReserve <= 0 && active.cyborgReserve > 0 ? ' selected' : ''} ${active.cyborgReserve > 0 ? '' : 'disabled'}>Киборг · в резерве ${active.cyborgReserve}</option></select></label>` : ''}<label>Войск<input name="count" type="number" min="1" max="${active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve}" value="${Math.min(3, active.faction === 'ixians' ? Math.max(active.cyborgReserve, active.suboidReserve) : active.reserve)}" required></label>${active.faction === 'fremen' && active.fedaykinReserve ? `<label>Федайкинов (из ${active.fedaykinReserve} в резерве)<input name="fedaykinCount" type="number" min="0" max="${Math.min(active.reserve, active.fedaykinReserve)}" value="0" required></label>` : ''}${solarisShipmentOption}${active.faction === 'fremen' ? '<small class="action-status">Фримены могут высаживаться бесплатно в пределах двух территорий от Великой равнины; при высадке в бурю половина отряда (округляя вверх) попадёт в Баки.</small>' : ''}<button class="context-action" type="submit">Высадить войска</button><button class="text-action" type="button" data-skip="shipment">Пропустить высадку</button></form>`;
+    const noFieldForm = (() => {
+      if (active.faction !== 'richese' || active.shipmentUsed) return '';
+      const values = DuneModel.richeseNoFieldAvailable(state);
+      if (!values || !values.length) return '';
+      if (state.richeseNoFieldBlockedRound === state.round) return '<div class="auction-summary">Karama заблокировала No-Field жетоны в этом раунде.</div>';
+      if ((state.noFieldTokens || []).length) return '<div class="auction-summary">Жетон No-Field уже лежит на карте: до раскрытия он считается одной силой.</div>';
+      const allies = state.players.filter((entry) => entry.faction !== 'richese' && DuneModel.allied('richese', entry.faction, state.alliances));
+      return `<form class="phase-action-form" id="noFieldForm"><b>Ричез · No-Field</b><small class="action-status">Высадка одним жетоном лицом вниз вместо обычных войск: до раскрытия он считается одной силой, а при раскрытии даёт 0, 3 или 5 сил из резерва.</small><label>Область<select name="site">${options}</select></label><label>Жетон<select name="value">${values.map((value) => `<option value="${value}">No-Field ${value}</option>`).join('')}</select></label>${allies.length ? `<label>Оплату вносит<select name="alliedFaction"><option value="">Ричез</option>${allies.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)} · союзник</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Высадить жетон No-Field</button></form>`;
+    })();
     const harjCard = (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('harj'));
     const harjButton = harjCard && active.movementExecutedThisTurn && !active.harjUsedThisTurn && !active.harjMovementReady ? '<button class="context-action" type="button" id="playHarj">Сыграть Harj · дополнительное перемещение</button>' : '';
     const movementAvailable = !active.movementUsed || active.harjMovementReady;
@@ -1716,7 +2005,65 @@
       ? (active.hand || []).find((card) => card.id.startsWith('karama') && card.type === 'action') : null;
     const ixianKaramaMoveHtml = ixianStrongholdArmy && ixianKaramaCard && state.hiddenMobileStrongholdSiteId && !state.ixianStrongholdKaramaUsed
       ? `<form class="phase-action-form" id="ixianStrongholdKaramaForm"><b>Иксиане · сила Karama</b><small class="action-status">Один раз за игру сыграйте Karama, чтобы переместить скрытую крепость на 1–2 территории в свой ход; пряность собирается обычным образом. Это не расходует обычное перемещение.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileRouteChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сыграть Karama и переместить</button></form>` : '';
-    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${spiceVisionButton}${ship}${harjButton}${move}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    const choamSpyTargets = active.faction === 'choam'
+      ? state.players.filter((entry) => entry.faction !== 'choam' && !(state.choamTupileSpiedFactions || []).includes(entry.faction))
+      : [];
+    const choamSpyHtml = active.faction === 'choam' && choamSpyTargets.length
+      && DuneModel.lowThresholdActive(state, 'choam')
+      && (DuneModel.homeworldOccupier(state, 'choam') || Object.keys(DuneModel.HOMEWORLDS).some((id) => id !== 'choam' && (state.homeworldForces?.[id] || []).some((group) => group.faction === 'choam' && group.count > 0)))
+      ? `<form class="phase-action-form" id="choamTupileSpyForm"><b>CHOAM · Тупиле, низкий порог</b><small class="action-status">Раз за фракцию CHOAM может узнать её запас пряности и число оружий/защит в руке.</small><label>Фракция<select name="target">${choamSpyTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Узнать сведения</button></form>`
+      : '';
+    const homeworldShip = homeworldPhasePanel(active);
+    const homeworldBattle = homeworldBattlePanel();
+    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    const choamSpyForm = $('choamTupileSpyForm');
+    if (choamSpyForm) choamSpyForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const target = String(new FormData(choamSpyForm).get('target'));
+      const result = DuneModel.choamTupileSpy(state, target);
+      if (!result.ok) { showToast('Сейчас нельзя использовать шпионаж Тупиле: нужен низкий порог и присутствие на чужом родном мире.'); return; }
+      addLog(`CHOAM шпионят за «${safeText(faction(result.faction).name)}»: пряности ${result.spice}, оружий ${result.weapons}, защит ${result.defenses}.`);
+      render();
+    });
+    const homeworldShipForm = $('homeworldShipForm');
+    if (homeworldShipForm) homeworldShipForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(homeworldShipForm);
+      const result = DuneModel.shipToHomeworld(state, active.faction, String(form.get('target')), Number(form.get('count')), {
+        fromHomeworld: String(form.get('fromHomeworld') || '') || null,
+      });
+      if (!result.ok) {
+        showToast(({
+          timing: 'Перевозка на родной мир доступна только в фазе высадки.',
+          count: 'Укажите число сил.', reserve: `В резерве недостаточно сил${result.available ? `: доступно ${result.available}` : ''}.`,
+          spice: `Не хватает пряности: нужно ${result.cost}.`, used: 'Высадка уже выполнена.',
+          ally: 'Нельзя высаживаться на родной мир союзника.', 'own-homeworld': 'Со своего Арракиса нельзя высаживаться на собственный родной мир — только Гильдия и только как межпланетную перевозку.',
+          source: 'Не найден исходный родной мир.',
+        })[result.reason] || 'Перевозка на родной мир не удалась.');
+        return;
+      }
+      addLog(`${faction(active.faction).name} отправили ${result.count} сил на «${safeText(DuneModel.homeworldDisplayName(result.homeworld))}» за ${result.cost} пряности${result.occupier ? `; оккупант — ${safeText(faction(result.occupier).name)}` : ''}.`);
+      render();
+    });
+    const homeworldBattleForm = $('homeworldBattleForm');
+    if (homeworldBattleForm) homeworldBattleForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(homeworldBattleForm);
+      const target = String(form.get('target'));
+      const intruder = (state.homeworldForces?.[target] || []).find((group) => group.count > 0 && group.faction !== target);
+      const result = DuneModel.resolveHomeworldBattle(state, target, {
+        [target]: { dial: Number(form.get('nativeDial')), lasgun: form.get('lasgun') === 'on' || form.get('lasgun') === 'true' },
+        [intruder?.faction]: { dial: Number(form.get('intruderDial')), shield: form.get('intruderShield') === 'on' || form.get('intruderShield') === 'true' },
+      });
+      if (!result.ok) {
+        showToast(({ dial: 'Колесо не может превышать доступные силы.', ally: 'Союзники не сражаются на родном мире.', occupier: 'На родном мире должен быть ровно один чужой отряд.' })[result.reason] || 'Бой на родном мире не удался.');
+        return;
+      }
+      addLog(result.explosion
+        ? `Взрыв на «${safeText(DuneModel.homeworldDisplayName(target))}»: хозяин потерял ${result.nativeLoss} сил, отряд оккупанта уничтожен.`
+        : `Бой на «${safeText(DuneModel.homeworldDisplayName(target))}»: победили ${safeText(faction(result.winner).name)} (${result.scores[target]} против ${result.scores[intruder.faction]}); потери хозяина ${result.nativeLoss}, оккупанта ${result.intruderLoss}.`);
+      render();
+    });
     const ixianKaramaForm = $('ixianStrongholdKaramaForm');
     if (ixianKaramaForm) ixianKaramaForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -1739,7 +2086,7 @@
     const spiceVisionControl = $('atreidesSpiceVision');
     if (spiceVisionControl) spiceVisionControl.addEventListener('click', () => {
       const result = DuneModel.peekSpiceBlow(state, 'atreides');
-      if (!result.ok) { showToast('Колода пряности пуста.'); return; }
+      if (!result.ok) { showToast(result.reason === 'threshold' ? 'Каландан на низком пороге: Spice Vision недоступен.' : 'Колода пряности пуста.'); return; }
       const card = result.card;
       const description = card.site ? `${SITES.find((site) => site.id === card.site)?.name || card.site} · ${card.spice} пряности` : card.worm ? 'Шай-Хулуд' : card.littleMaker ? 'Little Maker' : card.greatMaker ? 'Great Maker · Sandworm Alert' : 'карта пряности';
       showToast(`Атрейдесы видят верхнюю карту: ${description}.`);
@@ -1749,6 +2096,20 @@
       const result = DuneModel.playHarj(state, active.faction, harjCard.id);
       if (!result.ok) { showToast('Harj можно сыграть только после выполненного перемещения в этот ход.'); return; }
       addLog(`${faction(active.faction).name}: сыграна Harj — доступно дополнительное перемещение.`);
+      render();
+    });
+    const noFieldFormEl = $('noFieldForm');
+    if (noFieldFormEl) noFieldFormEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(noFieldFormEl);
+      const result = DuneModel.shipWithNoField(state, 'richese', String(form.get('site')), SITES, {
+        value: Number(form.get('value')), alliedFaction: String(form.get('alliedFaction') || '') || null,
+      });
+      if (!result.ok) {
+        showToast(({ timing: 'No-Field доступен только в фазе высадки.', used: 'Высадка уже выполнена.', spice: `Не хватает пряности: нужно ${result.cost}.`, storm: 'Нельзя высаживаться в бурю.', blocked: 'Область недоступна.', karama: 'Karama заблокировала No-Field.', ally: 'Это не ваш союзник.' })[result.reason] || 'Не удалось высадить жетон No-Field.');
+        return;
+      }
+      addLog(`Ричез высадили жетон No-Field ${result.value} в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}» за ${result.cost} пряности.`);
       render();
     });
     const shipForm = $('shipForm');
@@ -2227,7 +2588,7 @@
     const content = $('dockContent');
     content.classList.toggle('open', state.dock !== 'closed');
     content.innerHTML = state.dock === 'reference'
-      ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
+      ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br><b>Родные миры</b><br>${state.players.map((entry) => { const world = DuneModel.homeworldFor(entry.faction); const status = DuneModel.homeworldStatus(state, entry.faction); if (!world || !status) return ''; return `${safeText(world.name)} (${safeText(faction(entry.faction).name)}): ${status.threshold === 'low' ? `низкий порог 0–${world.lowMax}` : `высокий порог ${world.lowMax + 1}+`}, +${world.dial} к колесу, взрыв снимает ${world.explosionLoss}${status.occupier ? ` · занят «${safeText(faction(status.occupier).name)}»` : ''}`; }).filter(Boolean).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
       : state.log.length ? state.log.map((entry) => `<div class="log-entry"><time>${safeText(entry.time)}</time>${safeText(entry.text)}</div>`).join('') : '<div class="log-entry">Хроника пуста. Первые действия появятся здесь.</div>';
   }
   function render() {
@@ -2291,6 +2652,7 @@
     renderPlayers();
     renderSites();
     renderTerritory();
+    renderHomeworlds();
     renderPhaseActions();
     renderAnytimeCards();
     renderIxianAdvisorControls();
@@ -2501,11 +2863,18 @@
     state.maxRounds = Math.max(1, Math.min(10, Math.trunc(Number($('roundLimit')?.value) || 10)));
     state.advancedCollection = $('advancedRulesToggle')?.checked === true;
     state.advancedSpiceBlows = $('advancedSpiceBlowsToggle')?.checked === true;
-    const initial = DuneModel.createGame(state.roster, { maxRounds: state.maxRounds });
+    const stormDeckMode = $('stormDeckToggle')?.checked === true;
+    const discovery = $('discoveryToggle')?.checked !== false;
+    const leaderSkills = $('leaderSkillsToggle')?.checked === true;
+    const initial = DuneModel.createGame(state.roster, { maxRounds: state.maxRounds, discovery, leaderSkills });
     initial.advancedCollection = state.advancedCollection;
     initial.advancedSpiceBlows = state.advancedSpiceBlows;
+    if (stormDeckMode) {
+      initial.stormDeckMode = true;
+      initial.stormDeck = DuneModel.buildStormDeck(initial.rngSeed);
+    }
     state.players = initial.players;
-    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
+    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
     state.active = initial.active; state.round = 1; state.phase = 0; state.selectedSite = null; state.log = [];
     $('lobbyOverlay').classList.add('hidden');
     addLog(`Стол открыт: ${state.players.length} фракции, максимум ${state.maxRounds} раундов. Активна «${faction(player().faction).name}».`);

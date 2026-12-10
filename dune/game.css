@@ -10,3 +10,29 @@
 .auction-summary{padding:8px 10px;border-left:2px solid var(--gold);background:#d7ae630d;color:#cdbb91;font-size:9px}.phase-action-form button:disabled,#handoff:disabled{opacity:.4;cursor:not-allowed}
 .terror-pin,.aftermath-pin{display:inline-grid;place-items:center;min-width:15px;height:15px;margin-left:2px;padding:0 3px;border:1px solid #f1c75a;border-radius:50%;background:#21180c;color:#ffdb78;font-size:9px;line-height:1}.aftermath-pin{border-color:#ef6f5e;color:#ff8674;background:#3a1713}
 .round-limit-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;margin:10px 0;padding:8px 10px;border:1px solid #d7ae6330;border-radius:6px;background:#d7ae6309;color:#cdbb91;font-size:9px}.round-limit-row select{max-width:175px;padding:6px 8px;border:1px solid #484235;border-radius:4px;background:#17150f;color:#eee4ce;font:inherit;font-size:9px}
+.richese-strip{display:flex;flex-direction:column;gap:6px;margin:0 0 10px;padding:10px 12px;border:1px solid rgba(216,177,90,.45);border-radius:10px;background:linear-gradient(180deg,rgba(216,177,90,.12),rgba(216,177,90,.04));}
+.richese-strip .phase-action-form{margin:0;padding:0;border:0;background:none;}
+.richese-strip .auction-summary{font-size:12px;letter-spacing:.02em;}
+.nofield-pin,.discovery-pin{position:absolute;top:-7px;right:4px;font-size:11px;color:#d8b15a;text-shadow:0 0 4px #000;pointer-events:none;}
+.discovery-pin{right:16px;color:#7fd3c8;}
+.discovery-pin.revealed{color:#f3d98f;}
+
+/* Homeworlds (Ecaz & Moritani variant) */
+.homeworld-section { margin-top: 14px; }
+.homeworld-list { display: grid; gap: 8px; max-height: 240px; overflow-y: auto; padding-right: 2px; }
+.homeworld-card {
+  border: 1px solid rgba(226, 191, 128, 0.22);
+  border-left: 3px solid var(--faction-color, #d8b476);
+  border-radius: 10px;
+  padding: 8px 10px;
+  background: rgba(20, 16, 12, 0.55);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.homeworld-card.low { border-left-style: dashed; background: rgba(60, 22, 16, 0.5); }
+.homeworld-card.occupied { box-shadow: inset 0 0 0 1px rgba(255, 120, 90, 0.35); }
+.homeworld-head { display: flex; justify-content: space-between; gap: 8px; color: #f1dcb4; }
+.homeworld-head span { opacity: 0.7; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.homeworld-meta { margin-top: 2px; color: #b9a586; font-size: 11px; }
+.homeworld-text { margin-top: 5px; color: #e7d8bd; }
+.homeworld-occupied { margin-top: 6px; padding-top: 5px; border-top: 1px dashed rgba(255, 140, 110, 0.35); color: #ffb9a2; }

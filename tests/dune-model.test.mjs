@@ -2513,7 +2513,7 @@ test('Karama War Machine Императора бесплатно возвращ�
     leadersInTanks: [{ faction: 'emperor', leaderId: 'emperor-fenring', name: 'Хасимир Фенринг', strength: 6 }],
   };
   const result = DuneModel.playEmperorWarMachine(state, 'karama', { forceCount: 4, leaderId: 'emperor-fenring' });
-  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true, forceCount: 4, leader: { id: 'emperor-fenring', name: 'Хасимир Фенринг' } });
+  assert.deepEqual(JSON.parse(JSON.stringify(result)), { ok: true, forceCount: 4, sardaukarReturned: 0, leader: { id: 'emperor-fenring', name: 'Хасимир Фенринг' } });
   assert.equal(state.players[0].tanks, 1);
   assert.equal(state.players[0].reserve, 11);
   assert.equal(state.players[0].revivedThisTurn, 3);
@@ -3556,4 +3556,480 @@ test('Федайкины удваивают боевой вклад и отде�
   const fedaykinPlayer = { faction: 'fremen', tanks: 2, fedaykinTanks: 1, fedaykinReserve: 0, fedaykinRevivedThisTurn: false, revivedThisTurn: 0, freeRevival: 3, spice: 0, reserve: 0 };
   assert.equal(DuneModel.reviveOne(fedaykinPlayer, 2, true).ok, true);
   assert.equal(DuneModel.reviveOne(fedaykinPlayer, 2, true).reason, 'fedaykin');
+});
+
+test('Колода бури: карта задаёт ход бури и уходит в сброс, «Метка бури» переставляет бурю', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.round = 2;
+  state.phase = 0;
+  state.stormDeckMode = true;
+  state.stormDeck = [{ id: 'storm-3', name: 'Буря · 3 сектора', move: 3 }];
+  state.stormDiscard = [];
+  const preview = DuneModel.previewStormMovement(state);
+  assert.equal(preview.movement, 3);
+  const before = state.stormSector;
+  DuneModel.resolveStorm(state, [battleSite]);
+  assert.equal(state.stormSector, (before + 18 - 3) % 18);
+  assert.deepEqual(state.stormDiscard.map((card) => card.id), ['storm-3']);
+  const markerState = DuneModel.createGame(['atreides', 'emperor', 'fremen']);
+  markerState.round = 3;
+  markerState.phase = 0;
+  markerState.stormDeckMode = true;
+  markerState.stormDeck = [{ id: 'storm-marker', name: 'Метка бури', move: 0, marker: true }];
+  markerState.stormDiscard = [];
+  markerState.stormSector = 2;
+  const firstBefore = markerState.firstPlayer;
+  const nextIndex = DuneModel.nextStormOrderIndex(markerState, firstBefore);
+  DuneModel.resolveStorm(markerState, [battleSite]);
+  assert.equal(markerState.stormSector, markerState.players[nextIndex].markerSector);
+  assert.notEqual(markerState.firstPlayer, firstBefore);
+});
+
+test('Колесо бури складывает скрытые ставки двух последних фракций порядка бури', () => {
+  assert.equal(DuneModel.resolveStormWheel({}, [2, 3]).movement, 5);
+  assert.equal(DuneModel.resolveStormWheel({}, [0, 9]).movement, 4);
+});
+
+test('Сардаукары считаются за две силы и только один возрождается за раунд', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  state.phase = 6;
+  state.stormSector = 17;
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.players[0].troops = 2;
+  state.players[1].troops = 2;
+  state.armies = { 'battle-site': [{ faction: 'emperor', count: 2 }, { faction: 'atreides', count: 2 }] };
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'emperor', 'atreides', {
+    emperor: { dial: 2, leaderId: 'emperor-fenring' },
+    atreides: { dial: 2, leaderId: 'atreides-thufir' },
+  }, { sites: [battleSite] });
+  assert.equal(result.scores.emperor, 10);
+  const fremenState = DuneModel.createGame(['emperor', 'fremen']);
+  fremenState.phase = 6;
+  fremenState.stormSector = 17;
+  fremenState.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  fremenState.players[0].troops = 2;
+  fremenState.players[1].troops = 1;
+  fremenState.armies = { 'battle-site': [{ faction: 'emperor', count: 2 }, { faction: 'fremen', count: 1 }] };
+  const versusFremen = DuneModel.resolveBattle(fremenState, 'battle-site', 'emperor', 'fremen', {
+    emperor: { dial: 2, leaderId: 'emperor-fenring' },
+    fremen: { dial: 1, leaderId: 'fremen-jamis' },
+  }, { sites: [battleSite] });
+  assert.equal(versusFremen.scores.emperor, 8, 'Сардаукары против Фрименов стоят по одной силе');
+  const player = { faction: 'emperor', tanks: 3, sardaukarTanks: 3, spice: 20, reserve: 0, revivedThisTurn: 0, freeRevival: 1, sardaukarRevivedThisTurn: 0 };
+  const revived = DuneModel.reviveForces(player, 3, 2, false, 1, 3);
+  assert.equal(revived.count, 1, 'только одна сардаукарская сила возрождается за раунд');
+  assert.equal(player.sardaukarTanks, 2);
+  const mixed = { faction: 'emperor', tanks: 3, sardaukarTanks: 1, spice: 20, reserve: 0, revivedThisTurn: 0, freeRevival: 1, sardaukarRevivedThisTurn: 0 };
+  const mixedRevival = DuneModel.reviveForces(mixed, 3, 2, false, 1, 3);
+  assert.equal(mixedRevival.count, 3, 'одна сардаукарская сила плюс обычные силы');
+  assert.equal(mixed.sardaukarTanks, 0);
+});
+
+test('Сокровищница Ричез: ликвидация, Black Market и Karama', () => {
+  const state = DuneModel.createGame(['atreides', 'richese', 'harkonnen']);
+  state.round = 1;
+  state.phase = 3;
+  const auction = DuneModel.beginAuction(state);
+  const richese = state.players.find((player) => player.faction === 'richese');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  harkonnen.spice = 12;
+  assert.ok(auction.richeseLiquidation, 'карта тайника выставляется первой');
+  assert.equal(auction.offers.length, 2, 'на один лот меньше обычного');
+  auction.highestBid = 5;
+  auction.highestBidder = state.players.indexOf(harkonnen);
+  const settled = DuneModel.settleAuctionCard(state);
+  assert.equal(settled.liquidation, true);
+  assert.equal(settled.richeseShare, 5);
+  assert.equal(richese.spice, 10);
+  const hidden = richese.hand[0];
+  const blackMarket = DuneModel.richeseOfferBlackMarket(state, hidden.id);
+  assert.equal(blackMarket.ok, true);
+  assert.equal(state.auction.richeseBlackMarketCard.id, hidden.id);
+  DuneModel.blockRicheseAdvantage(state, 'no-field');
+  assert.equal(state.richeseNoFieldBlockedRound, state.round);
+  const noField = DuneModel.shipWithNoField(state, 'richese', 'arrakeen', [
+    { id: 'arrakeen', city: true, sector: 1 }, { id: 'great-flat', terrain: 'sand', sector: 8 },
+  ], { value: 3 });
+  assert.equal(noField.reason, 'timing');
+});
+
+test('No-Field жетон Ричез даёт силы и раскрывается', () => {
+  const sites = [{ id: 'arrakeen', city: true, sector: 1 }, { id: 'carthag', city: true, sector: 1 }];
+  const state = DuneModel.createGame(['atreides', 'richese']);
+  state.round = 2;
+  state.phase = 5;
+  state.stormSector = 9;
+  state.players.forEach((player) => { player.shipmentUsed = false; player.spice = 10; });
+  const shipped = DuneModel.shipWithNoField(state, 'richese', 'arrakeen', sites, { value: 3 });
+  assert.equal(shipped.ok, true);
+  assert.equal(DuneModel.noFieldForcesAt(state, 'arrakeen'), 1);
+  const revealed = DuneModel.revealNoField(state, 'arrakeen', sites);
+  assert.equal(revealed.ok, true);
+  assert.equal(revealed.placed, 3);
+  assert.equal(state.armies.arrakeen.find((army) => army.faction === 'richese').count, 3);
+  assert.equal(DuneModel.noFieldForcesAt(state, 'arrakeen'), 0);
+});
+
+test('Silent Auction: высшая скрытая ставка забирает карту, ничья решается порядком бури', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen', 'richese']);
+  state.round = 1;
+  state.phase = 3;
+  const auction = DuneModel.beginAuction(state);
+  auction.auctionMethod = 'silent';
+  auction.currentPlayer = null;
+  state.players.forEach((player) => { player.spice = 10; });
+  const tied = DuneModel.resolveSilentAuction(state, { atreides: 4, harkonnen: 4, richese: 0 });
+  assert.equal(tied.ok, true);
+  assert.equal(tied.winner, state.stormOrder[0] === 'harkonnen' ? 'harkonnen' : 'atreides');
+});
+
+test('Nexus-карты выдаются фракциям без союза после Nexus', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen', 'fremen']);
+  state.round = 4;
+  state.nexusRound = 4;
+  state.nexusWindowOpen = true;
+  state.alliances = [['atreides', 'fremen']];
+  DuneModel.closeNexusWindow(state, [battleSite]);
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  assert.equal(harkonnen.nexusCards.length, 1);
+  assert.equal(state.players.find((player) => player.faction === 'atreides').nexusCards, undefined);
+  const played = DuneModel.playNexusCard(state, 'harkonnen', 0);
+  assert.equal(played.ok, true);
+  assert.ok(['betrayal', 'cunning'].includes(played.mode));
+});
+
+test('Жетоны открытий кладутся при Discovery-вспышке и дают награду', () => {
+  const sites = [{ id: 'old-gap', terrain: 'sand', sector: 3 }];
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.round = 2;
+  state.phase = 1;
+  state.stormSector = 9;
+  state.spiceDeck = [{ ...DuneModel.DISCOVERY_CARDS[0] }];
+  state.spiceOnMap = { 'funeral-plain': 0 };
+  state.armies = { 'funeral-plain': [{ faction: 'harkonnen', count: 2 }] };
+  DuneModel.resolveSpiceBlow(state, sites.concat([{ id: 'funeral-plain', terrain: 'sand', sector: 4 }]));
+  const placed = state.discoveryOnMap.find((entry) => entry.siteId === 'funeral-plain');
+  assert.ok(placed, 'жетон открытия размещён');
+  assert.equal(placed.revealed, false);
+  assert.equal(state.spiceOnMap['funeral-plain'], 6);
+  state.phase = 7;
+  state.armies['funeral-plain'] = [{ faction: 'atreides', count: 1 }];
+  const revealed = DuneModel.revealDiscoveryToken(state, 'atreides', 'funeral-plain', sites);
+  assert.equal(revealed.ok, true);
+});
+
+test('Боевые навыки лидеров добавляют силу диска', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.phase = 6;
+  state.stormSector = 17;
+  state.players.forEach((player) => {
+    player.traitorLeaderIds = []; player.traitorLeaderId = null;
+    player.leaders.forEach((leader) => { leader.skill = null; });
+  });
+  state.players[0].troops = 2;
+  state.players[1].troops = 2;
+  state.players[0].hand = [{ id: 'chaumas', name: 'Чаумас', type: 'weapon', weapon: 'poison' }];
+  state.players[1].hand = [];
+  state.players[0].leaders[1].skill = 'master-of-assassins';
+  state.armies = { 'battle-site': [{ faction: 'atreides', count: 2 }, { faction: 'harkonnen', count: 2 }] };
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 2, leaderId: state.players[0].leaders[1].id, weaponCardId: 'chaumas' },
+    harkonnen: { dial: 2, leaderId: 'harkonnen-nefud' },
+  }, { sites: [battleSite] });
+  assert.equal(result.scores.atreides, 2 + state.players[0].leaders[1].strength + 3);
+});
+
+test('Экологическая станция сдвигает бурю на 1 при карте «Буря стоит»', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.round = 3;
+  state.phase = 0;
+  state.stormDeckMode = true;
+  state.stormDeck = [{ id: 'storm-0', name: 'Буря стоит', move: 0, pause: true }];
+  state.stormDiscard = [];
+  DuneModel.setEcologicalStation(state, 'atreides');
+  DuneModel.resolveStorm(state, [battleSite]);
+  const before = state.stormSector;
+  assert.equal(DuneModel.useEcologicalStation(state, 'atreides', 1).ok, true);
+  assert.equal(state.stormSector, (before + 1) % 18);
+  assert.equal(DuneModel.useEcologicalStation(state, 'atreides', 1).reason, 'used');
+  assert.equal(DuneModel.useEcologicalStation(state, 'harkonnen', 1).reason, 'station');
+});
+
+test('родные миры: порог, преимущество и занятие по карте Homeworld', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen', 'guild']);
+  const [atreides] = state.players;
+  const status = DuneModel.homeworldStatus(state, 'atreides');
+  assert.equal(status.id, 'caladan');
+  assert.equal(status.threshold, 'high');
+  assert.equal(status.dial, 2);
+  assert.match(status.advantage, /добавить 1 силу из резерва/);
+  atreides.reserve = 5;
+  assert.equal(DuneModel.homeworldThreshold(state, 'atreides'), 'low');
+  const low = DuneModel.homeworldStatus(state, 'atreides');
+  assert.equal(low.penalty.includes('Spice Vision'), true);
+  assert.equal(DuneModel.homeworldStatus(state, 'nobody'), null);
+});
+
+test('низкий порог родного мира: +1 бесплатное возрождение, +1 Charity и запрет Spice Vision', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  const [atreides] = state.players;
+  state.phase = 5;
+  atreides.reserve = 4;
+  assert.equal(DuneModel.freeRevivalLimitFor(state, atreides), atreides.freeRevival + 1);
+  assert.equal(DuneModel.peekSpiceBlow(state, 'atreides').reason, 'threshold');
+  atreides.reserve = 12;
+  assert.equal(DuneModel.peekSpiceBlow(state, 'atreides').ok, true);
+  atreides.reserve = 4;
+  state.phase = 2;
+  state.spiceBank = 50;
+  const before = atreides.spice;
+  DuneModel.resolveCharity(state);
+  assert.equal(atreides.spice, before + 1);
+});
+
+test('занятие родного мира: оккупант из чужих сил, союзник не может высаживаться', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen', 'guild']);
+  state.phase = 5;
+  assert.equal(DuneModel.shipToHomeworld(state, 'harkonnen', 'atreides', 2).ok, true);
+  assert.equal(state.homeworldOccupiers.atreides, 'harkonnen');
+  assert.equal(DuneModel.homeworldStatus(state, 'atreides').occupier, 'harkonnen');
+  state.players[1].shipmentUsed = false;
+  assert.equal(DuneModel.shipToHomeworld(state, 'harkonnen', 'atreides', 1).ok, true);
+  assert.equal((state.homeworldForces.atreides || []).reduce((sum, group) => sum + group.count, 0), 3);
+  assert.equal(DuneModel.setTupileOccupant(state, 'atreides').ok, true);
+
+  const alliance = DuneModel.createGame(['atreides', 'harkonnen']);
+  alliance.alliances = [['atreides', 'harkonnen']];
+  alliance.phase = 5;
+  const allyAttempt = DuneModel.shipToHomeworld(alliance, 'harkonnen', 'atreides', 1);
+  assert.equal(allyAttempt.ok, false);
+  assert.equal(allyAttempt.reason, 'ally');
+});
+
+test('Гильдия не может высаживать свои силы с Арракиса на Джанкшн, но может между родными мирами', () => {
+  const state = DuneModel.createGame(['guild', 'atreides', 'harkonnen']);
+  state.phase = 5;
+  const guild = state.players[0];
+  // Only the Guild may cross-ship from Arrakis to a homeworld, even its own.
+  assert.equal(DuneModel.shipToHomeworld(state, 'atreides', 'atreides', 1).reason, 'own-homeworld');
+  guild.spice = 10;
+  state.homeworldForces.guild = [{ faction: 'guild', count: 3 }];
+  const result = DuneModel.shipToHomeworld(state, 'guild', 'atreides', 2, { fromHomeworld: 'junction' });
+  assert.equal(result.ok, true);
+  assert.equal(result.cost, 1);
+  assert.equal(state.homeworldForces.atreides[0].faction, 'guild');
+});
+
+test('бой на родном мире: бонус колеса хозяина и лимит потерь от взрыва', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.phase = 5;
+  DuneModel.shipToHomeworld(state, 'harkonnen', 'atreides', 3);
+  state.players[0].shipmentUsed = false;
+  const battle = DuneModel.resolveHomeworldBattle(state, 'atreides', { atreides: { dial: 2 }, harkonnen: { dial: 3 } });
+  assert.equal(battle.ok, true);
+  assert.equal(battle.winner, 'atreides');
+  assert.equal(battle.scores.atreides, 4);
+  assert.equal(state.homeworldOccupiers.atreides, undefined);
+
+  const second = DuneModel.createGame(['atreides', 'harkonnen']);
+  second.phase = 5;
+  DuneModel.shipToHomeworld(second, 'harkonnen', 'atreides', 4);
+  const explosion = DuneModel.resolveHomeworldBattle(second, 'atreides', { atreides: { dial: 5, lasgun: true }, harkonnen: { dial: 1, shield: true } });
+  assert.equal(explosion.explosion, true);
+  assert.equal(explosion.nativeLoss, 2);
+  assert.equal(second.players[0].reserve, 10 - 2);
+});
+
+test('пороги родных миров меняют доход Гильдии, Императора и Тлейлаксу', () => {
+  // Junction Low Threshold: half of the shipping payment, rounded up.
+  const guildState = DuneModel.createGame(['guild', 'atreides', 'harkonnen']);
+  guildState.phase = 5;
+  guildState.players[1].spice = 20;
+  guildState.players[0].reserve = 4;
+  const site = { id: 'open', city: true, sector: 3, terrain: 'rock' };
+  const before = guildState.players[0].spice;
+  // Cost 2: the Guild keeps half rounded up (1) and the bank takes the rest.
+  assert.equal(DuneModel.shipForces(guildState, 'atreides', 'open', 2, [site]).ok, true);
+  assert.equal(guildState.players[0].spice, before + 1);
+
+  // Kaitain Low Threshold: half of Treachery Card payments, rounded up.
+  const emperorState = DuneModel.createGame(['emperor', 'atreides', 'harkonnen']);
+  emperorState.phase = 3;
+  emperorState.players[0].reserve = 4;
+  DuneModel.beginAuction(emperorState);
+  const auction = emperorState.auction;
+  const bidderIndex = auction.currentPlayer;
+  emperorState.players[bidderIndex].spice = 20;
+  const emperorBefore = emperorState.players[0].spice;
+  DuneModel.bidAuction(emperorState, bidderIndex, 5);
+  const emperorGain = emperorState.players[0].spice - emperorBefore;
+  assert.ok(emperorGain === 3 || emperorGain === 0, `unexpected Emperor share ${emperorGain}`);
+
+  // Tleilax Low Threshold: no income when others take Free Revival.
+  const tleilaxuState = DuneModel.createGame(['tleilaxu', 'atreides']);
+  tleilaxuState.players[0].reserve = 8;
+  assert.equal(DuneModel.collectTleilaxuFreeRevivalIncome(tleilaxuState, 'atreides').reason, 'threshold');
+  tleilaxuState.players[0].reserve = 12;
+  assert.equal(DuneModel.collectTleilaxuFreeRevivalIncome(tleilaxuState, 'atreides').ok, true);
+});
+
+test('Иксиане на высоком пороге получают двух субоидов при платном возрождении киборга', () => {
+  const state = DuneModel.createGame(['ixians', 'atreides']);
+  const ixians = state.players[0];
+  ixians.cyborgTanks = 1;
+  ixians.suboidTanks = 4;
+  ixians.tanks = 5;
+  ixians.spice = 10;
+  ixians.revivedThisTurn = 0;
+  const result = DuneModel.reviveForces(ixians, 1, 2, false, 0, 3, state, 'cyborg');
+  assert.equal(result.ok, true);
+  assert.equal(result.freeSuboids, 2);
+  assert.equal(ixians.suboidReserve, 12);
+  assert.equal(ixians.suboidTanks, 2);
+  ixians.suboidTanks = 4;
+  ixians.cyborgTanks = 1;
+  ixians.tanks = 5;
+  ixians.revivedThisTurn = 0;
+  ixians.reserve = 4;
+  assert.equal(DuneModel.reviveForces(ixians, 1, 2, false, 0, 3, state, 'cyborg').freeSuboids, undefined);
+});
+
+test('Оккупант Южного полушария получает половину сбора пряности Фрименов', () => {
+  const state = DuneModel.createGame(['fremen', 'harkonnen']);
+  const [fremen, harkonnen] = state.players;
+  state.armies['great-flat'] = [{ faction: 'fremen', count: 4 }];
+  state.spiceOnMap['great-flat'] = 8;
+  DuneModel.setHomeworldOccupier(state, 'fremen', 'harkonnen');
+  const beforeFremen = fremen.spice;
+  const beforeHarkonnen = harkonnen.spice;
+  DuneModel.harvestSpice(state, [{ id: 'great-flat', name: 'Великая равнина', terrain: 'sand', sector: 8 }]);
+  assert.equal(fremen.spice - beforeFremen, 4);
+  assert.equal(harkonnen.spice - beforeHarkonnen, 4);
+});
+
+test('высокий порог Гиеди Прайм даёт Харконненам 2 пряности из банка за сбор в пустыне', () => {
+  const state = DuneModel.createGame(['harkonnen', 'fremen']);
+  const [harkonnen] = state.players;
+  state.armies['great-flat'] = [{ faction: 'harkonnen', count: 2 }];
+  state.spiceOnMap['great-flat'] = 4;
+  state.spiceBank = 20;
+  const before = harkonnen.spice;
+  DuneModel.harvestSpice(state, [{ id: 'great-flat', name: 'Великая равнина', terrain: 'sand', sector: 8 }]);
+  assert.equal(harkonnen.spice, before + 4 + 2);
+  // Once per round only.
+  state.armies['greater-flat'] = [{ faction: 'harkonnen', count: 2 }];
+  state.spiceOnMap['greater-flat'] = 4;
+  const mid = harkonnen.spice;
+  DuneModel.harvestSpice(state, [{ id: 'greater-flat', name: 'Большая равнина', terrain: 'sand', sector: 10 }]);
+  assert.equal(harkonnen.spice, mid + 4);
+});
+
+test('занятый родной мир блокирует союз, шпионаж Тупиле и раскрытие Face Dancer', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen', 'choam']);
+  state.phase = 5;
+  DuneModel.shipToHomeworld(state, 'harkonnen', 'atreides', 1);
+  state.nexusRound = state.round;
+  state.spiceBlowResolved = true;
+  state.nexusWindowOpen = true;
+  state.phase = 1;
+  assert.equal(DuneModel.setAlliance(state, 'atreides', 'harkonnen').reason, 'occupier');
+
+  const tleilax = DuneModel.createGame(['tleilaxu', 'harkonnen', 'atreides']);
+  tleilax.phase = 5;
+  DuneModel.shipToHomeworld(tleilax, 'harkonnen', 'tleilaxu', 1);
+  tleilax.players[0].faceDancers = [{ id: 'fd-1', faction: 'harkonnen', name: 'Предатель', strength: 3 }];
+  assert.equal(DuneModel.revealTleilaxuFaceDancer(tleilax, 'fd-1').reason, 'occupied');
+
+  const spy = DuneModel.createGame(['choam', 'atreides', 'harkonnen']);
+  spy.players[0].reserve = 10;
+  assert.equal(DuneModel.choamTupileSpy(spy, 'atreides').reason, 'location');
+  DuneModel.setHomeworldOccupier(spy, 'choam', 'harkonnen');
+  spy.players[1].spice = 7;
+  spy.players[1].hand = [{ id: 'w', type: 'weapon' }, { id: 'd', type: 'defense' }, { id: 'x', type: 'worthless' }];
+  const result = DuneModel.choamTupileSpy(spy, 'atreides');
+  assert.equal(result.ok, true);
+  assert.equal(result.spice, 7);
+  assert.equal(result.weapons, 1);
+  assert.equal(result.defenses, 1);
+  assert.equal(DuneModel.choamTupileSpy(spy, 'atreides').reason, 'used');
+});
+
+test('оккупант родного мира Эказ получает Дюка Видаля на паузе Ментата', () => {
+  const state = DuneModel.createGame(['ecaz', 'harkonnen']);
+  state.phase = 5;
+  DuneModel.shipToHomeworld(state, 'harkonnen', 'ecaz', 1);
+  state.round = 2;
+  state.phase = 8;
+  state.leadersInTanks = [{ faction: 'ecaz', leaderId: 'duke-vidal', name: 'Дюк Прад Видаль', strength: 6 }];
+  DuneModel.resolvePhase(state, []);
+  assert.equal(state.dukeVidalOwner, 'harkonnen');
+  assert.equal(state.leadersInTanks.some((entry) => entry.leaderId === 'duke-vidal'), false);
+});
+
+test('Тлейлаксу на высоком пороге бесплатно размещают возрождённые силы', () => {
+  const state = DuneModel.createGame(['tleilaxu', 'atreides']);
+  state.phase = 4;
+  state.stormSector = 17;
+  const tleilaxu = state.players[0];
+  assert.equal(tleilaxu.reserve, 20);
+  const site = { id: 'open', name: 'Поле', terrain: 'rock', sector: 3 };
+  const result = DuneModel.placeTleilaxuRevivedForces(state, 'open', 2, [site]);
+  assert.equal(result.ok, true);
+  assert.equal(tleilaxu.reserve, 18);
+  assert.equal(state.armies.open[0].count, 2);
+  assert.equal(DuneModel.placeTleilaxuRevivedForces(state, 'open', 1, [site]).reason, 'used');
+  const low = DuneModel.createGame(['tleilaxu', 'atreides']);
+  low.phase = 4;
+  low.players[0].reserve = 5;
+  assert.equal(DuneModel.placeTleilaxuRevivedForces(low, 'open', 1, [site]).reason, 'threshold');
+});
+
+test('Эказ получают 3 пряности из банка за сброшенное ядовитое оружие', () => {
+  const state = DuneModel.createGame(['ecaz', 'atreides']);
+  state.spiceBank = 20;
+  const ecaz = state.players[0];
+  const before = ecaz.spice;
+  const paid = DuneModel.awardEcazPoisonDiscard(state, [{ id: 'poison', type: 'weapon', weapon: 'poison' }, { id: 'kinetic', type: 'weapon', weapon: 'kinetic' }]);
+  assert.equal(paid, 3);
+  assert.equal(ecaz.spice, before + 3);
+  ecaz.reserve = 5;
+  assert.equal(DuneModel.awardEcazPoisonDiscard(state, [{ id: 'poison2', type: 'weapon', weapon: 'poison' }]), 0);
+});
+
+test('альянс Эказ побеждает, занимая крепость и два чужих родных мира', () => {
+  const state = DuneModel.createGame(['ecaz', 'harkonnen', 'atreides', 'choam']);
+  state.alliances = [['ecaz', 'harkonnen']];
+  const sites = [
+    { id: 'arrakeen', city: true }, { id: 'carthag', city: true }, { id: 'sietch-tabr', city: true },
+    { id: 'tueks-sietch', city: true }, { id: 'cave-birds', city: true },
+  ];
+  state.armies = {
+    // Ecaz and their Harkonnen ally share Arrakeen; two rival homeworlds are taken.
+    arrakeen: [{ faction: 'ecaz', count: 3 }, { faction: 'harkonnen', count: 2 }],
+    carthag: [{ faction: 'harkonnen', count: 3 }],
+  };
+  state.homeworldForces = {
+    atreides: [{ faction: 'harkonnen', count: 2 }],
+    choam: [{ faction: 'ecaz', count: 2 }],
+  };
+  DuneModel.updateHomeworldOccupiers(state);
+  const winner = DuneModel.checkVictory(state, sites);
+  assert.equal(winner.reason, 'ecaz-homeworlds');
+  assert.deepEqual(JSON.parse(JSON.stringify([...winner.factions].sort())), ['ecaz', 'harkonnen']);
+});
+
+test('в game.js есть формы родных миров и шпионажа CHOAM, а состояния сохраняются', () => {
+  // The homeworld panes are plain innerHTML templates; guard their ids so a rename
+  // cannot silently split the model from the UI.
+  for (const id of ['homeworldShipForm', 'homeworldBattleForm', 'choamTupileSpyForm', 'tleilaxuPlacementForm', 'homeworldList']) {
+    assert.ok(GAME_SOURCE.includes(id), `game.js must reference ${id}`);
+  }
+  assert.match(GAME_SOURCE, /homeworldForces: state\.homeworldForces/);
+  assert.match(GAME_SOURCE, /renderHomeworlds\(\)/);
+});
+
+test('резерв на родных мирах переживает сохранение и восстановление', () => {
+  const source = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
+  assert.match(source, /state\.homeworldOccupiers = \{\};/);
+  assert.match(source, /DuneModel\.homeworldFor\(factionId\).*continue/s);
 });

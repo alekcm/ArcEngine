@@ -74,6 +74,10 @@
           <div class="resource-row"><span class="reserve-icon">⌂</span><span class="resource-name">Резерв / Баки</span><b id="reserveValue">0</b><small id="tankValue">0</small></div>
           <div class="resource-row"><span class="spice-icon">✧</span><span class="resource-name">Пряность в банке</span><b id="bankValue">564</b></div>
         </div>
+        <div class="command-section homeworld-section">
+          <div class="section-label"><span>РОДНЫЕ МИРЫ</span><small>ПОРОГ · ЗАНЯТИЕ</small></div>
+          <div class="homeworld-list" id="homeworldList"></div>
+        </div>
         <div class="selection-note" id="selectionNote">Выберите территорию, чтобы увидеть состояние поля.</div>
         <div class="phase-action-panel" id="phaseActionPanel"></div>
         <button class="advance-button" id="advancePhase"><span>Завершить фазу</span><b>→</b></button>
@@ -99,6 +103,9 @@
         <label class="round-limit-row" for="roundLimit"><span>Длительность партии</span><select id="roundLimit" aria-label="Количество раундов"><option value="10">10 раундов · стандартная</option><option value="9">9 раундов</option><option value="8">8 раундов</option><option value="7">7 раундов</option><option value="6">6 раундов</option><option value="5">5 раундов</option><option value="4">4 раунда</option><option value="3">3 раунда</option><option value="2">2 раунда</option><option value="1">1 раунд</option></select></label>
         <label class="check-row advanced-rules-toggle"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
         <label class="check-row advanced-rules-toggle"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
+        <label class="check-row advanced-rules-toggle"><input id="stormDeckToggle" type="checkbox"> Колода бури: ход бури по картам вместо двух кубиков</label>
+        <label class="check-row advanced-rules-toggle"><input id="discoveryToggle" type="checkbox" checked> Жетоны открытий: шесть карт-открытий в колоде пряности (Хиерег и Контрабандисты)</label>
+        <label class="check-row advanced-rules-toggle"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров: у каждого лидера свой навык и бонус к диску</label>
         <div class="lobby-bottom"><div class="lobby-footnote"><span class="tiny-mark">✳</span><span>Стол рассчитывает ресурсы, события карты, сбор пряности и победу по игровому состоянию.</span></div><div class="lobby-buttons"><button class="resume-button hidden" id="resumeGame">Продолжить</button><button class="start-button" id="startGame">Открыть стол <b>→</b></button></div></div>
       </div>
     </section>
