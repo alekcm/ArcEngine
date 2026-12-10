@@ -3849,6 +3849,186 @@ test('бой на родном мире: бонус колеса хозяина 
   assert.equal(second.players[0].reserve, 10 - 2);
 });
 
+test('Император владеет двумя родными мирами сразу: Кайтайн и Салуса Секундус', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides', 'harkonnen']);
+  const emperor = state.players[0];
+  const worlds = DuneModel.homeworldsFor('emperor');
+  assert.deepEqual(JSON.parse(JSON.stringify(worlds.map((world) => world.id))), ['kaitain', 'salusa-secundus']);
+  assert.equal(DuneModel.homeworldOwner('salusa-secundus'), 'emperor');
+  // The two cards take different reserve piles: Kaitain the regular reserves
+  // (20 minus the five Sardaukar), Salusa the Sardaukar themselves.
+  assert.equal(DuneModel.homeworldReserveCount(state, 'kaitain'), 15);
+  assert.equal(DuneModel.homeworldReserveCount(state, 'salusa-secundus'), 5);
+  // Both cards start at High Threshold, independently of each other.
+  assert.equal(DuneModel.homeworldThreshold(state, 'emperor', 'kaitain'), 'high');
+  assert.equal(DuneModel.homeworldThreshold(state, 'emperor', 'salusa-secundus'), 'high');
+  // Kaitain High prints 2 at the wheel and 2 for a Lasgun/Shield explosion, Salusa
+  // prints 3 and 3; the Low side of Kaitain prints 3 and 3.
+  assert.deepEqual(JSON.parse(JSON.stringify(DuneModel.homeworldCombat(DuneModel.homeworldById('kaitain'), 'high'))), { dial: 2, explosionLoss: 2 });
+  assert.deepEqual(JSON.parse(JSON.stringify(DuneModel.homeworldCombat(DuneModel.homeworldById('kaitain'), 'low'))), { dial: 3, explosionLoss: 3 });
+  assert.deepEqual(JSON.parse(JSON.stringify(DuneModel.homeworldCombat(DuneModel.homeworldById('salusa-secundus'), 'high'))), { dial: 3, explosionLoss: 3 });
+  assert.deepEqual(JSON.parse(JSON.stringify(DuneModel.homeworldCombat(DuneModel.homeworldById('salusa-secundus'), 'low'))), { dial: 2, explosionLoss: 2 });
+  // Salusa Secundus is its own field on the map, next to Kaitain.
+  const fields = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(state, [])));
+  assert.equal(fields.length, 4, 'три фракции, но у Императора два поля');
+  assert.deepEqual(fields.filter((field) => field.faction === 'emperor').map((field) => field.id).sort(), ['kaitain', 'salusa-secundus']);
+  // Salusa has no +1 Free Revival and no +1 CHOAM Charity: only Kaitain's Low side
+  // feeds the faction-wide effects.
+  emperor.sardaukarReserve = 1;
+  assert.equal(DuneModel.homeworldThreshold(state, 'emperor', 'salusa-secundus'), 'low');
+  assert.equal(DuneModel.lowThresholdActive(state, 'emperor'), false, 'низкий порог Салусы не включает низкий порог Кайтайна');
+  emperor.reserve = 4;
+  assert.equal(DuneModel.lowThresholdActive(state, 'emperor'), true, 'низкий порог Кайтайна считается по обычному резерву');
+});
+
+test('порог Салусы Секундус по сардаукарам: ниже 2 — низкий, выше 2 — высокий, ровно 2 — как было', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  const emperor = state.players[0];
+  const side = () => DuneModel.homeworldThreshold(state, 'emperor', 'salusa-secundus');
+  assert.equal(side(), 'high');
+  emperor.sardaukarReserve = 3;
+  DuneModel.rememberHomeworldSides(state, 'emperor');
+  emperor.sardaukarReserve = 2;
+  assert.equal(side(), 'high', 'при 2 сардаукарах карта остаётся на высокой стороне');
+  emperor.sardaukarReserve = 1;
+  DuneModel.rememberHomeworldSides(state, 'emperor');
+  assert.equal(side(), 'low', 'ниже 2 — низкий порог');
+  emperor.sardaukarReserve = 2;
+  assert.equal(side(), 'low', 'ровно 2 сохраняет низкую сторону, пока сардаукаров не станет больше');
+  emperor.sardaukarReserve = 4;
+  DuneModel.rememberHomeworldSides(state, 'emperor');
+  assert.equal(side(), 'high');
+  // Sardaukar lost to the Tanks still count on their card: the flip is driven by
+  // the Sardaukar pool, so a defeat does not silently boost the Emperor.
+  emperor.sardaukarReserve = 3;
+  emperor.sardaukarTanks = 2;
+  assert.equal(side(), 'high');
+});
+
+test('низкий порог Салусы запрещает бесплатное возрождение сардаукаров', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  state.phase = 4;
+  const emperor = state.players[0];
+  // High Threshold: the free revival takes a Sardaukar.
+  emperor.tanks = 3;
+  emperor.sardaukarTanks = 3;
+  emperor.revivedThisTurn = 0;
+  emperor.sardaukarRevivedThisTurn = 0;
+  emperor.spice = 10;
+  const free = DuneModel.reviveForces(emperor, 1, 2, false, 1, 3, state);
+  assert.equal(free.ok, true);
+  assert.equal(free.paid, 0, 'на высоком пороге возрождение бесплатное');
+  assert.equal(emperor.sardaukarTanks, 2);
+  // Low Threshold: no free Sardaukar. The free slot has nothing but Sardaukar, so
+  // the revival must be paid for (or skipped). The reserve pile is set too: the
+  // revived force has just landed back on the planet.
+  emperor.reserve = 3;
+  emperor.sardaukarReserve = 1;
+  emperor.sardaukarTanks = 2;
+  emperor.tanks = 2;
+  emperor.revivedThisTurn = 0;
+  emperor.sardaukarRevivedThisTurn = 0;
+  emperor.spice = 10;
+  const paid = DuneModel.reviveOne(emperor, 2, false, 2, 3, 'suboid', state);
+  assert.equal(paid.ok, true);
+  assert.equal(paid.free, false, 'на низком пороге бесплатного возрождения нет');
+  assert.equal(paid.sardaukar, true);
+  assert.equal(emperor.spice, 8, 'возрождение оплачено по 2 пряности');
+  // A standard force in the Tanks still uses the free slot.
+  emperor.reserve = 3;
+  emperor.sardaukarReserve = 1;
+  emperor.sardaukarTanks = 1;
+  emperor.tanks = 3;
+  emperor.revivedThisTurn = 0;
+  emperor.spice = 10;
+  const standard = DuneModel.reviveOne(emperor, 2, false, 2, 3, 'suboid', state);
+  assert.equal(standard.free, true, 'обычная сила возрождается бесплатно');
+  assert.equal(standard.sardaukar, undefined);
+  assert.equal(emperor.spice, 10, 'за бесплатное возрождение пряность не берут');
+  assert.equal(emperor.sardaukarTanks, 1, 'сардаукар остаётся в Баках');
+});
+
+test('Император переносит силы между Кайтайном и Салусой перемещением', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  state.phase = 5;
+  const emperor = state.players[0];
+  state.homeworldForces['salusa-secundus'] = [{ faction: 'emperor', count: 3 }];
+  assert.equal(DuneModel.moveBetweenHomeworlds(state, 'emperor', 'salusa-secundus', 'kaitain', 2).ok, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.homeworldForces['salusa-secundus'])), [{ faction: 'emperor', count: 1 }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.homeworldForces.emperor)), [{ faction: 'emperor', count: 2 }]);
+  assert.equal(emperor.movementUsed, true, 'перенос расходует перемещение');
+  // A rival cannot move forces on the Emperor's cards, and one move per phase.
+  assert.equal(DuneModel.moveBetweenHomeworlds(state, 'atreides', 'kaitain', 'salusa-secundus', 1).reason, 'world');
+  assert.equal(DuneModel.moveBetweenHomeworlds(state, 'emperor', 'kaitain', 'salusa-secundus', 1).reason, 'used');
+  // Single-world factions have nothing to transfer.
+  const atreidesState = DuneModel.createGame(['atreides', 'harkonnen']);
+  atreidesState.phase = 5;
+  assert.equal(DuneModel.moveBetweenHomeworlds(atreidesState, 'atreides', 'caladan', 'caladan', 1).reason, 'same-world');
+});
+
+test('оккупант Салусы Секундус отменяет преимущество сардаукаров', () => {
+  const sites = [
+    { id: 'arrakeen', city: true, sector: 1 }, { id: 'carthag', city: true, sector: 3 },
+    { id: 'battle-site', terrain: 'rock', sector: 5 },
+  ];
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  state.phase = 5;
+  const site = sites[2];
+  state.armies[site.id] = [{ faction: 'emperor', count: 2 }, { faction: 'atreides', count: 2 }];
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  const plans = {
+    emperor: { dial: 2, leaderId: 'emperor-fenring' },
+    atreides: { dial: 2, leaderId: 'atreides-thufir' },
+  };
+  const clean = DuneModel.resolveBattle(state, site.id, 'emperor', 'atreides', plans, { sites: [site] });
+  assert.equal(clean.scores.emperor, 10, 'сардаукары двойные, пока Салуса свободна');
+  // Now a rival sits on Salusa Secundus: the advantage is gone.
+  DuneModel.setHomeworldOccupier(state, 'emperor', 'atreides', 'salusa-secundus');
+  assert.equal(DuneModel.homeworldOccupier(state, 'emperor', 'salusa-secundus'), 'atreides');
+  assert.equal(DuneModel.sardaukarAdvantageCancelledByOccupier(state), true);
+  state.armies[site.id] = [{ faction: 'emperor', count: 2 }, { faction: 'atreides', count: 2 }];
+  state.players[0].troops = 2;
+  state.players[1].troops = 2;
+  const occupied = DuneModel.resolveBattle(state, site.id, 'emperor', 'atreides', plans, { sites: [site] });
+  assert.equal(occupied.scores.emperor, 8, 'оккупант Салусы отменяет двойную силу сардаукаров');
+});
+
+test('перевозка на Салусу Секундус и бой там идут по её карте', () => {
+  const state = DuneModel.createGame(['atreides', 'emperor']);
+  state.phase = 5;
+  const atreides = state.players[0];
+  atreides.spice = 10;
+  const raid = DuneModel.shipToHomeworld(state, 'atreides', 'salusa-secundus', 3);
+  assert.equal(raid.ok, true);
+  assert.equal(raid.world, 'salusa-secundus');
+  assert.equal(state.homeworldForces['salusa-secundus'].length, 1);
+  assert.equal(state.homeworldForces.emperor, undefined, 'на Кайтайне сил нет');
+  assert.equal(DuneModel.homeworldOccupier(state, 'emperor', 'salusa-secundus'), 'atreides');
+  // The Emperor's own shipment from Kaitain to a rival world still works, and the
+  // two Emperor cards stay separate.
+  const emperor = state.players[1];
+  emperor.spice = 10;
+  emperor.shipmentUsed = false;
+  // Kaitain, being the Emperor's first card, keeps the legacy `emperor` state key.
+  assert.equal(DuneModel.homeworldStateKey('kaitain', 'emperor'), 'emperor');
+  assert.equal(DuneModel.homeworldStateKey('salusa-secundus', 'emperor'), 'salusa-secundus');
+  state.homeworldForces.emperor = [{ faction: 'emperor', count: 2 }];
+  const out = DuneModel.shipToHomeworld(state, 'emperor', 'caladan', 2, { fromHomeworld: 'kaitain' });
+  assert.equal(out.ok, true);
+  assert.equal(out.homeworld, 'atreides');
+  assert.equal(state.homeworldForces.emperor, undefined, 'силы ушли с Кайтайна');
+  // A battle on Salusa dials with the card's own numbers.
+  state.players[1].shipmentUsed = false;
+  const battle = DuneModel.resolveHomeworldBattle(state, 'salusa-secundus', {
+    emperor: { dial: 3, lasgun: true }, atreides: { dial: 2, shield: true },
+  });
+  assert.equal(battle.ok, true);
+  assert.equal(battle.explosion, true);
+  assert.equal(battle.nativeLoss, 3, 'на Салусе взрыв снимает 3 силы на высоком пороге');
+  assert.equal((state.homeworldForces['salusa-secundus'] || []).reduce((sum, group) => sum + group.count, 0), 0, 'отряд оккупанта уничтожен');
+  assert.equal(state.homeworldOccupiers['salusa-secundus'], undefined);
+});
+
 test('пороги родных миров меняют доход Гильдии, Императора и Тлейлаксу', () => {
   // Junction Low Threshold: half of the shipping payment, rounded up.
   const guildState = DuneModel.createGame(['guild', 'atreides', 'harkonnen']);
@@ -4040,7 +4220,8 @@ test('в game.js есть формы родных миров и шпионажа
 test('резерв на родных мирах переживает сохранение и восстановление', () => {
   const source = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
   assert.match(source, /state\.homeworldOccupiers = \{\};/);
-  assert.match(source, /DuneModel\.homeworldFor\(factionId\).*continue/s);
+  assert.match(source, /DuneModel\.homeworldStateKey\(world\.id, owner\).*continue/s);
+  assert.match(source, /homeworldSides: state\.homeworldSides/);
 });
 
 test('колода расширения предательства содержит все 14 карт и заменяет базовую', () => {
@@ -4663,7 +4844,10 @@ test('родные миры ложатся на карту кольцом: по 
     const roster = ['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians'].slice(0, count);
     const state = DuneModel.createGame(roster);
     const fields = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(state, sites)));
-    assert.equal(fields.length, count, `${count} фракций — ${count} полей`);
+    // The Emperor owns two worlds at once (Kaitain and Salusa Secundus), so a
+    // table of six factions shows seven fields.
+    const expected = count + (roster.includes('emperor') ? 1 : 0);
+    assert.equal(fields.length, expected, `${count} фракций — ${expected} полей`);
     for (const field of fields) {
       assert.ok(field.x >= 5 && field.x <= 95 && field.y >= 6 && field.y <= 94, `поле «${field.name}» в пределах доски`);
       for (const site of sites) {

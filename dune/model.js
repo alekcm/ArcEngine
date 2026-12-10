@@ -420,35 +420,204 @@ const DuneModel = {
     { id: 'truthsayer', name: 'Правдивая', battle: '+2 к диску', disc: 2 },
   ],
   // ------------------------------------------------- Homeworld runtime state --
+  // Most factions own a single homeworld. In the advanced game the Emperor owns
+  // two at once: Kaitain keeps the regular reserves, Salusa Secundus keeps the
+  // Sardaukar, and each card has its own threshold, dial bonus, explosion cap and
+  // occupier (Homeworlds rulebook, "Emperor's Homeworlds"). `HOMEWORLDS` stays the
+  // primary card per faction so every faction-wide lookup keeps working; extra
+  // cards live in `EXTRA_HOMEWORLDS`.
+  //
+  // Runtime state is keyed per card: the primary card under the faction id
+  // (`emperor` → Kaitain, unchanged from earlier saves) and any extra card under
+  // its world id (`salusa-secundus`).
   homeworldFor(factionId) {
     return this.HOMEWORLDS?.[factionId] || null;
   },
-  // The printed interval gives the high-threshold advantage down to `lowMax`
-  // reserves; below it the low-threshold side of the card is active.
-  homeworldThreshold(state, factionId) {
-    const world = this.homeworldFor(factionId);
-    const player = state?.players?.find((entry) => entry.faction === factionId);
-    if (!world || !player) return 'high';
-    const reserve = Number(player.reserve);
-    if (!Number.isFinite(reserve)) return 'high';
-    return reserve > world.lowMax ? 'high' : 'low';
+  // Every Homeworld card a faction owns, primary one first.
+  homeworldsFor(factionId) {
+    return [...(this.homeworldFor(factionId) ? [this.homeworldFor(factionId)] : []), ...(this.EXTRA_HOMEWORLDS?.[factionId] || [])];
   },
+  // Card lookup by world id ("caladan", "salusa-secundus").
+  homeworldById(worldId) {
+    const key = String(worldId || '');
+    if (!key) return null;
+    for (const factionId of Object.keys(this.HOMEWORLDS || {})) {
+      const world = this.homeworldsFor(factionId).find((entry) => entry.id === key);
+      if (world) return world;
+    }
+    return null;
+  },
+  // Faction that owns a world id.
+  homeworldOwner(worldId) {
+    const world = this.homeworldById(worldId);
+    if (!world) return null;
+    return Object.keys(this.HOMEWORLDS || {}).find((factionId) => this.homeworldsFor(factionId).includes(world)) || null;
+  },
+  // State key of one card: the faction id for a faction's primary card, else the
+  // world id.
+  homeworldStateKey(worldId, factionId = null) {
+    const world = this.homeworldById(worldId);
+    const faction = factionId || (world ? this.homeworldOwner(world.id) : null);
+    if (!world || !faction) return String(worldId || factionId || '');
+    const primary = this.homeworldFor(faction);
+    return primary && primary.id === world.id ? faction : world.id;
+  },
+  // Forces parked on one card, plus the legacy faction-keyed pile when the extra
+  // card has none (older saves kept everything under `emperor`).
+  homeworldGroups(state, worldId, factionId = null) {
+    const world = this.homeworldById(worldId);
+    if (!world) return [];
+    const faction = factionId || this.homeworldOwner(world.id);
+    const key = this.homeworldStateKey(world.id, faction);
+    const own = state?.homeworldForces?.[key];
+    if (Array.isArray(own) && own.length) return own;
+    const primaryKey = faction ? this.homeworldFor(faction)?.id === world.id ? faction : null : null;
+    if (primaryKey && Array.isArray(own)) return own;
+    return Array.isArray(own) ? own : [];
+  },
+  // Every force parked on every card of a faction, tagged with its world.
+  homeworldGroupsFor(state, factionId) {
+    const groups = [];
+    for (const world of this.homeworldsFor(factionId)) {
+      const key = this.homeworldStateKey(world.id, factionId);
+      for (const entry of state?.homeworldForces?.[key] || []) groups.push({ ...entry, worldId: world.id });
+    }
+    return groups;
+  },
+  // Reserves a card's threshold counts: Salusa Secundus counts Sardaukar only,
+  // every other card counts the faction's whole reserve pile.
+  // Sardaukar forces still in the off-planet reserve. They are part of the
+  // Emperor's reserve pile, so the count can never exceed it; revivals put
+  // Sardaukar back into this pool and shipments from Salusa take them out.
+  sardaukarReserveOf(player) {
+    if (!player || player.faction !== 'emperor') return 0;
+    return Math.max(0, Math.min(
+      Math.max(0, Number(player.reserve) || 0),
+      Math.max(0, Number(player.sardaukarReserve) || 0),
+    ));
+  },
+  // Salusa Secundus Low Threshold: "Your Sardaukar forces may not be revived for
+  // free." Without the game state the count decides (below 2 Sardaukar is low);
+  // with it the recorded card side settles the overlapping count of exactly 2.
+  sardaukarFreeRevivalBanned(state, player) {
+    const owner = player || state?.players?.find((entry) => entry.faction === 'emperor');
+    if (!owner) return false;
+    if (state && state.players?.some((entry) => entry.faction === 'emperor')) {
+      return this.homeworldThreshold(state, 'emperor', 'salusa-secundus') === 'low';
+    }
+    return this.sardaukarReserveOf(owner) < 2;
+  },
+  // A Sardaukar force that goes to the Tanks is remembered there, so a revival can
+  // tell a Sardaukar from a standard force and Salusa Secundus can count them while
+  // they are dead (its threshold reads the reserve plus the Tanks).
+  // A force leaving the off-planet reserve for the map also leaves the Sardaukar
+  // pile, because every Emperor force is a Sardaukar.
+  spendSardaukarReserve(player, count = 0) {
+    if (!player || player.faction !== 'emperor' || count <= 0) return 0;
+    player.sardaukarReserve = Math.max(0, Math.min(
+      Math.max(0, Number(player.reserve) || 0),
+      (Number(player.sardaukarReserve) || 0) - Math.trunc(count),
+    ));
+    return player.sardaukarReserve;
+  },
+  markSardaukarTanks(player, count = 1) {
+    if (!player || player.faction !== 'emperor' || count <= 0) return 0;
+    player.sardaukarTanks = Math.max(0, Number(player.sardaukarTanks) || 0) + Math.trunc(count);
+    return player.sardaukarTanks;
+  },
+  // Reserves a card's threshold counts. Salusa Secundus counts the Sardaukar
+  // reserves; when a faction owns such a card its other homeworld counts the
+  // remaining (regular) reserves, because the Sardaukar are kept on Salusa.
+  homeworldReserveCount(state, worldId, factionId = null) {
+    const world = this.homeworldById(worldId);
+    const faction = factionId || (world ? this.homeworldOwner(world.id) : null);
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!world || !player) return 0;
+    // A partial player object (rules probes, tutorials) has no reserve pile; the
+    // card then simply shows its High Threshold, as it always did.
+    const reserve = Number(player.reserve);
+    if (!Number.isFinite(reserve)) return NaN;
+    const sardaukar = this.sardaukarReserveOf(player);
+    // The card counts the Sardaukar *reserves*, so Sardaukar in the Tanks do not
+    // hold the threshold up: losing them can drop Salusa to its Low side.
+    if (world.reserveType === 'sardaukar') return sardaukar;
+    if (this.homeworldsFor(faction).some((entry) => entry.reserveType === 'sardaukar')) {
+      // Kaitain counts the regular reserves only: the Sardaukar pile (alive and in
+      // the Tanks) belongs to the other card.
+      return Math.max(0, Math.min(reserve, reserve - this.sardaukarReserveOf(player)));
+    }
+    return Math.max(0, reserve);
+  },
+  // Card side. `lowMax` is the printed low band for the normal cards; Salusa
+  // Secundus prints overlapping bands (high 2-5, low 0-2), so it also carries
+  // `highMin` and remembers which side it showed at exactly that count: the
+  // designer's ruling is to flip to low below 2 and back to high above 2.
+  homeworldThreshold(state, factionId, worldId = null) {
+    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
+    const faction = factionId || (world ? this.homeworldOwner(world.id) : null);
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!world || !player) return 'high';
+    const count = this.homeworldReserveCount(state, world.id, faction);
+    if (!Number.isFinite(count)) return 'high';
+    const highMin = Number(world.highMin);
+    if (Number.isFinite(highMin)) {
+      // Only the ambiguous printed count is sticky; every other count also writes
+      // the side down, so the card follows the last unambiguous state it was in.
+      const side = count > highMin ? 'high' : count < highMin ? 'low' : null;
+      if (side) {
+        if (state.homeworldSides?.[world.id] !== side) {
+          state.homeworldSides = { ...(state.homeworldSides || {}), [world.id]: side };
+        }
+        return side;
+      }
+      return state.homeworldSides?.[world.id] === 'low' ? 'low' : 'high';
+    }
+    return count > world.lowMax ? 'high' : 'low';
+  },
+  // Pins the side of an overlapping-band card before the count changes, so the
+  // flip mirrors the table (below 2 → low, above 2 → high, exactly 2 keeps it).
+  rememberHomeworldSides(state, factionId = null) {
+    if (!state) return;
+    const factions = factionId ? [factionId] : Object.keys(this.HOMEWORLDS || {});
+    const next = { ...(state.homeworldSides || {}) };
+    for (const id of factions) for (const world of this.homeworldsFor(id)) {
+      if (!Number.isFinite(Number(world.highMin))) continue;
+      next[world.id] = this.homeworldThreshold(state, id, world.id);
+    }
+    state.homeworldSides = next;
+  },
+  // Low Threshold of the primary card. Faction-wide effects (Free Revival, CHOAM
+  // Charity, Kaitain's bidding split) read this, so the second card of the
+  // Emperor — Salusa Secundus — must not switch them on.
   lowThresholdActive(state, factionId) {
     return this.homeworldThreshold(state, factionId) === 'low';
+  },
+  // Low threshold of one named card (per-world effects).
+  lowThresholdActiveOn(state, worldId, factionId = null) {
+    return this.homeworldThreshold(state, factionId, worldId) === 'low';
   },
   // Occupier: a rival faction with forces standing on the homeworld. Allies may
   // not ship to or occupy each other's homeworlds.
   homeworldDisplayName(factionId) {
     return this.homeworldFor(factionId)?.name || factionId;
   },
-  homeworldOccupier(state, factionId) {
-    const world = this.homeworldFor(factionId);
-    const occupier = world ? state?.homeworldOccupiers?.[factionId] : null;
-    if (!occupier || occupier === factionId) return null;
+  // Occupier of a card. Without `worldId` the primary card is meant, which is what
+  // every faction-wide effect (Kaitain, Junction, Tupile…) asks for.
+  homeworldOccupier(state, factionId, worldId = null) {
+    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
+    if (!world) return null;
+    const owner = factionId || this.homeworldOwner(world.id);
+    const key = this.homeworldStateKey(world.id, owner);
+    const occupier = state?.homeworldOccupiers?.[key];
+    if (!occupier || occupier === owner) return null;
     if (!state.players?.some((entry) => entry.faction === occupier)) return null;
     return occupier;
   },
-  // Recomputes occupiers from the forces parked on each homeworld. Called after
+  // The occupier of Salusa Secundus cancels the Sardaukar advantage itself.
+  sardaukarAdvantageCancelledByOccupier(state) {
+    return !!this.homeworldOccupier(state, 'emperor', 'salusa-secundus');
+  },
+  // Recomputes occupiers from the forces parked on each card. Called after
   // shipping, battles and at the Mentat pause.
   // Ecaz Occupied: "Occupier or their ally gains Duke Vidal (and may revive him
   // from the Tanks), overriding the Ecaz and Moritani advantage."
@@ -475,48 +644,63 @@ const DuneModel = {
     if (!state) return {};
     const next = {};
     for (const factionId of Object.keys(this.HOMEWORLDS || {})) {
-      const groups = (state.homeworldForces?.[factionId] || []).filter((entry) => Number(entry.count) > 0 && entry.faction !== factionId);
-      const factions = [...new Set(groups.map((entry) => entry.faction))];
-      if (factions.length === 1) next[factionId] = factions[0];
+      for (const world of this.homeworldsFor(factionId)) {
+        const key = this.homeworldStateKey(world.id, factionId);
+        const groups = (state.homeworldForces?.[key] || [])
+          .filter((entry) => Number(entry.count) > 0 && entry.faction !== factionId);
+        const factions = [...new Set(groups.map((entry) => entry.faction))];
+        if (factions.length === 1) next[key] = factions[0];
+      }
     }
     state.homeworldOccupiers = next;
     // Tupile is CHOAM's homeworld: keep the legacy Tupile occupant field in step.
     if (state.players?.some((entry) => entry.faction === 'choam')) state.tupileOccupantFaction = next.choam || null;
     return next;
   },
-  setHomeworldOccupier(state, factionId, occupant = null) {
-    const world = this.homeworldFor(factionId);
+  // Places/clears an occupier marker on one card (`worldId` defaults to the
+  // faction's primary homeworld).
+  setHomeworldOccupier(state, factionId, occupant = null, worldId = null) {
+    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
     if (!world) return { ok: false, reason: 'faction' };
+    const key = this.homeworldStateKey(world.id, factionId);
     if (occupant !== null) {
       if (occupant === factionId) return { ok: false, reason: 'self' };
       if (!state.players.some((entry) => entry.faction === occupant)) return { ok: false, reason: 'faction' };
       if (this.allied(factionId, occupant, state.alliances)) return { ok: false, reason: 'ally' };
-      const list = state.homeworldForces?.[factionId] || (state.homeworldForces[factionId] = []);
+      const list = state.homeworldForces?.[key] || (state.homeworldForces[key] = []);
       if (!list.some((entry) => entry.faction === occupant && entry.count > 0)) list.push({ faction: occupant, count: 1 });
-      state.homeworldOccupiers = { ...(state.homeworldOccupiers || {}), [factionId]: occupant };
-      return { ok: true, occupant };
+      state.homeworldOccupiers = { ...(state.homeworldOccupiers || {}), [key]: occupant };
+      return { ok: true, occupant, worldId: world.id };
     }
     state.homeworldForces = { ...(state.homeworldForces || {}) };
-    delete state.homeworldForces[factionId];
+    delete state.homeworldForces[key];
     state.homeworldOccupiers = { ...(state.homeworldOccupiers || {}) };
-    delete state.homeworldOccupiers[factionId];
-    return { ok: true, occupant: null };
+    delete state.homeworldOccupiers[key];
+    return { ok: true, occupant: null, worldId: world.id };
   },
   // Full card state for the UI: threshold side, dial bonus, explosion cap, the
-  // currently active advantage/penalty text and the occupier.
-  homeworldStatus(state, factionId) {
-    const world = this.homeworldFor(factionId);
+  // currently active advantage/penalty text and the occupier. `worldId` selects
+  // the second card of a two-world faction (Salusa Secundus).
+  homeworldStatus(state, factionId, worldId = null) {
+    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
     if (!world || !state?.players?.some((entry) => entry.faction === factionId)) return null;
-    const threshold = this.homeworldThreshold(state, factionId);
-    const occupier = this.homeworldOccupier(state, factionId);
-    const forces = (state.homeworldForces?.[factionId] || []).filter((entry) => entry.count > 0);
+    const threshold = this.homeworldThreshold(state, factionId, world.id);
+    const occupier = this.homeworldOccupier(state, factionId, world.id);
+    const forces = this.homeworldGroups(state, world.id, factionId).filter((entry) => entry.count > 0);
+    const reserve = Math.max(0, Number(this.homeworldReserveCount(state, world.id, factionId)) || 0);
     return {
       faction: factionId, id: world.id, name: world.name, threshold,
       dial: world.dial, explosionLoss: world.explosionLoss,
       advantage: threshold === 'high' ? world.high : null,
       penalty: threshold === 'low' ? world.low : null,
-      occupied: world.occupied, occupier, forces,
+      occupied: world.occupied, occupier, forces, reserve,
+      reserveType: world.reserveType || null,
+      lowMax: world.lowMax, highMin: Number.isFinite(Number(world.highMin)) ? Number(world.highMin) : null,
+      bandLow: `0–${world.lowMax}`,
+      bandHigh: Number.isFinite(Number(world.highMin)) ? `${Number(world.highMin)}–5` : `${world.lowMax + 1}–20`,
       activeText: threshold === 'high' ? world.high : world.low,
+      // Salusa Secundus Low Threshold: Sardaukar may not be revived for free.
+      blocksFreeSardaukar: world.id === 'salusa-secundus' && threshold === 'low',
     };
   },
   // Homeworlds are drawn around Arrakis as an orbit ring: each faction in play gets
@@ -541,96 +725,178 @@ const DuneModel = {
   // The slots only depend on the seating size and on the printed map, so they are
   // solved once per table and memoised (a click on the map redraws the ring).
   _homeworldSlotCache: {},
+  // Solver: every slot sits somewhere on the ring, so both the angle and the
+  // radius are free. A dynamic program over the 360 one-degree angles maximises the
+  // smallest clearance of the whole ring, keeping a minimum angular gap so the
+  // fields stay side by side. The Emperor's second homeworld pushes a six-faction
+  // table to seven fields, where an even split alone would land on a territory
+  // label; the free angles dodge it.
   homeworldOrbitSlots(count, sites = []) {
     const { minRadius, maxRadius, edgeMargin, labelGap, obstacles } = this.HOME_WORLD_ORBIT;
     if (!count) return [];
     const signature = `${count}:${(sites || []).length}:${(sites || []).map((site) => `${site.x},${site.y}`).join(';')}`;
     if (this._homeworldSlotCache[signature]) return this._homeworldSlotCache[signature].map((slot) => ({ ...slot }));
     const labels = (sites || []).filter((site) => Number.isFinite(site.x) && Number.isFinite(site.y));
+    // Clearance to the nearest printed label or emblem.
     const clearanceAt = (x, y) => {
-      let clearance = labels.length
-        ? Math.min(...labels.map((site) => Math.hypot(x - site.x, y - site.y)))
-        : 100;
+      let clearance = labels.length ? Infinity : 100;
+      for (const site of labels) clearance = Math.min(clearance, Math.hypot(x - site.x, y - site.y));
       for (const obstacle of obstacles) clearance = Math.min(clearance, Math.hypot(x - obstacle.x, y - obstacle.y));
       return clearance;
     };
-    let best = null;
-    for (let step = 0; step < 120; step += 1) {
-      const start = (360 / count) * (step / 120);
-      const slots = [];
-      let score = Infinity;
-      for (let index = 0; index < count; index += 1) {
-        const angle = ((start + (360 / count) * index) * Math.PI) / 180;
-        let picked = null;
-        for (let radius = minRadius; radius <= maxRadius + 1e-6; radius += 0.25) {
-          const x = 50 + radius * Math.cos(angle);
-          const y = 50 + radius * Math.sin(angle);
-          if (x < edgeMargin || x > 100 - edgeMargin || y < edgeMargin + 1 || y > 100 - edgeMargin - 1) continue;
-          const clearance = clearanceAt(x, y);
-          if (!picked || clearance > picked.clearance) picked = { x, y, clearance };
-        }
-        if (!picked || picked.clearance < labelGap) { score = -Infinity; break; }
-        score = Math.min(score, picked.clearance);
-        slots.push(picked);
+    // Best radius for each whole degree of the ring.
+    const perDegree = new Array(360).fill(null);
+    for (let degree = 0; degree < 360; degree += 1) {
+      const angle = (degree * Math.PI) / 180;
+      let picked = null;
+      for (let radius = minRadius; radius <= maxRadius + 1e-6; radius += 0.25) {
+        const x = 50 + radius * Math.cos(angle);
+        const y = 50 + radius * Math.sin(angle);
+        if (x < edgeMargin || x > 100 - edgeMargin || y < edgeMargin + 1 || y > 100 - edgeMargin - 1) continue;
+        const clearance = clearanceAt(x, y);
+        if (!picked || clearance > picked.clearance) picked = { x, y, clearance };
       }
-      if (!Number.isFinite(score)) continue;
-      if (!best || score > best.score) best = { score, slots };
+      perDegree[degree] = picked;
     }
-    const chosen = best ? best.slots : Array.from({ length: count }, (_, index) => {
-      const angle = ((-90 + (360 / count) * index) * Math.PI) / 180;
-      return { x: 50 + 44 * Math.cos(angle), y: 50 + 41 * Math.sin(angle) };
-    });
+    const gap = Math.max(6, Math.floor((360 / count) * 0.85));
+    let best = null;
+    for (let first = 0; first < 360; first += 1) {
+      if (!perDegree[first]) continue;
+      // Positions of slots 2..count, unrolled per layer so the gap is enforced
+      // against the previous slot only.
+      const low = first + gap;
+      const high = first + 360 - gap;
+      let angles = [];
+      let scores = [];
+      for (let angle = low; angle <= high; angle += 1) {
+        const slot = perDegree[angle % 360];
+        if (!slot) continue;
+        angles.push(angle);
+        // The first slot counts towards the ring score too, so the whole ring is
+        // judged by its worst field.
+        scores.push(Math.min(perDegree[first].clearance, slot.clearance));
+      }
+      if (angles.length < count - 1) continue;
+      const layers = [{ angles, scores, back: null }];
+      let layerAngles = angles;
+      let layerScores = scores;
+      for (let placed = 2; placed < count; placed += 1) {
+        const nextAngles = [];
+        const nextScores = [];
+        const back = [];
+        let runningBest = -Infinity;
+        let runningIndex = -1;
+        let cursor = 0;
+        for (let index = 0; index < layerAngles.length; index += 1) {
+          const angle = layerAngles[index];
+          while (cursor < layerAngles.length && layerAngles[cursor] <= angle - gap) {
+            if (layerScores[cursor] > runningBest) { runningBest = layerScores[cursor]; runningIndex = cursor; }
+            cursor += 1;
+          }
+          if (runningIndex < 0) continue;
+          const slot = perDegree[angle % 360];
+          if (!slot) continue;
+          nextAngles.push(angle);
+          nextScores.push(Math.min(runningBest, slot.clearance));
+          back.push(runningIndex);
+        }
+        layers.push({ angles: nextAngles, scores: nextScores, back });
+        layerAngles = nextAngles;
+        layerScores = nextScores;
+        if (!layerAngles.length) break;
+      }
+      const lastLayer = layers[layers.length - 1];
+      if (lastLayer.angles.length === 0) continue;
+      let bestIndex = -1;
+      let bestScore = -Infinity;
+      for (let index = 0; index < lastLayer.scores.length; index += 1) {
+        if (lastLayer.scores[index] > bestScore) { bestScore = lastLayer.scores[index]; bestIndex = index; }
+      }
+      if (bestIndex < 0 || !Number.isFinite(bestScore)) continue;
+      if (best && bestScore <= best.score) continue;
+      const degrees = [];
+      let cursor = bestIndex;
+      for (let layer = layers.length - 1; layer >= 1; layer -= 1) {
+        degrees.unshift(layers[layer].angles[cursor]);
+        cursor = layers[layer].back[cursor];
+      }
+      degrees.unshift(layers[0].angles[cursor]);
+      best = { score: bestScore, degrees: [first, ...degrees] };
+    }
+    const chosen = best
+      ? best.degrees.map((degree) => perDegree[((degree % 360) + 360) % 360]).filter(Boolean)
+      : Array.from({ length: count }, (_, index) => {
+        const angle = ((-90 + (360 / count) * index) * Math.PI) / 180;
+        return { x: 50 + 44 * Math.cos(angle), y: 50 + 42 * Math.sin(angle) };
+      });
+    // A ring that clears less than `labelGap` still beats fields that all collapse
+    // onto the printed labels, so the best solution is kept either way.
     const slots = chosen.map((slot) => ({ x: Math.round(slot.x * 100) / 100, y: Math.round(slot.y * 100) / 100 }));
     this._homeworldSlotCache[signature] = slots;
     return slots.map((slot) => ({ ...slot }));
   },
+  // One field per Homeworld card in play: the Emperor's two cards (Kaitain and
+  // Salusa Secundus) both get a field, so a six-faction table can show seven.
   homeworldMapFields(state, sites = []) {
-    const riders = (state?.players || []).map((entry) => entry.faction).filter((id) => this.homeworldFor(id));
-    if (!riders.length) return [];
-    const slots = this.homeworldOrbitSlots(riders.length, sites);
-    return riders.map((factionId, index) => {
-      const world = this.homeworldFor(factionId);
-      return {
-        key: `homeworld:${factionId}`,
-        faction: factionId,
-        id: world.id,
-        name: world.name,
-        x: slots[index].x,
-        y: slots[index].y,
-        threshold: this.homeworldThreshold(state, factionId),
-        occupier: this.homeworldOccupier(state, factionId),
-        forces: (state.homeworldForces?.[factionId] || []).filter((entry) => Number(entry.count) > 0),
-        reserve: Math.max(0, Number(state?.players?.find((entry) => entry.faction === factionId)?.reserve) || 0),
-      };
-    });
+    const cards = [];
+    for (const entry of state?.players || []) {
+      for (const world of this.homeworldsFor(entry.faction)) cards.push({ faction: entry.faction, world });
+    }
+    if (!cards.length) return [];
+    const slots = this.homeworldOrbitSlots(cards.length, sites);
+    return cards.map(({ faction: factionId, world }, index) => ({
+      key: `homeworld:${world.id}`,
+      faction: factionId,
+      id: world.id,
+      name: world.name,
+      x: slots[index].x,
+      y: slots[index].y,
+      threshold: this.homeworldThreshold(state, factionId, world.id),
+      occupier: this.homeworldOccupier(state, factionId, world.id),
+      forces: this.homeworldGroups(state, world.id, factionId).filter((entry) => Number(entry.count) > 0),
+      reserve: this.homeworldReserveCount(state, world.id, factionId),
+      reserveType: world.reserveType || null,
+    }));
+  },
+  // The printed battle numbers of a card can differ between its two sides
+  // (Kaitain 2/2 at high and 3/3 at low, Wallach IX the other way round); every
+  // other card prints the same pair on both sides.
+  homeworldCombat(world, threshold = 'high') {
+    if (!world) return { dial: 0, explosionLoss: 0 };
+    const high = threshold !== 'low';
+    return {
+      dial: Number(high ? world.highDial ?? world.dial : world.dial) || 0,
+      explosionLoss: Number(high ? world.highExplosionLoss ?? world.explosionLoss : world.explosionLoss) || 0,
+    };
   },
   // Shipping to a homeworld costs 1 spice per force (half, rounded up, for the
   // Guild). No faction but the Guild may ship its own forces from Arrakis to its
-  // own homeworld; shipping between two homeworlds is always allowed.
-  shipToHomeworld(state, factionId, targetFactionId, count, options = {}) {
+  // own homeworld; shipping between two homeworlds is always allowed. The target
+  // and the source both accept a world id ("salusa-secundus") or a faction id,
+  // which means that faction's primary card.
+  shipToHomeworld(state, factionId, targetRef, count, options = {}) {
     const player = state?.players?.find((entry) => entry.faction === factionId);
-    const target = state?.players?.find((entry) => entry.faction === targetFactionId);
-    const world = this.homeworldFor(targetFactionId);
+    const world = this.homeworldById(targetRef) || this.homeworldFor(targetRef);
+    const targetFaction = world ? this.homeworldOwner(world.id) : null;
+    const target = state?.players?.find((entry) => entry.faction === targetFaction);
     const amount = Math.trunc(Number(count));
     if (!state || state.phase !== 5 || !player || !target || !world) return { ok: false, reason: 'timing' };
     if (!Number.isFinite(amount) || amount < 1) return { ok: false, reason: 'count' };
-    if (factionId === targetFactionId && factionId !== 'guild') return { ok: false, reason: 'own-homeworld' };
-    if (this.allied(factionId, targetFactionId, state.alliances) && factionId !== targetFactionId) return { ok: false, reason: 'ally' };
+    const ownWorld = this.homeworldsFor(factionId).some((entry) => entry.id === world.id);
+    if (ownWorld && factionId !== 'guild') return { ok: false, reason: 'own-homeworld' };
+    if (this.allied(factionId, targetFaction, state.alliances) && factionId !== targetFaction) return { ok: false, reason: 'ally' };
     if (player.shipmentUsed) return { ok: false, reason: 'used' };
-    const fromHomeworld = options.fromHomeworld ? String(options.fromHomeworld) : null;
-    // `fromHomeworld` accepts either the world id (junction) or the faction id
-    // (guild) whose Homeworld card it is.
-    const sourceFaction = !fromHomeworld ? null
-      : this.HOMEWORLDS[fromHomeworld] ? fromHomeworld
-        : Object.keys(this.HOMEWORLDS).find((id) => this.HOMEWORLDS[id].id === fromHomeworld) || null;
-    if (fromHomeworld && !sourceFaction) return { ok: false, reason: 'source' };
-    // Forces parked on a homeworld are stored under the faction id; a world id
-    // key is accepted for convenience.
-    const worldForces = (factionId) => state.homeworldForces?.[factionId] || [];
-    if (sourceFaction) {
-      sourceList = worldForces(sourceFaction);
-    }
-    const fromArrakis = !fromHomeworld;
+    const fromRef = options.fromHomeworld ? String(options.fromHomeworld) : null;
+    // `fromHomeworld` accepts a world id (junction, salusa-secundus) or a faction
+    // id (guild, emperor → that faction's primary card).
+    const sourceWorld = !fromRef ? null : (this.homeworldById(fromRef) || this.homeworldFor(fromRef));
+    if (fromRef && !sourceWorld) return { ok: false, reason: 'source' };
+    // Only a world whose owner is the shipping faction can be a source, unless the
+    // Guild is cross-shipping other factions' forces between homeworlds.
+    if (sourceWorld && this.homeworldOwner(sourceWorld.id) !== factionId && factionId !== 'guild') return { ok: false, reason: 'source' };
+    const sourceKey = sourceWorld ? this.homeworldStateKey(sourceWorld.id, factionId) : null;
+    const sourceList = sourceWorld ? (state.homeworldForces?.[sourceKey] || []) : [];
+    const fromArrakis = !fromRef;
     if (fromArrakis) {
       const available = Math.max(0, Number(player.reserve) || 0);
       if (amount > available) return { ok: false, reason: 'reserve', available };
@@ -638,8 +904,7 @@ const DuneModel = {
       const group = sourceList.find((entry) => entry.faction === factionId);
       if (!group || amount > group.count) return { ok: false, reason: 'reserve', available: group?.count || 0 };
     }
-    const baseCost = fromArrakis ? 1 : 1;
-    const cost = factionId === 'guild' ? Math.ceil(amount * baseCost / 2) : amount * baseCost;
+    const cost = factionId === 'guild' ? Math.ceil(amount / 2) : amount;
     if ((Number(player.spice) || 0) < cost) return { ok: false, reason: 'spice', cost };
     player.spice -= cost;
     const guild = state.players.find((entry) => entry.faction === 'guild');
@@ -660,60 +925,108 @@ const DuneModel = {
         }
       } else guild.spice += cost;
     } else if (cost) state.spiceBank = (Number(state.spiceBank) || 0) + cost;
-    if (sourceFaction) {
-      const group = worldForces(sourceFaction).find((entry) => entry.faction === factionId);
+    if (sourceWorld) {
+      // A card left without forces drops off the list, so an emptied homeworld no
+      // longer shows a marker on the map.
+      const group = sourceList.find((entry) => entry.faction === factionId);
       if (group) group.count -= amount;
+      if (group && group.count <= 0) {
+        state.homeworldForces[sourceKey] = sourceList.filter((entry) => entry !== group);
+        if (!state.homeworldForces[sourceKey].length) delete state.homeworldForces[sourceKey];
+      }
     } else {
       player.reserve = Math.max(0, (Number(player.reserve) || 0) - amount);
     }
-    const list = state.homeworldForces?.[targetFactionId] || (state.homeworldForces = { ...(state.homeworldForces || {}), [targetFactionId]: [] })[targetFactionId];
+    const targetKey = this.homeworldStateKey(world.id, targetFaction);
+    const list = state.homeworldForces?.[targetKey]
+      || (state.homeworldForces = { ...(state.homeworldForces || {}), [targetKey]: [] })[targetKey];
     const group = list.find((entry) => entry.faction === factionId);
     if (group) group.count += amount;
     else list.push({ faction: factionId, count: amount });
     player.shipmentUsed = true;
     this.updateHomeworldOccupiers(state);
-    return { ok: true, count: amount, cost, target: world.id, homeworld: targetFactionId, occupier: this.homeworldOccupier(state, targetFactionId) };
+    return {
+      ok: true, count: amount, cost, target: world.id, homeworld: targetFaction,
+      world: world.id, occupier: this.homeworldOccupier(state, targetFaction, world.id),
+    };
+  },
+  // The Emperor's second homeworld also needs a way to move forces between his two
+  // cards: the Movement phase does it for free, in either direction (Homeworlds
+  // rulebook, "Emperor's Homeworlds"). Each card keeps its own on-card forces, so
+  // this only relocates them and spends the movement action.
+  moveBetweenHomeworlds(state, factionId, fromRef, toRef, count) {
+    const player = state?.players?.find((entry) => entry.faction === factionId);
+    const from = this.homeworldById(fromRef) || this.homeworldFor(fromRef);
+    const to = this.homeworldById(toRef) || this.homeworldFor(toRef);
+    const amount = Math.trunc(Number(count));
+    if (!state || state.phase !== 5 || !player || !from || !to) return { ok: false, reason: 'timing' };
+    if (from.id === to.id) return { ok: false, reason: 'same-world' };
+    if (this.homeworldOwner(from.id) !== factionId || this.homeworldOwner(to.id) !== factionId) return { ok: false, reason: 'world' };
+    if (!Number.isFinite(amount) || amount < 1) return { ok: false, reason: 'count' };
+    if (player.movementUsed && !player.harjMovementReady) return { ok: false, reason: 'used' };
+    const fromKey = this.homeworldStateKey(from.id, factionId);
+    const group = (state.homeworldForces?.[fromKey] || []).find((entry) => entry.faction === factionId && entry.count > 0);
+    if (!group || amount > group.count) return { ok: false, reason: 'reserve', available: group?.count || 0 };
+    group.count -= amount;
+    const toKey = this.homeworldStateKey(to.id, factionId);
+    const list = state.homeworldForces?.[toKey]
+      || (state.homeworldForces = { ...(state.homeworldForces || {}), [toKey]: [] })[toKey];
+    const target = list.find((entry) => entry.faction === factionId);
+    if (target) target.count += amount;
+    else list.push({ faction: factionId, count: amount });
+    // The Movement action is spent even when the Emperor keeps a Harj move in hand.
+    if (player.harjMovementReady) player.harjMovementReady = false;
+    else player.movementUsed = true;
+    player.movementExecutedThisTurn = true;
+    this.updateHomeworldOccupiers(state);
+    return { ok: true, count: amount, from: from.id, to: to.id };
   },
   // A battle on a homeworld: the native side dials with the card's bonus, the
   // intruder with its own dial. Lasgun/shield explosions only remove the printed
-  // number of native forces, as on the Homeworld card.
-  resolveHomeworldBattle(state, targetFactionId, plans = {}) {
-    const world = this.homeworldFor(targetFactionId);
+  // number of native forces, as on the Homeworld card. `targetRef` is a world id
+  // or a faction id (primary card).
+  resolveHomeworldBattle(state, targetRef, plans = {}) {
+    const world = this.homeworldById(targetRef) || this.homeworldFor(targetRef);
+    const targetFactionId = world ? this.homeworldOwner(world.id) : null;
     const native = state?.players?.find((entry) => entry.faction === targetFactionId);
-    const groups = (state?.homeworldForces?.[targetFactionId] || []).filter((entry) => entry.count > 0 && entry.faction !== targetFactionId);
+    const key = world ? this.homeworldStateKey(world.id, targetFactionId) : null;
+    const groups = (key ? state?.homeworldForces?.[key] || [] : [])
+      .filter((entry) => entry.count > 0 && entry.faction !== targetFactionId);
     if (!state || !world || !native || groups.length !== 1) return { ok: false, reason: 'occupier' };
     const intruder = state.players.find((entry) => entry.faction === groups[0].faction);
     if (!intruder) return { ok: false, reason: 'occupier' };
     if (this.allied(targetFactionId, intruder.faction, state.alliances)) return { ok: false, reason: 'ally' };
+    const combat = this.homeworldCombat(world, this.homeworldThreshold(state, targetFactionId, world.id));
     const nativeDial = Math.max(0, Math.trunc(Number(plans[targetFactionId]?.dial) || 0));
     const intruderDial = Math.max(0, Math.trunc(Number(plans[intruder.faction]?.dial) || 0));
-    if (nativeDial > native.reserve) return { ok: false, reason: 'dial', faction: targetFactionId };
+    const nativePool = Math.max(0, Number(native.reserve) || 0);
+    if (nativeDial > nativePool) return { ok: false, reason: 'dial', faction: targetFactionId };
     if (intruderDial > groups[0].count) return { ok: false, reason: 'dial', faction: intruder.faction };
-    const nativeScore = nativeDial + world.dial;
+    const nativeScore = nativeDial + combat.dial;
     const intruderScore = intruderDial;
     const explosion = !!(plans[targetFactionId]?.lasgun && plans[intruder.faction]?.shield)
       || !!(plans[intruder.faction]?.lasgun && plans[targetFactionId]?.shield);
+    const scores = { [targetFactionId]: nativeScore, [intruder.faction]: intruderScore };
     if (explosion) {
-      const nativeLoss = Math.min(native.reserve, world.explosionLoss);
-      native.reserve = Math.max(0, native.reserve - nativeLoss);
+      const nativeLoss = Math.min(nativePool, combat.explosionLoss);
+      native.reserve = Math.max(0, nativePool - nativeLoss);
       native.tanks = (Number(native.tanks) || 0) + nativeLoss;
-      groups[0].count = 0;
-      state.homeworldForces[targetFactionId] = [];
+      state.homeworldForces[key] = [];
       this.updateHomeworldOccupiers(state);
-      return { ok: true, explosion: true, winner: null, nativeLoss, intruderLoss: intruderDial, homeworld: targetFactionId, scores: { [targetFactionId]: nativeScore, [intruder.faction]: intruderScore } };
+      return { ok: true, explosion: true, winner: null, nativeLoss, intruderLoss: intruderDial, homeworld: targetFactionId, world: world.id, scores };
     }
     const winner = nativeScore >= intruderScore ? targetFactionId : intruder.faction;
-    const nativeLoss = winner === targetFactionId ? Math.min(native.reserve, intruderDial) : Math.min(native.reserve, nativeDial);
-    native.reserve = Math.max(0, native.reserve - nativeLoss);
+    const nativeLoss = winner === targetFactionId ? Math.min(nativePool, intruderDial) : Math.min(nativePool, nativeDial);
+    native.reserve = Math.max(0, nativePool - nativeLoss);
     native.tanks = (Number(native.tanks) || 0) + nativeLoss;
     const intruderLoss = winner === intruder.faction ? Math.min(groups[0].count, nativeDial) : groups[0].count;
     groups[0].count -= intruderLoss;
-    if (groups[0].count <= 0) state.homeworldForces[targetFactionId] = [];
+    if (groups[0].count <= 0) state.homeworldForces[key] = [];
     this.updateHomeworldOccupiers(state);
     return {
       ok: true, explosion: false, winner, homeworld: targetFactionId, world: world.id,
       nativeLoss, intruderLoss, survivorCount: Math.max(0, groups[0].count),
-      scores: { [targetFactionId]: nativeScore, [intruder.faction]: intruderScore },
+      dial: combat.dial, explosionLoss: combat.explosionLoss, scores,
     };
   },
   // Deterministic skill assignment used at table creation (Leader Skills expansion).
@@ -749,7 +1062,7 @@ const DuneModel = {
       income: null,
     },
     'bene-gesserit': {
-      id: 'wallach-ix', name: 'Валлах IX', lowMax: 10, dial: 3, explosionLoss: 3,
+      id: 'wallach-ix', name: 'Валлах IX', lowMax: 10, dial: 3, highDial: 3, explosionLoss: 3, highExplosionLoss: 3,
       high: 'Отправляя духовных советников в Полярную впадину вместе с чужой высадкой, можно отправить двоих.',
       low: 'Нельзя отправлять духовных советников.',
       occupied: 'Оккупант и его союзник невосприимчивы к Голосу.',
@@ -770,7 +1083,9 @@ const DuneModel = {
       income: null,
     },
     emperor: {
-      id: 'kaitain', name: 'Кайтайн', lowMax: 4, dial: 3, explosionLoss: 3,
+      // Kaitain prints 2 at High Threshold and 3 at Low Threshold (the card back
+      // flips the battle numbers along with the advantage).
+      id: 'kaitain', name: 'Кайтайн', lowMax: 4, dial: 3, highDial: 2, explosionLoss: 3, highExplosionLoss: 2,
       high: 'В конце торгов можно платить 2 пряности за карту, чтобы сбросить карты предательства из руки.',
       low: 'Император получает только половину (округление вверх) платы за карты предательства.',
       occupied: 'Оккупант получает вторую половину (округление вниз) платы за карты предательства.',
@@ -825,6 +1140,23 @@ const DuneModel = {
       occupied: 'Оккупант или его союзник получает Дюка Видаля (и может возрождать его из Баков), отменяя преимущество Дюка Видаля у Эказ и Моретани.',
       income: null,
     },
+  },
+  // Second Homeworld cards. The advanced game gives the Emperor both Kaitain
+  // (above) and Salusa Secundus at the same time: the Sardaukar live on Salusa and
+  // the regular reserves on Kaitain, each card is occupied and flipped on its own.
+  // The printed bands overlap at exactly 2 Sardaukar reserves, hence `highMin` +
+  // `homeworldSides`: below 2 the card is low, above 2 it is high, at 2 it keeps
+  // the side it showed (ruling by the designer, Jack Reda).
+  EXTRA_HOMEWORLDS: {
+    emperor: [{
+      id: 'salusa-secundus', name: 'Салуса Секундус', lowMax: 2, highMin: 2,
+      dial: 2, explosionLoss: 2, highDial: 3, highExplosionLoss: 3,
+      reserveType: 'sardaukar', sardaukarHome: true, freeRevival: 0, charity: 0,
+      high: 'Сардаукары не нуждаются в пряности, чтобы считаться силами полной силы.',
+      low: 'Сардаукары не могут возрождаться бесплатно.',
+      occupied: 'Сардаукары теряют своё преимущество (двойная сила в бою и при потерях).',
+      income: null,
+    }],
   },
   PLAYER_MARKER_SECTORS: [6, 9, 12, 15, 0, 3],
   AMBASSADOR_FACTIONS: ['atreides', 'bene-gesserit', 'choam', 'emperor', 'fremen', 'harkonnen', 'ixians', 'richese', 'guild', 'tleilaxu'],
@@ -946,7 +1278,8 @@ const DuneModel = {
     if (!state || !choam || !target || target === choam) return { ok: false, reason: 'target' };
     if (!this.lowThresholdActive(state, 'choam')) return { ok: false, reason: 'threshold' };
     const onAnotherHomeworld = Object.keys(this.HOMEWORLDS).some((factionId) => factionId !== 'choam'
-      && (state.homeworldForces?.[factionId] || []).some((group) => group.faction === 'choam' && group.count > 0));
+      && this.homeworldsFor(factionId).some((world) => (state.homeworldForces?.[this.homeworldStateKey(world.id, factionId)] || [])
+        .some((group) => group.faction === 'choam' && group.count > 0)));
     const tupileOccupied = !!this.homeworldOccupier(state, 'choam');
     if (!onAnotherHomeworld && !tupileOccupied) return { ok: false, reason: 'location' };
     const used = state.choamTupileSpiedFactions || (state.choamTupileSpiedFactions = []);
@@ -1984,6 +2317,11 @@ const DuneModel = {
         faceDancerRedrawUsedThisRound: false,
         handLimit: faction === 'harkonnen' ? 8 : faction === 'choam' ? 5 : 4,
         reserve: start.reserve,
+        // Sardaukar are part of the Emperor's reserve pile but are tracked apart:
+        // they live on Salusa Secundus and that card counts them, not the pile.
+        sardaukarReserve: faction === 'emperor' ? 5 : 0,
+        sardaukarTanks: 0,
+        sardaukarRevivedThisTurn: 0,
         tanks: 0,
         freeRevival: start.freeRevival,
         revivedThisTurn: 0,
@@ -2190,6 +2528,8 @@ const DuneModel = {
       // Homeworld card, which is not a territory of Arrakis.
       homeworldForces: {},
       homeworldOccupiers: {},
+      // Last side shown by a card whose printed bands overlap (Salusa Secundus).
+      homeworldSides: {},
       harkonnenThresholdBonusThisRound: false,
       // Richese (CHOAM & Richese expansion)
       noFieldTokens: [],
@@ -2223,10 +2563,14 @@ const DuneModel = {
     if (richese) richese.liquidationCache = this.RICHESE_LIQUIDATION_CARDS.map((card) => ({ ...card }));
     const emperor = players.find((player) => player.faction === 'emperor');
     if (emperor) {
-      // Start: 20 forces in reserves, five of them Sardaukar.
+      // Start: 20 forces in reserves, five of them Sardaukar. The Sardaukar are
+      // kept on Salusa Secundus and count as part of the reserve pile, but they
+      // are tracked apart: Salusa's threshold, its free-revival ban and the
+      // Sardaukar revival limit all read `sardaukarReserve`.
       emperor.sardaukarReserve = 5;
-      emperor.sardaukarTanks = 0;
       game.sardaukar = { total: 5, reserve: 5 };
+      // Kaitain starts at High Threshold; Salusa opens with all five Sardaukar.
+      game.homeworldSides = { ...(game.homeworldSides || {}), 'salusa-secundus': 'high' };
     }
     if (players.some((player) => player.faction === 'ecaz')) this.drawEcazAmbassadorSupply(game);
     return game;
@@ -3426,8 +3770,11 @@ const DuneModel = {
       // Sardaukar: every Emperor force is Sardaukar. They are dialed one per token but
       // count double — unless Karama cancels the advantage while Battle Plans are
       // formed, or when the opponent is the Fremen (Sardaukar are worth 1 there).
+      // Salusa Secundus Occupied: a rival standing on the Sardaukar homeworld takes
+      // the doubling away for the whole battle, like Karama does.
       const sardaukarAdvantage = faction === 'emperor' && !source.sardaukarCancelled
-        && !(state.battleState?.sardaukarCancelledFactions || []).includes(faction);
+        && !(state.battleState?.sardaukarCancelledFactions || []).includes(faction)
+        && !this.sardaukarAdvantageCancelledByOccupier(state);
       const sardaukarBonus = sardaukarAdvantage
         ? dial * (sardaukarValueFor(faction === aggressorFaction ? defenderFaction : aggressorFaction) - 1) : 0;
       const alliedEmperor = faction !== 'emperor' && this.allied(faction, 'emperor', state.alliances);
@@ -3906,6 +4253,9 @@ const DuneModel = {
     if (player) {
       player.troops = Math.max(0, player.troops - amount);
       player.tanks = (player.tanks || 0) + amount;
+      // Every Emperor force is Sardaukar, so the lost force goes to the Sardaukar
+      // side of the Tanks: Salusa Secundus and the one-per-round revival cap read it.
+      if (player.faction === 'emperor') player.sardaukarTanks = Math.max(0, Number(player.sardaukarTanks) || 0) + amount;
       if (fedaykin) player.fedaykinTanks = (Number(player.fedaykinTanks) || 0) + fedaykin;
       if (faction === 'ixians') {
         player.cyborgTanks = (Number(player.cyborgTanks) || 0) + lostCyborgs;
@@ -4735,6 +5085,9 @@ const DuneModel = {
     const survivingCount = amount - stormLoss;
     const survivingFedaykin = fedaykin - fedaykinLost;
     player.reserve -= amount;
+    // All five Sardaukar count as Emperor reserves, so a shipment takes them from
+    // the Sardaukar pile too (Salusa Secundus counts that pile).
+    if (factionId === 'emperor') player.sardaukarReserve = Math.max(0, (Number(player.sardaukarReserve) || 0) - amount);
     if (factionId === 'ixians') player[`${ixianForceType}Reserve`] = Math.max(0, ixianTypeReserve - amount);
     player.troops += survivingCount;
     player.tanks = (Number(player.tanks) || 0) + stormLoss;
@@ -5928,8 +6281,11 @@ const DuneModel = {
       let revived = 0;
       const freeLimit = this.freeRevivalLimitFor(state, player);
       while (player.tanks > 0 && player.revivedThisTurn < Math.min(this.revivalForceLimitFor(state), freeLimit)) {
-        const result = this.reviveOne(player, 2, false, freeLimit);
-        if (!result.ok) break;
+        // `reviveOne` reports a paid revival as not free, which also covers Salusa
+        // Secundus' ban on free Sardaukar: the free slot takes a standard force,
+        // and when the Tanks hold nothing but Sardaukar it ends here.
+        const result = this.reviveOne(player, 2, false, freeLimit, 3, 'suboid', state);
+        if (!result.ok || !result.free) break;
         revived++;
       }
       if (revived) { revivalRecipients.push(player.faction); events.push(`${player.faction}: автоматически возрождено ${revived} бесплатных войск.`); }
@@ -6070,12 +6426,16 @@ const DuneModel = {
     if (player) {
       player.troops = Math.max(0, (Number(player.troops) || 0) + change);
       player.reserve = Math.max(0, (Number(player.reserve) || 0) - change);
+      if (change > 0) this.spendSardaukarReserve(player, change);
       if (change < 0) {
         const removed = -change;
         const fedaykinRemoved = Math.max(0, removed - regularOnMap);
         entry.fedaykinCount = Math.max(0, fedaykin - fedaykinRemoved);
         player.tanks = (Number(player.tanks) || 0) + removed;
         player.fedaykinTanks = (Number(player.fedaykinTanks) || 0) + fedaykinRemoved;
+        // `removed` Sardaukar go to the Tanks but never more than the Sardaukar the
+        // Emperor could have had there.
+        if (player.faction === 'emperor') player.sardaukarTanks = Math.min(5, Math.max(0, Number(player.sardaukarTanks) || 0) + removed);
       }
     }
     if (!entry.count) state.armies[siteId] = list.filter((item) => item.count > 0);
@@ -6120,7 +6480,7 @@ const DuneModel = {
     state.spiceBank = Math.max(0, Number(state.spiceBank) || 0) + paid;
     return { paid, recipient: 'bank' };
   },
-  reviveOne(player, spiceCost = 2, fedaykin = false, freeRevivalLimit = player?.freeRevival, forceLimit = 3, ixianForceType = 'suboid') {
+  reviveOne(player, spiceCost = 2, fedaykin = false, freeRevivalLimit = player?.freeRevival, forceLimit = 3, ixianForceType = 'suboid', state = null) {
     if (!player || player.tanks <= 0 || (!['tleilaxu', 'choam'].includes(player.faction) && player.revivedThisTurn >= forceLimit)) return { ok: false, reason: 'limit' };
     if (fedaykin && (player.faction !== 'fremen' || player.fedaykinTanks <= 0 || player.fedaykinRevivedThisTurn)) return { ok: false, reason: 'fedaykin' };
     const isIxian = player.faction === 'ixians';
@@ -6130,16 +6490,32 @@ const DuneModel = {
     if (isIxian && !validIxianType) return { ok: false, reason: 'force-type' };
     if (!fedaykin && regularTanks <= 0) return { ok: false, reason: 'unavailable' };
     const actualCost = isIxian && ixianForceType === 'cyborg' ? 3 : spiceCost;
+    // Salusa Secundus Low Threshold: "Your Sardaukar forces may not be revived for
+    // free." A free slot therefore revives a standard force instead; if the Tanks
+    // hold nothing but Sardaukar the revival has to be paid for.
+    const sardaukarTanksLeft = player.faction === 'emperor' ? Math.max(0, Number(player.sardaukarTanks) || 0) : 0;
+    const freeBanned = !fedaykin && sardaukarTanksLeft > 0
+      && this.sardaukarFreeRevivalBanned(state, player);
+    const standardTanks = player.faction === 'emperor'
+      ? Math.max(0, regularTanks - sardaukarTanksLeft) : regularTanks;
+    const sardaukarRevival = player.faction === 'emperor' && sardaukarTanksLeft > 0
+      && !(freeBanned && standardTanks > 0 && player.revivedThisTurn < Math.max(0, Number(freeRevivalLimit) || 0));
     const isFree = !(isIxian && ixianForceType === 'cyborg')
+      && !(freeBanned && sardaukarRevival)
       && player.revivedThisTurn < Math.max(0, Number(freeRevivalLimit) || 0);
     if (!isFree && player.spice < actualCost) return { ok: false, reason: 'spice' };
     if (!isFree) player.spice -= actualCost;
     player.tanks -= 1;
     player.reserve += 1;
-    // Emperor: only one Sardaukar may be revived normally per round (faction sheet).
-    if (player.faction === 'emperor') {
+    // Emperor: only one Sardaukar may be revived normally per round (faction sheet)
+    // and every revived Sardaukar goes back to Salusa Secundus' reserve.
+    if (player.faction === 'emperor' && sardaukarRevival) {
       player.sardaukarTanks = Math.max(0, (Number(player.sardaukarTanks) || 0) - 1);
       player.sardaukarRevivedThisTurn = (Number(player.sardaukarRevivedThisTurn) || 0) + 1;
+      player.sardaukarReserve = Math.min(
+        Math.max(0, Number(player.reserve) || 0),
+        Math.max(0, Number(player.sardaukarReserve) || 0) + 1,
+      );
     }
     if (isIxian) {
       player[`${ixianForceType}Tanks`] = Math.max(0, ixianTanks - 1);
@@ -6147,7 +6523,7 @@ const DuneModel = {
     }
     if (fedaykin) { player.fedaykinTanks -= 1; player.fedaykinReserve = (Number(player.fedaykinReserve) || 0) + 1; player.fedaykinRevivedThisTurn = true; }
     player.revivedThisTurn += 1;
-    return { ok: true, free: isFree, ...(isIxian ? { ixianForceType } : {}), ...(fedaykin ? { fedaykin: true } : {}), spicePaid: isFree ? 0 : actualCost };
+    return { ok: true, free: isFree, ...(isIxian ? { ixianForceType } : {}), ...(fedaykin ? { fedaykin: true } : {}), ...(player.faction === 'emperor' && sardaukarRevival ? { sardaukar: true } : {}), spicePaid: isFree ? 0 : actualCost };
   },
   reviveForces(player, requested, spiceCost = 2, includeFedaykin = false, freeRevivalLimit = player?.freeRevival, forceLimit = 3, state = null, ixianForceType = 'suboid') {
     if (!player || !Number.isFinite(Number(requested))) return { ok: false, reason: 'invalid', count: 0, paid: 0 };
@@ -6183,7 +6559,7 @@ const DuneModel = {
     // after the revived forces have already landed back home.
     const ixHighThreshold = state ? !this.lowThresholdActive(state, 'ixians') : true;
     for (let i = 0; i < regularCount; i++) {
-      const result = this.reviveOne(player, ixianSpiceCost, false, freeRevivalLimit, forceLimit, ixianForceType);
+      const result = this.reviveOne(player, ixianSpiceCost, false, freeRevivalLimit, forceLimit, ixianForceType, state);
       if (!result.ok) break;
       if (!result.free) {
         paid += result.spicePaid;
@@ -6201,7 +6577,7 @@ const DuneModel = {
     }
     let fedaykinCount = 0;
     if (useFedaykin && player.revivedThisTurn - before === regularCount) {
-      const result = this.reviveOne(player, spiceCost, true, freeRevivalLimit, forceLimit);
+      const result = this.reviveOne(player, spiceCost, true, freeRevivalLimit, forceLimit, 'suboid', state);
       if (result.ok) { fedaykinCount = 1; if (!result.free) paid += result.spicePaid; }
     }
     const revived = (Number(player.revivedThisTurn) || 0) - before;

@@ -226,7 +226,7 @@
       revivalForceLimitBoostFactions: state.revivalForceLimitBoostFactions, tleilaxuRevivalBoostSetThisRound: state.tleilaxuRevivalBoostSetThisRound,
       choamInflation: state.choamInflation, choamInflationUsed: state.choamInflationUsed,
       pendingChoamDuplicateSale: state.pendingChoamDuplicateSale, choamDuplicatePromptSeen: state.choamDuplicatePromptSeen, choamBlockedFreeRevivalFactions: state.choamBlockedFreeRevivalFactions, pendingChoamWorthlessCancellation: state.pendingChoamWorthlessCancellation, choamMovementBlock: state.choamMovementBlock, pendingChoamAllianceTrade: state.pendingChoamAllianceTrade, choamAllianceTradeUsedRound: state.choamAllianceTradeUsedRound, choamAllianceTradePromptSeen: state.choamAllianceTradePromptSeen, choamKullArmed: state.choamKullArmed, choamKullBlocked: state.choamKullBlocked, tupileOccupantFaction: state.tupileOccupantFaction, techTokens: state.techTokens, techTokenShipmentTriggered: state.techTokenShipmentTriggered, techTokenIncomeCollected: state.techTokenIncomeCollected, moritaniSetupPending: state.moritaniSetupPending, hiddenMobileStrongholdSiteId: state.hiddenMobileStrongholdSiteId, hiddenMobileStrongholdSetupPending: state.hiddenMobileStrongholdSetupPending, hiddenMobileStrongholdAdvisors: state.hiddenMobileStrongholdAdvisors, pendingIxianStrongholdAdvisor: state.pendingIxianStrongholdAdvisor, ixianStrongholdMovedRound: state.ixianStrongholdMovedRound, ixianStrongholdKaramaUsed: state.ixianStrongholdKaramaUsed, moritaniTerrorTokens: state.moritaniTerrorTokens, moritaniSpentTerrorTypes: state.moritaniSpentTerrorTypes, moritaniAftermathSites: state.moritaniAftermathSites, pendingMoritaniTerror: state.pendingMoritaniTerror, moritaniExtortion: state.moritaniExtortion, pendingMoritaniExtortion: state.pendingMoritaniExtortion, moritaniMentatResolvedRound: state.moritaniMentatResolvedRound, moritaniExecutedFactions: state.moritaniExecutedFactions, moritaniDukeVidal: state.moritaniDukeVidal, ecazAmbassadorPool: state.ecazAmbassadorPool, ecazLoyaltyTraitor: state.ecazLoyaltyTraitor, ecazAmbassadorSupply: state.ecazAmbassadorSupply, ecazAmbassadorTriggered: state.ecazAmbassadorTriggered, ecazAmbassadors: state.ecazAmbassadors, ecazAmbassadorsPlacedThisRound: state.ecazAmbassadorsPlacedThisRound, ecazAmbassadorPlacementRound: state.ecazAmbassadorPlacementRound, pendingEcazAmbassadorPlacement: state.pendingEcazAmbassadorPlacement, pendingEcazAmbassador: state.pendingEcazAmbassador, pendingEcazAmbassadorEffect: state.pendingEcazAmbassadorEffect, pendingEcazAllianceOffer: state.pendingEcazAllianceOffer, dukeVidalOwner: state.dukeVidalOwner, dukeVidalTemporary: state.dukeVidalTemporary, dukeVidalUsedRound: state.dukeVidalUsedRound, moritaniRevealedTraitors: state.moritaniRevealedTraitors, moritaniExecutionReplacementPending: state.moritaniExecutionReplacementPending, pendingMoritaniExecution: state.pendingMoritaniExecution, pendingMoritaniAllyKeep: state.pendingMoritaniAllyKeep, moritaniTerrorUsedRound: state.moritaniTerrorUsedRound, moritaniGrummanUsedRound: state.moritaniGrummanUsedRound, stormSector: state.stormSector, stormForecast: state.stormForecast, stormOverride: state.stormOverride, stormMovementPreview: state.stormMovementPreview, shieldWallDestroyed: state.shieldWallDestroyed, stormDeck: state.stormDeck, stormDiscard: state.stormDiscard, stormCard: state.stormCard, stormDeckMode: state.stormDeckMode, stormWheelDials: state.stormWheelDials, ecologicalStationFaction: state.ecologicalStationFaction, ecologicalStationUsedRound: state.ecologicalStationUsedRound, stormPauseThisRound: state.stormPauseThisRound,
-      homeworldForces: state.homeworldForces, homeworldOccupiers: state.homeworldOccupiers,
+      homeworldForces: state.homeworldForces, homeworldOccupiers: state.homeworldOccupiers, homeworldSides: state.homeworldSides,
       noFieldTokens: state.noFieldTokens, noFieldUsedLast: state.noFieldUsedLast, noFieldRevealed: state.noFieldRevealed,
       richeseLiquidationCache: state.players.find((entry) => entry.faction === 'richese')?.liquidationCache || null,
       richeseLiquidationBlockedRound: state.richeseLiquidationBlockedRound, richeseBlackMarketBlockedRound: state.richeseBlackMarketBlockedRound, richeseNoFieldBlockedRound: state.richeseNoFieldBlockedRound, auctionMethod: state.auctionMethod, sardaukar: state.sardaukar, strongholdCards: state.strongholdCards, bgAdvisors: state.bgAdvisors, bgAdvisorOpportunities: state.bgAdvisorOpportunities,
@@ -400,19 +400,40 @@
     state.choamKullBlocked = raw.choamKullBlocked && state.phase === Number(raw.choamKullBlocked.phase) && state.round === Number(raw.choamKullBlocked.round) && state.players.some((entry) => entry.faction === raw.choamKullBlocked.target && entry.faction !== 'choam')
       ? { target: raw.choamKullBlocked.target, round: state.round, phase: state.phase } : null;
     state.tupileOccupantFaction = state.players.some((entry) => entry.faction === raw.tupileOccupantFaction) ? raw.tupileOccupantFaction : null;
+    // Homeworld state is keyed per card: the primary card keeps the faction key
+    // (`atreides`, unchanged from older saves) and an extra card such as Salusa
+    // Secundus uses its world id. The key is normalised here so saves that stored
+    // everything under the faction keep working.
+    const worldKeyOf = (key) => {
+      const world = DuneModel.homeworldById(key) || DuneModel.homeworldFor(key);
+      if (!world) return null;
+      const owner = DuneModel.homeworldOwner(world.id);
+      if (!state.players.some((entry) => entry.faction === owner)) return null;
+      return DuneModel.homeworldStateKey(world.id, owner);
+    };
+    const ownerOf = (key) => {
+      const world = DuneModel.homeworldById(key) || DuneModel.homeworldFor(key);
+      return world ? DuneModel.homeworldOwner(world.id) : null;
+    };
     state.homeworldForces = {};
-    for (const [factionId, list] of Object.entries(raw.homeworldForces && typeof raw.homeworldForces === 'object' ? raw.homeworldForces : {})) {
-      if (!DuneModel.homeworldFor(factionId) || !state.players.some((entry) => entry.faction === factionId) || !Array.isArray(list)) continue;
+    for (const [key, list] of Object.entries(raw.homeworldForces && typeof raw.homeworldForces === 'object' ? raw.homeworldForces : {})) {
+      const stateKey = worldKeyOf(key);
+      if (!stateKey || !Array.isArray(list)) continue;
       const cleaned = list.filter((entry) => entry && state.players.some((player) => player.faction === entry.faction) && Number(entry.count) > 0)
         .map((entry) => ({ faction: entry.faction, count: Math.max(0, Math.trunc(Number(entry.count)) || 0) }));
-      if (cleaned.length) state.homeworldForces[factionId] = cleaned;
+      if (cleaned.length) state.homeworldForces[stateKey] = cleaned;
     }
     state.homeworldOccupiers = {};
-    for (const [factionId, occupant] of Object.entries(raw.homeworldOccupiers && typeof raw.homeworldOccupiers === 'object' ? raw.homeworldOccupiers : {})) {
-      if (!DuneModel.homeworldFor(factionId) || !state.players.some((entry) => entry.faction === occupant) || occupant === factionId) continue;
-      if (!(state.homeworldForces[factionId] || []).some((entry) => entry.faction === occupant)) continue;
-      state.homeworldOccupiers[factionId] = occupant;
+    for (const [key, occupant] of Object.entries(raw.homeworldOccupiers && typeof raw.homeworldOccupiers === 'object' ? raw.homeworldOccupiers : {})) {
+      const stateKey = worldKeyOf(key);
+      const owner = ownerOf(key);
+      if (!stateKey || !state.players.some((entry) => entry.faction === occupant) || occupant === owner) continue;
+      if (!(state.homeworldForces[stateKey] || []).some((entry) => entry.faction === occupant)) continue;
+      state.homeworldOccupiers[stateKey] = occupant;
     }
+    state.homeworldSides = raw.homeworldSides && typeof raw.homeworldSides === 'object'
+      ? Object.fromEntries(Object.entries(raw.homeworldSides).filter(([worldId, side]) => DuneModel.homeworldById(worldId) && ['high', 'low'].includes(side)))
+      : {};
     state.techTokens = Object.fromEntries(DuneModel.TECH_TOKEN_IDS.map((token) => [token, state.players.some((entry) => entry.faction === raw.techTokens?.[token]) ? raw.techTokens[token] : null]));
     state.techTokenShipmentTriggered = !!raw.techTokenShipmentTriggered;
     state.techTokenIncomeCollected = Object.fromEntries(DuneModel.TECH_TOKEN_IDS.map((token) => [token, typeof raw.techTokenIncomeCollected?.[token] === 'string' ? raw.techTokenIncomeCollected[token].slice(0, 32) : null]).filter(([, value]) => value));
@@ -519,6 +540,16 @@
     }
     state.auctionMethod = ['once-around', 'silent'].includes(raw.auctionMethod) ? raw.auctionMethod : null;
     state.sardaukar = raw.sardaukar && typeof raw.sardaukar === 'object' ? raw.sardaukar : { total: 5, reserve: 5 };
+    // Sardaukar reserve: five at the start, tracked apart from the regular pile so
+    // Salusa Secundus has its own threshold, revival ban and revival limit.
+    const savedEmperor = state.players.find((entry) => entry.faction === 'emperor');
+    if (savedEmperor) {
+      const savedRaw = raw.players.find((entry) => entry.faction === 'emperor') || {};
+      const savedReserve = Number(savedRaw.sardaukarReserve);
+      savedEmperor.sardaukarReserve = Math.max(0, Math.min(Math.max(0, Number(savedEmperor.reserve) || 0),
+        Number.isFinite(savedReserve) ? savedReserve : Math.max(0, Number(state.sardaukar?.reserve) || 5)));
+      savedEmperor.sardaukarTanks = Math.max(0, Number(savedRaw.sardaukarTanks) || 0);
+    }
     state.strongholdCards = raw.strongholdCards && typeof raw.strongholdCards === 'object' && Object.keys(raw.strongholdCards).length ? raw.strongholdCards : DuneModel.dealStrongholdCards(state);
     state.bgAdvisors = raw.bgAdvisors && typeof raw.bgAdvisors === 'object' ? Object.fromEntries(Object.entries(raw.bgAdvisors).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => [siteId, Math.trunc(Number(count))])) : {};
     state.bgAdvisorOpportunities = Array.isArray(raw.bgAdvisorOpportunities) ? raw.bgAdvisorOpportunities.filter((entry) => entry && typeof entry.siteId === 'string') : [];
@@ -746,7 +777,7 @@
     const fields = DuneModel.homeworldMapFields(state, SITES);
     host.innerHTML = fields.map((field) => {
       const f = faction(field.faction);
-      const active = state.selectedHomeworld === field.faction;
+      const active = state.selectedHomeworld === field.id;
       const intruders = field.forces.filter((group) => group.faction !== field.faction);
       const natives = field.forces.filter((group) => group.faction === field.faction);
       const pins = [...natives, ...intruders].map((group, index) => {
@@ -754,21 +785,22 @@
         const offset = (index - (field.forces.length - 1) / 2) * 18;
         return `<span class="homeworld-pin" style="--faction-color:${color};--px:calc(50% + ${offset}px)" title="${safeText(faction(group.faction).name)} · ${group.count} сил">${safeText(faction(group.faction).short)}<b>${group.count}</b></span>`;
       }).join('');
-      return `<button class="homeworld-field${field.threshold === 'low' ? ' low' : ''}${field.occupier ? ' occupied' : ''}${active ? ' selected' : ''}" style="--x:${field.x}%;--y:${field.y}%;--faction-color:${f.color}" data-homeworld="${field.faction}" title="${safeText(field.name)} · ${safeText(f.name)} · ${field.threshold === 'low' ? 'низкий порог' : 'высокий порог'} · резерв ${field.reserve}${field.occupier ? ` · занят «${safeText(faction(field.occupier).name)}»` : ''}"><span class="homeworld-crest">${safeText(f.short)}</span><span class="homeworld-label">${safeText(field.name)}</span>${field.threshold === 'low' ? '<span class="homeworld-low" aria-label="Низкий порог">▼</span>' : ''}${field.occupier ? `<span class="homeworld-flag" aria-label="Занят">⚑</span>` : ''}<span class="homeworld-reserve" title="Резерв фракции">${field.reserve}</span>${pins ? `<span class="homeworld-pins">${pins}</span>` : ''}</button>`;
+      const reserveTitle = field.reserveType === 'sardaukar' ? 'Резерв сардаукаров' : 'Резерв фракции';
+      return `<button class="homeworld-field${field.threshold === 'low' ? ' low' : ''}${field.occupier ? ' occupied' : ''}${active ? ' selected' : ''}" style="--x:${field.x}%;--y:${field.y}%;--faction-color:${f.color}" data-homeworld="${safeText(field.id)}" title="${safeText(field.name)} · ${safeText(f.name)} · ${field.threshold === 'low' ? 'низкий порог' : 'высокий порог'} · ${reserveTitle.toLowerCase()} ${field.reserve}${field.occupier ? ` · занят «${safeText(faction(field.occupier).name)}»` : ''}"><span class="homeworld-crest">${safeText(f.short)}</span><span class="homeworld-label">${safeText(field.name)}</span>${field.threshold === 'low' ? '<span class="homeworld-low" aria-label="Низкий порог">▼</span>' : ''}${field.occupier ? `<span class="homeworld-flag" aria-label="Занят">⚑</span>` : ''}<span class="homeworld-reserve" title="${reserveTitle}">${field.reserve}</span>${pins ? `<span class="homeworld-pins">${pins}</span>` : ''}</button>`;
     }).join('');
     host.querySelectorAll('[data-homeworld]').forEach((el) => el.addEventListener('click', (event) => {
       event.stopPropagation();
       state.selectedHomeworld = el.dataset.homeworld;
       state.selectedSite = null;
-      addLog(`Выбран родной мир «${DuneModel.homeworldDisplayName(el.dataset.homeworld)}».`);
+      addLog(`Выбран родной мир «${safeText(DuneModel.homeworldById(el.dataset.homeworld)?.name || el.dataset.homeworld)}».`);
       render();
     }));
   }
   function renderTerritory() {
     const site = SITES.find((s) => s.id === state.selectedSite);
-    const worldFaction = state.selectedHomeworld;
-    const world = worldFaction ? DuneModel.homeworldFor(worldFaction) : null;
-    const worldStatus = world ? DuneModel.homeworldStatus(state, worldFaction) : null;
+    const world = state.selectedHomeworld ? DuneModel.homeworldById(state.selectedHomeworld) : null;
+    const worldFaction = world ? DuneModel.homeworldOwner(world.id) : null;
+    const worldStatus = world ? DuneModel.homeworldStatus(state, worldFaction, world.id) : null;
     if (world) {
       $('selectedPlaceLabel').textContent = world.name;
       $('territoryName').textContent = world.name;
@@ -790,9 +822,12 @@
       const groups = worldStatus.forces.map((group) => `${faction(group.faction).name} — ${group.count}`).join(', ');
       $('selectionNote').textContent = [
         `Родной мир ${world.name}: порог ${worldStatus.threshold === 'low'
-          ? `низкий (0–${world.lowMax}) — ${world.low}`
-          : `высокий (${world.lowMax + 1}+) — ${world.high}`}`,
-        `в бою здесь +${worldStatus.dial} к колесу, взрыв снимает ${worldStatus.explosionLoss}`,
+          ? `низкий (${worldStatus.bandLow}) — ${world.low}`
+          : `высокий (${worldStatus.bandHigh}) — ${world.high}`}`,
+        worldStatus.reserveType === 'sardaukar'
+          ? `резерв сардаукаров ${worldStatus.reserve}`
+          : `резерв ${worldStatus.reserve}`,
+        `в бою здесь +${DuneModel.homeworldCombat(world, worldStatus.threshold).dial} к колесу, взрыв снимает ${DuneModel.homeworldCombat(world, worldStatus.threshold).explosionLoss}`,
         `силы: ${groups || 'нет'}`,
         worldStatus.occupier ? `оккупант — ${faction(worldStatus.occupier).name}: ${worldStatus.occupied}` : 'не занят',
       ].join(' · ');
@@ -806,20 +841,21 @@
     const list = $('homeworldList');
     if (!list) return;
     if (!state.players.length) { list.innerHTML = '<small class="action-status">Откройте стол, чтобы увидеть родные миры.</small>'; return; }
-    list.innerHTML = state.players.map((entry) => {
-      const status = DuneModel.homeworldStatus(state, entry.faction);
-      if (!status) return '';
+    list.innerHTML = state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction).map((world) => {
+      const status = DuneModel.homeworldStatus(state, entry.faction, world.id);
+      if (!status) return [];
       const f = faction(entry.faction);
       const otherGroups = status.forces.filter((group) => group.faction !== entry.faction);
       const lost = otherGroups.reduce((sum, group) => sum + group.count, 0);
       const occupierName = status.occupier ? faction(status.occupier).name : null;
+      const combat = DuneModel.homeworldCombat(world, status.threshold);
       return `<div class="homeworld-card${status.threshold === 'low' ? ' low' : ''}${status.occupier ? ' occupied' : ''}" style="--faction-color:${f.color}">
         <div class="homeworld-head"><b>${safeText(status.name)}</b><span>${safeText(f.name)}</span></div>
-        <div class="homeworld-meta">Порог ${status.threshold === 'low' ? `низкий (0–${DuneModel.HOMEWORLDS[entry.faction].lowMax})` : `высокий (${DuneModel.HOMEWORLDS[entry.faction].lowMax + 1}+)`} · резерв ${entry.reserve} · в бою здесь +${status.dial} к колесу · взрыв снимает ${status.explosionLoss}</div>
+        <div class="homeworld-meta">Порог ${status.threshold === 'low' ? `низкий (${status.bandLow})` : `высокий (${status.bandHigh})`} · ${status.reserveType === 'sardaukar' ? 'резерв сардукаров' : 'резерв'} ${status.reserve} · в бою здесь +${combat.dial} к колесу · взрыв снимает ${combat.explosionLoss}</div>
         <div class="homeworld-text">${safeText(status.activeText)}</div>
         ${status.occupier ? `<div class="homeworld-occupied">Занят: <b>${safeText(occupierName)}</b> · преимущество оккупанта — ${safeText(status.occupied)}${lost ? ` · чужих сил здесь ${lost}` : ''}</div>` : ''}
       </div>`;
-    }).join('');
+    })).join('');
   }
   // Shipping and fighting on a homeworld happens in the Shipment & Movement phase:
   // no faction but the Guild may send its own forces from Arrakis to its own
@@ -827,30 +863,54 @@
   function homeworldPhasePanel(active) {
     const others = state.players.filter((entry) => entry.faction !== active.faction
       && !DuneModel.allied(active.faction, entry.faction, state.alliances));
-    const ownWorld = DuneModel.homeworldFor(active.faction);
+    const ownWorlds = DuneModel.homeworldsFor(active.faction);
     const fromArrakis = active.faction === 'guild';
-    const sourceOptions = [...new Set(state.players
-      .filter((entry) => (state.homeworldForces?.[entry.faction] || []).some((group) => group.faction === active.faction && group.count > 0))
-      .map((entry) => DuneModel.homeworldFor(entry.faction)))].filter(Boolean)
+    // Sources: any world (yours or, for the Guild, another faction's) holding your
+    // forces. The Emperor can ship from Kaitain and Salusa Secundus, and a shipment
+    // may combine forces from both cards.
+    const sourceWorlds = state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction)
+      .filter((world) => (state.homeworldForces?.[DuneModel.homeworldStateKey(world.id, entry.faction)] || [])
+        .some((group) => group.faction === active.faction && group.count > 0)));
+    const sourceOptions = sourceWorlds
       .map((world) => `<option value="${safeText(world.id)}">${safeText(world.name)}</option>`).join('');
     if (!others.length) return '<small class="action-status">Нет родного мира, куда можно высадиться: чужие родные миры союзников недоступны.</small>';
-    const targets = others.map((entry) => `<option value="${safeText(entry.faction)}"${state.selectedHomeworld === entry.faction ? ' selected' : ''}>${safeText(DuneModel.homeworldDisplayName(entry.faction))} · ${safeText(faction(entry.faction).name)}</option>`).join('');
+    const targets = others.flatMap((entry) => DuneModel.homeworldsFor(entry.faction)
+      .map((world) => `<option value="${safeText(world.id)}" data-owner="${safeText(entry.faction)}"${state.selectedHomeworld === world.id ? ' selected' : ''}>${safeText(world.name)} · ${safeText(faction(entry.faction).name)}</option>`)).join('');
+    // The Emperor moves between his two homeworlds with the Movement phase; the form
+    // below only ships to a rival world or from Arrakis.
+    const ownNote = ownWorlds.length > 1
+      ? `У вас два родных мира (${ownWorlds.map((world) => safeText(world.name)).join(' и ')}): переносить между ними силы можно перемещением в фазе высадки. `
+      : '';
     const note = fromArrakis
       ? `<small class="action-status">Гильдия может отправить силы с Арракиса (резерв ${active.reserve}) — это межпланетная перевозка по половине тарифа.</small>`
-      : `<small class="action-status">С Арракиса на собственный родной мир высаживаться нельзя${ownWorld ? ' — только возрождение или межпланетная перевозка Гильдии' : ''}.</small>`;
+      : `<small class="action-status">${ownNote}С Арракиса на собственный родной мир высаживаться нельзя${ownWorlds.length ? ' — только возрождение или межпланетная перевозка Гильдии' : ''}.</small>`;
     return `<form class="phase-action-form" id="homeworldShipForm"><b>Перевозка на родной мир</b><small class="action-status">1 пряность за силу (Гильдия — половина с округлением вверх). Между родными мирами могут высаживаться любые силы; на чужой родной мир — только враждебная фракция, не союзник.</small><label>Куда<select name="target">${targets}</select></label>${sourceOptions ? `<label>Откуда<select name="fromHomeworld"><option value="">С Арракиса (резерв)</option>${sourceOptions}</select></label>` : ''}<label>Сил<input name="count" type="number" min="1" value="1" required></label>${note}<button class="context-action" type="submit">Отправить силы</button></form>`;
   }
   function homeworldBattlePanel() {
-    const targets = state.players
-      .filter((entry) => DuneModel.homeworldOccupier(state, entry.faction) !== null)
-      .map((entry) => {
-        const groups = (state.homeworldForces?.[entry.faction] || []).filter((group) => group.count > 0 && group.faction !== entry.faction);
-        if (groups.length !== 1) return null;
-        const intruder = groups[0].faction;
-        return `<option value="${safeText(entry.faction)}">${safeText(DuneModel.homeworldDisplayName(entry.faction))}: ${safeText(faction(entry.faction).name)} против ${safeText(faction(intruder).name)} (${groups[0].count})</option>`;
-      }).filter(Boolean).join('');
+    const targets = state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction).map((world) => {
+      const key = DuneModel.homeworldStateKey(world.id, entry.faction);
+      const groups = (state.homeworldForces?.[key] || []).filter((group) => group.count > 0 && group.faction !== entry.faction);
+      if (groups.length !== 1) return null;
+      const intruder = groups[0].faction;
+      return `<option value="${safeText(world.id)}">${safeText(world.name)}: ${safeText(faction(entry.faction).name)} против ${safeText(faction(intruder).name)} (${groups[0].count})</option>`;
+    })).filter(Boolean).join('');
     if (!targets) return '';
-    return `<form class="phase-action-form" id="homeworldBattleForm"><b>Бой на родном мире</b><small class="action-status">Силы на карте родного мира сражаются: хозяин добавляет к колесу бонус порога, оккупант — только своё колесо. Взрыв Lasgun/Shield снимает не больше напечатанного числа сил хозяина.</small><label>Где<select name="target">${targets}</select></label><label>Колесо хозяина<input name="nativeDial" type="number" min="0" value="0"></label><label>Колесо оккупанта<input name="intruderDial" type="number" min="0" value="0"></label><label class="check-row"><input type="checkbox" name="lasgun"> У хозяина Lasgun</label><label class="check-row"><input type="checkbox" name="intruderShield"> У оккупанта Shield</label><button class="context-action" type="submit">Провести бой</button></form>`;
+    return `<form class="phase-action-form" id="homeworldBattleForm"><b>Бой на родном мире</b><small class="action-status">Силы на карте родного мира сражаются: хозяин добавляет к колесу бонус своей стороны карты, оккупант — только своё колесо. Взрыв Lasgun/Shield снимает не больше напечатанного числа сил хозяина.</small><label>Где<select name="target">${targets}</select></label><label>Колесо хозяина<input name="nativeDial" type="number" min="0" value="0"></label><label>Колесо оккупанта<input name="intruderDial" type="number" min="0" value="0"></label><label class="check-row"><input type="checkbox" name="lasgun"> У хозяина Lasgun</label><label class="check-row"><input type="checkbox" name="intruderShield"> У оккупанта Shield</label><button class="context-action" type="submit">Провести бой</button></form>`;
+  }
+  // Emperor only: move forces between Kaitain and Salusa Secundus with the
+  // Movement phase (advanced Homeworlds rule). Sardaukar stay typed to Salusa.
+  function homeworldTransferPanel(active) {
+    const worlds = DuneModel.homeworldsFor(active.faction);
+    if (worlds.length < 2) return '';
+    if (active.movementUsed && !active.harjMovementReady) return '<small class="action-status">Перемещение между родными мирами уже выполнено в этом ходу.</small>';
+    const options = worlds.map((world) => {
+      const key = DuneModel.homeworldStateKey(world.id, active.faction);
+      const own = (state.homeworldForces?.[key] || []).find((group) => group.faction === active.faction);
+      return { world, count: Math.max(0, Number(own?.count) || 0) };
+    });
+    const from = options.filter((entry) => entry.count > 0);
+    if (!from.length) return '';
+    return `<form class="phase-action-form" id="homeworldTransferForm"><b>Перемещение между родными мирами</b><small class="action-status">Император держит обычные резервы на Кайтане, а сардаукаров — на Салусе Секундус. Перемещение в фазе высадки переносит силы между картами без платы.</small><label>Откуда<select name="from">${from.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)} · ${entry.count}</option>`).join('')}</select></label><label>Куда<select name="to">${options.map((entry) => `<option value="${safeText(entry.world.id)}">${safeText(entry.world.name)}</option>`).join('')}</select></label><label>Сил<input name="count" type="number" min="1" value="1" required></label><button class="context-action" type="submit">Перенести силы</button></form>`;
   }
   function passAuctionTurn() {
     const auction = state.auction;
@@ -2181,11 +2241,12 @@
       : [];
     const choamSpyHtml = active.faction === 'choam' && choamSpyTargets.length
       && DuneModel.lowThresholdActive(state, 'choam')
-      && (DuneModel.homeworldOccupier(state, 'choam') || Object.keys(DuneModel.HOMEWORLDS).some((id) => id !== 'choam' && (state.homeworldForces?.[id] || []).some((group) => group.faction === 'choam' && group.count > 0)))
+      && (DuneModel.homeworldOccupier(state, 'choam') || Object.keys(DuneModel.HOMEWORLDS).some((id) => id !== 'choam' && DuneModel.homeworldsFor(id).some((world) => (state.homeworldForces?.[DuneModel.homeworldStateKey(world.id, id)] || []).some((group) => group.faction === 'choam' && group.count > 0))))
       ? `<form class="phase-action-form" id="choamTupileSpyForm"><b>CHOAM · Тупиле, низкий порог</b><small class="action-status">Раз за фракцию CHOAM может узнать её запас пряности и число оружий/защит в руке.</small><label>Фракция<select name="target">${choamSpyTargets.map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Узнать сведения</button></form>`
       : '';
     const homeworldShip = homeworldPhasePanel(active);
     const homeworldBattle = homeworldBattlePanel();
+    const homeworldTransfer = homeworldTransferPanel(active);
     // Bene Gesserit Spiritual Advisors: one free advisor when somebody ships, and the
     // pre-movement flip of advisors already on the board back into fighters.
     const bgAdvisorSites = active.faction === 'bene-gesserit'
@@ -2200,7 +2261,7 @@
     const guildFoldSpaceAvailable = state.phase === 5 && active.faction !== 'guild'
       && state.players.some((entry) => entry.faction === 'guild' && !entry.movementDone)
       && state.guildFoldSpaceBlockedRound !== state.round && state.guildFoldSpaceTakenRound !== state.round;
-    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${bgAdvisorHtml}${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${bgAdvisorHtml}${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldTransfer}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
     const bgAdvisorForm = $('bgAdvisorForm');
     if (bgAdvisorForm) bgAdvisorForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2261,26 +2322,41 @@
         })[result.reason] || 'Перевозка на родной мир не удалась.');
         return;
       }
-      addLog(`${faction(active.faction).name} отправили ${result.count} сил на «${safeText(DuneModel.homeworldDisplayName(result.homeworld))}» за ${result.cost} пряности${result.occupier ? `; оккупант — ${safeText(faction(result.occupier).name)}` : ''}.`);
+      addLog(`${faction(active.faction).name} отправили ${result.count} сил на «${safeText(DuneModel.homeworldById(result.world)?.name || result.homeworld)}» за ${result.cost} пряности${result.occupier ? `; оккупант — ${safeText(faction(result.occupier).name)}` : ''}.`);
+      render();
+    });
+    const homeworldTransferForm = $('homeworldTransferForm');
+    if (homeworldTransferForm) homeworldTransferForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(homeworldTransferForm);
+      const result = DuneModel.moveBetweenHomeworlds(state, active.faction, String(form.get('from')), String(form.get('to')), Number(form.get('count')));
+      if (!result.ok) {
+        showToast(({ timing: 'Перенос между родными мирами выполняется в фазе высадки.', 'same-world': 'Выберите два разных мира.', world: 'Это не ваши родные миры.', reserve: `На карте «откуда» столько сил нет${result.available !== undefined ? `: доступно ${result.available}` : ''}.`, count: 'Укажите число сил.', used: 'Перемещение уже выполнено в этом ходу.' })[result.reason] || 'Перенос не удался.');
+        return;
+      }
+      addLog(`Император перенёс ${result.count} сил с «${safeText(DuneModel.homeworldById(result.from)?.name || result.from)}» на «${safeText(DuneModel.homeworldById(result.to)?.name || result.to)}».`);
       render();
     });
     const homeworldBattleForm = $('homeworldBattleForm');
     if (homeworldBattleForm) homeworldBattleForm.addEventListener('submit', (event) => {
       event.preventDefault();
       const form = new FormData(homeworldBattleForm);
-      const target = String(form.get('target'));
-      const intruder = (state.homeworldForces?.[target] || []).find((group) => group.count > 0 && group.faction !== target);
-      const result = DuneModel.resolveHomeworldBattle(state, target, {
-        [target]: { dial: Number(form.get('nativeDial')), lasgun: form.get('lasgun') === 'on' || form.get('lasgun') === 'true' },
+      const targetWorld = String(form.get('target'));
+      const owner = DuneModel.homeworldOwner(targetWorld);
+      const intruder = (state.homeworldForces?.[DuneModel.homeworldStateKey(targetWorld, owner)] || [])
+        .find((group) => group.count > 0 && group.faction !== owner);
+      const result = DuneModel.resolveHomeworldBattle(state, targetWorld, {
+        [owner]: { dial: Number(form.get('nativeDial')), lasgun: form.get('lasgun') === 'on' || form.get('lasgun') === 'true' },
         [intruder?.faction]: { dial: Number(form.get('intruderDial')), shield: form.get('intruderShield') === 'on' || form.get('intruderShield') === 'true' },
       });
       if (!result.ok) {
         showToast(({ dial: 'Колесо не может превышать доступные силы.', ally: 'Союзники не сражаются на родном мире.', occupier: 'На родном мире должен быть ровно один чужой отряд.' })[result.reason] || 'Бой на родном мире не удался.');
         return;
       }
+      const worldName = DuneModel.homeworldById(result.world)?.name || result.homeworld;
       addLog(result.explosion
-        ? `Взрыв на «${safeText(DuneModel.homeworldDisplayName(target))}»: хозяин потерял ${result.nativeLoss} сил, отряд оккупанта уничтожен.`
-        : `Бой на «${safeText(DuneModel.homeworldDisplayName(target))}»: победили ${safeText(faction(result.winner).name)} (${result.scores[target]} против ${result.scores[intruder.faction]}); потери хозяина ${result.nativeLoss}, оккупанта ${result.intruderLoss}.`);
+        ? `Взрыв на «${safeText(worldName)}»: хозяин потерял ${result.nativeLoss} сил, отряд оккупанта уничтожен.`
+        : `Бой на «${safeText(worldName)}»: победили ${safeText(faction(result.winner).name)} (${result.scores[result.homeworld]} против ${result.scores[intruder.faction]}); потери хозяина ${result.nativeLoss}, оккупанта ${result.intruderLoss}.`);
       render();
     });
     const ixianKaramaForm = $('ixianStrongholdKaramaForm');
@@ -2945,7 +3021,7 @@
     const content = $('dockContent');
     content.classList.toggle('open', state.dock !== 'closed');
     content.innerHTML = state.dock === 'reference'
-      ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br><b>Родные миры</b><br>${state.players.map((entry) => { const world = DuneModel.homeworldFor(entry.faction); const status = DuneModel.homeworldStatus(state, entry.faction); if (!world || !status) return ''; return `${safeText(world.name)} (${safeText(faction(entry.faction).name)}): ${status.threshold === 'low' ? `низкий порог 0–${world.lowMax}` : `высокий порог ${world.lowMax + 1}+`}, +${world.dial} к колесу, взрыв снимает ${world.explosionLoss}${status.occupier ? ` · занят «${safeText(faction(status.occupier).name)}»` : ''}`; }).filter(Boolean).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
+      ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br><b>Родные миры</b><br>${state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction).map((world) => { const status = DuneModel.homeworldStatus(state, entry.faction, world.id); if (!status) return []; const combat = DuneModel.homeworldCombat(world, status.threshold); return `${safeText(world.name)} (${safeText(faction(entry.faction).name)}): ${status.threshold === 'low' ? `низкий порог ${status.bandLow}` : `высокий порог ${status.bandHigh}`}, +${combat.dial} к колесу, взрыв снимает ${combat.explosionLoss}${status.occupier ? ` · занят «${safeText(faction(status.occupier).name)}»` : ''}`; })).filter(Boolean).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
       : state.log.length ? state.log.map((entry) => `<div class="log-entry"><time>${safeText(entry.time)}</time>${safeText(entry.text)}</div>`).join('') : '<div class="log-entry">Хроника пуста. Первые действия появятся здесь.</div>';
   }
   function render() {
@@ -3236,7 +3312,7 @@
       initial.stormDeck = DuneModel.buildStormDeck(initial.rngSeed);
     }
     state.players = initial.players;
-    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'bgAdvisors', 'bgAdvisorOpportunities', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'rihaniDeciphererFaction', 'guildFoldSpaceTakenRound', 'guildFoldSpaceBlockedRound', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'recruitsRound', 'harvesterPlayedRound', 'treacheryExpansion', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'pendingCalledWorms', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
+    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'homeworldSides', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'bgAdvisors', 'bgAdvisorOpportunities', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'rihaniDeciphererFaction', 'guildFoldSpaceTakenRound', 'guildFoldSpaceBlockedRound', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'recruitsRound', 'harvesterPlayedRound', 'treacheryExpansion', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'pendingCalledWorms', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
     state.active = initial.active; state.round = 1; state.phase = 0; state.selectedSite = null; state.selectedHomeworld = null; state.log = [];
     $('lobbyOverlay').classList.add('hidden');
     addLog(`Стол открыт: ${state.players.length} фракции, максимум ${state.maxRounds} раундов. Активна «${faction(player().faction).name}».`);
