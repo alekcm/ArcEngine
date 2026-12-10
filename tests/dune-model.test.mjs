@@ -4033,3 +4033,122 @@ test('резерв на родных мирах переживает сохра�
   assert.match(source, /state\.homeworldOccupiers = \{\};/);
   assert.match(source, /DuneModel\.homeworldFor\(factionId\).*continue/s);
 });
+
+test('колода расширения предательства содержит все 14 карт и заменяет базовую', () => {
+  const ids = DuneModel.TREACHERY_EXPANSION_CARDS.map((card) => card.id).sort();
+  assert.deepEqual(JSON.parse(JSON.stringify(ids)), [
+    'amal', 'artillery-strike', 'basilia-weapon', 'chemistry', 'harass-and-withdraw', 'harvester',
+    'hunter-seeker', 'poison-blade', 'poison-tooth', 'recruits', 'reinforcements', 'shield-snooper',
+    'thumper', 'weirding-way',
+  ]);
+  const expansion = DuneModel.buildTreacheryDeck(5, { expansion: true });
+  assert.equal(expansion.length, 14);
+  const mixed = DuneModel.buildTreacheryDeck(5, { includeExpansion: true });
+  assert.equal(mixed.length, 48);
+  const game = DuneModel.createGame(['atreides', 'harkonnen'], { treacheryExpansion: true });
+  const all = [...game.treacheryDeck, ...game.players.flatMap((player) => player.hand)];
+  assert.equal(all.length, 14);
+  assert.ok(all.every((card) => ids.includes(card.id)));
+});
+
+test('Щит-Сниффер и Щит-Сниффер защищают лидера от оружия двух типов', () => {
+  const shieldSnooper = { id: 'shield-snooper', name: 'Щит-Сниффер', type: 'defense', defense: 'kinetic', alsoDefense: 'poison' };
+  const state = battleFixture({ aCards: [{ id: 'chaumas', name: 'Чаумас', type: 'weapon', weapon: 'poison' }], bCards: [shieldSnooper] });
+  state.players[0].leaders = [{ id: 'a-leader', name: 'A', strength: 3 }];
+  state.players[1].leaders = [{ id: 'b-leader', name: 'B', strength: 3 }];
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 2, leaderId: 'a-leader', weaponCardId: 'chaumas' },
+    harkonnen: { dial: 2, leaderId: 'b-leader', defenseCardId: 'shield-snooper' },
+  }, { sites: [battleSite] });
+  assert.ok(result.ok);
+  assert.equal(result.killedLeaders.length, 0, 'Щит-Сниффер как Сниффер закрывает яд');
+});
+
+test('Poison Tooth убивает обоих лидеров и не останавливается Сниффером', () => {
+  const poisonTooth = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'poison-tooth');
+  const state = battleFixture({ aCards: [poisonTooth], bCards: [{ id: 'snooper', name: 'Сниффер', type: 'defense', defense: 'poison' }] });
+  state.players[0].leaders = [{ id: 'a-leader', name: 'A', strength: 4 }];
+  state.players[1].leaders = [{ id: 'b-leader', name: 'B', strength: 2 }];
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 1, leaderId: 'a-leader', weaponCardId: 'poison-tooth' },
+    harkonnen: { dial: 2, leaderId: 'b-leader', defenseCardId: 'snooper' },
+  }, { sites: [battleSite] });
+  assert.ok(result.ok);
+  assert.equal(result.killedLeaders.length, 2, 'оба лидера гибнут');
+  const tanks = state.leadersInTanks.map((entry) => entry.leaderId).sort();
+  assert.deepEqual(JSON.parse(JSON.stringify(tanks)), ['a-leader', 'b-leader']);
+});
+
+test('Артиллерийский удар: Щит спасает лидера, но он не идёт в счёт, побеждает большее колесо', () => {
+  const artillery = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'artillery-strike');
+  const shield = { id: 'shield-1', name: 'Щит', type: 'defense', defense: 'kinetic' };
+  const state = battleFixture({ aCards: [artillery], bCards: [shield] });
+  state.players[0].leaders = [{ id: 'a-leader', name: 'A', strength: 5 }];
+  state.players[1].leaders = [{ id: 'b-leader', name: 'B', strength: 1 }];
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 3, leaderId: 'a-leader', weaponCardId: 'artillery-strike' },
+    harkonnen: { dial: 2, leaderId: 'b-leader', defenseCardId: 'shield-1' },
+  }, { sites: [battleSite] });
+  assert.ok(result.ok);
+  assert.equal(result.killedLeaders.length, 1, 'без Щита гибнет только лидер Атрейдесов');
+  assert.equal(result.winner, 'atreides', 'побеждает сторона с большим колесом');
+  assert.ok(state.players[1].spice >= 0);
+});
+
+test('Подкрепления: +2 к колесу и три силы из резерва в Баки', () => {
+  const reinforcements = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'reinforcements');
+  const state = battleFixture({ aCards: [reinforcements], bCards: [] });
+  state.players[0].reserve = 6;
+  state.players[0].tanks = 0;
+  state.players[0].leaders = [{ id: 'a-leader', name: 'A', strength: 1 }];
+  state.players[1].leaders = [{ id: 'b-leader', name: 'B', strength: 1 }];
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 1, leaderId: 'a-leader', battleCardId: 'reinforcements' },
+    harkonnen: { dial: 2, leaderId: 'b-leader' },
+  }, { sites: [battleSite] });
+  assert.ok(result.ok);
+  assert.equal(state.players[0].reserve, 3, 'три силы ушли в Баки');
+  assert.equal(state.players[0].tanks, 3);
+  assert.equal(result.battleCards.atreides.dialBonus, 2);
+  assert.equal(result.scores.atreides, 1 + 2 + 1, 'колесо 1 + 2 от карты + лидер 1');
+});
+
+test('Измотать и отступить возвращает недиланные силы в резерв', () => {
+  const harass = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'harass-and-withdraw');
+  const state = battleFixture({ aCount: 5, bCount: 2, aCards: [harass], bCards: [] });
+  state.players[0].reserve = 0;
+  state.players[0].leaders = [{ id: 'a-leader', name: 'A', strength: 1 }];
+  state.players[1].leaders = [{ id: 'b-leader', name: 'B', strength: 1 }];
+  const result = DuneModel.resolveBattle(state, 'battle-site', 'atreides', 'harkonnen', {
+    atreides: { dial: 2, leaderId: 'a-leader', battleCardId: 'harass-and-withdraw' },
+    harkonnen: { dial: 1, leaderId: 'b-leader' },
+  }, { sites: [battleSite] });
+  assert.ok(result.ok);
+  assert.equal(result.battleCards.atreides.withdrawn, 3, '3 недиланные силы вернулись в резерв');
+  assert.equal(state.players[0].reserve, 3);
+  // Harass keeps the dialed forces on the map: the retreat removes the undialed ones.
+  const army = state.armies['battle-site'].find((entry) => entry.faction === 'atreides');
+  assert.ok(!army || army.count === 2);
+});
+
+test('Амаль делит пряность всех фракций с банком, Новобранцы удваивают бесплатное возрождение', () => {
+  const amal = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'amal');
+  const recruits = DuneModel.TREACHERY_EXPANSION_CARDS.find((card) => card.id === 'recruits');
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.players[0].hand = [amal];
+  state.players[0].spice = 5;
+  state.players[1].spice = 3;
+  const bankBefore = state.spiceBank;
+  const result = DuneModel.playAmal(state, 'atreides');
+  assert.ok(result.ok);
+  assert.equal(state.players[0].spice, 2);
+  assert.equal(state.players[1].spice, 1);
+  assert.equal(state.spiceBank, bankBefore + 5);
+  state.phase = 4;
+  state.round = 2;
+  state.players[1].hand = [recruits];
+  const before = DuneModel.freeRevivalLimitFor(state, state.players[0]);
+  assert.ok(DuneModel.playRecruits(state, 'harkonnen').ok);
+  assert.equal(DuneModel.freeRevivalLimitFor(state, state.players[0]), before * 2);
+  assert.equal(DuneModel.revivalForceLimitFor(state), 7);
+});

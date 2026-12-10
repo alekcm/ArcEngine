@@ -1143,238 +1143,116 @@ al © 2022 LEGENDARY                                                            
 
 ## 6D475931933760269E7979A2308BF0E25C6687E1_DECK TREACHERY EXPANSION 3.jpg
 
-Play as part of your Battle Plan in place
-of a weapon or defense (when not on
-your own Homeworld).
+*Откорректировано по лицевым сторонам карт: OCR не прочитал имена всех трёх карт.*
 
-Your undialed forces return to your
-reserves. Your leader may still be killed
-normally.
+— HARASS AND WITHDRAW
+Special
+Play as part of your Battle Plan in place of a weapon or defense (when not on your own Homeworld).
+Your undialed forces return to your reserves. Your leader may still be killed normally.
+If your opponent calls Traitor, this effect is canceled. A Face Dancer called on your leader has no effect on your undialed forces. Discard after use.
 
-If your opponent calls Traitor, this effect
-Is canceled. A Face Dancer called on
-your leader has no effect on vour
-undialed forces. Discard after use.
-
-—
-RECRUITS
-
+— RECRUITS
+Special - Revival
 Play during Revival.
-
-All factions double their current Free Revival
-rates (before any other effects adjust that
-number).
-
+All factions double their current Free Revival rates (before any other effects adjust that number).
 The normal revival limit is increased to 7.
-
 Discard after use.
 
-a
-
-Play as part of your Battle Plan in place of
-a weapon or defense.
-
-Add 2 to your dialed number, then send 3
-forces from your reserves to the Tanks.
-
-You may not use this card if you do not
-have at least 3 forces in your reserves.
-
+— REINFORCEMENTS
+Special
+Play as part of your Battle Plan in place of a weapon or defense.
+Add 2 to your dialed number, then send 3 forces from your reserves to the Tanks.
+You may not use this card if you do not have at least 3 forces in your reserves.
 Discard after use.
 
 ---
-
 ## 81137B0C1F0E0C214D5BECDF09D81FA7A97B5107_DECK TREACHERY EXPANSION.png
 
-g                             —
-SHIELD SNOOPER
+*Откорректировано по лицевым сторонам карт: OCR терял имена AMAL, HARASS AND WITHDRAW, REINFORCEMENTS и путал порядок колонок. Всего 14 карт (12 уникальных).*
 
+Ряд 1: SHIELD SNOOPER · POISON TOOTH · WEIRDING WAY · THUMPER · SNOOPER · SHIELD · POISON BLADE · HUNTER SEEKER · KULL WAHAD · HARVESTER
+Ряд 2: CHEMISTRY · BASILIA WEAPON · ARTILLERY STRIKE · AMAL
+
+— SHIELD SNOOPER
 Defense - Special
-
 Play as part of your Battle Plan.
+Counts as both a Shield (projectile defense) and Snooper (poison defense).
+You may keep this card if you win this battle.
 
-Counts as both a Shield
-(projectile defense) and
-Snooper (poison defense).
-
-You may keep this card if you win this
-battle.
-
-—
-© 2020 LEGENDARY
-
-—_—~
-CHEMISTRY
-
-Play as part of your Battle Plan.
-
-Counts as a poison defense, unless
-played with another defense. In that
-case, it counts as a poison weapon.
-
-You may keep this card if you win
-this battle.
-
-—
-[one di ee © 2020 LEGENDARY
-
-2                                   © 2021 LEGENDARY
-NT
-
-py
-POISON TOOTH
-
-Play as part of your Battle Plan.
-
-Kills both leaders, and is not stopped
-by a Snooper.
-
-After seeing the battle results, you
-may choose not to use this weapon.
-If you win the battle and did not use
-this card, you may keep it. Otherwise,
-it is discarded.
-
-n\n
-
-’   BASILIA WEAPON
-
-Play as part of your Battle Plan.
-
-Kills opponent’s leader before battle
-
-is resolved. Opponent may protect
-leader with a Snooper.
-
-You may keep this card if you win this
-battle.
-
-P—
-[essen © 2020 LEGENDARY
-
-—~
-WEIRDING WAY
-
-Play as part of your Battle Plan.
-
-Counts as a projectile weapon, unless
-played with another weapon. In that
-case, it counts as a projectile defense.
-
-You may keep this card if you win this
-
-—_\—-
-ARTILLERY STRIKE
-
-Play as part of your Battle Plan.
-
-Kills both leaders. Both players may use
-Shields to protect their leader against
-the Artillery Strike.
-
-Surviving (shielded) leaders do not
-count towards the battle total; the side
-that dialed higher wins the battle. No
-spice is collected for any leader killed in
-this battle. Discard after use.
-
-—
-eee (© 2021 LEGENDARY
-
-—
-THUMPER
-
-Play at beginning of Spice Blow
-Phase instead of revealing the next
-Spice Blow card. Causes a Sandworm
-
-to appear.
-
-Play proceeds as though Shai-Hulud
-has been revealed.
-
-At the beginning of any phase, cause
-all players to discard half of the spice
-behind their shields, rounded up, to
-the Spice Bank.
-
-—~
-SNOOPER
-
-Defense - Poison
-
-Play as part of your Battle Plan.
-
-Protects your leader from a poison
-weapon in this battle.
-
-You may keep this card if you win this
-battle.
-
-Play as part of your Battle Plan.
-
-Protects your leader from a projectile
-weapon in this battle.
-
-You may keep this card if you win this
-battle.
-
-| mma {© 2020 LEGENDARY
-
-g  Za
-
-POISON BLADE
-
+— POISON TOOTH
 Weapon - Special
-
 Play as part of your Battle Plan.
+Kills both leaders, and is not stopped by a Snooper.
+After seeing the battle results, you may choose not to use this weapon.
+If you win the battle and did not use this card, you may keep it. Otherwise, it is discarded.
 
-This weapon counts as both
-projectile and poison.
-
-You may keep this card if you win
-this battle.
-
-\g  ~~  /
-
-HUNTER SEEKER
-
-Weapon - Projectile
-
+— WEIRDING WAY
+Weapon - Special
 Play as part of your Battle Plan.
+Counts as a projectile weapon, unless played with another weapon. In that case, it counts as a projectile defense.
+You may keep this card if you win this battle.
 
-Kills opponent’s leader before battle
-is resolved. Opponent may protect
-leader with a Shield.
-
-You may keep this card if you win this
-battle.
-
-Play as part of your Battle Plan, in
-place of a weapon, defense, or both.
-
-This card has no value in play, and
-you can discard it only by playing it in
-your Battle Plan.
-
-—
-[© 2020 LEGENDARY }  2020 LEGENDARY
-
-Sg  ~~
-
-HARVESTER
-
+— THUMPER
 Spice Blow - Special
+Play at beginning of Spice Blow Phase instead of revealing the next Spice Blow card. Causes a Sandworm to appear.
+Play proceeds as though Shai-Hulud has been revealed.
 
-Play just after a spice blow comes up.
-Doubles the spice blow. Place double
-the amount of spice in the territory.
+— SNOOPER
+Defense - Poison
+Play as part of your Battle Plan.
+Protects your leader from a poison weapon in this battle.
+You may keep this card if you win this battle.
 
-IN
-© 2020 LEGENDARY
+— SHIELD
+Defense - Projectile
+Play as part of your Battle Plan.
+Protects your leader from a projectile weapon in this battle.
+You may keep this card if you win this battle.
+
+— POISON BLADE
+Weapon - Special
+Play as part of your Battle Plan.
+This weapon counts as both projectile and poison.
+You may keep this card if you win this battle.
+
+— HUNTER SEEKER
+Weapon - Projectile
+Play as part of your Battle Plan.
+Kills opponent's leader before battle is resolved. Opponent may protect leader with a Shield.
+You may keep this card if you win this battle.
+
+— KULL WAHAD
+Worthless Card
+Play as part of your Battle Plan, in place of a weapon, defense, or both.
+This card has no value in play, and you can discard it only by playing it in your Battle Plan.
+
+— HARVESTER
+Spice Blow - Special
+Play just after a spice blow comes up. Doubles the spice blow. Place double the amount of spice in the territory.
+
+— CHEMISTRY
+Defense - Weapon - Special
+Play as part of your Battle Plan.
+Counts as a poison defense, unless played with another defense. In that case, it counts as a poison weapon.
+You may keep this card if you win this battle.
+
+— BASILIA WEAPON
+Weapon - Poison
+Play as part of your Battle Plan.
+Kills opponent's leader before battle is resolved. Opponent may protect leader with a Snooper.
+You may keep this card if you win this battle.
+
+— ARTILLERY STRIKE
+Weapon - Special
+Play as part of your Battle Plan.
+Kills both leaders. Both players may use Shields to protect their leader against the Artillery Strike.
+Surviving (shielded) leaders do not count towards the battle total; the side that dialed higher wins the battle. No spice is collected for any leader killed in this battle. Discard after use.
+
+— AMAL
+Special
+At the beginning of any phase, cause all players to discard half of the spice behind their shields, rounded up, to the Spice Bank.
 
 ---
-
 ## B2D42F696176C54A6E7BEB371A81D49FA8180C30_TECH TOKEN HEIGHLINERS.png
 
 *No readable text detected after enlargement.*

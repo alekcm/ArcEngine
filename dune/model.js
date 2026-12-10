@@ -88,6 +88,37 @@ const DuneModel = {
     { id: 'truthtrance', name: 'Истинное внушение', type: 'action', copies: 1 },
     { id: 'weather-control', name: 'Контроль погоды', type: 'action', copies: 1 },
   ],
+  // Treachery deck — expansion cards (DECK TREACHERY EXPANSION + EXPANSION 3,
+  // transcribed from the card faces). Effects are resolved in resolveBattle:
+  // `special` marks the combat tricks, `weapon`/`defense` keep the printed type.
+  TREACHERY_EXPANSION_CARDS: [
+    { id: 'shield-snooper', name: 'Щит-Сниффер', type: 'defense', defense: 'kinetic', alsoDefense: 'poison', keepOnWin: true,
+      note: 'Считается и Щитом (защита от снаряда), и Сниффером (защита от яда).' },
+    { id: 'chemistry', name: 'Химия', type: 'defense', defense: 'poison', countsAsWeaponWithDefense: true, keepOnWin: true,
+      note: 'Защита от яда; если сыграна вместе с другой защитой — становится ядовитым оружием.' },
+    { id: 'poison-tooth', name: 'Ядовитый зуб', type: 'weapon', weapon: 'poison', killsBothLeaders: true, ignoresSnooper: true,
+      optional: true, discardAlways: true, note: 'Убивает обоих лидеров, Сниффер не спасает; можно отказаться после результата.' },
+    { id: 'basilia-weapon', name: 'Оружие Базилии', type: 'weapon', weapon: 'poison', killsBeforeResolve: true,
+      keepOnWin: true, note: 'Убивает лидера соперника до подсчёта; спасает только Сниффер.' },
+    { id: 'poison-blade', name: 'Ядовитый клинок', type: 'weapon', weapon: 'poison', bothTypes: true, keepOnWin: true,
+      note: 'Считается и снарядным, и ядовитым оружием.' },
+    { id: 'hunter-seeker', name: 'Охотник-искатель', type: 'weapon', weapon: 'kinetic', killsBeforeResolve: true, shieldSaves: true, keepOnWin: true,
+      note: "Убивает лидера соперника до подсчёта; спасает только Щит." },
+    { id: 'weirding-way', name: 'Путь Вейрдинга', type: 'weapon', weapon: 'kinetic', countsAsDefenseWithWeapon: true, keepOnWin: true,
+      note: 'Снарядное оружие; если сыграно вместе с другим оружием — становится защитой от снаряда.' },
+    { id: 'artillery-strike', name: 'Артиллерийский удар', type: 'weapon', weapon: 'special', killsBothLeaders: true,
+      shieldSaves: true, leadersDoNotCount: true, discardAlways: true,
+      note: 'Убивает обоих лидеров; Щит спасает, но выживший лидер не идёт в счёт. Побеждает тот, кто больше набрал на колесе.' },
+    { id: 'thumper', name: 'Трампетер', type: 'action', phase: 'spice-blow', note: 'Вместо открытия карты пряности вызывает Шай-Хулуда.' },
+    { id: 'harvester', name: 'Комбайн', type: 'action', phase: 'spice-blow', note: 'Удваивает только что открытую вспышку пряности.' },
+    { id: 'harass-and-withdraw', name: 'Измотать и отступить', type: 'action', phase: 'battle', keepOnWin: false,
+      note: 'Недиланные силы уходят в резерв, лидер гибнет как обычно; отменяется предателем.' },
+    { id: 'recruits', name: 'Новобранцы', type: 'action', phase: 'revival', note: 'Удваивает бесплатное возрождение всех фракций, лимит 7.' },
+    { id: 'reinforcements', name: 'Подкрепления', type: 'action', phase: 'battle', dialBonus: 2, reservesToTanks: 3,
+      note: '+2 к колесу, затем 3 силы из резерва в Баки (нужно хотя бы 3 в резерве).' },
+    { id: 'amal', name: 'Амаль', type: 'action', phase: 'any',
+      note: 'В начале любой фазы: все сбрасывают половину пряности (вверх) в банк.' },
+  ],
   // Richese cache of Liquidation Treachery cards (faction sheet: "a separate cache
   // of 10 Richese Treachery Cards ... not part of your hand").
   RICHESE_LIQUIDATION_CARDS: [
@@ -103,6 +134,7 @@ const DuneModel = {
     { id: 'heighliner-patent', name: 'Патент хайлайнера', type: 'worthless', liquidation: true },
   ],
   NO_FIELD_VALUES: [0, 3, 5],
+  REVIVAL_LIMIT_WITH_RECRUITS: 7,
   // Storm deck (DECK STORM transcription): movement in sectors counter-clockwise,
   // "pause" = the storm does not move, "marker" = reposition to the next faction marker.
   STORM_CARDS: [
@@ -679,10 +711,15 @@ const DuneModel = {
     { site: 'cielago-south', spice: 12 }, { site: 'red-chasm', spice: 8 }, { site: 'cielago-east', spice: 8 },
     { worm: true }, { worm: true }, { littleMaker: true }, { greatMaker: true },
   ],
-  buildTreacheryDeck(seed = 1) {
-    const cards = this.TREACHERY_CARDS.flatMap((template) => Array.from({ length: template.copies }, (_, index) => {
+  buildTreacheryDeck(seed = 1, options = {}) {
+    // `options.expansion` swaps the base deck for the Treachery expansion cards
+    // (`TREACHERY_EXPANSION_CARDS`); `options.includeExpansion` mixes both pools.
+    const pool = options.expansion
+      ? this.TREACHERY_EXPANSION_CARDS
+      : options.includeExpansion ? [...this.TREACHERY_CARDS, ...this.TREACHERY_EXPANSION_CARDS] : this.TREACHERY_CARDS;
+    const cards = pool.flatMap((template) => Array.from({ length: template.copies || 1 }, (_, index) => {
       const { copies, ...card } = template;
-      return { ...card, id: copies > 1 ? `${template.id}-${index + 1}` : template.id };
+      return { ...card, id: (template.copies || 1) > 1 ? `${template.id}-${index + 1}` : template.id };
     }));
     return this.shuffle(cards, seed);
   },
@@ -797,13 +834,22 @@ const DuneModel = {
     if (!occupant) return MoritaniLimit;
     return player?.faction === occupant.faction || this.allied(player?.faction, occupant.faction, state.alliances) ? MoritaniLimit + 1 : MoritaniLimit;
   },
+  // "Recruits" (Treachery expansion): during the round it is played every faction
+  // doubles its free revival rate before any other effect adjusts it.
+  recruitsRevivalBonus(rate, state) {
+    return state && state.recruitsRound === state.round ? Math.max(0, Math.trunc(Number(rate) || 0)) : 0;
+  },
+  revivalForceLimitFor(state) {
+    return state && state.recruitsRound === state.round ? this.REVIVAL_LIMIT_WITH_RECRUITS : 3;
+  },
   freeRevivalLimitFor(state, player) {
     // Low Threshold on the Homeworld card (Grumman 0-7, Tupile 0-10, ...) grants
     // "+1 Free Revival". Tupile is occupancy-aware and covered by CHOAM's own
     // low-threshold rule, so it is counted once.
     const homeworldLow = this.lowThresholdActive(state, player?.faction) ? 1 : 0;
-    return Math.max(this.fremenFreeRevivalLimit(player, state?.alliances), player?.faction === 'choam' && this.choamTupileLowThreshold(state) ? 1 : 0)
+    const base = Math.max(this.fremenFreeRevivalLimit(player, state?.alliances), player?.faction === 'choam' && this.choamTupileLowThreshold(state) ? 1 : 0)
       + homeworldLow;
+    return base + this.recruitsRevivalBonus(base, state);
   },
   setTupileOccupant(state, faction = null) {
     if (!state || (faction !== null && !state.players?.some((entry) => entry.faction === faction))) return { ok: false, reason: 'faction' };
@@ -1655,7 +1701,7 @@ const DuneModel = {
     const traitorDeck = this.assignTraitors(players, seed);
     const tleilaxu = players.find((player) => player.faction === 'tleilaxu');
     if (tleilaxu) tleilaxu.faceDancers = traitorDeck.splice(0, 3);
-    const treacheryDeck = this.buildTreacheryDeck(seed);
+    const treacheryDeck = this.buildTreacheryDeck(seed, { expansion: options?.treacheryExpansion === true, includeExpansion: options?.treacheryExpansion === 'mixed' });
     for (const player of players) {
       const openingCards = player.faction === 'harkonnen' ? 2 : 1;
       for (let i = 0; i < openingCards; i++) if (treacheryDeck.length) player.hand.push(treacheryDeck.shift());
@@ -1761,6 +1807,8 @@ const DuneModel = {
       discoveryTokens: this.shuffle(this.DISCOVERY_TOKENS.map((token) => ({ ...token })), seed + 11),
       discoveryOnMap: [],
       discoveryStormAdjust: 0,
+      recruitsRound: null,
+      harvesterPlayedRound: null,
       spiceDeck: this.shuffle([
         ...this.SPICE_BLOW_DECK.map((card) => ({ ...card })),
         ...(options?.discovery === false ? [] : this.DISCOVERY_CARDS.map((card) => ({ ...card, discovery: true }))),
@@ -2897,6 +2945,28 @@ const DuneModel = {
     const usedLeaders = state.usedLeaders || (state.usedLeaders = []);
     const leadersInTanks = state.leadersInTanks || (state.leadersInTanks = []);
     const prepared = {};
+    // Treachery expansion: special cards may count as a second type ("Shield Snooper",
+    // "Chemistry", "Weirding Way", "Harass and Withdraw").
+    const weaponTypeOf = (plan) => {
+      const card = plan?.weapon;
+      if (!card) return [];
+      // Poison Blade counts as both projectile and poison; Chemistry in the weapon
+      // slot is a poison weapon ("played with another defense").
+      if (card.bothTypes) return ['kinetic', 'poison'];
+      if (card.countsAsWeaponWithDefense) return ['poison'];
+      if (card.countsAsDefenseWithWeapon) return ['kinetic'];
+      return card.weapon ? [card.weapon] : [];
+    };
+    const defenseTypeOf = (plan) => {
+      const card = plan?.defense;
+      if (!card) return [];
+      // Shield Snooper defends both projectile and poison; Weirding Way in the
+      // defense slot is a projectile defense ("played with another weapon").
+      if (card.alsoDefense) return [card.defense, card.alsoDefense].filter(Boolean);
+      if (card.countsAsDefenseWithWeapon) return ['kinetic'];
+      if (card.countsAsWeaponWithDefense) return ['poison'];
+      return card.defense ? [card.defense] : [];
+    };
     // Sardaukar (Emperor faction sheet): "worth two standard forces in battle for
     // dialing, and taking losses, though against the Fremen they are worth just one
     // force each." Karama may cancel the advantage while Battle Plans are formed.
@@ -2970,18 +3040,19 @@ const DuneModel = {
       const defense = rawDefense && battleAdvantage === 'carthag'
         && weapon?.weapon !== 'poison' && rawDefense.defense !== 'poison'
         ? { ...rawDefense, defense: 'poison', countsAsSnooper: true } : rawDefense;
-      if (source.weaponCardId && (!weapon || weapon.type !== 'weapon')) return { ok: false, reason: 'weapon', faction };
-      if (source.defenseCardId && (!defense || defense.type !== 'defense')) return { ok: false, reason: 'defense', faction };
-      if ((weapon || defense) && !leader && !hero) return { ok: false, reason: 'cards-require-fighter', faction };
+      const battleCard = source.battleCardId ? heldCards.get(source.battleCardId) : null;
+      if (source.battleCardId && (!battleCard || battleCard.type !== 'action' || !['battle', 'any'].includes(battleCard.phase))) return { ok: false, reason: 'battle-card', faction };
+      if (battleCard && battleCard.reservesToTanks && Math.max(0, Number(player.reserve) || 0) < battleCard.reservesToTanks) return { ok: false, reason: 'battle-card-reserve', faction };
+      if ((weapon || defense || battleCard) && !leader && !hero) return { ok: false, reason: 'cards-require-fighter', faction };
       const worthlessCardIds = source.worthlessCardIds === undefined ? [] : source.worthlessCardIds;
       if (!Array.isArray(worthlessCardIds) || worthlessCardIds.some((id) => typeof id !== 'string')) return { ok: false, reason: 'worthless', faction };
       if (worthlessCardIds.length && battleAdvantage !== 'tueks-sietch') return { ok: false, reason: 'worthless-site', faction };
       if (worthlessCardIds.some((id) => heldCards.get(id)?.type !== 'worthless')) return { ok: false, reason: 'worthless', faction };
-      const usedCardIds = [source.cheapHeroCardId, source.weaponCardId, source.defenseCardId, ...worthlessCardIds].filter(Boolean);
+      const usedCardIds = [source.cheapHeroCardId, source.weaponCardId, source.defenseCardId, source.battleCardId, ...worthlessCardIds].filter(Boolean);
       if (new Set(usedCardIds).size !== usedCardIds.length) return { ok: false, reason: 'duplicate-card', faction };
       const ecazSupportFaction = options.ecazSupportFaction === 'ecaz' && options.ecazSideFaction === faction ? 'ecaz' : null;
       const battleSpiceBonus = battleAdvantage === 'arrakeen' && spiceStrength > 0 ? 1 : 0;
-      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, sardaukarBonus, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction };
+      prepared[faction] = { player, faction, dial, fedaykinDial, spicePaid, sardaukarBonus, spiceStrength: spiceStrength + battleSpiceBonus, spiceStrengthDeclared: spiceStrength, battleSpiceBonus, leader, leaderOwnerFaction: leader?.id === this.DUKE_VIDAL.id ? 'ecaz' : capturedLeader?.faction || faction, capturedLeader, hero, weapon, defense, battleCard, worthlessCardIds, ixianCyborgDial, ixianSuboidDial, hasTypedIxianForces, cardIds: usedCardIds, kwisatzHaderach: useKwisatzHaderach, ecazSupportFaction };
     }
     const a = prepared[aggressorFaction];
     const b = prepared[defenderFaction];
@@ -3052,6 +3123,43 @@ const DuneModel = {
       worthlessSpiceAwarded[plan.faction] = paid;
     }
     for (const plan of [a, b]) if (plan.kwisatzHaderach) plan.player.kwisatzHaderachUsedThisTurn = true;
+    // Treachery expansion battle cards: "Reinforcements" (+2 dial, 3 reserves into the
+    // Tanks) and "Harass and Withdraw" (undialed forces go back to the reserves).
+    const battleCardNotices = {};
+    for (const plan of [a, b]) {
+      const card = plan.battleCard;
+      if (!card) continue;
+      if (card.dialBonus) {
+        plan.dial += Number(card.dialBonus) || 0;
+        plan.battleCardDialBonus = Number(card.dialBonus) || 0;
+      }
+      if (card.reservesToTanks) {
+        const sent = Math.min(Number(card.reservesToTanks) || 0, Math.max(0, Number(plan.player.reserve) || 0));
+        if (sent) {
+          plan.player.reserve -= sent;
+          state.tanks = (Number(state.tanks) || 0) + sent;
+          plan.player.troops = Math.max(0, (Number(plan.player.troops) || 0) - sent);
+        }
+        plan.battleCardReservesSent = sent;
+      }
+      if (card.id === 'harass-and-withdraw') {
+        // Cancelled by Traitor and by a Face Dancer on the leader; the leader still
+        // dies normally when a weapon kills it.
+        const cancelled = (plan.faction === aggressorFaction ? defenderReveals : aggressorReveals)
+          || !!state.battleState?.pendingFaceDancer;
+        if (!cancelled) {
+          const army = armyFor(plan.faction);
+          const undialed = Math.max(0, (Number(army?.count) || 0) - plan.dial - plan.fedaykinDial);
+          if (undialed) {
+            this.removeArmyForBattle(state, siteId, plan.faction, undialed, 0);
+            plan.player.reserve += undialed;
+            plan.player.troops = Math.max(0, (Number(plan.player.troops) || 0) - undialed);
+            plan.harassWithdrawn = undialed;
+          }
+        } else plan.harassCancelled = true;
+      }
+      battleCardNotices[plan.faction] = { card: card.name || card.id, ...(plan.battleCardDialBonus ? { dialBonus: plan.battleCardDialBonus } : {}), ...(plan.battleCardReservesSent ? { reservesSent: plan.battleCardReservesSent } : {}), ...(plan.harassWithdrawn ? { withdrawn: plan.harassWithdrawn } : {}), ...(plan.harassCancelled ? { harassCancelled: true } : {}) };
+    }
     if (aggressorReveals || defenderReveals) {
       const doubleTraitor = aggressorReveals && defenderReveals;
       const winnerFaction = doubleTraitor ? null : aggressorReveals ? aggressorFaction : defenderFaction;
@@ -3112,11 +3220,19 @@ const DuneModel = {
         fedaykinDialed: { [aggressorFaction]: a.fedaykinDial, [defenderFaction]: b.fedaykinDial },
         spicePaid: battleSpicePaid, spiceStrength: battleSpiceStrength,
         killedLeaders: killed.filter((entry) => entry.leader).map((entry) => ({ faction: entry.faction, id: entry.leader.id, name: entry.leader.name, strength: entry.leader.strength })),
-        spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, ecazSupportLost,
+        spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, ecazSupportLost, battleCards: battleCardNotices,
       };
     }
-    const explosion = (a.weapon?.weapon === 'lasgun' && b.defense?.defense === 'kinetic')
-      || (b.weapon?.weapon === 'lasgun' && a.defense?.defense === 'kinetic');
+    const explosion = (a.weapon?.weapon === 'lasgun' && defenseTypeOf(b).includes('kinetic'))
+      || (b.weapon?.weapon === 'lasgun' && defenseTypeOf(a).includes('kinetic'));
+    const defenseAgainst = (plan, attacker) => {
+      const types = defenseTypeOf(plan);
+      const weaponTypes = weaponTypeOf(attacker);
+      return weaponTypes.some((type) => types.includes(type));
+    };
+    // "Shelled" leaders survive Artillery Strike / Poison Tooth thanks to a defense of
+    // the matching type, then stop counting towards the battle total.
+    const shieldedLeader = (plan, attacker) => defenseAgainst(plan, attacker);
     const killedLeaders = [];
     if (explosion) {
       for (const faction of [aggressorFaction, defenderFaction]) {
@@ -3130,14 +3246,52 @@ const DuneModel = {
       }
       for (const army of armies.slice()) removeAllForces(army.faction);
     } else {
+      // One pass over both sides: a weapon kills the enemy leader unless a matching
+      // defense stops it. "Poison Tooth" ignores a Snooper, "Hunter Seeker" and
+      // "Basilia Weapon" kill before the battle is resolved (still stoppable), while
+      // "Artillery Strike" kills both leaders and lets a Shield save them.
+      const shieldedSides = new Set();
       for (const [attacker, target] of [[a, b], [b, a]]) {
-        if (attacker.weapon && target.leader && target.defense?.defense !== attacker.weapon.weapon) killedLeaders.push({ faction: target.leaderOwnerFaction, leader: { ...target.leader, strength: effectiveLeaderStrength(target, attacker) } });
+        if (!attacker.weapon || !target.leader) continue;
+        const blocked = weaponTypeOf(attacker).some((type) => defenseTypeOf(target).includes(type));
+        // "Not stopped by a Snooper" only ignores the poison defense; a Shield that also
+        // counts as a Snooper (Shield Snooper) still stops a poison weapon.
+        const onlySnooperBlocks = blocked && weaponTypeOf(attacker).every((type) => defenseTypeOf(target).includes(type));
+        const effectivelyBlocked = blocked && !(attacker.weapon.ignoresSnooper && onlySnooperBlocks);
+        if (attacker.weapon.killsBothLeaders) {
+          // "Artillery Strike" is stopped by a Shield (projectile defense); "Poison
+          // Tooth" only by a matching poison defense that also counts as a Snooper.
+          const shielded = attacker.weapon.shieldSaves
+            ? defenseTypeOf(target).includes('kinetic')
+            : effectivelyBlocked;
+          if (shielded) { shieldedSides.add(target.faction); continue; }
+          killedLeaders.push({ faction: target.leaderOwnerFaction, leader: { ...target.leader, strength: effectiveLeaderStrength(target, attacker) }, preResolve: true });
+          continue;
+        }
+        if (effectivelyBlocked) continue;
+        killedLeaders.push({ faction: target.leaderOwnerFaction, leader: { ...target.leader, strength: effectiveLeaderStrength(target, attacker) }, preResolve: !!attacker.weapon.killsBeforeResolve });
       }
+      // "Poison Tooth" and "Artillery Strike" kill both leaders — including the leader
+      // of the faction that played the card, unless a matching defense shields them.
+      if ([a, b].some((plan) => plan.weapon?.killsBothLeaders)) {
+        for (const plan of [a, b]) {
+          if (!plan.leader || shieldedSides.has(plan.faction)) continue;
+          if (killedLeaders.some((entry) => entry.leader.id === plan.leader.id)) continue;
+          const opponent = plan === a ? b : a;
+          killedLeaders.push({ faction: plan.leaderOwnerFaction, leader: { ...plan.leader, strength: effectiveLeaderStrength(plan, opponent) }, preResolve: true });
+        }
+      }
+      // "Surviving (shielded) leaders do not count towards the battle total."
+      for (const plan of [a, b]) if (shieldedSides.has(plan.faction)) plan.leaderShielded = true;
     }
     const deadLeaderIds = new Set(killedLeaders.map(({ leader }) => leader.id));
+    // "Surviving (shielded) leaders do not count towards the battle total" and, when
+    // both leaders are killed, the higher dial wins (leaders never add their strength).
+    const noLeaderScore = killedLeaders.some((entry) => entry.preResolve)
+      || [a, b].some((plan) => plan.leaderShielded && [a, b].some((entry) => entry.weapon?.shieldSaves));
     const score = (plan, opponent) => plan.dial + plan.fedaykinDial * 2 + plan.spiceStrength + (plan.sardaukarBonus || 0)
       + (plan.ecazSupportFaction === 'ecaz' ? Math.ceil(forceCount('ecaz') / 2) : 0)
-      + (plan.leader && !deadLeaderIds.has(plan.leader.id) ? effectiveLeaderStrength(plan, opponent) : 0)
+      + (plan.leader && !deadLeaderIds.has(plan.leader.id) && !noLeaderScore ? effectiveLeaderStrength(plan, opponent) : 0)
       + (plan.kwisatzHaderach && (!plan.leader || !deadLeaderIds.has(plan.leader.id)) ? 2 : 0);
     let winnerFaction = null;
     if (!explosion) winnerFaction = score(a, b) >= score(b, a) ? aggressorFaction : defenderFaction;
@@ -3171,7 +3325,11 @@ const DuneModel = {
       for (const cardId of plan.cardIds) {
         const forcedKeep = keepIds.has(cardId);
         const forcedDiscard = discardIds.has(cardId);
-        const discard = forcedDiscard || (!forcedKeep && (faction !== winnerFaction || options.winnerKeepsCards === false));
+        const played = [plan.weapon, plan.defense, plan.battleCard].find((card) => card && card.id === cardId);
+        // Expansion cards printed "discard after use" always leave the hand; cards
+        // printed "you may keep this card if you win" follow the normal discard rule.
+        const alwaysDiscard = !!played?.discardAlways;
+        const discard = alwaysDiscard || forcedDiscard || (!forcedKeep && (faction !== winnerFaction || options.winnerKeepsCards === false));
         if (!discard) continue;
         const cardIndex = plan.player.hand.findIndex((card) => card.id === cardId);
         if (cardIndex >= 0) {
@@ -3211,6 +3369,7 @@ const DuneModel = {
       killedLeaders: killedLeaders.map(({ faction, leader }) => ({ faction, id: leader.id, name: leader.name, strength: leader.strength })),
       spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, returnedCapturedLeaders, ecazSupportLost,
       cardsDiscarded: Object.fromEntries([aggressorFaction, defenderFaction].map((faction) => [faction, (faction !== winnerFaction || options.winnerKeepsCards === false) ? prepared[faction].cardIds.slice() : []])),
+      battleCards: battleCardNotices,
     };
   },
   transferIxianTypesToTanks(state, army, count) {
@@ -3336,6 +3495,107 @@ const DuneModel = {
     state.pendingGreatMakerVote = null;
     state.active = Number.isInteger(pending.returnActive) ? pending.returnActive : 0;
     return { ok: true, resolved: true, nexus, yesVotes, noVotes: pending.votes.length - yesVotes };
+  },
+  // --- Treachery expansion action cards (non-battle) ---------------------------
+  // A Sandworm devours everything in a territory: spice returns to the Bank and the
+  // forces go to the Tleilaxu Tanks, unless protected by a Fremen alliance.
+  devourWithWorm(state, siteId) {
+    const lostSpice = Math.max(0, Number(state.spiceOnMap[siteId]) || 0);
+    state.spiceOnMap[siteId] = 0;
+    state.spiceBank = (Number(state.spiceBank) || 0) + lostSpice;
+    const survivors = [];
+    let lostForces = 0;
+    for (const army of state.armies[siteId] || []) {
+      if (this.fremenAlliancePermits(army.faction, 'wormProtection', state.alliances)) { survivors.push(army); continue; }
+      const owner = state.players.find((player) => player.faction === army.faction);
+      if (!owner) { survivors.push(army); continue; }
+      if (army.faction === 'ixians') this.transferIxianTypesToTanks(state, army, army.count);
+      owner.troops = Math.max(0, (Number(owner.troops) || 0) - army.count);
+      owner.tanks = (Number(owner.tanks) || 0) + army.count;
+      lostForces += army.count;
+    }
+    state.armies[siteId] = survivors;
+    this.recordWormRideForces(state, siteId, survivors);
+    return { spice: lostSpice, forces: lostForces, survivors: survivors.length };
+  },
+  // "Thumper" resolves a Spice Blow as though Shai-Hulud had been revealed: the last
+  // Spice Blow territory (or the Fremen's chosen sand target) is devoured, then the
+  // Nexus opens. `resolveShaiHulud` returns the devoured territory for the log.
+  resolveShaiHulud(state, sites = []) {
+    const topSpiceSite = state.lastSpiceSite || null;
+    const fremenTarget = state.players?.some((player) => player.faction === 'fremen')
+      && sites.some((site) => site.id === state.fremenWormTarget && site.terrain === 'sand')
+      ? state.fremenWormTarget : null;
+    const siteId = fremenTarget || topSpiceSite;
+    if (!siteId) return null;
+    const devoured = this.devourWithWorm(state, siteId);
+    state.lastSpiceSite = siteId;
+    return { siteId, ...devoured };
+  },
+  // "Thumper": play at the start of the Spice Blow phase instead of revealing the
+  // next Spice Blow card — a Sandworm appears as though Shai-Hulud had been revealed.
+  playThumper(state, faction) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!state || !player || state.phase !== 1 || state.spiceBlowResolved) return { ok: false, reason: 'phase' };
+    const index = (player.hand || []).findIndex((card) => card.id === 'thumper');
+    if (index < 0) return { ok: false, reason: 'card' };
+    const [card] = player.hand.splice(index, 1);
+    (state.treacheryDiscard || (state.treacheryDiscard = [])).push(card);
+    const worms = this.resolveShaiHulud(state, []);
+    state.spiceBlowResolved = true;
+    state.nexusRound = state.round;
+    state.nexusWindowOpen = true;
+    return { ok: true, faction, worms, nexus: true };
+  },
+  // "Harvester": play right after a spice blow — double the spice in that territory.
+  playHarvester(state, faction) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!state || !player || state.phase !== 1 || !state.lastSpiceSite) return { ok: false, reason: 'phase' };
+    if (state.harvesterPlayedRound === state.round) return { ok: false, reason: 'used' };
+    const index = (player.hand || []).findIndex((card) => card.id === 'harvester');
+    if (index < 0) return { ok: false, reason: 'card' };
+    const siteId = state.lastSpiceSite;
+    const current = Math.max(0, Number(state.spiceOnMap[siteId]) || 0);
+    if (!current) return { ok: false, reason: 'spice' };
+    const extra = Math.min(current, Math.max(0, Number(state.spiceBank) || 0));
+    const [card] = player.hand.splice(index, 1);
+    (state.treacheryDiscard || (state.treacheryDiscard = [])).push(card);
+    state.spiceOnMap[siteId] = current + extra;
+    state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - extra);
+    state.harvesterPlayedRound = state.round;
+    return { ok: true, faction, siteId, added: extra, total: state.spiceOnMap[siteId] };
+  },
+  // "Recruits": played during Revival — all factions double their current free revival
+  // rates and the normal revival limit becomes 7 for this round.
+  playRecruits(state, faction) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!state || !player || state.phase !== 4) return { ok: false, reason: 'phase' };
+    if (state.recruitsRound === state.round) return { ok: false, reason: 'used' };
+    const index = (player.hand || []).findIndex((card) => card.id === 'recruits');
+    if (index < 0) return { ok: false, reason: 'card' };
+    const [card] = player.hand.splice(index, 1);
+    (state.treacheryDiscard || (state.treacheryDiscard = [])).push(card);
+    state.recruitsRound = state.round;
+    return { ok: true, faction, limit: this.REVIVAL_LIMIT_WITH_RECRUITS };
+  },
+  // "Amal": at the beginning of any phase every player discards half of their spice
+  // (rounded up) to the Spice Bank.
+  playAmal(state, faction) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!state || !player) return { ok: false, reason: 'faction' };
+    const index = (player.hand || []).findIndex((card) => card.id === 'amal');
+    if (index < 0) return { ok: false, reason: 'card' };
+    const [card] = player.hand.splice(index, 1);
+    (state.treacheryDiscard || (state.treacheryDiscard = [])).push(card);
+    const lost = {};
+    for (const entry of state.players) {
+      const half = Math.ceil(Math.max(0, Number(entry.spice) || 0) / 2);
+      if (!half) continue;
+      entry.spice -= half;
+      lost[entry.faction] = half;
+      state.spiceBank = (Number(state.spiceBank) || 0) + half;
+    }
+    return { ok: true, faction, lost };
   },
   resolveSpiceBlow(state, sites = []) {
     const events = [];
@@ -3477,26 +3737,8 @@ const DuneModel = {
             if ((Number(state.advancedSpiceBlowCount) || 0) === 0) state.lastSpiceSiteA = null;
             else state.lastSpiceSiteB = null;
           }
-          const lostSpice = state.spiceOnMap[siteId] || 0;
-          state.spiceOnMap[siteId] = 0;
-          state.spiceBank = (state.spiceBank || 0) + lostSpice;
-          const forces = state.armies[siteId] || [];
-          let lostForces = 0;
-          const survivors = [];
-          for (const army of forces) {
-            const protectedByFremen = this.fremenAlliancePermits(army.faction, 'wormProtection', state.alliances);
-            if (protectedByFremen) { survivors.push(army); continue; }
-            const player = state.players.find((p) => p.faction === army.faction);
-            if (player) {
-              if (army.faction === 'ixians') this.transferIxianTypesToTanks(state, army, army.count);
-              player.troops = Math.max(0, player.troops - army.count);
-              player.tanks += army.count;
-              lostForces += army.count;
-            } else survivors.push(army);
-          }
-          state.armies[siteId] = survivors;
-          this.recordWormRideForces(state, siteId, survivors);
-          events.push(`${fremenTarget ? 'Фримены направили червя' : 'Шай-Хулуд поглотил'}: ${lostSpice} пряности и ${lostForces} войск в ${siteId}; Фримены и допущенные союзники защищены.`);
+          const devoured = this.devourWithWorm(state, siteId);
+          events.push(`${fremenTarget ? 'Фримены направили червя' : 'Шай-Хулуд поглотил'}: ${devoured.spice} пряности и ${devoured.forces} войск в ${siteId}; Фримены и допущенные союзники защищены.`);
         }
         this.discardSpiceCard(state, card);
         events.push('Возник Nexus.');
@@ -5171,7 +5413,7 @@ const DuneModel = {
     for (const player of state.players) {
       let revived = 0;
       const freeLimit = this.freeRevivalLimitFor(state, player);
-      while (player.tanks > 0 && player.revivedThisTurn < Math.min(3, freeLimit)) {
+      while (player.tanks > 0 && player.revivedThisTurn < Math.min(this.revivalForceLimitFor(state), freeLimit)) {
         const result = this.reviveOne(player, 2, false, freeLimit);
         if (!result.ok) break;
         revived++;

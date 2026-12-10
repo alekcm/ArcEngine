@@ -118,6 +118,9 @@
     pendingGreatMakerVote: null,
     pendingFremenBlessMaker: null,
     greatMakerWormRideRound: null,
+    recruitsRound: null,
+    harvesterPlayedRound: null,
+    treacheryExpansion: false,
     wormRideSites: [],
     wormRideForces: {},
     fremenWormTarget: null,
@@ -511,10 +514,13 @@
     state.nexusDiscard = Array.isArray(raw.nexusDiscard) ? raw.nexusDiscard : [];
     state.nexusPlayed = raw.nexusPlayed && typeof raw.nexusPlayed === 'object' ? raw.nexusPlayed : null;
     state.discoveryEnabled = raw.discoveryEnabled !== false;
+    state.treacheryExpansion = raw.treacheryExpansion === true;
     state.spiceDeckBase = Array.isArray(raw.spiceDeckBase) && raw.spiceDeckBase.length ? raw.spiceDeckBase : DuneModel.SPICE_BLOW_DECK.map((card) => ({ ...card }));
     state.discoveryTokens = Array.isArray(raw.discoveryTokens) ? raw.discoveryTokens : DuneModel.shuffle(DuneModel.DISCOVERY_TOKENS.map((token) => ({ ...token })), state.rngSeed + 11);
     state.discoveryOnMap = Array.isArray(raw.discoveryOnMap) ? raw.discoveryOnMap.filter((entry) => entry && typeof entry.siteId === 'string' && entry.token) : [];
     state.discoveryStormAdjust = Number.isInteger(raw.discoveryStormAdjust) ? raw.discoveryStormAdjust : 0;
+    state.recruitsRound = Number.isInteger(raw.recruitsRound) ? raw.recruitsRound : null;
+    state.harvesterPlayedRound = Number.isInteger(raw.harvesterPlayedRound) ? raw.harvesterPlayedRound : null;
     state.stormOverride = Number.isInteger(raw.stormOverride) && raw.stormOverride >= 0 && raw.stormOverride <= 10 ? raw.stormOverride : null;
     state.stormMovementPreview = raw.stormMovementPreview && Number.isFinite(Number(raw.stormMovementPreview.movement))
       ? { movement: Math.max(0, Math.min(40, Number(raw.stormMovementPreview.movement))), dice: Array.isArray(raw.stormMovementPreview.dice) ? raw.stormMovementPreview.dice.map((n) => Math.max(0, Math.min(20, Number(n) || 0))) : null, kind: ['initial', 'weather-control', 'storm'].includes(raw.stormMovementPreview.kind) ? raw.stormMovementPreview.kind : 'storm' } : null;
@@ -1115,9 +1121,33 @@
         ? (active.hand || []).find((card) => card.type === 'action' && card.id.startsWith('karama')) : null;
       const blessMakerForm = blessMakerCard
         ? `<form class="phase-action-form" id="blessMakerForm"><b>Karama · Bless the Maker</b><small class="action-status">Один раз за игру вызовите Шай-Хулуда в любую песчаную область во время Nexus.</small><label>Территория<select name="site">${sandSites.map((site) => `<option value="${site.id}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Вызвать Шай-Хулуда</button></form>` : '';
+      // Treachery expansion: Thumper (before the reveal) and Harvester (after a blow).
+      const spiceBlowExtras = [];
+      if (active.hand?.some((card) => card.id === 'thumper') && !state.spiceBlowResolved) {
+        spiceBlowExtras.push(`<form class="phase-action-form" id="thumperForm"><b>Трампетер</b><small class="action-status">Вместо открытия карты пряности вызовите Шай-Хулуда: червь поглотит пряность и силы в последней области вспышки, затем откроется Nexus.</small><button class="context-action" type="submit">Сыграть Трампетер</button></form>`);
+      }
+      if (active.hand?.some((card) => card.id === 'harvester') && state.lastSpiceSite && state.harvesterPlayedRound !== state.round) {
+        spiceBlowExtras.push(`<form class="phase-action-form" id="harvesterForm"><b>Комбайн</b><small class="action-status">Удвойте пряность вспышки в «${safeText(SITES.find((site) => site.id === state.lastSpiceSite)?.name || state.lastSpiceSite)}» из банка.</small><button class="context-action" type="submit">Сыграть Комбайн</button></form>`);
+      }
       const nexusAllianceForm = nexusOpen
         ? `<form class="phase-action-form" id="nexusAllianceForm"><b>Альянсы Nexus</b><small class="action-status">На этом локальном столе отметьте достигнутые договорённости. У фракции может быть только один союзник; сначала разорвите старый союз.</small><label>Фракция<select name="faction">${state.players.map((entry, index) => `<option value="${entry.faction}"${entry.faction === active.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><label>Союзник<select name="ally"><option value="">Разорвать союз выбранной фракции</option>${state.players.map((entry) => `<option value="${entry.faction}">${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Записать договорённость</button>${state.alliances.length ? `<small class="action-status">Сейчас: ${state.alliances.map((alliance) => (Array.isArray(alliance) ? alliance : alliance.members || []).map((id) => safeText(faction(id).name)).join(' + ')).join(' · ')}</small>` : ''}</form>` : '';
-      panel.innerHTML = `${forecast}${callSandworms}${blessMakerForm}${nexusAllianceForm}${fremenPermissionForms}`;
+      panel.innerHTML = `${forecast}${spiceBlowExtras.join('')}${callSandworms}${blessMakerForm}${nexusAllianceForm}${fremenPermissionForms}`;
+      const thumperForm = $('thumperForm');
+      if (thumperForm) thumperForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const result = DuneModel.playThumper(state, active.faction);
+        if (!result.ok) { showToast('Трампетер нельзя сыграть сейчас.'); return; }
+        addLog(`«${faction(active.faction).name}» сыграли Трампетер: ${result.worms ? `Шай-Хулуд поглотил ${result.worms.spice} пряности и ${result.worms.forces} сил в «${SITES.find((site) => site.id === result.worms.siteId)?.name || result.worms.siteId}».` : 'вызван Шай-Хулуд.'} Открыт Nexus.`);
+        render();
+      });
+      const harvesterForm = $('harvesterForm');
+      if (harvesterForm) harvesterForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const result = DuneModel.playHarvester(state, active.faction);
+        if (!result.ok) { showToast('Комбайн нельзя сыграть сейчас.'); return; }
+        addLog(`Комбайн «${faction(active.faction).name}»: вспышка удвоена, добавлено ${result.added} пряности (всего ${result.total}).`);
+        render();
+      });
       const blessForm = $('blessMakerForm');
       if (blessForm) blessForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1543,6 +1573,9 @@
       const defenses = (combatPlayer.hand || []).filter((card) => card.type === 'defense' && voiceMustAvoid !== 'defense');
       const worthlessBattleCards = declaredAdvantage === 'tueks-sietch'
         ? (combatPlayer.hand || []).filter((card) => card.type === 'worthless') : [];
+      // Treachery expansion: action cards played "in place of a weapon or defense".
+      const extraBattleCards = (combatPlayer.hand || []).filter((card) => card.type === 'action'
+        && ['battle', 'any'].includes(card.phase) && !(card.reservesToTanks && Math.max(0, Number(combatPlayer.reserve) || 0) < card.reservesToTanks));
       const cardOptions = (cards, allowNone = true) => `${allowNone ? '<option value="">Не использовать</option>' : ''}${cards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}`;
       const weaponOptions = cardOptions(weapons, voiceMustPlay !== 'weapon');
       const defenseOptions = cardOptions(defenses, voiceMustPlay !== 'defense');
@@ -1641,7 +1674,7 @@
         ? `Голос Бене Гессерит: ${voiceDirective.mode === 'play' ? 'разыграть' : 'не разыгрывать'} ${({ weapon: 'оружие', defense: 'защиту', 'cheap-hero': 'дешёвого героя' })[voiceDirective.element]}.`
         : 'Голос не ограничивает план: подходящей карты нет.' : '';
       const submittedName = submitted[0] ? faction(submitted[0]).name : null;
-      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
+      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${extraBattleCards.length ? `<label>Особая карта в бою<select name="battleCard"><option value="">Не играть</option>${extraBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.note || '')}</option>`).join('')}</select></label>` : ''}${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
       $('battlePlanForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1654,8 +1687,9 @@
         if (fighter.startsWith('hero:')) plan.cheapHeroCardId = fighter.slice(5);
         if (form.get('weapon')) plan.weaponCardId = form.get('weapon');
         if (form.get('defense')) plan.defenseCardId = form.get('defense');
+        if (form.get('battleCard')) plan.battleCardId = form.get('battleCard');
         const result = DuneModel.submitBattlePlan(state, sideFaction, plan, SITES);
-        if (!result.ok) { showToast(({ dial: 'Количество на колесе должно соответствовать войскам в области.', 'leader-required': 'Нужно выбрать доступного лидера или дешёвого героя.', leader: 'Этот лидер недоступен: он уже сражался или находится в Баках.', weapon: 'Выбранная карта не является оружием.', defense: 'Выбранная карта не является защитой.', 'cards-require-fighter': 'Оружие и защита требуют лидера или дешёвого героя.', hero: 'Дешёвого героя нет в руке.', kwisatz: 'Квизац Хадерах недоступен или уже использован в этом раунде.', 'kwisatz-fighter': 'Квизац Хадерах может сопровождать только лидера или дешёвого героя.', 'voice-play': 'Голос требует разыграть выбранный элемент плана.', 'voice-avoid': 'Голос запрещает разыгрывать выбранный элемент плана.', fedaykin: 'Количество Федайкинов в плане превышает доступное.', 'spice-dial': 'Укажите целое число пряностей не больше количества обычных войск на колесе.', spice: `Не хватает пряности: нужно ${result.cost || plan.spiceStrength * battleSpiceRate}.`, location: 'В этой области сражаться нельзя.' })[result.reason] || 'План боя не прошёл проверку.'); return; }
+        if (!result.ok) { showToast(({ dial: 'Количество на колесе должно соответствовать войскам в области.', 'leader-required': 'Нужно выбрать доступного лидера или дешёвого героя.', leader: 'Этот лидер недоступен: он уже сражался или находится в Баках.', weapon: 'Выбранная карта не является оружием.', defense: 'Выбранная карта не является защитой.', 'battle-card': 'Эта карта не играется в бою.', 'battle-card-reserve': 'Для этой карты нужно не меньше 3 сил в резерве.', 'cards-require-fighter': 'Оружие и защита требуют лидера или дешёвого героя.', hero: 'Дешёвого героя нет в руке.', kwisatz: 'Квизац Хадерах недоступен или уже использован в этом раунде.', 'kwisatz-fighter': 'Квизац Хадерах может сопровождать только лидера или дешёвого героя.', 'voice-play': 'Голос требует разыграть выбранный элемент плана.', 'voice-avoid': 'Голос запрещает разыгрывать выбранный элемент плана.', fedaykin: 'Количество Федайкинов в плане превышает доступное.', 'spice-dial': 'Укажите целое число пряностей не больше количества обычных войск на колесе.', spice: `Не хватает пряности: нужно ${result.cost || plan.spiceStrength * battleSpiceRate}.`, location: 'В этой области сражаться нельзя.' })[result.reason] || 'План боя не прошёл проверку.'); return; }
         if (result.waiting) {
           addLog(`План боя фракции «${faction(sideFaction).name}» закрыт. Передайте устройство фракции «${faction(result.nextFaction).name}».`);
           render();
@@ -1744,7 +1778,8 @@
       const isTleilaxu = active.faction === 'tleilaxu';
       const isUnlimitedRevival = isTleilaxu || active.faction === 'choam';
       const revivalCost = isUnlimitedRevival ? 1 : 2;
-      const forceLimit = (state.revivalForceLimitBoostFactions || []).includes(active.faction) ? 5 : 3;
+      const forceLimit = (state.revivalForceLimitBoostFactions || []).includes(active.faction)
+        ? 5 : DuneModel.revivalForceLimitFor(state);
       const remainingLimit = isUnlimitedRevival ? Math.max(0, Number(active.tanks) || 0) : Math.max(0, forceLimit - (active.revivedThisTurn || 0));
       const freeRevivalLimit = isTleilaxu || state.choamBlockedFreeRevivalFactions?.includes(active.faction) ? 0 : DuneModel.freeRevivalLimitFor(state, active);
       const freeLeft = Math.max(0, freeRevivalLimit - (active.revivedThisTurn || 0));
@@ -1762,6 +1797,8 @@
       const revivalBoostTargets = state.players.filter((entry) => entry.faction !== 'tleilaxu' && !entry.revivalDone);
       const revivalBoostFormHtml = isTleilaxu && !active.revivalDone && !state.tleilaxuRevivalBoostSetThisRound && revivalBoostTargets.length
         ? `<form class="phase-action-form" id="tleilaxuRevivalBoostForm"><b>Tleilaxu · Force Revival</b><small class="action-status">Выберите любую группу других фракций, для которой в этом раунде лимит возрождения сил увеличится с 3 до 5.</small>${revivalBoostTargets.map((entry) => `<label class="check-row"><input type="checkbox" name="factions" value="${safeText(entry.faction)}"> ${safeText(faction(entry.faction).name)}</label>`).join('')}<button class="context-action" type="submit">Установить лимиты</button></form>` : '';
+      const recruitsForm = active.hand?.some((card) => card.id === 'recruits') && state.recruitsRound !== state.round
+        ? `<form class="phase-action-form" id="recruitsForm"><b>Новобранцы</b><small class="action-status">Удвойте бесплатное возрождение всех фракций и поднимите лимит до 7 до конца раунда.</small><button class="context-action" type="submit">Сыграть Новобранцев</button></form>` : '';
       const leaderCandidates = DuneModel.leaderRevivalCandidates(state, active.faction);
       const infiltrationCards = isTleilaxu && !active.revivalDone ? (active.faceDancers || []).filter((card) => card.faction !== 'tleilaxu' && !(active.revealedFaceDancerFactions || []).includes(card.faction)) : [];
       const infiltrationTargets = infiltrationCards.flatMap((card) => SITES.filter((site) => (state.armies[site.id] || []).some((army) => army.faction === card.faction && army.count > 0)).map((site) => ({ site, faction: card.faction })));
@@ -1780,7 +1817,7 @@
         : active.leaderRevivedThisTurn ? '<small class="action-status">Лидер уже возрождён в этом раунде.</small>' : '';
       const kwisatzRevival = DuneModel.canReviveKwisatzHaderach(state, active.faction) && !active.leaderRevivedThisTurn
         ? '<button class="context-action" id="reviveKwisatz">Возродить Квизац Хадерах · 2 пряности</button>' : '';
-      panel.innerHTML = `<div class="action-player-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${infiltrationFormHtml}${maxCanRevive ? `<form class="phase-action-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check-row"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="action-status">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="context-action" type="submit">Возродить войска</button></form>` : '<small class="action-status">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}${tleilaxuPlacement}<button class="context-action turn-done" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
+      panel.innerHTML = `<div class="action-player-title">Возрождение: <b>${safeText(faction(active.faction).name)}</b></div>${faceDancerStatus}${revivalBoostFormHtml}${recruitsForm}${infiltrationFormHtml}${maxCanRevive ? `<form class="phase-action-form" id="revivalForm"><b>Войска из Баков → резерв</b>${active.faction === 'ixians' ? `<label>Тип сил<select id="ixianRevivalType" name="ixianForceType">${active.suboidTanks > 0 ? '<option value="suboid" selected>Субоиды</option>' : ''}${active.cyborgTanks > 0 ? `<option value="cyborg"${active.suboidTanks > 0 ? '' : ' selected'}>Киборги</option>` : ''}</select></label>` : ''}<label>Количество<input id="ixianRevivalCount" name="count" type="number" min="0" max="${maxCanRevive}" value="${defaultCount}" required></label>${canReviveFedaykin && maxCanRevive ? '<label class="check-row"><input name="reviveFedaykin" type="checkbox"> Включить одно войско Федайкинов</label>' : ''}<small class="action-status">${active.faction === 'ixians' ? `Лимит ${forceLimit} · субоиды: бесплатно в пределах ${freeLeft}, затем ${revivalCost} пряности; киборги: 3 пряности каждый, без бесплатного возрождения` : isUnlimitedRevival ? 'Без лимита; 1 пряность за войско' : `Лимит ${forceLimit} · бесплатно: до ${freeLeft} · платно: 2 пряности за войско`} · осталось ${active.tanks} в Баках${active.faction === 'fremen' ? ` · Федайкинов в Баках: ${active.fedaykinTanks || 0}` : ''}</small><button class="context-action" type="submit">Возродить войска</button></form>` : '<small class="action-status">Сейчас нельзя возродить войска по лимиту или запасу.</small>'}${leaderRevival}${kwisatzRevival}${tleilaxuPlacement}<button class="context-action turn-done" id="finishRevivalTurn">Завершить возрождение фракции <b>→</b></button>`;
       const revivalBoostForm = $('tleilaxuRevivalBoostForm');
       if (revivalBoostForm) revivalBoostForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1819,6 +1856,14 @@
           render();
         });
       }
+      const recruitsEl = $('recruitsForm');
+      if (recruitsEl) recruitsEl.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const result = DuneModel.playRecruits(state, active.faction);
+        if (!result.ok) { showToast('Новобранцев нельзя сыграть сейчас.'); return; }
+        addLog(`«${faction(active.faction).name}» сыграли Новобранцев: бесплатное возрождение всех фракций удвоено, лимит возрождения — ${result.limit}.`);
+        render();
+      });
       const tleilaxuPlacementForm = $('tleilaxuPlacementForm');
       if (tleilaxuPlacementForm) tleilaxuPlacementForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -2368,8 +2413,22 @@
     } else if (prompt) {
       forms.push(`<div class="auction-summary">Ожидается публичный ответ фракции «${safeText(faction(prompt.target).name)}» на вопрос: «${safeText(prompt.question)}».</div>`);
     }
+    // Treachery expansion "Amal": at the beginning of any phase every faction sends
+    // half of its spice (rounded up) to the Spice Bank.
+    if ((active.hand || []).some((card) => card.id === 'amal')) {
+      forms.push(`<form class="phase-action-form" id="amalForm"><b>Амаль</b><small class="action-status">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="context-action" type="submit">Сыграть Амаль</button></form>`);
+    }
     if (!forms.length) return;
     panel.insertAdjacentHTML('beforeend', forms.join(''));
+    const amalForm = $('amalForm');
+    if (amalForm) amalForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const result = DuneModel.playAmal(state, active.faction);
+      if (!result.ok) { showToast('Амаль можно сыграть только когда карта в руке.'); return; }
+      const total = Object.values(result.lost).reduce((sum, value) => sum + value, 0);
+      addLog(`«${faction(active.faction).name}» сыграли Амаль: все фракции отдали в банк ${total} пряности.`);
+      render();
+    });
 
     const tupileOccupantForm = $('tupileOccupantForm');
     if (tupileOccupantForm) tupileOccupantForm.addEventListener('submit', (event) => {
@@ -2866,7 +2925,8 @@
     const stormDeckMode = $('stormDeckToggle')?.checked === true;
     const discovery = $('discoveryToggle')?.checked !== false;
     const leaderSkills = $('leaderSkillsToggle')?.checked === true;
-    const initial = DuneModel.createGame(state.roster, { maxRounds: state.maxRounds, discovery, leaderSkills });
+    const treacheryExpansion = $('treacheryExpansionToggle')?.checked === true;
+    const initial = DuneModel.createGame(state.roster, { maxRounds: state.maxRounds, discovery, leaderSkills, treacheryExpansion });
     initial.advancedCollection = state.advancedCollection;
     initial.advancedSpiceBlows = state.advancedSpiceBlows;
     if (stormDeckMode) {
@@ -2874,7 +2934,7 @@
       initial.stormDeck = DuneModel.buildStormDeck(initial.rngSeed);
     }
     state.players = initial.players;
-    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
+    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'recruitsRound', 'harvesterPlayedRound', 'treacheryExpansion', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
     state.active = initial.active; state.round = 1; state.phase = 0; state.selectedSite = null; state.log = [];
     $('lobbyOverlay').classList.add('hidden');
     addLog(`Стол открыт: ${state.players.length} фракции, максимум ${state.maxRounds} раундов. Активна «${faction(player().faction).name}».`);
