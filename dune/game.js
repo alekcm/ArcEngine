@@ -303,6 +303,11 @@
         prediction: p.prediction && typeof p.prediction.faction === 'string' && Number.isInteger(Number(p.prediction.round))
           ? { faction: p.prediction.faction, round: Math.max(1, Math.min(10, Number(p.prediction.round))) } : null,
         goldenPathUsed: !!p.goldenPathUsed,
+        nexusCards: Array.isArray(p.nexusCards) ? p.nexusCards.filter((card) => card && typeof card.id === 'string') : [],
+        richeseKaramaUsed: !!p.richeseKaramaUsed,
+        ecazDiscKaramaUsed: !!p.ecazDiscKaramaUsed,
+        ixianCardPeekPending: !!p.ixianCardPeekPending,
+        ixianCardChoices: Array.isArray(p.ixianCardChoices) ? p.ixianCardChoices.filter((card) => card && typeof card.id === 'string') : [],
         blessMakerUsed: !!p.blessMakerUsed,
         guildBlockadeUsed: !!p.guildBlockadeUsed,
         vendettaUsed: !!p.vendettaUsed,
@@ -354,7 +359,9 @@
     }
     state.spiceOnMap = raw.spiceOnMap && typeof raw.spiceOnMap === 'object' ? raw.spiceOnMap : {};
     state.spiceBank = Number.isFinite(Number(raw.spiceBank)) ? Math.max(0, Number(raw.spiceBank)) : Math.max(0, 564 - state.players.reduce((sum, p) => sum + p.spice, 0));
-    state.treacheryDeck = Array.isArray(raw.treacheryDeck) ? raw.treacheryDeck : DuneModel.buildTreacheryDeck((Number(raw.rngSeed) >>> 0) || 1);
+    state.treacheryDeck = Array.isArray(raw.treacheryDeck) && raw.treacheryDeck.length
+      ? raw.treacheryDeck
+      : DuneModel.buildTreacheryDeck((Number(raw.rngSeed) >>> 0) || 1, state.treacheryExpansion === 'mixed' ? { includeExpansion: true } : { expansion: state.treacheryExpansion === true });
     if (needsCardMigration) for (const player of state.players) {
       const initialCount = player.faction === 'harkonnen' ? 2 : 1;
       while (player.hand.length < initialCount && state.treacheryDeck.length) player.hand.push(state.treacheryDeck.shift());
@@ -509,12 +516,12 @@
     }
     state.auctionMethod = ['once-around', 'silent'].includes(raw.auctionMethod) ? raw.auctionMethod : null;
     state.sardaukar = raw.sardaukar && typeof raw.sardaukar === 'object' ? raw.sardaukar : { total: 5, reserve: 5 };
-    state.strongholdCards = raw.strongholdCards && typeof raw.strongholdCards === 'object' ? raw.strongholdCards : {};
+    state.strongholdCards = raw.strongholdCards && typeof raw.strongholdCards === 'object' && Object.keys(raw.strongholdCards).length ? raw.strongholdCards : DuneModel.dealStrongholdCards(state);
     state.nexusDeck = Array.isArray(raw.nexusDeck) ? raw.nexusDeck.filter((card) => card && typeof card.faction === 'string') : DuneModel.buildNexusDeck(state.rngSeed);
     state.nexusDiscard = Array.isArray(raw.nexusDiscard) ? raw.nexusDiscard : [];
     state.nexusPlayed = raw.nexusPlayed && typeof raw.nexusPlayed === 'object' ? raw.nexusPlayed : null;
     state.discoveryEnabled = raw.discoveryEnabled !== false;
-    state.treacheryExpansion = raw.treacheryExpansion === true;
+    state.treacheryExpansion = ['true', true, 'mixed'].includes(raw.treacheryExpansion) ? raw.treacheryExpansion : false;
     state.spiceDeckBase = Array.isArray(raw.spiceDeckBase) && raw.spiceDeckBase.length ? raw.spiceDeckBase : DuneModel.SPICE_BLOW_DECK.map((card) => ({ ...card }));
     state.discoveryTokens = Array.isArray(raw.discoveryTokens) ? raw.discoveryTokens : DuneModel.shuffle(DuneModel.DISCOVERY_TOKENS.map((token) => ({ ...token })), state.rngSeed + 11);
     state.discoveryOnMap = Array.isArray(raw.discoveryOnMap) ? raw.discoveryOnMap.filter((entry) => entry && typeof entry.siteId === 'string' && entry.token) : [];
@@ -1010,7 +1017,31 @@
       const mobileChoices = SITES.filter((site) => site.id !== 'hidden-mobile-stronghold');
       const ixianStrongholdMoveHtml = ixians && mobileArmy && state.hiddenMobileStrongholdSiteId && state.round >= 2 && state.ixianStrongholdMovedRound !== state.round
         ? `<form class="phase-action-form" id="ixianStrongholdMoveForm"><b>Иксиане · скрытая крепость</b><small class="action-status">До раскрытия хода бури переместите крепость на 1–3 соседние территории без повторов. В каждой территории с пряностью соберите до 2 за силу в крепости.</small><label>Шаг 1<select name="step1" required><option value="">Остановиться</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 2 · необязательно<select name="step2"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Шаг 3 · необязательно<select name="step3"><option value="">Не идти дальше</option>${mobileChoices.map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Переместить крепость</button></form>` : '';
-      panel.innerHTML = `${predictionFormHtml}${previewText}${weatherFormHtml}${atomicsFormHtml}${ixianStrongholdMoveHtml}${state.shieldWallDestroyed ? '<div class="auction-summary">Shield Wall разрушена: буря затрагивает Арракин, Кархаг и Имперский бассейн.</div>' : ''}`;
+      // Ecological station owner (no rule assigns it automatically in the base game, so the
+      // table pins the owner here) and the Wind Pass / discovery-weather storm shift.
+      const ecoStationFormHtml = `<form class="phase-action-form" id="ecoStationOwnerForm"><b>Экологическая станция</b><small class="action-status">Отметьте, кто владеет станцией: при карте «Буря стоит» он сможет сдвинуть бурю на один сектор.</small><label>Владелец<select name="faction"><option value="">Нет владельца</option>${state.players.map((entry) => `<option value="${safeText(entry.faction)}"${state.ecologicalStationFaction === entry.faction ? ' selected' : ''}>${safeText(faction(entry.faction).name)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сохранить владельца</button></form>`;
+      const weatherLocation = (state.discoveryOnMap || []).find((entry) => entry.revealed && entry.token.id === 'discovery-weather'
+        && (state.armies[entry.siteId] || []).some((army) => army.faction === active.faction && army.count > 0));
+      const stormAdjustFormHtml = weatherLocation ? `<form class="phase-action-form" id="stormAdjustForm"><b>Ветровой проход</b><small class="action-status">Открытая локация «Ветровой проход» с вашими силами может сдвинуть бурю на один сектор вперёд или назад в этом раунде.</small><label>Сдвиг<select name="adjust"><option value="0"${(state.discoveryStormAdjust || 0) === 0 ? ' selected' : ''}>Без сдвига</option><option value="1"${state.discoveryStormAdjust === 1 ? ' selected' : ''}>На 1 вперёд</option><option value="-1"${state.discoveryStormAdjust === -1 ? ' selected' : ''}>На 1 назад</option></select></label><button class="context-action" type="submit">Применить сдвиг бури</button></form>` : '';
+      panel.innerHTML = `${predictionFormHtml}${previewText}${weatherFormHtml}${ecoStationFormHtml}${stormAdjustFormHtml}${atomicsFormHtml}${ixianStrongholdMoveHtml}${state.shieldWallDestroyed ? '<div class="auction-summary">Shield Wall разрушена: буря затрагивает Арракин, Кархаг и Имперский бассейн.</div>' : ''}`;
+      const ecoStationOwnerForm = $('ecoStationOwnerForm');
+      if (ecoStationOwnerForm) ecoStationOwnerForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const owner = String(new FormData(ecoStationOwnerForm).get('faction') || '') || null;
+        const result = DuneModel.setEcologicalStation(state, owner);
+        if (!result.ok) { showToast('Не удалось сохранить владельца станции.'); return; }
+        addLog(owner ? `Экологическая станция закреплена за «${faction(owner).name}».` : 'Экологическая станция осталась без владельца.');
+        render();
+      });
+      const stormAdjustForm = $('stormAdjustForm');
+      if (stormAdjustForm) stormAdjustForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const adjust = Number(new FormData(stormAdjustForm).get('adjust'));
+        const result = DuneModel.setDiscoveryStormAdjust(state, active.faction, adjust);
+        if (!result.ok) { showToast('Сдвиг бури доступен только в области «Ветровой проход» с вашими силами.'); return; }
+        addLog(result.adjust ? `«${faction(active.faction).name}» используют Ветровой проход: буря сдвинется на ${result.adjust > 0 ? '+1' : '-1'}.` : 'Сдвиг бури отменён.');
+        render();
+      });
       const ixianStrongholdMoveForm = $('ixianStrongholdMoveForm');
       if (ixianStrongholdMoveForm) ixianStrongholdMoveForm.addEventListener('submit', (event) => {
         event.preventDefault();
@@ -1588,6 +1619,10 @@
         'sietch-tabr': 'Ситч Табр: после победы получите из банка половину (округляя вниз) силы, выставленной противником на колесе.',
         'tueks-sietch': 'Ситч Туэка: получите из банка 2 пряности за каждую сыгранную Worthless-карту.',
       })[declaredAdvantage] || '';
+      const dealtStrongholdCard = state.strongholdCards?.[declaredAdvantage];
+      const strongholdCardLine = dealtStrongholdCard && DuneModel.strongholdCardName
+        ? `<div class="auction-summary">Карта крепостей: «${safeText(DuneModel.strongholdCardName(dealtStrongholdCard))}» — ${safeText(DuneModel.STRONGHOLD_CARDS.find((card) => card.advantage === dealtStrongholdCard)?.text || 'когда вы платите пряность за силу в бою здесь, 2 пряности платит банк.')}</div>`
+        : '';
       if (current.needsIxianCunningChoice) {
         panel.innerHTML = `<div class="action-player-title">Иксиане · Хитрость</div><div class="auction-summary">До первого боевого плана Иксиане решают, использовать ли Хитрость. При использовании все субоиды Иксиан во всех сражениях этого хода будут считаться полной силой на колесе; решение действует до конца фазы боёв.</div><form class="phase-action-form" id="ixianCunningForm"><label>Хитрость<select name="useCunning"><option value="yes">Использовать во всех боях этого хода</option><option value="no">Не использовать</option></select></label><button class="context-action" type="submit">Подтвердить решение</button></form>`;
         $('ixianCunningForm').addEventListener('submit', (event) => {
@@ -1674,7 +1709,7 @@
         ? `Голос Бене Гессерит: ${voiceDirective.mode === 'play' ? 'разыграть' : 'не разыгрывать'} ${({ weapon: 'оружие', defense: 'защиту', 'cheap-hero': 'дешёвого героя' })[voiceDirective.element]}.`
         : 'Голос не ограничивает план: подходящей карты нет.' : '';
       const submittedName = submitted[0] ? faction(submitted[0]).name : null;
-      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${extraBattleCards.length ? `<label>Особая карта в бою<select name="battleCard"><option value="">Не играть</option>${extraBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.note || '')}</option>`).join('')}</select></label>` : ''}${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
+      panel.innerHTML = `<div class="action-player-title">Сражение в «${safeText(siteName)}»</div>${submitted.length ? `<div class="auction-summary">План фракции «${safeText(submittedName)}» записан скрыто. Передайте устройство сопернику.</div>` : `<div class="auction-summary">${safeText(faction(current.aggressor).name)} (агрессор) против ${safeText(faction(current.defender).name)}</div>`}${strongholdAdvantageText ? `<div class="auction-summary">${safeText(strongholdAdvantageText)}</div>` : ''}${strongholdCardLine}${ecazSupportText ? `<div class="auction-summary">${safeText(ecazSupportText)}</div>` : ''}${revealText ? `<div class="auction-summary">${revealText}</div>` : ''}${voiceText ? `<div class="auction-summary">${voiceText}</div>` : ''}<form class="phase-action-form" id="battlePlanForm"><b>Скрытый план: ${safeText(faction(sideFaction).name)}</b>${sideFaction === 'ixians' ? `<label>Киборги на колесе (каждый = 2 силы; до ${ixianCyborgsAvailable})<input name="ixianCyborgDial" type="number" min="0" max="${ixianCyborgsAvailable}" value="0" required></label><label>Субоиды на колесе (${state.battleState.ixianCunningActive ? 'каждый = 1 сила' : 'каждые 2 = 1 сила'}; до ${ixianSuboidsAvailable})<input name="ixianSuboidDial" type="number" min="0" max="${ixianSuboidsAvailable}" step="${state.battleState.ixianCunningActive ? 1 : 2}" value="0" required></label><small class="action-status">${state.battleState.ixianCunningActive ? 'Хитрость действует во всех боях этого хода: 2 силы за киборга и 1 за каждого субоида.' : 'В боевой силе учитывается 2 за киборга и 1 за пару субоидов.'}</small>` : `<label>Обычные силы на колесе (0–${regularForces})<input name="dial" type="number" min="0" max="${regularForces}" value="0" required></label>${sideFaction === 'emperor' ? '<small class="action-status">Сардаукары считаются за две силы (против Фрименов — за одну). Император может отменить это Карамой.</small>' : ''}`}${fedaykinAvailable ? `<label>Федайкины (каждый = 2 силы)<input name="fedaykinDial" type="number" min="0" max="${fedaykinAvailable}" value="0" required></label>` : ''}${sideFaction === 'fremen' ? '<small class="action-status">Боевая грань Фрименов: бесплатная пряная сила рассчитывается автоматически по выбранным войскам.</small>' : `<label>Бонус боевой силы от пряности (0–${maxSpiceStrength})<input name="spiceStrength" type="number" min="0" max="${maxSpiceStrength}" value="0" required></label><small class="action-status">Цена +1 силы: ${battleSpiceRate} пряности${battleSpiceRate === 1 ? ' (союзная скидка Императора)' : ''}; оплата поступит в банк.</small>`}<label>Лидер или дешёвый герой<select name="fighter" ${readyLeaders.length || heroes.length ? 'required' : ''}>${fighterOptions.join('')}</select></label>${canUseKwisatz ? '<label class="check-row"><input name="kwisatzHaderach" type="checkbox"> Квизац Хадерах: +2 к силе (одна область за раунд)</label>' : ''}<label>Оружие<select name="weapon"${voiceMustPlay === 'weapon' ? ' required' : ''}>${weaponOptions}</select></label><label>Защита<select name="defense"${voiceMustPlay === 'defense' ? ' required' : ''}>${defenseOptions}</select></label>${extraBattleCards.length ? `<label>Особая карта в бою<select name="battleCard"><option value="">Не играть</option>${extraBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.note || '')}</option>`).join('')}</select></label>` : ''}${worthlessBattleCards.length ? `<label>Worthless-карты (каждая даст 2 пряности из банка)<select name="worthlessCards" multiple size="${Math.min(4, worthlessBattleCards.length)}">${worthlessBattleCards.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)}</option>`).join('')}</select></label>` : ''}<button class="context-action" type="submit">Зафиксировать план</button></form>`;
       $('battlePlanForm').addEventListener('submit', (event) => {
         event.preventDefault();
         const form = new FormData(event.currentTarget);
@@ -1953,7 +1988,16 @@
         && ((entry.type === 'hiereg' && active.faction === 'fremen') || (entry.type === 'smuggler' && active.faction === 'guild')));
       if (candidates.length || inspectable.length) {
         const options = candidates.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('');
-        panel.innerHTML = `<div class="action-player-title">Открытия · ${safeText(faction(active.faction).name)}</div><div class="auction-summary">Жетоны открытий лежат лицом вниз. Фракция с силами в области может посмотреть жетон и открыть его — локации остаются на карте, награды срабатывают сразу.</div>${options ? `<form class="phase-action-form" id="discoveryRevealForm"><label>Область<select name="site">${options}</select></label><button class="context-action" type="submit">Открыть жетон</button></form>` : '<div class="selection-note">Открывать нечего — жетонов в ваших областях нет.</div>'}${inspectable.length ? `<div class="auction-summary">Доступно тайное знание жетонов: ${inspectable.map((entry) => safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)).join(' · ')}</div>` : ''}`;
+        panel.innerHTML = `<div class="action-player-title">Открытия · ${safeText(faction(active.faction).name)}</div><div class="auction-summary">Жетоны открытий лежат лицом вниз. Фракция с силами в области может посмотреть жетон и открыть его — локации остаются на карте, награды срабатывают сразу.</div>${options ? `<form class="phase-action-form" id="discoveryRevealForm"><label>Область<select name="site">${options}</select></label><button class="context-action" type="submit">Открыть жетон</button></form>` : '<div class="selection-note">Открывать нечего — жетонов в ваших областях нет.</div>'}${inspectable.length ? `<div class="auction-summary">Доступно тайное знание жетонов: ${inspectable.map((entry) => safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)).join(' · ')}</div><form class="phase-action-form" id="discoveryPeekForm"><b>Тайный осмотр</b><small class="action-status">Фримены могут тайно осмотреть жетон Хиерега, Гильдия — жетон контрабандиста, не открывая его.</small><label>Жетон<select name="site">${inspectable.map((entry) => `<option value="${safeText(entry.siteId)}">${safeText(SITES.find((site) => site.id === entry.siteId)?.name || entry.siteId)}</option>`).join('')}</select></label><button class="context-action" type="submit">Посмотреть тайно</button></form>` : ''}`;
+        const peekForm = $('discoveryPeekForm');
+        if (peekForm) peekForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          const siteId = String(new FormData(peekForm).get('site'));
+          const result = DuneModel.peekDiscoveryToken(state, active.faction, siteId);
+          if (!result.ok) { showToast('Этот жетон тайно осмотреть нельзя.'); return; }
+          addLog(`«${faction(active.faction).name}» тайно осмотрели жетон в «${SITES.find((site) => site.id === siteId)?.name || siteId}»: ${result.token.name}. Показывается только вам.`);
+          showToast(`Жетон: ${result.token.name}`);
+        });
         const form = $('discoveryRevealForm');
         if (form) form.addEventListener('submit', (event) => {
           event.preventDefault();
@@ -2060,7 +2104,41 @@
       : '';
     const homeworldShip = homeworldPhasePanel(active);
     const homeworldBattle = homeworldBattlePanel();
-    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    // Guild Troop Carrier: cross-ship between territories or fly forces back to the
+    // reserves instead of shipping from off-planet.
+    const guildArmies = (state.armies && Object.entries(state.armies)) || [];
+    const guildSources = active.faction === 'guild' && !active.shipmentUsed
+      ? guildArmies.filter(([, list]) => list.some((army) => army.faction === 'guild' && army.count > 0)) : [];
+    const troopCarrierHtml = guildSources.length ? `<form class="phase-action-form" id="troopCarrierForm"><b>Гильдия · Troop Carrier</b><small class="action-status">Вместо высадки из резерва перебросьте силы между территориями или верните их в резерв. Цена — половина обычного тарифа с округлением вверх.</small><label>Откуда<select name="from">${guildSources.map(([siteId, list]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${list.find((army) => army.faction === 'guild').count}</option>`).join('')}</select></label><label>Куда<select name="to"><option value="__reserves">В резерв (вне Дюны)</option>${SITES.filter((site) => site.sector !== state.stormSector && site.id !== 'hidden-mobile-stronghold').map((site) => `<option value="${safeText(site.id)}">${safeText(site.name)}</option>`).join('')}</select></label><label>Войск<input name="count" type="number" min="1" value="1" required></label><button class="context-action" type="submit">Перебросить</button></form>` : '';
+    const guildFoldSpaceAvailable = state.phase === 5 && active.faction !== 'guild'
+      && state.players.some((entry) => entry.faction === 'guild' && !entry.movementDone)
+      && state.guildFoldSpaceBlockedRound !== state.round && state.guildFoldSpaceTakenRound !== state.round;
+    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    const troopCarrierForm = $('troopCarrierForm');
+    if (troopCarrierForm) troopCarrierForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(troopCarrierForm);
+      const toSite = String(form.get('to') || '');
+      const toReserves = toSite === '__reserves';
+      const result = DuneModel.troopCarrier(state, active.faction, {
+        fromSiteId: String(form.get('from') || ''), toSiteId: toReserves ? null : toSite,
+        count: Number(form.get('count')), toReserves, sites: SITES,
+      });
+      if (!result.ok) { showToast(({ spice: `Не хватает пряности: нужно ${result.cost}.`, used: 'Высадка уже выполнена.', blocked: 'Туда нельзя перебросить силы.', count: 'Проверьте число войск.' })[result.reason] || 'Переброска невозможна.'); return; }
+      addLog(`Гильдия: Troop Carrier — ${result.count} сил ${result.toReserves ? 'вернулись в резерв' : `переброшены в «${SITES.find((site) => site.id === result.toSiteId)?.name || result.toSiteId}»`} за ${result.cost} пряности.`);
+      render();
+    });
+    const guildFoldSpaceButton = $('guildFoldSpaceButton');
+    if (guildFoldSpaceButton) guildFoldSpaceButton.addEventListener('click', () => {
+      const result = DuneModel.takeGuildFoldSpace(state);
+      if (!result.ok) { showToast('Fold Space сейчас недоступен.'); return; }
+      const guildIndex = state.players.findIndex((entry) => entry.faction === 'guild');
+      if (guildIndex >= 0) {
+        state.active = guildIndex;
+        addLog('Гильдия используют Fold Space и берут ход в фазе движения вне очереди.');
+      }
+      render();
+    });
     const choamSpyForm = $('choamTupileSpyForm');
     if (choamSpyForm) choamSpyForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2418,8 +2496,76 @@
     if ((active.hand || []).some((card) => card.id === 'amal')) {
       forms.push(`<form class="phase-action-form" id="amalForm"><b>Амаль</b><small class="action-status">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="context-action" type="submit">Сыграть Амаль</button></form>`);
     }
+    // Ixian start-of-game card peek: keep one of the cards looked at.
+    if (active.faction === 'ixians' && active.ixianCardPeekPending && (active.ixianCardChoices || []).length) {
+      forms.push(`<form class="phase-action-form" id="ixianCardPeekForm"><b>Иксиане · стартовая раздача</b><small class="action-status">Посмотрите карты, которые иначе ушли бы в стартовые руки, и оставьте одну. Остальные вернутся в колоду, и все получат стартовые карты обычным порядком.</small><label>Оставить карту<select name="cardId">${active.ixianCardChoices.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Оставить карту</button></form>`);
+    }
+    // Spice transfer (Emperor: "give any amount of spice to your ally at the end of any
+    // phase"); the same form covers agreed table deals.
+    if (state.players.length > 1 && (Number(active.spice) || 0) > 0) {
+      forms.push(`<form class="phase-action-form" id="spiceTransferForm"><b>Передача пряности</b><small class="action-status">Передайте пряность другой фракции. Император может делать это для союзника в конце любой фазы; договорённости за столом также оформляются здесь.</small><label>Получатель<select name="target">${state.players.filter((entry) => entry.faction !== active.faction).map((entry) => `<option value="${safeText(entry.faction)}">${safeText(faction(entry.faction).name)}${entry.faction === 'emperor' || active.faction === 'emperor' ? ' · Император' : ''}</option>`).join('')}</select></label><label>Сколько пряности<input name="amount" type="number" min="1" max="${Number(active.spice) || 0}" value="1" required></label><button class="context-action" type="submit">Передать</button></form>`);
+    }
+    // Richese Karama: pull a Liquidation card out of the cache for 2 spice (once a game).
+    if (active.faction === 'richese' && !active.richeseKaramaUsed && (active.liquidationCache || []).length
+      && (active.hand || []).some((card) => card.type === 'action' && card.id.startsWith('karama'))) {
+      forms.push(`<form class="phase-action-form" id="richeseKaramaForm"><b>Karama · ликвидация Ричез</b><small class="action-status">Один раз за игру заплатите 2 пряности и тайно возьмите любую карту «Ликвидации» из своего тайника. Карта Karama сбрасывается.</small><label>Карта тайника<select name="cardId">${active.liquidationCache.map((card) => `<option value="${safeText(card.id)}">${safeText(card.name)} · ${safeText(card.type)}</option>`).join('')}</select></label><button class="context-action" type="submit">Взять карту за 2 пряности</button></form>`);
+    }
+    // Ecaz Karama: add the leader-disc difference to the battle total (once a game).
+    if (active.faction === 'ecaz' && !active.ecazDiscKaramaUsed && currentBattle
+      && (active.hand || []).some((card) => card.type === 'action' && card.id.startsWith('karama'))) {
+      forms.push(`<form class="phase-action-form" id="ecazKaramaForm"><b>Karama · разница дисков Эказ</b><small class="action-status">Один раз за игру после вскрытия планов добавьте к своему итогу разницу дисков вашего и чужого лидера — даже если один из них погибнет.</small><button class="context-action" type="submit">Прибавить разницу</button></form>`);
+    }
+    // Nexus cards (Ecaz & Moritani): own faction card = Cunning, foreign card = Betrayal.
+    if ((active.nexusCards || []).length) {
+      forms.push(`<form class="phase-action-form" id="nexusCardForm"><b>Карты Nexus</b><small class="action-status">Карта своей фракции играется как Хитрость, чужая — как Предательство. Эффект объявляется за столом; механические последствия применяются автоматически.</small><label>Карта<select name="index">${active.nexusCards.map((card, index) => `<option value="${index}">${safeText(DuneModel.nexusCardLabel ? DuneModel.nexusCardLabel(card, active.faction) : `${faction(card.faction)?.name || card.faction} · ${card.faction === active.faction ? 'Хитрость' : 'Предательство'}`)}</option>`).join('')}</select></label><button class="context-action" type="submit">Сыграть карту Nexus</button></form>`);
+    }
     if (!forms.length) return;
     panel.insertAdjacentHTML('beforeend', forms.join(''));
+    const ixianCardPeekForm = $('ixianCardPeekForm');
+    if (ixianCardPeekForm) ixianCardPeekForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const cardId = String(new FormData(ixianCardPeekForm).get('cardId') || '');
+      const result = DuneModel.resolveIxianCardPeek(state, cardId);
+      if (!result.ok) { showToast('Стартовая раздача уже завершена.'); return; }
+      addLog(`Иксиане оставили стартовую карту «${result.kept.name}»; ${result.returned} карт вернулись в колоду.`);
+      render();
+    });
+    const spiceTransferForm = $('spiceTransferForm');
+    if (spiceTransferForm) spiceTransferForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(spiceTransferForm);
+      const target = String(form.get('target') || '');
+      const result = DuneModel.transferSpice(state, active.faction, target, Number(form.get('amount')));
+      if (!result.ok) { showToast('Не удалось передать пряность: проверьте количество.'); return; }
+      addLog(`«${faction(result.from).name}» передали ${result.amount} пряности фракции «${faction(result.to).name}».`);
+      render();
+    });
+    const richeseKaramaForm = $('richeseKaramaForm');
+    if (richeseKaramaForm) richeseKaramaForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const cardId = String(new FormData(richeseKaramaForm).get('cardId') || '');
+      const result = DuneModel.playRicheseKaramaLiquidation(state, active.faction, cardId);
+      if (!result.ok) { showToast('Карту тайника сейчас взять нельзя.'); return; }
+      addLog(`«${faction(active.faction).name}» использовали Karama: карта «${result.card}» перешла из тайника в руку за 2 пряности.`);
+      render();
+    });
+    const ecazKaramaForm = $('ecazKaramaForm');
+    if (ecazKaramaForm) ecazKaramaForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const result = DuneModel.playEcazKaramaDiscDifference(state, 'ecaz');
+      if (!result.ok) { showToast('Эффект доступен только после вскрытия обоих планов.'); return; }
+      addLog(`Эказ использовали Karama: к итогу добавлена разница дисков ${result.diff}.`);
+      render();
+    });
+    const nexusCardFormEl = $('nexusCardForm');
+    if (nexusCardFormEl) nexusCardFormEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const index = Number(new FormData(nexusCardFormEl).get('index') || 0);
+      const result = DuneModel.playNexusCard(state, active.faction, index);
+      if (!result.ok) { showToast('Эту карту Nexus сейчас сыграть нельзя.'); return; }
+      addLog(`«${faction(active.faction).name}» играют карту Nexus: ${result.mode === 'cunning' ? 'Хитрость' : 'Предательство'} — ${result.effect}${result.effects?.length ? ` (${result.effects.join('; ')})` : ''}.`);
+      render();
+    });
     const amalForm = $('amalForm');
     if (amalForm) amalForm.addEventListener('submit', (event) => {
       event.preventDefault();

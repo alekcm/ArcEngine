@@ -134,6 +134,37 @@ const DuneModel = {
     { id: 'heighliner-patent', name: 'Патент хайлайнера', type: 'worthless', liquidation: true },
   ],
   NO_FIELD_VALUES: [0, 3, 5],
+  // Stronghold deck (DECK STRONGHOLDS): one card per stronghold, dealt face up at
+  // setup. Each card repeats or replaces the printed stronghold advantage.
+  STRONGHOLD_CARDS: [
+    { siteId: 'arrakeen', advantage: 'arrakeen', name: 'Арракин', text: 'При оплате боевой силы пряностью 2 пряности платит банк (ещё +1 сила).' },
+    { siteId: 'carthag', advantage: 'carthag', name: 'Кархаг', text: 'Если вы не играете ядовитое оружие, любая неядовитая защита считается Сниффером.' },
+    { siteId: 'habbanya-erg', advantage: 'habbanya-erg', name: 'Ситч Хаббанья', text: 'Победа при равенстве, несмотря на порядок бури или Сок сафо.' },
+    { siteId: 'sietch-tabr', advantage: 'sietch-tabr', name: 'Ситч Табр', text: 'При победе получайте из банка половину силы, выставленной противником на колесе.' },
+    { siteId: 'tueks-sietch', advantage: 'tueks-sietch', name: 'Ситч Туэка', text: '2 пряности из банка за каждую Worthless-карту в бою здесь.' },
+    { siteId: 'hidden-mobile-stronghold', advantage: 'copy', name: 'Скрытая мобильная крепость Иксиан', text: 'Копирует преимущество любой другой контролируемой крепости (объявить до планов боя).' },
+  ],
+  // The deck holds exactly one card per stronghold; the card carries the advantage text
+  // that would otherwise be printed on the map.
+  buildStrongholdDeck() {
+    return this.STRONGHOLD_CARDS.map((card) => ({ ...card }));
+  },
+  dealStrongholdCards(state) {
+    if (!state) return {};
+    const cards = {};
+    for (const card of this.STRONGHOLD_CARDS) cards[card.siteId] = card.advantage;
+    state.strongholdCards = cards;
+    return cards;
+  },
+  nexusCardLabel(card, faction) {
+    const mode = card.faction === faction ? 'Хитрость' : 'Предательство';
+    const text = card.faction === faction ? card.cunning : card.betrayal;
+    return `${card.faction} · ${mode}: ${text}`;
+  },
+  strongholdCardName(advantage) {
+    const card = this.STRONGHOLD_CARDS.find((entry) => entry.advantage === advantage);
+    return card ? card.name : advantage === 'bank-subsidy' ? 'Субсидия банка' : advantage;
+  },
   REVIVAL_LIMIT_WITH_RECRUITS: 7,
   // Storm deck (DECK STORM transcription): movement in sectors counter-clockwise,
   // "pause" = the storm does not move, "marker" = reposition to the next faction marker.
@@ -152,18 +183,18 @@ const DuneModel = {
   // per faction with three effects — Betrayal (cancel that faction's advantage),
   // Cunning (its own faction only) and Secret Ally (that faction absent from the game).
   NEXUS_CARDS: [
-    { faction: 'atreides', betrayal: 'отменить обзор плана сражения Атрейдесов', cunning: 'заставить противника открыть ещё один элемент плана', secretAlly: 'узнать один элемент чужого плана в сражении' },
-    { faction: 'harkonnen', betrayal: 'отменить открытого предателя Харконненов', cunning: 'взять карту предателя и сдать одну обратно', secretAlly: 'взять две карты предателя в паузе ментата' },
-    { faction: 'bene-gesserit', betrayal: 'запретить Голос Бене Гессерит', cunning: 'перевернуть советников в бойцов', secretAlly: 'использовать Голос в сражении' },
-    { faction: 'ixians', betrayal: 'отменить торговую или технологическую способность Иксиан', cunning: 'считать всех субоидов полной силой в этом ходу', secretAlly: 'сбросить только что купленную карту и взять новую' },
-    { faction: 'choam', betrayal: 'заставить CHOAM сбросить случайную карту без компенсации', cunning: 'сбросить любую карту ради эффекта бесполезной карты', secretAlly: 'сбросить бесполезную карту за 2 пряности или посмотреть карту противника' },
-    { faction: 'moritani', betrayal: 'убрать жетон террора с поля', cunning: 'ставить жетон террора в любую территорию', secretAlly: 'сохранить одну карту из проигранного сражения' },
-    { faction: 'ecaz', betrayal: 'вернуть силы союзника Эказ в резерв', cunning: 'получить Дюка Видаля на этот ход', secretAlly: 'узнать, есть ли у игрока ваши лидеры в предателях' },
-    { faction: 'richese', betrayal: 'сбросить карту Ричез или забрать их оплату', cunning: 'использовать два жетона No-Field за одну переброску', secretAlly: 'сбросить купленную карту и взять новую' },
-    { faction: 'emperor', betrayal: 'заставить Императора платить за карту союзника либо отменить сардаукаров', cunning: 'считать 5 сил сардаукарами, если их нет в сражении', secretAlly: 'сохранить пряность при покупке карты или возродить 3 силы' },
-    { faction: 'guild', betrayal: 'забрать любую оплату перевозки себе', cunning: 'сделать вторую перевозку сразу после первой', secretAlly: 'перевозка по тарифу Гильдии и межпланетный переход' },
-    { faction: 'fremen', betrayal: 'запретить Фрименам езду на черве или двойной ход', cunning: 'проехать на черве из пустыни без сил', secretAlly: 'избежать потерь от червя или бесплатно возродить 3 силы' },
-    { faction: 'tleilaxu', betrayal: 'отменить открытого Танцора лиц', cunning: 'заменить открытых Танцоров лиц', secretAlly: 'бесплатно возродить лидера и 5 сил по 1 пряности' },
+    { id: 'nexus-atreides', faction: 'atreides', betrayal: 'отменить обзор плана сражения Атрейдесов', cunning: 'заставить противника открыть ещё один элемент плана', secretAlly: 'узнать один элемент чужого плана в сражении' },
+    { id: 'nexus-harkonnen', faction: 'harkonnen', betrayal: 'отменить открытого предателя Харконненов', cunning: 'взять карту предателя и сдать одну обратно', secretAlly: 'взять две карты предателя в паузе ментата' },
+    { id: 'nexus-bene-gesserit', faction: 'bene-gesserit', betrayal: 'запретить Голос Бене Гессерит', cunning: 'перевернуть советников в бойцов', secretAlly: 'использовать Голос в сражении' },
+    { id: 'nexus-ixians', faction: 'ixians', betrayal: 'отменить торговую или технологическую способность Иксиан', cunning: 'считать всех субоидов полной силой в этом ходу', secretAlly: 'сбросить только что купленную карту и взять новую' },
+    { id: 'nexus-choam', faction: 'choam', betrayal: 'заставить CHOAM сбросить случайную карту без компенсации', cunning: 'сбросить любую карту ради эффекта бесполезной карты', secretAlly: 'сбросить бесполезную карту за 2 пряности или посмотреть карту противника' },
+    { id: 'nexus-moritani', faction: 'moritani', betrayal: 'убрать жетон террора с поля', cunning: 'ставить жетон террора в любую территорию', secretAlly: 'сохранить одну карту из проигранного сражения' },
+    { id: 'nexus-ecaz', faction: 'ecaz', betrayal: 'вернуть силы союзника Эказ в резерв', cunning: 'получить Дюка Видаля на этот ход', secretAlly: 'узнать, есть ли у игрока ваши лидеры в предателях' },
+    { id: 'nexus-richese', faction: 'richese', betrayal: 'сбросить карту Ричез или забрать их оплату', cunning: 'использовать два жетона No-Field за одну переброску', secretAlly: 'сбросить купленную карту и взять новую' },
+    { id: 'nexus-emperor', faction: 'emperor', betrayal: 'заставить Императора платить за карту союзника либо отменить сардаукаров', cunning: 'считать 5 сил сардаукарами, если их нет в сражении', secretAlly: 'сохранить пряность при покупке карты или возродить 3 силы' },
+    { id: 'nexus-guild', faction: 'guild', betrayal: 'забрать любую оплату перевозки себе', cunning: 'сделать вторую перевозку сразу после первой', secretAlly: 'перевозка по тарифу Гильдии и межпланетный переход' },
+    { id: 'nexus-fremen', faction: 'fremen', betrayal: 'запретить Фрименам езду на черве или двойной ход', cunning: 'проехать на черве из пустыни без сил', secretAlly: 'избежать потерь от червя или бесплатно возродить 3 силы' },
+    { id: 'nexus-tleilaxu', faction: 'tleilaxu', betrayal: 'отменить открытого Танцора лиц', cunning: 'заменить открытых Танцоров лиц', secretAlly: 'бесплатно возродить лидера и 5 сил по 1 пряности' },
   ],
   buildNexusDeck(seed = 1) {
     return this.shuffle(this.NEXUS_CARDS.map((card) => ({ ...card })), seed);
@@ -181,8 +212,12 @@ const DuneModel = {
   // Card and keep it secret, or discard one they hold and draw a new one."
   drawNexusCardsAtNexus(state) {
     const awarded = [];
+    // Nexus cards go to every faction that ends the Nexus without an alliance — even
+    // when nobody formed one (the cards are the incentive to stay unaligned).
     const nexusHappened = state.nexusRound === state.round && state.nexusWindowOpen !== true;
-    if (!nexusHappened || !(state.alliances || []).length) return { ok: false, awarded };
+    if (!nexusHappened) return { ok: false, awarded };
+    if (state.nexusRoundDrawn === state.round) return { ok: false, awarded, already: true };
+    state.nexusRoundDrawn = state.round;
     for (const player of state.players) {
       if ((state.alliances || []).some((alliance) => (Array.isArray(alliance) ? alliance : alliance.members || []).includes(player.faction))) continue;
       const card = this.drawNexusCard(state);
@@ -204,10 +239,66 @@ const DuneModel = {
     if (!player || !card) return { ok: false, reason: 'card' };
     player.nexusCards.splice(index, 1);
     (state.nexusDiscard || (state.nexusDiscard = [])).push(card);
-    state.nexusPlayed = { faction, card, round: state.round };
     const isOwn = card.faction === faction;
     const mode = isOwn ? 'cunning' : 'betrayal';
-    return { ok: true, faction, mode, card: card.name || `${card.faction} · ${mode}`, effect: isOwn ? card.cunning : card.betrayal };
+    // The few Nexus cards whose effect the engine can carry out on its own are applied
+    // here; the rest are announcements the table resolves by hand.
+    const effects = this.applyNexusCardEffect(state, faction, card, mode);
+    state.nexusPlayed = { faction, card, mode, round: state.round, effects };
+    return {
+      ok: true, faction, mode, card: card.name || `${card.faction} · ${mode}`,
+      effect: isOwn ? card.cunning : card.betrayal, effects,
+    };
+  },
+  // Mechanical Nexus effects: they only touch engine state where the rule is unambiguous.
+  applyNexusCardEffect(state, faction, card, mode) {
+    const effects = [];
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!player || !card) return effects;
+    const own = card.faction === faction;
+    if (own && card.id === 'nexus-harkonnen') {
+      // Cunning: take one Traitor card from the deck, then shuffle one back.
+      const deck = state.traitorDeck || [];
+      const drawn = deck.length ? deck.shift() : null;
+      if (drawn) {
+        player.traitorLeaderIds = [...(player.traitorLeaderIds || []), drawn.id];
+        const extra = (player.traitorLeaderIds || []).find((id) => id !== drawn.id && !(player.leaders || []).some((leader) => leader.id === id));
+        if (extra && (player.traitorLeaderIds || []).length > 4) {
+          player.traitorLeaderIds = player.traitorLeaderIds.filter((id) => id !== extra);
+          deck.push({ id: extra, faction: 'unknown', name: extra });
+          effects.push(`предатель ${drawn.name} добавлен, ${extra} возвращён в колоду`);
+        } else effects.push(`предатель ${drawn.name} добавлен в руку`);
+      }
+    }
+    if (!own && card.id === 'nexus-emperor' && mode === 'betrayal') {
+      state.nexusSardaukarCancelled = true;
+      effects.push('сардаукары Императора не считаются двойной силой до конца раунда');
+    }
+    if (own && card.id === 'nexus-ixians') {
+      state.battleState ? (state.battleState.ixianCunningActive = true) : (state.ixianCunningNextRound = true);
+      effects.push('субоиды Иксиан считаются полной силой');
+    }
+    if (own && card.id === 'nexus-fremen') {
+      state.nexusFremenWormFree = true;
+      effects.push('Фримены могут проехать на черве без сил');
+    }
+    if (own && card.id === 'nexus-bene-gesserit') {
+      state.nexusAdvisorFlip = true;
+      effects.push('советники Бене Гессерит могут перевернуться в бойцов');
+    }
+    if (own && card.id === 'nexus-guild') {
+      state.guildExtraShipment = true;
+      effects.push('Гильдия может сделать вторую перевозку сразу после первой');
+    }
+    if (own && card.id === 'nexus-choam') {
+      player.nexusWorthlessDiscount = true;
+      effects.push('CHOAM может сбросить любую карту ради эффекта бесполезной');
+    }
+    if (own && card.id === 'nexus-richese') {
+      state.richeseDoubleNoField = true;
+      effects.push('Ричез могут использовать два жетона No-Field за одну переброску');
+    }
+    return effects;
   },
   // Discovery tokens (Ecaz & Moritani rulebook p. 12–13): six Discovery Spice Cards
   // are shuffled into the Spice Deck; each drops 6 spice on a territory and a face
@@ -1039,6 +1130,103 @@ const DuneModel = {
     else return { ok: false, reason: 'advantage' };
     return { ok: true, advantage };
   },
+  // Guild Troop Carrier, two extra shipment shapes: fly forces from a territory back to
+  // the reserves, and cross-ship from one territory to another. Both cost the Guild
+  // tariff (half price, rounded up) and use up the Guild's shipment action.
+  troopCarrier(state, factionId, { fromSiteId = null, toSiteId = null, count = 0, toReserves = false, sites = [] } = {}) {
+    const player = state?.players?.find((entry) => entry.faction === factionId);
+    const amount = Math.trunc(Number(count));
+    if (!player || factionId !== 'guild') return { ok: false, reason: 'faction' };
+    if (state.phase !== 5) return { ok: false, reason: 'phase' };
+    if (player.shipmentUsed) return { ok: false, reason: 'used' };
+    const army = (state.armies[fromSiteId] || []).find((entry) => entry.faction === factionId);
+    if (!army || !Number.isFinite(amount) || amount < 1 || amount > army.count) return { ok: false, reason: 'count' };
+    // Cross-shipping: the destination must be enterable and must not be the storm sector.
+    if (!toReserves) {
+      const target = sites.find((site) => site.id === toSiteId);
+      if (!target || fromSiteId === toSiteId) return { ok: false, reason: 'site' };
+      if (!this.canEnter(state, factionId, toSiteId, sites)) return { ok: false, reason: 'blocked' };
+    }
+    const cost = Math.ceil(amount / 2);
+    if ((Number(player.spice) || 0) < cost) return { ok: false, reason: 'spice', cost };
+    player.spice -= cost;
+    state.spiceBank = (Number(state.spiceBank) || 0) + cost;
+    army.count -= amount;
+    if (army.count <= 0) state.armies[fromSiteId] = (state.armies[fromSiteId] || []).filter((entry) => entry !== army);
+    if (toReserves) {
+      player.reserve = (Number(player.reserve) || 0) + amount;
+    } else {
+      const list = state.armies[toSiteId] || (state.armies[toSiteId] = []);
+      const target = list.find((entry) => entry.faction === factionId);
+      if (target) target.count += amount;
+      else list.push({ faction: factionId, count: amount, fedaykinCount: 0 });
+    }
+    player.shipmentUsed = true;
+    return { ok: true, count: amount, cost, toReserves, fromSiteId, toSiteId };
+  },
+  // Fold Space: the Guild takes its Shipping-and-Movement turn out of order.
+  takeGuildFoldSpace(state) {
+    const guild = state?.players?.find((entry) => entry.faction === 'guild');
+    if (!guild) return { ok: false, reason: 'faction' };
+    if (state.phase !== 5) return { ok: false, reason: 'phase' };
+    if (guild.movementDone) return { ok: false, reason: 'used' };
+    if (state.guildFoldSpaceBlockedRound === state.round) return { ok: false, reason: 'karama' };
+    state.guildFoldSpaceTakenRound = state.round;
+    return { ok: true, active: state.active };
+  },
+  // Ixian start of game: keep the last card looked at, shuffle the rest back and deal
+  // the normal opening hands to everybody else.
+  resolveIxianCardPeek(state, keepCardId) {
+    const ixians = state?.players?.find((player) => player.faction === 'ixians');
+    if (!ixians || !ixians.ixianCardPeekPending) return { ok: false, reason: 'pending' };
+    const choices = ixians.ixianCardChoices || [];
+    const kept = choices.find((card) => card.id === keepCardId) || choices[choices.length - 1];
+    if (!kept) return { ok: false, reason: 'cards' };
+    const rest = choices.filter((card) => card.id !== kept.id);
+    state.treacheryDeck = this.shuffle([...rest, ...(state.treacheryDeck || [])], (Number(state.rngSeed) >>> 0) || 1);
+    ixians.hand.push(kept);
+    for (const player of state.players) {
+      if (player.faction === 'ixians') continue;
+      const openingCards = player.faction === 'harkonnen' ? 2 : 1;
+      for (let i = 0; i < openingCards; i++) if (state.treacheryDeck.length) player.hand.push(state.treacheryDeck.shift());
+    }
+    ixians.ixianCardPeekPending = false;
+    ixians.ixianCardChoices = [];
+    return { ok: true, kept: { ...kept }, returned: rest.length };
+  },
+  // Emperor alliance: "You may give any amount of your spice to your ally at the end of
+  // any phase." Also covers the general "table deal" transfer, which the engine keeps
+  // out of the way — it only moves the spice between the two screens.
+  transferSpice(state, fromFaction, toFaction, amount) {
+    const from = state?.players?.find((entry) => entry.faction === fromFaction);
+    const to = state?.players?.find((entry) => entry.faction === toFaction);
+    const value = Math.trunc(Number(amount));
+    if (!from || !to || fromFaction === toFaction) return { ok: false, reason: 'faction' };
+    if (!Number.isFinite(value) || value < 1) return { ok: false, reason: 'amount' };
+    if ((Number(from.spice) || 0) < value) return { ok: false, reason: 'spice' };
+    const emperorAlly = fromFaction === 'emperor' && this.allied('emperor', toFaction, state.alliances);
+    from.spice -= value;
+    to.spice = (Number(to.spice) || 0) + value;
+    return { ok: true, from: fromFaction, to: toFaction, amount: value, emperorAlly };
+  },
+  // Richese once-per-game Karama: pay 2 spice to take any Liquidation card from the
+  // cache into the hand.
+  playRicheseKaramaLiquidation(state, faction = 'richese', cardId, sites = []) {
+    const player = state?.players?.find((entry) => entry.faction === faction);
+    if (!player || !['richese'].includes(faction)) return { ok: false, reason: 'faction' };
+    if (player.richeseKaramaUsed) return { ok: false, reason: 'used' };
+    const cache = player.liquidationCache || [];
+    const card = cardId ? cache.find((entry) => entry.id === cardId) : cache[0];
+    if (!card) return { ok: false, reason: 'cache' };
+    if ((Number(player.spice) || 0) < 2) return { ok: false, reason: 'spice' };
+    if (player.hand.length >= this.handLimitFor(state, player)) return { ok: false, reason: 'hand' };
+    player.spice -= 2;
+    state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) + 2);
+    player.liquidationCache = cache.filter((entry) => entry.id !== card.id);
+    player.hand.push(card);
+    player.richeseKaramaUsed = true;
+    return { ok: true, card: card.name, cardId: card.id };
+  },
   transferTechToken(state, fromFaction, toFaction, requestedToken = null) {
     if (!state?.techTokens || !fromFaction || !toFaction || fromFaction === toFaction) return null;
     const held = this.TECH_TOKEN_IDS.filter((token) => state.techTokens[token] === fromFaction);
@@ -1639,9 +1827,12 @@ const DuneModel = {
           ? { ...leader, ...this.leaderSkillFor(leader, seed + index) }
           : { ...leader })),
         traitorLeaderIds: [],
+        nexusCards: [],
         traitorLeaderId: null,
         traitorProtectedLeaderId: null,
         moritaniKaramaUsed: false,
+        richeseKaramaUsed: false,
+        ecazDiscKaramaUsed: false,
         faceDancers: [],
         revealedFaceDancers: [],
         revealedFaceDancerFactions: [],
@@ -1702,9 +1893,22 @@ const DuneModel = {
     const tleilaxu = players.find((player) => player.faction === 'tleilaxu');
     if (tleilaxu) tleilaxu.faceDancers = traitorDeck.splice(0, 3);
     const treacheryDeck = this.buildTreacheryDeck(seed, { expansion: options?.treacheryExpansion === true, includeExpansion: options?.treacheryExpansion === 'mixed' });
-    for (const player of players) {
-      const openingCards = player.faction === 'harkonnen' ? 2 : 1;
-      for (let i = 0; i < openingCards; i++) if (treacheryDeck.length) player.hand.push(treacheryDeck.shift());
+    
+    // Ixian start-of-game advantage: look at as many cards as the factions' opening hands
+    // together, keep the last one looked at, then deal the rest normally.
+    const ixians = players.find((player) => player.faction === 'ixians');
+    const ixianPeek = [];
+    if (ixians && options?.ixianCardPeek !== false) {
+      const totalOpening = players.reduce((sum, player) => sum + (player.faction === 'harkonnen' ? 2 : 1), 0);
+      for (let i = 0; i < totalOpening && treacheryDeck.length; i++) ixianPeek.push(treacheryDeck.shift());
+      ixians.ixianCardChoices = ixianPeek.map((card) => ({ ...card }));
+      ixians.ixianCardPeekPending = true;
+    }
+    if (!ixians || !ixians.ixianCardPeekPending) {
+      for (const player of players) {
+        const openingCards = player.faction === 'harkonnen' ? 2 : 1;
+        for (let i = 0; i < openingCards; i++) if (treacheryDeck.length) player.hand.push(treacheryDeck.shift());
+      }
     }
     const startingSpice = players.reduce((sum, player) => sum + player.spice, 0);
     const moritaniIndex = players.findIndex((player) => player.faction === 'moritani');
@@ -1862,8 +2066,11 @@ const DuneModel = {
       nexusDeck: this.shuffle(this.NEXUS_CARDS.map((card) => ({ ...card })), seed + 7),
       nexusDiscard: [],
       nexusPlayed: null,
+      nexusRoundDrawn: null,
       rngSeed: seed,
     };
+    // Stronghold deck: one face-up card per stronghold, dealt during setup.
+    this.dealStrongholdCards(game);
     const richese = players.find((player) => player.faction === 'richese');
     if (richese) richese.liquidationCache = this.RICHESE_LIQUIDATION_CARDS.map((card) => ({ ...card }));
     const emperor = players.find((player) => player.faction === 'emperor');
@@ -2487,6 +2694,10 @@ const DuneModel = {
     const opponent = faction === current.aggressor ? current.defender : current.aggressor;
     const plan = encounter.plans?.[opponent];
     if (!plan) return { ok: false, reason: 'plan' };
+    // Richese No-Field hides the wheel and the spice strength even from Prescience.
+    if (element === 'dial' && this.noFieldTokenAt(state, current.siteId)) {
+      return { ok: false, reason: 'no-field' };
+    }
     let value = null;
     if (element === 'dial') value = Number(plan.dial) || 0;
     const opponentSpiceRate = opponent !== 'emperor' && this.allied(opponent, 'emperor', state.alliances) ? 1 : 2;
@@ -2527,6 +2738,37 @@ const DuneModel = {
     encounter.prescienceUsedBy = faction;
     encounter.prescienceReveal = null;
     return { ok: true, skipped: true };
+  },
+  // Ecaz once-per-game Karama: add the leader-disc difference to the battle total after
+  // the plans are revealed, even if either leader is killed.
+  playEcazKaramaDiscDifference(state, faction = 'ecaz') {
+    const current = this.currentBattle(state);
+    if (!current) return { ok: false, reason: 'battle' };
+    const encounter = state.battleState.encounters[state.battleState.index];
+    if (!encounter?.plans?.[current.aggressor] || !encounter?.plans?.[current.defender]) return { ok: false, reason: 'plans' };
+    const player = state.players.find((entry) => entry.faction === faction);
+    if (!player || player.ecazDiscKaramaUsed) return { ok: false, reason: player ? 'used' : 'faction' };
+    const opponentFaction = current.aggressor === faction ? current.defender : current.aggressor;
+    const planOf = (id) => {
+      const entry = encounter.plans[id];
+      const owner = state.players.find((item) => item.faction === id);
+      const leader = entry?.leaderId ? owner?.leaders?.find((item) => item.id === entry.leaderId) : null;
+      return { dial: Number(entry?.dial) || 0, leader: leader ? Number(leader.strength) || 0 : 0 };
+    };
+    const mine = planOf(faction);
+    const theirs = planOf(opponentFaction);
+    const diff = (mine.leader - theirs.leader) + (mine.dial - theirs.dial);
+    encounter.ecazKaramaBonus = { faction, opponent: opponentFaction, diff };
+    player.ecazDiscKaramaUsed = true;
+    return { ok: true, faction, opponent: opponentFaction, diff };
+  },
+  // Karama: cancel the Fremen Battle Edge for the current battle.
+  cancelFremenBattleEdge(state, faction = 'fremen') {
+    if (!state || !state.players?.some((player) => player.faction === faction)) return { ok: false, reason: 'faction' };
+    const current = this.currentBattle(state);
+    if (!current) return { ok: false, reason: 'battle' };
+    state.battleState.fremenEdgeCancelledFactions = [...new Set([...(state.battleState.fremenEdgeCancelledFactions || []), faction])];
+    return { ok: true, faction, siteId: current.siteId };
   },
   playAtreidesGoldenPath(state, cardId, targetFaction) {
     if (!state || state.phase !== 6) return { ok: false, reason: 'phase' };
@@ -2908,7 +3150,7 @@ const DuneModel = {
   },
   setStrongholdCard(state, siteId, advantage) {
     if (!state) return { ok: false, reason: 'state' };
-    const allowed = ['bank-subsidy', 'habbanya-erg', 'carthag', 'sietch-tabr', 'tueks-sietch', null];
+    const allowed = [...this.STRONGHOLD_CARDS.map((card) => card.advantage), 'bank-subsidy', null];
     if (!allowed.includes(advantage)) return { ok: false, reason: 'advantage' };
     state.strongholdCards ||= {};
     if (advantage === null) delete state.strongholdCards[siteId];
@@ -2917,6 +3159,9 @@ const DuneModel = {
   },
   resolveBattle(state, siteId, aggressorFaction, defenderFaction, plans, options = {}) {
     const site = options.sites?.find((entry) => entry.id === siteId);
+    // Stronghold deck cards repeat the printed stronghold advantage (the Bank subsidy
+    // card adds an extra effect on top, see the spice payment below), so the printed
+    // advantage stays authoritative here.
     const siteAdvantage = siteId === 'arrakeen' ? 'arrakeen'
       : siteId === 'carthag' ? 'carthag'
       : siteId === 'habbanya-erg' ? 'habbanya-erg'
@@ -3007,7 +3252,11 @@ const DuneModel = {
       let spiceStrength = 0;
       if (faction === 'fremen') {
         if ((requestedSpiceStrength !== null && requestedSpiceStrength !== 0) || (legacySpicePaid !== null && legacySpicePaid !== 0)) return { ok: false, reason: 'spice-dial', faction };
-        spiceStrength = Math.floor((dial + fedaykinDial * 2) / 2);
+        // Battle Edge: Fremen get free spice strength. A Karama card cancels it, just like
+        // it cancels the Sardaukar doubling.
+        const edgeCancelled = !!(source.fremenBattleEdgeCancelled
+          || (state.battleState?.fremenEdgeCancelledFactions || []).includes(faction));
+        spiceStrength = edgeCancelled ? 0 : Math.floor((dial + fedaykinDial * 2) / 2);
       } else {
         const costPerStrength = alliedEmperor ? 1 : 2;
         if (requestedSpiceStrength !== null) {
@@ -3094,13 +3343,13 @@ const DuneModel = {
     for (const plan of [a, b]) {
       if (plan.spicePaid) {
         plan.player.spice = Math.max(0, (Number(plan.player.spice) || 0) - plan.spicePaid);
-        // Stronghold deck: up to 2 spice of battle strength is subsidised by the Bank.
-        const subsidy = this.strongholdCardFor(state, siteId) === 'bank-subsidy'
-          ? Math.min(2, Math.max(0, Number(state.spiceBank) || 0)) : 0;
+        // Stronghold deck: up to 2 spice of the battle payment comes from the Bank.
+        const subsidy = (battleAdvantage === 'bank-subsidy' || this.strongholdCardFor(state, siteId) === 'bank-subsidy')
+          ? Math.min(2, plan.spicePaid, Math.max(0, Number(state.spiceBank) || 0)) : 0;
         if (subsidy) {
+          // Refund the subsidised part to the payer; the Bank covers it.
           plan.player.spice += subsidy;
           state.spiceBank = Math.max(0, (Number(state.spiceBank) || 0) - subsidy);
-          plan.player.spiceStrength += 0;
           plan.bankSubsidy = subsidy;
         }
         const choamShare = !traitorRevealed && choam && plan.player.faction !== 'choam' ? Math.floor(plan.spicePaid / 2) : 0;
@@ -3220,7 +3469,7 @@ const DuneModel = {
         fedaykinDialed: { [aggressorFaction]: a.fedaykinDial, [defenderFaction]: b.fedaykinDial },
         spicePaid: battleSpicePaid, spiceStrength: battleSpiceStrength,
         killedLeaders: killed.filter((entry) => entry.leader).map((entry) => ({ faction: entry.faction, id: entry.leader.id, name: entry.leader.name, strength: entry.leader.strength })),
-        spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, ecazSupportLost, battleCards: battleCardNotices,
+        spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, ecazSupportLost, battleCards: battleCardNotices, strongholdCard: battleAdvantage,
       };
     }
     const explosion = (a.weapon?.weapon === 'lasgun' && defenseTypeOf(b).includes('kinetic'))
@@ -3289,10 +3538,23 @@ const DuneModel = {
     // both leaders are killed, the higher dial wins (leaders never add their strength).
     const noLeaderScore = killedLeaders.some((entry) => entry.preResolve)
       || [a, b].some((plan) => plan.leaderShielded && [a, b].some((entry) => entry.weapon?.shieldSaves));
-    const score = (plan, opponent) => plan.dial + plan.fedaykinDial * 2 + plan.spiceStrength + (plan.sardaukarBonus || 0)
+    // Passive leader skills that shape the battle total.
+    const strongholdsHeld = (faction) => Object.keys(state.armies || {}).filter((site) => {
+      const siteInfo = (options.sites || []).find((entry) => entry.id === site);
+      const isStronghold = siteInfo ? !!siteInfo.city : false;
+      return isStronghold && (state.armies[site] || []).some((army) => army.faction === faction && army.count > 0);
+    }).length;
+    // "Bureaucrat": the opponent's total is reduced by one for each stronghold the
+    // Bureaucrat's owner occupies.
+    const bureaucratPenalty = (opponent) => (opponent?.leader?.skill === 'bureaucrat'
+      ? strongholdsHeld(opponent.faction) : 0);
+    const ecazKaramaBonus = (faction) => (state.battleState?.encounters?.[state.battleState.index]?.ecazKaramaBonus?.faction === faction
+      ? Math.max(0, Number(state.battleState.encounters[state.battleState.index].ecazKaramaBonus.diff) || 0) : 0);
+    const score = (plan, opponent) => plan.dial + plan.fedaykinDial * 2 + plan.spiceStrength + (plan.sardaukarBonus || 0) + ecazKaramaBonus(plan.faction)
       + (plan.ecazSupportFaction === 'ecaz' ? Math.ceil(forceCount('ecaz') / 2) : 0)
       + (plan.leader && !deadLeaderIds.has(plan.leader.id) && !noLeaderScore ? effectiveLeaderStrength(plan, opponent) : 0)
-      + (plan.kwisatzHaderach && (!plan.leader || !deadLeaderIds.has(plan.leader.id)) ? 2 : 0);
+      + (plan.kwisatzHaderach && (!plan.leader || !deadLeaderIds.has(plan.leader.id)) ? 2 : 0)
+      - bureaucratPenalty(opponent);
     let winnerFaction = null;
     if (!explosion) winnerFaction = score(a, b) >= score(b, a) ? aggressorFaction : defenderFaction;
     if (!explosion && score(a, b) === score(b, a) && battleAdvantage === 'habbanya-erg') {
@@ -3370,6 +3632,7 @@ const DuneModel = {
       spiceAwarded, strongholdSpiceAwarded, worthlessSpiceAwarded, battleSpiceBonus: { [aggressorFaction]: a.battleSpiceBonus, [defenderFaction]: b.battleSpiceBonus }, returnedCapturedLeaders, ecazSupportLost,
       cardsDiscarded: Object.fromEntries([aggressorFaction, defenderFaction].map((faction) => [faction, (faction !== winnerFaction || options.winnerKeepsCards === false) ? prepared[faction].cardIds.slice() : []])),
       battleCards: battleCardNotices,
+      strongholdCard: { advantage: battleAdvantage, dealt: this.strongholdCardFor(state, siteId) },
     };
   },
   transferIxianTypesToTanks(state, army, count) {
@@ -4200,7 +4463,10 @@ const DuneModel = {
     // Occupied effect sends half of the collected spice to the occupier.
     const fremenFree = factionId === 'fremen' && this.distance('great-flat', siteId) <= 2;
     const baseCost = site.city ? 1 : 2;
-    const cost = fremenFree ? 0 : (factionId === 'guild' || solarisCard) ? Math.ceil(amount * baseCost / 2) : amount * baseCost;
+    // Guild allies ship at the Guild tariff (half price), per the Guild homeworld sheet.
+    const guildAlly = factionId !== 'guild' && this.allied(factionId, 'guild', state.alliances);
+    const guildRate = factionId === 'guild' || guildAlly;
+    const cost = fremenFree ? 0 : (guildRate || solarisCard) ? Math.ceil(amount * baseCost / 2) : amount * baseCost;
     if (player.spice < cost) return { ok: false, reason: 'spice', cost };
     player.spice -= cost;
     const guild = state.players.find((entry) => entry.faction === 'guild');

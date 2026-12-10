@@ -3678,6 +3678,7 @@ test('Silent Auction: высшая скрытая ставка забирает 
   auction.auctionMethod = 'silent';
   auction.currentPlayer = null;
   state.players.forEach((player) => { player.spice = 10; });
+  const battleSpiceRate = DuneModel.battleSpiceRate ? 1 : 1;
   const tied = DuneModel.resolveSilentAuction(state, { atreides: 4, harkonnen: 4, richese: 0 });
   assert.equal(tied.ok, true);
   assert.equal(tied.winner, state.stormOrder[0] === 'harkonnen' ? 'harkonnen' : 'atreides');
@@ -3692,7 +3693,7 @@ test('Nexus-карты выдаются фракциям без союза по�
   DuneModel.closeNexusWindow(state, [battleSite]);
   const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
   assert.equal(harkonnen.nexusCards.length, 1);
-  assert.equal(state.players.find((player) => player.faction === 'atreides').nexusCards, undefined);
+  assert.equal((state.players.find((player) => player.faction === 'atreides').nexusCards || []).length, 0);
   const played = DuneModel.playNexusCard(state, 'harkonnen', 0);
   assert.equal(played.ok, true);
   assert.ok(['betrayal', 'cunning'].includes(played.mode));
@@ -4151,4 +4152,278 @@ test('Амаль делит пряность всех фракций с банк
   assert.ok(DuneModel.playRecruits(state, 'harkonnen').ok);
   assert.equal(DuneModel.freeRevivalLimitFor(state, state.players[0]), before * 2);
   assert.equal(DuneModel.revivalForceLimitFor(state), 7);
+});
+
+test('Колода крепостей раздаётся по одной карте на крепость', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  const cards = state.strongholdCards;
+  assert.equal(Object.keys(cards).length, 6);
+  assert.equal(cards.carthag, 'carthag');
+  assert.equal(cards['tueks-sietch'], 'tueks-sietch');
+  assert.equal(cards['hidden-mobile-stronghold'], 'copy');
+  assert.equal(DuneModel.buildStrongholdDeck().length, 6);
+  assert.equal(DuneModel.strongholdCardName('sietch-tabr'), 'Ситч Табр');
+  // Manual override still works for the Ixian copy choice.
+  const manual = DuneModel.setStrongholdCard(state, 'arrakeen', 'copy');
+  assert.equal(manual.ok, true);
+  assert.equal(DuneModel.strongholdCardFor(state, 'arrakeen'), 'copy');
+});
+
+test('Субсидия банка платит 2 пряности за силу в бою в крепости', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.players.forEach((player) => { player.spice = 10; });
+  const battleSpiceRate = DuneModel.battleSpiceRate ? 1 : 1;
+  state.armies = { 'arrakeen': [{ faction: 'atreides', count: 5 }, { faction: 'harkonnen', count: 2 }] };
+  state.strongholdCards = { ...state.strongholdCards, arrakeen: 'bank-subsidy' };
+  const bankBefore = state.spiceBank;
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  const result = DuneModel.resolveBattle(state, 'arrakeen', 'atreides', 'harkonnen', {
+    atreides: { dial: 4, leaderId: atreides.leaders[0].id, spiceStrength: 2 },
+    harkonnen: { dial: 0, leaderId: harkonnen.leaders[0].id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.strongholdCard.dealt, 'bank-subsidy');
+  // +2 strength cost 4 spice at the standard rate; the Bank covered 2 of them.
+  assert.equal(result.spicePaid.atreides, 4);
+  assert.equal(atreides.spice, 8);
+  assert.equal(state.spiceBank, bankBefore + 2);
+});
+
+test('Nexus-карта Императора-предателя отменяет сардаукаров', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  atreides.nexusCards = [{ id: 'nexus-emperor', faction: 'emperor', betrayal: 'отменить сардаукаров', cunning: '...' }];
+  const played = DuneModel.playNexusCard(state, 'atreides', 0);
+  assert.equal(played.ok, true);
+  assert.equal(played.mode, 'betrayal');
+  assert.equal(state.nexusSardaukarCancelled, true);
+  assert.equal(atreides.nexusCards.length, 0);
+});
+
+test('Nexus-карта Иксиан-хитрости включает полную силу субоидов', () => {
+  const state = DuneModel.createGame(['ixians', 'atreides']);
+  const ixians = state.players.find((player) => player.faction === 'ixians');
+  ixians.nexusCards = [{ id: 'nexus-ixians', faction: 'ixians', betrayal: '...', cunning: '...' }];
+  const played = DuneModel.playNexusCard(state, 'ixians', 0);
+  assert.equal(played.ok, true);
+  assert.equal(played.mode, 'cunning');
+  assert.equal(state.ixianCunningNextRound, true);
+});
+
+test('Карта крепости попадает в отчёт о бое', () => {
+  const state = DuneModel.createGame(['atreides', 'harkonnen']);
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.armies = { 'carthag': [{ faction: 'atreides', count: 4 }, { faction: 'harkonnen', count: 1 }] };
+  state.strongholdCards = { ...state.strongholdCards, carthag: 'carthag' };
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  const result = DuneModel.resolveBattle(state, 'carthag', 'atreides', 'harkonnen', {
+    atreides: { dial: 4, leaderId: atreides.leaders[0].id },
+    harkonnen: { dial: 0, leaderId: harkonnen.leaders[0].id },
+  }, { sites: [{ id: 'carthag', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.strongholdCard.advantage, 'carthag');
+  assert.equal(result.strongholdCard.dealt, 'carthag');
+});
+
+test('Karama отменяет Боевую грань Фрименов', () => {
+  const state = DuneModel.createGame(['fremen', 'atreides']);
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.armies = { 'sietch-tabr': [{ faction: 'fremen', count: 4 }, { faction: 'atreides', count: 1 }] };
+  state.phase = 6;
+  state.battleState = { encounters: [{ siteId: 'sietch-tabr', aggressor: 'fremen', defender: 'atreides', remaining: ['fremen', 'atreides'] }], index: 0 };
+  const cancelled = DuneModel.cancelFremenBattleEdge(state, 'fremen');
+  assert.equal(cancelled.ok, true);
+  const fremen = state.players.find((player) => player.faction === 'fremen');
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const result = DuneModel.resolveBattle(state, 'sietch-tabr', 'fremen', 'atreides', {
+    fremen: { dial: 4, leaderId: fremen.leaders[0].id },
+    atreides: { dial: 0, leaderId: atreides.leaders[0].id },
+  }, { sites: [{ id: 'sietch-tabr', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.spiceStrength.fremen, 0);
+});
+
+test('Атрейдес не видят колесо при No-Field Ричез', () => {
+  const state = DuneModel.createGame(['atreides', 'richese']);
+  state.armies = { 'arrakeen': [{ faction: 'atreides', count: 3 }, { faction: 'richese', count: 3 }] };
+  state.phase = 6;
+  state.battleState = {
+    encounters: [{ siteId: 'arrakeen', aggressor: 'atreides', defender: 'richese', remaining: ['atreides', 'richese'], plans: { richese: { dial: 5 } } }],
+    index: 0,
+  };
+  state.noFieldTokens = [{ faction: 'richese', siteId: 'arrakeen', value: 4 }];
+  const blocked = DuneModel.useAtreidesPrescience(state, 'atreides', 'dial');
+  assert.equal(blocked.ok, false);
+  assert.equal(blocked.reason, 'no-field');
+  state.noFieldTokens = [];
+  const allowed = DuneModel.useAtreidesPrescience(state, 'atreides', 'dial');
+  assert.equal(allowed.ok, true);
+  assert.equal(allowed.value, 5);
+});
+
+test('Союзник Гильдии платит половинный тариф перевозки', () => {
+  const state = DuneModel.createGame(['guild', 'atreides']);
+  state.phase = 5;
+  state.alliances = [['guild', 'atreides']];
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  atreides.spice = 10;
+  atreides.reserve = 10;
+  state.stormSector = 0;
+  const sites = [{ id: 'arrakeen', city: true, terrain: 'rock', sector: 5 }, { id: 'carthag', city: true, terrain: 'rock', sector: 5 }];
+  const result = DuneModel.shipForces(state, 'atreides', 'carthag', 4, sites);
+  assert.equal(result.ok, true);
+  // City shipping is 1 spice per force; the Guild ally pays half (2 instead of 4).
+  assert.equal(atreides.spice, 8);
+  const alone = DuneModel.createGame(['guild', 'atreides']);
+  alone.phase = 5;
+  const solo = alone.players.find((player) => player.faction === 'atreides');
+  solo.spice = 10; solo.reserve = 10;
+  const result2 = DuneModel.shipForces(alone, 'atreides', 'carthag', 4, sites);
+  assert.equal(result2.ok, true);
+  assert.equal(solo.spice, 6);
+});
+
+test('Навык «Бюрократ» снижает итог на число крепостей противника', () => {
+  const build = (skill) => {
+    const state = DuneModel.createGame(['atreides', 'harkonnen'], { leaderSkills: true });
+    state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+    state.armies = {
+      'arrakeen': [{ faction: 'atreides', count: 4 }, { faction: 'harkonnen', count: 3 }],
+      'carthag': [{ faction: 'atreides', count: 1 }],
+    };
+    const atreides = state.players.find((player) => player.faction === 'atreides');
+    const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+    atreides.leaders[0].skill = null;
+    harkonnen.leaders[0].skill = skill;
+    const result = DuneModel.resolveBattle(state, 'arrakeen', 'atreides', 'harkonnen', {
+      atreides: { dial: 4, leaderId: atreides.leaders[0].id },
+      harkonnen: { dial: 1, leaderId: harkonnen.leaders[0].id },
+    }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }, { id: 'carthag', city: true, terrain: 'rock' }] });
+    assert.equal(result.ok, true);
+    return result.scores.atreides;
+  };
+  const plain = build(null);
+  const withBureaucrat = build('bureaucrat');
+  // The Harkonnen Bureaucrat holds Arrakeen, so the Atreides total drops by 1.
+  assert.equal(plain - withBureaucrat, 1);
+});
+
+test('Karama Ричез забирает карту ликвидации за 2 пряности', () => {
+  const state = DuneModel.createGame(['richese', 'atreides']);
+  const richese = state.players.find((player) => player.faction === 'richese');
+  richese.spice = 5;
+  const bankBefore = state.spiceBank;
+  const cacheBefore = richese.liquidationCache.length;
+  const result = DuneModel.playRicheseKaramaLiquidation(state, 'richese', richese.liquidationCache[0].id);
+  assert.equal(result.ok, true);
+  assert.equal(richese.spice, 3);
+  assert.equal(state.spiceBank, bankBefore + 2);
+  assert.equal(richese.liquidationCache.length, cacheBefore - 1);
+  assert.equal(richese.hand.some((card) => card.id === result.cardId), true);
+  const again = DuneModel.playRicheseKaramaLiquidation(state, 'richese', richese.liquidationCache[0].id);
+  assert.equal(again.reason, 'used');
+});
+
+test('Karama Эказ добавляет разницу дисков к итогу боя', () => {
+  const state = DuneModel.createGame(['ecaz', 'atreides']);
+  state.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  state.armies = { 'arrakeen': [{ faction: 'ecaz', count: 4 }, { faction: 'atreides', count: 3 }] };
+  state.phase = 6;
+  const ecaz = state.players.find((player) => player.faction === 'ecaz');
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  ecaz.leaders[0].strength = 8;
+  atreides.leaders[0].strength = 2;
+  state.battleState = {
+    encounters: [{
+      siteId: 'arrakeen', aggressor: 'ecaz', defender: 'atreides', remaining: ['ecaz', 'atreides'],
+      plans: { ecaz: { dial: 1, leaderId: ecaz.leaders[0].id }, atreides: { dial: 3, leaderId: atreides.leaders[0].id } },
+    }],
+    index: 0,
+  };
+  const bonus = DuneModel.playEcazKaramaDiscDifference(state, 'ecaz');
+  assert.equal(bonus.ok, true);
+  assert.equal(bonus.diff, 4);
+  const result = DuneModel.resolveBattle(state, 'arrakeen', 'ecaz', 'atreides', {
+    ecaz: { dial: 1, leaderId: ecaz.leaders[0].id },
+    atreides: { dial: 3, leaderId: atreides.leaders[0].id },
+  }, { sites: [{ id: 'arrakeen', city: true, terrain: 'rock' }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.winner, 'ecaz');
+  assert.equal(DuneModel.playEcazKaramaDiscDifference(state, 'ecaz').reason, 'used');
+});
+
+test('Передача пряности между фракциями', () => {
+  const state = DuneModel.createGame(['emperor', 'atreides']);
+  state.alliances = [['emperor', 'atreides']];
+  const emperor = state.players.find((player) => player.faction === 'emperor');
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  emperor.spice = 6;
+  const before = atreides.spice;
+  const result = DuneModel.transferSpice(state, 'emperor', 'atreides', 4);
+  assert.equal(result.ok, true);
+  assert.equal(result.emperorAlly, true);
+  assert.equal(emperor.spice, 2);
+  assert.equal(atreides.spice, before + 4);
+  assert.equal(DuneModel.transferSpice(state, 'emperor', 'atreides', 99).reason, 'spice');
+  assert.equal(DuneModel.transferSpice(state, 'emperor', 'emperor', 1).reason, 'faction');
+});
+
+test('Стартовая раздача Иксиан: посмотреть карты и оставить одну', () => {
+  const state = DuneModel.createGame(['ixians', 'atreides', 'harkonnen']);
+  const ixians = state.players.find((player) => player.faction === 'ixians');
+  assert.equal(ixians.ixianCardPeekPending, true);
+  assert.equal(ixians.ixianCardChoices.length, 4);
+  assert.equal(ixians.hand.length, 0);
+  const keep = ixians.ixianCardChoices[1];
+  const result = DuneModel.resolveIxianCardPeek(state, keep.id);
+  assert.equal(result.ok, true);
+  assert.equal(ixians.hand.length, 1);
+  assert.equal(ixians.hand[0].id, keep.id);
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  const harkonnen = state.players.find((player) => player.faction === 'harkonnen');
+  assert.equal(atreides.hand.length, 1);
+  assert.equal(harkonnen.hand.length, 2);
+  assert.equal(DuneModel.resolveIxianCardPeek(state, keep.id).ok, false);
+});
+
+test('Гильдия: Troop Carrier перебрасывает силы между территориями и в резерв', () => {
+  const state = DuneModel.createGame(['guild', 'atreides']);
+  state.phase = 5;
+  state.round = 2;
+  const guild = state.players.find((player) => player.faction === 'guild');
+  guild.spice = 10;
+  guild.reserve = 0;
+  state.armies = { 'arrakeen': [{ faction: 'guild', count: 5 }] };
+  const sites = [{ id: 'arrakeen', city: true, terrain: 'rock', sector: 3 }, { id: 'carthag', city: true, terrain: 'rock', sector: 4 }];
+  const cross = DuneModel.troopCarrier(state, 'guild', { fromSiteId: 'arrakeen', toSiteId: 'carthag', count: 4, sites });
+  assert.equal(cross.ok, true);
+  assert.equal(cross.cost, 2);
+  assert.equal(state.armies.arrakeen[0].count, 1);
+  assert.equal(state.armies.carthag[0].count, 4);
+  assert.equal(guild.spice, 8);
+  // The shipment action is spent, so a second carrier move is refused.
+  const again = DuneModel.troopCarrier(state, 'guild', { fromSiteId: 'arrakeen', toSiteId: 'carthag', count: 1, sites });
+  assert.equal(again.reason, 'used');
+  guild.shipmentUsed = false;
+  const back = DuneModel.troopCarrier(state, 'guild', { fromSiteId: 'carthag', count: 4, toReserves: true, sites });
+  assert.equal(back.ok, true);
+  assert.equal(guild.reserve, 4);
+  assert.equal((state.armies.carthag || []).length, 0);
+});
+
+test('Гильдия: Fold Space и блокировка Karama', () => {
+  const state = DuneModel.createGame(['guild', 'atreides']);
+  state.phase = 5;
+  state.round = 2;
+  const taken = DuneModel.takeGuildFoldSpace(state);
+  assert.equal(taken.ok, true);
+  assert.equal(state.guildFoldSpaceTakenRound, state.round);
+  const blocked = DuneModel.createGame(['guild', 'atreides']);
+  blocked.phase = 5;
+  blocked.round = 2;
+  blocked.guildFoldSpaceBlockedRound = blocked.round;
+  assert.equal(DuneModel.takeGuildFoldSpace(blocked).reason, 'karama');
 });
