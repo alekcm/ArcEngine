@@ -743,7 +743,7 @@
   function renderHomeworldsOnMap() {
     const host = $('homeworldSites');
     if (!host) return;
-    const fields = DuneModel.homeworldMapFields(state);
+    const fields = DuneModel.homeworldMapFields(state, SITES);
     host.innerHTML = fields.map((field) => {
       const f = faction(field.faction);
       const active = state.selectedHomeworld === field.faction;

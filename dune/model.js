@@ -523,28 +523,80 @@ const DuneModel = {
   // its own field on the map, so forces parked there and the Occupier are visible
   // without opening the side panel. The ring starts at the top and is split evenly
   // between the factions that are actually seated.
-  // Homeworld fields sit in the dark band between the printed disc and the edge of
-  // the board image. The map surface is a square box holding the image, so a share of
-  // the width and a share of the height are the same number of pixels: the ring is a
-  // plain circle. Radius/rotation per seating are picked to keep the fields as far as
-  // possible from the printed territory labels (see tests: no field lands on a site).
-  HOME_WORLD_ORBIT: { radius: 41, startAngle: -90 },
-  HOME_WORLD_ORBIT_BY_COUNT: { 2: { radius: 41, startAngle: 6 }, 3: { radius: 41, startAngle: 0 }, 4: { radius: 44, startAngle: 54 }, 5: { radius: 41, startAngle: 36 }, 6: { radius: 41, startAngle: 56 } },
-  homeworldMapFields(state) {
+  // Homeworld fields sit in the dark band between the printed disc of Arrakis and
+  // the edge of the board image. The map surface is a square box holding the image,
+  // so a share of the width and a share of the height are the same number of pixels:
+  // the ring is a plain circle. Slots are chosen at runtime so every field clears
+  // the printed territory labels (`sites`) and stays inside the board.
+  // The printed disc of Arrakis has a radius of ~29% of the map, the board image is
+  // letterboxed inside the square surface (its top edge sits at ~4.3% and its bottom
+  // at ~95.7%), and the four faction emblems are printed at a radius of ~43%. So the
+  // free band for homeworld fields is radius 44–48 that must also clear the printed
+  // territory labels — the slots are found per seating rather than hard-coded.
+  HOME_WORLD_ORBIT: {
+    minRadius: 43.5, maxRadius: 47.5, edgeMargin: 5.5, labelGap: 5.2,
+    // Printed faction emblems on the black ring: top, right, bottom, left.
+    obstacles: [{ x: 49.5, y: 7.1 }, { x: 86.8, y: 28.4 }, { x: 49.5, y: 93 }, { x: 11.8, y: 27.1 }],
+  },
+  // The slots only depend on the seating size and on the printed map, so they are
+  // solved once per table and memoised (a click on the map redraws the ring).
+  _homeworldSlotCache: {},
+  homeworldOrbitSlots(count, sites = []) {
+    const { minRadius, maxRadius, edgeMargin, labelGap, obstacles } = this.HOME_WORLD_ORBIT;
+    if (!count) return [];
+    const signature = `${count}:${(sites || []).length}:${(sites || []).map((site) => `${site.x},${site.y}`).join(';')}`;
+    if (this._homeworldSlotCache[signature]) return this._homeworldSlotCache[signature].map((slot) => ({ ...slot }));
+    const labels = (sites || []).filter((site) => Number.isFinite(site.x) && Number.isFinite(site.y));
+    const clearanceAt = (x, y) => {
+      let clearance = labels.length
+        ? Math.min(...labels.map((site) => Math.hypot(x - site.x, y - site.y)))
+        : 100;
+      for (const obstacle of obstacles) clearance = Math.min(clearance, Math.hypot(x - obstacle.x, y - obstacle.y));
+      return clearance;
+    };
+    let best = null;
+    for (let step = 0; step < 120; step += 1) {
+      const start = (360 / count) * (step / 120);
+      const slots = [];
+      let score = Infinity;
+      for (let index = 0; index < count; index += 1) {
+        const angle = ((start + (360 / count) * index) * Math.PI) / 180;
+        let picked = null;
+        for (let radius = minRadius; radius <= maxRadius + 1e-6; radius += 0.25) {
+          const x = 50 + radius * Math.cos(angle);
+          const y = 50 + radius * Math.sin(angle);
+          if (x < edgeMargin || x > 100 - edgeMargin || y < edgeMargin + 1 || y > 100 - edgeMargin - 1) continue;
+          const clearance = clearanceAt(x, y);
+          if (!picked || clearance > picked.clearance) picked = { x, y, clearance };
+        }
+        if (!picked || picked.clearance < labelGap) { score = -Infinity; break; }
+        score = Math.min(score, picked.clearance);
+        slots.push(picked);
+      }
+      if (!Number.isFinite(score)) continue;
+      if (!best || score > best.score) best = { score, slots };
+    }
+    const chosen = best ? best.slots : Array.from({ length: count }, (_, index) => {
+      const angle = ((-90 + (360 / count) * index) * Math.PI) / 180;
+      return { x: 50 + 44 * Math.cos(angle), y: 50 + 41 * Math.sin(angle) };
+    });
+    const slots = chosen.map((slot) => ({ x: Math.round(slot.x * 100) / 100, y: Math.round(slot.y * 100) / 100 }));
+    this._homeworldSlotCache[signature] = slots;
+    return slots.map((slot) => ({ ...slot }));
+  },
+  homeworldMapFields(state, sites = []) {
     const riders = (state?.players || []).map((entry) => entry.faction).filter((id) => this.homeworldFor(id));
-    const total = riders.length;
-    if (!total) return [];
-    const { radius, startAngle } = this.HOME_WORLD_ORBIT_BY_COUNT?.[total] || this.HOME_WORLD_ORBIT;
+    if (!riders.length) return [];
+    const slots = this.homeworldOrbitSlots(riders.length, sites);
     return riders.map((factionId, index) => {
       const world = this.homeworldFor(factionId);
-      const angle = ((startAngle + (360 / total) * index) * Math.PI) / 180;
       return {
         key: `homeworld:${factionId}`,
         faction: factionId,
         id: world.id,
         name: world.name,
-        x: Math.round((50 + radius * Math.cos(angle)) * 100) / 100,
-        y: Math.round((50 + radius * Math.sin(angle)) * 100) / 100,
+        x: slots[index].x,
+        y: slots[index].y,
         threshold: this.homeworldThreshold(state, factionId),
         occupier: this.homeworldOccupier(state, factionId),
         forces: (state.homeworldForces?.[factionId] || []).filter((entry) => Number(entry.count) > 0),

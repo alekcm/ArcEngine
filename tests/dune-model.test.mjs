@@ -4653,42 +4653,47 @@ test('скрытая крепость Иксиан ставится после �
 });
 
 test('родные миры ложатся на карту кольцом: по полю на фракцию, вне секторов', () => {
-  // Positions must stay clear of the printed territory labels, which live at the
-  // SITES anchors used by the UI.
+  // Positions must stay clear of the printed territory labels (the SITES anchors the
+  // UI draws) and of the four faction emblems printed on the black ring.
   const src = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
   const sites = [...src.match(/const SITES = \[([\s\S]*?)\n  \];/)[1].matchAll(/id: '([^']+)'[^}]*x: ([\d.]+), y: ([\d.]+)/g)]
     .map((match) => ({ id: match[1], x: Number(match[2]), y: Number(match[3]) }));
-  const counts = [2, 3, 4, 5, 6];
-  const names = { 2: ['Каландан', 'Гиеди Прайм'], 3: null, 4: null, 5: null, 6: null };
-  for (const count of counts) {
-    const rosters = [['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians', 'guild', 'choam', 'bene-gesserit', 'tleilaxu', 'richese', 'moritani']];
-    const roster = rosters[0].slice(0, count);
+  const emblems = [{ x: 49.5, y: 7.1 }, { x: 86.8, y: 28.4 }, { x: 49.5, y: 93 }, { x: 11.8, y: 27.1 }];
+  for (const count of [2, 3, 4, 5, 6]) {
+    const roster = ['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians'].slice(0, count);
     const state = DuneModel.createGame(roster);
-    const fields = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(state)));
+    const fields = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(state, sites)));
     assert.equal(fields.length, count, `${count} фракций — ${count} полей`);
-    if (names[count]) assert.deepEqual(fields.map((field) => field.name), names[count]);
     for (const field of fields) {
-      assert.ok(field.x >= 9 && field.x <= 91 && field.y >= 9 && field.y <= 91, `поле «${field.name}» в пределах карты`);
+      assert.ok(field.x >= 5 && field.x <= 95 && field.y >= 6 && field.y <= 94, `поле «${field.name}» в пределах доски`);
       for (const site of sites) {
-        assert.ok(Math.hypot(field.x - site.x, field.y - site.y) > 4.5,
+        assert.ok(Math.hypot(field.x - site.x, field.y - site.y) >= 5,
           `поле «${field.name}» не наезжает на территорию «${site.id}» (${count} фракций)`);
       }
+      for (const emblem of emblems) {
+        assert.ok(Math.hypot(field.x - emblem.x, field.y - emblem.y) >= 5,
+          `поле «${field.name}» не закрывает эмблему фракции (${count} фракций)`);
+      }
+      assert.ok(Math.hypot(field.x - 50, field.y - 50) >= 43, 'поле стоит за диском Арракиса');
     }
     for (let i = 0; i < fields.length; i += 1) for (let j = i + 1; j < fields.length; j += 1) {
-      assert.ok(Math.hypot(fields[i].x - fields[j].x, fields[i].y - fields[j].y) > 20, 'поля не накладываются друг на друга');
+      assert.ok(Math.hypot(fields[i].x - fields[j].x, fields[i].y - fields[j].y) > 25, 'поля не накладываются друг на друга');
     }
   }
-  const two = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(DuneModel.createGame(['atreides', 'harkonnen']))));
-  assert.deepEqual([Math.round(two[0].x), Math.round(two[0].y)], [91, 54], 'первое поле — справа, ниже экватора');
-  assert.deepEqual([Math.round(two[1].x), Math.round(two[1].y)], [9, 46], 'второе — слева, выше экватора');
   const six = DuneModel.createGame(['atreides', 'harkonnen', 'fremen', 'emperor', 'ecaz', 'ixians']);
   six.homeworldForces = { atreides: [{ faction: 'ecaz', count: 2 }] };
   DuneModel.updateHomeworldOccupiers(six);
-  const caladan = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six))).find((field) => field.faction === 'atreides');
+  const caladan = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(six, sites))).find((field) => field.faction === 'atreides');
   assert.equal(caladan.occupier, 'ecaz', 'оккупант виден на поле');
   assert.deepEqual(caladan.forces, [{ faction: 'ecaz', count: 2 }], 'чужие отряды видны на поле');
   assert.equal(DuneModel.homeworldMapFields({ players: [] }).length, 0, 'пустой стол — пустое кольцо');
+  // Deterministic: the same table always gets the same ring.
+  const again = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(DuneModel.createGame(['atreides', 'harkonnen']), sites)));
+  DuneModel._homeworldSlotCache = {};
+  const fresh = JSON.parse(JSON.stringify(DuneModel.homeworldMapFields(DuneModel.createGame(['atreides', 'harkonnen']), sites)));
+  assert.deepEqual(again, fresh);
 });
+
 
 
 test('Call Sandworms: червь приходит в конце Nexus и щадит союзника, с которым договорились в Nexus', () => {

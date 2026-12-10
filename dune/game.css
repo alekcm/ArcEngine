@@ -39,6 +39,7 @@
 
 /* Homeworld fields on the map ring (Ecaz & Moritani homeworld variant) */
 .homeworld-sites { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+.map-surface .homeworld-field { will-change: transform; }
 .homeworld-field {
   position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
   display: flex; flex-direction: column; align-items: center; gap: 2px;
