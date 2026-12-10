@@ -4579,3 +4579,67 @@ test('Фрименский союзник защищён от червя при 
   assert.equal(eaten.forces, 0);
   assert.equal(state.armies['cielago-south'][0].count, 2);
 });
+
+test('победа по крепостям: порог 3 (2 игрока — 4), союз — 4, победа Гильдии в конце игры', () => {
+  const sites = ['arrakeen', 'carthag', 'sietch-tabr', 'tueks-sietch'].map((id) => ({ id, city: true }));
+  const four = {
+    round: 3, alliances: [], winner: null,
+    players: [{ faction: 'atreides' }, { faction: 'harkonnen' }],
+    armies: { arrakeen: [{ faction: 'atreides', count: 1 }], carthag: [{ faction: 'atreides', count: 1 }], 'sietch-tabr': [{ faction: 'atreides', count: 1 }] },
+  };
+  assert.equal(DuneModel.checkVictory(four, sites), null, 'на двоих нужно четыре крепости');
+  four.armies['tueks-sietch'] = [{ faction: 'atreides', count: 1 }];
+  assert.equal(DuneModel.checkVictory(four, sites).count, 4);
+
+  const allied = {
+    round: 3, alliances: [['atreides', 'harkonnen']], winner: null,
+    players: [{ faction: 'atreides' }, { faction: 'harkonnen' }, { faction: 'fremen' }],
+    armies: { arrakeen: [{ faction: 'atreides', count: 1 }], carthag: [{ faction: 'atreides', count: 1 }], 'sietch-tabr': [{ faction: 'harkonnen', count: 1 }], 'tueks-sietch': [{ faction: 'harkonnen', count: 1 }] },
+  };
+  const allianceWin = DuneModel.checkVictory(allied, sites);
+  assert.deepEqual(JSON.parse(JSON.stringify(allianceWin)), { factions: ['atreides', 'harkonnen'], reason: 'alliance', count: 4 });
+
+  const guildEnd = {
+    round: 10, maxRounds: 10, alliances: [], winner: null,
+    players: [{ faction: 'guild' }, { faction: 'atreides' }],
+    armies: { 'sietch-tabr': [{ faction: 'guild', count: 1 }], 'tueks-sietch': [{ faction: 'guild', count: 1 }] },
+  };
+  assert.deepEqual(JSON.parse(JSON.stringify(DuneModel.checkVictory(guildEnd, sites))), { factions: ['guild'], reason: 'guild-endgame', count: 2 });
+});
+
+test('Эказ размещают послов только после возрождения и платят 1, 2, 3…', () => {
+  const sites = [{ id: 'arrakeen', city: true, sector: 1, terrain: 'rock' }, { id: 'carthag', city: true, sector: 2, terrain: 'rock' }];
+  const state = DuneModel.createGame(['ecaz', 'atreides', 'harkonnen']);
+  state.round = 2;
+  state.phase = 4;
+  const ecaz = state.players.find((player) => player.faction === 'ecaz');
+  ecaz.spice = 10;
+  state.active = state.players.indexOf(ecaz);
+  assert.equal(DuneModel.finishEcazAmbassadorPlacement(state).ok, false, 'без старта размещения нельзя завершать');
+  state.players.forEach((player) => { player.revivalDone = true; });
+  state.pendingEcazAmbassadorPlacement = { round: 2, returnActive: 0 };
+  const first = DuneModel.placeEcazAmbassador(state, 'arrakeen', state.ecazAmbassadorSupply[0], sites);
+  assert.equal(first.ok, true);
+  assert.equal(first.cost, 1);
+  const second = DuneModel.placeEcazAmbassador(state, 'carthag', state.ecazAmbassadorSupply[0], sites);
+  assert.equal(second.cost, 2);
+  assert.equal(ecaz.spice, 7);
+  assert.equal(DuneModel.placeEcazAmbassador(state, 'arrakeen', state.ecazAmbassadorSupply[0], sites).ok, false, 'занятая крепость');
+  const done = DuneModel.finishEcazAmbassadorPlacement(state);
+  assert.equal(done.ok, true);
+  assert.equal(state.pendingEcazAmbassadorPlacement, null);
+  assert.equal(state.ecazAmbassadorPlacementRound, 2);
+});
+
+test('скрытая крепость Иксиан ставится после первой бури только в несильную территорию', () => {
+  const sites = [{ id: 'red-chasm', terrain: 'sand', sector: 4 }, { id: 'arrakeen', city: true, sector: 5, terrain: 'rock' }];
+  const state = DuneModel.createGame(['ixians', 'atreides']);
+  state.round = 1;
+  state.phase = 0;
+  state.stormStarted = true;
+  assert.equal(DuneModel.placeIxianHiddenStronghold(state, 'arrakeen', sites).reason, 'site');
+  const placed = DuneModel.placeIxianHiddenStronghold(state, 'red-chasm', sites);
+  assert.equal(placed.ok, true);
+  assert.equal(state.hiddenMobileStrongholdSiteId, 'red-chasm');
+  assert.equal(DuneModel.placeIxianHiddenStronghold(state, 'red-chasm', sites).reason, 'placed');
+});
