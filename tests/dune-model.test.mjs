@@ -1047,10 +1047,16 @@ test('вторая Shai-Hulud продвинутого хода может бы�
     { id: 'red-chasm', terrain: 'sand', sector: 4, name: 'Красная расселина' },
   ];
   const events = DuneModel.resolveSpiceBlow(state, sites);
+  // CALL SANDWORMS: the worm is placed at the end of the Nexus, not on the draw.
+  assert.equal(state.spiceOnMap['old-gap'], 5, 'до конца Nexus пряность ещё на месте');
+  assert.equal(state.players[1].tanks, 0);
+  assert.equal(state.spiceWormsThisPhase, 2);
+  assert.match(events.join(' '), /Фримены призвали червя/);
+  const called = DuneModel.resolveCalledWorms(state);
+  assert.equal(called.worms.length, 1);
+  assert.equal(called.worms[0].siteId, 'old-gap');
   assert.equal(state.spiceOnMap['old-gap'], 0);
   assert.equal(state.players[1].tanks, 2);
-  assert.equal(state.spiceWormsThisPhase, 2);
-  assert.match(events.join(' '), /Фримены направили червя/);
 });
 
 test('червь уничтожает отряды в последней области вспышки и отправляет их в Баки', () => {
@@ -1310,10 +1316,12 @@ test('Call Sandworms направляет последующего червя в
   assert.equal(DuneModel.setFremenWormTarget(state, 'red-chasm', sites).ok, true);
   const events = DuneModel.resolveSpiceBlow(state, sites);
   assert.equal(state.armies['arrakeen'][0].faction, 'fremen');
+  assert.equal(state.armies['red-chasm'].length, 1, 'червь приходит в конце Nexus');
+  assert.equal(state.fremenWormTarget, null);
+  assert.match(events.join(' '), /Фримены призвали червя/);
+  DuneModel.resolveCalledWorms(state);
   assert.equal(state.armies['red-chasm'].length, 0);
   assert.equal(state.players[1].tanks, 2);
-  assert.equal(state.fremenWormTarget, null);
-  assert.match(events.join(' '), /Фримены направили червя/);
 });
 
 test('Шай-Хулуд не пожирает войска Фрименов и их союзника, но забирает остальные силы', () => {
@@ -4668,4 +4676,32 @@ test('родные миры ложатся на карту кольцом: по 
   assert.equal(caladan.occupier, 'ecaz');
   assert.deepEqual(JSON.parse(JSON.stringify(caladan.forces)), [{ faction: 'ecaz', count: 2 }]);
   assert.equal(DuneModel.homeworldMapFields({ players: [] }).length, 0, 'пустой стол — пустое кольцо');
+});
+
+test('Call Sandworms: червь приходит в конце Nexus и щадит союзника, с которым договорились в Nexus', () => {
+  const sites = [
+    { id: 'red-chasm', sector: 4, terrain: 'sand', name: 'Красная расселина' },
+    { id: 'old-gap', sector: 1, terrain: 'sand', name: 'Старая щель' },
+  ];
+  const state = DuneModel.createGame(['fremen', 'atreides', 'harkonnen']);
+  state.phase = 1; state.round = 3;
+  state.spiceBlowResolved = true;
+  state.nexusRound = 3; state.nexusWindowOpen = true;
+  state.lastSpiceSite = 'old-gap';
+  state.spiceOnMap = { 'old-gap': 2, 'red-chasm': 5 };
+  state.armies = { 'red-chasm': [{ faction: 'atreides', count: 3 }] };
+  state.pendingCalledWorms = [{ siteId: 'red-chasm', round: 3 }];
+  // No alliance yet: the worm would eat the Atreides force.
+  const alone = DuneModel.resolveCalledWorms({ ...state, alliances: [], pendingCalledWorms: [{ siteId: 'red-chasm', round: 3 }], armies: { 'red-chasm': [{ faction: 'atreides', count: 3 }] }, spiceOnMap: { 'red-chasm': 5 } });
+  assert.equal(alone.worms[0].forces, 3, 'без союза силы гибнут');
+  // Alliance struck during the Nexus, with the wormProtection right: the forces ride it out.
+  state.alliances = [{ members: ['fremen', 'atreides'], fremenPermissions: { atreides: { wormProtection: true } } }];
+  const closed = DuneModel.closeNexusWindow(state, sites);
+  assert.equal(closed.ok, true);
+  assert.equal(closed.calledWorms.length, 1);
+  assert.equal(closed.calledWorms[0].siteId, 'red-chasm');
+  assert.equal(closed.calledWorms[0].forces, 0, 'союзник, заключённый в Nexus, защищён');
+  assert.equal(closed.calledWorms[0].spice, 5);
+  assert.deepEqual(JSON.parse(JSON.stringify(state.armies['red-chasm'])), [{ faction: 'atreides', count: 3 }]);
+  assert.equal(state.pendingCalledWorms.length, 0);
 });

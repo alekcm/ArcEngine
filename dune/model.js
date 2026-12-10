@@ -2118,6 +2118,7 @@ const DuneModel = {
       spiceBlowResolved: false,
       pendingGreatMakerVote: null,
       pendingFremenBlessMaker: null,
+      pendingCalledWorms: [],
       greatMakerWormRideRound: null,
       wormRideSites: [],
       wormRideForces: {},
@@ -3933,6 +3934,29 @@ const DuneModel = {
     return { ok: true, resolved: true, nexus, yesVotes, noVotes: pending.votes.length - yesVotes };
   },
   // --- Treachery expansion action cards (non-battle) ---------------------------
+  // A worm drawn for the last Spice Blow card. With advanced spice blows the site
+  // also comes off that blow's discard pile.
+  devourTopSpiceSite(state, siteId, currentDiscard = null) {
+    if (state.advancedSpiceBlows && currentDiscard?.length && currentDiscard[currentDiscard.length - 1]?.site === siteId) {
+      currentDiscard.pop();
+      if ((Number(state.advancedSpiceBlowCount) || 0) === 0) state.lastSpiceSiteA = null;
+      else state.lastSpiceSiteB = null;
+    }
+    return this.devourWithWorm(state, siteId);
+  },
+  // Called worms are placed at the end of the Nexus (CALL SANDWORMS / Bless the
+  // Maker). Returns one devour result per worm and clears the queue.
+  resolveCalledWorms(state) {
+    const queue = state?.pendingCalledWorms;
+    if (!Array.isArray(queue) || !queue.length) return { ok: true, worms: [] };
+    state.pendingCalledWorms = [];
+    const worms = queue.map((entry) => {
+      const devoured = this.devourWithWorm(state, entry.siteId);
+      state.lastSpiceSite = entry.siteId;
+      return { siteId: entry.siteId, ...devoured };
+    });
+    return { ok: true, worms };
+  },
   // A Sandworm devours everything in a territory: spice returns to the Bank and the
   // forces go to the Tleilaxu Tanks, unless protected by a Fremen alliance.
   devourWithWorm(state, siteId) {
@@ -4097,43 +4121,21 @@ const DuneModel = {
         const fremenTarget = wormsThisBlow > 1 && state.players.some((player) => player.faction === 'fremen')
           && sites.some((site) => site.id === state.fremenWormTarget && site.terrain === 'sand')
           ? state.fremenWormTarget : null;
-        const siteId = fremenTarget || topSpiceSite;
-        if (siteId) {
-          if (state.advancedSpiceBlows && topSpiceSite === siteId && currentDiscard?.length) {
-            currentDiscard.pop();
-            if ((Number(state.advancedSpiceBlowCount) || 0) === 0) state.lastSpiceSiteA = null;
-            else state.lastSpiceSiteB = null;
-          }
-          const lostSpice = state.spiceOnMap[siteId] || 0;
-          state.spiceOnMap[siteId] = 0;
-          state.spiceBank = (state.spiceBank || 0) + lostSpice;
-          const forces = state.armies[siteId] || [];
-          let lostForces = 0;
-          const survivors = [];
-          for (const army of forces) {
-            if (this.fremenAlliancePermits(army.faction, 'wormProtection', state.alliances)) {
-              survivors.push(army);
-              continue;
-            }
-            const owner = state.players.find((player) => player.faction === army.faction);
-            if (owner) {
-              const count = Math.max(0, Number(army.count) || 0);
-              if (army.faction === 'ixians') this.transferIxianTypesToTanks(state, army, count);
-              owner.troops = Math.max(0, (Number(owner.troops) || 0) - count);
-              owner.tanks = (Number(owner.tanks) || 0) + count;
-              lostForces += count;
-            } else survivors.push(army);
-          }
-          state.armies[siteId] = survivors;
-          this.recordWormRideForces(state, siteId, survivors);
-          events.push(`Great Maker поглотил ${lostSpice} пряности и ${lostForces} войск в ${siteId}; Фримены и допущенные союзники защищены.`);
+        // CALL SANDWORMS: worms after the first one are placed at the end of the
+        // Nexus, so allies protected by an alliance made there are spared.
+        if (fremenTarget) {
+          (state.pendingCalledWorms || (state.pendingCalledWorms = [])).push({ siteId: fremenTarget, round: state.round });
+          events.push(`Фримены призвали червя: в конце Nexus он появится в «${sites.find((site) => site.id === fremenTarget)?.name || fremenTarget}».`);
+        } else if (topSpiceSite) {
+          const devoured = this.devourTopSpiceSite(state, topSpiceSite, currentDiscard);
+          events.push(`Great Maker поглотил ${devoured.spice} пряности и ${devoured.forces} войск в ${topSpiceSite}; Фримены и допущенные союзники защищены.`);
         }
         this.discardSpiceCard(state, card);
         const voters = (state.stormOrder || state.players.map((player) => player.faction))
           .filter((faction, index, order) => state.players.some((player) => player.faction === faction) && order.indexOf(faction) === index);
         state.pendingGreatMakerVote = {
           round: state.round, voters, votes: [], index: 0,
-          returnActive: Number.isInteger(state.active) ? state.active : 0, siteId,
+          returnActive: Number.isInteger(state.active) ? state.active : 0, siteId: topSpiceSite,
         };
         if (voters.length) state.active = state.players.findIndex((player) => player.faction === voters[0]);
         events.push('Great Maker: все фракции голосуют в порядке бури, произойдёт ли Nexus; при равенстве голосов Nexus не будет.');
@@ -4169,15 +4171,19 @@ const DuneModel = {
         const fremenTarget = wormsThisBlow > 1 && state.players.some((player) => player.faction === 'fremen')
           && sites.some((site) => site.id === state.fremenWormTarget && site.terrain === 'sand')
           ? state.fremenWormTarget : null;
-        const siteId = fremenTarget || topSpiceSite;
-        if (siteId) {
-          if (state.advancedSpiceBlows && topSpiceSite === siteId && currentDiscard?.length) {
-            currentDiscard.pop();
-            if ((Number(state.advancedSpiceBlowCount) || 0) === 0) state.lastSpiceSiteA = null;
-            else state.lastSpiceSiteB = null;
-          }
-          const devoured = this.devourWithWorm(state, siteId);
-          events.push(`${fremenTarget ? 'Фримены направили червя' : 'Шай-Хулуд поглотил'}: ${devoured.spice} пряности и ${devoured.forces} войск в ${siteId}; Фримены и допущенные союзники защищены.`);
+        if (fremenTarget) {
+          // CALL SANDWORMS: the Fremen place every worm after the first one at the
+          // end of the Nexus, so alliances made in the Nexus already protect allies.
+          (state.pendingCalledWorms || (state.pendingCalledWorms = [])).push({ siteId: fremenTarget, round: state.round });
+          events.push(`Фримены призвали червя: в конце Nexus он появится в «${sites.find((site) => site.id === fremenTarget)?.name || fremenTarget}».`);
+          this.discardSpiceCard(state, card);
+          events.push('Возник Nexus.');
+          card = this.drawSpiceCard(state);
+          continue;
+        }
+        if (topSpiceSite) {
+          const devoured = this.devourTopSpiceSite(state, topSpiceSite, currentDiscard);
+          events.push(`Шай-Хулуд поглотил: ${devoured.spice} пряности и ${devoured.forces} войск в ${topSpiceSite}; Фримены и допущенные союзники защищены.`);
         }
         this.discardSpiceCard(state, card);
         events.push('Возник Nexus.');
@@ -4875,9 +4881,15 @@ const DuneModel = {
     state.nexusWindowOpen = false;
     const worm = state.pendingFremenBlessMaker
       ? this.resolvePendingFremenBlessMaker(state, sites) : null;
+    const called = this.resolveCalledWorms(state);
     // Nexus Cards are drawn after all alliances are made, at the end of the phase.
     const nexusCards = this.drawNexusCardsAtNexus(state);
-    return { ok: true, closed: true, ...(worm?.ok ? { worm } : {}), ...(nexusCards.ok ? { nexusCards: nexusCards.awarded } : {}) };
+    return {
+      ok: true, closed: true,
+      ...(worm?.ok ? { worm } : {}),
+      ...(called.worms.length ? { calledWorms: called.worms } : {}),
+      ...(nexusCards.ok ? { nexusCards: nexusCards.awarded } : {}),
+    };
   },
   playGuildBlockade(state, cardId, targetFaction) {
     if (!state || state.phase !== 5 || !state.players?.some((player) => player.faction === 'guild')) return { ok: false, reason: 'phase' };
