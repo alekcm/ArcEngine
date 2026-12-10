@@ -146,7 +146,7 @@ function listen(port, attempt = 0) {
     console.error(`${C.red}Не удалось поднять сервер: ${err.message}${C.r}`);
     process.exit(1);
   });
-  server.listen(port, '127.0.0.1', async () => {
+  server.listen(port, '0.0.0.0', async () => {
     const addr = `http://localhost:${port}/`;
     console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— dev server${C.r}`);
     console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);

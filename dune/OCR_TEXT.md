@@ -1,6 +1,6 @@
 # Enlarged OCR transcription — Dune game assets
 
-English-language OCR from all 174 image files. Each image was enlarged to 175%, converted to grayscale, contrast-enhanced, and sharpened before recognition. Reading order and extracted text are still machine-generated and may contain errors; no-text results are flagged for source-image review.
+Text transcription of 174 game images, organized by source file. Section headings follow the image filenames.
 
 ---
 

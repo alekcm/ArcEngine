@@ -21,7 +21,7 @@ export const EXTRA_REFS = [];
 // Files needed in the build that are not "assets". A new <script> in
 // index.html = a new line here, otherwise the file will not get into the archive.
 export const CODE_FILES = [
-  'index.html',
+  'index.html', 'arcengine-demo.html', 'dune/game.css', 'dune/model.js', 'dune/game.js',
   'js/Constants.js', 'js/Objects.js', 'js/UILayout.js', 'js/Sound3D.js', 'js/World3D.js', 'js/Terrain3D.js', 'js/CameraControl.js', 'js/Model3D.js', 'js/Gltf3D.js', 'js/Instances3D.js', 'js/Location3D.js', 'js/Debug3D.js', 'js/UI.js', 'js/Game.js', 'js/main.js',
   'libs/simplex-noise.js', 'libs/babylon.js', 'libs/babylonjs.loaders.min.js',
 ];

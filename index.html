@@ -1,91 +1,112 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>ArcEngine</title>
-    <script src="libs/simplex-noise.js"></script>
-    <script src="libs/babylon.js"></script>
-    <script src="libs/babylonjs.loaders.min.js"></script>
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #222;
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-        #world3d {
-            position: fixed;
-            inset: 0;
-            width: 100%;
-            height: 100%;
-            display: block;
-            outline: none;
-            touch-action: none;
-        }
-        #loading-screen {
-            position: fixed;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            gap: 16px;
-            background: #222;
-            z-index: 1000;
-        }
-        .loading-text {
-            font: 14px system-ui, sans-serif;
-            color: #c8d0d8;
-            text-align: center;
-            min-height: 1em;
-        }
-        .loading-bar {
-            width: min(220px, 70vw);
-            height: 10px;
-            background: #444;
-            border-radius: 5px;
-            overflow: hidden;
-        }
-        .loading-progress {
-            height: 100%;
-            width: 0%;
-            background: #7cc0c7;
-            transition: width 0.3s ease;
-        }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0a08">
+  <title>Dune — стол битвы за Арракис</title>
+  <link rel="stylesheet" href="dune/game.css">
+  <script src="js/Constants.js"></script>
+  <script src="dune/model.js"></script>
+  <script src="dune/game.js" defer></script>
 </head>
 <body>
-    <canvas id="world3d"></canvas>
-    <div id="loading-screen">
-        <div class="loading-bar"><div class="loading-progress"></div></div>
-        <div class="loading-text"></div>
-    </div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Dune — на стол">
+        <span class="brand-mark">D</span>
+        <span class="brand-copy"><strong>DUNE</strong><small>THE DESERT WAR</small></span>
+      </a>
+      <div class="round-display"><span class="eyebrow">РАУНД</span><b id="roundValue">01</b></div>
+      <nav class="phase-track" id="phaseTrack" aria-label="Фазы раунда"></nav>
+      <div class="top-actions">
+        <span class="prototype-chip"><i></i> ИГРОВОЙ СТОЛ</span>
+        <button class="icon-button" id="helpOpen" title="Подсказка и клавиши" aria-label="Помощь">?</button>
+        <button class="icon-button" id="saveGame" title="Сохранить состояние" aria-label="Сохранить">↥</button>
+      </div>
+    </header>
 
-    <!-- Order matters: Constants.js first (the others read its globals), main.js last -->
-    <script src="js/Constants.js"></script>
-    <script src="js/Objects.js"></script>
-    <script src="js/UILayout.js"></script>
-    <script src="js/Sound3D.js"></script>
-    <script src="js/World3D.js"></script>
-    <script src="js/Terrain3D.js"></script>
-    <script src="js/CameraControl.js"></script>
-    <script src="js/Model3D.js"></script>
-    <script src="js/Gltf3D.js"></script>
-    <script src="js/Instances3D.js"></script>
-    <script src="js/Location3D.js"></script>
-    <script src="js/Debug3D.js"></script>
-    <script src="js/UI.js"></script>
-    <script src="js/Game.js"></script>
-    <script src="js/main.js"></script>
-    <script>
-        // A long tap and RMB must not open the browser menu.
-        document.addEventListener('contextmenu', e => e.preventDefault());
-    </script>
+    <main class="play-area">
+      <aside class="players-panel glass-panel" id="playersPanel">
+        <div class="panel-heading"><div><span class="eyebrow">ВОЕННЫЙ СОВЕТ</span><h2>Фракции</h2></div><button class="quiet-button" id="playersToggle" title="Свернуть список игроков">−</button></div>
+        <div class="seat-list" id="seatList"></div>
+        <div class="active-seat-note" id="activeSeatNote"></div>
+      </aside>
+
+      <section class="board-column" aria-label="Карта Арракиса">
+        <div class="board-toolbar">
+          <div class="map-title"><span class="eyebrow">ПЛАНЕТА АРРАКИС</span><strong id="selectedPlaceLabel">Выберите сектор</strong></div>
+          <div class="map-controls">
+            <button class="map-control" id="zoomOut" title="Уменьшить карту">−</button>
+            <button class="map-control zoom-readout" id="zoomLabel" title="Сбросить масштаб">100%</button>
+            <button class="map-control" id="zoomIn" title="Увеличить карту">+</button>
+            <button class="map-control compass" id="centerMap" title="Вернуть карту в центр">⌖</button>
+          </div>
+        </div>
+        <div class="map-viewport" id="mapViewport">
+          <div class="map-surface" id="mapSurface">
+            <img class="arrakis-map" src="assets/dune-board.png" alt="Карта Арракиса с территориями и крепостями" draggable="false">
+            <div class="map-vignette"></div>
+            <div class="map-sites" id="mapSites"></div>
+            <div class="army-markers" id="armyMarkers" aria-live="polite"></div>
+            <div class="map-stamp"><span>АРРАКИС</span><b>DESERT PLANET</b><i>22° N · 14° E</i></div>
+            <div class="map-watermark-cover" aria-hidden="true"></div>
+          </div>
+          <div class="map-edge-hint">Перетаскивайте карту · Колесо — масштаб · Клик по сектору — выбор</div>
+        </div>
+      </section>
+
+      <aside class="command-panel glass-panel">
+        <div class="panel-heading command-heading"><div><span class="eyebrow">ТЕКУЩИЙ ХОД</span><h2 id="phaseTitle">Подготовка</h2></div><span class="phase-index" id="phaseIndex">01 / 07</span></div>
+        <p class="phase-description" id="phaseDescription"></p>
+        <div class="selected-territory" id="territoryCard">
+          <div class="territory-art"><span class="sun-glyph">✳</span><span class="territory-tag">ТЕРРИТОРИЯ</span></div>
+          <div class="territory-copy"><strong id="territoryName">Ничего не выбрано</strong><small id="territoryMeta">Укажите область на карте</small></div>
+        </div>
+        <div class="command-section">
+          <div class="section-label"><span>АКТИВНЫЙ ИГРОК</span><button class="link-button" id="handoff">Передать ход <b>↗</b></button></div>
+          <div class="active-player-card" id="activePlayerCard"></div>
+        </div>
+        <div class="command-section resource-section">
+          <div class="section-label"><span>РЕСУРСЫ</span><small>АВТОМАТИЧЕСКИЙ УЧЁТ</small></div>
+          <div class="resource-row"><span class="spice-icon">✳</span><span class="resource-name">Пряность</span><b id="spiceValue">0</b></div>
+          <div class="resource-row"><span class="troop-icon">Ⅱ</span><span class="resource-name">Войска на карте</span><b id="troopValue">0</b></div>
+          <div class="resource-row"><span class="reserve-icon">⌂</span><span class="resource-name">Резерв / Баки</span><b id="reserveValue">0</b><small id="tankValue">0</small></div>
+          <div class="resource-row"><span class="spice-icon">✧</span><span class="resource-name">Пряность в банке</span><b id="bankValue">564</b></div>
+        </div>
+        <div class="selection-note" id="selectionNote">Выберите территорию, чтобы увидеть состояние поля.</div>
+        <div class="phase-action-panel" id="phaseActionPanel"></div>
+        <button class="advance-button" id="advancePhase"><span>Завершить фазу</span><b>→</b></button>
+        <button class="reset-button" id="newGame">Новая партия</button>
+      </aside>
+    </main>
+
+    <footer class="bottom-dock">
+      <div class="dock-status"><span class="live-dot"></span><span id="statusText">Локальная партия · состояние сохраняется на этом устройстве</span></div>
+      <button class="dock-tab active" data-dock="log">ХРОНИКА <span id="logCount">0</span></button>
+      <button class="dock-tab" data-dock="reference">ПАМЯТКА</button>
+      <div class="dock-content" id="dockContent"></div>
+    </footer>
+  </div>
+
+  <div class="overlay" id="lobbyOverlay" role="dialog" aria-modal="true" aria-labelledby="lobbyTitle">
+    <section class="lobby-card">
+      <div class="lobby-art"><div class="lobby-kicker"><i></i> ВЕЛИКАЯ ПУСТЫНЯ ЖДЁТ</div><div class="lobby-title"><span>THE</span><h1 id="lobbyTitle">DUNE</h1><b>DESERT WAR</b></div><p>Соберите военный совет и откройте карту Арракиса.</p><div class="lobby-coordinates">ARRAKIS <span>·</span> IMPERIAL YEAR 10,191</div></div>
+      <div class="lobby-setup">
+        <div class="setup-heading"><span class="eyebrow">НАСТРОЙКА СТОЛА</span><h2>Кто сядет за стол?</h2><p>Выберите фракции и число участников. Порядок выбора задаёт места вокруг карты и порядок бури; играть можно за одним устройством.</p></div>
+        <div class="player-count"><span>Игроков</span><div><button id="countMinus" aria-label="Меньше игроков">−</button><b id="playerCount">4</b><button id="countPlus" aria-label="Больше игроков">+</button></div><small>2–6 мест</small></div>
+        <div class="faction-grid" id="factionGrid"></div>
+        <label class="round-limit-row" for="roundLimit"><span>Длительность партии</span><select id="roundLimit" aria-label="Количество раундов"><option value="10">10 раундов · стандартная</option><option value="9">9 раундов</option><option value="8">8 раундов</option><option value="7">7 раундов</option><option value="6">6 раундов</option><option value="5">5 раундов</option><option value="4">4 раунда</option><option value="3">3 раунда</option><option value="2">2 раунда</option><option value="1">1 раунд</option></select></label>
+        <label class="check-row advanced-rules-toggle"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
+        <label class="check-row advanced-rules-toggle"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
+        <div class="lobby-bottom"><div class="lobby-footnote"><span class="tiny-mark">✳</span><span>Стол рассчитывает ресурсы, события карты, сбор пряности и победу по игровому состоянию.</span></div><div class="lobby-buttons"><button class="resume-button hidden" id="resumeGame">Продолжить</button><button class="start-button" id="startGame">Открыть стол <b>→</b></button></div></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="overlay modal-overlay hidden" id="helpOverlay" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+    <section class="modal-card"><button class="modal-close" data-close="helpOverlay" aria-label="Закрыть">×</button><span class="eyebrow">ПАМЯТКА СТОЛА</span><h2 id="helpTitle">Управление</h2><div class="help-grid"><p><kbd>Enter</kbd><span>Завершить текущую фазу</span></p><p><kbd>Tab</kbd><span>Передать ход следующей фракции</span></p><p><kbd>Клик</kbd><span>Просмотреть область, войска и лежащую пряность</span></p><p><kbd>Esc</kbd><span>Закрыть окно или вернуться к карте</span></p></div><p class="modal-disclaimer">События стола автоматически обновляют войска, запасы, лежащую пряность, Баки и условие победы. Выбор тактики и действий остаётся за игроками.</p><button class="start-button modal-ok" data-close="helpOverlay">Понятно <b>→</b></button></section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
