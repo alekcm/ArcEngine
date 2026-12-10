@@ -227,7 +227,7 @@
       homeworldForces: state.homeworldForces, homeworldOccupiers: state.homeworldOccupiers,
       noFieldTokens: state.noFieldTokens, noFieldUsedLast: state.noFieldUsedLast, noFieldRevealed: state.noFieldRevealed,
       richeseLiquidationCache: state.players.find((entry) => entry.faction === 'richese')?.liquidationCache || null,
-      richeseLiquidationBlockedRound: state.richeseLiquidationBlockedRound, richeseBlackMarketBlockedRound: state.richeseBlackMarketBlockedRound, richeseNoFieldBlockedRound: state.richeseNoFieldBlockedRound, auctionMethod: state.auctionMethod, sardaukar: state.sardaukar, strongholdCards: state.strongholdCards,
+      richeseLiquidationBlockedRound: state.richeseLiquidationBlockedRound, richeseBlackMarketBlockedRound: state.richeseBlackMarketBlockedRound, richeseNoFieldBlockedRound: state.richeseNoFieldBlockedRound, auctionMethod: state.auctionMethod, sardaukar: state.sardaukar, strongholdCards: state.strongholdCards, bgAdvisors: state.bgAdvisors, bgAdvisorOpportunities: state.bgAdvisorOpportunities,
       stormStarted: state.stormStarted, spiceDeck: state.spiceDeck, spiceDiscard: state.spiceDiscard, spiceDiscardA: state.spiceDiscardA, spiceDiscardB: state.spiceDiscardB, advancedSpiceBlowCount: state.advancedSpiceBlowCount, spiceWormsThisPhase: state.spiceWormsThisPhase,
       lastSpiceSiteA: state.lastSpiceSiteA, lastSpiceSiteB: state.lastSpiceSiteB, lastSpiceSite: state.lastSpiceSite, nexusRound: state.nexusRound, nexusWindowOpen: state.nexusWindowOpen, spiceBlowResolved: state.spiceBlowResolved, pendingGreatMakerVote: state.pendingGreatMakerVote, pendingFremenBlessMaker: state.pendingFremenBlessMaker, greatMakerWormRideRound: state.greatMakerWormRideRound, wormRideSites: state.wormRideSites, wormRideForces: state.wormRideForces, fremenWormTarget: state.fremenWormTarget, winner: state.winner, alliances: state.alliances,
       lastBattleRolls: state.lastBattleRolls, leadersInTanks: state.leadersInTanks, capturedLeaders: state.capturedLeaders, revivedLeaders: state.revivedLeaders,
@@ -517,6 +517,8 @@
     state.auctionMethod = ['once-around', 'silent'].includes(raw.auctionMethod) ? raw.auctionMethod : null;
     state.sardaukar = raw.sardaukar && typeof raw.sardaukar === 'object' ? raw.sardaukar : { total: 5, reserve: 5 };
     state.strongholdCards = raw.strongholdCards && typeof raw.strongholdCards === 'object' && Object.keys(raw.strongholdCards).length ? raw.strongholdCards : DuneModel.dealStrongholdCards(state);
+    state.bgAdvisors = raw.bgAdvisors && typeof raw.bgAdvisors === 'object' ? Object.fromEntries(Object.entries(raw.bgAdvisors).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => [siteId, Math.trunc(Number(count))])) : {};
+    state.bgAdvisorOpportunities = Array.isArray(raw.bgAdvisorOpportunities) ? raw.bgAdvisorOpportunities.filter((entry) => entry && typeof entry.siteId === 'string') : [];
     state.nexusDeck = Array.isArray(raw.nexusDeck) ? raw.nexusDeck.filter((card) => card && typeof card.faction === 'string') : DuneModel.buildNexusDeck(state.rngSeed);
     state.nexusDiscard = Array.isArray(raw.nexusDiscard) ? raw.nexusDiscard : [];
     state.nexusPlayed = raw.nexusPlayed && typeof raw.nexusPlayed === 'object' ? raw.nexusPlayed : null;
@@ -2105,6 +2107,11 @@
       : '';
     const homeworldShip = homeworldPhasePanel(active);
     const homeworldBattle = homeworldBattlePanel();
+    // Bene Gesserit Spiritual Advisors: one free advisor when somebody ships, and the
+    // pre-movement flip of advisors already on the board back into fighters.
+    const bgAdvisorSites = active.faction === 'bene-gesserit'
+      ? [...new Set((state.bgAdvisorOpportunities || []).filter((entry) => entry.round === state.round).map((entry) => entry.siteId))] : [];
+    const bgAdvisorHtml = bgAdvisorSites.length ? `<form class="phase-action-form" id="bgAdvisorForm"><b>Бене Гессерит · Духовные советники</b><small class="action-status">Другая фракция высадилась на Дюну: можно бесплатно развернуть одного советника из резерва в той же области или обратить там своих бойцов в советников.</small><label>Область<select name="site">${bgAdvisorSites.map((siteId) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)}</option>`).join('')}</select></label><label class="check-row"><input type="checkbox" name="flip"> Обратить одного бойца в советника (вместо резерва)</label><button class="context-action" type="submit">Развернуть советника</button></form>` : '';
     // Guild Troop Carrier: cross-ship between territories or fly forces back to the
     // reserves instead of shipping from off-planet.
     const guildArmies = (state.armies && Object.entries(state.armies)) || [];
@@ -2114,7 +2121,24 @@
     const guildFoldSpaceAvailable = state.phase === 5 && active.faction !== 'guild'
       && state.players.some((entry) => entry.faction === 'guild' && !entry.movementDone)
       && state.guildFoldSpaceBlockedRound !== state.round && state.guildFoldSpaceTakenRound !== state.round;
-    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    panel.innerHTML = `<div class="action-player-title">Ход фракции <b>${safeText(faction(active.faction).name)}</b></div>${bgAdvisorHtml}${spiceVisionButton}${ship}${noFieldForm}${harjButton}${move}${troopCarrierHtml}${guildFoldSpaceAvailable ? '<button class="text-action" id="guildFoldSpaceButton">Гильдия · Fold Space: сыграть вне очереди</button>' : ''}${greatMakerReserveRideForm}${ixianKaramaMoveHtml}${homeworldShip}${homeworldBattle}${choamSpyHtml}<button class="context-action turn-done" id="finishMovementTurn">Завершить ход фракции <b>→</b></button>`;
+    const bgAdvisorForm = $('bgAdvisorForm');
+    if (bgAdvisorForm) bgAdvisorForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const form = new FormData(bgAdvisorForm);
+      const result = DuneModel.deployBeneGesseritAdvisor(state, String(form.get('site')), { flipFighters: form.get('flip') === 'on' });
+      if (!result.ok) { showToast(({ reserve: 'В резерве нет сил для советника.', fighters: 'В этой области нет бойцов для обращения.', opportunity: 'Сейчас нельзя развернуть советника.' })[result.reason] || 'Не удалось развернуть советника.'); return; }
+      addLog(`Бене Гессерит развернули советника в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}»${result.fromReserve ? ' из резерва' : ' обратив бойца'}. Всего советников: ${DuneModel.beneGesseritAdvisorCount(state)}.`);
+      render();
+    });
+    const bgFlipForm = $('bgFlipForm');
+    if (bgFlipForm) bgFlipForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const result = DuneModel.flipBeneGesseritAdvisors(state, String(new FormData(bgFlipForm).get('site')));
+      if (!result.ok) { showToast('Обратить советников можно только до фазы высадки.'); return; }
+      addLog(`Бене Гессерит обратили ${result.count} советников в бойцов в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}».`);
+      render();
+    });
     const troopCarrierForm = $('troopCarrierForm');
     if (troopCarrierForm) troopCarrierForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -2497,6 +2521,10 @@
     if ((active.hand || []).some((card) => card.id === 'amal')) {
       forms.push(`<form class="phase-action-form" id="amalForm"><b>Амаль</b><small class="action-status">В начале любой фазы все фракции отдают в банк половину своей пряности (округляя вверх).</small><button class="context-action" type="submit">Сыграть Амаль</button></form>`);
     }
+    // Bene Gesserit: advisors may flip to fighters any time before the shipping phase.
+    if (active.faction === 'bene-gesserit' && DuneModel.beneGesseritAdvisorCount(state) > 0 && state.phase < 5) {
+      forms.push(`<form class="phase-action-form" id="bgFlipForm"><b>Бене Гессерит · советники → бойцы</b><small class="action-status">До начала фазы высадки и движения можно обратить всех советников в области в бойцов.</small><label>Область<select name="site">${Object.entries(state.bgAdvisors || {}).filter(([, count]) => Number(count) > 0).map(([siteId, count]) => `<option value="${safeText(siteId)}">${safeText(SITES.find((site) => site.id === siteId)?.name || siteId)} · ${count}</option>`).join('')}</select></label><button class="context-action" type="submit">Обратить в бойцов</button></form>`);
+    }
     // Rihani Decipherer: after a won battle the faction may take Traitor cards.
     if (state.rihaniDeciphererFaction === active.faction && (state.traitorDeck || []).length) {
       forms.push(`<form class="phase-action-form" id="rihaniDeciphererForm"><b>Риханская дешифровщица</b><small class="action-status">После победы можно взять карты предателей из колоды. Действует один раз за победу.</small><label>Карт взять<input name="count" type="number" min="1" max="${Math.min(3, state.traitorDeck.length)}" value="1" required></label><button class="context-action" type="submit">Взять карты предателей</button></form>`);
@@ -2526,6 +2554,14 @@
     }
     if (!forms.length) return;
     panel.insertAdjacentHTML('beforeend', forms.join(''));
+    const bgFlipFormAnytime = $('bgFlipForm');
+    if (bgFlipFormAnytime) bgFlipFormAnytime.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const result = DuneModel.flipBeneGesseritAdvisors(state, String(new FormData(bgFlipFormAnytime).get('site')));
+      if (!result.ok) { showToast('Обратить советников можно только до фазы высадки.'); return; }
+      addLog(`Бене Гессерит обратили ${result.count} советников в бойцов в «${SITES.find((site) => site.id === result.siteId)?.name || result.siteId}».`);
+      render();
+    });
     const rihaniDeciphererForm = $('rihaniDeciphererForm');
     if (rihaniDeciphererForm) rihaniDeciphererForm.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -3094,7 +3130,7 @@
       initial.stormDeck = DuneModel.buildStormDeck(initial.rngSeed);
     }
     state.players = initial.players;
-    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'rihaniDeciphererFaction', 'guildFoldSpaceTakenRound', 'guildFoldSpaceBlockedRound', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'recruitsRound', 'harvesterPlayedRound', 'treacheryExpansion', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
+    for (const key of ['maxRounds', 'stormOrder', 'firstPlayer', 'armies', 'spiceOnMap', 'spiceBank', 'treacheryDeck', 'treacheryDiscard', 'traitorDeck', 'auction', 'tanks', 'revivalIncomeBlockedThisRound', 'revivalKaramaWindowInitialized', 'revivalKaramaWindow', 'revivalKaramaResponders', 'revivalKaramaResponseIndex', 'revivalForceLimitBoostFactions', 'tleilaxuRevivalBoostSetThisRound', 'choamInflation', 'choamInflationUsed', 'pendingChoamDuplicateSale', 'choamDuplicatePromptSeen', 'choamBlockedFreeRevivalFactions', 'pendingChoamWorthlessCancellation', 'choamMovementBlock', 'pendingChoamAllianceTrade', 'choamAllianceTradeUsedRound', 'choamAllianceTradePromptSeen', 'choamKullArmed', 'choamKullBlocked', 'tupileOccupantFaction', 'techTokens', 'techTokenShipmentTriggered', 'techTokenIncomeCollected', 'moritaniSetupPending', 'hiddenMobileStrongholdSiteId', 'hiddenMobileStrongholdSetupPending', 'hiddenMobileStrongholdAdvisors', 'pendingIxianStrongholdAdvisor', 'ixianStrongholdMovedRound', 'ixianStrongholdKaramaUsed', 'moritaniTerrorTokens', 'moritaniSpentTerrorTypes', 'moritaniAftermathSites', 'pendingMoritaniTerror', 'moritaniExtortion', 'pendingMoritaniExtortion', 'moritaniMentatResolvedRound', 'moritaniExecutedFactions', 'moritaniDukeVidal', 'ecazAmbassadorPool', 'ecazLoyaltyTraitor', 'ecazAmbassadorSupply', 'ecazAmbassadorTriggered', 'ecazAmbassadors', 'ecazAmbassadorsPlacedThisRound', 'ecazAmbassadorPlacementRound', 'pendingEcazAmbassadorPlacement', 'pendingEcazAmbassador', 'pendingEcazAmbassadorEffect', 'pendingEcazAllianceOffer', 'dukeVidalOwner', 'dukeVidalTemporary', 'dukeVidalUsedRound', 'moritaniRevealedTraitors', 'moritaniExecutionReplacementPending', 'pendingMoritaniExecution', 'pendingMoritaniAllyKeep', 'moritaniTerrorUsedRound', 'moritaniGrummanUsedRound', 'stormSector', 'stormStarted', 'stormForecast', 'stormOverride', 'stormDeck', 'stormDiscard', 'stormCard', 'stormDeckMode', 'stormWheelDials', 'ecologicalStationFaction', 'ecologicalStationUsedRound', 'stormPauseThisRound', 'homeworldForces', 'homeworldOccupiers', 'noFieldTokens', 'noFieldUsedLast', 'noFieldRevealed', 'richeseLiquidationBlockedRound', 'richeseBlackMarketBlockedRound', 'richeseNoFieldBlockedRound', 'auctionMethod', 'sardaukar', 'strongholdCards', 'bgAdvisors', 'bgAdvisorOpportunities', 'nexusDeck', 'nexusDiscard', 'nexusPlayed', 'rihaniDeciphererFaction', 'guildFoldSpaceTakenRound', 'guildFoldSpaceBlockedRound', 'discoveryEnabled', 'spiceDeckBase', 'discoveryTokens', 'discoveryOnMap', 'discoveryStormAdjust', 'recruitsRound', 'harvesterPlayedRound', 'treacheryExpansion', 'stormMovementPreview', 'shieldWallDestroyed', 'spiceDeck', 'spiceDiscard', 'spiceDiscardA', 'spiceDiscardB', 'advancedSpiceBlowCount', 'spiceWormsThisPhase', 'lastSpiceSiteA', 'lastSpiceSiteB', 'lastSpiceSite', 'nexusRound', 'nexusWindowOpen', 'spiceBlowResolved', 'pendingGreatMakerVote', 'pendingFremenBlessMaker', 'greatMakerWormRideRound', 'wormRideSites', 'wormRideForces', 'fremenWormTarget', 'winner', 'alliances', 'lastBattleRolls', 'leadersInTanks', 'capturedLeaders', 'revivedLeaders', 'usedLeaders', 'battleState', 'truthtrancePrompt', 'pendingHarkonnenVendetta', 'pendingAtreidesGoldenPathReveal', 'rngSeed']) state[key] = initial[key];
     state.active = initial.active; state.round = 1; state.phase = 0; state.selectedSite = null; state.log = [];
     $('lobbyOverlay').classList.add('hidden');
     addLog(`Стол открыт: ${state.players.length} фракции, максимум ${state.maxRounds} раундов. Активна «${faction(player().faction).name}».`);

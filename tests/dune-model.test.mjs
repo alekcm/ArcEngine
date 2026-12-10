@@ -4504,3 +4504,31 @@ test('Навыки лидеров: Торговец пряностью и Рих
   assert.equal(a2.traitorLeaderIds.length, 1);
   assert.equal(DuneModel.useRihaniDecipherer(chain, 'atreides', 1).ok, false);
 });
+
+test('Бене Гессерит: советники разворачиваются при чужой высадке и обращаются в бойцов', () => {
+  const state = DuneModel.createGame(['bene-gesserit', 'atreides']);
+  state.phase = 5;
+  const bene = state.players.find((player) => player.faction === 'bene-gesserit');
+  const atreides = state.players.find((player) => player.faction === 'atreides');
+  bene.reserve = 6;
+  atreides.spice = 10;
+  atreides.reserve = 10;
+  const sites = [{ id: 'arrakeen', city: true, terrain: 'rock', sector: 4 }, { id: 'carthag', city: true, terrain: 'rock', sector: 5 }];
+  state.stormSector = 0;
+  const shipped = DuneModel.shipForces(state, 'atreides', 'arrakeen', 2, sites);
+  assert.equal(shipped.ok, true);
+  assert.equal((state.bgAdvisorOpportunities || []).length, 1);
+  const deployed = DuneModel.deployBeneGesseritAdvisor(state, 'arrakeen');
+  assert.equal(deployed.ok, true);
+  assert.equal(bene.reserve, 5);
+  assert.equal(DuneModel.beneGesseritAdvisorCount(state), 1);
+  assert.equal(DuneModel.beneGesseritAdvisorCount(state, 'arrakeen'), 1);
+  // Advisors do not join armies.
+  assert.equal((state.armies.arrakeen || []).some((army) => army.faction === 'bene-gesserit'), false);
+  // Before the shipping phase they can flip back into fighters.
+  state.phase = 4;
+  const flipped = DuneModel.flipBeneGesseritAdvisors(state, 'arrakeen');
+  assert.equal(flipped.ok, true);
+  assert.equal(flipped.count, 1);
+  assert.equal((state.armies.arrakeen || []).some((army) => army.faction === 'bene-gesserit' && army.count === 1), true);
+});

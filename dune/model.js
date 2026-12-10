@@ -1130,6 +1130,49 @@ const DuneModel = {
     else return { ok: false, reason: 'advantage' };
     return { ok: true, advantage };
   },
+  // Spiritual Advisors: advisors never fight, never collect spice and never hold a
+  // stronghold, so they live outside `armies` in `bgAdvisors[siteId]`.
+  deployBeneGesseritAdvisor(state, siteId, { flipFighters = false } = {}) {
+    const bene = state?.players?.find((entry) => entry.faction === 'bene-gesserit');
+    if (!bene) return { ok: false, reason: 'faction' };
+    if (state.phase !== 5) return { ok: false, reason: 'phase' };
+    const opportunity = (state.bgAdvisorOpportunities || []).some((entry) => entry.round === state.round && entry.siteId === siteId);
+    if (!opportunity && siteId !== 'polar-sink') return { ok: false, reason: 'opportunity' };
+    const army = (state.armies[siteId] || []).find((entry) => entry.faction === 'bene-gesserit' && entry.count > 0);
+    let fromReserve = false;
+    if (flipFighters) {
+      if (!army) return { ok: false, reason: 'fighters' };
+      army.count -= 1;
+      if (army.count <= 0) state.armies[siteId] = (state.armies[siteId] || []).filter((entry) => entry !== army);
+    } else {
+      if ((Number(bene.reserve) || 0) < 1) return { ok: false, reason: 'reserve' };
+      bene.reserve -= 1;
+      fromReserve = true;
+    }
+    state.bgAdvisors ||= {};
+    state.bgAdvisors[siteId] = (Number(state.bgAdvisors[siteId]) || 0) + 1;
+    bene.troops = Math.max(0, (Number(bene.troops) || 0) + (flipFighters ? 0 : 1));
+    return { ok: true, siteId, fromReserve, advisors: state.bgAdvisors[siteId] };
+  },
+  // "Any time before the Shipping and Movement phase begins" advisors may become fighters.
+  flipBeneGesseritAdvisors(state, siteId) {
+    const bene = state?.players?.find((entry) => entry.faction === 'bene-gesserit');
+    const count = Math.max(0, Number(state?.bgAdvisors?.[siteId]) || 0);
+    if (!bene || !count) return { ok: false, reason: 'advisors' };
+    if (state.phase >= 5) return { ok: false, reason: 'phase' };
+    state.bgAdvisors[siteId] = 0;
+    const list = state.armies[siteId] || (state.armies[siteId] = []);
+    const army = list.find((entry) => entry.faction === 'bene-gesserit');
+    if (army) army.count += count;
+    else list.push({ faction: 'bene-gesserit', count, fedaykinCount: 0 });
+    return { ok: true, siteId, count };
+  },
+  beneGesseritAdvisorCount(state, siteId = null) {
+    if (!state?.bgAdvisors) return 0;
+    return siteId === null
+      ? Object.values(state.bgAdvisors).reduce((sum, value) => sum + (Number(value) || 0), 0)
+      : Math.max(0, Number(state.bgAdvisors[siteId]) || 0);
+  },
   // Rihani Decipherer: after a win the faction may take Traitor cards from the Traitor
   // deck instead of revealing them.
   useRihaniDecipherer(state, faction, count = 1) {
@@ -2081,6 +2124,8 @@ const DuneModel = {
       nexusDiscard: [],
       nexusPlayed: null,
       nexusRoundDrawn: null,
+      bgAdvisors: {},
+      bgAdvisorOpportunities: [],
       rngSeed: seed,
     };
     // Stronghold deck: one face-up card per stronghold, dealt during setup.
@@ -4547,6 +4592,11 @@ const DuneModel = {
     if (solarisCard) {
       player.hand = player.hand.filter((card) => card.id !== solarisCard.id);
       (state.treacheryDiscard || (state.treacheryDiscard = [])).push(solarisCard);
+    }
+    // Bene Gesserit Spiritual Advisors: whenever another faction ships onto Dune, the
+    // Bene Gesserit may deploy one advisor into that territory for free.
+    if (factionId !== 'bene-gesserit' && state.players.some((entry) => entry.faction === 'bene-gesserit')) {
+      state.bgAdvisorOpportunities = [...(state.bgAdvisorOpportunities || []).filter((entry) => entry.round === state.round), { round: state.round, siteId, fromFaction: factionId }];
     }
     const stormLoss = stormEntry && site.terrain === 'sand' ? Math.ceil(amount / 2) : 0;
     const fedaykinLost = Math.max(0, stormLoss - (amount - fedaykin));
