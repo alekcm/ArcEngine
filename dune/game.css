@@ -38,7 +38,9 @@
 .homeworld-occupied { margin-top: 6px; padding-top: 5px; border-top: 1px dashed rgba(255, 140, 110, 0.35); color: #ffb9a2; }
 
 /* Homeworld fields on the map ring (Ecaz & Moritani homeworld variant) */
-.homeworld-sites { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+/* Above the watermark cover (z-index 5) so a field in the bottom-right corner of the
+   ring is never hidden behind it. */
+.homeworld-sites { position: absolute; inset: 0; z-index: 7; pointer-events: none; }
 .map-surface .homeworld-field { will-change: transform; }
 .homeworld-field {
   position: absolute; left: var(--x); top: var(--y); transform: translate(-50%, -50%);
