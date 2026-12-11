@@ -3993,6 +3993,48 @@ test('оккупант Салусы Секундус отменяет преим
   assert.equal(occupied.scores.emperor, 8, 'оккупант Салусы отменяет двойную силу сардаукаров');
 });
 
+test('тумблер родных миров выключает весь модуль вместе с Салусой Секундус', () => {
+  const sites = [{ id: 'arrakeen', city: true, x: 55, y: 20 }];
+  const on = DuneModel.createGame(['atreides', 'emperor'], { homeworlds: true });
+  const off = DuneModel.createGame(['atreides', 'emperor'], { homeworlds: false });
+  assert.equal(DuneModel.homeworldsEnabled(on), true);
+  assert.equal(DuneModel.homeworldsEnabled(off), false, 'базовые правила по умолчанию выключают модуль только по флагу');
+  // With the module off there are no cards and no fields at all — including Salusa.
+  assert.equal(DuneModel.homeworldMapFields(off, sites).length, 0);
+  assert.equal(DuneModel.homeworldsFor('emperor', off).length, 0, 'Салуса приходит и уходит вместе с модулем');
+  assert.equal(DuneModel.homeworldFor('atreides', off), null);
+  assert.equal(DuneModel.homeworldById('salusa-secundus', off), null);
+  // Thresholds, occupiers and the shipping form are off too.
+  off.phase = 5;
+  off.players[0].reserve = 2;
+  off.players[0].spice = 20;
+  assert.equal(DuneModel.lowThresholdActive(off, 'atreides'), false, 'без модуля низкого порога нет');
+  assert.equal(DuneModel.freeRevivalLimitFor(off, off.players[0]), off.players[0].freeRevival, 'нет +1 бесплатного возрождения');
+  assert.equal(DuneModel.shipToHomeworld(off, 'emperor', 'caladan', 1).reason, 'module');
+  assert.equal(DuneModel.setHomeworldOccupier(off, 'atreides', 'emperor').ok, false);
+  // Sardaukar are a faction ability, not part of the module: the doubling stays.
+  off.armies['battle-site'] = [{ faction: 'emperor', count: 2 }, { faction: 'atreides', count: 2 }];
+  off.players.forEach((player) => { player.traitorLeaderIds = []; player.traitorLeaderId = null; });
+  const battle = DuneModel.resolveBattle(off, 'battle-site', 'emperor', 'atreides', {
+    emperor: { dial: 2, leaderId: 'emperor-fenring' },
+    atreides: { dial: 2, leaderId: 'atreides-thufir' },
+  }, { sites: [{ id: 'battle-site', terrain: 'rock' }] });
+  assert.equal(battle.scores.emperor, 10, 'сардаукары двойные и без модуля');
+  // Turning the module on again brings both Emperor worlds back.
+  assert.equal(DuneModel.homeworldMapFields(on, sites).length, 3);
+});
+
+test('флаг модуля родных миров сохраняется в UI и переживает восстановление', () => {
+  const source = fs.readFileSync(new URL('../dune/game.js', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="homeworldsToggle"/);
+  assert.match(source, /homeworldsEnabled: state\.homeworldsEnabled/);
+  assert.match(source, /state\.homeworldsEnabled = raw\.homeworldsEnabled !== false/);
+  assert.match(source, /homeworlds: state\.homeworldsEnabled/);
+  // Older saves predate the switch, so they must keep playing with homeworlds.
+  assert.match(source, /raw\.homeworldsEnabled !== false/);
+});
+
 test('перевозка на Салусу Секундус и бой там идут по её карте', () => {
   const state = DuneModel.createGame(['atreides', 'emperor']);
   state.phase = 5;

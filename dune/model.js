@@ -430,28 +430,43 @@ const DuneModel = {
   // Runtime state is keyed per card: the primary card under the faction id
   // (`emperor` → Kaitain, unchanged from earlier saves) and any extra card under
   // its world id (`salusa-secundus`).
-  homeworldFor(factionId) {
+  // The Homeworlds module is one switch for the whole variant: factions' cards,
+  // their thresholds and the second Emperor world (Salusa Secundus) all arrive and
+  // disappear together. `state.homeworldsEnabled === false` turns it off — that is
+  // the basic game. Without a state the cards exist, so pure-data lookups work.
+  homeworldsEnabled(state) {
+    return state?.homeworldsEnabled !== false;
+  },
+  homeworldFor(factionId, state = null) {
+    if (!this.homeworldsEnabled(state)) return null;
     return this.HOMEWORLDS?.[factionId] || null;
   },
   // Every Homeworld card a faction owns, primary one first.
-  homeworldsFor(factionId) {
+  homeworldsFor(factionId, state = null) {
+    if (!this.homeworldsEnabled(state)) return [];
     return [...(this.homeworldFor(factionId) ? [this.homeworldFor(factionId)] : []), ...(this.EXTRA_HOMEWORLDS?.[factionId] || [])];
   },
   // Card lookup by world id ("caladan", "salusa-secundus").
-  homeworldById(worldId) {
+  homeworldById(worldId, state = null) {
     const key = String(worldId || '');
-    if (!key) return null;
+    if (!key || !this.homeworldsEnabled(state)) return null;
     for (const factionId of Object.keys(this.HOMEWORLDS || {})) {
-      const world = this.homeworldsFor(factionId).find((entry) => entry.id === key);
+      const world = this.homeworldsFor(factionId, state).find((entry) => entry.id === key);
       if (world) return world;
     }
     return null;
   },
   // Faction that owns a world id.
-  homeworldOwner(worldId) {
-    const world = this.homeworldById(worldId);
+  homeworldOwner(worldId, state = null) {
+    const world = this.homeworldById(worldId, state);
     if (!world) return null;
-    return Object.keys(this.HOMEWORLDS || {}).find((factionId) => this.homeworldsFor(factionId).includes(world)) || null;
+    return Object.keys(this.HOMEWORLDS || {}).find((factionId) => this.homeworldsFor(factionId, state).includes(world)) || null;
+  },
+  // Worlds that can be occupied at all under the current module setting: with the
+  // module off there are none, because the cards are not used in the basic game.
+  homeworldIds(state = null) {
+    if (!this.homeworldsEnabled(state)) return [];
+    return Object.keys(this.HOMEWORLDS || {}).flatMap((factionId) => this.homeworldsFor(factionId, state).map((world) => world.id));
   },
   // State key of one card: the faction id for a faction's primary card, else the
   // world id.
@@ -465,9 +480,9 @@ const DuneModel = {
   // Forces parked on one card, plus the legacy faction-keyed pile when the extra
   // card has none (older saves kept everything under `emperor`).
   homeworldGroups(state, worldId, factionId = null) {
-    const world = this.homeworldById(worldId);
+    const world = this.homeworldById(worldId, state);
     if (!world) return [];
-    const faction = factionId || this.homeworldOwner(world.id);
+    const faction = factionId || this.homeworldOwner(world.id, state);
     const key = this.homeworldStateKey(world.id, faction);
     const own = state?.homeworldForces?.[key];
     if (Array.isArray(own) && own.length) return own;
@@ -478,7 +493,7 @@ const DuneModel = {
   // Every force parked on every card of a faction, tagged with its world.
   homeworldGroupsFor(state, factionId) {
     const groups = [];
-    for (const world of this.homeworldsFor(factionId)) {
+    for (const world of this.homeworldsFor(factionId, state)) {
       const key = this.homeworldStateKey(world.id, factionId);
       for (const entry of state?.homeworldForces?.[key] || []) groups.push({ ...entry, worldId: world.id });
     }
@@ -529,8 +544,8 @@ const DuneModel = {
   // reserves; when a faction owns such a card its other homeworld counts the
   // remaining (regular) reserves, because the Sardaukar are kept on Salusa.
   homeworldReserveCount(state, worldId, factionId = null) {
-    const world = this.homeworldById(worldId);
-    const faction = factionId || (world ? this.homeworldOwner(world.id) : null);
+    const world = this.homeworldById(worldId, state);
+    const faction = factionId || (world ? this.homeworldOwner(world.id, state) : null);
     const player = state?.players?.find((entry) => entry.faction === faction);
     if (!world || !player) return 0;
     // A partial player object (rules probes, tutorials) has no reserve pile; the
@@ -541,7 +556,7 @@ const DuneModel = {
     // The card counts the Sardaukar *reserves*, so Sardaukar in the Tanks do not
     // hold the threshold up: losing them can drop Salusa to its Low side.
     if (world.reserveType === 'sardaukar') return sardaukar;
-    if (this.homeworldsFor(faction).some((entry) => entry.reserveType === 'sardaukar')) {
+    if (this.homeworldsFor(faction, state).some((entry) => entry.reserveType === 'sardaukar')) {
       // Kaitain counts the regular reserves only: the Sardaukar pile (alive and in
       // the Tanks) belongs to the other card.
       return Math.max(0, Math.min(reserve, reserve - this.sardaukarReserveOf(player)));
@@ -553,8 +568,8 @@ const DuneModel = {
   // `highMin` and remembers which side it showed at exactly that count: the
   // designer's ruling is to flip to low below 2 and back to high above 2.
   homeworldThreshold(state, factionId, worldId = null) {
-    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
-    const faction = factionId || (world ? this.homeworldOwner(world.id) : null);
+    const world = worldId ? this.homeworldById(worldId, state) : this.homeworldFor(factionId, state);
+    const faction = factionId || (world ? this.homeworldOwner(world.id, state) : null);
     const player = state?.players?.find((entry) => entry.faction === faction);
     if (!world || !player) return 'high';
     const count = this.homeworldReserveCount(state, world.id, faction);
@@ -580,7 +595,7 @@ const DuneModel = {
     if (!state) return;
     const factions = factionId ? [factionId] : Object.keys(this.HOMEWORLDS || {});
     const next = { ...(state.homeworldSides || {}) };
-    for (const id of factions) for (const world of this.homeworldsFor(id)) {
+    for (const id of factions) for (const world of this.homeworldsFor(id, state)) {
       if (!Number.isFinite(Number(world.highMin))) continue;
       next[world.id] = this.homeworldThreshold(state, id, world.id);
     }
@@ -598,15 +613,15 @@ const DuneModel = {
   },
   // Occupier: a rival faction with forces standing on the homeworld. Allies may
   // not ship to or occupy each other's homeworlds.
-  homeworldDisplayName(factionId) {
-    return this.homeworldFor(factionId)?.name || factionId;
+  homeworldDisplayName(factionId, state = null) {
+    return this.homeworldFor(factionId, state)?.name || factionId;
   },
   // Occupier of a card. Without `worldId` the primary card is meant, which is what
   // every faction-wide effect (Kaitain, Junction, Tupile…) asks for.
   homeworldOccupier(state, factionId, worldId = null) {
-    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
+    const world = worldId ? this.homeworldById(worldId, state) : this.homeworldFor(factionId, state);
     if (!world) return null;
-    const owner = factionId || this.homeworldOwner(world.id);
+    const owner = factionId || this.homeworldOwner(world.id, state);
     const key = this.homeworldStateKey(world.id, owner);
     const occupier = state?.homeworldOccupiers?.[key];
     if (!occupier || occupier === owner) return null;
@@ -644,7 +659,7 @@ const DuneModel = {
     if (!state) return {};
     const next = {};
     for (const factionId of Object.keys(this.HOMEWORLDS || {})) {
-      for (const world of this.homeworldsFor(factionId)) {
+      for (const world of this.homeworldsFor(factionId, state)) {
         const key = this.homeworldStateKey(world.id, factionId);
         const groups = (state.homeworldForces?.[key] || [])
           .filter((entry) => Number(entry.count) > 0 && entry.faction !== factionId);
@@ -660,7 +675,7 @@ const DuneModel = {
   // Places/clears an occupier marker on one card (`worldId` defaults to the
   // faction's primary homeworld).
   setHomeworldOccupier(state, factionId, occupant = null, worldId = null) {
-    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
+    const world = worldId ? this.homeworldById(worldId, state) : this.homeworldFor(factionId, state);
     if (!world) return { ok: false, reason: 'faction' };
     const key = this.homeworldStateKey(world.id, factionId);
     if (occupant !== null) {
@@ -682,7 +697,7 @@ const DuneModel = {
   // currently active advantage/penalty text and the occupier. `worldId` selects
   // the second card of a two-world faction (Salusa Secundus).
   homeworldStatus(state, factionId, worldId = null) {
-    const world = worldId ? this.homeworldById(worldId) : this.homeworldFor(factionId);
+    const world = worldId ? this.homeworldById(worldId, state) : this.homeworldFor(factionId, state);
     if (!world || !state?.players?.some((entry) => entry.faction === factionId)) return null;
     const threshold = this.homeworldThreshold(state, factionId, world.id);
     const occupier = this.homeworldOccupier(state, factionId, world.id);
@@ -839,8 +854,9 @@ const DuneModel = {
   // Salusa Secundus) both get a field, so a six-faction table can show seven.
   homeworldMapFields(state, sites = []) {
     const cards = [];
+    if (!this.homeworldsEnabled(state)) return [];
     for (const entry of state?.players || []) {
-      for (const world of this.homeworldsFor(entry.faction)) cards.push({ faction: entry.faction, world });
+      for (const world of this.homeworldsFor(entry.faction, state)) cards.push({ faction: entry.faction, world });
     }
     if (!cards.length) return [];
     const slots = this.homeworldOrbitSlots(cards.length, sites);
@@ -876,24 +892,25 @@ const DuneModel = {
   // which means that faction's primary card.
   shipToHomeworld(state, factionId, targetRef, count, options = {}) {
     const player = state?.players?.find((entry) => entry.faction === factionId);
-    const world = this.homeworldById(targetRef) || this.homeworldFor(targetRef);
-    const targetFaction = world ? this.homeworldOwner(world.id) : null;
+    const world = this.homeworldById(targetRef, state) || this.homeworldFor(targetRef, state);
+    const targetFaction = world ? this.homeworldOwner(world.id, state) : null;
     const target = state?.players?.find((entry) => entry.faction === targetFaction);
     const amount = Math.trunc(Number(count));
+    if (!this.homeworldsEnabled(state)) return { ok: false, reason: 'module' };
     if (!state || state.phase !== 5 || !player || !target || !world) return { ok: false, reason: 'timing' };
     if (!Number.isFinite(amount) || amount < 1) return { ok: false, reason: 'count' };
-    const ownWorld = this.homeworldsFor(factionId).some((entry) => entry.id === world.id);
+    const ownWorld = this.homeworldsFor(factionId, state).some((entry) => entry.id === world.id);
     if (ownWorld && factionId !== 'guild') return { ok: false, reason: 'own-homeworld' };
     if (this.allied(factionId, targetFaction, state.alliances) && factionId !== targetFaction) return { ok: false, reason: 'ally' };
     if (player.shipmentUsed) return { ok: false, reason: 'used' };
     const fromRef = options.fromHomeworld ? String(options.fromHomeworld) : null;
     // `fromHomeworld` accepts a world id (junction, salusa-secundus) or a faction
     // id (guild, emperor → that faction's primary card).
-    const sourceWorld = !fromRef ? null : (this.homeworldById(fromRef) || this.homeworldFor(fromRef));
+    const sourceWorld = !fromRef ? null : (this.homeworldById(fromRef, state) || this.homeworldFor(fromRef, state));
     if (fromRef && !sourceWorld) return { ok: false, reason: 'source' };
     // Only a world whose owner is the shipping faction can be a source, unless the
     // Guild is cross-shipping other factions' forces between homeworlds.
-    if (sourceWorld && this.homeworldOwner(sourceWorld.id) !== factionId && factionId !== 'guild') return { ok: false, reason: 'source' };
+    if (sourceWorld && this.homeworldOwner(sourceWorld.id, state) !== factionId && factionId !== 'guild') return { ok: false, reason: 'source' };
     const sourceKey = sourceWorld ? this.homeworldStateKey(sourceWorld.id, factionId) : null;
     const sourceList = sourceWorld ? (state.homeworldForces?.[sourceKey] || []) : [];
     const fromArrakis = !fromRef;
@@ -956,12 +973,12 @@ const DuneModel = {
   // this only relocates them and spends the movement action.
   moveBetweenHomeworlds(state, factionId, fromRef, toRef, count) {
     const player = state?.players?.find((entry) => entry.faction === factionId);
-    const from = this.homeworldById(fromRef) || this.homeworldFor(fromRef);
-    const to = this.homeworldById(toRef) || this.homeworldFor(toRef);
+    const from = this.homeworldById(fromRef, state) || this.homeworldFor(fromRef, state);
+    const to = this.homeworldById(toRef, state) || this.homeworldFor(toRef, state);
     const amount = Math.trunc(Number(count));
     if (!state || state.phase !== 5 || !player || !from || !to) return { ok: false, reason: 'timing' };
     if (from.id === to.id) return { ok: false, reason: 'same-world' };
-    if (this.homeworldOwner(from.id) !== factionId || this.homeworldOwner(to.id) !== factionId) return { ok: false, reason: 'world' };
+    if (this.homeworldOwner(from.id, state) !== factionId || this.homeworldOwner(to.id, state) !== factionId) return { ok: false, reason: 'world' };
     if (!Number.isFinite(amount) || amount < 1) return { ok: false, reason: 'count' };
     if (player.movementUsed && !player.harjMovementReady) return { ok: false, reason: 'used' };
     const fromKey = this.homeworldStateKey(from.id, factionId);
@@ -986,8 +1003,8 @@ const DuneModel = {
   // number of native forces, as on the Homeworld card. `targetRef` is a world id
   // or a faction id (primary card).
   resolveHomeworldBattle(state, targetRef, plans = {}) {
-    const world = this.homeworldById(targetRef) || this.homeworldFor(targetRef);
-    const targetFactionId = world ? this.homeworldOwner(world.id) : null;
+    const world = this.homeworldById(targetRef, state) || this.homeworldFor(targetRef, state);
+    const targetFactionId = world ? this.homeworldOwner(world.id, state) : null;
     const native = state?.players?.find((entry) => entry.faction === targetFactionId);
     const key = world ? this.homeworldStateKey(world.id, targetFactionId) : null;
     const groups = (key ? state?.homeworldForces?.[key] || [] : [])
@@ -1278,7 +1295,7 @@ const DuneModel = {
     if (!state || !choam || !target || target === choam) return { ok: false, reason: 'target' };
     if (!this.lowThresholdActive(state, 'choam')) return { ok: false, reason: 'threshold' };
     const onAnotherHomeworld = Object.keys(this.HOMEWORLDS).some((factionId) => factionId !== 'choam'
-      && this.homeworldsFor(factionId).some((world) => (state.homeworldForces?.[this.homeworldStateKey(world.id, factionId)] || [])
+      && this.homeworldsFor(factionId, state).some((world) => (state.homeworldForces?.[this.homeworldStateKey(world.id, factionId)] || [])
         .some((group) => group.faction === 'choam' && group.count > 0)));
     const tupileOccupied = !!this.homeworldOccupier(state, 'choam');
     if (!onAnotherHomeworld && !tupileOccupied) return { ok: false, reason: 'location' };
@@ -2490,6 +2507,9 @@ const DuneModel = {
       // Discovery tokens (Ecaz & Moritani) are opt-in; the deck includes the six
       // Discovery Spice Cards by default and can be narrowed by `options.discovery`.
       discoveryEnabled: options?.discovery !== false,
+      // Homeworlds module (Homeworlds cards, thresholds, Emperor's Salusa Secundus).
+      // One switch covers the whole variant; the basic game turns it off.
+      homeworldsEnabled: options?.homeworlds !== false,
       spiceDeckBase: this.SPICE_BLOW_DECK.map((card) => ({ ...card })),
       discoveryTokens: this.shuffle(this.DISCOVERY_TOKENS.map((token) => ({ ...token })), seed + 11),
       discoveryOnMap: [],
@@ -4765,9 +4785,11 @@ const DuneModel = {
       // Ecaz Homeworld advantage: an alliance with Ecaz may win by co-occupying at
       // least one stronghold and occupying two other factions' homeworlds.
       const ecazHomeworlds = group.factions.includes('ecaz') && ecazAlly
-        ? Object.keys(this.HOMEWORLDS || {}).filter((factionId) => factionId !== 'ecaz'
-          && !group.factions.includes(factionId) && this.homeworldOccupier?.(state, factionId)
-          && group.factions.includes(this.homeworldOccupier(state, factionId))).length : 0;
+        ? this.homeworldIds(state).filter((worldId) => {
+          const owner = this.homeworldOwner(worldId, state);
+          return owner !== 'ecaz' && !group.factions.includes(owner)
+            && group.factions.includes(this.homeworldOccupier(state, owner, worldId));
+        }).length : 0;
       // "... by co-occupying at least one stronghold and occupying two other
       // factions' homeworlds."
       const ecazHomeworldVictory = ecazSharedStrongholds >= 1 && ecazHomeworlds >= 2;
