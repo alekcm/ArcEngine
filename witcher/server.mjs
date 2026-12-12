@@ -337,8 +337,9 @@ function onMessage(sock, m) {
                         if (mode === 'custom' && m.settings.rules) room.customRules = { ...(room.customRules || {}), ...m.settings.rules };
                         Object.assign(room.settings, normalizeRules(mode, room.customRules || {}));
                         room.settings.exp = normalizeLobbyExp(room.settings.exp, mode);
-                        if (mode === 'mmr') room.settings.randomFirst = true;
                     }
+                    // Keep MMR invariants even if a stale client submits randomFirst=false by itself.
+                    if (room.settings.mode === 'mmr') room.settings.randomFirst = true;
                 }
                 if (m.addBot && room.seats.length < MAX_SEATS) {
                     const school = freeSchool();
@@ -354,6 +355,8 @@ function onMessage(sock, m) {
             if (!isHost(sock) || room.phase !== 'lobby') return;
             room.seats = room.seats.filter(s => s.socket || s.bot);
             if (!room.seats.length) return;
+            room.settings.exp = normalizeLobbyExp(room.settings.exp, room.settings.mode);
+            if (room.settings.mode === 'mmr') room.settings.randomFirst = true;
             const seed = Date.now() & 0x7fffffff;
             const order = room.seats.slice();
             if (room.settings.randomFirst) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
