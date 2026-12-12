@@ -1,7 +1,7 @@
 import { isMage } from './data/rules-data.mjs';
-// Per-seat view: hidden information never leaves the server. Hands of other players, every
-// deck, the monster's life pool, face-down track tokens, other seats' prompts and the RNG are
-// replaced by counts or removed.
+// Per-seat view: hidden information never leaves the server. Hands of other players, draw order,
+// the monster's life pool, face-down track-token locations, other seats' prompts and the RNG are
+// replaced by counts or removed; player deck composition is public.
 export function viewFor(state, seat) {
     const s = JSON.parse(JSON.stringify(state));
     delete s.rng; delete s.queue; delete s.seed; delete s.pendingMons; delete s.elixirLook;
@@ -35,8 +35,8 @@ export function viewFor(state, seat) {
     for (const p of s.players) {
         p.deckCount = p.deck.length;
         p.handCount = p.hand.length;
-        // Own deck: the content for the deck viewer, sorted — the draw order stays secret.
-        if (p.seat === seat) p.deckIds = [...p.deck].sort();
+        // Deck composition is public, but draw order is not. Hands remain private to their owner.
+        p.deckIds = [...p.deck].sort();
         delete p.deck;
         if (p.seat !== seat) delete p.hand;
         // Track tokens lie face down: their location number is secret, only the terrain is known.

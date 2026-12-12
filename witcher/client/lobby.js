@@ -8,23 +8,10 @@ import { SCHOOLS, SCHOOL_ORDER, GAME_MODES, HOUSE_RULES, EXPANSIONS_READY, TURN_
 import { TRAIL_PARTS } from '/shared/data/trail-data.mjs';
 import { LEGENDS } from '/shared/data/gen-data.mjs';
 import { ARMOR, SOLO_MOVES, SOLO_NAME, legendOpts } from '/shared/data/legend-data.mjs';
-import { Preview } from './board.js';
+import { openViewer } from './hud.js';
+import { schoolInfoHtml } from './character-info.js';
 
 let preview = null;
-const SCHOOL_TEXT = {
-    wolf: 'Эрим. «Владение мечом»: после комбинации из 3+ карт — дополнительный урон и добор.',
-    cat: 'Кайлар. «Прыть»: в первый ход битвы — посмотреть верх колоды и взять карты.',
-    bear: 'Ауфар. «Доспехи»: когда щит падает до 0 — щит и добор.',
-    viper: 'Джаспер. «Отравленный клинок»: когда противник сбрасывает карты — сбросить ещё.',
-    griffin: 'Годрик. «Магия»: Знак любого цвета продолжает комбинацию.',
-    ciri: 'Цири. «Старшая Кровь»: раз за битву одна карта комбинации получает связь любого цвета. Родная школа — Каэр Морхен.',
-    manticore: 'Алувар. «Быстрый метаболизм»: раз за битву сбросить неиспользованные эликсиры — урон и карты из колоды.',
-    alzur: 'Альзур, чародей. «Молнии»: энергия −1 и бросок кубика — до 3 урона. Старт — в свободной локации школы.',
-    ardea: 'Ардея, чародейка. «Левитация»: энергия и карты. Старт — в свободной локации школы.',
-    gehira: 'Гехира, чародейка. «Некромантия»: сбросить карту — урон и энергия. Старт — в свободной локации школы.',
-    otar: 'Отар, чародей. «Телепортация»: в первый ход битвы — барьер и энергия. Старт — в свободной локации школы.',
-    philippa: 'Филиппа, чародейка. «Полиморфизм»: бросок кубика — облик с эффектом. Старт — в свободной локации школы.',
-};
 const SCHOOL_NEEDS = { ciri: '«Цири и доп. события»', 'trail:manticore': '«По следу монстра» → Школа Мантикоры', mages: '«Чародеи»' };
 const EXPANSIONS = [
     ['legendary', 'Легендарная охота', 'вместо гонки за трофеями — общий враг: легендарный монстр бродит по Континенту и оставляет руины; кто победит его, тот и выиграл (8 монстров, включая Кейрана)'],
@@ -47,7 +34,7 @@ export function renderLobby() {
         const open = sc.base || (L.settings.exp || []).includes(sc.exp);
         const cls = k === mySchool ? 'sel' : (taken.has(k) || !open) ? 'taken' : '';
         const why = !open ? `Включите дополнение ${SCHOOL_NEEDS[sc.exp] || ''}` : taken.has(k) ? 'Уже выбрано другим игроком' : '';
-        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><small>${esc(SCHOOL_TEXT[k] || '')}${!open ? '<em> · нужно дополнение</em>' : ''}</small></div>`;
+        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" title="Подробно: способность и развитие по уровням">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
     }).join('');
     const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
     const solo = L.seats.length === 1;
@@ -74,7 +61,7 @@ export function renderLobby() {
             <div class="exp">${EXPANSIONS.filter(([id]) => id === 'legendary').map(([id, n, d]) => {
                 const ready = EXPANSIONS_READY.includes(id);
                 const why = !ready ? 'Подключается на следующем этапе' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
-                return `<label class="check" style="${ready ? '' : 'opacity:.5'}" title="${why}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${ready && isHost ? '' : 'disabled'}><span><b>${n}</b> — ${d}</span></label>${id === 'trail' ? trailParts(L, isHost) : id === 'legendary' ? legendParts(L, isHost, solo) : id === 'skellige' ? skelligeParts(L, isHost) : id === 'mages' ? magesParts(L, isHost) : ''}`;
+                return `<label class="check" style="${ready ? '' : 'opacity:.5'}" title="${why}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${ready && isHost ? '' : 'disabled'}><span><b>${n}</b> — ${d}</span></label>${legendParts(L, isHost, solo)}`;
             }).join('')}
             <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
@@ -85,6 +72,11 @@ export function renderLobby() {
     const nameIn = $('lName');
     nameIn.onchange = () => { S.name = nameIn.value; Store.set('name', S.name); send({ t: 'lobby', name: nameIn.value }); };
     if (prevActive === 'lName') { nameIn.focus(); nameIn.setSelectionRange(nameIn.value.length, nameIn.value.length); }
+    for (const b of el.querySelectorAll('[data-school-info]')) b.onclick = (e) => {
+        e.stopPropagation();
+        const sc = SCHOOLS[b.dataset.schoolInfo];
+        openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(b.dataset.schoolInfo));
+    };
     for (const c of el.querySelectorAll('.school')) c.onclick = () => { if (!c.classList.contains('taken')) send({ t: 'lobby', school: c.dataset.school }); };
     for (const b of el.querySelectorAll('[data-kick]')) b.onclick = () => send({ t: 'lobby', kick: Number(b.dataset.kick) });
     for (const b of el.querySelectorAll('[data-load]')) b.onclick = () => send({ t: 'load', name: b.dataset.load });

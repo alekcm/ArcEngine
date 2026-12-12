@@ -5,6 +5,7 @@ import path from 'node:path';
 import url from 'node:url';
 import { ensureExplore } from '../shared/engine/explore.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
+import { resolvePrompts } from './test-helpers.mjs';
 import { viewFor } from '../shared/view.mjs';
 import { botCommand } from '../shared/bots.mjs';
 import { COMMON } from '../shared/data/gen-data.mjs';
@@ -16,7 +17,7 @@ const SAVES = path.join(HERE, '..', 'saves');
 
 export function fightScenario(seed = 7) {
     const st = createGame({ seed, players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     p.loc = slot.token;
@@ -49,7 +50,7 @@ export function fightScenario(seed = 7) {
 /** Exploration: gold for every option, an open quest one step away (a water location). */
 export function exploreScenario(seed = 9) {
     const st = createGame({ seed, players: [{ name: 'Игрок', school: 'viper' }, { name: 'Цири', school: 'griffin', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     p.gold = 4;
     const loc = Object.keys(LOC).map(Number).find(n => LOC[n].terrain === 'water' && st.locPiles.water.includes(n) && ADJ[n].some(m => m !== n && canEnter(st, m)));
@@ -68,7 +69,7 @@ export function exploreScenario(seed = 9) {
  */
 export function gearScenario(seed = 10) {
     const st = createGame({ seed, players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Эскель', school: 'bear', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     p.gold = 5;
     p.gear.push('CONT79-16', 'CONT79-11', 'CONT79-23', 'CONT79-13', 'CONT79-28', 'CONT79-14', 'CONT79-20', 'CONT79-50');
@@ -95,7 +96,7 @@ export function gearScenario(seed = 10) {
  */
 export function ciriScenario(seed = 12) {
     const st = createGame({ seed, exp: ['ciri'], players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Йеннифэр', school: 'cat', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     p.gold = 5;
     p.gear.push('CONT80-37', 'CONT80-39');
@@ -118,7 +119,7 @@ export function ciriScenario(seed = 12) {
  */
 export function ciriHeroScenario(seed = 13) {
     const st = createGame({ seed, exp: ['ciri'], players: [{ name: 'Игрок', school: 'ciri' }, { name: 'Эскель', school: 'wolf', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     p.loc = slot.token;
@@ -138,7 +139,7 @@ export function ciriHeroScenario(seed = 13) {
  */
 export function bombScenario(seed = 14) {
     const st = createGame({ seed, exp: ['trail'], players: [{ name: 'Игрок', school: 'bear' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     p.loc = slot.token;
@@ -163,7 +164,7 @@ export function bombScenario(seed = 14) {
 export const TRAIL_ALL = ['trail', 'trail:bombs', 'trail:manticore', 'trail:troll', 'trail:mutagens', 'trail:unique', 'trail:masters', 'trail:vuln'];
 export function trailScenario(seed = 15) {
     const st = createGame({ seed, exp: TRAIL_ALL, players: [{ name: 'Игрок', school: 'manticore' }, { name: 'Весемир', school: 'wolf', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     p.loc = slot.token;
@@ -183,7 +184,7 @@ export function trailScenario(seed = 15) {
  *  cards, a Двимеритовая бомба in hand; the large card (and its back) opens from the monster list. */
 export function vulnScenario(seed = 21) {
     const st = createGame({ seed, exp: TRAIL_ALL, players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'viper', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     const was = slot.mon;
@@ -211,7 +212,7 @@ const MONSTER_LEVEL = (id) => MONSTER[id].level;
  *  the board and three ruin tokens with the player (−3 cards of the monster's life pool), 1 trophy. */
 export function legendScenario(seed = 31) {
     const st = createGame({ seed, exp: ['legendary', 'legendary:mon:kayran'], players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0], L = st.legend;
     // Ruins left behind on its way (two neighbours of the start) and three taken by the player.
     for (const loc of ADJ[L.loc].filter(n => n !== L.loc).slice(0, 2)) L.ruins[loc] = L.ruinPool.shift();
@@ -227,7 +228,7 @@ export function legendScenario(seed = 31) {
  *  a new island already placed, every gift-free option of the sea at hand. */
 export function skelligeScenario(seed = 33) {
     const st = createGame({ seed, exp: ['skellige'], players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     st.sk.ships = [1, 12, 21];
     st.sk.islands.push(32);
@@ -246,7 +247,12 @@ export function skelligeScenario(seed = 33) {
  *  combo, the paid extras, «связь любого цвета» and barrier. */
 export function magesScenario(seed = 35) {
     const st = createGame({ seed, exp: ['mages', 'mages:koshchei', 'trail', 'trail:vuln'], players: [{ name: 'Игрок', school: 'alzur' }, { name: 'Ламберт', school: 'wolf', bot: 1 }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    let promptGuard = 0;
+    while (st.prompt && promptGuard++ < 32) {
+        const r = apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+        if (!r.ok) throw new Error(`mages sandbox setup prompt rejected: ${r.err}`);
+    }
+    if (st.prompt) throw new Error('mages sandbox setup did not finish after 32 prompts');
     const p = st.players[0];
     const slot = st.slots.find(s => s.mon);
     slot.mon = 'MON-29';
@@ -266,7 +272,7 @@ export function magesScenario(seed = 35) {
 }
 export function pokerScenario(seed = 8) {
     const st = createGame({ seed, players: [{ name: 'Игрок', school: 'griffin' }, { name: 'Эскель', school: 'bear', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     const p = st.players[0];
     p.loc = 6; p.gold = 6; st.turn.moved = true;
     return st;
@@ -275,7 +281,7 @@ export function pokerScenario(seed = 8) {
  *  tavern); the player already holds the Ciri and Manticore witcher trophies and an elixir. */
 export function duelScenario(seed = 12) {
     const st = createGame({ seed, players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }, { name: 'Эскель', school: 'bear', bot: 1 }] });
-    if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
+    if (st.prompt) resolvePrompts(st, apply);
     for (const q of st.players) q.loc = 5;
     const p = st.players[0];
     p.gold = 5; st.players[1].gold = 3; st.players[2].gold = 3;

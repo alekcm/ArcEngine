@@ -61,7 +61,25 @@ for (const [id, c] of Object.entries(GEN_EVENTS)) EVENTS[id] = { ...c, ...(OVERR
 export const SORCERER_UNRESOLVED_IDS = new Set([ ...Object.keys(SORCERER_EVENT_UNRESOLVED_001_100), ...Object.keys(SORCERER_EVENT_UNRESOLVED_101_200), ...Object.keys(SORCERER_EVENT_UNRESOLVED_201_300), ...Object.keys(SORCERER_EVENT_UNRESOLVED_301_400), ...Object.keys(SORCERER_EVENT_UNRESOLVED_401_467) ]);
 const SORCERER_TEXT = { ...SORCERER_EVENT_TEXT_001_100, ...SORCERER_EVENT_TEXT_101_200, ...SORCERER_EVENT_TEXT_201_300, ...SORCERER_EVENT_TEXT_301_400, ...SORCERER_EVENT_TEXT_401_467 };
 /** Separate mage-deck faces; effects and option mechanics are inherited unchanged. */
-export const SORCERER_EVENTS = Object.fromEntries(Object.entries(EVENTS).map(([id, c]) => [id, { ...c, ...(SORCERER_TEXT[id] || {}) }]));
+function sorcererEvent(c, text = {}) {
+    const event = { ...c, ...text };
+    for (const key of ['a', 'b']) {
+        if (!c[key]) continue;
+        const upper = key.toUpperCase();
+        const option = { ...c[key], ...(text[key] || {}) };
+        for (const [field, aliases] of Object.entries({
+            label: [`${key}Label`, `label${upper}`],
+            outcome: [`${key}Outcome`, `outcome${upper}`],
+            effect: [`${key}Effect`, `effect${upper}`],
+        })) {
+            const alias = aliases.find(name => text[name] != null);
+            if (alias) option[field] = text[alias];
+        }
+        event[key] = option;
+    }
+    return event;
+}
+export const SORCERER_EVENTS = Object.fromEntries(Object.entries(EVENTS).map(([id, c]) => [id, sorcererEvent(c, SORCERER_TEXT[id])]));
 export const eventFor = (id, mage = false) => (mage ? SORCERER_EVENTS : EVENTS)[id];
 
 // Quest titles for the HUD: the printed option line that gave the quest, shortened.

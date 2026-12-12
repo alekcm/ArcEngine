@@ -2,6 +2,7 @@
 // Школа Мантикоры, тролль, мутагены, уникальные и мастерские действия.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -18,7 +19,7 @@ import { TRAIL_ALL, trailScenario } from './scenarios.mjs';
 const ok = (r) => assert.ok(r.ok, r.err);
 function game({ exp = TRAIL_ALL, school = 'manticore', seed = 4 } = {}) {
     const st = createGame({ seed, exp, players: [{ name: 'P0', school }, { name: 'P1', school: 'cat' }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 const step = (st, ...s) => { push(st, ...s); run(st); };

@@ -3,6 +3,7 @@
 // the life pools, and bomb acquisition under both balance settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -14,7 +15,7 @@ import { playGame } from './sim.mjs';
 const ok = (r) => assert.ok(r.ok, r.err);
 function game({ exp = ['trail'], rules = {}, seed = 4, balance } = {}) {
     const st = createGame({ seed, exp, rules, balance, players: [{ name: 'P0', school: 'bear' }, { name: 'P1', school: 'cat' }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 const step = (st, ...s) => { push(st, ...s); run(st); };

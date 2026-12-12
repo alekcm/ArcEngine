@@ -3,6 +3,7 @@
 // test drives the real engine through apply() (or a queued step + run()).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply } from '../shared/engine/core.mjs';
 import { ensureExplore, effectSteps } from '../shared/engine/explore.mjs';
 import { buyOptions } from '../shared/engine/turn.mjs';
@@ -17,7 +18,7 @@ const ok = (r) => assert.ok(r.ok, r.err);
 function game(exp = ['ciri'], n = 2, seed = 7) {
     const schools = ['wolf', 'bear', 'cat', 'griffin', 'viper'];
     const st = createGame({ seed, exp, players: Array.from({ length: n }, (_, i) => ({ name: 'P' + i, school: schools[i] })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Put `id` on top of its deck and explore it as seat 0. */

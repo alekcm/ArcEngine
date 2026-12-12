@@ -2,6 +2,7 @@
 // (Книги правил/База.md pp. 13–14, 20–23, 27–29; Ведьмаки/Трофеи.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -13,7 +14,7 @@ import { SCHOOLS, wtrophyCards, TRACK_GOLD } from '../shared/data/rules-data.mjs
 const ok = (r) => assert.ok(r.ok, r.err);
 function game({ seed = 7, players = 2, schools = ['wolf', 'cat', 'bear'], bots = [], balance = 'classic' } = {}) {
     const st = createGame({ seed, exp: {}, balance, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: schools[i], bot: bots.includes(i) ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Put every witcher in a non-school location; the active one has moved there. */

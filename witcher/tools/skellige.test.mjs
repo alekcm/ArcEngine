@@ -2,6 +2,7 @@
 // the Dagon track and his emergence, the Dagon location and fight, the gifts, island actions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -23,7 +24,7 @@ const answerAll = (st, seat = 0, stop = () => false) => {
 };
 function game({ exp = ['skellige'], seed = 3, players = 2 } = {}) {
     const st = createGame({ seed, exp, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: ['wolf', 'cat', 'bear', 'viper', 'griffin'][i], bot: i ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 const cardOf = (terrain, not = []) => Object.values(CARDS).find(c => c.terrain === terrain && !c.starter && !not.includes(c.id)).id;

@@ -200,7 +200,18 @@ function lobbyMsg() {
         saves: listSaves(),
     };
 }
-function broadcastLobby() { for (const c of clients) c.send(lobbyMsg()); }
+function broadcastLobby() {
+    const lobby = lobbyMsg();
+    for (const c of clients) {
+        // Lobby seats are compacted when a player disconnects or is kicked. Refresh the
+        // browser's seat index along with the room view so it cannot act as the wrong player.
+        if (room.phase === 'lobby') {
+            const seat = seatOf(c);
+            c.send({ t: 'welcome', token: seat >= 0 ? room.seats[seat].token : null, seat, build: BUILD });
+        }
+        c.send(lobby);
+    }
+}
 
 function sendState(sock) {
     if (!room.state) return;
@@ -305,7 +316,14 @@ function onMessage(sock, m) {
                 // (a player who switched browser or cleared storage); otherwise spectate.
                 idx = room.seats.findIndex(s => !s.bot && !s.socket);
             }
-            if (idx >= 0) { const s = room.seats[idx]; if (s.socket && s.socket !== sock) s.socket.close(); s.socket = sock; }
+            if (idx >= 0) {
+                const s = room.seats[idx];
+                const previous = s.socket;
+                // Replace the seat reference first: closing the old socket is synchronous, and
+                // its onclose callback must see that it no longer owns this seat.
+                s.socket = sock;
+                if (previous && previous !== sock) previous.close();
+            }
             else if (room.phase === 'lobby' && room.seats.length < MAX_SEATS) {
                 room.seats.push({ token: crypto.randomBytes(12).toString('hex'), name: cleanName(m.name) || 'Ведьмак ' + (room.seats.length + 1), school: freeSchool(), bot: 0, socket: sock });
                 idx = room.seats.length - 1;
@@ -345,7 +363,17 @@ function onMessage(sock, m) {
                     const school = freeSchool();
                     room.seats.push({ token: crypto.randomBytes(12).toString('hex'), name: BOT_NAMES[room.seats.length % BOT_NAMES.length], school, bot: 1, socket: null });
                 }
-                if (m.kick != null) { const k = room.seats[m.kick]; if (k && m.kick !== idx) { if (k.socket) k.socket.close(); room.seats.splice(m.kick, 1); } }
+                if (m.kick != null) {
+                    const k = room.seats[m.kick];
+                    if (k && m.kick !== idx) {
+                        const kicked = k.socket;
+                        // Detach before close(): its synchronous onclose handler must not remove
+                        // the now-shifted seat at the same index a second time.
+                        k.socket = null;
+                        room.seats.splice(m.kick, 1);
+                        if (kicked) kicked.close();
+                    }
+                }
                 if (m.botSchool && room.seats[m.botSchool.id]?.bot && schoolAllowed(m.botSchool.school) && !room.seats.some(o => o.school === m.botSchool.school)) room.seats[m.botSchool.id].school = m.botSchool.school;
             }
             broadcastLobby();
@@ -415,6 +443,8 @@ function onMessage(sock, m) {
         }
         case 'newGame': {
             if (!isHost(sock)) return;
+            clearTimeout(botTimer);
+            botTimer = null;
             if (room.state && room.state.stage !== 'over') saveGame('Автосохранение');
             room.phase = 'lobby'; room.state = null; room.undo = [];
             room.seats = room.seats.filter(s => s.socket || s.bot);

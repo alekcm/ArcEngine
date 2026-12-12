@@ -2,6 +2,7 @@
 // a fight. Every test drives the real engine through apply().
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options } from '../shared/engine/core.mjs';
 import { ensureExplore } from '../shared/engine/explore.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -10,7 +11,7 @@ import { EVENTS, EXPLORE_DECKS } from '../shared/data/events-data.mjs';
 
 function solo(seed = 5) {
     const st = createGame({ seed, players: [{ name: 'P0', school: 'wolf' }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Put `id` on top of its deck and explore it. */
@@ -186,7 +187,7 @@ test('уникальные карты (с. 16): разыгранная карт�
     assert.equal(decks.city.length, 0, 'карта не возвращается под колоду');
     assert.ok(st.eventsUsed.includes('CITY1-02'));
     // Next turn of the same player (solo): the city deck is empty — disabled with the reason.
-    while (st.prompt) apply(st, st.prompt.seat, st.prompt.kind === 'choice' ? { t: 'answer', choice: st.prompt.options.find(o => !o.disabled).id } : { t: 'answer', ids: st.prompt.ids.slice(0, st.prompt.min) });
+    resolvePrompts(st, apply);
     const o = options(st, 0);
     const city = o.phase2.find(x => x.id === 'explore-city');
     if (city) assert.match(city.err, /закончилась/);
@@ -210,7 +211,14 @@ test('задания: по названию локации, со стоимос�
     exploreCard(st, id);
     ok(apply(st, 0, { t: 'answer', choice: k }));
     let guard = 0;
-    while (st.prompt && guard++ < 20) apply(st, 0, st.prompt.kind === 'choice' ? { t: 'answer', choice: st.prompt.options.find(o => !o.disabled).id } : { t: 'answer', ids: st.prompt.ids.slice(0, st.prompt.min) });
+    while (st.prompt && guard < 20) {
+        guard++;
+        const pr = st.prompt;
+        const command = pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled)?.id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) };
+        const result = apply(st, 0, command);
+        assert.ok(result.ok, `${id}: ${result.err} (${pr.title})`);
+    }
+    assert.equal(st.prompt, null, `${id}: prompt chain exceeded limit`);
     const q = p.quests.find(x => x.id === id);
     assert.ok(q, 'задание у игрока');
     assert.ok(!st.eventsUsed.includes(id), 'карта задания лежит у игрока, пока не выполнена');
@@ -241,7 +249,14 @@ test('все сгенерированные карты исследования 
             const rq = apply(st, 0, { t: 'quest', i: qi });
             assert.ok(rq.ok, `${id}${k} quest: ${rq.err}`);
             guard = 0;
-            while (st.prompt && st.prompt.seat === 0 && guard++ < 40) { const pr = st.prompt; apply(st, 0, pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled).id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) }); }
+            while (st.prompt && st.prompt.seat === 0 && guard < 40) {
+                guard++;
+                const pr = st.prompt;
+                const command = pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled)?.id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) };
+                const result = apply(st, 0, command);
+                assert.ok(result.ok, `${id}${k}: ${result.err} (${pr.title})`);
+            }
+            assert.ok(!st.prompt || st.prompt.seat !== 0, `${id}${k}: own prompt chain exceeded limit`);
             assert.ok(st.eventsUsed.includes(evId), `${id}${k}: событие ${evId} разыграно и ушло из игры`);
             assert.ok(st.eventsUsed.includes(id), `${id}${k}: выполненное задание ушло из игры`);
         }

@@ -23,6 +23,7 @@ function announce(v, p, pk) {
     return `${p.name} проиграл в покер`;
 }
 
+function pokerStateKey(v, pk) { return `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`; }
 function face(n) { return `<div class="f f${n}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[n].includes(i) ? 'on' : ''}"></i>`).join('')}</div>`; }
 function die(side, i, val, pickable, isSel, dark) {
     const [rx, ry] = FACE_ROT[val];
@@ -34,7 +35,7 @@ export function renderPoker(events = []) {
     const v = S.view, el = $('poker');
     const pk = v && v.poker;
     if (!pk) { el.classList.add('hidden'); el.classList.remove('folded'); min = false; donePrev = shownRound = annRound = false; return; }
-    const key = `${pk.seat}:${v.round}:${v.log.length > 0 ? v.log.filter(l => l.kind === 'poker').length : 0}`;
+    const key = pokerStateKey(v, pk);
     const startKey = pk.seat + ':' + JSON.stringify(pk.rerolledB) + (pk.done ? '' : JSON.stringify(pk.a));
     if (pk.done && closedKey === key) { el.classList.add('hidden'); return; }
     const p = v.players[pk.seat];
@@ -95,7 +96,13 @@ export function renderPoker(events = []) {
     const go = $('pkGo'); if (go) go.onclick = () => { cmd({ t: 'answer', ids: sel.slice().sort() }, 'переброс'); sel = []; };
     const cl = $('pkClose'); if (cl) cl.onclick = () => { closedKey = key; el.classList.add('hidden'); };
     const mn = $('pkMin'); if (mn) mn.onclick = () => { min = true; renderPoker(); };
-    if (pk.done && !mine) setTimeout(() => { if (closedKey !== key) { closedKey = key; el.classList.add('hidden'); } }, 5000);
+    if (pk.done && !mine) setTimeout(() => {
+        const live = S.view, livePoker = live && live.poker;
+        if (livePoker && pokerStateKey(live, livePoker) === key && closedKey !== key) {
+            closedKey = key;
+            el.classList.add('hidden');
+        }
+    }, 5000);
     if (pk.done && events.some(e => e.k === 'pokerEnd')) sfx(pk.winner === 'a' ? 'coin' : 'lose', 0.9);
 }
 export function pokerKey(e) {

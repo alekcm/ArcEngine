@@ -1,9 +1,10 @@
 // Lobby game modes and house rules: «Кастомная игра» / «Игра на MMR» (all rules forced on).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGame, apply } from '../shared/engine/core.mjs';
+import { createGame, apply, actingSeat, options } from '../shared/engine/core.mjs';
 import { normalizeRules, normalizeLobbyExp, HOUSE_RULES } from '../shared/data/rules-data.mjs';
 import { viewFor } from '../shared/view.mjs';
+import { botCommand } from '../shared/bots.mjs';
 import { fightScenario } from './scenarios.mjs';
 
 test('обязательные дополнения всегда включены; легендарная охота по умолчанию включена, а в MMR принудительна', () => {
@@ -37,11 +38,29 @@ test('без правила возврата после битвы ничего 
     const st = fightScenario();
     const p = st.players[0];
     assert.ok(apply(st, 0, { t: 'fight' }).ok);
-    assert.ok(apply(st, 0, { t: 'elixir', id: p.elixirs[0] }).ok);
+    const elixir = p.elixirs[0];
+    const drank = apply(st, 0, { t: 'elixir', id: elixir });
+    assert.ok(drank.ok, drank.err);
+    assert.ok(st.fight.usedElixirs.includes(elixir), 'эликсир действительно использован в этой битве');
     let guard = 0, seen = false;
     while ((st.fight || st.prompt) && guard++ < 300) {
-        if (st.prompt) { if (st.prompt.ui === 'elixirReturn' || st.prompt.ui === 'elixirBack') seen = true; const pr = st.prompt; apply(st, pr.seat, pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled).id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) }); continue; }
-        if (st.fight && st.fight.stage === 'witcher') apply(st, 0, { t: 'combo', ids: p.hand.slice(0, 1) }); else break;
+        if (st.prompt) {
+            if (st.prompt.ui === 'elixirReturn' || st.prompt.ui === 'elixirBack') seen = true;
+            const pr = st.prompt;
+            const r = apply(st, pr.seat, pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled).id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) });
+            assert.ok(r.ok, r.err);
+            continue;
+        }
+        const seat = actingSeat(st);
+        if (seat === 0 && st.fight?.stage === 'witcher') {
+            const r = apply(st, 0, { t: 'combo', ids: p.hand.slice(0, 1) });
+            assert.ok(r.ok, r.err);
+        } else if (seat != null) {
+            const r = apply(st, seat, botCommand(viewFor(st, seat), { options: options(st, seat) }));
+            assert.ok(r.ok, r.err);
+        } else break;
     }
+    assert.equal(st.fight, null, 'цикл действительно довёл битву до конца');
+    assert.equal(st.prompt, null, 'после битвы запросы разрешены');
     assert.equal(seen, false);
 });

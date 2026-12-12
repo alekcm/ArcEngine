@@ -2,6 +2,7 @@
 // effects in the fight (Книги правил/По следу монстра.md pp. 6–7, Монстры/Уязвимости.md).
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -16,7 +17,7 @@ const ok = (r) => assert.ok(r.ok, r.err);
 const step = (st, ...s) => { push(st, ...s); run(st); };
 function game({ seed = 5, players = 2, exp = TRAIL_ALL } = {}) {
     const st = createGame({ seed, exp, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: i ? 'cat' : 'wolf', bot: i ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Seat 0 answers its own prompts: «yes»/first option, and 1 card when it may (exercises the costs). */

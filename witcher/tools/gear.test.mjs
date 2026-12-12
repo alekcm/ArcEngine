@@ -3,6 +3,7 @@
 // Every test drives the real engine through apply().
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options } from '../shared/engine/core.mjs';
 import { ensureExplore } from '../shared/engine/explore.mjs';
 import { comboTotals } from '../shared/engine/fight.mjs';
@@ -14,7 +15,7 @@ import { ELIXIR_LIMIT } from '../shared/data/rules-data.mjs';
 const ok = (r) => assert.ok(r.ok, r.err);
 function solo(seed = 5) {
     const st = createGame({ seed, players: [{ name: 'P0', school: 'wolf' }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 const first = (pr) => pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled).id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) };

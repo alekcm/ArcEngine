@@ -98,6 +98,7 @@ export class Board {
         this.monsters = {};   // slot -> { root, mon, loc }
         this.markers = {};    // track/hunt markers
         this.moveTargets = new Set();
+        this.searchTargets = new Set();
         this.hover = null;
 
         scene.onPointerObservable.add((pi) => this.onPointer(pi));
@@ -193,19 +194,22 @@ export class Board {
             const loc = pick && pick.hit ? pick.pickedMesh.metadata.loc : null;
             if (loc !== this.hover) {
                 this.hover = loc;
-                this.scene.getEngine().getRenderingCanvas().style.cursor = loc != null && this.moveTargets.has(loc) ? 'pointer' : '';
+                this.scene.getEngine().getRenderingCanvas().style.cursor = loc != null && (this.moveTargets.has(loc) || this.searchTargets.has(loc)) ? 'pointer' : '';
             }
             this.h.onHover && this.h.onHover(loc, pi.event.clientX, pi.event.clientY);
         } else if (pi.type === BABYLON.PointerEventTypes.POINTERTAP && pi.event.button === 0) {
-            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && m.metadata.loc != null));
-            if (pick && pick.hit) this.h.onClick && this.h.onClick(pick.pickedMesh.metadata.loc);
+            const pick = this.scene.pick(this.scene.pointerX, this.scene.pointerY, m => !!(m.metadata && (m.metadata.loc != null || m.metadata.seat != null)));
+            if (pick && pick.hit) {
+                if (pick.pickedMesh.metadata.seat != null) this.h.onPlayer && this.h.onPlayer(pick.pickedMesh.metadata.seat);
+                else this.h.onClick && this.h.onClick(pick.pickedMesh.metadata.loc);
+            }
         }
     }
 
     setMoveTargets(list, activeLoc) {
         for (const n of this.moveTargets) this.rings[n].setEnabled(false);
         this.moveTargets = new Set(list);
-        for (const n of list) this.rings[n].setEnabled(true);
+        for (const n of list) if (!this.searchTargets.has(n)) this.rings[n].setEnabled(true);
         if (!this.activeRing) {
             const r = this.activeRing = BABYLON.MeshBuilder.CreateTorus('active', { diameter: 0.86, thickness: 0.035, tessellation: 6 }, this.scene);
             const m = new BABYLON.StandardMaterial('am', this.scene);
@@ -213,6 +217,24 @@ export class Board {
         }
         if (activeLoc == null) this.activeRing.setEnabled(false);
         else { this.activeRing.setEnabled(true); this.activeRing.position = this.ground(pinWorld(activeLoc).add(new BABYLON.Vector3(0, 0.03, 0.45))); }
+    }
+
+    /** Non-moving navigation hints for the currently selected location action. */
+    setSearchTargets(list) {
+        for (const n of this.searchTargets) if (this.searchRings && this.searchRings[n]) this.searchRings[n].setEnabled(false);
+        this.searchTargets = new Set(list);
+        for (const n of this.moveTargets) if (this.rings[n]) this.rings[n].setEnabled(!this.searchTargets.has(n));
+        this.searchRings ||= {};
+        for (const n of this.searchTargets) {
+            if (!this.searchRings[n]) {
+                const r = BABYLON.MeshBuilder.CreateTorus('search' + n, { diameter: 0.78, thickness: 0.055, tessellation: 40 }, this.scene);
+                const m = new BABYLON.StandardMaterial('searchm' + n, this.scene);
+                m.emissiveColor = BABYLON.Color3.FromHexString('#54d9ee'); m.diffuseColor = new BABYLON.Color3(0, 0, 0); m.disableLighting = true; m.alpha = 0.95;
+                r.material = m; r.isPickable = false; r.position = this.ground(pinWorld(n).add(new BABYLON.Vector3(0, 0.045, 0)));
+                this.searchRings[n] = r;
+            }
+            this.searchRings[n].setEnabled(true);
+        }
     }
 
     /** Spots around a location: witchers on a small arc north of the badge, the monster to the east. */
@@ -263,6 +285,8 @@ export class Board {
                 const school = SCHOOLS[p.school];
                 const made = await this.makeModel('w-' + p.school, school.color, 0.95, 'w' + p.seat);
                 Object.assign(w, made, { loading: false });
+                w.base.isPickable = true; w.base.metadata = { seat: p.seat };
+                if (w.model) { w.model.isPickable = true; w.model.metadata = { seat: p.seat }; }
                 w.root.position = this.spot(p.loc, byLoc[p.loc].indexOf(p.seat), byLoc[p.loc].length);
             }
         }

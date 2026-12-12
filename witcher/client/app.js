@@ -6,7 +6,7 @@ import { Store } from './store.js';
 import { Board } from './board.js';
 import { loadArtIndex, esc } from './cards.js';
 import { renderLobby, closeLobbyPreview } from './lobby.js';
-import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp } from './hud.js';
+import { renderHud, renderChat, startMove, confirmMove, cancelMove, mapTip, phase2, doLocAction, renderRow, openHelp, openPlayer } from './hud.js';
 import { renderPrompt, promptKey, initZoom } from './prompt.js';
 import { renderFight, fightKey, fightEvents, fightStarted } from './fight.js';
 import { renderPoker, pokerKey } from './poker.js';
@@ -38,11 +38,25 @@ function ensureBoard() {
     if (board) return board;
     board = S.board = new Board($('scene'), {
         onHover: (loc, x, y) => mapTip(loc, x, y),
+        onPlayer: (seat) => openPlayer(seat),
         onClick: (loc) => {
             if (!S.view || S.view.fight || S.view.prompt) return;
+            if (board.searchTargets.has(loc)) {
+                board.focus(loc, 8);
+                board.setSearchTargets([]);
+                S.ui.locSearch = null;
+                toast(`На карте отмечено место действия: ${LOC[loc]?.name || loc}`, 'info');
+                return;
+            }
             if (!startMove(loc)) { board.focus(loc, 8); }
         },
     });
+    S.ui.searchLocations = (seat, action, locations) => {
+        board.setSearchTargets(locations);
+        S.ui.locSearch = { seat, action, locations };
+        if (locations.length) { board.focus(locations[0], 10); toast(`Бирюзовым отмечены места: ${action}. Карта не перемещает персонажа.`, 'info'); }
+        else toast(`Сейчас нет подходящих мест для действия «${action}».`, 'info');
+    };
     return board;
 }
 

@@ -17,10 +17,7 @@ test('Раунды 2.0: подготовка, короткий ход фазы I
     let o = options(state, 0);
     assert.equal(o.phase2.length, 2);
     assert.match(o.phase2[0].err, /переместитесь/);
-    const move = o.moves.find(m => p.hand.some(id => {
-        const card = state._cards?.[id];
-        return card;
-    })) || o.moves[0];
+    const move = o.moves[0]; // карты движения хранятся в CARDS, не в state._cards
     assert.ok(move, 'должно быть доступно перемещение');
     // Two arbitrary cards are a legal movement payment in the base rules.
     assert.ok(apply(state, 0, { t: 'move', to: move.to, cards: p.hand.slice(0, 2) }).ok);
@@ -48,7 +45,7 @@ test('Раунды 2.0: чародей и Волк получают видимы
     assert.equal(state.turn.seat, 0);
     assert.ok(options(state, 0).moves.length > 0, 'первый игрок может переместиться');
     const move = options(state, 0).moves[0];
-    assert.ok(apply(state, 0, { t: 'move', to: move.to, cards: state.players[0].hand.slice(0, 1) }).ok);
+    assert.ok(apply(state, 0, { t: 'move', to: move.to, cards: state.players[0].hand.slice(0, 2) }).ok);
     assert.equal(options(state, 0).phase2.find(x => x.id === 'roundsContinue').err, null);
 });
 

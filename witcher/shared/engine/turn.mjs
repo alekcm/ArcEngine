@@ -60,7 +60,9 @@ STEPS.nextPlayer = (state) => {
             if (!passed.has(seat)) { next = seat; break; }
         }
         if (next == null) {
-            const reached = state.players.filter(p => p.track >= TROPHIES_TO_WIN);
+            const reached = state.legend ? [] : state.players.filter(p => state.solo
+                ? p.monstersDefeated >= 3 && p.trophies.some(t => t.kind === 'skill')
+                : p.track >= TROPHIES_TO_WIN);
             if (reached.length) {
                 const passRank = new Map((state.roundPassOrder || []).map((seat, i) => [seat, i]));
                 reached.sort((a, b) => b.level - a.level || (b.monsterPoints || b.monstersDefeated) - (a.monsterPoints || a.monstersDefeated) || b.gold - a.gold || (passRank.get(a.seat) ?? 99) - (passRank.get(b.seat) ?? 99));

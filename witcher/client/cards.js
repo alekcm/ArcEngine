@@ -383,9 +383,9 @@ const br = (s) => esc(s || '').replace(/\n/g, '<br>').replace(/\[СОБЫТИЕ:
 /** Effect line of an equipment/companion card: the timing lead («Один раз за битву:») in bold. */
 const gearText = (t) => esc(t).replace(/(Один раз за (?:битву|ход):|В течение всей битвы:)\s*/g, '<b>$1</b><br>').replace(/\[СОБЫТИЕ:(\d+)\]/g, `${BOOK} $1`);
 export function eventCard(id, opts = {}) {
-    const promptSeat = S.v?.prompt?.seat;
-    const magePrompt = promptSeat != null && !!SCHOOLS[S.v?.players?.[promptSeat]?.school]?.mage;
-    const ev = (magePrompt ? SORCERER_EVENTS : EVENTS)[id];
+    const promptSeat = S.view?.prompt?.seat;
+    const mage = opts.mage ?? (promptSeat != null && !!SCHOOLS[S.view?.players?.[promptSeat]?.school]?.mage);
+    const ev = (mage ? SORCERER_EVENTS : EVENTS)[id];
     if (!ev) return '';
     const st = opts.stage || 'full';
     if (ev.gear && ART[id]) {

@@ -6,7 +6,7 @@ import { actionCard, elixirCard, bombCard, attackCard, monsterCard, eventCard, m
 import { SPECIAL } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { CARDS, ATTACK, MONSTER } from '/shared/engine/util.mjs';
-import { ROW_MODS, POTION_UP_TEXT } from '/shared/data/rules-data.mjs';
+import { ROW_MODS, POTION_UP_TEXT, isMage } from '/shared/data/rules-data.mjs';
 import { openMyDeck } from './hud.js';
 import { sfx } from './sound.js';
 import { comboTotals } from '/shared/engine/fight.mjs';
@@ -85,7 +85,7 @@ export function renderPrompt() {
     const tot = combo && n ? comboTotals(v, v.players[S.you], sel) : null;
     const comboInfo = combo ? `<div class="combosum">${n ? `${sel.map((id, i) => `<b>${i + 1}</b> ${esc(CARDS[id].name)}`).join(' → ')} · урон <b>${tot.dmg}</b> · щит <b>+${tot.shield}</b>` : 'Щёлкайте карты по порядку цепочки'}</div>` : '';
     el.innerHTML = `<div class="box${pr.big ? ' rowbox' : ''}"><h2>${esc(pr.title || 'Выбор карт')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}
-        <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full' })}</div>` : ''}
+        <div class="${combo ? 'comborow' : ''}">${pr.card && combo ? `<div class="combocard">${eventCard(pr.card, { stage: 'full', mage: isMage(v.players[pr.seat]) })}</div>` : ''}
         <div class="${combo ? 'combopick' : ''}"><div class="cards${pr.big ? ' bigrow' : ''}">${cardsHtml || '<span style="color:var(--dim)">Нет подходящих карт</span>'}</div>${comboInfo}</div></div>
         <div class="foot"><span class="cnt">${need}. Выбрано: ${n}</span>
         ${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}
@@ -201,7 +201,7 @@ function renderEvent(el, pr) {
     // House rule «Открытые последствия»: both outcomes are printed before the choice.
     // Only the bold effects are opened; flavour text stays covered until it is picked.
     const open = !!(S.view.rules && S.view.rules.openEvents);
-    const card = eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open });
+    const card = eventCard(pr.card, { stage: choose ? (open ? 'open' : 'choose') : pr.stage === 'outcome' ? 'outcome' : 'full', pick: pr.pick, dice: pr.sum != null ? pr.sum : pr.dice, choose, open, mage: isMage(S.view.players[pr.seat]) });
     const opts = pr.options.map((o, i) => btn({ label: esc(o.label), why: o.disabled ? (o.hint || 'Недоступно') : null, data: `data-c="${esc(o.id)}"`, key: String(i + 1), primary: !choose && i === 0 })).join('');
     const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdice">${pr.dice}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply } from '../shared/engine/core.mjs';
 import { ensureExplore } from '../shared/engine/explore.mjs';
 import { EVENTS, SORCERER_EVENTS } from '../shared/data/events-data.mjs';
@@ -7,7 +8,7 @@ import { viewFor } from '../shared/view.mjs';
 
 function ready(school, seed) {
     const s = createGame({ seed, players: [{ name: school, school }] });
-    while (s.prompt) apply(s, s.prompt.seat, { t: 'answer', choice: s.prompt.options[0].id, ids: s.prompt.ids?.slice(0, s.prompt.min) });
+    resolvePrompts(s, apply);
     ensureExplore(s);
     s.turn.phase = 1;
     s.turn.moved = true;

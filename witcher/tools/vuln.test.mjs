@@ -2,6 +2,7 @@
 // the special combat deck, special attacks I–IV, discard abilities, the Двимеритовая бомба.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -20,7 +21,7 @@ const step = (st, ...s) => { push(st, ...s); run(st); };
 const NO_VULN = TRAIL_ALL.filter(x => x !== 'trail:vuln');
 function game({ exp = TRAIL_ALL, seed = 3, players = 2 } = {}) {
     const st = createGame({ seed, exp, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: i ? 'cat' : 'wolf', bot: i ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Let the bots act until seat 0 has to decide (a prompt or its witcher stage). */
@@ -175,7 +176,7 @@ test('особая атака: «сбросьте зелёную карту, и�
     setHand(p, [green[0], ...other]);
     monsterReveals(st, 'MON-SPECIAL-03');
     assert.ok(p.discard.includes(green[0]), 'зелёная карта сброшена');
-    assert.ok(p.hand.length >= 0);
+    assert.ok(!p.hand.includes(green[0]), 'сброшенная зелёная карта больше не в руке');
     // Мантикора I: 3 урона и 2 золота.
     const st2 = game();
     fightWith(st2, 'MON-21');

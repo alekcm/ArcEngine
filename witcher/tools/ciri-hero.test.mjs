@@ -3,6 +3,7 @@
 // combo gets a link of any colour whose effect follows the specialization level.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat, locActionInfo } from '../shared/engine/core.mjs';
 import { comboError, comboTotals, linkIndex, bloodError } from '../shared/engine/fight.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -14,7 +15,7 @@ import { playGame } from './sim.mjs';
 const ok = (r) => assert.ok(r.ok, r.err);
 function game(seed = 3) {
     const st = createGame({ seed, exp: ['ciri'], players: [{ name: 'Цири', school: 'ciri' }, { name: 'Эскель', school: 'wolf', bot: 1 }] });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Two hand cards that do not link to each other (in this order). */

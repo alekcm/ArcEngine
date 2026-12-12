@@ -2,6 +2,7 @@
 // the legendary fight (life = 20 − ruins, armor by the trophy track), the end of the game.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -16,7 +17,7 @@ const ok = (r) => assert.ok(r.ok, r.err);
 const step = (st, ...s) => { push(st, ...s); run(st); };
 function game({ exp = ['legendary', 'legendary:mon:kayran'], seed = 5, players = 2 } = {}) {
     const st = createGame({ seed, exp, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: ['wolf', 'cat', 'bear', 'viper', 'griffin'][i], bot: i ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Bots act until seat 0 has to decide. */
@@ -173,7 +174,7 @@ test('одиночная игра: нужна карта перемещения,
     assert.equal(st.winner, null);
 });
 
-test('вид игрока: колоды скрыты, чужие жетоны руин — только числом', () => {
+test('вид игрока: колода перемещения легенды скрыта, чужие жетоны руин — только числом', () => {
     const st = game();
     st.players[1].ruins.push('RUIN-01');
     st.legend.ruins[3] = 'RUIN-02';

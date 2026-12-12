@@ -104,13 +104,17 @@ test('комбинация (с. 22): следующая карта совпад�
     assert.equal(t.dmg, exp, 'урон = свойства карт + бонус связки');
 });
 
-test('скрытая информация: чужая рука, колоды, запас жизни монстра и чужие запросы не уходят клиенту', () => {
+test('вид: чужая рука и порядок колоды скрыты, состав колод открыт, служебные данные не уходят клиенту', () => {
     const st = game(3);
     const v = viewFor(st, 1);
-    assert.equal(v.players[0].hand, undefined);
-    assert.ok(Array.isArray(v.players[1].hand));
+    const opponent = st.players[0];
+    assert.equal(v.players[0].hand, undefined, 'состав чужой руки скрыт');
+    assert.equal(v.players[0].handCount, opponent.hand.length, 'видно только число карт в чужой руке');
+    assert.deepEqual(v.players[0].deckIds, [...opponent.deck].sort(), 'состав чужой колоды открыт');
+    assert.equal(v.players[0].deck, undefined, 'порядок добора не раскрывается');
+    assert.deepEqual(v.players[1].hand, st.players[1].hand, 'своя рука доступна владельцу');
+    assert.deepEqual(v.players[1].deckIds, [...st.players[1].deck].sort(), 'состав своей колоды доступен владельцу');
     assert.equal(typeof v.actionDeck, 'number');
-    assert.equal(v.players[0].deck, undefined);
     assert.equal(v.rng, undefined);
     assert.equal(v.queue, undefined);
 });

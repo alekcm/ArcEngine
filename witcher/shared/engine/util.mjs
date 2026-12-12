@@ -77,7 +77,9 @@ export function clearRowCard(state, id) {
 export const shieldWord = (p) => (isMage(p) ? 'энергия' : 'щит');
 
 export function log(state, text, extra) {
-    state.log.push({ i: state.log.length, t: text, turn: state.round, ...(extra || {}) });
+    const i = Number.isSafeInteger(state.logSeq) ? state.logSeq : (state.log.at(-1)?.i ?? -1) + 1;
+    state.logSeq = i + 1;
+    state.log.push({ i, t: text, turn: state.round, ...(extra || {}) });
     if (state.log.length > 600) state.log.splice(0, state.log.length - 600);
 }
 /** Visual events for the client (card flights, dice, banners). Cleared before each command. */
@@ -88,7 +90,7 @@ export const pname = (state, seat) => state.players[seat].name;
 /** Draw n cards into hand (reshuffling the discard if the deck runs out, unless in a fight). */
 export function drawCards(state, p, n, opts = {}) {
     let drawn = 0;
-    const inFight = state.fight && (state.fight.seat === p.seat || state.fight.defender === p.seat);
+    const inFight = state.fight && (state.fight.seat === p.seat || state.fight.att === p.seat || state.fight.def === p.seat);
     for (let i = 0; i < n; i++) {
         if (p.hand.length >= HAND_LIMIT) break;
         if (!p.deck.length) {

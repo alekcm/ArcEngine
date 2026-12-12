@@ -3,6 +3,7 @@
 // with energy payments, the five specializations, the trophies for defeating a mage, bot games.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePrompts } from './test-helpers.mjs';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
 import { push, run } from '../shared/engine/flow.mjs';
 import { viewFor } from '../shared/view.mjs';
@@ -19,7 +20,7 @@ const step = (st, ...s) => { push(st, ...s); run(st); };
 const M = ['alzur', 'ardea', 'gehira', 'otar', 'philippa'];
 function game({ schools = ['alzur', 'wolf'], seed = 3, bots = true, balance = 'classic' } = {}) {
     const st = createGame({ seed, exp: ['mages'], balance, players: schools.map((school, i) => ({ name: 'P' + i, school, bot: i && bots ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 function settle(st) {
@@ -362,7 +363,7 @@ test('боты: партии только чародеев и смешанные
 const KX = ['mages', 'mages:koshchei', 'trail', 'trail:vuln'];
 function kGame(schools = ['wolf', 'cat'], seed = 3) {
     const st = createGame({ seed, exp: KX, players: schools.map((school, i) => ({ name: 'P' + i, school, bot: i ? 1 : 0 })) });
-    while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
+    resolvePrompts(st, apply);
     return st;
 }
 /** Seat 0 fights Кащей with vulnerability tokens `ns`; its own prompts take the first option. */
@@ -463,8 +464,9 @@ test('Кащей, уязвимости кнопкой: III щит −1 → 2 у�
     assert.match(options(st, 0).fight.vulnActs[0].err, /Уже/);
     // A mage.
     st = kGame(['otar', 'wolf']); p = st.players[0];
-    const hand0 = () => p.hand.length;
+    const hand0 = p.hand.length;
     kFight(st, [1, 4, 5]);
+    assert.equal(p.hand.length, hand0 + 2, 'Уязвимость IV действительно добавила две карты в руку');
     assert.ok(logHas(st, /Уязвимость IV: \+2 карт/));
     acts = options(st, 0).fight.vulnActs;
     assert.equal(acts.length, 2);
@@ -472,7 +474,7 @@ test('Кащей, уязвимости кнопкой: III щит −1 → 2 у�
     const die = acts.find(a => /кубик/.test(a.label));
     ok(apply(st, 0, { t: 'vulnAct', i: die.i }));
     assert.ok(logHas(st, /Уязвимость I: бросок \d/));
-    assert.ok(hand0() >= 0);
+    assert.match(options(st, 0).fight.vulnActs.find(a => a.i === die.i).err, /Уже/);
 });
 
 test('трофей «Кащей»: перед первым ходом монстра — барьер 3 (раз за битву); боты доигрывают партии с Кащеем', () => {

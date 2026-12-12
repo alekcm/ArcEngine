@@ -120,7 +120,7 @@ STEPS.exploreStart = (state, step) => {
     askChoose(state, p, id, `${mage ? 'Чародейская колода' : 'Колода ведьмаков'} · ${DECK_NAME[step.deck]}`, { deck: step.deck, explore: true, mage });
 };
 STEPS.explorePlain = (state, step) => {
-    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }), { op: 'exploreDone', seat: step.seat, id: step.id, explore: true });
+    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }), { op: 'exploreDone', seat: step.seat, id: step.id, explore: true, mage: step.mage });
 };
 
 STEPS.exploreChoice = (state, step) => {
@@ -570,10 +570,12 @@ STEPS.exploreMove = (state, step) => {
 /** Take numbered event card `id` (from a quest or «Возьмите событие N»): story, choice or equipment. */
 STEPS.takeEvent = (state, step) => {
     const p = state.players[step.seat];
-    const ev = eventFor(step.id, isMage(p));
+    const mage = isMage(p);
+    const ev = eventFor(step.id, mage);
     ensureExplore(state);
     if (!ev) return;
-    if (state.eventsUsed.includes(step.id) && !ev.gear) { log(state, `Событие ${ev.num} уже разыграно — его больше нет в игре`); return; }
+    const usedPile = mage ? (state.mageEventsUsed || []) : state.eventsUsed;
+    if (usedPile.includes(step.id) && !ev.gear) { log(state, `Событие ${ev.num} уже разыграно — его больше нет в игре`); return; }
     fx(state, { k: 'questDone', seat: p.seat, id: step.id });
     if (ev.gear) { push(state, { op: 'eventFx', seat: p.seat, e: { gear: step.id } }); return; }
     log(state, `${p.name} берёт событие ${ev.num}`, { kind: 'explore' });
@@ -581,7 +583,7 @@ STEPS.takeEvent = (state, step) => {
     ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title: `Событие ${ev.num}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id, mage: isMage(p) } });
 };
 STEPS.eventApply = (state, step) => {
-    used(state, step.id);
+    used(state, step.id, !!step.mage);
     push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }));
 };
 
@@ -624,7 +626,7 @@ STEPS.questDone = (state, step) => {
     if (q.gold) { p.gold -= q.gold; log(state, `${p.name}: −${q.gold} золота (задание)`); }
 
     // The quest card itself goes back to the box.
-    used(state, q.id);
+    used(state, q.id, isMage(p));
     log(state, `${p.name} выполняет задание «${questLabel(q)}»`, { kind: 'explore' });
     push(state, ...(q.cards ? [{ op: 'eventDiscardHand', seat: p.seat, n: q.cards }] : []), { op: 'takeEvent', seat: p.seat, id: q.event });
 };
