@@ -79,7 +79,7 @@ export function restrictError(f, p, ids) {
 // ---------------------------------------------------------------------------------------------
 /** The large card with the special attacks: «По следу монстра» or a legendary monster. */
 const bigOf = (monId) => BIG[monId] || LEGEND[monId];
-/** Whose large card the fight uses: «Скеллиге» — Сирена fights with Dagon's special side. */
+/** Resolve the monster's large-card rules for this fight. */
 const bigId = (f) => f.bigAs || f.mon;
 export function specialName(monId, n) { const b = bigOf(monId); return b ? b.attacks[n - 1].name : ''; }
 STEPS.spAttack = (state, step) => {

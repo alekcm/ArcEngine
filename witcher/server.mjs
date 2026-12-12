@@ -358,6 +358,13 @@ function onMessage(sock, m) {
             const order = room.seats.slice();
             if (room.settings.randomFirst) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
             room.seats = order;
+            // Random-first changes seat indices. Refresh each connected client's local seat before
+            // sending the new game state, otherwise their own witcher appears as an opponent and
+            // neither they nor the other player can issue the turn command.
+            for (const c of clients) {
+                const idx = seatOf(c);
+                c.send({ t: 'welcome', token: idx >= 0 ? room.seats[idx].token : null, seat: idx, build: BUILD });
+            }
             room.state = createGame({ seed, players: room.seats.map(s => ({ name: s.name, school: s.school, bot: s.bot })), mode: room.settings.mode, rules: room.settings.rules, exp: room.settings.exp, turnVariant: room.settings.turnVariant, balance: room.settings.balance });
             room.phase = 'playing'; room.undo = [];
             console.log('Game started:', room.seats.map(s => s.name + '/' + s.school).join(', '));

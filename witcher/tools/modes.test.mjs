@@ -8,7 +8,7 @@ import { fightScenario } from './scenarios.mjs';
 
 test('обязательные дополнения всегда включены; легендарная охота по умолчанию включена, а в MMR принудительна', () => {
     const custom = normalizeLobbyExp(['legendary'], 'custom');
-    for (const id of ['trail', 'trail:bombs', 'trail:manticore', 'trail:troll', 'trail:mutagens', 'trail:unique', 'trail:masters', 'trail:vuln', 'ciri', 'mages', 'mages:koshchei', 'skellige', 'skellige:siren', 'legendary']) assert.ok(custom.includes(id), id);
+    for (const id of ['trail', 'trail:bombs', 'trail:manticore', 'trail:troll', 'trail:mutagens', 'trail:unique', 'trail:masters', 'trail:vuln', 'ciri', 'mages', 'mages:koshchei', 'skellige', 'legendary']) assert.ok(custom.includes(id), id);
     assert.ok(!normalizeLobbyExp([], 'custom').includes('legendary'), 'хост может отключить в кастомной игре');
     assert.ok(normalizeLobbyExp([], 'mmr').includes('legendary'), 'MMR включает охоту, даже если клиент её не прислал');
 });

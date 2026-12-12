@@ -407,8 +407,8 @@ function actionValue(view, p, n) {
 // Route planning
 // ---------------------------------------------------------------------------------------------
 const enterable = (view, n) => !!LOC[n] && (!LOC[n].island || !!view.skellige) && (!LOC[n].dagon || dagonLocOpen(view));
-/** «Скеллиге»: who waits in the Dagon location — Dagon himself or the siren (Набор монстров). */
-const seaFoe = (view) => (dagonUp(view) ? 'DAGON' : view.sk && view.sk.siren ? 'MON-31' : null);
+/** «Скеллиге»: Dagon appears in the sea location when his track reaches the top. */
+const seaFoe = (view) => (dagonUp(view) ? 'DAGON' : null);
 /** Shortest path lengths from `from` over the land and sea routes (BFS); `rev` — towards `from`
  *  («Скеллиге»: the ship routes are one-way at a given moment). */
 export function distances(view, from, rev = false) {
@@ -431,12 +431,12 @@ function goalValue(view, p, n, d, reach) {
         const wc = reach ? winChance(view, p, slot, d) : winChance(view, p, slot, 0) * 0.7;
         v += 16 * wc * (wc >= 0.45 ? 1 : 0.5) * soloLegendRush(view, p);
     }
-    // «Скеллиге»: the siren (trophy and 2 gold, no exhaustion) or Dagon (gold, a card and a gift).
+    // «Скеллиге»: Dagon (gold, a card and a gift).
     // Sailing there starts the fight at once, so only a good chance makes it a goal.
     if (LOC[n] && LOC[n].dagon && seaFoe(view)) {
         const foe = seaFoe(view);
         const wc = winChance(view, p, { mon: foe, terrain: 'joker' }, reach ? d : 0) * (reach ? 1 : 0.7);
-        v += (foe === 'DAGON' ? 12 : 13) * wc * (wc >= 0.55 ? 1 : 0.2);
+        v += 12 * wc * (wc >= 0.55 ? 1 : 0.2);
     }
     if (p.hunts.some(h => h.loc === n)) v += 6;
     // A weaker witcher there: a witcher trophy within reach (no fights in school locations, p. 20).
@@ -561,7 +561,6 @@ function answerPrompt(view, p, pr) {
         if (pr.vt === 'pay' && pr.from !== 'elixirs' && p.hand.length >= 4 && CARDS[pr.ids[0]]) return { t: 'answer', ids: worst.slice(0, Math.max(pr.min, 1)) };
         if (pr.ordered) return { t: 'answer', ids: pr.ids.slice() };
     }
-    // Трофей «Сирена»: the cost in cards — or 1 water card.
     if (pr.waterAlt) {
         const w = pr.ids.filter(id => CARDS[id].terrain === 'water').sort((a, b) => value(a) - value(b))[0];
         return { t: 'answer', ids: w ? [w] : pr.ids.slice().sort((a, b) => value(a) - value(b)).slice(0, pr.max) };

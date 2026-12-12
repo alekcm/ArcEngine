@@ -223,10 +223,10 @@ export function legendScenario(seed = 31) {
     p.elixirs.push(st.elixirDeck.shift(), st.elixirDeck.shift());
     return st;
 }
-/** «Скеллиге» + Сирена: the player in a port with a ship, Dagon one division below the top,
+/** «Скеллиге»: the player in a port with a ship, Dagon one division below the top,
  *  a new island already placed, every gift-free option of the sea at hand. */
 export function skelligeScenario(seed = 33) {
-    const st = createGame({ seed, exp: ['skellige', 'skellige:siren'], players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
+    const st = createGame({ seed, exp: ['skellige'], players: [{ name: 'Игрок', school: 'wolf' }, { name: 'Ламберт', school: 'cat', bot: 1 }] });
     if (st.prompt) apply(st, 0, { t: 'answer', choice: st.prompt.options[0].id });
     const p = st.players[0];
     st.sk.ships = [1, 12, 21];

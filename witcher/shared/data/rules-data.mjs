@@ -152,13 +152,12 @@ export function normalizeExp(exp) {
         const solo = subs.filter(x => x.startsWith('legendary:solo:')).pop();
         out.push(...(subs.includes('legendary:A') ? ['legendary:A'] : []), ...(mon ? [mon] : []), ...(solo ? [solo] : []));
     }
-    if (out.includes('skellige') && exp.includes('skellige:siren')) out.push('skellige:siren');
     if (out.includes('mages') && exp.includes('mages:koshchei')) out.push('mages:koshchei');
     return [...new Set(out)];
 }
 /** Mandatory content and MMR hunting, enforced at the room boundary. */
 export function normalizeLobbyExp(exp, mode = 'custom') {
-    const parts = ['trail', ...TRAIL_PART_IDS.map(x => 'trail:' + x), 'ciri', 'mages', 'skellige', 'skellige:siren', 'mages:koshchei'];
+    const parts = ['trail', ...TRAIL_PART_IDS.map(x => 'trail:' + x), 'ciri', 'mages', 'skellige', 'mages:koshchei'];
     const requested = [...(Array.isArray(exp) ? exp : []), ...parts];
     if (mode === 'mmr') requested.push('legendary');
     return normalizeExp(requested);

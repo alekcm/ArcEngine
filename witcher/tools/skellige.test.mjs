@@ -21,7 +21,7 @@ const answerAll = (st, seat = 0, stop = () => false) => {
         ok(apply(st, seat, pr.kind === 'choice' ? { t: 'answer', choice: pr.options.find(o => !o.disabled).id } : { t: 'answer', ids: pr.ids.slice(0, pr.min) }));
     }
 };
-function game({ exp = ['skellige', 'skellige:siren'], seed = 3, players = 2 } = {}) {
+function game({ exp = ['skellige'], seed = 3, players = 2 } = {}) {
     const st = createGame({ seed, exp, players: Array.from({ length: players }, (_, i) => ({ name: 'P' + i, school: ['wolf', 'cat', 'bear', 'viper', 'griffin'][i], bot: i ? 1 : 0 })) });
     while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
     return st;
@@ -176,26 +176,14 @@ test('общий эффект даров: после битвы Дагон по�
     assert.equal(st.sk.track, 2);
 });
 
-test('сирена: в локации Дагона, пока его нет; победа — 2 золота и трофей без жетона трофеев', () => {
-    const st = game();
+test('локация Дагона закрыта до его появления; Сирены в игре нет', () => {
+    const st = game({ exp: ['skellige'] });
     const p = atPort(st, 1);
     st.sk.track = 0;
+    assert.ok(!sailMoves(st, p).some(m => m.to === DAGON_LOC));
+    st.sk.track = 4;
     assert.ok(sailMoves(st, p).some(m => m.to === DAGON_LOC));
-    ok(apply(st, 0, { t: 'move', to: DAGON_LOC, cards: [p.hand[0]] }));
-    answerAll(st, 0, () => st.fight && st.fight.stage === 'witcher');
-    assert.equal(st.fight.mon, 'MON-31');
-    const track = p.track, gold = p.gold;
-    step(st, { op: 'dealDamage', n: st.fight.life.length, fight: 1 });
-    answerAll(st, 0, () => !st.fight);
-    assert.ok(p.trophies.some(t => t.id === 'MON-31'));
-    assert.equal(p.track, track);
-    assert.ok(p.gold >= gold + 2);
-    assert.equal(st.sk.siren, false);
-    assert.ok(!sailMoves(st, p).length || !sailMoves(st, p).some(m => m.to === DAGON_LOC));
-    const st2 = game({ exp: ['skellige'] });
-    const p2 = atPort(st2, 1);
-    st2.sk.track = 0;
-    assert.ok(!sailMoves(st2, p2).some(m => m.to === DAGON_LOC), 'без сирены и Дагона локация закрыта');
+    assert.equal(st.sk.siren, undefined);
 });
 
 test('острова: Лок Гвен +3 золота, Ард Скеллиг любой навык +1', () => {
@@ -229,7 +217,7 @@ test('вид: колоды Скеллиге и дары — только чис�
 test('боты доигрывают партии со Скеллиге и плавают на острова', () => {
     let sails = 0;
     for (const [players, seed] of [[1, 3], [2, 5], [3, 6], [4, 8], [5, 2]]) {
-        const { state } = playGame({ players, seed, exp: ['skellige', 'skellige:siren', ...(seed % 2 ? ['trail', 'trail:vuln'] : [])] });
+        const { state } = playGame({ players, seed, exp: ['skellige', ...(seed % 2 ? ['trail', 'trail:vuln'] : [])] });
         assert.ok(state.stage === 'over' || state.round > 80, `${players}/${seed}`);
         sails += state.log.filter(l => /садится на корабль/.test(l.t)).length;
     }
@@ -263,15 +251,16 @@ test('ход в локации Дагона: битва командой фаз�
     assert.ok(options(s2, 0).gift02.err, 'один раз за ход');
 });
 
-test('боты: локация Дагона — цель маршрута, пока там сирена или Дагон; сильный бот плывёт к сирене', () => {
+test('боты: локация Дагона становится целью маршрута только после появления Дагона', () => {
     const st = game();
     st.sk.ships = [1, 12, 21];
+    st.sk.track = 4;
     const v = viewFor(st, 1);
     assert.ok(seaEdges(v, 1).includes(DAGON_LOC));
     assert.deepEqual(seaEdges(v, DAGON_LOC, true).sort((a, b) => a - b), [1, 12]);
-    st.sk.siren = false;
+    st.sk.track = 0;
     assert.ok(!seaEdges(viewFor(st, 1), 1).includes(DAGON_LOC));
-    st.sk.siren = true;
+    st.sk.track = 4;
     // Bot (seat 1) in a port with a ship, a big hand and deck, no monster worth more nearby.
     const b = st.players[1];
     for (const s of st.slots) s.mon = null;
@@ -282,5 +271,5 @@ test('боты: локация Дагона — цель маршрута, по�
     const cmd = botCommand(viewFor(st, 1), { options: options(st, 1) });
     assert.equal(cmd.t, 'move'); assert.equal(cmd.to, DAGON_LOC);
     assert.ok(apply(st, 1, cmd).ok);
-    assert.equal(st.fight && st.fight.mon, 'MON-31');
+    assert.equal(st.fight && st.fight.mon, 'DAGON');
 });

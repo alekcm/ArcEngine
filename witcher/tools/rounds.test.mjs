@@ -32,6 +32,26 @@ test('Раунды 2.0: подготовка, короткий ход фазы I
     assert.equal(state.players[1].gold, 2);
 });
 
+test('Раунды 2.0: чародей и Волк получают видимые локации и доступный ход после настройки', () => {
+    const state = createGame({ seed: 91, turnVariant: 'rounds', exp: ['mages', 'legendary'], players: [
+        { name: 'Чародей', school: 'alzur' }, { name: 'Волк', school: 'wolf' },
+    ] });
+    let guard = 0;
+    while (state.prompt && guard++ < 10) {
+        const pr = state.prompt;
+        const choice = pr.options.find(o => o.loc != null)?.id || pr.options[0]?.id;
+        assert.ok(apply(state, pr.seat, { t: 'answer', choice }).ok);
+    }
+    assert.equal(state.prompt, null);
+    assert.equal(state.stage, 'turn');
+    assert.ok(state.players.every(p => Number.isInteger(p.loc)), 'на карте у каждого есть стартовая локация');
+    assert.equal(state.turn.seat, 0);
+    assert.ok(options(state, 0).moves.length > 0, 'первый игрок может переместиться');
+    const move = options(state, 0).moves[0];
+    assert.ok(apply(state, 0, { t: 'move', to: move.to, cards: state.players[0].hand.slice(0, 1) }).ok);
+    assert.equal(options(state, 0).phase2.find(x => x.id === 'roundsContinue').err, null);
+});
+
 test('боты играют партию по Раундам 2.0 до завершения без нелегальных команд', () => {
     const { state, steps } = playGame({ players: 3, seed: 77, turnVariant: 'rounds', maxSteps: 30000 });
     assert.equal(state.stage, 'over');

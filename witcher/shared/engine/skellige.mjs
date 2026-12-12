@@ -1,4 +1,4 @@
-// Expansion «Скеллиге» (Книги правил/Скеллиге.md; Сирена — Доп монстра.md p. 2). Implemented:
+// Expansion «Скеллиге» (Книги правил/Скеллиге.md). Implemented:
 //   * setup (p. 4): location tokens 19–21 join the piles (setup.mjs), the shuffled Skellige
 //     exploration deck, the gifts of Dagon, 3 ships at random ports, Dagon on the track division
 //     marked with the player count;
@@ -16,7 +16,6 @@
 //   * the five gifts and their common effect (Dagon +1 after every battle of the holder, not the
 //     battle where it was gained);
 //   * island actions 19–21 and the event islands (SK-EV-01..05), the Skellige gear;
-//   * Сирена (option 'skellige:siren'): in the Dagon location while Dagon is not up.
 import { STEPS, push, ask, later } from './flow.mjs';
 import { LOC, CARDS, MONSTER, log, fx, d6, shuffle, randInt, removeFrom, drawCards, rowOf } from './util.mjs';
 import { PORTS, ISLANDS, DAGON_LOC, TRACK, TRACK_TOP, trackStart, GIFTS, GIFT, calmRange, dangerRange } from '../data/skellige-data.mjs';
@@ -43,15 +42,14 @@ export function setupSkellige(state, n) {
         mageDeck: shuffle(state, EXP_DECKS.skellige.explore.filter(id => { const halves = EVENTS[id].halves || []; return !halves.some(h => SORCERER_UNRESOLVED_IDS.has(h)); })),
         gifts: shuffle(state, GIFTS.map(g => g.id)),
         ships: shuffle(state, PORTS.slice()).slice(0, 3),
-        islands: [], siren: state.exp.includes('skellige:siren'), voyage: null, lastIsland: null,
+        islands: [], voyage: null, lastIsland: null,
     };
     log(state, `Скеллиге: корабли — ${state.sk.ships.map(x => LOC[x].name).join(', ')}; Дагон на делении ${start + 1}`);
 }
 
 export const dagonUp = (state) => !!state.sk && state.sk.track >= TRACK_TOP;
-/** Сирена waits in the Dagon location; while Dagon is up her figure is off the board. */
-export const sirenHere = (state) => !!state.sk && state.sk.siren && !dagonUp(state);
-export const dagonLocOpen = (state) => dagonUp(state) || sirenHere(state);
+/** The Dagon location opens when Dagon reaches the top of his track. */
+export const dagonLocOpen = (state) => dagonUp(state);
 export const skIslands = (state) => (state.sk ? [...ISLANDS, ...state.sk.islands] : []);
 export const isPort = (n) => PORTS.includes(n);
 const onSea = (n) => !!LOC[n] && (!!LOC[n].island || !!LOC[n].dagon);
@@ -87,7 +85,7 @@ export function seaEdges(view, n, rev = false) {
     const sk = view.sk;
     if (!sk) return [];
     const isl = [...ISLANDS, ...sk.islands];
-    // The Dagon location: from a port with a ship while Dagon or the siren is there.
+    // The Dagon location: from a port with a ship while Dagon is there.
     const dagon = dagonLocOpen(view) ? [DAGON_LOC] : [];
     if (!rev) {
         if (isPort(n)) return sk.ships.includes(n) ? [...isl.filter(i => !sk.ships.includes(i)), ...dagon] : [];
@@ -356,7 +354,7 @@ STEPS.skElixirCap = (state, step) => {
 };
 
 // ---------------------------------------------------------------------------------------------
-// Fights: Dagon, Сирена, the monster of Хвандр Хеванги
+// Fights: Dagon and the monster of Хвандр Хеванги
 // ---------------------------------------------------------------------------------------------
 function newFight(state, p, mon, extra) {
     const n = state.players.length;
@@ -372,16 +370,15 @@ function newFight(state, p, mon, extra) {
 }
 export function skFightError(state, p) {
     if (!state.sk || p.loc !== DAGON_LOC) return 'Нужно быть в локации Дагона';
-    if (!dagonLocOpen(state)) return 'Дагона (и сирены) здесь нет';
+    if (!dagonLocOpen(state)) return 'Дагона здесь нет';
     return null;
 }
 STEPS.skFightStart = (state, step) => {
     const p = state.players[step.seat];
     if (skFightError(state, p)) return;
     const dagon = dagonUp(state);
-    const mon = MONSTER[dagon ? 'DAGON' : 'MON-31'];
-    // «По следу монстра»: Dagon (and Сирена) use the special side of Dagon's card, no vulnerabilities.
-    newFight(state, p, mon, { sk: dagon ? 'dagon' : 'siren', track: dagon && !!p.skToken, vuln: vulnOn(state), bigAs: 'DAGON' });
+    const mon = MONSTER.DAGON;
+    newFight(state, p, mon, { sk: 'dagon', track: !!p.skToken, vuln: vulnOn(state), bigAs: 'DAGON' });
     log(state, `${p.name} вступает в битву: ${mon.name} (уровень ${mon.level}, жизнь ${mon.life})`, { kind: 'fight' });
     fx(state, { k: 'fightStart', seat: p.seat, mon: mon.id });
     push(state, { op: 'trapCheck', seat: p.seat, on: 'fightStart' }, F('mushroomAsk'), F('preLife'), F('formLife'), F('postLife'), F('altStart', { seat: p.seat }), F('firstTurn'));
@@ -420,7 +417,7 @@ STEPS.skDagonShield = (state) => {
     log(state, `${p.name}: трофеев ${n} — щит ${before} → ${p.shield} (Дагон)`);
 };
 
-/** Consequences instead of the usual ones (p. 10; Сирена; Хвандр Хеванги). */
+/** Consequences instead of the usual ones (p. 10; Хвандр Хеванги). */
 export function skConsequences(state, f, p, mon) {
     const sk = state.sk, t = state.turn;
     const steps = [];
@@ -433,7 +430,6 @@ export function skConsequences(state, f, p, mon) {
             p.gold += 2;
             log(state, `${p.name} прогоняет Дагона! Дагон — на начальное деление, +2 золота, карта стоимости 0 и дар Дагона`, { kind: 'victory' });
             fx(state, { k: 'dagon', track: sk.track });
-            if (sk.siren) log(state, 'Сирена возвращается в локацию Дагона');
             // The alternative balance: Dagon's trophy counts in the general trophy total —
             // it moves the track (normal victory at 4). In the Legendary Hunt it counts twice:
             // Dagon is the hardest fight and his ability taxes the leader (−1 shield per trophy),
@@ -449,25 +445,6 @@ export function skConsequences(state, f, p, mon) {
             result = 'lose';
             log(state, `${p.name} терпит поражение от Дагона: ${p.skToken ? '' : 'жетон следа Дагона, '}карта стоимости 0, в фазу III −1 карта`, { kind: 'defeat' });
             p.skToken = true;
-            t.drawDelta -= 1;
-            steps.push({ op: 'takeZeroCard', seat: p.seat });
-        }
-    } else if (f.sk === 'siren') {
-        if (f.over === 'win') {
-            result = 'win';
-            p.gold += 2;
-            sk.siren = false;
-            log(state, `${p.name} побеждает сирену: +2 золота и трофей (жетон трофеев не двигается). Сирена убрана из игры`, { kind: 'victory' });
-            steps.push({ op: 'gainTrophy', seat: p.seat, kind: 'monster', id: mon.id, noTrack: true });
-        } else if (chased) {
-            result = 'chase';
-            p.gold += 2;
-            sk.siren = false;
-            log(state, `${p.name} теряет сознание, но прогоняет сирену: +2 золота и карта стоимости 0. Сирена убрана из игры`, { kind: 'chase' });
-            steps.push({ op: 'takeZeroCard', seat: p.seat });
-        } else {
-            result = 'lose';
-            log(state, `${p.name} терпит поражение от сирены: карта стоимости 0, в фазу III −1 карта (жетона следа у сирены нет)`, { kind: 'defeat' });
             t.drawDelta -= 1;
             steps.push({ op: 'takeZeroCard', seat: p.seat });
         }

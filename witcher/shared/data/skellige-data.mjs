@@ -1,5 +1,5 @@
-// Expansion «Скеллиге» (Witcher/Книги правил/Скеллиге.md; Witcher/Скелиге/Дагон.md, Дары Дагона.md;
-// Сирена — Witcher/Книги правил/Доп монстра.md p. 2). Hand-written from those sources: the board
+// Expansion «Скеллиге» (Witcher/Книги правил/Скеллиге.md; Witcher/Скелиге/Дагон.md, Дары Дагона.md).
+// Hand-written from those sources: the board
 // layout, the Dagon threat track, Dagon's two-sided card and the five gifts. The exploration cards
 // (SK-EX-01..50, a calm and a dangerous half each) and the event cards SK-EV-01..30 are generated
 // with the other events (tools/events-gen.mjs → events-gen.mjs).
@@ -9,7 +9,7 @@ export const PORTS = [1, 5, 6, 9, 12, 13];
 /** The three islands of the Skellige board (location tokens 19–21). */
 export const ISLANDS = [19, 20, 21];
 /** The top division of the Dagon track counts as a separate location (p. 9): not an island, not
- *  the Continent; reachable only from a Continent port with a ship while Dagon (or Сирена) is there. */
+ *  the Continent; reachable only from a Continent port with a ship while Dagon is there. */
 export const DAGON_LOC = 30;
 /** Islands from the event cards SK-EV-01..05 (p. 11): they join the game when an exploration card
  *  places them next to the board. Location numbers 31–35 are this game's own (no printed number). */
@@ -17,7 +17,7 @@ export const EVENT_ISLANDS = { 31: 'SK-EV-01', 32: 'SK-EV-02', 33: 'SK-EV-03', 3
 export const ISLAND_OF_EVENT = Object.fromEntries(Object.entries(EVENT_ISLANDS).map(([n, id]) => [id, Number(n)]));
 /** Extra locations for the shared LOC table (the event islands carry the joker terrain symbol). */
 export const SK_LOCS = [
-    { n: DAGON_LOC, name: 'Локация Дагона', terrain: 'joker', school: null, port: false, island: false, dagon: true, actionText: 'Битва с Дагоном (или с сиреной)' },
+    { n: DAGON_LOC, name: 'Локация Дагона', terrain: 'joker', school: null, port: false, island: false, dagon: true, actionText: 'Битва с Дагоном' },
     { n: 31, name: 'Хен Инис', terrain: 'joker', school: null, port: false, island: true, event: 'SK-EV-01', actionText: 'Не больше 1 трофея монстра I уровня: трофей случайного монстра I уровня' },
     { n: 32, name: 'Лок Гвен', terrain: 'joker', school: null, port: false, island: true, event: 'SK-EV-02', actionText: '+3 золота' },
     { n: 33, name: 'Энье Ард', terrain: 'joker', school: null, port: false, island: true, event: 'SK-EV-03', actionText: '4 эликсира (лишние сверх 4 сбросить)' },
@@ -90,6 +90,3 @@ export const GIFTS = [
 ];
 export const GIFT = Object.fromEntries(GIFTS.map(g => [g.id, g]));
 export const GIFT_SECOND = 'После любой битвы с вашим участием: Дагон перемещается на 1 деление вверх по шкале.';
-
-/** Lobby settings in the expansion list: 'skellige' and the optional 'skellige:siren'. */
-export const SK_SUB = /^skellige:siren$/;

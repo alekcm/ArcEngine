@@ -158,7 +158,7 @@ export function options(state, seat) {
     const slot = state.slots.find(s => s.mon && s.token === p.loc);
     o.phase2.push({ id: 'fight', label: slot ? `Битва: ${MONSTER[slot.mon].name}` : 'Битва с монстром', err: fe });
     // «Скеллиге»: a witcher who starts the turn in the Dagon location can fight there in phase II.
-    if (p.loc === DAGON_LOC) o.phase2.push({ id: 'skFight', label: state.sk && state.sk.track >= 4 ? 'Битва: Дагон' : 'Битва: сирена', err: skFightError(state, p) });
+    if (p.loc === DAGON_LOC) o.phase2.push({ id: 'skFight', label: 'Битва: Дагон', err: skFightError(state, p) });
     // «Легендарная охота»: the legendary fight and «Прогнать» (phase I).
     if (state.legend) {
         const L = state.legend;
@@ -218,11 +218,6 @@ function answer(state, seat, cmd) {
         if (!ids.every(id => pr.ids.includes(id))) return err('Такой вариант выбрать нельзя');
         if (ids.length < pr.min || ids.length > pr.max) return err(pr.min === pr.max ? `Нужно выбрать ${pr.min}` : `Выберите от ${pr.min} до ${pr.max}`);
         if (pr.ui === 'combo') { const ce = eventComboError(ids); if (ce) return err(ce); }
-        if (pr.op === 'p3buyPay' && pr.args.waterAlt) {
-            const cost = pr.max;
-            const okWater = ids.length === 1 && CARDS[ids[0]].terrain === 'water';
-            if (ids.length !== cost && !okWater) return err(`Нужно ${cost} карт(ы) или 1 карта воды`);
-        }
         step.ids = ids;
     } else if (pr.kind === 'choice') {
         const opt = pr.options.find(x => x.id === cmd.choice);

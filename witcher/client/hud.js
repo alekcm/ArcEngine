@@ -123,16 +123,16 @@ function legendSlot(v) {
         <small>${icon('deck')}перемещение: ${L.moveDeck}${L.solo ? ' (одиночная — без замешивания)' : ''} · руины на поле ${L.ruins.length}, в запасе ${L.ruinPool}</small>
         ${mine.length ? `<div class="ruins-row" title="Ваши жетоны руин: каждый сбрасывает 1 карту из запаса жизни монстра${v.solo ? ' (одиночная игра — 1 за каждые 2)' : ''}">${mine.map(id => ruinToken(id)).join('')}</div>` : ''}</div></div>`;
 }
-/** «Скеллиге»: the Dagon track (calm/danger ranges), Сирена, ships, the decks. */
+/** «Скеллиге»: the Dagon track (calm/danger ranges), ships, and the decks. */
 function skelligeSlot(v) {
     const sk = v.sk;
     if (!sk) return '';
     const up = sk.track >= TRACK_TOP;
-    const mon = up ? MONSTER.DAGON : sk.siren ? MONSTER['MON-31'] : null;
+    const mon = up ? MONSTER.DAGON : null;
     const sea = up ? 'в океане всегда опасно' : `спокойно ${calmRange(sk.track)}, опасно ${dangerRange(sk.track)}`;
     return `<div class="mslot panel" data-sk="1" style="--tc:#2a7f86" title="${esc(mon ? mon.name + ': ' + (mon.ability || '') : 'Локация Дагона пуста')}">
         <div class="mini" style="background-image:${artCss(mon ? mon.id : 'DAGON', '#1d3a44', 'skull')}"></div>
-        <div class="inf"><b>${up ? 'Дагон появился!' : `Дагон: деление ${sk.track + 1} из 4`}${!up && sk.siren ? ' · сирена' : ''}</b>
+        <div class="inf"><b>${up ? 'Дагон появился!' : `Дагон: деление ${sk.track + 1} из 4`}</b>
         <small>${icon('explore')}${esc(sea)}</small>
         <small>${icon('move')}корабли: ${sk.ships.map(n => esc(LOC[n].name)).join(', ')}</small>
         <small>${icon('deck')}карт Скеллиге ${sk.deck} · даров ${sk.gifts}${sk.islands.length ? ` · острова: ${sk.islands.map(n => esc(LOC[n].name)).join(', ')}` : ''}</small></div></div>`;

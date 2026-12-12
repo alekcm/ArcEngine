@@ -723,8 +723,7 @@ export function buyOptions(state, p) {
         if (!id) return null;
         const cost = buyCost(state, p, slot);
         if (cost < 0) return { slot, id, cost, burn: true, ok: p.hand.length >= 1 };
-        const water = hasTrophy(p, 'MON-31') && p.hand.some(h => CARDS[h].terrain === 'water');
-        return { slot, id, cost, ok: p.hand.length >= cost || water };
+        return { slot, id, cost, ok: p.hand.length >= cost };
     }).filter(Boolean);
 }
 STEPS.p3buyAsk = (state) => {
@@ -742,7 +741,6 @@ STEPS.p3buyPick = (state, step) => {
     const p = state.players[state.turn.seat];
     const slot = Number(step.choice);
     const cost = buyCost(state, p, slot);
-    const waterOk = hasTrophy(p, 'MON-31') && p.hand.some(h => CARDS[h].terrain === 'water');
     if (cost < 0) {
         ask(state, {
             seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: 1, big: true,
@@ -752,14 +750,6 @@ STEPS.p3buyPick = (state, step) => {
         return;
     }
     if (cost === 0) { push(state, { op: 'p3buyPay', slot, ids: [] }); return; }
-    if (waterOk) {
-        ask(state, {
-            seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: 1, max: cost,
-            title: `Оплата: ${cost}`, text: `Сбросьте ${cost} карт(ы) — или 1 карту с символом воды (трофей «Сирена»).`, waterAlt: true,
-            op: 'p3buyPay', args: { slot, waterAlt: true },
-        });
-        return;
-    }
     ask(state, {
         seat: p.seat, kind: 'cards', from: 'hand', ui: 'hand', ids: p.hand.slice(), min: cost, max: cost,
         title: `Оплата: ${cost}`, text: `Сбросьте из руки ${cost} карт(ы), чтобы взять «${CARDS[rowOf(state, p)[slot]].name}».`,

@@ -179,7 +179,6 @@ STEPS.postLife = (state) => {
     switch (ab(f)) {
         case 'MON-16': if (p.deck.length) push(state, F('drownerAsk')); break;
         case 'MON-17': if (!f.track && p.hand.length) push(state, F('discardFromHandAsk', { n: 1, why: 'Экимма: нет жетона следа — сбросьте 1 карту из руки' })); break;
-        case 'MON-31': if (p.hand.length > 3) push(state, F('discardFromHandAsk', { n: p.hand.length - 3, why: 'Сирена: в руке не больше 3 карт' })); break;
     }
     if (f.pendingHarpy) push(state, F('dealDamage', { n: 2, src: 'трофей «Гарпия»' }));
     // «Скеллиге», gift 03: after the life pools are formed the opponent takes 3 damage.

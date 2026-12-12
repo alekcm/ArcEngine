@@ -152,15 +152,6 @@ function legendParts(L, isHost, solo) {
     </div>`;
 }
 
-/** «Скеллиге»: Сирена (Доп монстра.md) — waits in the Dagon location while Dagon is under water. */
-function skelligeParts(L, isHost) {
-    const exp = L.settings.exp || [];
-    const on = exp.includes('skellige'), dis = on && isHost ? '' : 'disabled';
-    return `<div class="subexp ${on ? '' : 'off'}" title="${on ? '' : 'Сначала включите «Скеллиге»'}">
-        <label class="check"><input type="checkbox" data-exp="skellige:siren" ${on && exp.includes('skellige:siren') ? 'checked' : ''} ${dis}><span><b>Сирена</b> — монстр I уровня в локации Дагона, пока Дагона нет (трофей без жетона трофеев)</span></label>
-    </div>`;
-}
-
 /** «Чародеи»: Кащей (Доп монстра.md p. 2) — a level III monster added to the stack and decks. */
 function magesParts(L, isHost) {
     const exp = L.settings.exp || [];

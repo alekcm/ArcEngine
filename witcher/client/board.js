@@ -355,7 +355,7 @@ export class Board {
         });
     }
 
-    /** «Скеллиге»: ships, Dagon on his track or in his location, Сирена, the event islands. */
+    /** «Скеллиге»: ships, Dagon on his track or in his location, the event islands. */
     async syncSkellige(sk) {
         const st = this.sk || (this.sk = { ships: [], tiles: {}, mini: null, marker: null });
         for (const n of [30, 31, 32, 33, 34, 35]) if (this.pins[n]) this.pins[n].isPickable = !!sk && (n === 30 || sk.islands.includes(n));
@@ -372,7 +372,7 @@ export class Board {
         }
         // The event islands: a parchment tile with the island's name.
         for (const n of sk.islands) if (!st.tiles[n]) { st.tiles[n] = this.makeIslandTile(n); this.appear(st.tiles[n]); }
-        // Dagon: a token on the track, the miniature when he is up; otherwise Сирена (if in play).
+        // Dagon: a token on the track and his miniature when he is up.
         const up = sk.track >= DAGON_TRACK.length;
         if (!st.marker) {
             const c = st.marker = BABYLON.MeshBuilder.CreateCylinder('dagonTok', { diameter: 0.34, height: 0.07, tessellation: 24 }, this.scene);
@@ -383,11 +383,11 @@ export class Board {
         st.marker.setEnabled(!up);
         if (!up) { const p = pxWorld(DAGON_TRACK[sk.track]).add(new BABYLON.Vector3(0, 0.04, 0)); if (st.track == null) st.marker.position = p; else if (st.track !== sk.track) this.slide(st.marker, p); }
         st.track = sk.track;
-        const want = up ? 'DAGON' : sk.siren ? 'MON-31' : null;
+        const want = up ? 'DAGON' : null;
         if (st.mini && st.mini.mon !== want) { if (st.mini.root) this.vanish(st.mini.root); st.mini = null; }
         if (want && !st.mini) {
             const m = st.mini = { mon: want, loading: true };
-            const made = await this.makeModel(want, '#3a6a6a', want === 'DAGON' ? 1.2 : 0.85, 'skmini');
+            const made = await this.makeModel(want, '#3a6a6a', 1.2, 'skmini');
             if (st.mini !== m) { made.root.dispose(); return; }
             Object.assign(m, made, { loading: false });
             made.base.material.diffuseColor = BABYLON.Color3.FromHexString('#2a6f86');
