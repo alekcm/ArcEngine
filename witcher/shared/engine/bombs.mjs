@@ -1,5 +1,5 @@
 // Bombs («По следу монстра», p. 4): whenever you would take an elixir you may instead discard
-// 1 elixir and 1 gold to take the top bomb (up to 4 bombs, kept apart from the elixirs). House
+// Classic: 1 elixir and 1 gold to take the top bomb; alternative balance: 1 elixir only. House
 // rule «Выбор бомбы и восстановление»: the bomb type is chosen, and after a fight each used
 // bomb can be restored for 2 gold. Using bombs in a fight lives in fight.mjs.
 import { STEPS, push, ask } from './flow.mjs';
@@ -25,7 +25,7 @@ export function bombOfferError(state, p) {
     if (!bombsOn(state)) return 'Бомбы — дополнение «По следу монстра»';
     ensureBombs(state);
     if (!p.elixirs.length) return 'Нужен хотя бы 1 эликсир, чтобы сбросить';
-    if (p.gold < 1) return 'Нужно 1 золото';
+    if (!altOn(state) && p.gold < 1) return 'Нужно 1 золото';
     if (p.bombs.length >= BOMB_LIMIT) return `Бомб уже ${BOMB_LIMIT}`;
     if (!bombsLeft(state)) return 'Бомбы закончились';
     return null;
@@ -34,15 +34,15 @@ export function bombOfferError(state, p) {
 export function askElixirOrBomb(state, p, step) {
     const { op, ...args } = step;
     if (p.bot) {
-        // Bots: a bomb when rich in elixirs and gold (keeping gold for moves and training).
-        const bomb = p.elixirs.length >= 2 && p.gold >= 3 && p.bombs.length < 2;
+        // Alternative balance: bombs do not cost gold.
+        const bomb = p.elixirs.length >= 2 && (altOn(state) || p.gold >= 3) && p.bombs.length < 2;
         push(state, { ...args, op: 'elixirOrBomb', choice: bomb ? 'bomb' : 'elixir' });
         return;
     }
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'bombOffer', title: 'Эликсир или бомба',
-        text: `Вы берёте эликсир${step.why ? ' (' + step.why + ')' : ''}. Вместо него можно получить бомбу: сбросьте 1 эликсир и 1 золото (у вас ${p.gold}). Бомб может быть до ${BOMB_LIMIT}, сейчас ${p.bombs.length}.`,
-        options: [{ id: 'elixir', label: 'Взять эликсир' }, { id: 'bomb', label: 'Получить бомбу (−1 эликсир, −1 золото)' }],
+        text: `Вы берёте эликсир${step.why ? ' (' + step.why + ')' : ''}. Вместо него можно получить бомбу: сбросьте 1 эликсир${altOn(state) ? '' : ` и 1 золото (у вас ${p.gold})`}. Бомб может быть до ${BOMB_LIMIT}, сейчас ${p.bombs.length}.`,
+        options: [{ id: 'elixir', label: 'Взять эликсир' }, { id: 'bomb', label: altOn(state) ? 'Получить бомбу (−1 эликсир)' : 'Получить бомбу (−1 эликсир, −1 золото)' }],
         op: 'elixirOrBomb', args,
     });
 }
@@ -57,10 +57,10 @@ STEPS.bombPay = (state, step) => {
     const p = state.players[step.seat];
     const { op, ids, ...rest } = step;
     const e = ids && ids[0];
-    if (!e || !p.elixirs.includes(e) || p.gold < 1) { push(state, { ...rest, op: 'gainElixir', asked: true }); return; }
+    if (!e || !p.elixirs.includes(e) || (!altOn(state) && p.gold < 1)) { push(state, { ...rest, op: 'gainElixir', asked: true }); return; }
     removeFrom(p.elixirs, e); state.elixirDiscard.push(e);
-    p.gold -= 1;
-    log(state, `${p.name} сбрасывает эликсир «${potionOf(e).name}» и 1 золото ради бомбы`);
+    if (!altOn(state)) p.gold -= 1;
+    log(state, `${p.name} сбрасывает эликсир «${potionOf(e).name}»${altOn(state) ? '' : ' и 1 золото'} ради бомбы`);
     if (state.rules && state.rules.bombs) {
         const pool = [...state.bombDeck, ...state.bombDiscard];
         const types = bombsInPlay(trailOn(state, 'vuln')).filter(b => pool.some(x => x.startsWith(b.id + '#')));

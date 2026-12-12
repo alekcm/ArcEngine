@@ -119,12 +119,27 @@ export function options(state, seat) {
         o.phase2.push({ id: 'endExplore', label: 'Завершить → фаза III', err: null });
         return o;
     }
-    for (const n of ADJ[p.loc] || []) {
+    // Portal allows a route of up to three land moves; only the destination action is available.
+    if (!t.portalMove) for (const n of ADJ[p.loc] || []) {
         if (!canEnter(state, n)) continue;
         o.moves.push({ to: n, terrain: LOC[n].terrain });
     }
+    if (!t.portalMove && p.hand.some(id => CARDS[id]?.special === 'portal')) {
+        const walk = (at, path) => {
+            if (path.length === 3) {
+                const to = path[path.length - 1];
+                if (!o.moves.some(m => m.to === to && !m.portalPath)) o.moves.push({ to, terrain: LOC[to].terrain, portalPath: path.slice() });
+                return;
+            }
+            for (const n of ADJ[at] || []) {
+                if (!canEnter(state, n) || path.includes(n) || n === p.loc) continue;
+                walk(n, [...path, n]);
+            }
+        };
+        walk(p.loc, []);
+    }
     // Выносливость: two moves for one card (the first location is passed through).
-    if (p.hand.some(id => CARDS[id].endurance)) {
+    if (!t.portalMove && p.hand.some(id => CARDS[id].endurance)) {
         for (const n of ADJ[p.loc] || []) {
             if (!canEnter(state, n)) continue;
             for (const m of ADJ[n] || []) {
@@ -134,7 +149,7 @@ export function options(state, seat) {
         }
     }
     // «Скеллиге»: ship routes (the client shows them on the map like the land moves).
-    for (const m of sailMoves(state, p)) o.moves.push(m);
+    if (!t.portalMove) for (const m of sailMoves(state, p)) o.moves.push(m);
     o.loc = locActionInfo(state, p);
     if (hasGift(p, 'DAGON-GIFT-02')) o.gift02 = { err: gift02Error(state, p) };
     o.gearMoves = Object.keys(GEAR_MOVES).filter(k => k === 'CONT79-16' ? hasGear(p, k) : (p.keeps || []).some(x => x.id === k))
@@ -278,8 +293,11 @@ function turnCmd(state, p, cmd) {
         case 'move': {
             const to = Number(cmd.to);
             const via = cmd.via == null ? null : Number(cmd.via);
+            const route = Array.isArray(cmd.route) ? cmd.route.map(Number) : null;
+            const cards = Array.isArray(cmd.cards) ? cmd.cards : [];
+            const portal = cards.length === 1 && CARDS[cards[0]]?.special === 'portal';
             // «Скеллиге»: a sea route (never a land neighbour of the location).
-            const sail = via == null && !(ADJ[p.loc] || []).includes(to) ? sailMoves(state, p).find(m => m.to === to) : null;
+            const sail = !portal && !route && via == null && !(ADJ[p.loc] || []).includes(to) ? sailMoves(state, p).find(m => m.to === to) : null;
             if (sail) {
                 const cards = Array.isArray(cmd.cards) ? cmd.cards : [];
                 const gold = Number(cmd.gold) || 0;
@@ -292,22 +310,28 @@ function turnCmd(state, p, cmd) {
                 state.undoable = sail.sail === 'return';
                 return ok();
             }
-            if (via != null) {
-                if (!(ADJ[p.loc] || []).includes(via) || !(ADJ[via] || []).includes(to) || to === p.loc || !canEnter(state, via) || !canEnter(state, to)) return err('Туда нет дороги');
-            } else if (!(ADJ[p.loc] || []).includes(to) || !canEnter(state, to)) return err('Туда нет дороги');
-            const cards = Array.isArray(cmd.cards) ? cmd.cards : [];
             const gold = Number(cmd.gold) || 0;
-            const e = movePaymentError(state, p, to, cards, gold, via);
+            if (!portal) {
+                if (via != null) {
+                    if (!(ADJ[p.loc] || []).includes(via) || !(ADJ[via] || []).includes(to) || to === p.loc || !canEnter(state, via) || !canEnter(state, to)) return err('Туда нет дороги');
+                } else if (route || !(ADJ[p.loc] || []).includes(to) || !canEnter(state, to)) return err('Туда нет дороги');
+            } else if (via != null) return err('Портал нельзя сочетать с выносливостью');
+            const e = movePaymentError(state, p, to, cards, gold, via, portal ? (route || [to]) : null);
             if (e) return err(e);
             for (const id of cards) { removeFrom(p.hand, id); p.discard.push(id); }
             p.gold -= gold;
-            skLeaving(state, p, false);
             const from = p.loc;
-            p.loc = to;
+            const path = portal ? (route || [to]) : via != null ? [via, to] : [to];
+            for (const next of path) {
+                skLeaving(state, p, false);
+                const prev = p.loc;
+                p.loc = next;
+                fx(state, { k: 'move', seat: p.seat, from: prev, to: next, cards: prev === from ? cards : [] });
+            }
             t.moved = true;
-            log(state, `${p.name}: ${LOC[from].name} → ${via != null ? LOC[via].name + ' → ' : ''}${LOC[to].name}${via != null ? ' (Выносливость)' : gold ? ' (1 карта + 1 золото)' : cards.length === 2 ? ' (2 карты)' : ''}`, { kind: 'move' });
-            if (via != null) { fx(state, { k: 'move', seat: p.seat, from, to: via, cards }); fx(state, { k: 'move', seat: p.seat, from: via, to, cards: [] }); }
-            else fx(state, { k: 'move', seat: p.seat, from, to, cards });
+            if (portal) t.portalMove = true;
+            const routeNames = [from, ...path].map(loc => LOC[loc].name).join(' → ');
+            log(state, `${p.name}: ${routeNames}${portal ? ' (Портал)' : via != null ? ' (Выносливость)' : gold ? ' (1 карта + 1 золото)' : cards.length === 2 ? ' (2 карты)' : ''}`, { kind: 'move' });
             push(state, { op: 'arrive', seat: p.seat });
             state.undoable = true;
             return ok();
@@ -321,6 +345,7 @@ function turnCmd(state, p, cmd) {
                 mark();
                 push(state, { op: 'skLocAction', seat: p.seat, kind: info.kind });
                 if (t.skP3After && info.kind !== 'skHunt') state.queue.push({ op: 'skP3Now', seat: p.seat });
+                if (t.portalMove) { t.portalMove = false; t.phase = 2; endPhase1(state, p); }
                 return ok();
             }
             switch (info.kind) {
@@ -357,6 +382,7 @@ function turnCmd(state, p, cmd) {
                     break;
                 }
             }
+            if (t.portalMove && !state.prompt && !state.queue.length) { t.portalMove = false; t.phase = 2; endPhase1(state, p); }
             return ok();
         }
         case 'skFight': {

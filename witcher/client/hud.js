@@ -260,7 +260,7 @@ export function phase2(id) {
     else if (id === 'skipPhase2') cmd({ t: 'skipPhase2' }, 'фаза III');
     else if (id === 'meditate') {
         if (a.trophies.length === 1) cmd({ t: 'meditate', trophy: a.trophies[0] }, 'медитация');
-        else openChoice('Медитация', 'Какой трофей навыка взять?', a.trophies.map(tid => ({ id: tid, label: trophyLabel({ kind: 'skill', id: tid }) })), (c) => cmd({ t: 'meditate', trophy: c }, 'медитация'));
+        else openChoice('Медитация', 'Какой трофей навыка взять?', a.trophies.map(tid => ({ id: tid, label: trophyLabel({ kind: 'skill', id: tid }, !!SCHOOLS[S.v.players[S.you]?.school]?.mage) })), (c) => cmd({ t: 'meditate', trophy: c }, 'медитация'));
     } else cmd({ t: 'explore', deck: id === 'explore-city' ? 'city' : 'wild' }, 'исследование');
 }
 function locLabel(L, p) {
@@ -288,7 +288,7 @@ function renderHand(v) {
         let cls = '';
         if (pay) {
             cls = 'pick';
-            if (!movePaymentError(v, p, pay.to, [id], 0, pay.via)) cls += ' can';
+            if (!movePaymentError(v, p, pay.to, [id], 0, pay.via, pay.route)) cls += ' can';
         }
         return actionCard(id, { sel: pay && pay.cards.includes(id), cls });
     }).join('');
@@ -302,7 +302,7 @@ function renderHand(v) {
     };
     for (const c of el.querySelectorAll('.card')) c.ondblclick = () => {
         if (!S.ui.pay) return;
-        if (!movePaymentError(v, p, S.ui.pay.to, [c.dataset.id], 0, S.ui.pay.via)) doMove(S.ui.pay.to, [c.dataset.id], 0);
+        if (!movePaymentError(v, p, S.ui.pay.to, [c.dataset.id], 0, S.ui.pay.via, S.ui.pay.route)) doMove(S.ui.pay.to, [c.dataset.id], 0, S.ui.pay.route);
     };
 }
 
@@ -362,16 +362,16 @@ export function startMove(to) {
     if (!o || !p || !o.moves.some(m => m.to === to)) return false;
     // A single matching card in hand: suggest it, but let the player choose.
     const mv = o.moves.find(m => m.to === to);
-    S.ui.pay = { to, cards: [], gold: 0, via: mv.via };
-    const singles = p.hand.filter(id => !movePaymentError(v, p, to, [id], 0, mv.via));
+    S.ui.pay = { to, cards: [], gold: 0, via: mv.via, route: mv.portalPath || null };
+    const singles = p.hand.filter(id => !movePaymentError(v, p, to, [id], 0, mv.via, mv.portalPath || null));
     if (singles.length === 1 && p.hand.length >= 1) S.ui.pay.cards = [singles[0]];
     renderHand(v); renderPay(v); renderActions(v);
     return true;
 }
-function doMove(to, cards, gold) {
+function doMove(to, cards, gold, route = null) {
     const via = S.ui.pay ? S.ui.pay.via : undefined;
     S.ui.pay = null;
-    cmd({ t: 'move', to, cards, gold, ...(via != null ? { via } : {}) }, 'перемещение в ' + LOC[to].name);
+    cmd({ t: 'move', to, cards, gold, ...(via != null ? { via } : {}), ...(route ? { route } : {}) }, 'перемещение в ' + LOC[to].name);
 }
 function renderPay(v) {
     const el = $('pay');
@@ -381,22 +381,23 @@ function renderPay(v) {
     el.classList.remove('hidden');
     const dest = LOC[pay.to];
     const mv = S.options.moves.find(m => m.to === pay.to) || {};
-    const err = mv.free && !pay.cards.length && !pay.gold ? null : movePaymentError(v, p, pay.to, pay.cards, pay.gold, pay.via);
+    const err = mv.free && !pay.cards.length && !pay.gold ? null : movePaymentError(v, p, pay.to, pay.cards, pay.gold, pay.via, pay.route);
     const goldOk = p.gold >= 1;
     // «Скеллиге»: a sea route (the cost is the usual one by the destination's terrain).
     const sea = mv.sail === 'island' ? `На корабле на остров (1 раз за ход): бросок кубика и карта исследования Скеллиге. ${mv.terrain === 'joker' ? 'Оплата: 1 карта любой местности, 2 любые карты или 1 карта + 1 золото.' : `Оплата: карта «${TERRAIN_NAME[mv.terrain].toLowerCase()}» или джокер, 2 любые карты или 1 карта + 1 золото.`}`
         : mv.sail === 'dagon' ? 'На корабле в локацию Дагона: 1 карта любой местности (или 2 любые / карта + золото). Битва начнётся сразу.'
-        : mv.sail === 'return' ? (mv.free ? 'Обратно на Континент — бесплатно (событие); можно и не платить.' : `Обратно на Континент, без карты исследования. Оплата: карта «${TERRAIN_NAME[mv.terrain].toLowerCase()}» или джокер, 2 любые карты или 1 карта + 1 золото.`) : null;
+        : mv.sail === 'return' ? (mv.free ? 'Обратно на Континент — бесплатно (событие); можно и не платить.' : `Обратно на Континент, без карты исследования. Оплата: карта «${TERRAIN_NAME[mv.terrain].toLowerCase()}» или джокер, 2 любые карты или 1 карта + 1 золото.`)
+        : pay.route ? `Портал: перемещения по маршруту ${pay.route.map(n => LOC[n].name).join(' → ')}. Выберите карту «Портал»; действие будет доступно только в конечной локации.` : null;
     el.innerHTML = `<span class="t">${icon('move')} ${esc(dest.name)} <span class="c-${dest.terrain}">${icon(dest.terrain)}</span></span>
         <span style="color:var(--dim);font-size:12.5px;max-width:330px">${sea ? esc(sea) : pay.via != null ? `Два перемещения через ${esc(LOC[pay.via].name)} (её действие пропускается): оплата — карта «Выносливость».` : `Оплата: карта «${TERRAIN_NAME[dest.terrain].toLowerCase()}» или джокер (подсвечены), 2 любые карты, или 1 карта + 1 золото. Выберите карты в руке.`}</span>
-        ${pay.via != null ? '' : `<label class="check" ${goldOk ? '' : 'style="opacity:.4"'}><input type="checkbox" id="payGold" ${pay.gold ? 'checked' : ''} ${goldOk ? '' : 'disabled'}> +1 золото</label>`}
+        ${pay.via != null || pay.route ? '' : `<label class="check" ${goldOk ? '' : 'style="opacity:.4"'}><input type="checkbox" id="payGold" ${pay.gold ? 'checked' : ''} ${goldOk ? '' : 'disabled'}> +1 золото</label>`}
         ${btn({ id: 'payGo', label: 'Идти', primary: true, why: err, key: 'Enter' })}
         ${btn({ id: 'payCancel', label: 'Отмена', key: 'Esc' })}`;
     if ($('payGold')) $('payGold').onchange = (e) => { pay.gold = e.target.checked ? 1 : 0; if (pay.gold && pay.cards.length > 1) pay.cards.splice(1); renderPay(v); renderHand(v); };
-    const go = $('payGo'); if (go) go.onclick = () => doMove(pay.to, pay.cards.slice(), pay.gold);
+    const go = $('payGo'); if (go) go.onclick = () => doMove(pay.to, pay.cards.slice(), pay.gold, pay.route);
     $('payCancel').onclick = () => cancelMove();
 }
-export function confirmMove() { const pay = S.ui.pay; if (pay && !movePaymentError(S.view, me(), pay.to, pay.cards, pay.gold, pay.via)) doMove(pay.to, pay.cards.slice(), pay.gold); }
+export function confirmMove() { const pay = S.ui.pay; if (pay && !movePaymentError(S.view, me(), pay.to, pay.cards, pay.gold, pay.via, pay.route)) doMove(pay.to, pay.cards.slice(), pay.gold, pay.route); }
 export function cancelMove() { S.ui.pay = null; renderHand(S.view); renderPay(S.view); renderActions(S.view); }
 
 // ---------------------------------------------------------------------------------------------
@@ -461,7 +462,7 @@ const giftCard = (id) => `<div class="evcard small" style="display:flex;flex-dir
 function openPlayer(seat) {
     const p = S.view.players[seat];
     const sc = SCHOOLS[p.school];
-    const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${t.kind === 'monster' ? monsterCard(t.id, { trophy: true, cls: 'trophy-card' }) : t.kind === 'witcher' ? trophyCard(t) : `<div class="card skilltrophy"><div class="name" style="top:20%">${esc(trophyLabel(t))}</div></div>`}</div>`).join('');
+    const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${t.kind === 'monster' ? monsterCard(t.id, { trophy: true, cls: 'trophy-card' }) : trophyCard(t, p)}</div>`).join('');
     openViewer(`${p.name} — ${sc.school}`, `<div style="width:100%;color:#d8ccb7;margin-bottom:8px">Сейчас: ${esc(LOC[p.loc].name)}. Уровень ${p.level}. ${SKILLS.map(s => `${skillName(p, s)} ${p.skills[s]}`).join(', ')}. Трофеи ведьмаков в запасе: ${p.witcherTrophies}. Побеждено монстров: ${p.monstersDefeated}.</div>
         <h3 style="width:100%;margin:6px 0;color:var(--gold)">Трофеи (${p.track}/${WIN})</h3>${trophies || '<span style="color:var(--dim)">Пока нет</span>'}
         ${(p.mutagens || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">${esc(mutagenCategory(S.view, p))} (${p.mutagens.length})</h3>${p.mutagens.map(id => mutagenCard(id, { owner: p })).join('')}` : ''}

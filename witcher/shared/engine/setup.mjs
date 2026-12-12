@@ -9,6 +9,7 @@ import { SCHOOLS, START_RES, BASE_MONSTERS, TERRAINS, SKILL_NAME, skillName, nor
 import { MASTERS, MUTAGENS, UNIQUE_OF } from '../data/trail-data.mjs';
 import { MONSTER, LOC, CARDS, shuffle, randInt, log, drawCards } from './util.mjs';
 import { MAGE_COMMON, MAGE_START, MAGE_UNIQUES } from '../data/mages-data.mjs';
+import { MAGE_EXTRA } from '../data/mage-extra-data.mjs';
 import { LOC_ACTIONS } from '../data/rules-data.mjs';
 import { push, run, ask } from './flow.mjs';
 
@@ -26,7 +27,7 @@ export function createGame(opts) {
         row: [], actionDeck: [], elixirDeck: [], elixirDiscard: [], bombDeck: [], bombDiscard: [],
         skillTrophies: [], locPiles: {}, slots: [], monsterStacks: { 1: [], 2: [], 3: [] }, chased: { 1: [], 2: [], 3: [] },
         extraStack: [], attackDeck: [], closedTavern: null, winner: null, removedRow: [],
-        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), balance: normalizeBalance(opts.balance), exp: normalizeExp(opts.exp), eventsUsed: [],
+        ...normalizeRules(opts.mode, opts.rules), turnVariant: normalizeTurnVariant(opts.turnVariant), balance: normalizeBalance(opts.balance), exp: normalizeExp(opts.exp), eventsUsed: [], mageEventsUsed: [],
     };
     // The alternative balance owns the elixir return itself (unlocked by the Alchemy skill);
     // the printed 1-gold house rule stays classic-only.
@@ -101,7 +102,7 @@ export function createGame(opts) {
     const mageSeats = lobby.map((lp, i) => (SCHOOLS[lp.school] && SCHOOLS[lp.school].mage ? i : -1)).filter(i => i >= 0);
     if (mageSeats.length) {
         if (!state.exp.includes('mages')) state.exp.push('mages');
-        const deck = shuffle(state, MAGE_COMMON.map(c => c.id));
+        const deck = shuffle(state, [...MAGE_COMMON, ...MAGE_EXTRA].map(c => c.id));
         const z = [], o = [];
         while (z.length < 3) { const id = deck.shift(); (CARDS[id].cost === 0 ? z : o).push(id); }
         deck.push(...o);

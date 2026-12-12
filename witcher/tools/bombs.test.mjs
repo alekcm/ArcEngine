@@ -26,7 +26,7 @@ test('колода бомб: 6 видов × 4 копии (двимеритов�
     assert.equal(game({ exp: [] }).bombDeck.length, 0);
 });
 
-test('взятие эликсира: можно получить бомбу за 1 эликсир и 1 золото; без эликсира или золота — нет вопроса', () => {
+test('взятие бомбы: классика требует эликсир и золото; альтернативный баланс — только эликсир', () => {
     const st = game();
     const p = st.players[0];
     p.elixirs = []; p.gold = 3;
@@ -40,6 +40,16 @@ test('взятие эликсира: можно получить бомбу за
     assert.equal(p.bombs.length, 1);
     assert.equal(p.elixirs.length, 0, 'эликсир сброшен, нового не взято');
     assert.equal(p.gold, 2);
+    // Alt balance: no gold is required or spent.
+    const alt = game({ balance: 'alt' });
+    const ap = alt.players[0];
+    ap.elixirs = ['POTION-01#8']; ap.gold = 0;
+    step(alt, { op: 'gainElixir', seat: 0, n: 1 });
+    assert.equal(alt.prompt.ui, 'bombOffer');
+    ok(apply(alt, 0, { t: 'answer', choice: 'bomb' }));
+    assert.equal(ap.bombs.length, 1);
+    assert.equal(ap.gold, 0);
+    assert.equal(ap.elixirs.length, 0);
     // Without the expansion: no question at all.
     const off = game({ exp: [] });
     off.players[0].elixirs = ['POTION-01#9']; off.players[0].gold = 3;

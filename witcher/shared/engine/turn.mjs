@@ -505,10 +505,20 @@ STEPS.takeZeroDone = (state, step) => {
 // Movement
 // ---------------------------------------------------------------------------------------------
 /** Can these cards/gold pay for entering `to`? (База.md p. 12) */
-export function movePaymentError(state, p, to, cards, gold, via) {
+export function movePaymentError(state, p, to, cards, gold, via, route = null) {
     const dest = LOC[to];
     if (!cards.every(id => p.hand.includes(id)) || new Set(cards).size !== cards.length) return 'Этих карт нет в руке';
     if (gold > p.gold) return 'Не хватает золота';
+    if (cards.length === 1 && CARDS[cards[0]].special === 'portal' && !gold && via == null) {
+        const path = route || ((ADJ[p.loc] || []).includes(to) ? [to] : null);
+        if (path && path.length === 3 && path[path.length - 1] === to) {
+            let from = p.loc;
+            const valid = path.every(next => { const ok = (ADJ[from] || []).includes(next) && canEnter(state, next); from = next; return ok; });
+            if (valid) return null;
+        }
+        return 'Портал позволяет выполнить до 3 последовательных перемещений по соседним локациям';
+    }
+    if (cards.some(id => CARDS[id].special === 'portal')) return 'Портал оплачивает маршрут только без золота и одной картой';
     // Выносливость («По следу монстра»): one card pays for two moves through `via`.
     if (via != null) return cards.length === 1 && !gold && CARDS[cards[0]].endurance ? null : `Два перемещения (через ${LOC[via].name}) — только картой «Выносливость»`;
     const matches = (id) => { const c = CARDS[id]; return c.terrain === 'joker' || dest.terrain === 'joker' || c.terrain === dest.terrain; };

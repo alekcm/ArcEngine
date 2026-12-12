@@ -17,7 +17,7 @@ import { LOC, ADJ, CARDS, MONSTER, log, fx, d6, shuffle, clampShield, drawCards,
 import { keepOf } from './effects.mjs';
 import { comboTotals, linkIndex } from './fight.mjs';
 import { TERRAIN_NAME, SKILL_NAME, SCHOOLS, COLOR_NAME, skillName, isMage } from '../data/rules-data.mjs';
-import { EXPLORE_DECKS, EXP_DECKS, EVENTS, questLabel } from '../data/events-data.mjs';
+import { EXPLORE_DECKS, EXP_DECKS, EVENTS, eventFor, SORCERER_UNRESOLVED_IDS, questLabel } from '../data/events-data.mjs';
 import { canEnter, refillRow, SKILL_GEN, skillGen } from './turn.mjs';
 import { skEventFx } from './skellige.mjs';
 
@@ -29,10 +29,13 @@ const COLOR_ADJ = { blue: 'синяя', red: 'красная', green: 'зелё�
 /** Decks live in the state (hidden: the view shows only counts). Old saves get them lazily. */
 export function ensureExplore(state) {
     if (!state.eventsUsed) state.eventsUsed = [];
+    if (!state.mageEventsUsed) state.mageEventsUsed = [];
     if (!state.explore) {
         state.explore = {};
         for (const d of Object.keys(EXPLORE_DECKS)) state.explore[d] = shuffle(state, EXPLORE_DECKS[d].slice());
+        state.mageExplore = Object.fromEntries(Object.entries(EXPLORE_DECKS).map(([d, ids]) => [d, shuffle(state, ids.filter(id => !SORCERER_UNRESOLVED_IDS.has(id)))]));
     }
+    if (!state.mageExplore) state.mageExplore = Object.fromEntries(Object.entries(state.explore).map(([d, ids]) => [d, ids.filter(id => !SORCERER_UNRESOLVED_IDS.has(id))]));
     // Expansions shuffle their exploration cards in (also into a running game, e.g. a sandbox
     // loaded with the expansion switched on in the lobby).
     for (const x of state.exp || []) {
@@ -40,7 +43,9 @@ export function ensureExplore(state) {
         if ((state.expDecks || []).includes(x) || !EXP_DECKS[x] || x === 'skellige') continue;
         for (const d of Object.keys(EXP_DECKS[x])) {
             const add = EXP_DECKS[x][d].filter(id => !state.eventsUsed.includes(id) && !state.explore[d].includes(id));
+            const mageAdd = EXP_DECKS[x][d].filter(id => !SORCERER_UNRESOLVED_IDS.has(id) && !state.mageEventsUsed.includes(id) && !state.mageExplore[d].includes(id));
             state.explore[d] = shuffle(state, [...state.explore[d], ...add]);
+            state.mageExplore[d] = shuffle(state, [...state.mageExplore[d], ...mageAdd]);
         }
         (state.expDecks || (state.expDecks = [])).push(x);
     }
@@ -54,7 +59,7 @@ export function exploreError(state, p, deck) {
     if (t.afterExplore) return 'Исследование уже было в этот ход';
     if (t.noExplore) return 'Событие запретило исследовать в этот ход';
     if (t.skRead) return 'В этот ход уже зачитана карта исследования Скеллиге';
-    const decks = state.explore || EXPLORE_DECKS;
+    const decks = isMage(p) ? (state.mageExplore || state.explore || EXPLORE_DECKS) : (state.explore || EXPLORE_DECKS);
     // A kept card replaces the next exploration (CONT79-29Б, CITY1-33А, CONT79-22Б): no deck card is drawn.
     if (keepOf(p, 'nextExplore')) return null;
     if (!decks[deck].length) return `Колода исследования (${DECK_NAME[deck]}) закончилась: все её карты уже разыграны`;
@@ -75,21 +80,24 @@ export function optionCostError(p, opt) {
 }
 
 /** «Прочитать» a card with options А/Б: shared by exploration and numbered event cards. */
-export function askChoose(state, p, id, title, extra) {
-    const ev = EVENTS[id];
+export function askChoose(state, p, id, title, extra = {}) {
+    const mage = extra.mage ?? isMage(p);
+    const ev = eventFor(id, mage);
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'event', stage: 'choose', card: id, title,
         options: ['a', 'b'].map(k => {
             const e = optionCostError(p, ev[k]);
             return { id: k, label: `${k === 'a' ? 'А' : 'Б'}. ${ev[k].label}`, disabled: !!e, hint: e || undefined };
         }),
-        op: 'exploreChoice', args: { seat: p.seat, id, ...extra },
+        op: 'exploreChoice', args: { seat: p.seat, id, ...extra, mage },
     });
 }
 
 STEPS.exploreStart = (state, step) => {
     const p = state.players[step.seat];
     const decks = ensureExplore(state);
+    const mage = isMage(p);
+    const activeDecks = mage ? state.mageExplore : decks;
     const k = keepOf(p, 'nextExplore');
     if (k) {
         removeFrom(p.keeps, k);
@@ -98,32 +106,32 @@ STEPS.exploreStart = (state, step) => {
         push(state,
             ...(k.gold ? [{ op: 'eventFx', seat: p.seat, e: { gold: k.gold }, card: k.card }] : []),
             ...(k.event ? [{ op: 'takeEvent', seat: p.seat, id: k.event }] : []),
-            { op: 'exploreDone', seat: p.seat, id: k.card, explore: true });
+            { op: 'exploreDone', seat: p.seat, id: k.card, explore: true, mage });
         return;
     }
-    const id = decks[step.deck].shift();
+    const id = activeDecks[step.deck].shift();
     log(state, `${p.name} исследует ${DECK_NAME[step.deck]} (${LOC[p.loc].name})`, { kind: 'explore' });
     fx(state, { k: 'explore', seat: p.seat, deck: step.deck, id });
     // A few expansion cards have no choice at all (CITY2-47, CITY2-50): read, then resolve.
-    if (!EVENTS[id].a) {
-        ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: id, title: `Исследование: ${DECK_NAME[step.deck]}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'explorePlain', args: { seat: p.seat, id, deck: step.deck } });
+    if (!eventFor(id, mage).a) {
+        ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: id, title: `${mage ? 'Чародейская колода' : 'Колода ведьмаков'} · ${DECK_NAME[step.deck]}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'explorePlain', args: { seat: p.seat, id, deck: step.deck, mage } });
         return;
     }
-    askChoose(state, p, id, `Исследование: ${DECK_NAME[step.deck]}`, { deck: step.deck, explore: true });
+    askChoose(state, p, id, `${mage ? 'Чародейская колода' : 'Колода ведьмаков'} · ${DECK_NAME[step.deck]}`, { deck: step.deck, explore: true, mage });
 };
 STEPS.explorePlain = (state, step) => {
-    push(state, ...effectSteps(step.seat, EVENTS[step.id].fx, { card: step.id }), { op: 'exploreDone', seat: step.seat, id: step.id, explore: true });
+    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }), { op: 'exploreDone', seat: step.seat, id: step.id, explore: true });
 };
 
 STEPS.exploreChoice = (state, step) => {
     const p = state.players[step.seat];
-    const ev = EVENTS[step.id];
+    const ev = eventFor(step.id, step.mage);
     const opt = ev[step.choice];
     const c = opt.cost || {};
     if (c.gold) p.gold -= c.gold;
     log(state, `${p.name} выбирает ${step.choice === 'a' ? 'А' : 'Б'}: «${opt.label}»`, { kind: 'explore' });
     // Costs paid with a chosen elixir / card of the hand (printed in the option line).
-    const args = { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice };
+    const args = { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice, mage: step.mage };
     if (c.elixir) {
         if (p.elixirs.length <= c.elixir) { push(state, { op: 'explorePay', ...args, from: 'elixirs', ids: p.elixirs.slice(0, c.elixir) }); return; }
         ask(state, { seat: p.seat, kind: 'cards', from: 'elixirs', ids: p.elixirs.slice(), min: c.elixir, max: c.elixir, title: 'Оплата', text: `Сбросьте ${c.elixir} эликсир(а).`, op: 'explorePay', args: { ...args, from: 'elixirs' } });
@@ -145,34 +153,34 @@ STEPS.explorePay = (state, step) => {
         else if (removeFrom(p.hand, id)) p.discard.push(id);
     }
     if ((step.ids || []).length) log(state, step.from === 'elixirs' ? `${p.name} сбрасывает эликсир: ${step.ids.map(id => potionOf(id).name).join(', ')}` : `${p.name} сбрасывает «${step.ids.map(id => CARDS[id].name).join('», «')}»`);
-    push(state, { op: 'exploreOutcome', seat: step.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice2 });
+    push(state, { op: 'exploreOutcome', seat: step.seat, id: step.id, deck: step.deck, explore: step.explore, choice2: step.choice2, mage: step.mage });
 };
 STEPS.exploreOutcome = (state, step) => {
     const p = state.players[step.seat];
-    const opt = EVENTS[step.id][step.choice2];
+    const opt = eventFor(step.id, step.mage)[step.choice2];
     step = { ...step, choice: step.choice2 };
     ask(state, {
         seat: p.seat, kind: 'choice', ui: 'event', stage: 'outcome', pick: step.choice, card: step.id, title: 'Последствия', effect: opt.effect,
-        options: [{ id: 'ok', label: 'Продолжить' }], op: 'exploreApply', args: { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, pick: step.choice },
+        options: [{ id: 'ok', label: 'Продолжить' }], op: 'exploreApply', args: { seat: p.seat, id: step.id, deck: step.deck, explore: step.explore, pick: step.choice, mage: step.mage },
     });
 };
 
 STEPS.exploreApply = (state, step) => {
     const p = state.players[step.seat];
-    const opt = EVENTS[step.id][step.pick];
-    push(state, ...effectSteps(p.seat, opt.fx, { card: step.id }), { op: 'exploreDone', seat: p.seat, id: step.id, explore: step.explore });
+    const opt = eventFor(step.id, step.mage)[step.pick];
+    push(state, ...effectSteps(p.seat, opt.fx, { card: step.id }), { op: 'exploreDone', seat: p.seat, id: step.id, explore: step.explore, mage: step.mage });
 };
 
 STEPS.exploreDone = (state, step) => {
     const p = state.players[step.seat];
     ensureExplore(state);
     // One copy of every card: it leaves the game, unless it stays with the player as a quest.
-    if (!p.quests.some(q => q.id === step.id)) used(state, step.id);
+    if (!p.quests.some(q => q.id === step.id)) used(state, step.id, !!step.mage);
     if (step.explore && state.turn && state.turn.phase === 2 && !state.turn.afterExplore && !state.turn.p3queued) { state.turn.p3queued = true; push(state, { op: 'phase3' }); }
 };
-function used(state, id) {
-    if (!state.eventsUsed) state.eventsUsed = [];
-    if (!state.eventsUsed.includes(id)) state.eventsUsed.push(id);
+function used(state, id, mage = false) {
+    const pile = mage ? (state.mageEventsUsed || (state.mageEventsUsed = [])) : (state.eventsUsed || (state.eventsUsed = []));
+    if (!pile.includes(id)) pile.push(id);
 }
 
 /** Effect list → steps (applied in order, each «as far as possible»). */
@@ -562,19 +570,19 @@ STEPS.exploreMove = (state, step) => {
 /** Take numbered event card `id` (from a quest or «Возьмите событие N»): story, choice or equipment. */
 STEPS.takeEvent = (state, step) => {
     const p = state.players[step.seat];
-    const ev = EVENTS[step.id];
+    const ev = eventFor(step.id, isMage(p));
     ensureExplore(state);
     if (!ev) return;
     if (state.eventsUsed.includes(step.id) && !ev.gear) { log(state, `Событие ${ev.num} уже разыграно — его больше нет в игре`); return; }
     fx(state, { k: 'questDone', seat: p.seat, id: step.id });
     if (ev.gear) { push(state, { op: 'eventFx', seat: p.seat, e: { gear: step.id } }); return; }
     log(state, `${p.name} берёт событие ${ev.num}`, { kind: 'explore' });
-    if (ev.a) { askChoose(state, p, step.id, `Событие ${ev.num}`, {}); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title: `Событие ${ev.num}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id } });
+    if (ev.a) { askChoose(state, p, step.id, `Событие ${ev.num}`, { mage: isMage(p) }); return; }
+    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title: `Событие ${ev.num}`, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id, mage: isMage(p) } });
 };
 STEPS.eventApply = (state, step) => {
     used(state, step.id);
-    push(state, ...effectSteps(step.seat, EVENTS[step.id].fx, { card: step.id }));
+    push(state, ...effectSteps(step.seat, eventFor(step.id, step.mage).fx, { card: step.id }));
 };
 
 // ---- quests ------------------------------------------------------------------------------------
@@ -722,12 +730,12 @@ STEPS.secretSpring = (state, step) => {
 /** Another player reads event `id` to `seat` (sprung token, secret card): `seat` resolves it. */
 STEPS.readEvent = (state, step) => {
     const p = state.players[step.seat];
-    const ev = EVENTS[step.id];
+    const ev = eventFor(step.id, isMage(p));
     if (!ev) return;
     const by = state.players[step.by];
     log(state, `${by.name} зачитывает игроку ${p.name} событие ${ev.num}`, { kind: 'explore' });
     fx(state, { k: 'read', seat: p.seat, by: by.seat, id: step.id });
     const title = `Событие ${ev.num} — зачитывает ${by.name}`;
-    if (ev.a) { askChoose(state, p, step.id, title, {}); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id } });
+    if (ev.a) { askChoose(state, p, step.id, title, { mage: isMage(p) }); return; }
+    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: step.id, title, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: step.id, mage: isMage(p) } });
 };

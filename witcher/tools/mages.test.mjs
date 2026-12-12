@@ -17,8 +17,8 @@ import { playGame } from './sim.mjs';
 const ok = (r) => assert.ok(r.ok, r.err);
 const step = (st, ...s) => { push(st, ...s); run(st); };
 const M = ['alzur', 'ardea', 'gehira', 'otar', 'philippa'];
-function game({ schools = ['alzur', 'wolf'], seed = 3, bots = true } = {}) {
-    const st = createGame({ seed, exp: ['mages'], players: schools.map((school, i) => ({ name: 'P' + i, school, bot: i && bots ? 1 : 0 })) });
+function game({ schools = ['alzur', 'wolf'], seed = 3, bots = true, balance = 'classic' } = {}) {
+    const st = createGame({ seed, exp: ['mages'], balance, players: schools.map((school, i) => ({ name: 'P' + i, school, bot: i && bots ? 1 : 0 })) });
     while (st.prompt) apply(st, st.prompt.seat, { t: 'answer', choice: st.prompt.options[0].id });
     return st;
 }
@@ -29,6 +29,18 @@ function settle(st) {
         if (!st.prompt && st.fight.stage === 'witcher' && st.fight.seat === 0) return;
         const seat = actingSeat(st);
         ok(apply(st, seat, botCommand(viewFor(st, seat), { options: options(st, seat) })));
+    }
+}
+function resolveFightToWitcher(st) {
+    for (let i = 0; i < 30 && st.fight; i++) {
+        if (!st.prompt && st.fight.stage === 'witcher' && st.fight.seat === 0) return;
+        if (st.prompt) {
+            const pr = st.prompt;
+            const answer = pr.kind === 'choice'
+                ? { t: 'answer', choice: pr.options.find(o => !o.disabled)?.id }
+                : { t: 'answer', ids: (pr.ids || []).slice(0, pr.min || 0) };
+            ok(apply(st, pr.seat, answer));
+        } else settle(st);
     }
 }
 /** Seat 0 fights `mon` (a track token: the player moves first) and stands at its witcher stage. */
@@ -79,7 +91,7 @@ test('подготовка: ряд чародеев над обычным, ча�
     assert.ok(st.row.every(id => !CARDS[id].mageCard));
     assert.ok(st.mrow.every(id => CARDS[id].mageCard));
     assert.ok(st.mrow.slice(3).every(id => CARDS[id].cost === 0), 'три карты стоимости 0 справа');
-    assert.equal(st.mactionDeck.length, 90 - 6);
+    assert.equal(st.mactionDeck.length, 90 + 24 - 6);
     // Last player (C) chooses first; the wolf's Каэр Морхен is taken.
     assert.equal(st.prompt.seat, 2);
     assert.ok(!st.prompt.options.some(o => o.loc === 3));
@@ -137,6 +149,68 @@ test('мудрость и энергия: максимум вне битвы —
     st.fight.turn = 'witcher';
 });
 
+test('Портал: карта даёт добор +2 и выполняет три перемещения, действие только в конце маршрута', () => {
+    const st = game({ schools: ['alzur', 'wolf'], seed: 21 });
+    const p = st.players[0];
+    setHand(p, ['M-PORTAL-01']);
+    const routeMove = options(st, 0).moves.find(m => m.portalPath && m.portalPath.length === 3);
+    assert.ok(routeMove, 'показывается достижимый пункт после трёх соседних перемещений');
+    const from = p.loc;
+    ok(apply(st, 0, { t: 'move', to: routeMove.to, route: routeMove.portalPath, cards: ['M-PORTAL-01'], gold: 0 }));
+    assert.equal(p.loc, routeMove.to);
+    assert.notEqual(p.loc, from);
+    assert.ok(p.discard.includes('M-PORTAL-01'));
+    const after = options(st, 0);
+    assert.equal(after.moves.length, 0, 'после Портала нельзя продолжить перемещение');
+    assert.ok(after.phase2.length, 'появляются обычные действия следующей фазы');
+    assert.equal(CARDS['M-PORTAL-01'].fx.draw, 2);
+});
+
+test('новые карты с фото: Молнии Альзура наносят 4 урона и обнуляют энергию; Контратака даёт добор и энергию', () => {
+    const st = game();
+    const p = st.players[0];
+    fightWith(st);
+    p.shield = 3;
+    const lightning = comboTotals(st, p, ['M-ALZUR-LIGHTNING-01']);
+    assert.equal(lightning.dmg, 4);
+    assert.equal(lightning.draw, 2);
+    assert.equal(lightning.energyEnd, 0);
+    p.shield = 2;
+    const counter = comboTotals(st, p, ['M-COUNTER-ATTACK-01']);
+    assert.equal(counter.draw, 2);
+    assert.equal(counter.energyEnd, 4, 'энергия ограничена максимумом 4');
+    assert.equal(CARDS['M-COUNTER-ATTACK-01'].onDiscard.dmg, 2);
+});
+
+test('алхимические субстанции: Ласточка даёт барьер 2/3, Гром тратит 1 энергию', () => {
+    const swallow = game({ balance: 'alt' });
+    const mage = swallow.players[0];
+    fightWith(swallow);
+    mage.shield = 3; mage.barrier = 0;
+    mage.elixirs = ['POTION-01#mage'];
+    ok(apply(swallow, 0, { t: 'elixir', id: 'POTION-01#mage' }));
+    assert.equal(mage.shield, 3, 'Ласточка не тратит и не прибавляет энергию');
+    assert.equal(mage.barrier, 2, 'обычная субстанция даёт 2 барьера');
+
+    const upgraded = game({ balance: 'alt' });
+    const mageUp = upgraded.players[0];
+    fightWith(upgraded);
+    mageUp.shield = 3; mageUp.barrier = 0; mageUp.recipes = ['POTION-01'];
+    mageUp.elixirs = ['POTION-01#mage'];
+    ok(apply(upgraded, 0, { t: 'elixir', id: 'POTION-01#mage' }));
+    assert.equal(mageUp.barrier, 3, 'улучшенная субстанция даёт 3 барьера');
+
+    const thunder = game({ balance: 'alt' });
+    const mageThunder = thunder.players[0];
+    fightWith(thunder);
+    mageThunder.shield = 3;
+    mageThunder.elixirs = ['POTION-04#mage'];
+    const deck = mageThunder.deck.length;
+    ok(apply(thunder, 0, { t: 'elixir', id: 'POTION-04#mage' }));
+    assert.equal(mageThunder.shield, 2, 'Гром снижает энергию на 1');
+    assert.equal(mageThunder.deck.length, deck - 2);
+});
+
 test('барьер снижает урон хода монстра и обнуляется в конце его хода', () => {
     const st = game();
     const p = st.players[0];
@@ -191,11 +265,9 @@ test('связь любого цвета — только за энергию; �
     setHand(p, ['M-B-42']);
     p.shield = 2;
     const hand0 = p.hand.length;
-    const deck0 = p.deck.length;
     ok(apply(st, 0, { t: 'combo', ids: ['M-B-42'] }));
-    const drawn = deck0 - p.deck.length;
+    const drawn = p.hand.length - hand0 + 1; // one card was played from the one-card test hand
     assert.equal(drawn, 1 + 2, 'сражение 1 + энергия 2');
-    assert.ok(hand0 >= 1);
 });
 
 test('Кащей (MON-29): доп. эффекты фиолетовых карт недоступны', () => {
@@ -529,6 +601,9 @@ test('боты: трофей Цири в комбинации — у ведьм�
         const p = st.players[0];
         p.trophies.push({ kind: 'witcher', id: 'ciri', card: 'WITCHER-TROPHY-25' });
         fightWith(st);
+        // Keep this rules test in combat across the attack so the once-per-fight link can be tested twice.
+        const life = st.fight.life.slice();
+        st.fight.life = Array.from({ length: 30 }, (_, i) => life[i % life.length]);
         st.fight.once.spec = true;   // no specialization in the way
         setHand(p, pair);
         assert.ok(comboError(st, p, pair), `${school}: без трофея карты не соединяются`);
@@ -540,6 +615,7 @@ test('боты: трофей Цири в комбинации — у ведьм�
         assert.match(st.log.map(l => l.t).join('\n'), /трофей Цири/);
         // Used: the next turn the bot no longer counts on it.
         settle(st);
+        resolveFightToWitcher(st);
         assert.ok(st.fight && st.fight.stage === 'witcher' && st.fight.seat === 0, `${school}: битва продолжается`);
         {
             setHand(p, pair);
@@ -549,4 +625,15 @@ test('боты: трофей Цири в комбинации — у ведьм�
             assert.equal(again.ids.length, 1);
         }
     }
+});
+
+test('трофей Мудрости чародея: при нулевой энергии один раз за битву восстанавливает 3 энергии', () => {
+    const st = game({ schools: ['alzur'] });
+    const p = st.players[0];
+    p.trophies.push({ kind: 'skill', id: 'SKILL-DEFENSE#1' });
+    fightWith(st);
+    p.shield = 0;
+    step(st, { op: 'firstTurn' });
+    assert.equal(p.shield, 3);
+    assert.equal(st.fight.once.sWisdom, true);
 });

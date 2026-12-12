@@ -4,10 +4,11 @@ import { SKILL_VALUE, HAND_LIMIT } from '../data/rules-data.mjs';
 import { MASTERS, UNIQUES } from '../data/trail-data.mjs';
 import { DAGON, SK_LOCS } from '../data/skellige-data.mjs';
 import { MAGE_START, MAGE_COMMON, MAGE_UNIQUES } from '../data/mages-data.mjs';
+import { MAGE_EXTRA } from '../data/mage-extra-data.mjs';
 import { SCHOOLS, isMage } from '../data/rules-data.mjs';
 
 // «Чародеи»: the mage action cards (printed scans, `mageCard`) share the lookup.
-export const CARDS = Object.fromEntries([...STARTER, ...COMMON, ...MASTERS, ...UNIQUES, ...MAGE_START, ...MAGE_COMMON, ...MAGE_UNIQUES].map(c => [c.id, c]));
+export const CARDS = Object.fromEntries([...STARTER, ...COMMON, ...MASTERS, ...UNIQUES, ...MAGE_START, ...MAGE_COMMON, ...MAGE_UNIQUES, ...MAGE_EXTRA].map(c => [c.id, c]));
 // «Легендарная охота»: the legendary monsters share the lookup (level III for the level-indexed
 // texts, life = the 20 legendary combat cards) and their combat cards share ATTACK.
 // «Скеллиге»: Dagon (a level II monster card that never lies in a monster stack).

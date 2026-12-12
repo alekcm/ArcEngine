@@ -1,3 +1,4 @@
+import { isMage } from './data/rules-data.mjs';
 // Per-seat view: hidden information never leaves the server. Hands of other players, every
 // deck, the monster's life pool, face-down track tokens, other seats' prompts and the RNG are
 // replaced by counts or removed.
@@ -25,9 +26,11 @@ export function viewFor(state, seat) {
         s.legend.ruins = Object.keys(s.legend.ruins).map(Number);
     }
     // «Скеллиге»: the exploration deck and the gifts lie face down.
-    if (s.sk) { s.sk.deck = s.sk.deck.length; s.sk.gifts = s.sk.gifts.length; }
+    if (s.sk) { if (s.sk.mageDeck && isMage(s.players[seat])) s.sk.deck = s.sk.mageDeck; delete s.sk.mageDeck; s.sk.deck = s.sk.deck.length; s.sk.gifts = s.sk.gifts.length; }
     for (const k of Object.keys(s.monsterStacks)) s.monsterStacks[k] = s.monsterStacks[k].length;
     s.extraStack = s.extraStack.length;
+    if (s.mageExplore && isMage(s.players[seat])) s.explore = s.mageExplore;
+    delete s.mageExplore;
     if (s.explore) for (const k of Object.keys(s.explore)) s.explore[k] = s.explore[k].length;
     for (const p of s.players) {
         p.deckCount = p.deck.length;

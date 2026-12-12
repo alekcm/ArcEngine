@@ -110,13 +110,20 @@ export function renderPrompt() {
     // with the changed parts in green — only this preview ever carries the highlight.
     if (pr.recipe) {
         for (const c of el.querySelectorAll('.cards .card.elixir[data-id]')) {
-            const up = POTION_UP_TEXT[c.dataset.id];
-            if (!up) continue;
+            const owner = S.view?.players?.find(p => p.seat === pr.seat);
+            const mageAlt = !!(S.view?.balance === 'alt' && owner?.mage);
+            const up = POTION_UP_TEXT[c.dataset.id.split('#')[0]];
+            const mageUp = mageAlt && c.dataset.id.startsWith('POTION-01')
+                ? 'Получите <span class="upg">3 единицы временного щита (барьера)</span>. В конце этого хода битвы возьмите на 1 карту меньше.'
+                : mageAlt && c.dataset.id.startsWith('POTION-04')
+                    ? 'Возьмите 2 карты из своей колоды <span class="upg">без потери энергии</span>.' : null;
+            const shownUp = mageUp || up;
+            if (!shownUp) continue;
             const txt = c.querySelector('.txt');
             if (!txt) continue;
             const base = txt.innerHTML;
             const t0 = c.getAttribute('title') || '';
-            c.addEventListener('mouseenter', () => { txt.innerHTML = up; c.title = `${t0} → улучшенный: ${up.replace(/<[^>]+>/g, '')}`; });
+            c.addEventListener('mouseenter', () => { txt.innerHTML = shownUp; c.title = `${t0} → улучшенный: ${shownUp.replace(/<[^>]+>/g, '')}`; });
             c.addEventListener('mouseleave', () => { txt.innerHTML = base; c.title = t0; });
         }
     }

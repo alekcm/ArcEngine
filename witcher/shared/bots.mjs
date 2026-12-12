@@ -486,7 +486,7 @@ function planStep(view, p, o) {
     if (!best.reach && p.hand.length <= 1) return null;
     const goalDist = best.n === p.loc ? null : distances(view, best.n, true);
     const steps = o.moves.filter(m => m.via == null).map(m => {
-        const pay = cheapestPayment(view, p, m.to);
+        const pay = cheapestPayment(view, p, m.to, m.portalPath || null);
         if (!pay) return null;
         const left = goalDist ? goalDist[m.to] : 1;
         if (left == null || left !== best.d - 1 && !(best.n === p.loc)) return null;
@@ -495,17 +495,19 @@ function planStep(view, p, o) {
     }).filter(Boolean).sort((a, b) => a.s - b.s);
     const st = steps[0];
     if (!st) return null;
-    return { t: 'move', to: st.m.to, cards: st.pay.cards, gold: st.pay.gold };
+    return { t: 'move', to: st.m.to, cards: st.pay.cards, gold: st.pay.gold, ...(st.m.portalPath ? { route: st.m.portalPath } : {}) };
 }
 
-export function cheapestPayment(view, p, to) {
+export function cheapestPayment(view, p, to, route = null) {
     const byVal = p.hand.slice().sort((a, b) => cardValue(a) - cardValue(b));
-    for (const id of byVal) if (!movePaymentError(view, p, to, [id], 0)) {
+    const portal = byVal.find(id => CARDS[id]?.special === 'portal');
+    if (portal && movePaymentError(view, p, to, [portal], 0, null, route) === null) return { cards: [portal], gold: 0 };
+    for (const id of byVal) if (!movePaymentError(view, p, to, [id], 0, null, route)) {
         if (p.hand.length > 2 || cardValue(id) < 6) return { cards: [id], gold: 0 };
     }
     if (p.gold >= 2 && byVal.length >= 1) return { cards: [byVal[0]], gold: 1 };
     if (byVal.length >= 4) return { cards: [byVal[0], byVal[1]], gold: 0 };
-    for (const id of byVal) if (!movePaymentError(view, p, to, [id], 0)) return { cards: [id], gold: 0 };
+    for (const id of byVal) if (!movePaymentError(view, p, to, [id], 0, null, route)) return { cards: [id], gold: 0 };
     return null;
 }
 

@@ -35,6 +35,11 @@
 //   { gold: n } | { elixir: n } | { color: 'yellow'… } (a card of that colour) | { card: 1 } (any, if any).
 
 import { GEN_DECKS, GEN_EXP_DECKS, GEN_EVENTS, UNSUPPORTED } from './events-gen.mjs';
+import { SORCERER_EVENT_UNRESOLVED_001_100, SORCERER_EVENT_TEXT_001_100 } from './sorcerer-events-batch-01.mjs';
+import { SORCERER_EVENT_UNRESOLVED_101_200, SORCERER_EVENT_TEXT_101_200 } from './sorcerer-events-batch-02.mjs';
+import { SORCERER_EVENT_UNRESOLVED_201_300, SORCERER_EVENT_TEXT_201_300 } from './sorcerer-events-batch-03.mjs';
+import { SORCERER_EVENT_UNRESOLVED_301_400, SORCERER_EVENT_TEXT_301_400 } from './sorcerer-events-batch-04.mjs';
+import { SORCERER_EVENT_UNRESOLVED_401_467, SORCERER_EVENT_TEXT_401_467 } from './sorcerer-events-batch-05.mjs';
 
 /**
  * Exploration decks: every card of «Городские события 1» (city) and «События мира 1» (outskirts)
@@ -53,6 +58,12 @@ const OVERRIDES = {
 
 export const EVENTS = {};
 for (const [id, c] of Object.entries(GEN_EVENTS)) EVENTS[id] = { ...c, ...(OVERRIDES[id] || {}) };
+export const SORCERER_UNRESOLVED_IDS = new Set([ ...Object.keys(SORCERER_EVENT_UNRESOLVED_001_100), ...Object.keys(SORCERER_EVENT_UNRESOLVED_101_200), ...Object.keys(SORCERER_EVENT_UNRESOLVED_201_300), ...Object.keys(SORCERER_EVENT_UNRESOLVED_301_400), ...Object.keys(SORCERER_EVENT_UNRESOLVED_401_467) ]);
+const SORCERER_TEXT = { ...SORCERER_EVENT_TEXT_001_100, ...SORCERER_EVENT_TEXT_101_200, ...SORCERER_EVENT_TEXT_201_300, ...SORCERER_EVENT_TEXT_301_400, ...SORCERER_EVENT_TEXT_401_467 };
+/** Separate mage-deck faces; effects and option mechanics are inherited unchanged. */
+export const SORCERER_EVENTS = Object.fromEntries(Object.entries(EVENTS).map(([id, c]) => [id, { ...c, ...(SORCERER_TEXT[id] || {}) }]));
+export const eventFor = (id, mage = false) => (mage ? SORCERER_EVENTS : EVENTS)[id];
+
 // Quest titles for the HUD: the printed option line that gave the quest, shortened.
 const short = (s) => { s = s.replace(/[«»]/g, '').replace(/\.$/, ''); return s.length > 44 ? s.slice(0, 42).replace(/\s+\S*$/, '') + '…' : s; };
 for (const c of Object.values(EVENTS)) {

@@ -20,8 +20,8 @@
 import { STEPS, push, ask, later } from './flow.mjs';
 import { LOC, CARDS, MONSTER, log, fx, d6, shuffle, randInt, removeFrom, drawCards, rowOf } from './util.mjs';
 import { PORTS, ISLANDS, DAGON_LOC, TRACK, TRACK_TOP, trackStart, GIFTS, GIFT, calmRange, dangerRange } from '../data/skellige-data.mjs';
-import { EVENTS, EXP_DECKS } from '../data/events-data.mjs';
-import { TERRAIN_NAME, SKILL_NAME, altOn } from '../data/rules-data.mjs';
+import { EVENTS, eventFor, EXP_DECKS, SORCERER_UNRESOLVED_IDS } from '../data/events-data.mjs';
+import { TERRAIN_NAME, SKILL_NAME, altOn, isMage } from '../data/rules-data.mjs';
 import { hasGear } from './effects.mjs';
 import { askChoose } from './explore.mjs';
 import { F, fp } from './fight.mjs';
@@ -40,6 +40,7 @@ export function setupSkellige(state, n) {
     state.sk = {
         track: start, start,
         deck: shuffle(state, EXP_DECKS.skellige.explore.slice()),
+        mageDeck: shuffle(state, EXP_DECKS.skellige.explore.filter(id => { const halves = EVENTS[id].halves || []; return !halves.some(h => SORCERER_UNRESOLVED_IDS.has(h)); })),
         gifts: shuffle(state, GIFTS.map(g => g.id)),
         ships: shuffle(state, PORTS.slice()).slice(0, 3),
         islands: [], siren: state.exp.includes('skellige:siren'), voyage: null, lastIsland: null,
@@ -170,8 +171,10 @@ STEPS.skRollShow = (state, step) => {
 };
 STEPS.skVoyageRead = (state, step) => {
     const p = state.players[step.seat], sk = state.sk;
-    if (!sk.deck.length) { log(state, 'Колода исследования Скеллиге закончилась — карта не зачитывается'); return; }
-    const id = sk.deck.shift();
+    const mage = isMage(p);
+    const deck = mage ? sk.mageDeck : sk.deck;
+    if (!deck.length) { log(state, `Колода исследования Скеллиге${mage ? ' чародея' : ''} закончилась — карта не зачитывается`); return; }
+    const id = deck.shift();
     const calm = sk.voyage.half === 'calm';
     const half = EVENTS[id].halves[calm ? 0 : 1];
     const n = state.players.length;
@@ -179,8 +182,8 @@ STEPS.skVoyageRead = (state, step) => {
     log(state, `${n > 1 ? reader.name + ' зачитывает карту' : 'Зачитывается карта'} исследования Скеллиге (${calm ? 'спокойно — верхняя часть' : 'опасно — нижняя часть'})`, { kind: 'explore' });
     fx(state, { k: 'explore', seat: p.seat, deck: 'skellige', id: half });
     const title = `Скеллиге: в океане ${calm ? 'спокойно' : 'опасно'}`;
-    if (EVENTS[half].a) { askChoose(state, p, half, title, {}); return; }
-    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: half, title, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: half } });
+    if (eventFor(half, mage).a) { askChoose(state, p, half, title, { mage }); return; }
+    ask(state, { seat: p.seat, kind: 'choice', ui: 'event', stage: 'event', card: half, title, options: [{ id: 'ok', label: 'Продолжить' }], op: 'eventApply', args: { seat: p.seat, id: half, mage } });
 };
 STEPS.skVoyageEnd = (state, step) => {
     const sk = state.sk, v = sk && sk.voyage;

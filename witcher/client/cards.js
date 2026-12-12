@@ -5,10 +5,10 @@
 import { S } from './ctx.js';
 import { CARDS, MONSTER, ATTACK, POTION, LOC } from '/shared/engine/util.mjs';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, potionName, mutagenName } from '/shared/data/rules-data.mjs';
+import { COLOR_NAME, TERRAIN_NAME, SKILL_NAME, SCHOOLS, potionName, mutagenName } from '/shared/data/rules-data.mjs';
 import { SKILLTROPHIES, WITCHERTROPHIES } from '/shared/data/gen-data.mjs';
 import { MAGE_TROPHY_TEXT } from '/shared/data/mages-data.mjs';
-import { EVENTS } from '/shared/data/events-data.mjs';
+import { EVENTS, SORCERER_EVENTS } from '/shared/data/events-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
 import { BIG, SPECIAL, ROMAN as VROMAN } from '/shared/data/vuln-data.mjs';
 import { LEGEND, LEG_ATTACK, LEG_MOVE, RUIN } from '/shared/data/legend-data.mjs';
@@ -110,6 +110,8 @@ function fxGlyphs(f) {
     const out = [];
     for (let i = 0; i < (f.dmg || 0); i++) out.push(img('glyph-slash', 'g slash'));
     if (f.shield) for (let i = 0; i < f.shield; i++) out.push(img('glyph-shield', 'g shield'));
+    if (f.barrier) for (let i = 0; i < f.barrier; i++) out.push(img('glyph-shield', 'g shield'));
+    if (f.energy) for (let i = 0; i < f.energy; i++) out.push(icon('spec', 'g energy'));
     if (f.draw) out.push(`<div class="g draw"><b>${f.draw > 0 ? '+' : '−'}${Math.abs(f.draw)}</b>${Math.abs(f.draw) > 1 ? GLYPH_SVG.stack() : GLYPH_SVG.tray()}</div>`);
     if (f.top) out.push(GLYPH_SVG.top());
     if (f.ret) out.push(GLYPH_SVG.ret());
@@ -133,7 +135,7 @@ export function actionCard(id, opts = {}) {
             <i style="background-image:url('${A}tab-${l.color}.webp')"></i>
             <div class="ic ${l.color === 'green' ? 'up' : ''}">${fxGlyphs(l.fx)}</div></div>`;
     }).join('');
-    const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}.`).join('');
+    const tip = `${c.name} — ${COLOR_NAME[c.color]}. ${fxText(c.fx)}. Стоимость ${c.cost}. Местность: ${TERRAIN_NAME[terr]}.` + c.links.map(l => ` Связка (${COLOR_NAME[l.color]}): ${fxText(l.fx)}${l.cond ? `; условие: ${fxText(l.cond.fx)}` : ''}.`).join('') + (c.text ? ` ${c.text}` : '');
     const cc = cost < c.cost ? 'down' : cost > c.cost ? 'up' : '';
     return `<div class="card action ${opts.small ? 'small' : ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''} ${opts.cls || ''}" data-id="${esc(id)}" style="--cc:${col}" title="${esc(tip)}">
         <div class="face">
@@ -307,9 +309,15 @@ export function elixirCard(inst, opts = {}) {
     const owner = ownerOf(opts);
     const nm = potionName(v, owner, inst);
     const up = !!(owner && (owner.recipes || []).includes(id));
-    return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + e.text + (up ? ' (улучшенный рецепт)' : ''))}">
+    const mageAlt = !!(v && v.balance === 'alt' && owner && SCHOOLS[owner.school]?.mage);
+    const effect = mageAlt && id === 'POTION-01'
+        ? `Получите ${up ? 3 : 2} единицы временного щита (барьера). В конце этого хода битвы возьмите на 1 карту меньше.`
+        : mageAlt && id === 'POTION-04'
+            ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
+            : e.text;
+    return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(id, '#2c5a4a', 'potion')}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${esc(e.text)}</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${esc(effect)}</div></div>`;
 }
 
 /** Bomb card («По следу монстра»): art cut from Бомбы.jpg, name and effect. */
@@ -323,11 +331,14 @@ export function bombCard(inst, opts = {}) {
 }
 
 const SCHOOL_GEN = { wolf: 'Волка', cat: 'Кота', bear: 'Медведя', viper: 'Змеи', griffin: 'Грифона', manticore: 'Мантикоры' };
-export function trophyCard(t) {
+export function trophyCard(t, owner = null) {
     if (t.kind === 'monster') return monsterCard(t.id, { trophy: true, cls: 'trophy-card' });
     if (t.kind === 'skill') {
         const sk = SKILLTROPHIES.find(s => s.id === String(t.id).split('#')[0]);
-        return `<div class="card skilltrophy" title="${esc(sk ? sk.text : '')}"><div class="art" style="background-image:${artCss(String(t.id).split('#')[0], '#3a3a5a', 'spec')}"></div><div class="name">${esc(sk ? sk.title : t.id)}</div><div class="txt">${esc(sk ? sk.text : '')}</div></div>`;
+        const wisdom = !!SCHOOLS[owner?.school]?.mage && sk?.id === 'SKILL-DEFENSE';
+        const title = wisdom ? 'Навык мудрости 5-го уровня' : sk?.title;
+        const text = wisdom ? 'Один раз за битву: увеличьте свой уровень энергии на 3, если он равен 0.' : sk?.text;
+        return `<div class="card skilltrophy" title="${esc(text || '')}"><div class="art" style="background-image:${artCss(String(t.id).split('#')[0], '#3a3a5a', 'spec')}"></div><div class="name">${esc(title || t.id)}</div><div class="txt">${esc(text || '')}</div></div>`;
     }
     if (t.kind === 'witcher') {
         // The printed card (Ведьмаки/Трофеи.md) when cut; otherwise a text card.
@@ -336,9 +347,9 @@ export function trophyCard(t) {
     }
     return '';
 }
-export function trophyLabel(t) {
+export function trophyLabel(t, mage = false) {
     if (t.kind === 'monster') return MONSTER[t.id] ? MONSTER[t.id].name : t.id;
-    if (t.kind === 'skill') { const sk = SKILLTROPHIES.find(s => s.id === String(t.id).split('#')[0]); return sk ? sk.title : 'Навык'; }
+    if (t.kind === 'skill') { const sk = SKILLTROPHIES.find(s => s.id === String(t.id).split('#')[0]); return mage && sk?.id === 'SKILL-DEFENSE' ? 'Навык мудрости 5-го уровня' : sk ? sk.title : 'Навык'; }
     if (t.kind === 'witcher') return t.id === 'ciri' ? 'Трофей Цири' : `Трофей школы ${SCHOOL_GEN[t.id] || t.id}`;
     return '?';
 }
@@ -372,7 +383,9 @@ const br = (s) => esc(s || '').replace(/\n/g, '<br>').replace(/\[СОБЫТИЕ:
 /** Effect line of an equipment/companion card: the timing lead («Один раз за битву:») in bold. */
 const gearText = (t) => esc(t).replace(/(Один раз за (?:битву|ход):|В течение всей битвы:)\s*/g, '<b>$1</b><br>').replace(/\[СОБЫТИЕ:(\d+)\]/g, `${BOOK} $1`);
 export function eventCard(id, opts = {}) {
-    const ev = EVENTS[id];
+    const promptSeat = S.v?.prompt?.seat;
+    const magePrompt = promptSeat != null && !!SCHOOLS[S.v?.players?.[promptSeat]?.school]?.mage;
+    const ev = (magePrompt ? SORCERER_EVENTS : EVENTS)[id];
     if (!ev) return '';
     const st = opts.stage || 'full';
     if (ev.gear && ART[id]) {

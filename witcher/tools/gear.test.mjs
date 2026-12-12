@@ -169,7 +169,6 @@ test('Эдгар де Спота: после победы — событие 51,
     while (st.prompt && st.prompt.card !== 'CONT79-51' && guard++ < 10) ok(apply(st, 0, first(st.prompt)));
     assert.equal(st.prompt.card, 'CONT79-51');
     const sh = p.shield;
-    ok(apply(st, 0, { t: 'answer', choice: 'b' }));
     ok(apply(st, 0, { t: 'answer', choice: 'ok' }));
     assert.ok(!p.gear.includes('CONT79-50'));
     assert.equal(p.shield, Math.max(0, sh - 1));

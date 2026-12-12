@@ -217,6 +217,8 @@ STEPS.discardFromHandDo = (state, step) => {
 
 STEPS.firstTurn = (state) => {
     const f = state.fight;
+    const p = fp(state);
+    useWisdomTrophy(state, p);
     if (f.legend) {
         const r = (fp(state).ruins || []).length;
         if (r) { log(state, `Есть жетоны руин (${r}) — ведьмак ходит первым`); push(state, F('witcherTurn')); }
@@ -637,12 +639,16 @@ function applyElixirEffect(state, p, e) {
     const up = altOn(state) && (p.recipes || []).includes(e.id);
     const nm = potionName(state, p, e.id);
     switch (e.id) {
-        case 'POTION-01': gainShield(state, p, up ? 2 : 1, nm); f.cur.drawMod -= 1; break;
+        case 'POTION-01':
+            if (altOn(state) && isMage(p)) gainBarrier(state, p, up ? 3 : 2, nm);
+            else gainShield(state, p, up ? 2 : 1, nm);
+            f.cur.drawMod -= 1;
+            break;
         case 'POTION-02': push(state, F('petriAsk', { dmg: up ? 3 : 2, src: nm })); break;
         case 'POTION-03': f.cur.onlyOne = true; push(state, F('dealDamage', { n: up ? 2 : 1, src: nm })); break;
         case 'POTION-04':
             if (up) { drawCards(state, p, 2); log(state, `${p.name}: ${nm} — без потери щита, +2 карты`); }
-            else { p.shield -= 1; drawCards(state, p, 2); log(state, `${p.name}: ${nm} — щит −1, +2 карты`); }
+            else { p.shield -= 1; useWisdomTrophy(state, p); drawCards(state, p, 2); log(state, `${p.name}: ${nm} — ${isMage(p) ? 'энергия' : 'щит'} −1, +2 карты`); }
             break;
         case 'POTION-05': f.cur.blizzard = true; if (up) f.cur.blizzardAny = true; break;
         case 'POTION-06': drawCards(state, p, 2); break;
@@ -866,6 +872,7 @@ STEPS.useSpec = (state) => {
         // «Молнии»: −1 energy, a die + the level modifier; the best open effect (2+/4+/6+ → 1/2/3).
         const [mod] = SPEC_TABLE.alzur[lvl];
         p.shield -= 1;
+        useWisdomTrophy(state, p);
         const r = d6(state); fx(state, { k: 'd6', v: r, seat: p.seat });
         const v = r + mod, dmg = v >= 6 ? 3 : v >= 4 ? 2 : v >= 2 ? 1 : 0;
         log(state, `${p.name}: «Молнии» — энергия −1, бросок ${r}${mod ? ` ${mod > 0 ? '+' : '−'} ${Math.abs(mod)} = ${v}` : ''}${dmg ? ` — ${dmg} урона` : ' — нет эффекта'}`);
@@ -1068,6 +1075,7 @@ STEPS.useActive = (state, step) => {
         }
         case 'W-otar': {
             p.shield -= 1;
+            useWisdomTrophy(state, p);
             log(state, `${p.name}: трофей Отара — ${isMage(p) ? 'энергия' : 'щит'} −1 (${p.shield})`);
             gainBarrier(state, p, 2, 'трофей Отара');
             break;
@@ -1257,7 +1265,7 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
     const f = state.fight;
     const R = (f && f.cur && f.cur.r) || {};
     const pay = new Set(opts.pay || []);
-    const out = { dmg: 0, barrier: 0, barrierSym: 0, draw: 0, drawE: 0, top: 0, anyDiscard: 0, ret: [], byCard: {}, dmgAny: false, drawPlus: false, paid: [], energyStart: p.shield, energyEnd: p.shield, mageErr: null, mageSteps: [] };
+    const out = { dmg: 0, barrier: 0, barrierSym: 0, draw: 0, drawE: 0, top: 0, anyDiscard: 0, ret: [], dice: [], chaosControl: [], byCard: {}, dmgAny: false, drawPlus: false, paid: [], energyStart: p.shield, energyEnd: p.shield, mageErr: null, mageSteps: [] };
     let e = p.shield;
     // «Отъём силы» (MAGE-UNIQUE-04): needs the number of barrier symbols of the whole combo — a
     // first pass without its bonus counts them.
@@ -1279,6 +1287,7 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
             const d = (fxo.dmg || 0) + (fxo.dmgE ? e : 0);
             if (fxo.dmg || fxo.dmgE) { out.dmg += d; out.dmgAny = true; out.byCard[id] = (out.byCard[id] || 0) + d; if (d) parts.push(`урон ${d}`); }
         }
+        if (fxo.dice && !R.noDmg) { out.dice.push({ kind: fxo.dice, id }); out.dmgAny = true; parts.push('бросок кубика'); }
         const b = (fxo.barrier || 0) + (fxo.barrierE ? e : 0);
         if (b) { out.barrier += b; out.barrierSym += fxo.barrier || 0; parts.push(`барьер ${b}`); }
         if (fxo.energy && !R.noShield) {
@@ -1304,7 +1313,9 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
         // Кащей / MON-08: the corner effects of purple cards are ignored — and their extras too.
         const cornerOff = R.onlyLinks || (purpleOff && c.color === 'purple');
         if (!cornerOff) apply(c.fx, ids[i], 'card', c.color);
-        let anyLink = !!c.fx.anyLink && !cornerOff;
+        let anyLink = (!!c.fx.anyLink || !!c.any) && !cornerOff;
+        if (!cornerOff && c.special === 'energyZero') { e = 0; out.mageSteps.push({ id: ids[i], what: 'special', text: 'энергия понижена до 0' }); }
+        if (!cornerOff && c.special === 'chaosControl') out.chaosControl.push(ids[i]);
         // Personal cards («Уникальные действия»): their «Особый эффект».
         if (!cornerOff && c.special === 'noSpent' && !out.paid.length) apply({ dmg: 1, barrier: 1 }, ids[i], 'special', c.color);
         if (!cornerOff && c.special === 'drain' && drainOn) apply({ energy: 3 }, ids[i], 'special', c.color);
@@ -1333,7 +1344,10 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
             if (li < 0) { err(`У «${c.name}» нет связей`); continue; }
             const link = c.links[li];
             const off = (f && ab(f) === 'MON-08' && c.color === 'purple') || (f && ab(f) === 'MON-29' && next.color === 'purple');
-            if (!off && !R.noLinks) apply(link.fx, ids[i], 'link', link.color);
+            if (!off && !R.noLinks) {
+                apply(link.fx, ids[i], 'link', link.color);
+                if (link.cond && ids.filter((_, j) => j >= i && j !== freeAt).filter(x => isColor(CARDS[x], link.color)).length >= link.cond.n) apply(link.cond.fx, ids[i], 'link', link.color);
+            }
             // Marks the trophy as used for this fight (playCombo) and for the log line.
             out.wlink = { at: i + 1, li, from: link.color, color: next.color, off };
             continue;
@@ -1342,7 +1356,10 @@ export function mageChain(state, p, ids, chainLen, opts = {}) {
         if (li >= 0) {
             const link = c.links[li];
             const off = (f && ab(f) === 'MON-08' && c.color === 'purple') || (f && ab(f) === 'MON-29' && link.color === 'purple');
-            if (!off && !R.noLinks) apply(link.fx, ids[i], 'link', link.color);
+            if (!off && !R.noLinks) {
+                apply(link.fx, ids[i], 'link', link.color);
+                if (link.cond && ids.filter((_, j) => j >= i && j !== freeAt).filter(x => isColor(CARDS[x], link.color)).length >= link.cond.n) apply(link.cond.fx, ids[i], 'link', link.color);
+            }
         } else if (!anyLink) {
             err(c.extra && c.extra.fx.anyLink
                 ? `«${next.name}» соединится с «${c.name}» только за энергию (связь любого цвета)`
@@ -1512,6 +1529,13 @@ STEPS.playCombo = (state, step) => {
         t.dmg += n;
         log(state, `${CARDS[d.id].name}: бросок ${r} — ${n ? `${n} урона` : 'ничего не происходит'}`);
     }
+    for (const id of t.chaosControl || []) {
+        const r = d6(state), n = r <= 2 ? 2 : r <= 4 ? 3 : 4;
+        fx(state, { k: 'd6', v: r, seat: p.seat });
+        t.energyEnd = Math.min(4, (t.energyEnd ?? p.shield) + n);
+        t.mageSteps.push({ id, what: 'special', text: `бросок ${r}: энергия +${n}` });
+        log(state, `${CARDS[id].name}: бросок ${r} — энергия +${n}`);
+    }
     if (t.deception) log(state, 'Обман: второй эффект связи — ещё 3 урона');
     if (t.lastLink) log(state, `Проворство: эффект связи карты «${CARDS[t.lastLink.from].name}»`);
     f.lastCombo = { ids: ids.slice(), dmg: t.dmg, shield: t.shield, draw: t.draw, free: freeAt != null };
@@ -1529,6 +1553,7 @@ STEPS.playCombo = (state, step) => {
             if (t.energyEnd > t.energyStart) f.cur.shieldGain += t.energyEnd - t.energyStart;
             p.shield = t.energyEnd;
             log(state, `${p.name}: энергия ${before} → ${p.shield}`);
+            useWisdomTrophy(state, p);
         }
         gainBarrier(state, p, t.barrier, 'комбинация');
         // Трофей Филиппы: once per fight, «top of the discard» may be any card of the discard.
@@ -1962,6 +1987,15 @@ STEPS.hurtWitcher = (state, step) => {
         else push(state, F('discardFromHandAsk', { n: handN, why: `Урон: сбросьте ${handN} карт(ы) из руки на выбор`, choice: true, attack }));
     }
 };
+/** A mage's Wisdom trophy restores 3 energy the first time it reaches zero in a fight. */
+function useWisdomTrophy(state, p) {
+    const f = state.fight;
+    if (!isMage(p) || !f || p.shield !== 0 || f.once.sWisdom || !hasSkillTrophy(p, 'defense')) return false;
+    f.once.sWisdom = true;
+    gainShield(state, p, 3, 'трофей Мудрости');
+    return true;
+}
+
 /** Cards discarded from deck/hand by the opponent's attack: `ids`, `fromDeck` — from the deck. */
 function onAttackDiscard(state, p, ids, fromDeck) {
     const f = state.fight;
@@ -1972,11 +2006,12 @@ function onAttackDiscard(state, p, ids, fromDeck) {
         const od = CARDS[id] && CARDS[id].onDiscard;
         if (!od || (od.deckOnly && !fromDeck)) continue;
         if (od.shield) { gainShield(state, p, od.shield, `«${CARDS[id].name}» сброшена атакой`); }
-        if (od.dmg) push(state, F('dealDamage', { n: od.dmg, src: `«${CARDS[id].name}» сброшена атакой`, by: p.seat }));
+        if (od.dmg && (!od.duelOnly || f.kind === 'duel')) push(state, F('dealDamage', { n: od.dmg, src: `«${CARDS[id].name}» сброшена атакой`, by: p.seat }));
         if (od.fromDiscard) push(state, F('paralysisAsk', { id, seat: p.seat }));
     }
     const once = onceOf(f, p.seat);
-    if (hasSkillTrophy(p, 'defense') && !once.sDef) { once.sDef = true; p.shield = Math.min(maxShield(state, p), p.shield + 2); log(state, `${p.name}: трофей защиты — щит +2`); }
+    if (!isMage(p) && hasSkillTrophy(p, 'defense') && !once.sDef) { once.sDef = true; p.shield = Math.min(maxShield(state, p), p.shield + 2); log(state, `${p.name}: трофей защиты — щит +2`); }
+    useWisdomTrophy(state, p);
 }
 STEPS.randomDiscard = (state, step) => {
     if (!alive(state)) return;
