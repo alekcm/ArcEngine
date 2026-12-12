@@ -39,6 +39,7 @@ export function renderLobby() {
     if (!L || L.phase !== 'lobby') { el.classList.add('hidden'); return; }
     el.classList.remove('hidden');
     const mySeat = L.seats[S.you];
+    const mode = L.settings.mode || 'custom';
     const isHost = mySeat && mySeat.host;
     const mySchool = mySeat ? mySeat.school : 'wolf';
     const taken = new Set(L.seats.filter((s, i) => i !== S.you).map(s => s.school));
