@@ -1,7 +1,6 @@
 // Bombs («По следу монстра», p. 4): whenever you would take an elixir you may instead discard
-// Classic: 1 elixir and 1 gold to take the top bomb; alternative balance: 1 elixir only. House
-// rule «Выбор бомбы и восстановление»: the bomb type is chosen, and after a fight each used
-// bomb can be restored for 2 gold. Using bombs in a fight lives in fight.mjs.
+// Classic: 1 elixir and 1 gold to take the top bomb; alternative balance: 1 elixir only and
+// the choice of one of three random bomb types. Using bombs in a fight lives in fight.mjs.
 import { STEPS, push, ask } from './flow.mjs';
 import { log, fx, removeFrom, shuffle, potionOf } from './util.mjs';
 import { bombsInPlay, bombDeckIds, BOMB_LIMIT, bombOf, BOMB } from '../data/bombs-data.mjs';
@@ -61,7 +60,7 @@ STEPS.bombPay = (state, step) => {
     removeFrom(p.elixirs, e); state.elixirDiscard.push(e);
     if (!altOn(state)) p.gold -= 1;
     log(state, `${p.name} сбрасывает эликсир «${potionOf(e).name}»${altOn(state) ? '' : ' и 1 золото'} ради бомбы`);
-    if (state.rules && state.rules.bombs) {
+    if (altOn(state)) {
         const pool = [...state.bombDeck, ...state.bombDiscard];
         const types = bombsInPlay(trailOn(state, 'vuln')).filter(b => pool.some(x => x.startsWith(b.id + '#')));
         if (p.bot) { push(state, { ...rest, op: 'bombTake', choice: types[0].id }); return; }
@@ -96,20 +95,4 @@ STEPS.bombTake = (state, step) => {
     push(state, { ...rest, op: 'gainElixir', n: (step.n == null ? 1 : step.n) - 1, asked: false });
 };
 
-/** House rule: after the fight each bomb used in it can be restored for 2 gold. */
-STEPS.bombReturnAsk = (state, step) => {
-    const p = state.players[step.seat];
-    const ids = step.ids.filter(id => state.bombDiscard.includes(id)).slice(0, BOMB_LIMIT - p.bombs.length);
-    const max = Math.min(ids.length, Math.floor(p.gold / 2));
-    if (!max) return;
-    ask(state, { seat: p.seat, kind: 'cards', from: 'bombs', ui: 'bombReturn', ids, min: 0, max, title: 'Восстановление бомб', text: `Правило стола: каждую использованную в этой битве бомбу можно восстановить за 2 золота (у вас ${p.gold}).`, op: 'bombReturnDo', args: { seat: p.seat } });
-};
-STEPS.bombReturnDo = (state, step) => {
-    const p = state.players[step.seat];
-    const ids = (step.ids || []).filter(id => state.bombDiscard.includes(id)).slice(0, Math.floor(p.gold / 2));
-    if (!ids.length) return;
-    for (const id of ids) { removeFrom(state.bombDiscard, id); p.bombs.push(id); }
-    p.gold -= ids.length * 2;
-    log(state, `${p.name} восстанавливает бомбы за ${ids.length * 2} золота: ${ids.map(id => bombOf(id).name).join(', ')}`, { kind: 'elixir' });
-};
 export { BOMB };

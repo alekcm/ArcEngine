@@ -131,7 +131,6 @@ export const TURN_VARIANTS = {
 };
 export const normalizeTurnVariant = (variant) => TURN_VARIANTS[variant] ? variant : 'classic';
 export const HOUSE_RULES = [
-    { id: 'bombs', name: 'Выбор бомбы и восстановление', text: 'Бомбу выбираете при получении; после битвы использованную бомбу можно восстановить за 2 золота.', needs: 'trail:bombs', needsText: 'Бомбы — из дополнения «По следу монстра»: правило работает, когда включены бомбы.' },
     { id: 'openEvents', name: 'Открытые последствия', text: 'Последствия обоих вариантов карты события видны до выбора.' },
 ];
 /** Lobby settings → { mode, rules } with MMR forcing every rule on. */
@@ -139,7 +138,7 @@ export const HOUSE_RULES = [
 export const TRAIL_PART_IDS = ['bombs', 'manticore', 'troll', 'mutagens', 'unique', 'masters', 'vuln'];
 export const EXPANSIONS_READY = ['legendary', 'ciri', 'skellige', 'mages', 'trail', ...TRAIL_PART_IDS.map(x => 'trail:' + x)];
 /** «Легендарная охота» settings carried in the expansion list (see legend-data.mjs legendOpts). */
-const LEGEND_SUB = /^legendary:(B|mon:(golem|cyclops|toad|fiend|unseen|icegiant|gaunter|kayran)|solo:(easy|normal|hard))$/;
+const LEGEND_SUB = /^legendary:(A|mon:(golem|cyclops|toad|fiend|unseen|icegiant|gaunter|kayran)|solo:(easy|normal|hard))$/;
 /** Keeps known ids; the «По следу монстра» parts only together with 'trail'. A bare 'trail'
  *  (saves made before the parts existed) means the bombs only. */
 export function normalizeExp(exp) {
@@ -151,7 +150,7 @@ export function normalizeExp(exp) {
         const subs = exp.filter(x => typeof x === 'string' && LEGEND_SUB.test(x));
         const mon = subs.filter(x => x.startsWith('legendary:mon:')).pop();
         const solo = subs.filter(x => x.startsWith('legendary:solo:')).pop();
-        out.push(...(subs.includes('legendary:B') ? ['legendary:B'] : []), ...(mon ? [mon] : []), ...(solo ? [solo] : []));
+        out.push(...(subs.includes('legendary:A') ? ['legendary:A'] : []), ...(mon ? [mon] : []), ...(solo ? [solo] : []));
     }
     if (out.includes('skellige') && exp.includes('skellige:siren')) out.push('skellige:siren');
     if (out.includes('mages') && exp.includes('mages:koshchei')) out.push('mages:koshchei');

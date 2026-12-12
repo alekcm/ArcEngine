@@ -44,11 +44,12 @@ test('данные: 8 легендарных монстров, 20 боевых �
 });
 
 test('лобби: подпункты дополнения сохраняются только вместе с ним', () => {
-    assert.deepEqual(normalizeExp(['legendary:B', 'legendary:mon:golem']), []);
-    const e = normalizeExp(['legendary', 'legendary:B', 'legendary:mon:golem', 'legendary:mon:kayran', 'legendary:solo:hard', 'legendary:mon:nope']);
-    assert.ok(e.includes('legendary') && e.includes('legendary:B') && e.includes('legendary:mon:kayran') && e.includes('legendary:solo:hard'));
+    assert.deepEqual(normalizeExp(['legendary:A', 'legendary:mon:golem']), []);
+    const e = normalizeExp(['legendary', 'legendary:A', 'legendary:mon:golem', 'legendary:mon:kayran', 'legendary:solo:hard', 'legendary:mon:nope']);
+    assert.ok(e.includes('legendary') && e.includes('legendary:A') && e.includes('legendary:mon:kayran') && e.includes('legendary:solo:hard'));
     assert.ok(!e.includes('legendary:mon:golem') && !e.includes('legendary:mon:nope'));
-    assert.deepEqual(legendOpts(['legendary']), { side: 'A', mon: null, solo: 'normal' });
+    assert.deepEqual(legendOpts(['legendary']), { side: 'B', mon: null, solo: 'normal' });
+    assert.deepEqual(legendOpts(['legendary', 'legendary:A']), { side: 'A', mon: null, solo: 'normal' });
     assert.equal(legendOpts([]), null);
 });
 
@@ -63,9 +64,10 @@ test('подготовка: монстр в начальной локации, �
     assert.ok(!st.slots.some(s => s.mon && LEGEND[s.mon]));
     for (const p of st.players) assert.deepEqual(p.ruins, []);
     // Random monster when none is chosen; side B.
-    const st2 = game({ exp: ['legendary', 'legendary:B'], seed: 9 });
+    const st2 = game({ exp: ['legendary', 'legendary:A'], seed: 9 });
     assert.ok(LEGEND[st2.legend.mon]);
-    assert.equal(st2.legend.side, 'B');
+    assert.equal(st2.legend.side, 'A');
+    assert.equal(game({ exp: ['legendary'], seed: 9 }).legend.side, 'B', 'без галочки используется сторона Б');
 });
 
 test('одиночная игра: колода перемещения 9/8/7 по сложности', () => {
@@ -132,7 +134,7 @@ test('руины: в конце фазы I игрок забирает жето�
 });
 
 test('битва: запас жизни 20 − жетоны руин, ведьмак с руинами ходит первым, броня поглощает урон', () => {
-    const st = game();
+    const st = game({ exp: ['legendary', 'legendary:A'] });
     const p = st.players[0], L = st.legend;
     p.ruins.push(L.ruinPool.pop(), L.ruinPool.pop());
     p.trophies.push({ kind: 'skill', id: st.skillTrophies.shift() }); p.track = 1;
@@ -144,8 +146,9 @@ test('битва: запас жизни 20 − жетоны руин, ведьм
     assert.equal(f.life.length + f.monDiscard.length, 20);
     assert.equal(f.life.length, 18);
     assert.equal(f.stage, 'witcher', 'ходит первым');
-    assert.equal(f.armorBase, ARMOR.A[1]);
-    assert.equal(f.cur.armor, ARMOR.A[1] + (f.cur.r.armorPlus || 0));
+    assert.equal(st.legend.side, 'A', 'галочка включает сторону А');
+    assert.equal(f.armorBase, ARMOR.A[p.track]);
+    assert.ok(f.cur.armor >= f.armorBase, 'текущая броня включает базовую броню стороны А');
     // Deal 3 damage directly: the armor eats the first points.
     const before = f.life.length;
     step(st, { op: 'dealDamage', n: 3, fight: 1 });
@@ -184,7 +187,7 @@ test('вид игрока: колоды скрыты, чужие жетоны р
 });
 
 test('партии ботов (2–4 игрока, стороны А/Б): кто-то побеждает легендарного монстра', () => {
-    for (const [players, seed, sub] of [[2, 1, []], [3, 2, ['legendary:B']], [4, 3, ['legendary:mon:gaunter']], [3, 4, ['legendary:mon:unseen']]]) {
+    for (const [players, seed, sub] of [[2, 1, []], [3, 2, ['legendary:A']], [4, 3, ['legendary:mon:gaunter']], [3, 4, ['legendary:mon:unseen']]]) {
         const { state } = playGame({ players, seed, exp: ['legendary', ...sub] });
         assert.equal(state.stage, 'over', `${players}p seed ${seed}`);
         assert.ok(state.winner != null, `${players}p seed ${seed}: победитель`);

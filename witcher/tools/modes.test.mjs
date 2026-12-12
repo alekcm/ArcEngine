@@ -18,7 +18,7 @@ test('режимы: в игре на MMR все правила стола вкл
     assert.equal(mmr.mode, 'mmr');
     for (const r of HOUSE_RULES) assert.equal(mmr.rules[r.id], true, r.id);
     const c = normalizeRules('custom', { openEvents: true });
-    assert.deepEqual(c.rules, { bombs: false, openEvents: true });
+    assert.deepEqual(c.rules, { openEvents: true });
     assert.equal(normalizeRules('нет такого').mode, 'custom');
     const st = createGame({ seed: 3, players: [{ name: 'A', school: 'wolf' }], mode: 'mmr' });
     assert.equal(viewFor(st, 0).mode, 'mmr');

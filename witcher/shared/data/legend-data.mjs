@@ -25,16 +25,16 @@ export const ARMOR = { A: [3, 2, 1, 0, 0], B: [4, 3, 2, 1, 0] };
 export const SOLO_MOVES = { easy: 9, normal: 8, hard: 7 };
 export const SOLO_NAME = { easy: 'легко', normal: 'средне', hard: 'сложно' };
 
-/** Lobby settings live in the expansion list: 'legendary', 'legendary:B' (memo side B),
- *  'legendary:mon:<key>' (a chosen monster; none — random), 'legendary:solo:<easy|normal|hard>'. */
+/** Lobby settings live in the expansion list. Side B is the default; 'legendary:A' opts into
+ *  the faster 3/2/1/0/0 armor track. 'legendary:mon:<key>' chooses a monster (none — random). */
 export function legendOpts(exp) {
     const e = Array.isArray(exp) ? exp : [];
     if (!e.includes('legendary')) return null;
     const mon = e.map(x => /^legendary:mon:([a-z]+)$/.exec(x)).find(Boolean);
     const solo = e.map(x => /^legendary:solo:(easy|normal|hard)$/.exec(x)).find(Boolean);
-    return { side: e.includes('legendary:B') ? 'B' : 'A', mon: mon && LEGEND_BY_KEY[mon[1]] ? mon[1] : null, solo: solo ? solo[1] : 'normal' };
+    return { side: e.includes('legendary:A') ? 'A' : 'B', mon: mon && LEGEND_BY_KEY[mon[1]] ? mon[1] : null, solo: solo ? solo[1] : 'normal' };
 }
-export const isLegendExp = (x) => x === 'legendary' || x === 'legendary:B' || /^legendary:solo:(easy|normal|hard)$/.test(x) || (/^legendary:mon:([a-z]+)$/.test(x) && !!LEGEND_BY_KEY[x.slice(14)]);
+export const isLegendExp = (x) => x === 'legendary' || x === 'legendary:A' || /^legendary:solo:(easy|normal|hard)$/.test(x) || (/^legendary:mon:([a-z]+)$/.test(x) && !!LEGEND_BY_KEY[x.slice(14)]);
 
 const G = ['green'], B = ['blue'], Y = ['yellow'], P = ['purple'], R = ['red'];
 /** Special attacks I–IV of each legendary monster (texts: LEGEND[id].attacks). */

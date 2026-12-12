@@ -262,7 +262,6 @@ STEPS.duelCleanup = (state) => {
                 back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, price, text });
             }
         }
-        if (altOn(state) && state.rules && state.rules.bombs && s.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: s.usedBombs.slice() });
     }
     log(state, `${a.name} и ${d.name}: щит (энергия) восстановлен, все карты перемешаны в колоду`);
     // The defender draws at once: 4 after a win, 3 after a defeat; the attacker draws in phase III.

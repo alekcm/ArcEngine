@@ -174,7 +174,7 @@ class Socket {
 const room = {
     phase: 'lobby',
     seats: [],      // { token, name, school, bot, socket }
-    settings: { randomFirst: false, seed: '', exp: normalizeLobbyExp(['legendary'], 'custom'), turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
+    settings: { randomFirst: false, exp: normalizeLobbyExp(['legendary'], 'custom'), turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
     state: null,
     undo: [],       // { json, seat, label, self }
     chat: [],
@@ -325,7 +325,6 @@ function onMessage(sock, m) {
             if (isHost(sock)) {
                 if (m.settings) {
                     if (typeof m.settings.randomFirst === 'boolean') room.settings.randomFirst = m.settings.randomFirst;
-                    if (typeof m.settings.seed === 'string') room.settings.seed = m.settings.seed.slice(0, 20);
                     if (typeof m.settings.turnVariant === 'string') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
                     if (typeof m.settings.balance === 'string') room.settings.balance = normalizeBalance(m.settings.balance);
                     if (m.settings.exp) {
@@ -338,6 +337,7 @@ function onMessage(sock, m) {
                         if (mode === 'custom' && m.settings.rules) room.customRules = { ...(room.customRules || {}), ...m.settings.rules };
                         Object.assign(room.settings, normalizeRules(mode, room.customRules || {}));
                         room.settings.exp = normalizeLobbyExp(room.settings.exp, mode);
+                        if (mode === 'mmr') room.settings.randomFirst = true;
                     }
                 }
                 if (m.addBot && room.seats.length < MAX_SEATS) {
@@ -354,7 +354,7 @@ function onMessage(sock, m) {
             if (!isHost(sock) || room.phase !== 'lobby') return;
             room.seats = room.seats.filter(s => s.socket || s.bot);
             if (!room.seats.length) return;
-            const seed = room.settings.seed ? hashSeed(room.settings.seed) : (Date.now() & 0x7fffffff);
+            const seed = Date.now() & 0x7fffffff;
             const order = room.seats.slice();
             if (room.settings.randomFirst) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }
             room.seats = order;
@@ -398,7 +398,6 @@ function onMessage(sock, m) {
                 // Sandboxes take the lobby's current mode and house rules (to try them out).
                 if (/^Песочница/.test(m.name) && room.state) {
                     Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { balance: normalizeBalance(room.settings.balance), exp: normalizeLobbyExp([...(room.state.exp || []), ...(room.settings.exp || [])], room.settings.mode) });
-                    if (room.state.balance === 'alt') room.state.rules.elixirReturn = false;
                 }
                 notice('Загружена партия: ' + m.name); for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i >= 0 ? room.seats[i].token : null, seat: i, build: BUILD }); } broadcastLobby(); broadcastState(); scheduleBots();
             }
@@ -432,7 +431,6 @@ function onMessage(sock, m) {
         }
     }
 }
-function hashSeed(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h & 0x7fffffff; }
 
 // ---------------------------------------------------------------------------------------------
 let PORT = PORT_BASE;

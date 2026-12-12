@@ -2210,8 +2210,6 @@ STEPS.fightCleanup = (state) => {
             back.push({ op: 'elixirBackAsk', seat: p.seat, ids: f.usedElixirs.slice(), max, price, text });
         }
     }
-    // House rule «Выбор бомбы и восстановление»: used bombs back for 2 gold each (after the elixirs).
-    if (altOn(state) && state.rules && state.rules.bombs && f.usedBombs && f.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: f.usedBombs.slice() });
     if (back.length) push(state, ...back);
 };
 STEPS.elixirReturnAsk = (state, step) => {

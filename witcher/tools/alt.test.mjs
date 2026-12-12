@@ -77,7 +77,7 @@ test('баланс: настройка лобби доходит до парти
     assert.equal(alt.balance, 'alt');
     assert.ok(altOn(alt));
     assert.equal('elixirReturn' in alt.rules, false, 'возврат не является правилом стола');
-    assert.equal(alt.rules.bombs, true, 'остальные правила стола не тронуты');
+    assert.equal('bombs' in alt.rules, false, 'правило выбора/возврата бомб удалено');
     assert.equal(viewFor(alt, 0).balance, 'alt');
     const cls = createGame({ seed: 1, players: [{ name: 'A', school: 'wolf' }], rules: { elixirReturn: true } });
     assert.equal(cls.balance, 'classic');

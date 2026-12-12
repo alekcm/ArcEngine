@@ -1,6 +1,6 @@
 // Bombs («По следу монстра», p. 4; Доп колоды/Бомбы.md): elixir-or-bomb when taking an elixir,
 // the limit of 4, the shared alchemy limit in a fight, each bomb's effect, «Чёртов гриб» before
-// the life pools, and the house rule «Выбор бомбы и восстановление».
+// the life pools, and bomb acquisition under both balance settings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createGame, apply, options, actingSeat } from '../shared/engine/core.mjs';
@@ -47,6 +47,7 @@ test('взятие бомбы: классика требует эликсир и
     step(alt, { op: 'gainElixir', seat: 0, n: 1 });
     assert.equal(alt.prompt.ui, 'bombOffer');
     ok(apply(alt, 0, { t: 'answer', choice: 'bomb' }));
+    if (alt.prompt && alt.prompt.ui === 'bombType') ok(apply(alt, 0, { t: 'answer', choice: alt.prompt.options[0].id }));
     assert.equal(ap.bombs.length, 1);
     assert.equal(ap.gold, 0);
     assert.equal(ap.elixirs.length, 0);
@@ -58,22 +59,20 @@ test('взятие бомбы: классика требует эликсир и
     assert.equal(off.players[0].elixirs.length, 2);
 });
 
-test('не больше 4 бомб; правило стола — вид бомбы выбирается', () => {
-    const st = game({ rules: { bombs: true } });
+test('не больше 4 бомб; тип выбирается только особенностью альтернативного баланса', () => {
+    const st = game();
     const p = st.players[0];
     p.gold = 9; p.elixirs = ['POTION-01#9', 'POTION-02#9'];
     step(st, { op: 'gainElixir', seat: 0, n: 1 });
     ok(apply(st, 0, { t: 'answer', choice: 'bomb' }));
     ok(apply(st, 0, { t: 'answer', ids: ['POTION-02#9'] }));
-    assert.equal(st.prompt.ui, 'bombType');
-    assert.equal(st.prompt.options.length, BOMBS_IN_PLAY.length, 'классика: все виды на столе');
-    ok(apply(st, 0, { t: 'answer', choice: 'BOMB-04' }));
-    assert.ok(p.bombs[0].startsWith('BOMB-04#'));
+    assert.equal(st.prompt, null, 'классика получает верхнюю бомбу без отдельного правила/выбора');
+    assert.ok(p.bombs.length > 0);
     for (const id of ['BOMB-01', 'BOMB-02', 'BOMB-03']) give(st, p, id);
     step(st, { op: 'gainElixir', seat: 0, n: 1 });
     assert.equal(st.prompt, null, 'с 4 бомбами — только эликсир');
     // The alternative balance: one of 3 random types instead of all of them.
-    const a = game({ rules: { bombs: true }, balance: 'alt' });
+    const a = game({ balance: 'alt' });
     const ap = a.players[0];
     ap.gold = 9; ap.elixirs = ['POTION-01#9', 'POTION-02#9'];
     step(a, { op: 'gainElixir', seat: 0, n: 1 });
@@ -196,24 +195,6 @@ test('Лунная пыль: в следующий ход монстра тип 
     const before = st.fight.lastAttack.type;
     ok(apply(st, 0, { t: 'answer', choice: 'switch' }));
     assert.notEqual(st.fight ? st.fight.lastAttack.type : null, before);
-});
-
-test('правило стола: после битвы использованную бомбу можно восстановить за 2 золота', () => {
-    const st = game({ balance: 'alt', rules: { bombs: true } });
-    const p = st.players[0];
-    let b2;
-    fight(st, (p) => { b2 = give(st, p, 'BOMB-02'); p.gold = 4; });
-    ok(apply(st, 0, { t: 'bomb', id: b2 }));
-    for (let i = 0; i < 400 && !(st.prompt && st.prompt.ui === 'bombReturn'); i++) {
-        const seat = actingSeat(st);
-        ok(apply(st, seat, botCommand(viewFor(st, seat), { options: options(st, seat) })));
-        if (!st.fight && !(st.prompt && st.prompt.ui === 'bombReturn') && st.turn.seat !== 0) break;
-    }
-    assert.equal(st.prompt && st.prompt.ui, 'bombReturn');
-    const gold = p.gold;
-    ok(apply(st, 0, { t: 'answer', ids: [b2] }));
-    assert.ok(p.bombs.includes(b2));
-    assert.equal(p.gold, gold - 2);
 });
 
 test('партии ботов с «По следу монстра» (и с правилами MMR): только легальные команды, бомбы в ходу', () => {

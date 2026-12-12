@@ -530,7 +530,6 @@ function answerPrompt(view, p, pr) {
     if (pr.ui === 'combo') return { t: 'answer', ids: pr.ids.slice().sort((a, b) => (CARDS[b].fx.dmg || 0) - (CARDS[a].fx.dmg || 0)).slice(0, 1) };
     // House rule: buy back drunk elixirs while keeping 2 gold for training/movement.
     if (pr.ui === 'elixirReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, p.gold - 2))) };
-    if (pr.ui === 'bombReturn') return { t: 'answer', ids: pr.ids.slice(0, Math.max(0, Math.min(pr.max, Math.floor((p.gold - 2) / 2)))) };
     // After-battle elixir return — a flat cost (alt) or the classic price table; keep 2 gold for
     // training/movement unless the return is free.
     if (pr.ui === 'elixirBack') {

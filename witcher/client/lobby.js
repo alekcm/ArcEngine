@@ -67,8 +67,8 @@ export function renderLobby() {
             ${turnVariantHtml(L, isHost)}
             ${balanceHtml(L, isHost)}
             ${modeHtml(L, isHost)}
-            ${isHost ? `<label class="check"><input type="checkbox" id="lRandom" ${L.settings.randomFirst ? 'checked' : ''}> Случайный первый игрок</label>
-            <div class="row" style="margin-top:8px"><label>Зерно случайности (необязательно)</label><input id="lSeed" maxlength="20" value="${esc(L.settings.seed || '')}" placeholder="любая строка"></div>` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
+            ${isHost ? `<label class="check"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
+` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
             <h3>Дополнения</h3>
             <div class="exp">${EXPANSIONS.filter(([id]) => id === 'legendary').map(([id, n, d]) => {
                 const ready = EXPANSIONS_READY.includes(id);
@@ -90,7 +90,6 @@ export function renderLobby() {
     const on = (id, ev, f) => { const e = $(id); if (e) e[ev] = f; };
     on('lBot', 'onclick', () => send({ t: 'lobby', addBot: true }));
     on('lRandom', 'onchange', (e) => send({ t: 'lobby', settings: { randomFirst: e.target.checked } }));
-    on('lSeed', 'onchange', (e) => send({ t: 'lobby', settings: { seed: e.target.value } }));
     on('lStart', 'onclick', () => send({ t: 'start' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
     for (const b of el.querySelectorAll('[data-turn-variant]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { turnVariant: b.dataset.turnVariant } }); };
@@ -146,7 +145,7 @@ function legendParts(L, isHost, solo) {
     const why = !on ? 'Сначала включите «Легендарную охоту»' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
     const opt = (v, t, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
     return `<div class="subexp ${on ? '' : 'off'}" title="${esc(why)}">
-        <label class="check"><input type="checkbox" data-exp="legendary:B" ${on && exp.includes('legendary:B') ? 'checked' : ''} ${dis}><span><b>Памятка, сторона Б</b> — броня монстра по трофеям ${ARMOR.B.join('/')} вместо ${ARMOR.A.join('/')} (сложнее)</span></label>
+        <label class="check"><input type="checkbox" data-exp="legendary:A" ${on && exp.includes('legendary:A') ? 'checked' : ''} ${dis}><span><b>Быстрая игра</b> — заменяет соотношение брони к трофеям у Легендарного монстра с ${ARMOR.B.join('/')} на ${ARMOR.A.join('/')}</span></label>
         <div class="legsel"><label>Легендарный монстр</label><select data-legsel="mon" ${dis}>${opt('', 'Случайный', !o || !o.mon)}${LEGENDS.map(l => opt(l.key, `${l.name} · старт в локации ${l.start}`, o && o.mon === l.key)).join('')}</select></div>
         ${solo ? `<div class="legsel"><label>Сложность одиночной игры</label><select data-legsel="solo" ${dis}>${Object.keys(SOLO_MOVES).map(k => opt(k, `${SOLO_NAME[k]} — ${SOLO_MOVES[k]} карт перемещения`, (o ? o.solo : 'normal') === k)).join('')}</select></div>` : ''}
     </div>`;
