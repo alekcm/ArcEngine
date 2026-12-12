@@ -31,8 +31,16 @@ if (!fs.existsSync(SAVES_DIR)) {
 }
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : 8090;
+// The tunnel and direct-IP launchers forward a FIXED port to this process. If the server quietly
+// walked up to the next free port, the tunnel would point at nothing and friends would get 502 —
+// so those launchers pass --strict-port: stay on the asked port or say why.
+const STRICT_PORT = process.argv.includes('--strict-port');
 const MAX_PLAYERS = 5;
 const UNDO_LIMIT = 300;
+// Temporary join link published by nemesis_p2p.bat (tunnel-launcher.mjs) and P2P signalling
+// rooms for nemesis_direct_p2p.bat: they live only in this process, no relay is involved.
+let TUNNEL_URL = '';
+const P2P_SIGNAL = new Map();
 
 const MIME = {
     '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.mjs': 'application/javascript; charset=utf-8',
@@ -71,6 +79,77 @@ function buildStamp() {
 const BUILD = buildStamp();
 
 // ---------------------------------------------------------------------------------------------
+// Internet entrances (both are local helpers, not a relay)
+// ---------------------------------------------------------------------------------------------
+/** The temporary trycloudflare URL of nemesis_p2p.bat. The launcher publishes it from this very
+ *  machine, so only a request from loopback may set it; everyone gets it back in the lobby. */
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+function serveTunnelApi(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (req.method === 'GET') {
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+        res.end(JSON.stringify({ url: TUNNEL_URL }));
+        return;
+    }
+    if (req.method === 'POST') {
+        if (!LOOPBACK.has(req.socket.remoteAddress || '')) { res.writeHead(403); res.end(); return; }
+        let body = '';
+        req.on('data', chunk => { body += chunk; if (body.length > 2048) req.destroy(); });
+        req.on('end', () => {
+            try {
+                const value = JSON.parse(body || '{}').url;
+                if (value !== '' && (typeof value !== 'string' || !/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/i.test(value))) throw new Error('invalid URL');
+                TUNNEL_URL = value;
+                res.writeHead(204); res.end();
+                broadcastLobby();
+            } catch { res.writeHead(400); res.end('Invalid tunnel URL'); }
+        });
+        return;
+    }
+    res.writeHead(405, { Allow: 'GET, POST' }); res.end();
+}
+
+/** WebRTC signalling for nemesis_direct_p2p.bat: the host stores its offer under a random room
+ *  code, the guest answers it. Only the two short SDP strings pass through; the game itself runs
+ *  browser-to-browser. Rooms expire after ten minutes. */
+function serveP2PApi(req, res) {
+    res.setHeader('Cache-Control', 'no-store');
+    const q = new URL(req.url, 'http://x').searchParams;
+    const room = q.get('room') || '';
+    const part = q.get('part') || '';
+    const now = Date.now();
+    for (const [key, value] of P2P_SIGNAL) if (now - value.created > 10 * 60_000) P2P_SIGNAL.delete(key);
+    if (req.method === 'GET') {
+        const signal = P2P_SIGNAL.get(room);
+        if (!/^[a-f0-9]{24}$/.test(room) || !signal || !['offer', 'answer'].includes(part)) { res.writeHead(404); res.end(); return; }
+        const sdp = signal[part];
+        if (!sdp) { res.writeHead(204); res.end(); return; }
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ sdp })); return;
+    }
+    if (req.method === 'POST') {
+        let body = '';
+        req.on('data', chunk => { body += chunk; if (body.length > 128 * 1024) req.destroy(); });
+        req.on('end', () => {
+            try {
+                const data = JSON.parse(body || '{}');
+                if (typeof data.sdp !== 'string' || data.sdp.length > 100_000) throw new Error('bad SDP');
+                if (data.part === 'offer') {
+                    const code = crypto.randomBytes(12).toString('hex');
+                    P2P_SIGNAL.set(code, { offer: data.sdp, answer: '', created: Date.now() });
+                    res.writeHead(201, { 'Content-Type': 'application/json; charset=utf-8' }); res.end(JSON.stringify({ room: code })); return;
+                }
+                const signal = P2P_SIGNAL.get(data.room);
+                if (data.part !== 'answer' || !signal) { res.writeHead(404); res.end(); return; }
+                signal.answer = data.sdp;
+                res.writeHead(204); res.end();
+            } catch { res.writeHead(400); res.end('Invalid P2P signaling payload'); }
+        });
+        return;
+    }
+    res.writeHead(405, { Allow: 'GET, POST' }); res.end(); return;
+}
+
+// ---------------------------------------------------------------------------------------------
 // Static files
 // ---------------------------------------------------------------------------------------------
 function cleanSaveName(n) { return String(n || '').replace(/[^\p{L}\p{N} _\-\.]/gu, '').trim().slice(0, 50); }
@@ -79,8 +158,14 @@ function serveStatic(req, res) {
     let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     // Save files contain every player's hidden state. Download them over the host-only WebSocket.
     if (p.startsWith('/api/save/download')) { res.writeHead(403); res.end('Forbidden'); return; }
+    if (p === '/api/tunnel') { serveTunnelApi(req, res); return; }
+    if (p === '/api/p2p') { serveP2PApi(req, res); return; }
+    // Several launchers open http://<ip>:<port>/client without a trailing slash. Relative links in
+    // the page (style.css, app.js) would then resolve one level too high and 403 — the lobby would
+    // come up unstyled and dead. Send the browser to the canonical /client/ instead.
+    if (p === '/client') { res.writeHead(302, { Location: '/client/' }); res.end(); return; }
     if (p === '/' || p === '/index.html') { res.writeHead(302, { Location: '/client/' }); res.end(); return; }
-    if (p === '/client' || p === '/client/') p = '/client/index.html';
+    if (p === '/client/') p = '/client/index.html';
     if (p === '/favicon.ico') { res.writeHead(204); res.end(); return; }
     // Never serve arbitrary repository files: saves contain the full, unredacted game state.
     // Enforce the selected root after decoding as well, so encoded slashes cannot escape it.
@@ -200,7 +285,7 @@ function lobbyMsg() {
         seats: game.seats.map((s, i) => ({ id: i, name: s.name, charId: s.charId, colors: s.colors,
             parts: characterParts(s.charId, s.appearances[s.charId]), ready: s.ready, online: !!s.socket, host: s === hostSeat() })),
         characters: Object.fromEntries(Object.entries(CHARACTERS).map(([k, c]) => [k, { name: c.name, color: c.color, health: c.health, zones: c.zones }])),
-        addresses: lanAddresses(), port: PORT };
+        addresses: lanAddresses(), port: friendPort(), tunnelUrl: TUNNEL_URL };
 }
 function broadcastLobby() { for (const c of clients) c.send(lobbyMsg()); }
 
@@ -602,8 +687,17 @@ function sanitizeColors(charId, colors) {
 function lanAddresses() {
     const out = [];
     for (const list of Object.values(os.networkInterfaces())) for (const i of list) if (i.family === 'IPv4' && !i.internal) out.push(i.address);
-    return out;
+    // Windows puts the virtual adapters first (WSL / Hyper-V "vEthernet", VirtualBox host-only):
+    // those addresses (172.x, 192.168.x of a virtual switch) are not reachable from the friend's
+    // phone or laptop, yet they were exactly what the lobby told him to open. Real Wi-Fi and
+    // Ethernet come last; put them first. 169.254.x is an adapter with no DHCP lease at all.
+    const rank = a => a.startsWith('169.254.') ? 3 : a.startsWith('192.168.56.') ? 2 : a.startsWith('172.') ? 2 : 0;
+    return out.sort((a, b) => rank(a) - rank(b));
 }
+/** The port a friend should type. The tunnel and direct-IP launchers start this server on a fixed
+ *  port with --strict-port; for them the asked port is the truth. nemesis.bat lets the server walk
+ *  up when the port is busy — then the port we actually listen on is the truth. */
+function friendPort() { return STRICT_PORT ? PORT_BASE : PORT; }
 
 // ---------------------------------------------------------------------------------------------
 // Start
@@ -626,12 +720,20 @@ server.on('upgrade', (req, sock) => {
 });
 
 function listen(port, tries) {
-    server.once('error', e => { if (e.code === 'EADDRINUSE' && tries > 0) listen(port + 1, tries - 1); else { console.error(e.message); process.exit(1); } });
+    server.once('error', e => {
+        if (e.code === 'EADDRINUSE' && tries > 0) { listen(port + 1, tries - 1); return; }
+        if (e.code === 'EADDRINUSE' && STRICT_PORT) {
+            console.error('\n  Порт ' + PORT_BASE + ' занят — туннель и проброс порта идут именно на него.');
+            console.error('  Закройте программу, которая его держит, и запустите снова.\n');
+        } else console.error(e.message);
+        process.exit(1);
+    });
     server.listen(port, '0.0.0.0', () => {
         PORT = port;
-        console.log('\n  Nemesis server: http://localhost:' + port);
-        for (const a of lanAddresses()) console.log('  LAN:            http://' + a + ':' + port);
-        console.log('');
+        let shown = 0;
+        for (const a of lanAddresses()) { if (shown++ >= 3) break; console.log('  LAN:            http://' + a + ':' + port); }
+        if (TUNNEL_URL || !STRICT_PORT) console.log('  Для друзей:     ' + (shown ? 'адрес LAN выше' : 'localhost:' + port) + (STRICT_PORT ? '' : ' (или запустите nemesis_p2p.bat / nemesis_direct_ip.bat для игры через интернет)'));
+        console.log('\n  Nemesis server: http://localhost:' + port + '\n');
     });
 }
-listen(PORT_BASE, 20);
+listen(PORT_BASE, STRICT_PORT ? 0 : 20);

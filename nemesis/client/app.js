@@ -14,6 +14,7 @@ import { DiceUI } from './dice.js';
 import { TableFX } from './fx.js';
 import { itemDeckBadge, knowledgeTrack, larvaBadge, slimeBadge } from './status-display.mjs';
 import * as Snd from './sound.js';
+import { NemesisP2P } from './p2p.mjs';
 import { cardArt, cardHtml, computerArt, describeCard, esc, setCardRules, butcherArt, itemArtHtml, itemLabel, itemTitle, objectiveArt, roomActionText, woundName, woundShort, eventArt, attackArt, panicArt, queenArt, itemArt } from './cards.js';
 import { ROOM_TILES, BASIC_TILES, ADDITIONAL_TILES, galleryShip, tileKeyedEdits, tileName } from '/shared/ship.mjs';
 import { ITEMS, INTRUDER_NAMES, COMPUTER_CARDS, OBJECTIVES, DESTINATION_NAMES, COORDINATE_CARDS, CHARACTERS, ADAPTATIONS, WEAKNESSES, FEATS, objectiveTextOf,
@@ -77,9 +78,25 @@ BOARD_EDITS = tileKeyedEdits(rawBoardEdits);
 // Network
 // ---------------------------------------------------------------------------------------------
 let ws = null, wsTimer = null;
+// nemesis_direct_p2p.bat opens the client with ?p2p=host or ?p2p=guest. The guest never talks to
+// this machine's /ws: its messages travel over the WebRTC channel to the host's browser, which
+// relays them to the server (p2p.mjs). The host also keeps its own /ws, so it plays as usual.
+const p2pRole = new URLSearchParams(location.search).get('p2p');
+let p2p = null;
+function setP2PStatus(text) { const el = $('p2pStatus'); if (el) el.textContent = text; }
 const net = {
-    send(obj) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj)); },
+    send(obj) {
+        if (p2pRole === 'guest') { if (p2p) p2p.send(obj); return; }
+        if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+    },
     connect() {
+        if (p2pRole === 'guest') {
+            p2p = new NemesisP2P({ role: 'guest', onMessage, onStatus: setP2PStatus });
+            $('p2pPanel')?.classList.remove('hidden'); $('p2pGuestControls')?.classList.remove('hidden');
+            setP2PStatus('Готово. Вставьте приглашение ведущего и нажмите «Принять приглашение».');
+            return;
+        }
+        if (p2pRole === 'host' && !p2p) p2p = new NemesisP2P({ role: 'host', onMessage, onStatus: setP2PStatus });
         const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
         ws = new WebSocket(proto + location.host + '/ws');
         ws.onopen = () => { net.send({ t: 'join', token: localStorage.getItem('nemesis.token'), name: localStorage.getItem('nemesis.name') || '' }); };
@@ -403,6 +420,50 @@ function renderLobby() {
     if ($('alienModeSelect')) $('alienModeSelect').disabled = !app.host;
     if ($('noiseDieSelect')) $('noiseDieSelect').disabled = !app.host;
     $('lanAddr').textContent = L.addresses.length ? L.addresses.map(a => 'http://' + a + ':' + L.port).join('   ') : location.origin;
+    // The two links the launchers put in the lobby: the public-IP address (nemesis_direct_ip.bat
+    // needs a forwarded port) and the temporary tunnel URL published by nemesis_p2p.bat.
+    const directInput = $('directJoinLink'), directCopy = $('copyDirectJoin'), directHint = $('directJoinHint');
+    if (directInput && directCopy && !directInput.dataset.lookupStarted) {
+        directInput.dataset.lookupStarted = '1';
+        fetch('https://api.ipify.org?format=json', { cache: 'no-store' }).then(r => {
+            if (!r.ok) throw new Error('HTTP ' + r.status);
+            return r.json();
+        }).then(({ ip }) => {
+            if (typeof ip !== 'string' || !/^[0-9a-fA-F:.]+$/.test(ip)) throw new Error('Неверный IP');
+            const host = ip.includes(':') ? `[${ip}]` : ip;
+            directInput.value = `http://${host}:${L.port}/client/`;
+            directCopy.disabled = false;
+            if (directHint) directHint.textContent = `Внешний IP: ${ip}. Нужен проброс TCP-порта ${L.port} на этот компьютер. Проверяйте ссылку с телефона через мобильную сеть: роутер может не пускать к своему внешнему IP изнутри домашней сети.`;
+        }).catch(err => {
+            directInput.placeholder = 'Не удалось определить внешний IP';
+            if (directHint) directHint.textContent = 'Не удалось определить внешний IP (' + (err.message || err) + '). Перезагрузите страницу и попробуйте снова.';
+            directInput.dataset.lookupStarted = '';
+        });
+        directCopy.onclick = async () => {
+            const value = directInput.value.trim();
+            if (!value) return;
+            try { await navigator.clipboard.writeText(value); }
+            catch { directInput.focus(); directInput.select(); document.execCommand('copy'); }
+            notice('Ссылка на внешний IP скопирована.', 'good');
+        };
+    }
+    const tunnelRow = $('tunnelJoinRow'), tunnelInput = $('tunnelJoinLink'), tunnelCopy = $('copyTunnelJoin');
+    if (tunnelRow && tunnelInput) {
+        const tunnelUrl = typeof L.tunnelUrl === 'string' ? L.tunnelUrl : '';
+        tunnelRow.classList.toggle('hidden', !tunnelUrl);
+        tunnelInput.value = tunnelUrl;
+        if (tunnelCopy) tunnelCopy.onclick = async () => {
+            if (!tunnelInput.value) return;
+            try { await navigator.clipboard.writeText(tunnelInput.value); }
+            catch { tunnelInput.focus(); tunnelInput.select(); document.execCommand('copy'); }
+            notice('Ссылка для подключения скопирована.', 'good');
+        };
+    }
+    if ($('p2pPanel')) {
+        $('p2pPanel').classList.toggle('hidden', p2pRole !== 'host' && p2pRole !== 'guest');
+        $('p2pHostControls')?.classList.toggle('hidden', p2pRole !== 'host');
+        $('p2pGuestControls')?.classList.toggle('hidden', p2pRole !== 'guest');
+    }
     $('readyBtn').textContent = app.ready ? 'Не готов' : 'Готов';
     $('readyBtn').disabled = app.spectator;
     const online = L.seats.filter(s => s.online);
@@ -672,6 +733,73 @@ if ($('noiseDieSelect')) $('noiseDieSelect').onchange = sendSettings;
 if ($('aftermathRoomsSelect')) $('aftermathRoomsSelect').onchange = sendSettings;
 if ($('intruderPlayerSelect')) $('intruderPlayerSelect').onchange = sendSettings;
 if ($('undoAnyoneSelect')) $('undoAnyoneSelect').onchange = sendSettings;
+
+// --- direct P2P (nemesis_direct_p2p.bat): manual invite/answer exchange -------------------------
+const copyP2PText = async id => {
+    const el = $(id); if (!el || !el.value) return;
+    try { await navigator.clipboard.writeText(el.value); }
+    catch { el.focus(); el.select(); document.execCommand('copy'); }
+    notice('Текст приглашения скопирован.', 'good');
+};
+/** The host stores the offer in a signalling room on its own server; the guest's answer comes
+ *  back through the same room. Only two short SDP strings travel — the game runs browser to browser. */
+async function waitForP2PAnswer(room) {
+    for (let i = 0; i < 180; i++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        try {
+            const r = await fetch(`/api/p2p?room=${encodeURIComponent(room)}&part=answer`, { cache: 'no-store' });
+            if (r.ok) {
+                const { sdp } = await r.json();
+                await p2p.applyAnswer(JSON.stringify({ type: 'answer', sdp }));
+                setP2PStatus('Ответ получен; устанавливаем прямое P2P-соединение…');
+                return;
+            }
+            if (r.status !== 204) throw new Error('Комната сигналинга закрыта или истекла.');
+        } catch (err) { setP2PStatus(err.message || String(err)); return; }
+    }
+    setP2PStatus('Время ожидания ответа истекло. Создайте новое приглашение.');
+}
+if ($('p2pCreateOffer')) $('p2pCreateOffer').onclick = async () => {
+    try {
+        const offer = await p2p.createOffer();
+        $('p2pLocalOffer').value = offer;
+        const stored = await fetch('/api/p2p', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: 'offer', sdp: JSON.parse(offer).sdp }) });
+        if (!stored.ok) throw new Error('Не удалось создать комнату сигналинга на сервере.');
+        const { room } = await stored.json();
+        const base = $('tunnelJoinLink')?.value || location.origin;
+        $('p2pInviteLink').value = `${base.replace(/\/$/, '')}/client/?p2p=guest&room=${room}`;
+        if (!$('tunnelJoinLink')?.value) setP2PStatus('Ссылка создана для локальной сети. Для друга через интернет сначала запустите nemesis_p2p.bat.');
+        else setP2PStatus('Короткая ссылка готова. Ожидаем автоматический ответ друга…');
+        void waitForP2PAnswer(room);
+    } catch (err) { setP2PStatus(err.message || String(err)); }
+};
+if ($('p2pApplyAnswer')) $('p2pApplyAnswer').onclick = async () => {
+    try { await p2p.applyAnswer($('p2pRemoteAnswer').value.trim()); }
+    catch (err) { setP2PStatus(err.message || String(err)); }
+};
+if ($('p2pCreateAnswer')) $('p2pCreateAnswer').onclick = async () => {
+    try { $('p2pLocalAnswer').value = await p2p.createAnswer($('p2pRemoteOffer').value.trim()); }
+    catch (err) { setP2PStatus(err.message || String(err)); }
+};
+if ($('p2pCopyOffer')) $('p2pCopyOffer').onclick = () => copyP2PText('p2pLocalOffer');
+if ($('p2pCopyInviteLink')) $('p2pCopyInviteLink').onclick = () => copyP2PText('p2pInviteLink');
+if ($('p2pCopyAnswer')) $('p2pCopyAnswer').onclick = () => copyP2PText('p2pLocalAnswer');
+// A guest opened with an invite link: fetch the offer from the room and answer it automatically.
+if (p2pRole === 'guest') {
+    const room = new URLSearchParams(location.search).get('room');
+    if (room) setTimeout(async () => {
+        try {
+            const r = await fetch(`/api/p2p?room=${encodeURIComponent(room)}&part=offer`, { cache: 'no-store' });
+            if (!r.ok) throw new Error('Приглашение не найдено или уже истекло.');
+            const { sdp } = await r.json();
+            const answer = await p2p.createAnswer(JSON.stringify({ type: 'offer', sdp }));
+            const stored = await fetch('/api/p2p', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ part: 'answer', room, sdp: JSON.parse(answer).sdp }) });
+            if (!stored.ok) throw new Error('Не удалось отправить ответ ведущему.');
+            $('p2pLocalAnswer').value = answer;
+            setP2PStatus('Ответ отправлен автоматически. Ожидаем прямое соединение…');
+        } catch (err) { setP2PStatus(err.message || String(err)); }
+    }, 0);
+}
 $('restartBtn').onclick = () => { if (app.host) net.send({ t: 'restart' }); else $('endOverlay').classList.add('hidden'); };
 
 // ---------------------------------------------------------------------------------------------

@@ -22,7 +22,25 @@ rem A checkout that came out of a bad merge dies on "Unexpected token '<<'" befo
 rem starts. The repair puts back any file that still carries conflict markers and says what it did;
 rem it never touches a file that parses, and it is silent when everything is clean.
 if exist "%~dp0..\tools\repair-checkout.mjs" node "%~dp0..\tools\repair-checkout.mjs"
-start "" /b cmd /c "timeout /t 2 >nul & start http://localhost:%PORT%"
-node server.mjs --port=%PORT%
-if errorlevel 1 pause
+rem The server walks up to the next free port when this one is taken and prints the port it took.
+rem Opening localhost:%PORT% blindly landed on whatever else held the port (often the editor from
+rem editor.bat, which also starts at 8090) - the owner then sat in the wrong window and read ITS
+rem address to his friends. Server output is mirrored here and watched for the real "localhost:N".
+set "LOG=%TEMP%\nemesis-server.log"
+if exist "%LOG%" del "%LOG%" >nul 2>nul
+start "" /b cmd /c "node server.mjs --port=%PORT% ^>^> ""%LOG%"" 2^>^&1"
+set "URL="
+for /L %%I in (1,1,90) do (
+    if not defined URL (
+        for /f "tokens=2 delims=:" %%P in ('findstr /r /c:"localhost:[0-9][0-9]*" "%LOG%"') do if not defined URL set "URL=http://localhost:%%P"
+        if not defined URL ping -n 2 127.0.0.1 >nul
+    )
+)
+type "%LOG%"
+if defined URL (
+    start "" "%URL%/client/"
+) else (
+    echo   [x] Сервер не напечатал адрес. Запустите вручную: node server.mjs --port=%PORT%
+)
+pause
 endlocal

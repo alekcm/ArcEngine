@@ -585,3 +585,107 @@ test('ENTRY-01: игра подключается только со страни
     assert.match(CLIENT_HTML, /Запустите <b>nemesis\.bat<\/b>/, 'инструкция называет nemesis.bat');
     assert.doesNotMatch(CLIENT_SRC, /^\s*net\.connect\(\);\s*$/m, 'безусловного подключения нет');
 });
+
+// ---------------------------------------------------------------------------------------------
+// Network entrances. The launchers outside the server depend on these routes; when they silently
+// disappeared, nemesis_p2p.bat printed a tunnel URL that never reached the lobby and direct P2P
+// invites could not be exchanged — the host looked online, friends could not get in.
+// ---------------------------------------------------------------------------------------------
+test('NET-01: /client without a trailing slash redirects, so relative style/app.js resolve', async (t) => {
+    const { child, port } = await startServer(pickPort());
+    t.after(() => { try { child.kill(); } catch { /* gone */ } });
+    const r = await fetch('http://127.0.0.1:' + port + '/client', { redirect: 'manual' });
+    assert.equal(r.status, 302, '/client → 302');
+    assert.equal(r.headers.get('location'), '/client/', 'redirect goes to the canonical directory URL');
+    // The page a launcher opens after the redirect loads every relative file it names.
+    const page = await (await fetch('http://127.0.0.1:' + port + '/client/')).text();
+    for (const rel of (page.match(/(?:href|src)="([^"\/:]+[^":]*?)"/g) || []).map(s => s.replace(/^(?:href|src)="/, '').replace(/"$/, ''))) {
+        const res = await fetch('http://127.0.0.1:' + port + '/client/' + rel);
+        assert.equal(res.status, 200, rel + ' — ресурс страницы на месте');
+    }
+});
+
+test('NET-02: tunnel URL from nemesis_p2p.bat is published by tunnel-launcher.mjs and reaches players', async (t) => {
+    const { child, port } = await startServer(pickPort());
+    t.after(() => { try { child.kill(); } catch { /* gone */ } });
+    const base = 'http://127.0.0.1:' + port;
+    // tunnel-launcher.mjs posts exactly this body; it must be accepted and shown in the lobby.
+    assert.equal((await fetch(base + '/api/tunnel')).status, 200, 'GET /api/tunnel существует');
+    const post = await fetch(base + '/api/tunnel', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'https://test-nemesis.trycloudflare.com' }) });
+    assert.equal(post.status, 204, 'POST ссылки туннеля принят');
+    const lobby = await (await fetch(base + '/api/tunnel')).json();
+    assert.equal(lobby.url, 'https://test-nemesis.trycloudflare.com', 'ссылка сохранена');
+    const bad = await fetch(base + '/api/tunnel', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: 'http://not-a-tunnel.example' }) });
+    assert.equal(bad.status, 400, 'чужая ссылка не принимается');
+    // The client and the launcher must agree on this route and on the lobby field.
+    const LAUNCHER = fs.readFileSync(path.join(HERE, '..', 'tunnel-launcher.mjs'), 'utf8');
+    assert.match(LAUNCHER, /path: '\/api\/tunnel'/, 'tunnel-launcher.mjs зовёт именно этот маршрут');
+    assert.match(SRC, /tunnelUrl: TUNNEL_URL/, 'лобби отдаёт ссылку клиенту');
+    assert.match(CLIENT_SRC, /L\.tunnelUrl/, 'клиент показывает ссылку в лобби');
+});
+
+test('NET-03: direct P2P signalling room carries the offer and the answer', async (t) => {
+    const { child, port } = await startServer(pickPort());
+    t.after(() => { try { child.kill(); } catch { /* gone */ } });
+    const base = 'http://127.0.0.1:' + port;
+    const created = await fetch(base + '/api/p2p', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ part: 'offer', sdp: 'v=0 offer' }) });
+    assert.equal(created.status, 201, 'комната сигналинга создана');
+    const { room } = await created.json();
+    assert.match(room, /^[a-f0-9]{24}$/, 'короткий код комнаты');
+    assert.equal((await fetch(base + '/api/p2p?room=' + room + '&part=offer')).status, 200, 'гость забирает приглашение');
+    assert.equal((await fetch(base + '/api/p2p?room=' + room + '&part=answer')).status, 204, 'ответа ещё нет');
+    assert.equal((await fetch(base + '/api/p2p', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ part: 'answer', room, sdp: 'v=0 answer' }) })).status, 204, 'гость кладёт ответ');
+    const answer = await (await fetch(base + '/api/p2p?room=' + room + '&part=answer')).json();
+    assert.equal(answer.sdp, 'v=0 answer', 'ведущий получает ответ');
+    assert.equal((await fetch(base + '/api/p2p?room=' + 'f'.repeat(24) + '&part=offer')).status, 404, 'выдуманной комнаты нет');
+});
+
+test('NET-04: --strict-port never walks to another port, a busy one is named', async () => {
+    // The tunnel and port forwarding point at one fixed port: moving would leave a 502.
+    const busy = net.createServer().listen(0, '127.0.0.1');
+    await new Promise(resolve => busy.once('listening', resolve));
+    const port = busy.address().port;
+    const out = await new Promise(resolve => {
+        const child = spawn(process.execPath, [SERVER, '--port=' + port, '--strict-port'], { cwd: path.dirname(SERVER), stdio: ['ignore', 'pipe', 'pipe'] });
+        let text = '';
+        const timer = setTimeout(() => { child.kill(); resolve(text); }, 8000);
+        const onData = b => { text += String(b); };
+        child.stdout.on('data', onData); child.stderr.on('data', onData);
+        child.on('exit', code => { clearTimeout(timer); resolve(text + '\nexit=' + code); });
+    });
+    busy.close();
+    assert.match(out, /exit=1/, 'занятый порт в строгом режиме — остановка');
+    assert.match(out, /Порт \d+ занят/, 'сообщение называет причину');
+    assert.doesNotMatch(out, /localhost:\d+/, 'на другой порт сервер не уходит');
+});
+
+test('NET-05: launchers pass --strict-port and the client keeps the P2P entry', () => {
+    // The .bat files and the server must agree: a launcher that forgets --strict-port can end up
+    // on a port the tunnel does not forward to.
+    for (const bat of ['nemesis_p2p.bat', 'nemesis_direct_ip.bat', 'nemesis_direct_p2p.bat']) {
+        const text = fs.readFileSync(path.join(HERE, '..', '..', bat), 'utf8');
+        assert.match(text, /--strict-port/, bat + ' запускает сервер на строгом порту');
+        assert.match(text, /\/client\//, bat + ' ждёт именно страницу /client/');
+    }
+    // ?p2p=host / ?p2p=guest is the guest's only transport: without it the launcher opens a page
+    // that tries to reach this machine over the friend's own localhost.
+    assert.match(CLIENT_SRC, /NemesisP2P/, 'клиент снова умеет P2P');
+    assert.match(CLIENT_SRC, /new URLSearchParams\(location\.search\)\.get\('p2p'\)/, 'роль P2P читается из адреса');
+    for (const id of ['p2pPanel', 'p2pHostControls', 'p2pGuestControls', 'tunnelJoinLink', 'directJoinLink']) {
+        assert.match(CLIENT_HTML, new RegExp('id="' + id + '"'), 'в лобби есть ' + id);
+    }
+});
+
+test('ENTRY-02: nemesis.bat opens the port the server really took, not the requested one', () => {
+    const bat = fs.readFileSync(path.join(HERE, '..', 'nemesis.bat'), 'utf8');
+    // 8090 is also the editor's default: when it is busy the server moves up, and a hard-coded
+    // localhost:8090 opened the editor's page instead of the game.
+    assert.doesNotMatch(bat, /start\s+""\s+http:\/\/localhost:%PORT%/i, 'браузер не открывается на запрошенном порту');
+    assert.match(bat, /--port=%PORT%/, 'сервер по-прежнему запускается на выбранном порту');
+    assert.match(bat, /findstr[\s\S]*localhost:/, 'порт берётся из вывода самого сервера');
+    assert.match(bat, /%URL%\/client\//, 'открывается страница игры');
+});
