@@ -131,7 +131,6 @@ export const TURN_VARIANTS = {
 };
 export const normalizeTurnVariant = (variant) => TURN_VARIANTS[variant] ? variant : 'classic';
 export const HOUSE_RULES = [
-    { id: 'elixirReturn', name: 'Возврат эликсиров', text: 'После битвы каждый выпитый в ней эликсир можно вернуть за 1 золото.' },
     { id: 'bombs', name: 'Выбор бомбы и восстановление', text: 'Бомбу выбираете при получении; после битвы использованную бомбу можно восстановить за 2 золота.', needs: 'trail:bombs', needsText: 'Бомбы — из дополнения «По следу монстра»: правило работает, когда включены бомбы.' },
     { id: 'openEvents', name: 'Открытые последствия', text: 'Последствия обоих вариантов карты события видны до выбора.' },
 ];
@@ -149,17 +148,21 @@ export function normalizeExp(exp) {
     if (!out.includes('trail')) out = out.filter(x => !x.startsWith('trail:'));
     else if (!out.some(x => x.startsWith('trail:'))) out.push('trail:bombs');
     if (out.includes('legendary')) {
-        // One monster / one difficulty at most (the last one wins).
         const subs = exp.filter(x => typeof x === 'string' && LEGEND_SUB.test(x));
         const mon = subs.filter(x => x.startsWith('legendary:mon:')).pop();
         const solo = subs.filter(x => x.startsWith('legendary:solo:')).pop();
         out.push(...(subs.includes('legendary:B') ? ['legendary:B'] : []), ...(mon ? [mon] : []), ...(solo ? [solo] : []));
     }
-    // «Скеллиге»: Сирена (the extra-monster set) in the Dagon location.
     if (out.includes('skellige') && exp.includes('skellige:siren')) out.push('skellige:siren');
-    // «Чародеи»: Кащей (the extra-monster set) in the level III stack and decks.
     if (out.includes('mages') && exp.includes('mages:koshchei')) out.push('mages:koshchei');
-    return out;
+    return [...new Set(out)];
+}
+/** Mandatory content and MMR hunting, enforced at the room boundary. */
+export function normalizeLobbyExp(exp, mode = 'custom') {
+    const parts = ['trail', ...TRAIL_PART_IDS.map(x => 'trail:' + x), 'ciri', 'mages', 'skellige', 'skellige:siren', 'mages:koshchei'];
+    const requested = [...(Array.isArray(exp) ? exp : []), ...parts];
+    if (mode === 'mmr') requested.push('legendary');
+    return normalizeExp(requested);
 }
 /** Is a «По следу монстра» part on? `s` is a state/view (with .exp) or an exp array. */
 export const trailOn = (s, part) => { const e = Array.isArray(s) ? s : (s && s.exp) || []; return e.includes('trail') && (e.includes('trail:' + part) || (part === 'bombs' && !e.some(x => x.startsWith('trail:')))); };

@@ -199,7 +199,7 @@ test('Лунная пыль: в следующий ход монстра тип 
 });
 
 test('правило стола: после битвы использованную бомбу можно восстановить за 2 золота', () => {
-    const st = game({ rules: { bombs: true } });
+    const st = game({ balance: 'alt', rules: { bombs: true } });
     const p = st.players[0];
     let b2;
     fight(st, (p) => { b2 = give(st, p, 'BOMB-02'); p.gold = 4; });

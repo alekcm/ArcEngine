@@ -31,7 +31,6 @@ export function createGame(opts) {
     };
     // The alternative balance owns the elixir return itself (unlocked by the Alchemy skill);
     // the printed 1-gold house rule stays classic-only.
-    if (state.balance === 'alt') state.rules.elixirReturn = false;
     let order = opts.players.map((p, i) => i);
     if (opts.randomFirst) shuffle(state, order);
     const lobby = order.map(i => opts.players[i]);

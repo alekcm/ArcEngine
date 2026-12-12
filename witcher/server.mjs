@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process';
 import { createGame, apply, options, actingSeat } from './shared/engine/core.mjs';
 import { viewFor } from './shared/view.mjs';
 import { botCommand } from './shared/bots.mjs';
-import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
+import { SCHOOLS, SCHOOL_ORDER, BOT_NAMES, normalizeRules, normalizeExp, normalizeLobbyExp, normalizeTurnVariant, normalizeBalance } from './shared/data/rules-data.mjs';
 import { MONSTERS, LEGENDS } from './shared/data/gen-data.mjs';
 import { objToMesh } from './tools/obj.mjs';
 import { writeScenarios, SCENARIO_NAMES } from './tools/scenarios.mjs';
@@ -174,7 +174,7 @@ class Socket {
 const room = {
     phase: 'lobby',
     seats: [],      // { token, name, school, bot, socket }
-    settings: { randomFirst: false, seed: '', exp: [], turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
+    settings: { randomFirst: false, seed: '', exp: normalizeLobbyExp(['legendary'], 'custom'), turnVariant: 'classic', balance: 'classic', ...normalizeRules('custom') },   // + mode, rules (house rules)
     state: null,
     undo: [],       // { json, seat, label, self }
     chat: [],
@@ -329,7 +329,7 @@ function onMessage(sock, m) {
                     if (typeof m.settings.turnVariant === 'string') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
                     if (typeof m.settings.balance === 'string') room.settings.balance = normalizeBalance(m.settings.balance);
                     if (m.settings.exp) {
-                        room.settings.exp = normalizeExp(m.settings.exp);
+                        room.settings.exp = normalizeLobbyExp(m.settings.exp, room.settings.mode);
                         for (const o of room.seats) if (!schoolAllowed(o.school)) { o.school = '-'; o.school = freeSchool(); }
                     }
                     if (typeof m.settings.mode === 'string' || (m.settings.rules && typeof m.settings.rules === 'object')) {
@@ -337,6 +337,7 @@ function onMessage(sock, m) {
                         const mode = typeof m.settings.mode === 'string' ? m.settings.mode : room.settings.mode;
                         if (mode === 'custom' && m.settings.rules) room.customRules = { ...(room.customRules || {}), ...m.settings.rules };
                         Object.assign(room.settings, normalizeRules(mode, room.customRules || {}));
+                        room.settings.exp = normalizeLobbyExp(room.settings.exp, mode);
                     }
                 }
                 if (m.addBot && room.seats.length < MAX_SEATS) {
@@ -396,7 +397,7 @@ function onMessage(sock, m) {
             if (loadGame(m.name)) {
                 // Sandboxes take the lobby's current mode and house rules (to try them out).
                 if (/^Песочница/.test(m.name) && room.state) {
-                    Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { balance: normalizeBalance(room.settings.balance), exp: normalizeExp([...(room.state.exp || []), ...(room.settings.exp || [])]) });
+                    Object.assign(room.state, normalizeRules(room.settings.mode, room.settings.rules), { balance: normalizeBalance(room.settings.balance), exp: normalizeLobbyExp([...(room.state.exp || []), ...(room.settings.exp || [])], room.settings.mode) });
                     if (room.state.balance === 'alt') room.state.rules.elixirReturn = false;
                 }
                 notice('Загружена партия: ' + m.name); for (const c of clients) { const i = seatOf(c); c.send({ t: 'welcome', token: i >= 0 ? room.seats[i].token : null, seat: i, build: BUILD }); } broadcastLobby(); broadcastState(); scheduleBots();

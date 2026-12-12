@@ -239,12 +239,11 @@ STEPS.duelCleanup = (state) => {
         state.elixirDiscard.push(...s.usedElixirs);
         if (s.usedBombs.length) { if (!state.bombDiscard) state.bombDiscard = []; state.bombDiscard.push(...s.usedBombs); }
         p.deck = shuffle(state, [...p.deck, ...p.discard.splice(0), ...p.hand.splice(0)]);
-        if (state.rules && state.rules.elixirReturn && s.usedElixirs.length && p.gold > 0) back.push({ op: 'elixirReturnAsk', seat: p.seat, ids: s.usedElixirs.slice() });
         // The alternative balance (the house rule is forced off there): by the Alchemy skill — 1/2/2 potions for 2/1/0 gold, the skill trophy raises the count to 4.
         // The alternative balance (the house rule is forced off there): by the Alchemy skill —
         // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
         // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
-        else if (altOn(state) && s.usedElixirs.length) {
+        if (altOn(state) && s.usedElixirs.length) {
             const lvl = p.skills.alchemy;
             const trophy = hasSkillTrophy(p, 'alchemy');
             const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;
@@ -263,7 +262,7 @@ STEPS.duelCleanup = (state) => {
                 back.push({ op: 'elixirBackAsk', seat: p.seat, ids: s.usedElixirs.slice(), max, price, text });
             }
         }
-        if (state.rules && state.rules.bombs && s.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: s.usedBombs.slice() });
+        if (altOn(state) && state.rules && state.rules.bombs && s.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: s.usedBombs.slice() });
     }
     log(state, `${a.name} и ${d.name}: щит (энергия) восстановлен, все карты перемешаны в колоду`);
     // The defender draws at once: 4 after a win, 3 after a defeat; the attacker draws in phase III.

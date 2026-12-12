@@ -2188,11 +2188,10 @@ STEPS.fightCleanup = (state) => {
     log(state, `${p.name}: ${isMage(p) ? 'энергия установлена на' : 'щит восстановлен до'} ${p.shield}, все карты перемешаны в колоду`);
     // House rule «Возврат эликсиров»: each elixir drunk in this fight may be bought back for 1 gold.
     const back = [];
-    if (state.rules && state.rules.elixirReturn && f.usedElixirs.length && p.gold > 0) back.push({ op: 'elixirReturnAsk', seat: p.seat, ids: f.usedElixirs.slice() });
     // The alternative balance (the house rule is forced off there): by the Alchemy skill —
     // level 1: 1 potion for 2 gold, level 2: 1 for 1 gold, level 3: 2 for 1 gold each,
     // level 4: 2, the first free and the second 1 gold; the skill trophy — 4 for free.
-    else if (altOn(state) && f.usedElixirs.length) {
+    if (altOn(state) && f.usedElixirs.length) {
         const lvl = p.skills.alchemy;
         const trophy = hasSkillTrophy(p, 'alchemy');
         const max = trophy ? 4 : lvl >= 3 ? 2 : lvl >= 1 ? 1 : 0;
@@ -2212,7 +2211,7 @@ STEPS.fightCleanup = (state) => {
         }
     }
     // House rule «Выбор бомбы и восстановление»: used bombs back for 2 gold each (after the elixirs).
-    if (state.rules && state.rules.bombs && f.usedBombs && f.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: f.usedBombs.slice() });
+    if (altOn(state) && state.rules && state.rules.bombs && f.usedBombs && f.usedBombs.length && p.gold >= 2) back.push({ op: 'bombReturnAsk', seat: p.seat, ids: f.usedBombs.slice() });
     if (back.length) push(state, ...back);
 };
 STEPS.elixirReturnAsk = (state, step) => {

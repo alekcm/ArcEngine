@@ -76,12 +76,12 @@ test('баланс: настройка лобби доходит до парти
     const alt = createGame({ seed: 1, players: [{ name: 'A', school: 'wolf' }], balance: 'alt', rules: { elixirReturn: true, bombs: true } });
     assert.equal(alt.balance, 'alt');
     assert.ok(altOn(alt));
-    assert.equal(alt.rules.elixirReturn, false, 'домашнее правило заменено балансом');
+    assert.equal('elixirReturn' in alt.rules, false, 'возврат не является правилом стола');
     assert.equal(alt.rules.bombs, true, 'остальные правила стола не тронуты');
     assert.equal(viewFor(alt, 0).balance, 'alt');
     const cls = createGame({ seed: 1, players: [{ name: 'A', school: 'wolf' }], rules: { elixirReturn: true } });
     assert.equal(cls.balance, 'classic');
-    assert.equal(cls.rules.elixirReturn, true, 'классика сохраняет правило стола');
+    assert.equal('elixirReturn' in cls.rules, false, 'устаревшее правило игнорируется');
     assert.equal(normalizeBalance(cls.balance), 'classic');
 });
 
@@ -384,8 +384,8 @@ test('альт: после битвы возврат по навыку Алхи�
         assert.equal(p.gold, gold, 'возврат бесплатный');
         assert.equal(p.elixirs.length, 4, 'все 4 вернулись');
     }
-    // The house rule stays off in the alternative balance.
-    assert.equal(newGame({ balance: 'alt' }).rules.elixirReturn, false);
+    // Return is governed by the alchemy skill, not a lobby rule.
+    assert.equal('elixirReturn' in newGame({ balance: 'alt' }).rules, false);
 });
 
 // ---------------------------------------------------------------------------------------------

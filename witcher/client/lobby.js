@@ -32,7 +32,6 @@ const EXPANSIONS = [
     ['mages', 'Чародеи', 'пять играбельных чародеев: энергия вместо щита, барьер, доп. эффекты карт за энергию и свой ряд карт'],
     ['ciri', 'Цири и доп. события', 'Цири, новые события исследования, тайные карты и жетоны заданий'],
     ['trail', 'По следу монстра', 'мини-дополнения можно включать по отдельности — уязвимости и особые атаки монстров подключаются следующими'],
-    ['extra', 'Дополнительный монстр', 'новый монстр'],
 ];
 
 export function renderLobby() {
@@ -52,6 +51,7 @@ export function renderLobby() {
     const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
     const solo = L.seats.length === 1;
     const prevActive = document.activeElement && document.activeElement.id;
+    const scrollTop = el.querySelector('.lobby-box')?.scrollTop || 0;
     el.innerHTML = `<div class="lobby-box">
         <h1>Ведьмак: Старый мир<small>Компьютерная версия настольной игры · до 5 игроков по сети, боты, одиночная игра</small></h1>
         <div class="lobby-cols"><div>
@@ -70,16 +70,17 @@ export function renderLobby() {
             ${isHost ? `<label class="check"><input type="checkbox" id="lRandom" ${L.settings.randomFirst ? 'checked' : ''}> Случайный первый игрок</label>
             <div class="row" style="margin-top:8px"><label>Зерно случайности (необязательно)</label><input id="lSeed" maxlength="20" value="${esc(L.settings.seed || '')}" placeholder="любая строка"></div>` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
             <h3>Дополнения</h3>
-            <div class="exp">${EXPANSIONS.map(([id, n, d]) => {
+            <div class="exp">${EXPANSIONS.filter(([id]) => id === 'legendary').map(([id, n, d]) => {
                 const ready = EXPANSIONS_READY.includes(id);
                 const why = !ready ? 'Подключается на следующем этапе' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
                 return `<label class="check" style="${ready ? '' : 'opacity:.5'}" title="${why}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${ready && isHost ? '' : 'disabled'}><span><b>${n}</b> — ${d}</span></label>${id === 'trail' ? trailParts(L, isHost) : id === 'legendary' ? legendParts(L, isHost, solo) : id === 'skellige' ? skelligeParts(L, isHost) : id === 'mages' ? magesParts(L, isHost) : ''}`;
             }).join('')}
-            <div style="margin-top:4px">Дополнения подключаются по очереди: «Цири и доп. события» — играбельная Цири, новые карты исследования, тайные события и жетоны заданий; «По следу монстра» — бомбы, Мантикора, тролль, мутагены, уникальные и мастерские действия.</div></div>
+            <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
             <div class="lobby-actions">${isHost ? btn({ id: 'lStart', label: 'Начать партию', primary: true, key: 'Enter' }) : '<span style="color:var(--dim)">Ждём, пока хозяин начнёт партию…</span>'}</div>
             <div class="lan">Друзья в той же сети подключаются по адресу: ${(L.addresses || []).map(a => `<code>http://${a}:${L.port}/</code>`).join(' ') || '<code>' + location.host + '</code>'}</div>
         </div></div></div>`;
+    el.querySelector('.lobby-box').scrollTop = scrollTop;
     const nameIn = $('lName');
     nameIn.onchange = () => { S.name = nameIn.value; Store.set('name', S.name); send({ t: 'lobby', name: nameIn.value }); };
     if (prevActive === 'lName') { nameIn.focus(); nameIn.setSelectionRange(nameIn.value.length, nameIn.value.length); }
@@ -188,9 +189,9 @@ function modeHtml(L, isHost) {
     const tabs = Object.entries(GAME_MODES).map(([id, m]) => `<button class="mode ${mode === id ? 'on' : ''}" data-mode="${id}" ${isHost ? '' : 'disabled'} title="${esc(m.text)}"><b>${esc(m.name)}</b><small>${esc(m.text)}</small></button>`).join('');
     const alt = (L.settings.balance || 'classic') === 'alt';
     const list = HOUSE_RULES.map(r => {
-        const locked = !isHost || mode === 'mmr' || (alt && r.id === 'elixirReturn');
-        const why = mode === 'mmr' ? 'В игре на MMR все правила стола включены' : !isHost ? 'Настройки выбирает хозяин стола' : alt && r.id === 'elixirReturn' ? 'В альтернативном балансе возврат эликсиров даёт навык Алхимии' : '';
-        const on = !!rules[r.id] && !(alt && r.id === 'elixirReturn');
+        const locked = !isHost || mode === 'mmr' || false;
+        const why = mode === 'mmr' ? 'В игре на MMR все правила стола включены' : !isHost ? 'Настройки выбирает хозяин стола' : '';
+        const on = !!rules[r.id] && !false;
         return `<label class="check rule ${locked ? 'locked' : ''}" title="${esc(why)}"><input type="checkbox" data-rule="${r.id}" ${on ? 'checked' : ''} ${locked ? 'disabled' : ''}><span><b>${esc(r.name)}</b> — ${esc(r.text)}${r.needsText ? `<em>${esc(r.needsText)}</em>` : ''}</span></label>`;
     }).join('');
     return `<div class="modes">${tabs}</div><div class="rules">${list}</div>`;
