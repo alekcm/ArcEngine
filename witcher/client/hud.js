@@ -2,7 +2,7 @@
 // tableau, log/chat, move payment and the map tooltip.
 import { S, $, cmd, send, me, btn, toast } from './ctx.js';
 import { bombOf } from '/shared/data/bombs-data.mjs';
-import { icon, TERRAIN_COLOR } from './icons.js';
+import { icon, TERRAIN_COLOR, SKILL_ICON } from './icons.js';
 import { actionCard, monsterCard, elixirCard, bombCard, eventCard, mutagenCard, trophyLabel, trophyCard, artCss, esc, fxText, bigMonsterCard, bigMonsterBack, legendCard, ruinToken } from './cards.js';
 import { BIG, ROMAN as VROMAN, vulnText } from '/shared/data/vuln-data.mjs';
 import { MUTAGEN } from '/shared/data/trail-data.mjs';
@@ -13,7 +13,7 @@ import { SCHOOLS, SKILLS, SKILL_NAME, skillName, isMage, TERRAIN_NAME, COLOR_NAM
 import { CARDS, LOC, MONSTER, POTION } from '/shared/engine/util.mjs';
 import { movePaymentError } from '/shared/engine/turn.mjs';
 import { isMuted, setMuted, sfx } from './sound.js';
-import { schoolInfoHtml, growthInfoHtml } from './character-info.js';
+import { schoolInfoHtml } from './character-info.js';
 
 const WIN = TROPHIES_TO_WIN || 4;
 const skillIc = { combat: 'combat', defense: 'defense', alchemy: 'alchemy', spec: 'spec' };
@@ -46,13 +46,13 @@ function renderPlayers(v) {
         const sc = SCHOOLS[p.school];
         const tr = Array.from({ length: WIN }, (_, i) => `<i class="${i < p.track ? 'on' : ''}"></i>`).join('');
         const tracks = ['forest', 'mountain', 'water'].map(t => `<span class="c-${t}" title="Жетон следа: ${TERRAIN_NAME[t]}">${icon('track', p.trackTokens[t] ? 'on' : '')}</span>`).join('');
-        return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" title="Нажмите, чтобы посмотреть способности и развитие персонажа">
-            <div class="hd">${p.bot ? icon('bot', '', 'Бот') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small>${v.turnVariant === 'rounds' && (v.roundPassed || []).includes(p.seat) ? '<small style="color:var(--gold2)" title="Игрок уже завершил раунд и ходит только в следующем"> · раунд окончен</small>' : ''}<button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Развитие персонажа ${esc(p.name)}" title="Способность, уровни и план развития">?</button></div>
+        return `<div class="pl panel ${p.seat === act ? 'active' : ''} ${p.seat === S.you ? 'me' : ''}" style="--sc:${sc.color}" data-seat="${p.seat}" title="Нажмите, чтобы посмотреть информацию о персонаже">
+            <div class="hd">${p.bot ? icon('bot', '', 'Бот') : ''}<span class="nm">${esc(p.name)}</span><small style="color:var(--dim)">${esc(sc.name)} · ур. ${p.level}</small>${v.turnVariant === 'rounds' && (v.roundPassed || []).includes(p.seat) ? '<small style="color:var(--gold2)" title="Игрок уже завершил раунд и ходит только в следующем"> · раунд окончен</small>' : ''}<button type="button" class="pl-info" data-player-info="${p.seat}" aria-label="Информация о персонаже ${esc(p.name)}" title="Способность и уровни специализации">?</button></div>
             <div class="stats">
                 <span class="c-gold" title="Золото">${icon('coin')}${p.gold}</span>
                 <span title="Карты в руке">${icon('hand')}${p.handCount}</span>
                 <span title="Колода">${icon('deck')}${p.deckCount}</span>
-                ${isMage(p) ? `<span class="c-shield" title="Энергия (вне битвы — до уровня мудрости)">${icon('spec')}${p.shield}</span>` : `<span class="c-shield" title="Щит">${icon('shield')}${p.shield}</span>`}
+                ${isMage(p) ? `<span class="c-shield" title="Энергия (вне битвы — до уровня мудрости)">${icon('wisdom')}${p.shield}</span>` : `<span class="c-shield" title="Щит">${icon('shield')}${p.shield}</span>`}
                 <span title="${esc(elixirCategory(v, p) + (p.elixirs.length ? ': ' + p.elixirs.map(id => potionName(v, p, id) + ((p.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : ''))}" style="color:#7fd0b4">${icon('elixir')}${p.elixirs.length}</span>
                 ${(p.bombs || []).length ? `<span title="Бомбы: ${esc(p.bombs.map(b => bombOf(b).name).join(', '))}" class="c-bomb">${icon('bomb')}${p.bombs.length}</span>` : ''}
                 ${(p.mutagens || []).length ? `<span title="${esc(mutagenCategory(v, p))}: ${esc(p.mutagens.map(m => mutagenName(v, p, m)).join(', '))}" style="color:#9fd6e6">${icon('alchemy')}${p.mutagens.length}</span>` : ''}
@@ -63,7 +63,7 @@ function renderPlayers(v) {
                 ${p.secretCount ? `<span title="Тайные события (зачитает другому игроку)">${icon('card')}${p.secretCount}</span>` : ''}
                 <span class="tracks">${tracks}</span>
             </div>
-            <div class="skills">${SKILLS.map(s => `<span title="${skillName(p, s)}">${icon(skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
+            <div class="skills">${SKILLS.map(s => `<span title="${skillName(p, s)}">${icon(isMage(p) && s === 'defense' ? 'wisdom' : skillIc[s])}${p.skills[s]}</span>`).join('')}</div>
             <div class="troph" title="${esc(p.trophies.map(trophyLabel).join(', ') || 'Трофеев нет')}">${tr}<small>${p.track}/${WIN} трофеев${v.legend ? ` · броня ${ARMOR[v.legend.side][Math.min(4, p.track)]}` : ''}</small></div>
         </div>`;
     }).join('');
@@ -79,7 +79,9 @@ function renderTop(v) {
     $('topbar').innerHTML = `<span class="round">Раунд ${v.round}</span>
         ${p ? `<span class="who" style="--sc:${SCHOOLS[p.school].color}"><i></i>${esc(p.name)}</span>` : ''}
         <div class="phases">${step(1, 'I. Путь')}${step(2, v.fight ? 'II. Битва' : 'II. Битва / медитация / исследование')}${step(3, 'III. Развитие')}</div>
+        ${S.you != null && v.players[S.you] ? btn({ id: 'topDeck', label: 'Моя колода', icon: icon('deck'), small: true }).replace('<button', '<button title="Все карты колоды, вместе с рукой и сбросом"') : ''}
         ${v.solo ? '<span style="color:var(--dim)">Одиночная игра</span>' : ''}${modeTag(v)}`;
+    const deck = $('topDeck'); if (deck) deck.onclick = () => openMyDeck();
 }
 /** Mode badge with the active house rules in its tooltip; the alt balance gets its own mark. */
 function modeTag(v) {
@@ -123,6 +125,7 @@ function legendSlot(v) {
         <div class="inf"><b>${esc(m.name)} <span class="lvb" title="Памятка «Легендарной охоты», сторона ${L.side}: броня по шкале трофеев ${arm.join('/')}">${L.side}</span></b>
         <small>${icon('move')}${esc(LOC[L.loc].name)} · ${icon('shield')}броня ${arm.join('/')}${myArmor != null ? ` (для вас ${myArmor})` : ''}</small>
         <small>${icon('deck')}перемещение: ${L.moveDeck}${L.solo ? ' (одиночная — без замешивания)' : ''} · руины на поле ${L.ruins.length}, в запасе ${L.ruinPool}</small>
+        <div class="legend-open">${btn({ label: 'Открыть карту', icon: icon('eye'), small: true, data: 'data-show-legend="1"' })}</div>
         ${mine.length ? `<div class="ruins-row" title="Ваши жетоны руин: каждый сбрасывает 1 карту из запаса жизни монстра${v.solo ? ' (одиночная игра — 1 за каждые 2)' : ''}">${mine.map(id => ruinToken(id)).join('')}</div>` : ''}</div></div>`;
 }
 /** «Скеллиге»: the Dagon track (calm/danger ranges), ships, and the decks. */
@@ -151,12 +154,21 @@ function renderMonsters(v) {
             <div class="inf"><b>${esc(m.name)} <span class="lvb">${['', 'I', 'II', 'III'][m.level]}</span></b>
             <small>${icon(s.terrain, 'c-' + s.terrain)}${esc(LOC[s.token] ? LOC[s.token].name : '?')} · жизнь ${m.life} ${hunters}${vulnTxt}</small></div></div>`;
     }).join('');
-    for (const el of $('monsters').querySelectorAll('.mslot[data-legend]')) el.onclick = () => {
-        const L = S.view.legend; if (!L) return;
-        S.board && S.board.focus(L.loc);
-        openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legview">${legendCard(L.mon, { big: true })}
-            <p>Броня (сторона ${L.side}) по числу трофеев 0–4: ${ARMOR[L.side].join(' / ')} — столько урона поглощается в каждом вашем ходу битвы. Запас жизни: 20 боевых карт минус ваши жетоны руин. Победа над монстром — победа в игре.</p></div>`);
-    };
+    for (const el of $('monsters').querySelectorAll('.mslot[data-legend]')) {
+        const show = () => {
+            const L = S.view.legend; if (!L) return;
+            S.board && S.board.focus(L.loc);
+            openViewer(MONSTER[L.mon].name + ' — легендарный монстр', `<div class="legview">${legendCard(L.mon, { big: true })}
+                <p>Броня (сторона ${L.side}) по числу трофеев 0–4: ${ARMOR[L.side].join(' / ')} — столько урона поглощается в каждом вашем ходу битвы. Запас жизни: 20 боевых карт минус ваши жетоны руин. Победа над монстром — победа в игре.</p></div>`, 'legend-viewer');
+        };
+        el.onclick = show;
+        el.setAttribute('role', 'button');
+        el.tabIndex = 0;
+        el.setAttribute('aria-label', `Открыть карту легендарного монстра: ${MONSTER[S.view.legend.mon].name}`);
+        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); show(); } };
+        const openButton = el.querySelector('[data-show-legend]');
+        if (openButton) openButton.onclick = (e) => { e.stopPropagation(); show(); };
+    }
     for (const el of $('monsters').querySelectorAll('.mslot[data-slot]')) {
         const s = v.slots[Number(el.dataset.slot)];
         const show = () => {
@@ -210,7 +222,7 @@ function renderActions(v) {
     const L = o.loc;
     if (L && L.kind) {
         if (L.kind === 'school' && !L.err) {
-            for (const c of L.choices) parts.push(btn({ label: `${esc(c.label)} · ${c.cost}`, icon: icon(skillIc[c.id]), why: c.err, data: `data-loc-skill="${c.id}"` }));
+            for (const c of L.choices) parts.push(btn({ label: `${esc(c.label)} · ${c.cost}`, icon: icon(isMage(p) && c.id === 'defense' ? 'wisdom' : skillIc[c.id]), why: c.err, data: `data-loc-skill="${c.id}"` }));
         } else if (L.kind === 'hunt' && !L.err) {
             for (const c of L.choices) parts.push(btn({ label: `Выследить: ${esc(c.label)}`, icon: icon('track'), why: c.err, data: `data-loc-slot="${c.id}"` }));
             parts.push(btn({ label: 'Только +1 золото', icon: icon('coin'), data: 'data-loc-slot=""' }));
@@ -462,26 +474,23 @@ export function mapTip(loc, x, y) {
 // ---------------------------------------------------------------------------------------------
 // Viewers
 // ---------------------------------------------------------------------------------------------
-/** Own cards in one viewer: everything the player owns — the deck (`deckIds`, sorted, the draw
- *  order stays secret), the hand in hand order and the discard top first. Cards removed from
- *  the game belong to none of these and are not shown. Opened from the player's panel and from
- *  a choice window's «Колода» button. */
+/** Public composition of the player's deck: draw pile, hand and discard are shown together,
+ *  without revealing their zones or draw order. Cards removed from the game are omitted. */
 export function openMyDeck() {
     const p = me();
     if (!p) return;
     const byCard = (a, b) =>
         ((CARDS[a] && CARDS[a].cost) || 0) - ((CARDS[b] && CARDS[b].cost) || 0)
         || String((CARDS[a] && CARDS[a].name) || a).localeCompare(String((CARDS[b] && CARDS[b].name) || b), 'ru');
-    const deck = (p.deckIds || []).slice().sort(byCard);
-    const hand = (p.hand || []).slice();
-    const disc = (p.discard || []).slice().reverse(); // top first, as in the discard viewer
-    const group = (title, ids) => `<h3 style="width:100%;margin:10px 0 4px;color:var(--gold)">${esc(title)} (${ids.length})</h3>`
-        + (ids.length ? ids.map(id => actionCard(id, { small: true })).join('') : '<span style="color:var(--dim)">Пусто</span>');
-    openViewer(`Мои карты — колода ${deck.length}, рука ${hand.length}, сброс ${disc.length}`,
-        group('Колода', deck) + group('Рука', hand) + group('Сброс — сверху первая', disc));
+    const cards = (p.cardIds || [...(p.deckIds || []), ...(p.hand || []), ...(p.discard || [])]).slice().sort(byCard);
+    const html = `<h3 style="width:100%;margin:10px 0 4px;color:var(--gold)">Карты в колоде (${cards.length})</h3>`
+        + (cards.length ? cards.map(id => actionCard(id, { small: true })).join('') : '<span style="color:var(--dim)">Пусто</span>');
+    openViewer(`Карты в колоде (${cards.length})`, html, 'deck-viewer');
 }
-export function openViewer(title, html) {
+export function openViewer(title, html, viewClass = '') {
     const el = $('viewer');
+    el.classList.remove('deck-viewer', 'player-viewer', 'legend-viewer');
+    if (viewClass) el.classList.add(viewClass);
     el.innerHTML = `<div class="box"><h2>${esc(title)} ${btn({ id: 'vClose', label: '', icon: icon('close'), small: true, key: 'Esc' })}</h2><div class="cards">${html}</div></div>`;
     el.classList.remove('hidden');
     $('vClose').onclick = () => el.classList.add('hidden');
@@ -515,28 +524,34 @@ export function openPlayer(seat) {
     const sc = SCHOOLS[p.school];
     const trophies = p.trophies.map(t => `<div style="display:flex;flex-direction:column;gap:4px;align-items:center">${t.kind === 'monster' ? monsterCard(t.id, { trophy: true, cls: 'trophy-card' }) : trophyCard(t, p)}</div>`).join('');
     const locationName = LOC[p.loc]?.name || 'выбирает начальную локацию';
-    const growth = growthInfoHtml(p, { balance: S.view.balance || 'classic', exp: S.view.exp || [] });
-    const school = schoolInfoHtml(p.school, { skills: p.skills });
+    const school = schoolInfoHtml(p.school, { skills: p.skills, balance: S.view.balance || 'classic' });
     const own = seat === S.you;
     const tracks = Object.entries(p.trackTokens || {}).map(([terrain, has]) => `${TERRAIN_NAME[terrain] || terrain}: ${has ? 'жетон получен' : 'нет жетона'}`).join(' · ');
     const quests = (p.quests || []).map(q => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(q.id, { small: true, stage: 'outcome', pick: questPick(q.id), mage: isMage(p) })}<span style="color:#d8ccb7;font-size:12px">→ ${esc((q.locs || [q.loc]).map(n => LOC[n]?.name || n).join(' / '))}</span></div>`).join('');
     const huntInfo = (p.hunts || []).map(h => `${TERRAIN_NAME[h.terrain] || h.terrain}: ${esc(LOC[h.loc]?.name || 'локация скрыта')}`).join(' · ');
-    const deckIds = (p.deckIds || []).slice().sort((a, b) => ((CARDS[a]?.cost || 0) - (CARDS[b]?.cost || 0)) || String(CARDS[a]?.name || a).localeCompare(String(CARDS[b]?.name || b), 'ru'));
-    const deckCardsHtml = deckIds.map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>';
-    const combinedCards = own
-        ? `<h3 style="width:100%;margin:6px 0;color:var(--gold)">Колода и рука (${deckIds.length + (p.hand || []).length} карт)</h3><div style="width:100%;color:#d8ccb7">Колода: ${deckIds.length} · рука: ${(p.hand || []).length} · сброс: ${(p.discard || []).length} · удалено: ${(p.removed || []).length}</div><h4 style="width:100%;margin:8px 0 2px;color:#d8ccb7">Колода</h4>${deckCardsHtml}<h4 style="width:100%;margin:8px 0 2px;color:#d8ccb7">Карты в руке</h4>${(p.hand || []).map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>'}`
-        : `<h3 style="width:100%;margin:6px 0;color:var(--gold)">Колода и рука</h3><div style="width:100%;color:#d8ccb7">Колода: ${deckIds.length} · рука: ${p.handCount} (состав руки скрыт)</div><h4 style="width:100%;margin:8px 0 2px;color:#d8ccb7">Состав колоды</h4>${deckCardsHtml}`;
-    const actions = own ? `<div style="width:100%;margin:8px 0;padding:10px;border:1px solid #657b79;border-radius:8px;background:#152526"><b style="color:var(--gold)">Найти место действия на карте</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px">${[['elixir','Получить зелье'],['combat','Повысить бой'],['defense','Повысить защиту'],['alchemy','Повысить алхимию'],['spec','Повысить специализацию'],['hunt','Найти место для следа'],['quest','Мои квесты']].map(([id,label]) => `<button class="btn small" data-loc-search="${id}">${label}</button>`).join('')}</div><small style="display:block;margin-top:6px;color:#aabbb8">Подсветка показывает локации с подходящим действием; она не перемещает ведьмака и не выбирает маршрут.</small></div>` : '';
-    openViewer(`${p.name} — ${sc.school}`, `<div style="width:100%;color:#d8ccb7;margin-bottom:8px">Сейчас: ${esc(locationName)}. Уровень ${p.level}. ${SKILLS.map(s => `${skillName(p, s)} ${p.skills[s]}`).join(', ')}. Трофеи ведьмаков в запасе: ${p.witcherTrophies}. Побеждено монстров: ${p.monstersDefeated}. Золото: ${p.gold}.</div>
-        ${actions}${growth}${school}${combinedCards}
-        <h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Жетоны следов</h3><div style="width:100%;color:#d8ccb7">${tracks || 'Нет данных'}${huntInfo ? `<br>Активные выслеживания: ${huntInfo}` : ''}${(S.view.traps || []).some(t => t.owner === seat) ? `<br>Квестовые жетоны: ${(S.view.traps || []).filter(t => t.owner === seat).map(t => esc(LOC[t.loc]?.name || 'локация скрыта')).join(', ')}` : ''}${p.secretCount ? `<br>Секретные события: ${p.secretCount}` : ''}</div>
-        ${quests ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Задания / квесты (${p.quests.length})</h3>${quests}` : ''}
-        <h3 style="width:100%;margin:6px 0;color:var(--gold)">Трофеи (${p.track}/${WIN})</h3>${trophies || '<span style="color:var(--dim)">Пока нет</span>'}
-        ${(p.mutagens || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">${esc(mutagenCategory(S.view, p))} (${p.mutagens.length})</h3>${p.mutagens.map(id => mutagenCard(id, { owner: p })).join('')}` : ''}
-        ${(p.elixirs || []).length || (p.bombs || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">${esc(elixirCategory(S.view, p))} (${p.elixirs.length})${(p.bombs || []).length ? ` · бомбы (${p.bombs.length})` : ''}</h3><div style="width:100%;color:#d8ccb7">${p.elixirs.map(id => esc(potionName(S.view, p, id)) + ((p.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') || 'нет'}${(p.bombs || []).length ? ` · ${p.bombs.map(b => esc(bombOf(b).name)).join(', ')}` : ''}</div>` : ''}
-        ${p.gear.length || (p.keeps || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Снаряжение и спутники</h3>${p.gear.map(id => eventCard(id, { small: true, mage: isMage(p) })).join('')}${(p.keeps || []).map(k => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(k.card, { small: true, stage: 'outcome', pick: k.id.slice(-1) === 'A' ? 'a' : 'b', mage: isMage(p) })}<span style="color:#d8ccb7;font-size:12px">${esc(k.name)}</span></div>`).join('')}` : ''}
-        ${(p.gifts || []).length ? `<h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Дары Дагона (${p.gifts.length})</h3>${p.gifts.map(g => giftCard(g)).join('')}` : ''}
-        <h3 style="width:100%;margin:12px 0 6px;color:var(--gold)">Сброс (${p.discard.length}) — сверху первая</h3>${p.discard.slice().reverse().map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>'}`);
+    const allCards = (p.cardIds || [...(p.deckIds || []), ...(p.hand || []), ...(p.discard || [])]).slice().sort((a, b) => ((CARDS[a]?.cost || 0) - (CARDS[b]?.cost || 0)) || String(CARDS[a]?.name || a).localeCompare(String(CARDS[b]?.name || b), 'ru'));
+    const allCardsHtml = allCards.map(id => actionCard(id, { small: true })).join('') || '<span style="color:var(--dim)">Пусто</span>';
+    const metrics = `<div class="player-metrics">
+        <span title="Уровень ${p.level}">${icon('level')}<b>${p.level}</b></span>
+        ${SKILLS.map(skill => `<span title="${esc(skillName(p, skill))} ${p.skills[skill]}">${icon(isMage(p) && skill === 'defense' ? 'wisdom' : SKILL_ICON[skill])}<b>${p.skills[skill]}</b></span>`).join('')}
+        <span title="Золото">${icon('coin')}<b>${p.gold}</b></span>
+        <span title="Трофеи ведьмака">${icon('trophy')}<b>${p.witcherTrophies}</b></span>
+        <span title="Побеждено монстров">${icon('skull')}<b>${p.monstersDefeated}</b></span>
+    </div><div class="player-location">${icon('explore')} ${esc(locationName)}</div>`;
+    const actions = own ? `<div class="player-actions"><b>Найти место действия на карте</b><div>${[['elixir','Получить зелье'],['combat','Повысить бой'],['defense','Повысить защиту'],['alchemy','Повысить алхимию'],['spec','Повысить специализацию'],['hunt','Найти место для следа'],['quest','Мои квесты']].map(([id,label]) => `<button class="btn small" data-loc-search="${id}">${label}</button>`).join('')}</div><small>Отмеченные локации подходят для действия; карта не перемещает ведьмака.</small></div>` : '';
+    openViewer(`${p.name} — ${sc.school}`, `<div class="player-sheet">
+        ${metrics}
+        ${school}
+        <section class="player-cards"><h3>Карты в колоде (${allCards.length})</h3><div class="player-card-list">${allCardsHtml}</div></section>
+        <section class="player-summary"><h3>Следы и задания</h3><div>${tracks || 'Нет жетонов следа'}${huntInfo ? `<br>Выслеживание: ${huntInfo}` : ''}${(S.view.traps || []).some(t => t.owner === seat) ? `<br>Квестовые жетоны: ${(S.view.traps || []).filter(t => t.owner === seat).map(t => esc(LOC[t.loc]?.name || 'локация скрыта')).join(', ')}` : ''}${p.secretCount ? `<br>Секретные события: ${p.secretCount}` : ''}</div>
+        ${quests ? `<h4>Задания / квесты (${p.quests.length})</h4><div class="player-inline-cards">${quests}</div>` : ''}</section>
+        <section class="player-trophies"><h3>Трофеи (${p.track}/${WIN})</h3><div class="player-inline-cards">${trophies || '<span style="color:var(--dim)">Пока нет</span>'}</div></section>
+        ${(p.mutagens || []).length ? `<section><h3>${esc(mutagenCategory(S.view, p))} (${p.mutagens.length})</h3><div class="player-inline-cards">${p.mutagens.map(id => mutagenCard(id, { owner: p })).join('')}</div></section>` : ''}
+        ${(p.elixirs || []).length || (p.bombs || []).length ? `<section><h3>${esc(elixirCategory(S.view, p))} (${p.elixirs.length})${(p.bombs || []).length ? ` · бомбы (${p.bombs.length})` : ''}</h3><div>${p.elixirs.map(id => esc(potionName(S.view, p, id)) + ((p.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') || 'нет'}${(p.bombs || []).length ? ` · ${p.bombs.map(b => esc(bombOf(b).name)).join(', ')}` : ''}</div></section>` : ''}
+        ${p.gear.length || (p.keeps || []).length ? `<section><h3>Снаряжение и спутники</h3><div class="player-inline-cards">${p.gear.map(id => eventCard(id, { small: true, mage: isMage(p) })).join('')}${(p.keeps || []).map(k => `<div style="display:flex;flex-direction:column;align-items:center;gap:4px">${eventCard(k.card, { small: true, stage: 'outcome', pick: k.id.slice(-1) === 'A' ? 'a' : 'b', mage: isMage(p) })}<span style="color:#d8ccb7;font-size:12px">${esc(k.name)}</span></div>`).join('')}</div></section>` : ''}
+        ${(p.gifts || []).length ? `<section><h3>Дары Дагона (${p.gifts.length})</h3><div class="player-inline-cards">${p.gifts.map(g => giftCard(g)).join('')}</div></section>` : ''}
+        ${actions}
+    </div>`, 'player-viewer');
     for (const b of $('viewer').querySelectorAll('[data-loc-search]')) b.onclick = (e) => {
         e.stopPropagation();
         const action = b.dataset.locSearch;

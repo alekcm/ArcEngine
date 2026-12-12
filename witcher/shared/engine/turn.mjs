@@ -195,13 +195,14 @@ STEPS.defReward = (state, step) => {
     const inDeck = deck.filter(id => CARDS[id] && CARDS[id].cost === cost);
     const from = inDeck.length ? 'deck' : 'row';
     const pool = inDeck.length ? inDeck : allRowCards(state).filter(id => CARDS[id] && CARDS[id].cost === cost);
-    if (!pool.length) { log(state, `${p.name}: навык Защиты — карты стоимости ${cost} нет ни в колоде, ни в ряду`); return; }
-    const ids = [];
-    while (ids.length < Math.min(3, pool.length)) {
-        const id = pool[randInt(state, pool.length)];
-        if (!ids.includes(id)) ids.push(id);
-    }
-    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ui: 'defReward', ids, min: 1, max: 1, title: 'Навык защиты', text: `Защита ${level}: бесплатно возьмите в сброс одну из этих карт базовой стоимости ${cost}.`, op: 'defRewardTake', args: { seat: p.seat, from } });
+    if (!pool.length) { log(state, `${p.name}: навык ${isMage(p) ? 'Мудрости' : 'Защиты'} — карты стоимости ${cost} нет ни в колоде, ни в ряду`); return; }
+    // Card IDs can have distinct mechanics but identical printed names. Offer no more than one
+    // copy of each name so the three choices are genuinely different to the player.
+    const distinct = [...new Map(pool.map(id => [CARDS[id].name, id])).values()];
+    shuffle(state, distinct);
+    const ids = distinct.slice(0, 3);
+    const skillLabel = isMage(p) ? 'Мудрость' : 'Защита';
+    ask(state, { seat: p.seat, kind: 'cards', from: 'row', ui: 'defReward', ids, min: 1, max: 1, title: `Навык ${skillGen(p, 'defense')}`, text: `${skillLabel} ${level}: бесплатно возьмите в сброс одну из этих карт базовой стоимости ${cost}.`, op: 'defRewardTake', args: { seat: p.seat, from } });
 };
 STEPS.defRewardTake = (state, step) => {
     const p = state.players[step.seat];
@@ -256,7 +257,7 @@ STEPS.recipeAsk = (state, step) => {
             : 'Выберите зелье: его рецепт будет улучшен до конца партии — все копии этого зелья усилятся, и вы сразу возьмёте одну копию себе.')
             + ' Наведите курсор на зелье — увидите улучшенную версию.',
         op: 'recipeTake', args: { seat: p.seat },
-        ...(canMut ? { skipLabel: 'Взять мутагены вместо рецепта' } : {}),
+        ...(canMut ? { skipLabel: `Взять ${altOn(state) && isMage(p) ? 'глифы' : 'мутагены'} вместо рецепта` } : {}),
     });
 };
 STEPS.recipeTake = (state, step) => {

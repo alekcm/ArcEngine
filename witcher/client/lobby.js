@@ -30,11 +30,13 @@ export function renderLobby() {
     const isHost = mySeat && mySeat.host;
     const mySchool = mySeat ? mySeat.school : 'wolf';
     const taken = new Set(L.seats.filter((s, i) => i !== S.you).map(s => s.school));
-    const schools = Object.entries(SCHOOLS).map(([k, sc]) => {
+    const schoolKeys = [...SCHOOL_ORDER, 'manticore', 'ciri', ...Object.keys(SCHOOLS).filter(k => !SCHOOL_ORDER.includes(k) && !['manticore', 'ciri'].includes(k))];
+    const schools = schoolKeys.map(k => {
+        const sc = SCHOOLS[k];
         const open = sc.base || (L.settings.exp || []).includes(sc.exp);
         const cls = k === mySchool ? 'sel' : (taken.has(k) || !open) ? 'taken' : '';
         const why = !open ? `Включите дополнение ${SCHOOL_NEEDS[sc.exp] || ''}` : taken.has(k) ? 'Уже выбрано другим игроком' : '';
-        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" title="Подробно: способность и развитие по уровням">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
+        return `<div class="school ${cls}" data-school="${k}" style="--sc:${sc.color}" ${why ? `title="${esc(why)}"` : ''}><div class="school-head"><b>${esc(sc.mage ? `${sc.hero} · ${sc.school.toLowerCase()}` : sc.school)}</b><button class="school-info" type="button" data-school-info="${k}" aria-label="Подробнее о ${esc(sc.hero)}" title="Способность и эффекты уровней специализации">?</button></div>${!open ? '<small class="school-locked">Нужно дополнение</small>' : ''}</div>`;
     }).join('');
     const seats = L.seats.map(s => `<div class="seat" style="--sc:${SCHOOLS[s.school].color}"><span class="dot"></span><span class="nm">${s.bot ? icon('bot') + ' ' : ''}${esc(s.name)}</span><span class="tag ${s.host ? 'host' : ''}">${s.host ? 'хозяин' : s.bot ? 'бот' : s.online ? 'в сети' : 'не в сети'} · ${esc(SCHOOLS[s.school].name)}</span>${isHost && s.id !== S.you ? btn({ label: '', icon: icon('close'), small: true, data: `data-kick="${s.id}"` }) : ''}</div>`).join('');
     const solo = L.seats.length === 1;
@@ -55,13 +57,16 @@ export function renderLobby() {
             ${turnVariantHtml(L, isHost)}
             ${balanceHtml(L, isHost)}
             ${modeHtml(L, isHost)}
-            ${isHost ? `<label class="check"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
+            ${isHost ? `<label class="check ${mode === 'mmr' ? 'locked' : ''}" title="${mode === 'mmr' ? 'Первый игрок определяется случайно в MMR' : ''}"><input type="checkbox" id="lRandom" ${mode === 'mmr' || L.settings.randomFirst ? 'checked' : ''} ${mode === 'mmr' ? 'disabled' : ''}> Случайный первый игрок</label>
 ` : '<div style="color:var(--dim)">Настройки выбирает хозяин стола.</div>'}
             <h3>Дополнения</h3>
             <div class="exp">${EXPANSIONS.filter(([id]) => id === 'legendary').map(([id, n, d]) => {
                 const ready = EXPANSIONS_READY.includes(id);
                 const why = !ready ? 'Подключается на следующем этапе' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
-                return `<label class="check" style="${ready ? '' : 'opacity:.5'}" title="${why}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${ready && isHost ? '' : 'disabled'}><span><b>${n}</b> — ${d}</span></label>${legendParts(L, isHost, solo)}`;
+                const mmrLock = mode === 'mmr' && id === 'legendary';
+                const disabled = !ready || !isHost || mmrLock;
+                const title = mmrLock ? 'Легендарная охота обязательна в игре на MMR' : why;
+                return `<label class="check ${mmrLock ? 'locked' : ''}" style="${ready ? '' : 'opacity:.5'}" title="${esc(title)}"><input type="checkbox" data-exp="${id}" ${(L.settings.exp || []).includes(id) ? 'checked' : ''} ${disabled ? 'disabled' : ''}><span><b>${n}</b> — ${d}</span></label>${legendParts(L, isHost, solo)}`;
             }).join('')}
             <div style="margin-top:4px">«По следу монстра», «Цири и доп. события», «Чародеи» и «Скеллиге» всегда включены.</div></div>
             ${isHost && L.saves && L.saves.length ? `<h3>Сохранённые партии</h3><div class="saves">${L.saves.slice(0, 16).map(n => btn({ label: esc(n), small: true, data: `data-load="${esc(n)}"`, icon: icon('save') })).join('')}</div>` : ''}
@@ -75,7 +80,7 @@ export function renderLobby() {
     for (const b of el.querySelectorAll('[data-school-info]')) b.onclick = (e) => {
         e.stopPropagation();
         const sc = SCHOOLS[b.dataset.schoolInfo];
-        openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(b.dataset.schoolInfo));
+        openViewer(`${sc.hero} — ${sc.school}`, schoolInfoHtml(b.dataset.schoolInfo, { balance: L.settings.balance || 'classic' }));
     };
     for (const c of el.querySelectorAll('.school')) c.onclick = () => { if (!c.classList.contains('taken')) send({ t: 'lobby', school: c.dataset.school }); };
     for (const b of el.querySelectorAll('[data-kick]')) b.onclick = () => send({ t: 'lobby', kick: Number(b.dataset.kick) });
@@ -85,7 +90,7 @@ export function renderLobby() {
     on('lRandom', 'onchange', (e) => send({ t: 'lobby', settings: { randomFirst: e.target.checked } }));
     on('lStart', 'onclick', () => send({ t: 'start' }));
     for (const b of el.querySelectorAll('[data-mode]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { mode: b.dataset.mode } }); };
-    for (const b of el.querySelectorAll('[data-turn-variant]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { turnVariant: b.dataset.turnVariant } }); };
+    for (const b of el.querySelectorAll('[data-turn-variant]')) b.onclick = () => { if (isHost && mode !== 'mmr') send({ t: 'lobby', settings: { turnVariant: b.dataset.turnVariant } }); };
     for (const b of el.querySelectorAll('[data-balance]')) b.onclick = () => { if (isHost) send({ t: 'lobby', settings: { balance: b.dataset.balance } }); };
     for (const c of el.querySelectorAll('[data-exp]')) c.onchange = () => {
         let exp = [...el.querySelectorAll('[data-exp]:checked')].map(x => x.dataset.exp);
@@ -133,12 +138,14 @@ function trailParts(L, isHost) {
 /** «Легендарная охота»: memo side A/B, the monster (or random), the solo difficulty (rules pp. 3, 7). */
 function legendParts(L, isHost, solo) {
     const o = legendOpts(L.settings.exp);
-    const on = !!o, dis = on && isHost ? '' : 'disabled';
+    const on = !!o, mmr = (L.settings.mode || 'custom') === 'mmr';
+    const dis = on && isHost ? '' : 'disabled';
+    const quickDis = on && isHost && !mmr ? '' : 'disabled';
     const exp = L.settings.exp || [];
     const why = !on ? 'Сначала включите «Легендарную охоту»' : !isHost ? 'Дополнения выбирает хозяин стола' : '';
     const opt = (v, t, sel) => `<option value="${v}" ${sel ? 'selected' : ''}>${esc(t)}</option>`;
-    return `<div class="subexp ${on ? '' : 'off'}" title="${esc(why)}">
-        <label class="check"><input type="checkbox" data-exp="legendary:A" ${on && exp.includes('legendary:A') ? 'checked' : ''} ${dis}><span><b>Быстрая игра</b> — заменяет соотношение брони к трофеям у Легендарного монстра с ${ARMOR.B.join('/')} на ${ARMOR.A.join('/')}</span></label>
+    return `<div class="subexp ${on ? '' : 'off'}" title="${esc(mmr ? 'Легендарная охота обязательна в игре на MMR' : why)}">
+        <label class="check ${mmr ? 'locked' : ''}" title="${esc(mmr ? 'В MMR используется стандартный вариант охоты' : '')}"><input type="checkbox" data-exp="legendary:A" ${on && exp.includes('legendary:A') ? 'checked' : ''} ${quickDis}><span><b>Быстрая игра</b> — заменяет соотношение брони к трофеям у Легендарного монстра с ${ARMOR.B.join('/')} на ${ARMOR.A.join('/')}</span></label>
         <div class="legsel"><label>Легендарный монстр</label><select data-legsel="mon" ${dis}>${opt('', 'Случайный', !o || !o.mon)}${LEGENDS.map(l => opt(l.key, `${l.name} · старт в локации ${l.start}`, o && o.mon === l.key)).join('')}</select></div>
         ${solo ? `<div class="legsel"><label>Сложность одиночной игры</label><select data-legsel="solo" ${dis}>${Object.keys(SOLO_MOVES).map(k => opt(k, `${SOLO_NAME[k]} — ${SOLO_MOVES[k]} карт перемещения`, (o ? o.solo : 'normal') === k)).join('')}</select></div>` : ''}
     </div>`;
@@ -156,7 +163,9 @@ function magesParts(L, isHost) {
 /** Select the turn structure independently from optional table rules. */
 function turnVariantHtml(L, isHost) {
     const active = L.settings.turnVariant || 'classic';
-    return `<h3>Порядок ходов</h3><div class="modes">${Object.entries(TURN_VARIANTS).map(([id, v]) => `<button class="mode ${active === id ? 'on' : ''}" data-turn-variant="${id}" ${isHost ? '' : 'disabled'} title="${esc(v.text)}"><b>${esc(v.name)}</b><small>${esc(v.text)}</small></button>`).join('')}</div>`;
+    const locked = !isHost || (L.settings.mode || 'custom') === 'mmr';
+    const reason = locked && (L.settings.mode || 'custom') === 'mmr' ? 'Порядок ходов нельзя менять в игре на MMR' : 'Настройки выбирает хозяин стола';
+    return `<h3>Порядок ходов</h3><div class="modes">${Object.entries(TURN_VARIANTS).map(([id, v]) => `<button class="mode ${active === id ? 'on' : ''}" data-turn-variant="${id}" ${locked ? 'disabled' : ''} title="${esc(locked ? reason : v.text)}"><b>${esc(v.name)}</b><small>${esc(v.text)}</small></button>`).join('')}</div>`;
 }
 
 /** Balance choice: the printed rules or the alternative balance (a separate setting, not a house rule). */

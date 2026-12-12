@@ -343,7 +343,7 @@ function onMessage(sock, m) {
             if (isHost(sock)) {
                 if (m.settings) {
                     if (typeof m.settings.randomFirst === 'boolean') room.settings.randomFirst = m.settings.randomFirst;
-                    if (typeof m.settings.turnVariant === 'string') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
+                    if (typeof m.settings.turnVariant === 'string' && room.settings.mode !== 'mmr') room.settings.turnVariant = normalizeTurnVariant(m.settings.turnVariant);
                     if (typeof m.settings.balance === 'string') room.settings.balance = normalizeBalance(m.settings.balance);
                     if (m.settings.exp) {
                         room.settings.exp = normalizeLobbyExp(m.settings.exp, room.settings.mode);
@@ -357,7 +357,11 @@ function onMessage(sock, m) {
                         room.settings.exp = normalizeLobbyExp(room.settings.exp, mode);
                     }
                     // Keep MMR invariants even if a stale client submits randomFirst=false by itself.
-                    if (room.settings.mode === 'mmr') room.settings.randomFirst = true;
+                    if (room.settings.mode === 'mmr') {
+                        room.settings.randomFirst = true;
+                        room.settings.turnVariant = 'classic';
+                        room.settings.exp = normalizeLobbyExp(room.settings.exp, 'mmr');
+                    }
                 }
                 if (m.addBot && room.seats.length < MAX_SEATS) {
                     const school = freeSchool();
@@ -384,7 +388,11 @@ function onMessage(sock, m) {
             room.seats = room.seats.filter(s => s.socket || s.bot);
             if (!room.seats.length) return;
             room.settings.exp = normalizeLobbyExp(room.settings.exp, room.settings.mode);
-            if (room.settings.mode === 'mmr') room.settings.randomFirst = true;
+            if (room.settings.mode === 'mmr') {
+                room.settings.randomFirst = true;
+                room.settings.turnVariant = 'classic';
+                room.settings.exp = normalizeLobbyExp(room.settings.exp, 'mmr');
+            }
             const seed = Date.now() & 0x7fffffff;
             const order = room.seats.slice();
             if (room.settings.randomFirst) { for (let i = order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [order[i], order[j]] = [order[j], order[i]]; } }

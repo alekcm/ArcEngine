@@ -15,7 +15,7 @@ import { onceOf } from '/shared/engine/duel.mjs';
 import { COLOR_SHORT } from '/shared/data/rules-data.mjs';
 import { sfx } from './sound.js';
 import { openViewer } from './hud.js';
-import { schoolInfoHtml, growthInfoHtml } from './character-info.js';
+import { schoolInfoHtml } from './character-info.js';
 
 let logFrom = 0;
 export function fightStarted(v) { logFrom = v.log.length ? v.log[v.log.length - 1].i - 8 : 0; S.ui.combo = []; S.ui.mpay = []; S.ui.blood = null; S.ui.wlink = null; S.ui.mutOff = []; S.ui.mut8 = 'dmg'; S.ui.turnMark = null; }
@@ -209,7 +209,7 @@ export function renderFight() {
     </div>`}
     <div class="center">
         <div class="crow">${last}<div class="combo" id="fCombo">${comboHtml}</div></div>
-        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('spec')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw">${icon('draw')}<b>${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
+        <div class="totals">${tot ? `<span class="fx dmg">${icon('sword')}<b>${tot.dmg}</b></span>${mage ? `<span class="fx shield" title="Энергия до и после комбинации">${icon('wisdom')}<b>${tot.energyStart}→${tot.energyEnd}</b></span><span class="fx barrier" title="Барьер: снижает урон следующего хода противника">${icon('shield')}<b>${tot.barrier || 0}</b></span>${tot.drawE ? `<span class="fx draw" title="Добор + энергия (на этапе 4)">${icon('draw')}<b>+${tot.drawE}×эн.</b></span>` : ''}` : `<span class="fx shield">${icon('shield')}<b>+${tot.shield}</b></span>`}<span class="fx draw">${icon('draw')}<b>${tot.draw}</b></span>${tot.top ? `<span class="fx top">${icon('top')}<b>${tot.top}</b></span>` : ''}${tot.ret.length ? `<span class="fx ret">${icon('ret')}<b>${tot.ret.length}</b></span>` : ''}${tot.dice.length ? `<span class="fx dice" title="Бросок кубика при розыгрыше">${icon('dice')}<b>${tot.dice.length}</b></span>` : ''}${tot.fixedDraw != null ? '<span class="bloodnote">Решающий удар: в конце хода — 0 карт</span>' : ''}${freeAt != null ? `<span style="color:#9ccff0">Пурга: ${f.cur.blizzardAny ? `карта №${freeAt + 1} без связки` : 'последняя карта без связки'}</span>` : ''}${tot.blood ? `<span class="bloodnote">Старшая Кровь: ${esc(COLOR_SHORT[tot.blood.color])} связь${tot.blood.off ? ' (подавлена)' : ''}</span>` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта — любого цвета</span>' : ''}` : armed ? '<span class="bloodnote">Старшая Кровь: следующая карта после первой — любого цвета</span>' : ''}</div>
         ${rulesNow.length ? `<div class="rules-now">${rulesNow.join('')}</div>` : ''}
         ${myStage ? `<div style="display:flex;gap:8px">${btn({ id: 'fPlay', label: combo.length ? `Разыграть (${combo.length})` : (!p.hand.length ? 'Пропустить (рука пуста)' : !cErr ? 'Пропустить (нет разрешённых карт)' : 'Разыграть'), primary: true, why: cErr, key: 'Enter' })}${combo.length ? btn({ id: 'fClear', label: 'Сбросить выбор', key: 'Backspace' }) : ''}</div>` : ''}
         ${lastCombo}
@@ -218,7 +218,7 @@ export function renderFight() {
         <div class="wit panel" id="fWit" style="border-color:${SCHOOLS[ps.school].color}">
             <div class="fchar-head"><span>${esc(ps.name)} · ${esc(SCHOOLS[ps.school].name)}</span><button type="button" class="pl-info" data-fschool="1" aria-label="Подробности о персонаже ${esc(ps.name)}" title="Способность и развитие персонажа">?</button></div>
             <div class="bigstat">
-                ${isMage(ps) ? `<span class="c-shield" title="Энергия: тратится на доп. эффекты карт; урон её не снижает">${icon('spec')}${ps.shield}<small>энергия (макс. 4)</small></span><span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier || 0}<small>барьер</small></span>`
+                ${isMage(ps) ? `<span class="c-shield" title="Энергия: тратится на доп. эффекты карт; урон её не снижает">${icon('wisdom')}${ps.shield}<small>энергия (макс. 4)</small></span><span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier || 0}<small>барьер</small></span>`
                     : `<span class="c-shield">${icon('shield')}${ps.shield}<small>щит (макс. ${ps.skills.defense >= 4 ? 4 : ps.skills.defense})</small></span>${ps.barrier ? `<span title="Барьер: снижает урон следующего хода противника">${icon('shield')}${ps.barrier}<small>барьер</small></span>` : ''}`}
                 <span>${icon('deck')}${ps.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${ps.handCount}<small>рука</small></span>
@@ -234,7 +234,7 @@ export function renderFight() {
     const fl = el.querySelector('.flog'); if (fl) fl.scrollTop = fl.scrollHeight;
     for (const b of el.querySelectorAll('[data-fschool]')) b.onclick = (e) => {
         e.stopPropagation();
-        openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, `${growthInfoHtml(ps, { balance: v.balance || 'classic', exp: v.exp || [] })}${schoolInfoHtml(ps.school, { skills: ps.skills })}`);
+        openViewer(`${ps.name} — ${SCHOOLS[ps.school].school}`, schoolInfoHtml(ps.school, { skills: ps.skills, balance: v.balance || 'classic' }));
     };
     const monCard = el.querySelector('#fMonCard');
     if (monCard && !duel) {
@@ -285,7 +285,7 @@ function oppPanel(v, f, q, col) {
         <div id="fMonCard" class="wit panel" style="border-color:${sc.color}">
             <div style="font-family:var(--serif);font-size:17px;color:var(--gold2)">${esc(q.name)} · ${esc(sc.name)}${onTurn ? ' · <span style="color:var(--gold)">ходит</span>' : ''}</div>
             <div class="bigstat">
-                <span class="c-shield">${icon(isMage(q) ? 'spec' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('shield')}${q.barrier}<small>барьер</small></span>` : ''}
+                <span class="c-shield">${icon(isMage(q) ? 'wisdom' : 'shield')}${q.shield}<small>${isMage(q) ? 'энергия' : 'щит'}</small></span>${q.barrier ? `<span>${icon('shield')}${q.barrier}<small>барьер</small></span>` : ''}
                 <span>${icon('deck')}${q.deckCount}<small>колода</small></span>
                 <span>${icon('hand')}${q.handCount}<small>рука</small></span>
                 <span title="${esc(q.elixirs.length ? q.elixirs.map(id => potionName(v, q, id) + ((q.recipes || []).includes(id.split('#')[0]) ? ' (улучш.)' : '')).join(', ') : 'Эликсиров нет')}">${icon('elixir', 'c-forest')}${q.elixirs.length}<small>${esc(elixirCategory(v, q).toLowerCase())}</small></span>

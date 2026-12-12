@@ -311,13 +311,13 @@ export function elixirCard(inst, opts = {}) {
     const up = !!(owner && (owner.recipes || []).includes(id));
     const mageAlt = !!(v && v.balance === 'alt' && owner && SCHOOLS[owner.school]?.mage);
     const effect = mageAlt && id === 'POTION-01'
-        ? `Получите ${up ? 3 : 2} единицы временного щита (барьера). В конце этого хода битвы возьмите на 1 карту меньше.`
+        ? `Получите ${up ? 3 : 2} барьера. В конце этого хода битвы возьмите на 1 карту меньше.`
         : mageAlt && id === 'POTION-04'
             ? `${up ? 'Без потери энергии' : 'Понизьте энергию на 1'}, затем возьмите 2 карты из своей колоды.`
             : e.text;
     return `<div class="card elixir ${opts.cls || ''} ${opts.sel ? 'sel' : ''} ${opts.dim ? 'dim' : ''}" data-id="${esc(inst)}" title="${esc(nm + ': ' + effect + (up ? ' (улучшенный рецепт)' : ''))}">
         <div class="art" style="background-image:${artCss(id, '#2c5a4a', 'potion')}"></div>
-        <div class="name">${esc(nm)}</div><div class="txt">${esc(effect)}</div></div>`;
+        <div class="name">${esc(nm)}</div><div class="txt">${effect}</div></div>`;
 }
 
 /** Bomb card («По следу монстра»): art cut from Бомбы.jpg, name and effect. */

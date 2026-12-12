@@ -40,7 +40,14 @@ function ensureBoard() {
         onHover: (loc, x, y) => mapTip(loc, x, y),
         onPlayer: (seat) => openPlayer(seat),
         onClick: (loc) => {
-            if (!S.view || S.view.fight || S.view.prompt) return;
+            if (!S.view || S.view.fight) return;
+            const prompt = S.view.prompt;
+            if (prompt && prompt.seat === S.you && prompt.kind === 'choice' && prompt.ui === 'map') {
+                const option = (prompt.options || []).find(o => Number(o.loc) === Number(loc));
+                if (option) cmd({ t: 'answer', choice: option.id }, prompt.title);
+                return;
+            }
+            if (prompt) return;
             if (board.searchTargets.has(loc)) {
                 board.focus(loc, 8);
                 board.setSearchTargets([]);
@@ -128,6 +135,14 @@ function onState(m) {
     b.syncSkellige(v.sk);
     const myMoves = S.options && S.options.acting && !v.fight && !v.prompt ? S.options.moves.map(x => x.to) : [];
     b.setMoveTargets(myMoves, v.turn ? v.players[v.turn.seat].loc : null);
+    const mapPrompt = v.prompt?.seat === S.you && v.prompt.kind === 'choice' && v.prompt.ui === 'map';
+    if (mapPrompt) {
+        b.setSearchTargets((v.prompt.options || []).map(o => Number(o.loc)).filter(Number.isFinite));
+        S.ui.mapPromptActive = true;
+    } else if (S.ui.mapPromptActive) {
+        b.setSearchTargets(S.ui.locSearch?.locations || []);
+        S.ui.mapPromptActive = false;
+    }
 
     renderHud();
     renderPrompt();

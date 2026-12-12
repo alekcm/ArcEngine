@@ -91,6 +91,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .phases span.done { color: #7c705f; text-decoration: line-through; }
 #topbar .who { display: flex; align-items: center; gap: 7px; font-weight: 600; }
 #topbar .who i { width: 11px; height: 11px; border-radius: 50%; background: var(--sc); display: inline-block; box-shadow: 0 0 8px var(--sc); }
+#topbar #topDeck { flex: none; white-space: nowrap; }
 #tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; }
 #tools .btn { padding: 6px 9px; }
 
@@ -207,12 +208,12 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card.trophy-card .txt:not(.trophy) { display: none; }
 .card.trophy-card .txt.trophy { top: 56%; bottom: auto; }
 .card.elixir { --cw: 112px; --ch: 160px; border-color: #2e6b5c; }
-.card.elixir .name { top: 50%; }
-.card.elixir .txt { top: 63%; font-size: 10px; }
+.card.elixir .name { top: 45%; left: 7px; right: 7px; font-size: 10.5px; line-height: 1.08; -webkit-line-clamp: 3; }
+.card.elixir .txt { top: 67%; font-size: 9.5px; line-height: 1.22; }
 .card.bomb { border-color: #8a4a2a; }
 .card.elixir.big { --cw: 196px; --ch: 320px; }
-.card.elixir.big .name { font-size: 16px; top: 44%; }
-.card.elixir.big .txt { font-size: 12px; top: 53%; line-height: 1.28; }
+.card.elixir.big .name { font-size: 15px; top: 42%; -webkit-line-clamp: 3; }
+.card.elixir.big .txt { font-size: 12px; top: 58%; line-height: 1.28; }
 .card.skilltrophy { border-color: #5a5a8a; }
 .card.skilltrophy .txt { top: 60%; }
 
@@ -346,6 +347,28 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 #viewer .box, #help .box { width: min(1100px, 96vw); max-height: 88vh; overflow: auto; padding: 18px 22px; background: var(--panel2); border: 1px solid var(--line2); border-radius: 12px; }
 #viewer .cards { display: flex; gap: 8px; flex-wrap: wrap; }
 #viewer h2, #help h2 { margin: 0 0 10px; color: var(--gold2); display: flex; justify-content: space-between; align-items: center; }
+/* Inspect the whole deck beside the active prompt instead of replacing it with a blocking overlay. */
+#viewer.deck-viewer { z-index: 85; background: transparent; pointer-events: none; overflow: hidden; box-sizing: border-box; align-items: flex-start; justify-content: flex-end; padding: 58px 12px 12px; }
+#viewer.deck-viewer .box { pointer-events: auto; width: min(420px, 30vw); max-width: 420px; max-height: calc(100vh - 72px); }
+/* Keep the center choice visible alongside the deck drawer. */
+#modal:not(.map-pick):has(~ #viewer.deck-viewer:not(.hidden)) .box { max-width: 65vw; transform: translateX(-14vw); }
+#modal:not(.map-pick):has(~ #viewer.deck-viewer:not(.hidden)) .box.rowbox { max-width: 65vw; }
+/* Player sheets and legendary cards get enough viewport to read their printed text. */
+#viewer.player-viewer { z-index: 84; }
+#viewer.player-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
+#viewer.player-viewer .player-card-list .card.small { --cw: 130px; --ch: 190px; }
+#viewer.player-viewer .player-card-list .card.small .name { top: 43%; font-size: 11px; line-height: 1.08; }
+#viewer.player-viewer .player-card-list .card.small .txt { top: 63%; left: 6px; right: 6px; font-size: 9px; line-height: 1.2; }
+#viewer.legend-viewer { z-index: 84; }
+#viewer.legend-viewer .box { width: min(1700px, 98vw); max-width: 1700px; max-height: 96vh; }
+#viewer.legend-viewer .legview .card.legendbig { --cw: min(68vw, 72vh, 850px); --ch: min(85vh, 1060px, calc(min(68vw, 72vh, 850px) * 1.25)); }
+@media (max-width: 700px) {
+    #viewer.deck-viewer { padding: 72px 8px 8px; }
+    #viewer.deck-viewer .box { width: min(500px, 92vw); max-height: calc(100vh - 84px); }
+    #viewer.player-viewer .box, #viewer.legend-viewer .box { width: 98vw; max-height: 96vh; padding: 12px; }
+    #viewer.player-viewer .player-card-list .card.small { --cw: 100px; --ch: 150px; }
+    #viewer.legend-viewer .legview .card.legendbig { --cw: 82vw; --ch: 100vh; }
+}
 .char-sheet, .growth-sheet { width: 100%; color: #e1d5c0; border: 1px solid var(--line); border-radius: 9px; padding: 12px 14px; background: #100d0bd9; }
 .char-sheet { border-top: 3px solid var(--char, var(--gold)); }
 .char-sheet header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
@@ -617,6 +640,7 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .mslot.legend { height: auto; align-items: flex-start; }
 .mslot.legend .mini { background-size: 210%; background-position: 12% 28%; }
 .mslot.legend .inf small { display: block; line-height: 1.35; }
+.mslot.legend .legend-open { display: flex; justify-content: flex-end; margin-top: 4px; }
 .subexp .legsel { display: flex; align-items: center; gap: 8px; margin: 4px 0 2px 26px; }
 .subexp .legsel label { min-width: 170px; font-size: 13px; color: var(--dim); }
 .subexp .legsel select { flex: 1; background: #1b1712; color: #f3ead8; border: 1px solid var(--line2); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 13px; }
@@ -634,6 +658,44 @@ input:focus, select:focus { outline: 1px solid var(--gold); }
 .card .txt .upg { color: #6fd487; font-weight: 600; }
 /* Folded prompt: transparent layer, the board underneath stays clickable; only the bar
    receives the pointer. */
+#modal.map-pick { background: transparent; pointer-events: none; }
+#modal.map-pick .box { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); width: min(640px, 92vw); min-width: 0; padding: 10px 16px; background: #17130fe8; pointer-events: none; text-align: center; }
+#modal.map-pick h2 { font-size: 17px; }
+#modal.map-pick p { margin: 3px 0 0; max-width: none; font-size: 13px; }
 #modal.folded { background: transparent; pointer-events: none; }
 #modal.folded .foldpill { pointer-events: auto; }
 .foldpill { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); display: flex; gap: 10px; align-items: center; padding: 10px 14px; z-index: 61; }
+
+/* Compact character reference: icon stats, one combined public deck list and map search last. */
+#viewer .player-sheet { width: 100%; display: grid; grid-template-columns: minmax(260px, 1fr) minmax(280px, 1.25fr); gap: 8px 14px; align-items: start; }
+#viewer .player-sheet > .char-sheet, #viewer .player-sheet > .player-cards, #viewer .player-sheet > .player-actions { grid-column: 1 / -1; }
+#viewer .player-sheet section { min-width: 0; margin: 0; padding: 6px 8px; border: 1px solid #ffffff18; border-radius: 7px; }
+#viewer .player-sheet section h3 { width: 100%; margin: 0 0 5px; color: var(--gold); font-size: 14px; }
+#viewer .player-metrics { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: center; gap: 7px 15px; padding: 4px; }
+#viewer .player-metrics span { display: inline-flex; align-items: center; gap: 4px; color: #f0e4cf; }
+#viewer .player-metrics .ic { width: 19px; height: 19px; color: var(--gold2); }
+#viewer .player-location { grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: 12px; }
+#viewer .player-location .ic { width: 15px; height: 15px; vertical-align: middle; }
+#viewer .player-card-list, #viewer .player-inline-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+#viewer .player-card-list .card.small { --cw: 64px; --ch: 92px; }
+#viewer .player-card-list .card.small .name { font-size: 8px; }
+#viewer .player-card-list .card.small .txt { font-size: 7px; left: 4px; right: 4px; }
+#viewer .player-summary { font-size: 11px; line-height: 1.3; color: #d8ccb7; }
+#viewer .player-summary h4 { margin: 5px 0 2px; color: var(--gold2); }
+#viewer .player-inline-cards .card.small { --cw: 72px; --ch: 104px; }
+#viewer .player-actions { margin-top: 2px; padding: 7px 9px; border: 1px solid #657b79; border-radius: 8px; background: #152526; }
+#viewer .player-actions > b { color: var(--gold); font-size: 13px; }
+#viewer .player-actions > div { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+#viewer .player-actions small { display: block; margin-top: 4px; color: #aabbb8; font-size: 10px; }
+@media (max-width: 700px) { #viewer .player-sheet { grid-template-columns: 1fr; } #viewer .player-sheet > * { grid-column: 1 !important; } }
+
+.check.locked, .mode:disabled { opacity: .68; }
+.check.locked input { cursor: not-allowed; }
+
+#viewer .player-sheet .char-sheet { padding: 7px 10px; }
+#viewer .player-sheet .char-sheet header { margin-bottom: 3px; }
+#viewer .player-sheet .char-sheet .char-mark { height: 24px; }
+#viewer .player-sheet .char-sheet section { margin-top: 3px; padding: 4px 6px; border: 0; }
+#viewer .player-sheet .char-sheet section p { margin-bottom: 4px; line-height: 1.25; }
+#viewer .player-sheet .char-levels { font-size: 11.5px; }
+#viewer .player-sheet .char-levels th, #viewer .player-sheet .char-levels td { padding: 2px 5px; }

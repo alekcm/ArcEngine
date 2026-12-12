@@ -131,10 +131,33 @@ test('фаза III: чародей берёт из своего ряда, кар
     assert.equal(st.mactionDeck.length, deckBefore - 1);
 });
 
+test('альт: повышение мудрости показывает до трёх карт с разными названиями и без подписи защиты', () => {
+    const st = game({ schools: ['alzur'], balance: 'alt' });
+    const p = st.players[0];
+    p.skills.defense = 2;
+    step(st, { op: 'raiseSkill', seat: 0, skill: 'defense', why: 'тест' });
+    assert.equal(st.prompt?.ui, 'defReward');
+    assert.equal(st.prompt.title, 'Навык мудрости');
+    assert.ok(st.prompt.ids.length <= 3);
+    assert.equal(new Set(st.prompt.ids.map(id => CARDS[id].name)).size, st.prompt.ids.length);
+    assert.match(st.prompt.text, /Мудрость 3/);
+    assert.doesNotMatch(st.prompt.text, /защит/i);
+});
+
+test('чародейское событие снижает энергию, не подменяя её щитом и не обрезая потерю уровнем мудрости', () => {
+    const st = game({ schools: ['alzur'] });
+    const p = st.players[0];
+    assert.equal(p.shield, 4);
+    step(st, { op: 'eventFx', seat: 0, e: { shield: -2 } });
+    assert.equal(p.shield, 2);
+    assert.match(st.log.at(-1).t, /энергия 4 → 2/);
+});
+
 test('мудрость и энергия: максимум вне битвы — мудрость, в битве — 4; повышение мудрости даёт энергию; урон идёт мимо энергии', () => {
     const st = game();
     const p = st.players[0];
     assert.equal(skillName(p, 'defense'), 'Мудрость');
+    assert.equal(p.shield, 4, 'чародей начинает с 4 энергии независимо от мудрости');
     assert.equal(maxShield(st, p), 1);
     p.shield = 0;
     step(st, { op: 'raiseSkill', seat: 0, skill: 'defense' });

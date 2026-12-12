@@ -230,8 +230,10 @@ STEPS.eventFx = (state, step) => {
     if (e.shield) {
         const before = p.shield;
         p.shield = Math.max(0, p.shield + e.shield);
-        clampShield(state, p);
-        log(state, `${p.name}: щит ${before} → ${p.shield}`);
+        // A loss is applied to the current armor/energy as-is. In particular, a mage starts
+        // with 4 energy even when current Wisdom is lower; do not truncate that loss to Wisdom.
+        if (e.shield > 0) clampShield(state, p);
+        log(state, `${p.name}: ${isMage(p) ? 'энергия' : 'щит'} ${before} → ${p.shield}`);
     }
     if (e.elixir) push(state, { op: 'gainElixir', seat: p.seat, n: e.elixir, why: 'событие', noLimit: !!e.noLimit });
     if (e.elixirLoss) push(state, { op: 'eventElixirLoss', seat: p.seat, n: e.elixirLoss });

@@ -160,7 +160,9 @@ export function normalizeLobbyExp(exp, mode = 'custom') {
     const parts = ['trail', ...TRAIL_PART_IDS.map(x => 'trail:' + x), 'ciri', 'mages', 'skellige', 'mages:koshchei'];
     const requested = [...(Array.isArray(exp) ? exp : []), ...parts];
     if (mode === 'mmr') requested.push('legendary');
-    return normalizeExp(requested);
+    const normalized = normalizeExp(requested);
+    // MMR uses the standard Legendary Hunt setup (side B) and classic turn order.
+    return mode === 'mmr' ? normalized.filter(x => x !== 'legendary:A') : normalized;
 }
 /** Is a «По следу монстра» part on? `s` is a state/view (with .exp) or an exp array. */
 export const trailOn = (s, part) => { const e = Array.isArray(s) ? s : (s && s.exp) || []; return e.includes('trail') && (e.includes('trail:' + part) || (part === 'bombs' && !e.some(x => x.startsWith('trail:')))); };
@@ -194,12 +196,12 @@ export const altOn = (s) => (typeof s === 'string' ? s : s && s.balance) === 'al
 /** Mage renames of the potion cards (point 12): the card keeps its id and effect. */
 export const MAGE_POTION_NAME = {
     'POTION-01': 'Состав на основе Рубедо',
-    'POTION-02': 'Нигредо',
-    'POTION-03': 'Вермильон',
-    'POTION-04': 'Фульгура',
-    'POTION-05': 'Каэлума',
-    'POTION-06': 'Эфира',
-    'POTION-07': 'Ребис',
+    'POTION-02': 'Состав на основе Нигредо',
+    'POTION-03': 'Состав на основе Вермильона',
+    'POTION-04': 'Состав на основе Фульгуры',
+    'POTION-05': 'Состав на основе Каэлума',
+    'POTION-06': 'Состав на основе Эфира',
+    'POTION-07': 'Состав на основе Ребиса',
 };
 /** Mage renames of the mutagen cards (glyphs); keyed by the printed MUT-NN id. */
 export const MAGE_GLYPH_NAME = {
@@ -238,9 +240,9 @@ export function mutagenCategory(state, owner) {
 export const POTION_UP_TEXT = {
     'POTION-01': 'Увеличьте свой уровень щита на <span class="upg">2</span>. В конце этого хода битвы возьмите на 1 карту меньше.',
     'POTION-02': 'Сбросьте 1 карту из руки, чтобы нанести <span class="upg">3</span> урона.',
-    'POTION-03': '<span class="upg">Нанесите 2 урона</span>. В этот ход битвы вы можете разыграть комбинацию только из 1 карты.',
+    'POTION-03': 'Нанесите <span class="upg">2</span> урона. В этот ход битвы вы можете разыграть комбинацию только из 1 карты.',
     'POTION-04': 'Возьмите 2 карты из своей колоды <span class="upg">без потери щита</span>.',
     'POTION-05': 'В этот ход битвы добавьте в комбинацию ещё 1 карту из руки, даже если её цвет не совпадает ни с одной связью предыдущей карты — <span class="upg">в любом месте комбинации, а не только в конце</span>.',
-    'POTION-06': 'Если у вас в руке <span class="upg">2 карты или меньше</span>, возьмите 2 карты из своей колоды.',
+    'POTION-06': 'Если у вас в руке <span class="upg">2</span> карты или меньше, возьмите 2 карты из своей колоды.',
     'POTION-07': 'Если у вас в руке 2 карты или меньше, возьмите 1 карту <span class="upg">любую из своего сброса</span>.',
 };

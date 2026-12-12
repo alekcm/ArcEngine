@@ -125,7 +125,7 @@ export function createGame(opts) {
             seat, name: lp.name || SCHOOLS[school].hero, school, bot: lp.bot || 0, loc: SCHOOLS[school].home,
             ...(mage ? { mage: true, home: null, barrier: 0 } : {}),
             gold, hand: [], deck, discard: [], removed: [], elixirs: [], bombs: [],
-            skills: { combat: 1, defense: 1, alchemy: 1, spec: 1 }, level: 1, shield: 1,
+            skills: { combat: 1, defense: 1, alchemy: 1, spec: 1 }, level: 1, shield: 4,
             trophies: [], track: 0, witcherTrophies: n - 1, trackTokens: { forest: null, mountain: null, water: null },
             hunts: [], quests: [], gear: [], keeps: [], mutagens: [], monstersDefeated: 0, monsterPoints: 0, turns: 0,
             ...(state.exp.includes('legendary') ? { ruins: [] } : {}),
@@ -138,7 +138,7 @@ export function createGame(opts) {
     if (n === 2) {
         ask(state, {
             seat: 0, kind: 'choice', title: 'Монстр II уровня', ui: 'map',
-            text: 'Первый игрок выбирает, рядом с каким жетоном локации появится монстр II уровня.',
+            text: 'Первый игрок нажимает на подсвеченную локацию карты, рядом с жетоном которой появится монстр II уровня.',
             options: state.slots.map((s, i) => ({ id: String(i), label: `${LOC[s.token].name} (${s.terrain === 'forest' ? 'лес' : s.terrain === 'mountain' ? 'горы' : 'вода'})`, loc: s.token })),
             op: 'setupLevel2',
         });
@@ -174,7 +174,7 @@ STEPS.mageStartAsk = (state, step) => {
     if (p.bot) { push(state, { op: 'mageStartDo', seat: p.seat, choice: String(locs[randInt(state, locs.length)]) }); return; }
     ask(state, {
         seat: p.seat, kind: 'choice', title: `${p.name}: начальная локация`, ui: 'map',
-        text: 'Выберите свободную локацию ведьмачьей школы: вы закроете её символ своим жетоном и начнёте игру там. Для вас это «локация своей школы».',
+        text: 'Нажмите на подсвеченную свободную локацию ведьмачьей школы на карте. Вы закроете её символ своим жетоном и начнёте игру там; для вас это «локация своей школы».',
         options: locs.map(n => ({ id: String(n), label: LOC[n].name, loc: n })),
         op: 'mageStartDo', args: { seat: p.seat },
     });

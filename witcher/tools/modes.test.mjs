@@ -12,6 +12,7 @@ test('обязательные дополнения всегда включен�
     for (const id of ['trail', 'trail:bombs', 'trail:manticore', 'trail:troll', 'trail:mutagens', 'trail:unique', 'trail:masters', 'trail:vuln', 'ciri', 'mages', 'mages:koshchei', 'skellige', 'legendary']) assert.ok(custom.includes(id), id);
     assert.ok(!normalizeLobbyExp([], 'custom').includes('legendary'), 'хост может отключить в кастомной игре');
     assert.ok(normalizeLobbyExp([], 'mmr').includes('legendary'), 'MMR включает охоту, даже если клиент её не прислал');
+    assert.ok(!normalizeLobbyExp(['legendary', 'legendary:A'], 'mmr').includes('legendary:A'), 'MMR фиксирует стандартный вариант охоты');
 });
 
 test('режимы: в игре на MMR все правила стола включены, в кастомной — как выбрано', () => {

@@ -35,7 +35,10 @@ export function viewFor(state, seat) {
     for (const p of s.players) {
         p.deckCount = p.deck.length;
         p.handCount = p.hand.length;
-        // Deck composition is public, but draw order is not. Hands remain private to their owner.
+        // Public character-sheet composition combines draw pile, hand and discard; no zone or
+        // draw order is disclosed. Removed cards are not part of the deck composition.
+        p.cardIds = [...p.deck, ...p.hand, ...(p.discard || [])].sort();
+        // Keep the legacy deck list for the own-deck viewer; draw order is not disclosed.
         p.deckIds = [...p.deck].sort();
         delete p.deck;
         if (p.seat !== seat) delete p.hand;

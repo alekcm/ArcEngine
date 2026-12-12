@@ -36,7 +36,12 @@ export function renderPrompt() {
         $('pDeckFold').onclick = () => openMyDeck();
         return;
     }
-    el.className = '';
+    el.className = 'passive';
+    if (pr.kind === 'choice' && pr.ui === 'map') {
+        el.className = 'passive map-pick';
+        el.innerHTML = `<div class="box"><h2>${esc(pr.title || 'Выбор на карте')}</h2><p>${esc(pr.text || 'Выберите локацию на карте.')}</p></div>`;
+        return;
+    }
     if (pr.kind === 'choice' && pr.ui === 'event') { renderEvent(el, pr); return; }
     if (pr.kind === 'choice' && pr.ui === 'row') { renderRow(el, pr); return; }
     if (pr.kind === 'choice') {
@@ -53,7 +58,10 @@ export function renderPrompt() {
         const fightMon = v.fight && pr.ui === 'attack' ? `<div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px">${monsterCard(v.fight.mon, {})}${revealed}</div>`
             : pr.ui === 'bomb' && pr.card ? `<div style="display:flex;justify-content:center;gap:14px;margin-bottom:10px">${bombCard(pr.card, { cls: 'big' })}${v.fight ? monsterCard(v.fight.mon, {}) : ''}</div>` : '';
         el.innerHTML = `<div class="box"><h2>${esc(pr.title || 'Выбор')}</h2>${pr.text ? `<p>${esc(pr.text)}</p>` : ''}${fightMon}
-            <div class="${pr.ui === 'row' || pr.ui === 'bombType' ? 'cards' : 'opts'}">${opts}</div></div>`;
+            <div class="${pr.ui === 'row' || pr.ui === 'bombType' ? 'cards' : 'opts'}">${opts}</div>
+            <div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div>`;
+        const deckB = $('pDeck'); if (deckB) deckB.onclick = () => openMyDeck();
+        const foldB = $('pFold'); if (foldB) foldB.onclick = () => { S.ui.folded = true; renderPrompt(); };
         for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => cmd({ t: 'answer', choice: b.dataset.c }, pr.title);
         return;
     }
@@ -114,7 +122,7 @@ export function renderPrompt() {
             const mageAlt = !!(S.view?.balance === 'alt' && owner?.mage);
             const up = POTION_UP_TEXT[c.dataset.id.split('#')[0]];
             const mageUp = mageAlt && c.dataset.id.startsWith('POTION-01')
-                ? 'Получите <span class="upg">3 единицы временного щита (барьера)</span>. В конце этого хода битвы возьмите на 1 карту меньше.'
+                ? 'Получите <span class="upg">3</span> барьера. В конце этого хода битвы возьмите на 1 карту меньше.'
                 : mageAlt && c.dataset.id.startsWith('POTION-04')
                     ? 'Возьмите 2 карты из своей колоды <span class="upg">без потери энергии</span>.' : null;
             const shownUp = mageUp || up;
@@ -206,7 +214,9 @@ function renderEvent(el, pr) {
     const sub = pr.stage === 'outcome' ? `<p class="eff" style="color:var(--gold2)">${esc(pr.effect || '')}</p>`
         : pr.stage === 'roll' ? `<div style="display:flex;align-items:center;gap:12px"><span class="evdice">${pr.dice}</span><span style="color:var(--dim)">${pr.rollKind === 'sea' ? 'Скеллиге: результат сравнивается с делением Дагона на шкале' : pr.rollKind === 'combo' ? 'Исход по урону комбинации' : pr.sum != null ? `Выпало ${pr.dice}, сумма ${pr.sum}` : `Выпало ${pr.dice}`} — исход подсвечен на карте</span></div>`
         : choose ? `<p style="color:var(--dim)">Выберите вариант: щёлкните строку на карте или кнопку.${open ? ' Эффекты последствий открыты (правило стола), описание — после выбора.' : ''}</p>` : '';
-    el.innerHTML = `<div class="box evbox-wrap">${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div></div></div>`;
+    el.innerHTML = `<div class="box evbox-wrap">${card}<div class="evside"><h2>${esc(pr.title || 'Событие')}</h2>${sub}<div class="opts">${opts}</div><div class="foot">${btn({ id: 'pDeck', label: 'Колода', small: true, icon: icon('deck') })}${btn({ id: 'pFold', label: 'Свернуть', small: true })}</div></div></div>`;
+    $('pDeck').onclick = () => openMyDeck();
+    $('pFold').onclick = () => { S.ui.folded = true; renderPrompt(); };
     for (const o of pr.options) if (o.disabled) { const line = el.querySelector(`.evopt[data-c="${o.id}"]`); if (line) { line.classList.add('dis'); line.title = o.hint || ''; } }
     for (const b of el.querySelectorAll('[data-c]')) b.onclick = () => {
         const o = pr.options.find(x => x.id === b.dataset.c);

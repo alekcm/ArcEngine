@@ -555,8 +555,12 @@ test('альт: чародеи видят «алхимические соста�
     const st = createGame({ seed: 6, exp: ['mages'], balance: 'alt', players: [{ name: 'M', school: 'alzur' }, { name: 'W', school: 'wolf', bot: 1 }] });
     const mage = st.players[0], witcher = st.players[1];
     assert.equal(potionName(st, mage, 'POTION-01#3'), 'Состав на основе Рубедо');
-    assert.equal(potionName(st, mage, 'POTION-05'), 'Каэлума');
-    assert.equal(potionName(st, mage, 'POTION-07'), 'Ребис');
+    assert.equal(potionName(st, mage, 'POTION-02'), 'Состав на основе Нигредо');
+    assert.equal(potionName(st, mage, 'POTION-03'), 'Состав на основе Вермильона');
+    assert.equal(potionName(st, mage, 'POTION-04'), 'Состав на основе Фульгуры');
+    assert.equal(potionName(st, mage, 'POTION-05'), 'Состав на основе Каэлума');
+    assert.equal(potionName(st, mage, 'POTION-06'), 'Состав на основе Эфира');
+    assert.equal(potionName(st, mage, 'POTION-07'), 'Состав на основе Ребиса');
     assert.equal(mutagenName(st, mage, 'MUT-01'), 'Глиф Аксия');
     assert.equal(mutagenName(st, mage, 'MUT-13'), 'Глиф Аксия');
     assert.equal(mutagenName(st, mage, 'MUT-08'), 'Глиф Ирден');
@@ -567,6 +571,13 @@ test('альт: чародеи видят «алхимические соста�
     const cls = createGame({ seed: 6, exp: ['mages'], players: [{ name: 'M', school: 'alzur' }] });
     assert.equal(potionName(cls, cls.players[0], 'POTION-01'), 'Ласточка');
     assert.equal(mutagenName(cls, cls.players[0], 'MUT-01'), 'Красный мутаген');
+});
+
+test('альт: чародей видит глифы вместо мутагенов при отказе от рецепта', () => {
+    const st = newGame({ seed: 22, exp: TRAIL_ALL, balance: 'alt', players: [{ name: 'M', school: 'alzur' }] });
+    push(st, { op: 'raiseSkill', seat: 0, skill: 'alchemy', why: 'тест' });
+    run(st);
+    assert.equal(st.prompt?.skipLabel, 'Взять глифы вместо рецепта');
 });
 
 test('альт: трофей Дагона двигает жетон трофеев и в обычном режиме, и в Легендарной охоте', () => {

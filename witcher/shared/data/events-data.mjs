@@ -60,21 +60,28 @@ export const EVENTS = {};
 for (const [id, c] of Object.entries(GEN_EVENTS)) EVENTS[id] = { ...c, ...(OVERRIDES[id] || {}) };
 export const SORCERER_UNRESOLVED_IDS = new Set([ ...Object.keys(SORCERER_EVENT_UNRESOLVED_001_100), ...Object.keys(SORCERER_EVENT_UNRESOLVED_101_200), ...Object.keys(SORCERER_EVENT_UNRESOLVED_201_300), ...Object.keys(SORCERER_EVENT_UNRESOLVED_301_400), ...Object.keys(SORCERER_EVENT_UNRESOLVED_401_467) ]);
 const SORCERER_TEXT = { ...SORCERER_EVENT_TEXT_001_100, ...SORCERER_EVENT_TEXT_101_200, ...SORCERER_EVENT_TEXT_201_300, ...SORCERER_EVENT_TEXT_301_400, ...SORCERER_EVENT_TEXT_401_467 };
-/** Separate mage-deck faces; effects and option mechanics are inherited unchanged. */
+/** Separate mage-deck faces; narrative/effects use Wisdom and energy terminology while shared
+ *  engine keys (`defense`, `shield`) are interpreted contextually for mage players. */
 function sorcererEvent(c, text = {}) {
-    const event = { ...c, ...text };
+    const mageTerms = (value) => typeof value === 'string' ? value
+        .replace(/уровень щита/gi, 'уровень энергии').replace(/уровня щита/gi, 'уровня энергии')
+        .replace(/навык защиты/gi, 'навык мудрости').replace(/защиту/gi, 'мудрость')
+        .replace(/защиты/gi, 'мудрости').replace(/щит/gi, 'энергию') : value;
+    const mageText = Object.fromEntries(Object.entries(text).map(([key, value]) => [key, /effect/i.test(key) ? mageTerms(value) : value]));
+    const event = { ...c, ...mageText };
     for (const key of ['a', 'b']) {
         if (!c[key]) continue;
         const upper = key.toUpperCase();
-        const option = { ...c[key], ...(text[key] || {}) };
+        const option = { ...c[key], ...(mageText[key] || {}) };
         for (const [field, aliases] of Object.entries({
             label: [`${key}Label`, `label${upper}`],
             outcome: [`${key}Outcome`, `outcome${upper}`],
             effect: [`${key}Effect`, `effect${upper}`],
         })) {
-            const alias = aliases.find(name => text[name] != null);
-            if (alias) option[field] = text[alias];
+            const alias = aliases.find(name => mageText[name] != null);
+            if (alias) option[field] = mageText[alias];
         }
+        if (option.effect) option.effect = mageTerms(option.effect);
         event[key] = option;
     }
     return event;

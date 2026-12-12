@@ -23,10 +23,12 @@ test('данные: колоды и поле импортированы из md 
     assert.ok(MONSTERS.length >= 28);
     assert.equal(BOARD.locs.length, 22, 'локации 0–21 (19–21 — Скеллиге)');
     for (const [a, list] of Object.entries(ADJ)) for (const b of list) assert.ok((ADJ[b] || []).includes(Number(a)), `дорога ${a}–${b} двусторонняя`);
+    assert.ok(ADJ[11].includes(18) && ADJ[18].includes(11), 'Боклер соединён с Ард Модроном');
+    for (const wrong of [14, 15]) assert.ok(!ADJ[11].includes(wrong) && !ADJ[wrong].includes(11), `из Боклера нет дороги в ${wrong}`);
     for (const c of [...STARTER, ...COMMON]) assert.ok(['blue', 'red', 'green', 'purple', 'yellow'].includes(c.color), c.id);
 });
 
-test('подготовка (с. 6–8): 10 стартовых карт, щит 1, рука и золото по таблице, 3 монстра', () => {
+test('подготовка (с. 6–8): 10 стартовых карт, броня 4, рука и золото по таблице, 3 монстра', () => {
     for (let n = 1; n <= 5; n++) {
         const st = game(n);
         if (n === 2) {
@@ -37,7 +39,7 @@ test('подготовка (с. 6–8): 10 стартовых карт, щит 1
         assert.equal(st.slots.filter(s => s.mon).length, 3, `${n} игр.: по монстру на каждый тип местности`);
         st.players.forEach((p, i) => {
             assert.equal(allCards(p).length, 10, 'стартовая колода — 10 карт');
-            assert.equal(p.shield, 1);
+            assert.equal(p.shield, 4, 'все игроки начинают с 4 брони');
             assert.equal(p.loc, SCHOOLS[p.school].home, 'ведьмак начинает в своей школе');
             const [hand, gold] = START_RES[n][i];
             assert.equal(p.hand.length, hand, `рука игрока ${i + 1} при ${n} игроках`);
@@ -111,9 +113,11 @@ test('вид: чужая рука и порядок колоды скрыты, �
     assert.equal(v.players[0].hand, undefined, 'состав чужой руки скрыт');
     assert.equal(v.players[0].handCount, opponent.hand.length, 'видно только число карт в чужой руке');
     assert.deepEqual(v.players[0].deckIds, [...opponent.deck].sort(), 'состав чужой колоды открыт');
+    assert.deepEqual(v.players[0].cardIds, [...opponent.deck, ...opponent.hand, ...opponent.discard].sort(), 'общий состав включает колоду, руку и сброс без указания зон');
     assert.equal(v.players[0].deck, undefined, 'порядок добора не раскрывается');
     assert.deepEqual(v.players[1].hand, st.players[1].hand, 'своя рука доступна владельцу');
     assert.deepEqual(v.players[1].deckIds, [...st.players[1].deck].sort(), 'состав своей колоды доступен владельцу');
+    assert.deepEqual(v.players[1].cardIds, [...st.players[1].deck, ...st.players[1].hand, ...st.players[1].discard].sort(), 'свой общий состав также объединён');
     assert.equal(typeof v.actionDeck, 'number');
     assert.equal(v.rng, undefined);
     assert.equal(v.queue, undefined);
