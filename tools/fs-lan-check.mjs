@@ -20,7 +20,7 @@ import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
-import { lanAddresses, pickInvite, inviteLink, portMatches, ensureFirewallPort, firstFreePort, addressKind, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
+import { lanAddresses, pickInvite, inviteLink, portMatches, openPort, firstFreePort, addressKind, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -978,7 +978,6 @@ try {
     // 8090, Forbidden Stars does not on 8080" — checked on the decision function
     // the launcher prints, with a fake netsh on PATH.
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-netsh-'));
-    const bin2 = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-netsh2-'));
     const record = path.join(bin, 'added.log');
     // A stateful fake netsh: `add rule` makes the rule visible to the next
     // `show rule`, exactly like the real one — the launcher re-reads the rules
@@ -999,48 +998,37 @@ try {
         process.env.PATH = bin + path.delimiter + saved;
         try { return await fn(); } finally { process.env.PATH = saved; }
     };
-    netshSays("printf 'Rule Name:   Nemesis LAN 8090\\nProtocol:  TCP\\nLocalPort:  8090\\nAction:  Allow\\n'");
-    // 1. The port is closed and we are admin: fs.bat opens it itself.
-    const closed = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
-    assert.equal(closed.state, 'opened', 'fs.bat сам открывает закрытый порт');
-    assert.ok(fs.readFileSync(record, 'utf8').includes('localport=8080'), 'правило добавлено именно для порта игры');
+    netshSays('exit 0');
+    // 1. fs.bat opens the port itself — silently, exactly like nemesis: the rule
+    // is added for the port the game will use, and nothing is read back. The
+    // read-back was the bug: a correct rule was reported as «не появилось после
+    // добавления», which sent the host to open a port that was already open.
+    await withFakeNetsh(() => openPort(8080));
+    const added = fs.readFileSync(record, 'utf8');
+    assert.ok(added.includes('localport=8080'), 'правило добавлено именно для порта игры');
     // The record keeps fields separated by "|" so a rule name that was split
     // into `name=` + "FS" + "LAN" + 8080 shows up as separate fields. Windows
     // would create a rule literally named "FS" and no friend would get in.
-    const added = fs.readFileSync(record, 'utf8');
     assert.ok(added.split('\n').some(line => line.split('|').includes('name=FS LAN 8080')),
         'имя правила — один аргумент «name=FS LAN 8080», а не «name=» и слова по отдельности');
-    assert.deepEqual(closed.any, ['8090'], 'видно, что открыт чужой порт (Nemesis)');
-    // 2. Not admin: the port stays closed, but the state is reported honestly.
-    fs.rmSync(record, { force: true });
-    const notAdmin = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: false }));
-    assert.equal(notAdmin.state, 'closed', 'без администратора порт не открывается втихую');
-    assert.ok(!fs.existsSync(record), 'без администратора netsh не вызывается');
-    // 3. Already open: nothing is touched.
-    fs.rmSync(record, { force: true });
-    netshSays("printf 'Rule Name:   FS LAN 8080\\nProtocol:  TCP\\nLocalPort:  8080\\nAction:  Allow\\n'");
-    const open = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
-    assert.equal(open.state, 'open', 'открытый порт распознан');
-    assert.ok(!fs.existsSync(record), 'открытый порт не открывают повторно');
-    // 4. Not Windows: the whole check is skipped, never a crash.
-    assert.equal((await ensureFirewallPort(8080, { windows: false, admin: true })).state, 'not-windows', 'вне Windows проверка пропускается');
+    // 2. The launch says nothing about the firewall. Whatever netsh answers —
+    // rule there, rule missing, netsh missing — the console must not mention a
+    // port: the host saw «не удалось открыть порт» on a machine where the port
+    // was open, and that single line is the whole complaint.
+    const launcher = await new Promise(resolve => {
+        const child = spawn(process.execPath, ['tools/fs-launch.mjs', '--no-open', '--port=8399'], {
+            cwd: ROOT, env: { ...process.env, FS_FORCE_WIN: '1', PATH: bin + path.delimiter + process.env.PATH },
+        });
+        let out = '';
+        child.stdout.on('data', d => { out += d; });
+        child.stderr.on('data', d => { out += d; });
+        child.once('spawn', () => setTimeout(() => child.kill('SIGTERM'), 4000));
+        child.once('close', () => resolve(out.replace(/\x1b\[[0-9;]*m/g, '')));
+    });
+    assert.doesNotMatch(launcher, /брандмауэр|Брандмауэр|не удалось открыть|порт \d+ (?:был )?закрыт|Порт \d+/i,
+        'запуск ничего не говорит про брандмауэр и порт');
+    assert.match(launcher, /Forbidden Stars — сервер для локальной сети/, 'игра всё равно запускается');
     fs.rmSync(bin, { recursive: true, force: true });
-    fs.rmSync(bin2, { recursive: true, force: true });
-
-    // netsh can accept the command and still not have the rule (a policy, a
-    // read-only store). Claiming "opened" would repeat the whole bug: the host
-    // believes the port is open while every friend is refused.
-    const noLanding = path.join(bin2, 'netsh');
-    fs.mkdirSync(bin2, { recursive: true });
-    fs.writeFileSync(noLanding, '#!/bin/sh\ncase "$*" in\n  *"show rule"*) exit 0;;\n  *"add rule"*) exit 0;;\n  *"delete rule"*) exit 1;;\nesac\n');
-    fs.chmodSync(noLanding, 0o755);
-    const before = process.env.PATH;
-    process.env.PATH = bin2 + path.delimiter + before;
-    let notLanded;
-    try { notLanded = await ensureFirewallPort(8080, { windows: true, admin: true }); }
-    finally { process.env.PATH = before; }
-    assert.equal(notLanded.state, 'failed', 'если правило не появилось, это не «открыто»');
-    assert.match(notLanded.error || '', /не появилось/, 'сказано, что правило не появилось');
 
     // The firewall rule must be for the port the game ACTUALLY uses. This bit
     // the launch once: port 8080 was busy, the server moved to 8081, and the

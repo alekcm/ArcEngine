@@ -7,13 +7,11 @@
 //
 //  What it does before the party:
 //
-//   1. Windows Firewall allows Node.js only on the ports it was asked about
-//      once. A game that already works on another port (Nemesis on 8090) keeps
-//      its rule while Forbidden Stars on 8080 stays closed — and on the host's
-//      own machine everything looks fine, because localhost goes through the
-//      loopback and never reaches the firewall. So the port is checked here and
-//      opened when it is missing. Opening needs administrator rights; without
-//      them the launch continues and says plainly what the friends will face.
+//   1. Opens the port in Windows Firewall — the same way nemesis does, minus the
+//      talk: the rule is added and the game starts. No check, no verdict, no
+//      «порт закрыт/открыт» in the console. A host who wants that detail asks
+//      for it with --diag; a host who wants to play just plays. Adding a rule
+//      that already exists only replaces it, so this is safe to do every time.
 //
 //   2. The server itself is started exactly as before (tools/fs-server.mjs), in
 //      this same console, so q+Enter still stops it and the banner is unchanged.
@@ -24,7 +22,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
-import { lanAddresses, ensureFirewallPort, netshOpenCommand, firstFreePort } from './fs-net-address.mjs';
+import { lanAddresses, openPort, openProgram, firstFreePort } from './fs-net-address.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -37,17 +35,6 @@ const wanted = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.POR
 // free port is chosen here, once, and the server is told not to move.
 const port = await firstFreePort(wanted);
 const withFirewall = !args.includes('--no-firewall');
-
-// Is this console already elevated? `net session` succeeds only for an
-// administrator; that is also the check fs.bat itself uses before elevating.
-function isAdmin() {
-    if (!ON_WINDOWS) return false;
-    return new Promise(resolve => {
-        const child = spawn('net', ['session'], { windowsHide: true });
-        child.once('error', () => resolve(false));
-        child.once('close', code => resolve(code === 0));
-    });
-}
 
 // A short, honest picture of the network before the game starts.
 function printAddresses() {
@@ -62,34 +49,19 @@ function printAddresses() {
 // any machine: FS_FORCE_WIN=1 pretends to be Windows (the LAN check uses it).
 const ON_WINDOWS = process.platform === 'win32' || process.env.FS_FORCE_WIN === '1';
 
-async function ensureFirewall() {
+// Exactly what nemesis does: add the rule, say nothing. No read-back, no
+// «порт закрыт/открыт» — a correct rule was reported as missing once, and that
+// line sent the host to open a port that was already open. The rule is added
+// anyway (adding it twice just replaces it), the game starts, the host plays.
+async function openFirewallQuietly() {
     if (!ON_WINDOWS || !withFirewall) return true;
-    const res = await ensureFirewallPort(port, { windows: ON_WINDOWS, admin: await isAdmin() });
-    if (res.state === 'open') {
-        console.log(`${C.dim}  Брандмауэр: порт ${port} открыт (${res.allow[0]}).${C.r}`);
-        return true;
-    }
-    if (res.state === 'opened') {
-        console.log(`${C.grn}  Брандмауэр: порт ${port} был закрыт — открыл его для входящих (проверено).${C.r}`);
-        return true;
-    }
-    if (res.state === 'unreadable') {
-        console.log(`${C.dim}  Правила брандмауэра прочитать не удалось (${res.error}) — пропускаю.${C.r}`);
-        return true;
-    }
-    if (res.state === 'not-windows') return true;
-    // 'closed' or 'failed': the party starts, but the friends cannot join.
-    console.log(`${C.ylw}  Брандмауэр: порта ${port} нет в разрешённых — друзья не зайдут.${C.r}`
-        + (res.any.length ? `${C.dim} (другие игры открыли ${res.any.join(', ')} — поэтому они и работают)${C.r}` : ''));
-    if (res.state === 'failed') {
-        console.log(`${C.red}  Не удалось открыть порт: ${res.error}${C.r}`);
-    } else {
-        console.log(`${C.dim}  Открыть может только администратор. Запустите fs.bat от имени администратора${C.r}`);
-        console.log(`${C.dim}  или один раз выполните в PowerShell от администратора:${C.r}`);
-    }
-    console.log(`    ${C.grn}${netshOpenCommand(port)}${C.r}`);
-    console.log(`${C.dim}  Игра всё равно запустится: у вас по localhost всё работает, у друзей — нет.${C.r}`);
-    return false;
+    // Nemesis relies on Windows having allowed node.exe once: that permission
+    // covers EVERY port, while a port rule dies with the port. So the program is
+    // allowed (all profiles — Windows marks a home Wi-Fi «Общедоступная»), and
+    // the port rule stays as a second line for older setups. Silent either way.
+    await openProgram(process.execPath);
+    await openPort(port);
+    return true;
 }
 
 // --link: the host runs the game already and only wants the address to send the
@@ -97,14 +69,9 @@ async function ensureFirewall() {
 // returning the localhost line) keeps their own tab in place.
 if (args.includes('--link')) {
     const list = lanAddresses();
-    const fw = await ensureFirewallPort(port, { windows: ON_WINDOWS, admin: await isAdmin() });
+    // --link only prints addresses; the port was opened by the launch that is
+    // already running, so there is nothing to report or repeat here.
     console.log('');
-    if (fw.state === 'closed' || fw.state === 'failed') {
-        console.log(`${C.ylw}  Брандмауэр: порт ${port} закрыт — друзья по ссылке не зайдут.${C.r}`);
-        console.log(`${C.dim}  Запустите fs.bat (он попросит права и откроет порт).${C.r}`);
-    } else if (fw.state === 'opened') {
-        console.log(`${C.grn}  Брандмауэр: порт ${port} открыт.${C.r}`);
-    }
     if (!list.length) {
         console.log(`${C.red}  Сетевого адреса нет — отправлять нечего.${C.r}`);
     } else {
@@ -122,7 +89,7 @@ if (args.includes('--link')) {
     const child = spawn(process.execPath, [path.join(HERE, 'fs-net-diagnose.mjs'), String(port)], { stdio: 'inherit' });
     child.once('exit', code => process.exit(code || 0));
 } else {
-    await ensureFirewall();
+    await openFirewallQuietly();
     printAddresses();
     const server = spawn(process.execPath, [path.join(HERE, 'fs-server.mjs'), '--port=' + port, '--strict-port',
         ...(args.includes('--no-open') ? ['--no-open'] : [])], { stdio: 'inherit' });

@@ -281,3 +281,23 @@ export async function firstFreePort(start, tries = 20) {
     for (let i = 0; i < tries; i++) if (await probePort(start + i)) return start + i;
     return start;
 }
+
+// ---------------------------------------------------------------------------
+//  The rule that actually keeps working: allow the PROGRAM, not a port.
+// ---------------------------------------------------------------------------
+//  This is what nemesis relies on. Windows asks once, «Разрешить Node.js
+//  обмениваться данными…», and from then on every port that node.exe listens on
+//  is reachable — 8090, 8080, anything. A port rule only covers the one port it
+//  was written for, and after the launcher moves to a free port the old rule is
+//  worthless. So the launcher allows node.exe itself, on every network profile
+//  (Windows often marks a home Wi-Fi as «Общедоступная»).
+export function netshProgramCommand(programPath, profile) {
+    return `netsh advfirewall firewall add rule name="FS LAN node" dir=in action=allow `
+        + `program="${programPath}" profile=${profile || 'domain,private,public'} enable=yes`;
+}
+export function openProgram(programPath) {
+    return runNetsh([
+        ['advfirewall', 'firewall', 'add', 'rule', 'name=FS LAN node', 'dir=in', 'action=allow',
+            `program=${programPath}`, 'profile=domain,private,public', 'enable=yes'],
+    ]);
+}
