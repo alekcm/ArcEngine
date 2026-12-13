@@ -699,6 +699,74 @@ screen('lan-retry-ui', 'сеть повторяет свой секрет пос
     return true;
 });
 
+screen('net-state-coalesce', 'сеть отдаёт игре только последнее состояние и не чаще раза в 50 мс; другие сообщения не обгоняют его', () => {
+    // Два бота друг против друга шлют состояние после каждого хода, а рисовать его
+    // дороже, чем читать: очередь не должна расти, показывается всегда свежее.
+    const sockets = [], timers = [];
+    let clock = 1000;
+    class Socket {
+        static OPEN = 1;
+        constructor() { this.readyState = Socket.OPEN; this.sent = []; sockets.push(this); }
+        send(text) { this.sent.push(JSON.parse(text)); }
+        close() { if (this.onclose) this.onclose(); }
+    }
+    const sandbox = vm.createContext({
+        location: { protocol: 'http:', host: 'localhost:8080' },
+        WebSocket: Socket, setTimeout: (fn, ms) => timers.push({ fn, ms }),
+        Date: { now: () => clock }, document: { hidden: false },
+    });
+    const network = vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fs/FSNet.js'), 'utf8') + '\nFSNet', sandbox);
+    const net = network.connect({ room: 'ALPHA', id: 'A'.repeat(32), name: 'Игрок' });
+    const socket = sockets[0];
+    socket.onopen();
+    const log = [];
+    net.on('state', msg => log.push('состояние ' + msg.view.n));
+    net.on('err', msg => log.push('ошибка ' + msg.msg));
+    const send = msg => socket.onmessage({ data: JSON.stringify(msg) });
+    const fire = () => { for (const timer of timers.splice(0)) timer.fn(); };
+    const burst = (from, to) => { for (let n = from; n < to; n++) send({ t: 'state', view: { n } }); };
+    // 1. Тридцать состояний подряд: игре уходит одно, последнее, и не сразу.
+    burst(0, 30);
+    if (log.length) return 'состояние дошло до игры без очереди: ' + log.join(', ');
+    if (timers.length !== 1) return 'на тридцать состояний назначено таймеров: ' + timers.length + ', ждали один';
+    if (timers[0].ms !== 0) return 'первое состояние после тишины ждёт ' + timers[0].ms + ' мс, ждали 0';
+    fire();
+    if (log.join() !== 'состояние 29') return 'из тридцати состояний игра получила: ' + log.join(', ');
+    // 2. Следующая пачка через 10 мс: между состояниями игры не меньше 50 мс.
+    clock += 10;
+    burst(30, 60);
+    if (timers.length !== 1 || timers[0].ms !== 40) return 'вторая пачка ждёт ' + (timers[0] && timers[0].ms) + ' мс, ждали 40';
+    fire();
+    if (log.join() !== 'состояние 29,состояние 59') return 'после второй пачки игра получила: ' + log.join(', ');
+    // 3. Ошибка не обгоняет состояние, пришедшее до неё, и не теряется за ним.
+    clock += 100;
+    log.length = 0;
+    burst(60, 62);
+    send({ t: 'err', msg: 'отказ' });
+    if (log.join() !== 'состояние 61,ошибка отказ') return 'порядок сообщений нарушен: ' + log.join(', ');
+    send({ t: 'state', view: { n: 62 } });
+    fire();
+    if (log.join() !== 'состояние 61,ошибка отказ,состояние 62') return 'после ошибки игра получила: ' + log.join(', ');
+    // 4. Обрыв связи выбрасывает состояние, которое ещё ждало: сервер пришлёт новое.
+    clock += 100;
+    log.length = 0;
+    burst(70, 72);
+    socket.onclose();
+    fire();
+    if (log.length) return 'состояние оборванного соединения дошло до игры: ' + log.join(', ');
+    // 5. Скрытая вкладка: кадров она не рисует, а таймеры браузер растягивает до секунд —
+    // состояние идёт в игру сразу, как раньше, и очереди после него не остаётся.
+    sandbox.document.hidden = true;
+    clock += 100;
+    send({ t: 'state', view: { n: 80 } });
+    if (log.join() !== 'состояние 80') return 'скрытая вкладка ждёт таймера: ' + log.join(', ');
+    sandbox.document.hidden = false;
+    fire();
+    if (log.join() !== 'состояние 80') return 'состояние скрытой вкладки пришло второй раз: ' + log.join(', ');
+    net.stop();
+    return true;
+});
+
 // ============================================================================
 head('Панель участников: что в ней напечатано');
 
@@ -1969,6 +2037,83 @@ screen('drawer-events-1', 'лист фракции показывает весь
     });
 });
 
+screen('drawer-deck-1', 'лист фракции показывает ВСЮ боевую колоду: карты на руке в бою не пропадают из списка, и ничто не говорит, какие на руке', () => {
+    return withAltUI(({ root }) => {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [{ faction: 'имперская-гвардия', name: 'Алекс', id: 'p0' }, { faction: 'орки', name: 'Враг', id: 'p1' }],
+            units: { 'гвардейцы': 3 }, foeUnits: { 'бойзы': 3 } });
+        if (st.combat.cards.attacker.hand.length !== 5) return 'в бою не раздана рука из пяти карт';
+        const read = (viewer, seat) => {
+            FSUI.factionSeat = seat; FSUI.drawerTab = 'deck'; FSUI.drawerMounted = false;
+            const drawer = FSUI.renderFactionDrawer(FS_RULES.view(st, viewer));
+            if (!drawer) return null;
+            const rows = nodesWithClass(drawer, 'fs-upgrade-row');
+            return { texts: textsOf(drawer), rows: rows.map(row => ({ name: nodesWithClass(row, 'fs-upgrade-name').flatMap(textsOf)[0], count: nodesWithClass(row, 'fs-deck-count').flatMap(textsOf)[0] })) };
+        };
+        // The same dossier at every moment of the battle: the hand dealt, a card laid
+        // face down, a card face up, the battle over. It never changes — and so it
+        // can never tell which cards are in the hand.
+        const stages = [];
+        const snap = label => {
+            for (const viewer of [0, 1]) for (const seat of [0, 1]) stages.push({ label, viewer, seat, view: read(viewer, seat) });
+        };
+        snap('рука раздана');
+        // One command of the battle: the question that waits, else the step the battle is on.
+        const step = () => {
+            const co = st.combat;
+            if (st.pending) {
+                const q = st.pending.question || {}, options = q.options || [];
+                const answer = q.kind === 'units' ? { units: options.slice(0, q.n || 1) }
+                    : q.kind === 'dice' ? { dice: options.slice(0, q.n || 1) }
+                    : q.kind === 'cards' ? { card: options[0] }
+                    : q.kind === 'areas' ? { area: options[0] }
+                    : q.kind === 'scheme' || q.kind === 'yesno' ? { no: true }
+                    : q.kind === 'ability' ? {} : { choice: 0 };
+                FS_RULES.apply(st, st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat, { type: 'effect', answer });
+            } else if (/^reinforce-/.test(co.step)) {
+                FS_RULES.apply(st, co.step === 'reinforce-attacker' ? co.attacker : co.defender, { type: 'combat', action: 'reinforce', count: 0 });
+            } else if (/^choose-/.test(co.step)) {
+                const side = co.step === 'choose-attacker' ? 'attacker' : 'defender';
+                if (!co.cards[side].hand.length) FS_RULES.advanceCombatSteps(st);
+                else FS_RULES.apply(st, co[side], { type: 'combat', action: 'playCard', index: 0 });
+            } else if (/^damage-/.test(co.step)) {
+                const side = co.step === 'damage-attacker' ? 'attacker' : 'defender';
+                FS_RULES.apply(st, co[side], { type: 'combat', action: 'damage', targets: FS_RULES.damageCandidates(st, side).map(x => x.id) });
+            } else if (co.step === 'retreat') {
+                FS_RULES.apply(st, co.loser, { type: 'combat', action: 'retreat', target: FS_RULES.retreatTargets(st, co.loser)[0] });
+            } else FS_RULES.advanceCombatSteps(st);
+        };
+        const CombatCardsClass = vm.runInContext('CombatCards', ctx);
+        let laid = false, open = false;
+        for (let i = 0; i < 80 && st.combat; i++) {
+            step();
+            const table = st.combat && CombatCardsClass.of(st.combat);
+            if (table && table.anyStaged && !laid) { laid = true; snap('карта лежит рубашкой вверх'); }
+            if (table && table.played('attacker').length && !open) { open = true; snap('карта открыта'); }
+        }
+        if (!laid || !open) return 'боевой прогон не прошёл через карту рубашкой вверх и открытую карту';
+        snap('бой окончен');
+        for (const one of stages) {
+            if (!one.view) return one.label + ': лист фракции не открылся';
+            const who = one.label + ' · место ' + one.seat + ' глазами места ' + one.viewer;
+            const total = one.view.rows.reduce((n, r) => n + Number(String(r.count || '').replace(/\D/g, '')), 0);
+            if (total !== 10) return who + ': в списке ' + total + ' карт вместо десяти';
+            if (one.view.rows.some(r => r.count !== '×2')) return who + ': у карты не «×2»: ' + JSON.stringify(one.view.rows);
+            if (!one.view.texts.includes('Всего карт: 10 · до две копии каждой — как в боевых колодах')) return who + ': нет строки «Всего карт: 10»';
+            const first = stages.find(x => x.viewer === one.viewer && x.seat === one.seat);
+            if (JSON.stringify(one.view.texts) !== JSON.stringify(first.view.texts)) return who + ': лист изменился с началом боя — по нему видно, что на руке';
+            if (one.view.texts.some(t => /на руке|в руке|рук[аеи]\b|в колоде:|осталось|текущ/i.test(t))) return who + ': в листе есть слово про руку, остаток колоды или «текущую» колоду';
+        }
+        // Both seats see the same deck of one player (nothing is private about it).
+        for (const seat of [0, 1]) {
+            const a = stages.find(x => x.label === 'карта открыта' && x.viewer === 0 && x.seat === seat);
+            const b = stages.find(x => x.label === 'карта открыта' && x.viewer === 1 && x.seat === seat);
+            if (JSON.stringify(a.view.rows) !== JSON.stringify(b.view.rows)) return 'колоду места ' + seat + ' разные игроки видят по-разному';
+        }
+        return true;
+    });
+});
+
 screen('drawer-events-hand-1', 'рука событий в досье показывает полный текст своих карт постранично и скрыта у соперника', () => {
     return withAltUI(({ root }) => {
         const st = party('drawer-events-hand');
@@ -2497,6 +2642,86 @@ screen('tau-critical-token', '«Критический удар»: ранены�
     return true;
 });
 
+screen('replace-token-1', '«Светоч веры» и «Отметка Тзинча»: жетон подкрепления можно заменить — он есть в списке («Подкрепление: …»), кольцом на доске, и клик по нему отправляет ответ', () => {
+    const cases = [
+        { faction: 'сестры-битвы', card: 'Светоч веры', units: { 'сестры-битвы': 1 }, becomes: 'сестры-битвы' },
+        { faction: 'космодесант-хаоса', card: 'Отметка Тзинча', units: { 'космодесант-хаоса': 1 }, becomes: 'космодесант-хаоса' },
+    ];
+    for (const one of cases) for (const mine of [0, 1]) {
+        const side = mine === 0 ? 'attacker' : 'defender';
+        const where = one.card + ', ' + (mine === 0 ? 'атакующий' : 'защитник');
+        const makeState = () => {
+            const names = mine === 0 ? [one.faction, 'орки'] : ['орки', one.faction];
+            const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+                players: names.map((faction, seat) => ({ faction, name: 'Игрок ' + seat, id: 'p' + seat })),
+                units: mine === 0 ? one.units : { 'бойзы': 3 }, foeUnits: mine === 0 ? { 'бойзы': 3 } : one.units });
+            st.players[mine].assets.reinforcement = 3;
+            for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: seat === mine ? 1 : 0 });
+            st.combat.dice[side] = one.faction === 'сестры-битвы' ? ['morale'] : [];
+            st.combat.dice[mine === 0 ? 'defender' : 'attacker'] = [];
+            const card = ctx.FS_DATA.combat.find(c => c.faction === one.faction && c.name === one.card);
+            FS_RULES.runEffects(st, mine, ctx.FS_EFFECTS.parse(card.general, { kind: 'combat', faction: one.faction, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side } });
+            if (one.faction === 'космодесант-хаоса') {
+                // The plastic cultist is not there: only the token of the cultists is left to replace.
+                st.pending = null;
+                for (const u of st.units.filter(x => x.seat === mine && /культист/.test(x.unit))) st.units.splice(st.units.indexOf(u), 1);
+                FS_RULES.runEffects(st, mine, ctx.FS_EFFECTS.parse(card.general, { kind: 'combat', faction: one.faction, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side } });
+            }
+            return JSON.parse(JSON.stringify(st));
+        };
+        const token = 'reinforce-' + side + '-0';
+        const build = () => {
+            const st = makeState();
+            const q = st.pending && st.pending.question;
+            if (!q || q.op !== 'replaceUnit' || JSON.stringify(q.options) !== JSON.stringify([token])) throw new Error(where + ': вопрос о замене не предлагает жетон: ' + JSON.stringify(q && q.options));
+            const sent = [];
+            const game = Object.assign(Object.create(FS_GAME.prototype), {
+                state: FS_RULES.view(st, mine), effectPick: [], effectDie: null, refresh: nothing,
+                view: { unitPositions: new Map(), reinforceAnchors: [{ side, index: 0, x: 7, y: 8, z: 9 }] },
+                app: {}, net: { cmd: cmd => { sent.push(cmd); const r = FS_RULES.apply(st, mine, cmd); if (!r.ok) throw new Error(r.error); return r; } },
+            });
+            return { st, sent, game };
+        };
+        // The list: the token is a row «Подкрепление: …», and the row picks it.
+        {
+            const { st, sent, game } = build();
+            const panel = { actions: [], title: '', text: '', status: '' };
+            game.panelQuestion(game.state, panel);
+            const row = panel.actions.find(a => a.kind === 'pick');
+            if (!row || !/^Подкрепление: .* №1$/.test(row.label)) return where + ': в списке нет строки «Подкрепление: …»: ' + JSON.stringify(panel.actions.map(a => a.label));
+            row.onClick();
+            const confirm = panel.actions.find(a => a.kind === 'primary');
+            if (sent.length || !game.effectPick.includes(token)) return where + ': выбор строки не отмечен или ушёл сразу';
+            panel.actions.length = 0; game.panelQuestion(game.state, panel);
+            const ok1 = panel.actions.find(a => a.kind === 'primary');
+            if (!ok1 || ok1.enabled === false) return where + ': нельзя подтвердить выбор жетона';
+            void confirm;
+            ok1.onClick();
+            if (!sent.length || sent[0].answer.units[0] !== token) return where + ': ответ ушёл не с жетоном';
+            if (FS_RULES.tokenUnits(st, side).destroyed !== 1 || st.units.filter(u => u.seat === mine && u.unit === one.becomes).length < 1) return where + ': список не заменил жетон';
+        }
+        // The board: a ring under the token, and a click on it answers (only on the right side).
+        {
+            const { st, sent, game } = build();
+            const oldShow = FS_VIEW.showSelection, oldHighlight = FS_VIEW.highlight;
+            let rings = null;
+            try {
+                FS_VIEW.showSelection = (app, view, list) => { rings = list; };
+                FS_VIEW.highlight = nothing;
+                game.updateQuestionMarkers();
+            } finally { FS_VIEW.showSelection = oldShow; FS_VIEW.highlight = oldHighlight; }
+            if (!rings || !rings.some(r => r.x === 7 && r.y === 8 && r.z === 9)) return where + ': жетон не отмечен кольцом на доске';
+            const field = st.combat;
+            game.questionClick({ fs: 'token', reinforce: true, reinforceId: token, side: side === 'attacker' ? 'defender' : 'attacker', system: field.system, pos: field.pos });
+            if (sent.length) return where + ': жетон чужой стороны принят';
+            game.questionClick({ fs: 'token', reinforce: true, reinforceId: token, side, system: field.system, pos: field.pos });
+            if (!sent.length || sent[0].answer.units[0] !== token) return where + ': клик по жетону не отправил ответ';
+            if (FS_RULES.tokenUnits(st, side).destroyed !== 1) return where + ': клик по жетону не заменил его';
+        }
+    }
+    return true;
+});
+
 screen('chaos-route-tokens', '«все» выбирается целиком: жетон доступен на доске и в панели, раннее подтверждение недоступно', () => {
     for (const chaos of [0, 1]) {
         const foe = 1 - chaos, ownSide = chaos === 0 ? 'attacker' : 'defender', foeSide = foe === 0 ? 'attacker' : 'defender';
@@ -2596,6 +2821,285 @@ screen('combat-reroll-count', 'обязательный и «до двух» п�
         }
         if (sent.length !== 1 || sent[0]?.answer?.dice?.length !== amount) return 'отправлено не выбранное число кубиков';
     }
+    return true;
+});
+
+screen('dice-multi-all', 'вопрос про несколько кубиков («потратьте два», «до двух», «любое количество») собирается отметками и подтверждается: первый клик — в списке и на поле — ничего не отправляет, ответ уходит ровно с отмеченными', () => {
+    const D = ctx.FS_DATA, MIX = ['att', 'def', 'morale', 'att', 'def', 'morale', 'att', 'def'];
+    const factionDef = id => D.factions.find(f => f.id === id);
+    const unitsOf = (def, kind) => Object.fromEntries(def.units.filter(u => (u.type === 'ship') === (kind === 'space')).slice(0, 6).map(u => [u.id, 2]));
+    const answerFor = q => {
+        const options = q.options || [];
+        switch (q.kind) {
+            case 'units': return { units: options.slice(0, q.n || 1) };
+            case 'dice': return { dice: options.slice(0, q.n || 1) };
+            case 'diceFace': return { dice: [options[0]], face: 'att' };
+            case 'cards': return { card: options[0] };
+            case 'areas': return { area: options[0] };
+            case 'systems': return { system: options[0] };
+            case 'types': return { type: options[0] };
+            case 'structures': return { structure: options[0] };
+            case 'face': return { face: options[0] };
+            case 'foes': return { foe: options[0] };
+            case 'assets': case 'assetType': return { asset: options[0] };
+            case 'scheme': case 'yesno': case 'ability': return { yes: true };
+            default: return { choice: 0 };
+        }
+    };
+    const seen = new Set();
+    const problems = [];
+    const examine = (st, who, card, field, kind) => {
+        const q = st.pending.question;
+        const where = card.faction + ' / ' + card.name + ' (' + field + ', ' + kind + ', ' + q.op + ', n=' + q.n + (q.any ? ', до n' : '') + ')';
+        // What the question asks, read from its own fields — not from the rule of the panel.
+        const single = !(q.n > 1) && !q.any;
+        const options = q.options || [];
+        const diceOf = st2 => st2.combat.dice[q.diceSide || (who === st2.combat.attacker ? 'attacker' : 'defender')];
+        for (const via of ['list', 'board']) {
+            const copy = JSON.parse(JSON.stringify(st));
+            const sent = [];
+            const game = Object.assign(Object.create(FS_GAME.prototype), {
+                state: FS_RULES.view(copy, who), effectPick: [], effectDie: null, refresh: nothing, status: '',
+                mode: 'idle', pending: null, damageTargets: [], hand: [],
+                view: { highlights: [], selection: [], selectionRings: [], scene: { pick: () => null } },
+                net: { cmd: cmd => { sent.push(cmd); } },
+            });
+            const side = q.diceSide || (who === copy.combat.attacker ? 'attacker' : 'defender');
+            const draw = () => { const panel = { actions: [], title: '', text: '', status: '' }; game.panelQuestion(game.state, panel); return panel; };
+            const pickDie = (index, n) => {
+                if (via === 'board' && n === 0) {
+                    game.view.scene.pick = () => ({ hit: true, pickedPoint: null, pickedMesh: { metadata: { fs: 'die', system: copy.combat.system, pos: copy.combat.pos, side, index } } });
+                    game.onClick(0, 0);
+                    return;
+                }
+                const action = draw().actions.filter(a => a.kind === 'pick').find(a => a.label === 'Кубик ' + (index + 1));
+                if (!action) { problems.push(where + ': нет кубика ' + (index + 1) + ' в списке'); return; }
+                action.onClick();
+            };
+            pickDie(options[0], 0);
+            if (single) {
+                if (sent.length !== 1 || JSON.stringify(sent[0].answer) !== JSON.stringify({ dice: [options[0]] })) problems.push(where + ' (' + via + '): вопрос про один кубик не отправился кликом');
+                continue;
+            }
+            if (sent.length) { problems.push(where + ' (' + via + '): первый же клик по кубику отправил ответ'); continue; }
+            let panel = draw();
+            const mark = panel.actions.find(a => a.kind === 'pick' && a.label === 'Кубик ' + (options[0] + 1));
+            if (!mark || !mark.selected) problems.push(where + ' (' + via + '): выбранный кубик не отмечен');
+            let confirm = panel.actions.find(a => a.kind === 'primary');
+            if (!confirm) { problems.push(where + ' (' + via + '): нет кнопки подтверждения'); continue; }
+            if (confirm.enabled !== (!!q.any || q.n === 1)) problems.push(where + ' (' + via + '): подтверждение при 1 из ' + q.n + ' доступно неверно');
+            // The rest of the dice are ticked from the list, then one more than asked for.
+            const rest = options.slice(1, Math.max(q.n, 1));
+            for (const index of rest) pickDie(index, 1);
+            const extra = options.find(i => !game.effectPick.includes(i));
+            if (extra !== undefined && game.effectPick.length === q.n) {
+                pickDie(extra, 1);
+                if (game.effectPick.length !== q.n) problems.push(where + ' (' + via + '): отмечено больше кубиков, чем просят: ' + game.effectPick.length);
+            }
+            panel = draw();
+            confirm = panel.actions.find(a => a.kind === 'primary');
+            const k = game.effectPick.length;
+            if (confirm.enabled !== (!!q.any || k === q.n)) problems.push(where + ' (' + via + '): подтверждение при ' + k + ' из ' + q.n + ' доступно неверно');
+            if (!confirm.enabled) { problems.push(where + ' (' + via + '): не набралось ' + q.n + ' кубиков'); continue; }
+            // The button says how many are ticked of how many are asked: «Потратить (2/2)».
+            if (!new RegExp('\\(' + k + '/' + q.n + '\\)$').test(confirm.label)) problems.push(where + ' (' + via + '): подпись кнопки «' + confirm.label + '» не говорит «(' + k + '/' + q.n + ')»');
+            const ticked = game.effectPick.slice();
+            confirm.onClick();
+            if (sent.length !== 1 || JSON.stringify(sent[0].answer) !== JSON.stringify({ dice: ticked })) problems.push(where + ' (' + via + '): ушло не то, что отмечено: ' + JSON.stringify(sent.map(c => c.answer)) + ' вместо ' + JSON.stringify(ticked));
+            if (game.effectPick.length) problems.push(where + ' (' + via + '): после ответа отметки остались');
+            // «До n» may also stop at none.
+            if (q.any) {
+                const none = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(copy, who), effectPick: [], effectDie: null, refresh: nothing, net: { cmd: cmd => sent.push(cmd) } });
+                const empty = { actions: [], title: '', text: '', status: '' };
+                none.panelQuestion(none.state, empty);
+                const stop = empty.actions.find(a => a.kind === 'primary');
+                sent.length = 0;
+                if (!stop || stop.enabled !== true) { problems.push(where + ' (' + via + '): «до n» нельзя закончить без кубиков'); continue; }
+                if (/\(/.test(stop.label)) problems.push(where + ' (' + via + '): кнопка пустого выбора «' + stop.label + '» говорит про выбранные кубики');
+                stop.onClick();
+                if (sent.length !== 1 || JSON.stringify(sent[0].answer) !== JSON.stringify({ dice: [] })) problems.push(where + ' (' + via + '): пустой выбор ушёл не пустым списком');
+            }
+            void diceOf;
+        }
+    };
+    const scan = (card, field, kind) => {
+        const text = card[field];
+        if (!text) return;
+        const foeFaction = card.faction === 'орки' ? 'некроны' : 'орки';
+        let st;
+        try {
+            st = FS_RULES.newBattleTest({ seed: 31, kind,
+                players: [card.faction, foeFaction].map((faction, seat) => ({ faction, name: 'Игрок ' + seat, id: 'p' + seat })),
+                units: unitsOf(factionDef(card.faction), kind), foeUnits: unitsOf(factionDef(foeFaction), kind) });
+            for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+        } catch (e) { return; }
+        if (!st.combat) return;
+        st.combat.dice.attacker = MIX.slice();
+        st.combat.dice.defender = MIX.slice().reverse();
+        try { FS_RULES.runEffects(st, 0, ctx.FS_EFFECTS.parse(text, { kind: 'combat', faction: card.faction, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side: 'attacker' } }); } catch (e) { return; }
+        for (let guard = 0; guard < 25 && st.pending; guard++) {
+            const q = st.pending.question || {};
+            const who = st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat;
+            if (q.kind === 'dice') {
+                const key = [card.faction, card.name, field, kind, q.op, q.n, q.any, q.multi, q.required].join('|');
+                if (!seen.has(key)) { seen.add(key); examine(st, who, card, field, kind); }
+            }
+            const res = FS_RULES.apply(st, who, { type: 'effect', answer: answerFor(q) });
+            if (!res.ok) break;
+        }
+    };
+    for (const card of D.combat) for (const field of ['general', 'unit']) for (const kind of ['ground', 'space']) scan(card, field, kind);
+    // The upgrade of an ORDER asks about dice too: «Сервочерепа-стражи» («перебросьте 1 кубик
+    // за каждого юнита в оспариваемой области») is put to the battle that the advance has
+    // started, by the preparation step — not by a combat card.
+    const prepQuestion = () => {
+        const st = FS_RULES.newReadyGame({ seed: 7, players: [{ faction: 'адептус-механикус', name: 'Механикус', id: 'p0' }, { faction: 'орки', name: 'Орки', id: 'p1' }] });
+        st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+        for (const sys of st.systems) sys.tokens = [];
+        const sys = st.systems[0];
+        const pos = (sys.areas.find(a => a.world) || sys.areas[0]).pos;
+        const lowest = faction => ctx.FS_CATALOG.faction(faction).units.find(u => u.type !== 'ship' && u.kl === 0).id;
+        for (let i = 0; i < 2; i++) {
+            FS_RULES.addUnit(st, 0, lowest('адептус-механикус'), sys.id, pos);
+            FS_RULES.addUnit(st, 1, lowest('орки'), sys.id, pos);
+        }
+        const upgrade = D.orders.find(c => /Сервочерепа/.test(c.name));
+        st.players[0].upgrades = [{ name: upgrade.name, used: false, order: upgrade.order }];
+        st.order = { seat: 0, order: 'advance', system: sys.id, pos, phase: 'move', moveStep: 'ground', moved: [], steps: [] };
+        st.phase = 'operations'; st.turn = 0;
+        if (!FS_RULES.apply(st, 0, { type: 'useUpgrade', card: upgrade.name }).ok) return null;
+        FS_RULES.apply(st, 0, { type: 'endAdvance' });
+        for (let i = 0; i < 60 && st.combat; i++) {
+            if (st.pending) {
+                if (st.pending.question.op === 'rerollDie') return { st, upgrade };
+                FS_RULES.apply(st, st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat, { type: 'effect', answer: { choice: 0 } });
+                continue;
+            }
+            const co = st.combat;
+            if (/^reinforce/.test(co.step)) FS_RULES.apply(st, co.step === 'reinforce-attacker' ? co.attacker : co.defender, { type: 'combat', action: 'reinforce', count: 0 });
+            else if (/^choose/.test(co.step)) {
+                const side = co.step === 'choose-attacker' ? 'attacker' : 'defender';
+                if (!(co.cards[side].hand || []).length) FS_RULES.advanceCombatSteps(st);
+                else FS_RULES.apply(st, co[side], { type: 'combat', action: 'playCard', index: 0 });
+            } else FS_RULES.advanceCombatSteps(st);
+        }
+        return null;
+    };
+    const prep = prepQuestion();
+    if (!prep) return 'приказное улучшение «Сервочерепа-стражи» не дошло до вопроса о кубиках';
+    if (!(prep.st.pending.question.n >= 2)) return 'вопрос «Сервочерепа-стражи» про ' + prep.st.pending.question.n + ' кубик: проверка двух кубиков невозможна';
+    examine(prep.st, prep.st.pending.answerSeat === undefined ? prep.st.pending.seat : prep.st.pending.answerSeat,
+        { faction: 'адептус-механикус', name: prep.upgrade.name }, 'order', 'ground');
+    seen.add('адептус-механикус|' + prep.upgrade.name + '|order|ground|rerollDie');
+    if (seen.size < 100) return 'просмотрено только ' + seen.size + ' вопросов про кубики: проверка ничего не охватывает';
+    const ops = new Set([...seen].map(key => key.split('|')[4]));
+    for (const op of ['spendDie', 'flipDie', 'loseDie', 'foePayFork', 'rerollDie']) if (!ops.has(op)) return 'в просмотре нет вопросов «' + op + '»';
+    if (problems.length) return problems.length + ' нарушений из ' + seen.size + '; первые: ' + problems.slice(0, 4).join(' | ');
+    return true;
+});
+
+screen('dice-rings-1', 'на поле кольцо под каждым кубиком, который предлагает вопрос, и золотое — под отмеченными; не отвечающему игроку кольца не показываются', () => {
+    const card = ctx.FS_DATA.combat.find(c => c.faction === 'тираниды' && c.name === 'Величие роя');
+    const st = FS_RULES.newBattleTest({ seed: 31, kind: 'ground',
+        players: [{ faction: 'тираниды', name: 'Рой', id: 'p0' }, { faction: 'орки', name: 'Орки', id: 'p1' }],
+        units: { 'воины': 2 }, foeUnits: { 'бойзы': 2 } });
+    for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+    st.combat.dice.attacker = ['morale', 'morale', 'att', 'morale'];
+    FS_RULES.runEffects(st, 0, ctx.FS_EFFECTS.parse(card.general, { kind: 'combat', faction: card.faction }), { kind: 'combat', ctx: { side: 'attacker' } });
+    const q = st.pending && st.pending.question;
+    if (!q || q.kind !== 'dice') return 'нет вопроса про кубики: ' + JSON.stringify(q);
+    const diePositions = new Map(q.options.map((i, n) => [q.diceSide + ':' + i, { x: 10 * n, y: 5, z: 7 }]));
+    diePositions.set('defender:0', { x: 999, y: 5, z: 999 });
+    const saved = { show: FS_VIEW.showSelection, high: FS_VIEW.highlight };
+    try {
+        for (const [who, ticked] of [[0, []], [0, [q.options[1]]], [1, []]]) {
+            let rings = null;
+            FS_VIEW.showSelection = (app, view, list) => { rings = list; };
+            FS_VIEW.highlight = nothing;
+            const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, who), view: { diePositions }, app: {}, effectPick: ticked });
+            game.updateQuestionMarkers();
+            if (!rings) return 'кольца не обновлялись';
+            if (who === 1) { if (rings.length) return 'ждущему игроку показаны кольца'; continue; }
+            if (rings.length !== q.options.length) return 'колец ' + rings.length + ' при ' + q.options.length + ' кубиках в вопросе';
+            const gold = rings.filter(r => r.color === '#ffd36b').length;
+            if (gold !== ticked.length) return 'золотых колец ' + gold + ' при отмеченных ' + ticked.length;
+            if (rings.some(r => !(r.size > 0))) return 'у кольца под кубиком нет размера: оно закроет соседей';
+        }
+    } finally {
+        FS_VIEW.showSelection = saved.show; FS_VIEW.highlight = saved.high;
+    }
+    return true;
+});
+
+screen('strike-diagonal-hint', 'враждебный мир по диагонали от пустоты с кораблями: панель говорит, что по диагонали бомбардировать нельзя — при движении, в окне удара и при щелчке по миру; правило не меняется', () => {
+    let st = FS_RULES.newReadyGame({ seed: 7, players: [{ faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' }, { faction: 'орки', name: 'Орки', id: 'p1' }] });
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    for (const sys of st.systems) sys.tokens = [];
+    // A tile with a void V, a world W on its diagonal, a world N next to V and a void U next to W.
+    let found = null;
+    for (const sys of st.systems) for (const v of sys.areas.filter(a => !a.world)) {
+        const next = a => FS_RULES.areasAround(st, sys.id, v.pos).some(b => b.system === sys.id && b.pos === a.pos);
+        const w = sys.areas.find(a => a.world && !next(a)), n = sys.areas.find(a => a.world && next(a));
+        const u = w && sys.areas.find(a => !a.world && a.pos !== v.pos && FS_RULES.areasAround(st, sys.id, a.pos).some(b => b.system === sys.id && b.pos === w.pos));
+        if (w && n && u && !found) found = { sys, v: v.pos, w, n, u: u.pos };
+    }
+    if (!found) return 'нет тайла «пустота, мир по диагонали, соседний мир, вторая пустота»';
+    const { sys, v, w, n, u } = found;
+    const shipId = st.players[0].faction && ctx.FS_CATALOG.faction('имперская-гвардия').units.find(x => x.type === 'ship').id;
+    const groundId = ctx.FS_CATALOG.faction('орки').units.find(x => x.type !== 'ship').id;
+    FS_RULES.addUnit(st, 0, shipId, sys.id, v);
+    FS_RULES.addUnit(st, 1, groundId, sys.id, w.pos);
+    FS_RULES.addUnit(st, 1, groundId, sys.id, n.pos);
+    st.phase = 'operations'; st.turn = 0;
+    st.order = { seat: 0, order: 'advance', system: sys.id, pos: n.pos, phase: 'move', moveStep: 'ships', moved: [], steps: [] };
+    st.order.route = FS_RULES.advanceRoutes(st, 0, 'ship');
+    st = JSON.parse(JSON.stringify(st));
+    const sent = [];
+    const build = () => Object.assign(Object.create(FS_GAME.prototype), {
+        state: FS_RULES.view(st, 0), hand: [], mode: 'idle', selected: [], pending: null, status: '', warn: '', refresh: nothing,
+        view: { highlights: [], selection: [], selectionRings: [], metrics: null, scene: { pick: () => ({ hit: true, pickedPoint: null,
+            pickedMesh: { metadata: { fs: 'area', system: sys.id, pos: w.pos } } }) } },
+        app: { camera: { azimuth: 0 } }, net: { cmd: cmd => { sent.push(cmd); } },
+    });
+    const panelOf = (game, method) => { const panel = { actions: [], title: '', text: '', status: '', note: '' }; game[method](game.state, panel); return panel; };
+    const saysDiagonal = note => /по диагонали/.test(note || '') && (note || '').includes('«' + w.world.name + '»') && /нельзя/.test(note);
+    // 1. The movement of the ships: the hint is already there while the ships can still move.
+    let game = build();
+    let panel = panelOf(game, 'panelAdvance');
+    if (!saysDiagonal(panel.note)) return 'при движении кораблей нет подсказки про диагональ: «' + panel.note + '»';
+    if (/«[^»]*»/.test(panel.note) && (panel.note || '').includes('«' + n.world.name + '»')) return 'подсказка назвала соседний мир «' + n.world.name + '», по которому бить можно';
+    // 2. The strike window (the order has a target — the world next to the void): both are in the panel.
+    st.order.phase = 'strike';
+    game = build();
+    panel = panelOf(game, 'panelAdvance');
+    if (!saysDiagonal(panel.note)) return 'в окне удара нет подсказки про диагональ: «' + panel.note + '»';
+    if (!panel.actions.some(a => a.kind === 'pick' && a.label === n.world.name)) return 'соседний мир не предложен целью удара';
+    if (panel.actions.some(a => a.kind === 'pick' && a.label === w.world.name)) return 'мир по диагонали предложен целью удара: правило нарушено';
+    // 3. A click on the diagonal world: no command, a clear refusal that is shown as a toast.
+    game.mode = 'strike';
+    game.onClick(0, 0);
+    if (sent.length) return 'щелчок по диагональному миру отправил команду: ' + JSON.stringify(sent[0]);
+    if (!/По диагонали бомбардировать нельзя/.test(game.status) || !game.status.includes(w.world.name)) return 'отказ не объясняет диагональ: «' + game.status + '»';
+    if (!FSUI.statusError(game.status)) return 'отказ не попадает во всплывающее окно: «' + game.status + '»';
+    // 4. A click on a world that is not a diagonal one (the void next to the target) keeps the old text.
+    game = build();
+    game.view.scene.pick = () => ({ hit: true, pickedPoint: null, pickedMesh: { metadata: { fs: 'area', system: sys.id, pos: v } } });
+    game.mode = 'strike';
+    game.onClick(0, 0);
+    if (/диагонал/.test(game.status)) return 'щелчок по пустоте назван «диагональю»: «' + game.status + '»';
+    // 5. Ships in the void next to W as well: W is a target now — the hint is gone.
+    FS_RULES.addUnit(st, 0, shipId, sys.id, u);
+    game = build();
+    panel = panelOf(game, 'panelAdvance');
+    if (/диагонал/.test(panel.note || '')) return 'после переезда кораблей к миру подсказка осталась: «' + panel.note + '»';
+    if (!panel.actions.some(a => a.kind === 'pick' && a.label === w.world.name)) return 'мир рядом с пустотой не стал целью удара';
+    // 6. No enemy on the diagonal world: nothing to explain.
+    st.units = st.units.filter(x => !(x.seat === 1 && x.area === w.pos));
+    st.units = st.units.filter(x => !(x.seat === 0 && x.area === u));
+    st.order.phase = 'move';
+    game = build();
+    panel = panelOf(game, 'panelAdvance');
+    if (panel.note) return 'без вражеского мира по диагонали на панели лишняя подсказка: «' + panel.note + '»';
     return true;
 });
 
@@ -2811,6 +3315,42 @@ screen('tau-reinforce-ban', 'запрещённая сторона видит п
     return true;
 });
 
+screen('combat-simul-ui-1', 'выбор карты одновременный: защитнику карты доступны уже на шаге атакующего, положивший карту ждёт и видит это на панели', () => {
+    const st = FS_RULES.newBattleTest({ seed: 21, players: [
+        { faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' },
+        { faction: 'орки', name: 'Орки', id: 'p1' },
+    ], units: { 'гвардейцы': 2 }, foeUnits: { 'бойзы': 2 } });
+    for (const seat of [0, 1]) {
+        const res = FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+        if (!res.ok) throw new Error(res.error);
+    }
+    if (st.combat.step !== 'choose-attacker') return 'шаг выбора карты не начался: ' + st.combat.step;
+    const look = seat => {
+        const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, seat), mode: 'idle', hand: [],
+            reinforcePick: 0, autoReinforced: null, net: { cmd: () => ({ ok: false }) } });
+        const panel = { actions: [], status: '' };
+        game.panelCombat(game.state, panel);
+        return { panel, hand: game.hand };
+    };
+    const defenderOf = panel => panel.battle.sides.find(x => x.side === 'defender');
+    // Nobody has chosen yet: both hands are open, whichever side the step names.
+    for (const seat of [0, 1]) {
+        const v = look(seat);
+        if (!v.hand.length || !v.hand.every(card => card.playable)) return 'до выбора карты рука места ' + seat + ' недоступна';
+        if (!/одновременно/i.test(v.panel.text)) return 'не сказано, что выбирают одновременно (место ' + seat + '): ' + v.panel.text;
+    }
+    // The defender lays his card first — the attacker's step is still the current one.
+    const res = FS_RULES.apply(st, 1, { type: 'combat', action: 'playCard', index: 0 });
+    if (!res.ok) return 'защитник не смог положить карту первым: ' + res.error;
+    const own = look(1), foe = look(0);
+    if (own.hand.some(card => card.playable)) return 'положивший карту может выбрать вторую';
+    if (!/лежит на столе/i.test(own.panel.text) || !/Гвардия/.test(own.panel.text)) return 'положивший не видит, что ждёт соперника: ' + own.panel.text;
+    if (!foe.hand.length || !foe.hand.every(card => card.playable)) return 'атакующему рука недоступна после карты защитника';
+    if (!/уже выбрал/i.test(foe.panel.text) || !/Орки/.test(foe.panel.text)) return 'атакующий не видит, что соперник выбрал: ' + foe.panel.text;
+    if (!defenderOf(foe.panel).closed || !defenderOf(own.panel).closed) return 'на табло не видно закрытой карты защитника';
+    return true;
+});
+
 screen('tau-montka-preview', "«Монт'ка»: экран требует первую цель и показывает потерянный избыток без лишних целей", () => {
     const st = FS_RULES.newBattleTest({ seed: 17, players: [
         { faction: 'империя-тау', name: 'Тау', id: 'p0' },
@@ -2915,31 +3455,40 @@ screen('tau-philosophy-multi', '«Философия войны»: на экра
     return true;
 });
 
-screen('combat-immediate-retreat', 'после победы без подготовки защитник видит выбор отступления и может его подтвердить', () => {
+// A won combat without preparation: the defender (seat 1) lost, stands routed in a world of the
+// active system and has a friendly world next door to retreat to.
+function immediateRetreat() {
     let st = party('immediate-retreat');
     st.units = []; st.structures = []; st.objectives = []; st.storms = [];
     for (const s of st.systems) s.tokens = [];
     st.phase = 'operations'; st.turn = 0;
     let pair = null;
     for (const sys of st.systems) for (const area of sys.areas.filter(a => a.world)) {
-        const target = FS_RULES.areasAround(st, sys.id, area.pos).find(a => {
+        // Worlds next door: the more of them, the more rings the retreat has to light.
+        const around = FS_RULES.areasAround(st, sys.id, area.pos).filter(a => {
             const other = FS_RULES.area(FS_RULES.system(st, a.system), a.pos);
             return other && other.world;
         });
-        if (target && !pair) pair = { sys, pos: area.pos, target };
+        if (around.length && (!pair || (around.length > 1 && pair.around.length < 2))) pair = { sys, pos: area.pos, target: around[0], around };
     }
-    if (!pair) return 'для проверки нужны два соседних мира';
-    const { sys, pos, target } = pair;
+    if (!pair) throw new Error('для проверки нужны два соседних мира');
+    const { sys, pos, target, around } = pair;
     FS_RULES.addUnit(st, 0, 'гвардейцы', sys.id, pos);
     const defender = FS_RULES.addUnit(st, 1, 'воины', sys.id, pos);
     defender.routed = true;
-    FS_RULES.addUnit(st, 1, 'воины', target.system, target.pos);
+    // The defender holds every world next door: each of them is a friendly place to retreat to.
+    for (const a of around) FS_RULES.addUnit(st, 1, 'воины', a.system, a.pos);
     FS_RULES.addStructure(st, 1, 'factory', sys.id, pos);
     st.systems[1].tokens.push({ seat: 1, order: 'deploy', faceUp: false });
     st.order = { seat: 0, order: 'advance', system: sys.id, phase: 'move', moveStep: 'ground', moved: [], steps: [] };
     const started = FS_RULES.apply(st, 0, { type: 'endAdvance' });
-    if (!started.ok || !st.combat || st.combat.step !== 'retreat') return 'отступление не началось';
+    if (!started.ok || !st.combat || st.combat.step !== 'retreat') throw new Error('отступление не началось');
     st = JSON.parse(JSON.stringify(st));
+    return { st, sys, pos, target, defender, around };
+}
+
+screen('combat-immediate-retreat', 'после победы без подготовки защитник видит выбор отступления и может его подтвердить', () => {
+    const { st, target, defender } = immediateRetreat();
     const clients = [0, 1].map(seat => {
         const game = Object.create(FS_GAME.prototype);
         Object.assign(game, { state: FS_RULES.view(st, seat), hand: [], mode: 'idle',
@@ -2951,12 +3500,96 @@ screen('combat-immediate-retreat', 'после победы без подгот�
     if (!/Проигравший отступает/.test(waiting.text) || waiting.actions.length) return 'победитель не ожидает защитника';
     const retreat = { actions: [] };
     clients[1].panelCombat(clients[1].state, retreat);
-    const pick = retreat.actions.find(a => a.kind === 'pick' && a.label.endsWith(' · ' + target.pos));
+    const world = FS_RULES.area(FS_RULES.system(st, target.system), target.pos).world.name;
+    const pick = retreat.actions.find(a => a.kind === 'pick' && a.label.endsWith(' — ' + world));
     if (!pick || clients[1].mode !== 'retreat') return 'защитнику не предложен дружественный мир';
     pick.onClick();
     const unit = st.units.find(u => u.id === defender.id);
     if (!unit || unit.system !== target.system || unit.area !== target.pos || !unit.routed) return 'кнопка не отвела отряд';
     if (st.combat || st.order || st.turn !== 1) return 'бой или приказ не закончился после отступления';
+    return true;
+});
+
+screen('retreat-visual-1', 'отступление выбирается глазами: на доске кольцо на каждой области, куда можно отойти, в списке — название мира (не код сектора), кольца гаснут вместе с шагом', () => {
+    const { st, target, around } = immediateRetreat();
+    const legal = FS_RULES.retreatTargets(st, 1);
+    if (!legal.length || !legal.some(a => a.system === target.system && a.pos === target.pos)) return 'для проверки нужен законный путь отступления';
+    if (legal.length < 2) return 'для проверки нужны хотя бы две области отступления, а их ' + legal.length + ' (рядом миров: ' + around.length + ')';
+    const rings = [];
+    let cleared = 0;
+    const saved = { highlight: FS_VIEW.highlight, clearHighlights: FS_VIEW.clearHighlights, discAt: FS_VIEW.discAt };
+    try {
+        // The stand-in board: a disc of an area lies where its name hashes to, so that a ring on
+        // the wrong area can be told from a ring on the right one.
+        FS_VIEW.discAt = (app, sys, pos) => ({ x: sys.row * 100 + sys.col, y: 5, z: ['TL', 'TR', 'BL', 'BR'].indexOf(pos) * 10 });
+        FS_VIEW.highlight = (view, list) => { rings.length = 0; rings.push(...list); };
+        FS_VIEW.clearHighlights = () => { cleared++; rings.length = 0; };
+        const sent = [];
+        const game = Object.assign(Object.create(FS_GAME.prototype), {
+            state: FS_RULES.view(st, 1), hand: [], mode: 'idle', app: {}, view: { metrics: {}, highlights: [] },
+            net: { cmd: cmd => { sent.push(cmd); return FS_RULES.apply(st, 1, cmd); } },
+        });
+        const panel = { actions: [], title: '', text: '', status: '' };
+        game.panelCombat(game.state, panel);
+        // 1. A ring on each legal area, and only there.
+        const where = a => { const sys = FS_RULES.system(st, a.system); return { x: sys.row * 100 + sys.col, y: 7, z: ['TL', 'TR', 'BL', 'BR'].indexOf(a.pos) * 10 }; };
+        const want = JSON.stringify(legal.map(where).sort((p, q) => p.x - q.x || p.z - q.z));
+        const got = JSON.stringify(rings.slice().sort((p, q) => p.x - q.x || p.z - q.z));
+        if (got !== want) return 'кольца стоят не там, куда можно отступить: ждали ' + want + ', получили ' + got;
+        // 2. The panel says so, and names worlds instead of sector codes.
+        if (!/кольц/.test(panel.text)) return 'в тексте шага нет слова про кольца: «' + panel.text + '»';
+        const picks = panel.actions.filter(a => a.kind === 'pick');
+        if (picks.length !== legal.length) return 'в списке ' + picks.length + ' строк вместо ' + legal.length;
+        for (const [i, a] of legal.entries()) {
+            const sys = FS_RULES.system(st, a.system), area = FS_RULES.area(sys, a.pos);
+            const caption = sys.tile + ' — ' + (area.world ? area.world.name : 'пустота');
+            if (picks[i].label !== caption) return 'строка «' + picks[i].label + '» вместо «' + caption + '»';
+            if (/ · (TL|TR|BL|BR)$/.test(picks[i].label)) return 'в строке остался код сектора: «' + picks[i].label + '»';
+            if (!/Отступить сюда/.test(picks[i].hint || '')) return 'у строки нет подсказки «Отступить сюда»';
+        }
+        // 3. A friendly area says so (the target of this fixture is the defender's own world).
+        const mine = picks[legal.findIndex(a => a.system === target.system && a.pos === target.pos)];
+        if (!/ваша область/.test(mine.hint)) return 'своя область не названа своей: «' + mine.hint + '»';
+        // 4. The board takes a click only on a ringed area.
+        if (game.mode !== 'retreat') return 'режим отступления не включён';
+        // 5. The rings go out with the step. Through the real refresh of the screen: the retreat
+        // lights them, the next step of the same battle puts them out.
+        {
+            const live = Object.assign(Object.create(FS_GAME.prototype), {
+                state: FS_RULES.view(st, 1), app: { camera: { azimuth: 0 } }, mode: 'idle', pending: null, orderKey: '',
+                view: { metrics: {}, highlights: [], selection: [], selectionRings: [], scene: { pick: () => null } },
+                hand: [], damageTargets: [], effectPick: [], effectDie: null, pendingQuestionRef: null,
+                questionMarkersActive: false, reinforceStep: null, status: '', warn: '',
+                refreshPlaque: nothing, updateQuestionMarkers: nothing, net: { cmd: () => { } },
+            });
+            const oldUpdate = FSUI.update;
+            FSUI.update = nothing;
+            try {
+                rings.length = 0;
+                live.refresh();
+                if (rings.length !== legal.length) return 'refresh в шаге отступления не зажёг кольца: ' + rings.length + ' из ' + legal.length;
+                const later = JSON.parse(JSON.stringify(st));
+                later.combat.step = 'damage-attacker';
+                live.state = FS_RULES.view(later, 1);
+                live.refresh();
+                if (rings.length) return 'кольца отступления остались после смены шага боя';
+            } finally { FSUI.update = oldUpdate; }
+        }
+        const gone = Object.assign({}, game.state, { combat: null });
+        game.retreatMarked = true;
+        game.syncRetreatRings(gone);
+        if (!cleared || rings.length) return 'кольца отступления остались после конца боя';
+        cleared = 0;
+        game.syncRetreatRings(gone);
+        if (cleared) return 'кольца гасятся и без отступления';
+        // 6. The attacker, who has nothing to retreat from, gets no rings at all.
+        rings.length = 0;
+        const winner = Object.assign(Object.create(FS_GAME.prototype), {
+            state: FS_RULES.view(st, 0), hand: [], mode: 'idle', app: {}, view: { metrics: {}, highlights: [] }, net: { cmd: () => { } },
+        });
+        winner.panelCombat(winner.state, { actions: [], title: '', text: '', status: '' });
+        if (rings.length) return 'победитель видит кольца отступления';
+    } finally { Object.assign(FS_VIEW, saved); }
     return true;
 });
 
@@ -3833,8 +4466,8 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
         Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: () => 11 } });
         // Проверяем настоящий update и загрузчик моделей; отключаем лишь саму
         // доску и кубики, не относящиеся к выбору и положению фигурок.
-        const names = ['ensureTile', 'drawTile', 'updateSetupSlots', 'updatePlanets', 'clearMarkers',
-            'addMarker', 'drawCombat', 'factionModel', 'factionModelMaterial', 'iconTexture'];
+        const names = ['ensureTile', 'drawTile', 'updateSetupSlots', 'updatePlanets', 'inkMarker',
+            'freeMarker', 'drawCombat', 'factionModel', 'factionModelMaterial', 'iconTexture'];
         const saved = Object.fromEntries(names.map(name => [name, FS_VIEW[name]]));
         const importMesh = B.ImportMeshAsync;
         const jobs = [];
@@ -3842,11 +4475,9 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
         try {
             FS_VIEW.ensureTile = () => ({ drawn: null });
             FS_VIEW.drawTile = FS_VIEW.updateSetupSlots = FS_VIEW.updatePlanets = nothing;
-            FS_VIEW.clearMarkers = v => {
-                for (const marker of v.markers) marker.mesh.dispose(false, false);
-                v.markers = []; v.animated = []; v.unitPositions = new Map();
-            };
-            FS_VIEW.addMarker = (v, mesh) => { v.markers.push({ mesh }); return mesh; };
+            // The markers keep their real bookkeeping (pieces); only the toon pipeline of World3D is replaced.
+            FS_VIEW.inkMarker = nothing;
+            FS_VIEW.freeMarker = (v, mesh) => mesh.dispose(false, false);
             FS_VIEW.drawCombat = (a, v, s) => { v.reinforceAnchors = []; FS_VIEW.drawUnitChips(a, v, s); };
             FS_VIEW.factionModelMaterial = (v, faction, color) => v.material('test-' + faction, color || '#777777');
             // Управляем моментом завершения импорта, как при медленной сети.
@@ -4038,6 +4669,347 @@ screen('unit-model-1', 'своя модель и окраска лежат на 
             B.ImportMeshAsync = importMesh;
             Object.assign(FS_VIEW, saved);
         }
+    });
+});
+
+head('Доска: обновление не пересобирает неизменное');
+
+// The real FSView.update over Babylon's NullEngine, as in the game. Only the painting
+// of textures and tiles is replaced, and the OBJ import answers when the test says so:
+// arrive() hands every waiting import two boxes, like a file that has just loaded.
+function boardScene(check) {
+    return chipScene({}, ({ B, scene, view }) => {
+        const app = view.app;
+        Object.assign(app.location, { width: 800, height: 600, terrain: { heightAt: (x, y) => Math.sin(x / 90) * 3 + Math.cos(y / 70) * 2 } });
+        const originalTexture = B.DynamicTexture, importMesh = B.ImportMeshAsync;
+        const saved = { drawTile: FS_VIEW.drawTile, planetMaterial: FS_VIEW.planetMaterial };
+        const jobs = [];
+        // A painting context that accepts every call.
+        const painter = () => {
+            const brush = new Proxy(function () {}, {
+                get: (target, key) => key === 'measureText' ? () => ({ width: 10 }) : (key === 'width' ? 10 : brush),
+                set: () => true, apply: () => brush,
+            });
+            return brush;
+        };
+        try {
+            B.DynamicTexture = class extends B.Texture {
+                constructor(name, size, sc) { super(null, sc); this.name = name; }
+                getContext() { return painter(); }
+                update() {}
+            };
+            FS_VIEW.drawTile = (v, sys, rec) => { rec.lastFace = sys.tile; };
+            FS_VIEW.planetMaterial = (v, name) => {
+                if (!v.planetMaterials.has(name)) {
+                    const mat = part => new B.StandardMaterial('test-world:' + name + ':' + part, scene);
+                    v.planetMaterials.set(name, { surface: mat('surface'), clouds: mat('clouds'), rim: mat('rim'), glow: mat('glow') });
+                }
+                return v.planetMaterials.get(name);
+            };
+            B.ImportMeshAsync = file => ({ then(resolve) {
+                const job = { file, resolve };
+                jobs.push(job);
+                return { catch() { return job; } };
+            } });
+            const arrive = () => {
+                const waiting = jobs.splice(0);
+                for (const job of waiting) {
+                    let h = 0;
+                    for (const ch of String(job.file)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+                    const body = B.MeshBuilder.CreateBox('body-' + job.file, { width: 6 + h % 9, height: 10 + (h >> 3) % 20, depth: 5 + (h >> 7) % 8 }, scene);
+                    body.position.set(h % 50 - 25, h % 31 - 15, h % 17 - 8);
+                    const detail = B.MeshBuilder.CreateBox('detail-' + job.file, { size: 3 }, scene);
+                    detail.position.set(body.position.x + 5, body.position.y + 8, body.position.z);
+                    job.resolve({ meshes: [body, detail] });
+                }
+                return waiting.length;
+            };
+            // What the player would see of the markers: every root with its place, turn, size,
+            // picking data and paint, with all the parts below it.
+            const round = n => Math.round(n * 1000) / 1000;
+            const paint = m => !m ? '' : [m.name, m.diffuseColor && m.diffuseColor.toHexString(), m.emissiveColor && m.emissiveColor.toHexString(),
+                m.alpha, m.diffuseTexture ? m.diffuseTexture.name : ''].join('/');
+            const look = node => {
+                node.computeWorldMatrix(true);
+                return { name: node.name, meta: JSON.stringify(node.metadata || null), at: Array.from(node.getWorldMatrix().m).map(round).join(','),
+                    on: node.isEnabled(false), pick: !!node.isPickable, paint: paint(node.material),
+                    parts: (node.getChildren ? node.getChildren() : []).map(look).sort((a, b) => (a.name + a.paint + a.at) < (b.name + b.paint + b.at) ? -1 : 1) };
+            };
+            const board = v => ({
+                markers: v.markers.map(m => look(m.mesh)).sort((a, b) => (a.name + a.meta) < (b.name + b.meta) ? -1 : 1),
+                units: JSON.stringify([...v.unitPositions].map(([k, p]) => [k, round(p.x), round(p.y), round(p.z)]).sort()),
+                dice: JSON.stringify([...v.diePositions].map(([k, p]) => [k, round(p.x), round(p.y), round(p.z)]).sort()),
+                anchors: JSON.stringify((v.reinforceAnchors || []).map(a => [a.side, a.index, a.routed, round(a.x), round(a.y), round(a.z)]).sort()),
+                chips: JSON.stringify((v.unitChips || []).map(c => [c.key, round(c.x), round(c.y), round(c.z), c.root ? c.root.name : '']).sort()),
+            });
+            const differ = (a, b, where) => {
+                if (a === null || typeof a !== 'object') return a === b ? null : where + ': ' + String(a).slice(0, 120) + ' ≠ ' + String(b).slice(0, 120);
+                if (Array.isArray(a) && a.length !== (b || []).length) {
+                    return where + ': число ' + a.length + ' ≠ ' + (b || []).length + ' (' + a.map(x => x.name).join(',').slice(0, 160) + ' | ' + (b || []).map(x => x.name).join(',').slice(0, 160) + ')';
+                }
+                for (const key of Object.keys(a)) { const d = differ(a[key], b[key], where + '.' + key); if (d) return d; }
+                return null;
+            };
+            // The same state drawn from nothing by a fresh view: the answer the kept pieces must equal.
+            const fresh = state => {
+                const other = FS_VIEW.create(app);
+                FS_VIEW.update(app, other, state);
+                arrive();
+                FS_VIEW.update(app, other, state);
+                const answer = board(other);
+                FS_VIEW.clearMarkers(other);
+                return answer;
+            };
+            const roots = v => new Map(v.markers.map(m => [m.mesh.name, m.mesh]));
+            // What happened to the pieces between two moments: the same object, a new one, or gone.
+            const churn = (before, after) => ({
+                built: [...after.keys()].filter(n => !before.has(n) || before.get(n) !== after.get(n)),
+                gone: [...before.keys()].filter(n => !after.has(n)),
+            });
+            return check({ B, scene, view, app, arrive, board, differ, fresh, roots, churn });
+        } finally {
+            B.DynamicTexture = originalTexture; B.ImportMeshAsync = importMesh;
+            Object.assign(FS_VIEW, saved);
+        }
+    });
+}
+
+screen('view-keep-1', 'неизменное на столе не строится заново: то же состояние — те же фигуры, шаг одного отряда — перестроен он один', () => {
+    return boardScene(({ scene, view, app, arrive, board, differ, fresh, roots, churn }) => {
+        const st = party('view-keep-1');
+        st.units = []; st.structures = []; st.combat = null; st.order = null;
+        st.phase = 'operations'; st.turn = 0;
+        // A system with a world and two voids, and another one with a world.
+        const s0 = st.systems.find(sys => sys.areas.some(a => a.world) && sys.areas.filter(a => !a.world).length >= 2);
+        const s1 = st.systems.find(sys => sys !== s0 && sys.areas.some(a => a.world));
+        const world0 = s0.areas.find(a => a.world), empty0 = s0.areas.filter(a => !a.world);
+        const world1 = s1.areas.find(a => a.world);
+        // The order tokens: a pile of two in the first system, a single one in the second.
+        s0.tokens.push({ seat: 0, order: 'advance', faceUp: false }, { seat: 1, order: 'dominate', faceUp: true },
+            { seat: 0, order: 'dominate', faceUp: false });
+        s1.tokens.push({ seat: 1, order: 'advance', faceUp: false });
+        const g1 = FS_RULES.addUnit(st, 0, 'гвардейцы', s0.id, world0.pos);
+        const g2 = FS_RULES.addUnit(st, 0, 'гвардейцы', s0.id, world0.pos);
+        const ship = FS_RULES.addUnit(st, 0, 'крейсеры', s0.id, empty0[0].pos);
+        const warrior = FS_RULES.addUnit(st, 1, 'воины', s1.id, world1.pos);
+        const factory = FS_RULES.addStructure(st, 0, 'factory', s0.id, world0.pos);
+        const show = () => FS_VIEW.update(app, view, st);
+        show();
+        const first = roots(view);
+        const meshes = scene.meshes.length;
+        if (first.size < 8) return 'на столе всего ' + first.size + ' фигур: сцена пуста?';
+        // Жетоны двух разных приказов одной фракции: снизу у каждого знак его приказа, а не общий.
+        const under = i => scene.getMeshByName('fs-tok-bottom-' + s0.id + '-' + i);
+        if (!under(0) || !under(2)) return 'у жетонов нет нижней стороны';
+        if (under(0).material.diffuseTexture === under(2).material.diffuseTexture) {
+            return 'жетоны разных приказов одной фракции показывают снизу один и тот же знак';
+        }
+        // 1. Тот же снимок ещё раз: ни одна фигура не построена и не убрана.
+        show();
+        let moved = churn(first, roots(view));
+        if (moved.built.length || moved.gone.length || scene.meshes.length !== meshes) {
+            return 'то же состояние перестроило фигуры: ' + moved.built.concat(moved.gone).join(', ') + ', мешей ' + meshes + ' → ' + scene.meshes.length;
+        }
+        // 2. Модели загрузились: запасные фигурки отрядов и строений заменены настоящими, остальное осталось.
+        if (!arrive()) return 'ни одна модель не запрошена';
+        const before = roots(view);
+        show();
+        const arrived = roots(view);
+        moved = churn(before, arrived);
+        for (const u of [g1, g2, ship, warrior]) {
+            const root = arrived.get('fs-unit-model-' + u.id);
+            if (!root) return 'после загрузки OBJ отряд ' + u.id + ' остался запасной фигуркой: ' + [...arrived.keys()].filter(n => n.includes(u.id)).join(',');
+            if (!moved.built.includes('fs-unit-model-' + u.id)) return 'модель отряда ' + u.id + ' не новая';
+        }
+        if (!moved.built.includes('fs-structure-' + factory.id)) return 'модель строения не заменила запасную фигурку';
+        const rest = moved.built.filter(n => !n.startsWith('fs-unit-model-') && !n.startsWith('fs-structure-'));
+        if (rest.length) return 'загрузка моделей отрядов пересобрала лишнее: ' + rest.join(', ');
+        // 3. Опять то же состояние — теперь уже с моделями — ничего не строит.
+        const modelled = roots(view);
+        show();
+        moved = churn(modelled, roots(view));
+        if (moved.built.length || moved.gone.length) return 'повтор с моделями перестроил: ' + moved.built.concat(moved.gone).join(', ');
+        // 4. Один отряд идёт в соседнюю пустоту: его фигурка та же, но стоит на новом месте с новыми данными для выбора.
+        const old = { ...view.unitPositions.get(g1.id) };
+        g1.area = empty0[1].pos;
+        const kept = roots(view);
+        show();
+        moved = churn(kept, roots(view));
+        if (moved.built.length || moved.gone.length) return 'шаг одного отряда перестроил: ' + moved.built.concat(moved.gone).join(', ');
+        const walker = roots(view).get('fs-unit-model-' + g1.id);
+        if (walker.metadata.pos !== empty0[1].pos || walker.getChildMeshes(false).some(m => m.metadata.pos !== empty0[1].pos)) {
+            return 'после шага данные для выбора остались от прежней области: ' + JSON.stringify(walker.metadata);
+        }
+        const now = view.unitPositions.get(g1.id);
+        if (Math.hypot(now.x - old.x, now.z - old.z) < 5) return 'отряд не сдвинулся на столе';
+        let issue = differ(board(view), fresh(st), 'после шага');
+        if (issue) return issue;
+        // 5. Отряд погиб: убрана одна его фигурка, остальные не тронуты.
+        st.units = st.units.filter(u => u !== g2);
+        const standing = roots(view);
+        show();
+        moved = churn(standing, roots(view));
+        if (moved.built.length || moved.gone.join() !== 'fs-unit-model-' + g2.id) return 'гибель одного отряда: построено ' + moved.built.join(',') + ', убрано ' + moved.gone.join(',');
+        if (!standing.get('fs-unit-model-' + g2.id).isDisposed()) return 'фигурка погибшего отряда не уничтожена';
+        // 6. Перевернули один жетон приказа: заново строится стопка этой системы, и только она.
+        const pile = st.systems.find(sys => sys.tokens.length);
+        if (!pile) return 'на карте нет жетонов приказов';
+        pile.tokens[0].faceUp = !pile.tokens[0].faceUp;
+        const flat = roots(view);
+        show();
+        moved = churn(flat, roots(view));
+        const names = pile.tokens.map((t, i) => 'fs-tok-' + pile.id + '-' + i);
+        if (moved.gone.length || moved.built.slice().sort().join() !== names.slice().sort().join()) {
+            return 'жетон приказа: построено ' + moved.built.join(',') + ', ждали стопку ' + names.join(',');
+        }
+        issue = differ(board(view), fresh(st), 'после жетона');
+        if (issue) return issue;
+        // 7. Шторм сходил, потом его выбрали: перестраивается только он.
+        const [storm, calm] = st.storms;
+        for (const [label, change] of [['сходил', () => { storm.moved = true; }], ['выбран', () => { view.stormPending = calm.id; }]]) {
+            const quiet = roots(view);
+            change();
+            show();
+            moved = churn(quiet, roots(view));
+            const wanted = 'fs-storm-' + (label === 'выбран' ? calm.id : storm.id);
+            if (moved.gone.length || moved.built.join() !== wanted) return 'шторм ' + label + ': построено ' + moved.built.join(',') + ', ждали ' + wanted;
+        }
+        // 8. Тайл сдвинулся: стол меряется заново, и всё, что стоит на тайлах, встаёт по-новому, как у свежего вида.
+        view.stormPending = null;
+        s1.col += 3;
+        show();
+        issue = differ(board(view), fresh(st), 'после сдвига тайла');
+        if (issue) return issue;
+        return true;
+    });
+});
+
+screen('view-keep-2', 'на каждом шаге партии с боем доска из сохранённых фигур совпадает с доской, собранной с нуля (кубики, жетоны, подкрепления, модели)', () => {
+    return boardScene(({ view, app, arrive, board, differ }) => {
+        const ref = FS_VIEW.create(app);
+        const R = FS_RULES;
+        const st = R.newGame({ seed: 6, rounds: 8, players: [{ faction: 'орки', name: 'P0' }, { faction: 'космодесант', name: 'P1' }], interactiveSetup: false });
+        const bots = st.players.map(p => FS_BOT_SCREENS.create({ seat: p.seat, seed: 'view-keep-2', level: 'veteran', persona: null }));
+        let fights = 0, dice = 0, tokens = 0;
+        for (let step = 1; step <= 70; step++) {
+            const seat = R.activeSeat(st);
+            const move = bots[seat].next(R.view(st, seat));
+            if (!move) return 'бот не нашёл хода на шаге ' + step;
+            if (move.advance) R.advanceCombatSteps(st);
+            else for (const cmd of (move.tries || [move.cmd])) { const res = R.apply(st, seat, cmd); if (res && res.ok !== false) break; }
+            const json = JSON.parse(JSON.stringify(R.view(st, 0)));
+            // Подкрепления и перевёрнутые жетоны в бою: партия до них за 70 шагов не доходит.
+            if (json.combat) {
+                fights++;
+                json.combat.reinforce = { attacker: 1 + step % 3, defender: step % 2 };
+                json.combat.reinforceFlipped = { attacker: step % 2 ? [0] : [], defender: [] };
+                const d = json.combat.dice || {};
+                dice += (d.attacker || []).length + (d.defender || []).length;
+                tokens += json.combat.reinforce.attacker + json.combat.reinforce.defender;
+            }
+            const compare = (what, shown) => {
+                FS_VIEW.update(app, view, JSON.parse(JSON.stringify(shown)));
+                FS_VIEW.clearMarkers(ref);
+                FS_VIEW.update(app, ref, JSON.parse(JSON.stringify(shown)));
+                return differ(board(view), board(ref), 'шаг ' + step + ' (' + (move.label || 'advance') + ')' + what);
+            };
+            let issue = compare('', json);
+            if (issue) return issue;
+            // Следующий раунд с теми же гранями на тех же местах: кубик снова летит, как у пересобранного вида.
+            if (json.combat && ((json.combat.dice || {}).attacker || []).length) {
+                const again = JSON.parse(JSON.stringify(json));
+                again.combat.round = (again.combat.round || 1) + 1;
+                issue = compare(', следующий раунд', again);
+                if (issue) return issue;
+            }
+            // Кубики летят по кадрам; модели приходят между шагами, как по сети.
+            for (let tick = 0; tick < 5; tick++) { FS_VIEW.tweenTick(view); FS_VIEW.tweenTick(ref); }
+            arrive();
+        }
+        if (fights < 5 || dice < 5 || tokens < 5) return 'партия не дошла до боя с кубиками: боёв ' + fights + ', кубиков ' + dice + ', подкреплений ' + tokens;
+        return true;
+    });
+});
+
+screen('view-keep-3', 'кубик летит в том же узле, пока перестраивается остальное: шаг чужого отряда его не трогает, сдвиг ряда не обрывает полёт', () => {
+    return boardScene(({ scene, view, app, roots, churn }) => {
+        const R = FS_RULES;
+        const st = R.newGame({ seed: 3, rounds: 8, players: [{ faction: 'орки', name: 'P0' }, { faction: 'космодесант', name: 'P1' }], interactiveSetup: false });
+        const bots = st.players.map(p => FS_BOT_SCREENS.create({ seat: p.seat, seed: 'equiv|3', level: 'veteran', persona: null }));
+        // The first state of the game that has dice on the table.
+        let json = null;
+        for (let step = 0; step < 700 && !json; step++) {
+            const seat = R.activeSeat(st);
+            const move = bots[seat].next(R.view(st, seat));
+            if (!move) break;
+            if (move.advance) R.advanceCombatSteps(st);
+            else for (const cmd of (move.tries || [move.cmd])) { const res = R.apply(st, seat, cmd); if (res && res.ok !== false) break; }
+            const v = JSON.parse(JSON.stringify(R.view(st, 0)));
+            const d = v.combat && v.combat.dice;
+            if (d && (d.attacker || []).length >= 2) json = v;
+        }
+        if (!json) return 'в партии не нашлось боя с кубиками';
+        const copy = () => JSON.parse(JSON.stringify(json));
+        const show = state => FS_VIEW.update(app, view, state);
+        const die = (side, i) => scene.getTransformNodeByName('fs-die-' + side + '-' + i);
+        const flights = () => [...view.flights.entries()];
+        const tick = n => { for (let k = 0; k < n; k++) FS_VIEW.tweenTick(view); };
+        show(copy());
+        const total = ['attacker', 'defender'].reduce((n, side) => n + json.combat.dice[side].length, 0);
+        if (view.flights.size !== total) return 'кубиков ' + total + ', полётов ' + view.flights.size;
+        tick(10);
+        const t0 = new Map(flights().map(([key, f]) => [key, f.t]));
+        if (![...t0.values()].every(t => t > 0 && t < 1)) return 'полёт не идёт: ' + [...t0.values()].join(', ');
+        const seen = new Map(['attacker', 'defender'].flatMap(side => json.combat.dice[side].map((_, i) => [side + i, die(side, i)])));
+        // 1. Шагнул чужой отряд: кубики те же узлы, полёты не сброшены.
+        const other = copy();
+        const walker = other.units.find(u => u.system !== other.combat.system && other.systems.find(sys => sys.id === u.system).areas.length > 1);
+        if (!walker) return 'нет отряда вне боя';
+        walker.area = other.systems.find(sys => sys.id === walker.system).areas.map(a => a.pos).find(pos => pos !== walker.area);
+        show(other);
+        for (const [key, node] of seen) {
+            const now = die(key.replace(/\d+$/, ''), Number(key.match(/\d+$/)[0]));
+            if (now !== node || node.isDisposed()) return 'шаг чужого отряда перестроил кубик ' + key;
+        }
+        for (const [key, f] of flights()) if (f.t !== t0.get(key)) return 'полёт ' + key + ' сброшен: ' + t0.get(key) + ' → ' + f.t;
+        // 2. Прибавился ещё кубик атакующего: ряд сдвинулся, его кубики перестроены на лету — но летят, а не стоят.
+        const more = copy();
+        more.combat.dice.attacker.push('att');
+        show(more);
+        const grown = more.combat.dice.attacker.length;
+        for (let i = 0; i < grown; i++) {
+            const node = die('attacker', i);
+            if (!node || node.isDisposed()) return 'кубика ' + i + ' атакующего нет после сдвига ряда';
+        }
+        const live = new Set(flights().map(([, f]) => f.node));
+        for (const [key, f] of flights()) {
+            if (!f.done && (!f.node || f.node.isDisposed())) return 'полёт ' + key + ' ведёт уничтоженный узел';
+            if (f.t < t0.get(key)) return 'полёт ' + key + ' откатился: ' + t0.get(key) + ' → ' + f.t;
+        }
+        if (live.size < total) return 'у части кубиков нет своего узла в полёте';
+        tick(5);
+        const moving = flights().filter(([key, f]) => !f.done && f.node.position.y > view.diePositions.get(key.split(':').slice(2, 4).join(':')).y + 1);
+        if (!moving.length) return 'после сдвига ряда ни один кубик не в воздухе';
+        // 3. Полёты закончились: кубики лежат ровно там, где их место на столе.
+        tick(120);
+        for (const [key, f] of flights()) {
+            if (!f.done) return 'полёт ' + key + ' не закончился';
+            const rest = view.diePositions.get(key.split(':').slice(2, 4).join(':'));
+            const at = f.node.position;
+            if (Math.hypot(at.x - rest.x, at.y - rest.y, at.z - rest.z) > 0.01) return 'кубик ' + key + ' лёг не на своё место';
+        }
+        // 4. Лежащие кубики шаг чужого отряда снова не трогает.
+        const settled = roots(view);
+        const again = copy();
+        again.combat.dice.attacker.push('att');
+        again.units = more.units;
+        const walker2 = again.units.find(u => u.id !== walker.id && u.system !== again.combat.system);
+        walker2.area = again.systems.find(sys => sys.id === walker2.system).areas.map(a => a.pos).find(pos => pos !== walker2.area);
+        show(again);
+        const moved = churn(settled, roots(view));
+        const dice = moved.built.concat(moved.gone).filter(name => name.startsWith('fs-die-'));
+        if (dice.length) return 'шаг чужого отряда тронул лежащие кубики: ' + dice.join(', ');
+        return true;
     });
 });
 

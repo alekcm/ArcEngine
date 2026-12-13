@@ -24,6 +24,7 @@ const TAU = 'империя-тау';
 const TYR = 'тираниды';
 const CHAOS = 'космодесант-хаоса';
 const ELDAR = 'эльдары';
+const SISTERS = 'сестры-битвы';
 
 /**
  * `old` must occur exactly once in `file`: a mutation with two anchors would
@@ -923,6 +924,69 @@ const TABLE = [
         old: 'restoreUnit(state, unit) {\n        if (!unit) return false;\n        unit.routed = false;',
         new: 'restoreUnit(state, unit) {\n        if (!unit) return false;\n        unit.routed = true;',
         why: '«восстановите всех ваших юнитов» — восстановление снимает деморализацию',
+    },
+    {
+        card: "Аколыты-гибриды", faction: TYR,
+        file: "js/fs/FSEffects.js",
+        old: "                && steps.some(one => one && one.op === 'stealMostDie' && one.gain)) continue;",
+        new: "                && false) continue;",
+        why: "«Затем получите …, в зависимости от того, чего лишился противник» — тот же куб, а не второй",
+    },
+    {
+        card: "Аколыты-гибриды", faction: TYR,
+        file: "js/fs/effects/FSDiceSteps.js",
+        old: "        const picked = Array.isArray(step.tied) ? step.tied[Number(answer.choice)] : undefined;",
+        new: "        const picked = undefined;",
+        why: "«Если одинаково, выбираете Вы» — отнимается и достаётся выбранный игроком куб",
+    },
+    {
+        card: "Аколыты-гибриды", faction: TYR,
+        file: "js/fs/effects/ask/FSDiceAsks.js",
+        old: "                step.tied = top;",
+        new: "                step.tied = [];",
+        why: "ничья кубов: ответ игрока — номер одного из предложенных кубов",
+    },
+    {
+        card: "Аколыты-гибриды", faction: TYR,
+        file: "js/fs/effects/ask/FSDiceAsks.js",
+        old: "        if (step.asked) return effects.apply(f.R, f.state, seat, step, {}, f.ctx);\n",
+        new: "",
+        why: "одна способность — одно разрешение: после «Применить» не спрашивать второй раз «Отнять у противника куб?»",
+    },
+    {
+        card: "Месть огненных драконов", faction: ELDAR,
+        file: "js/fs/effects/ask/FSTokenAsks.js",
+        old: "        const banned = n > 0 && gained <= 0 && CombatBans.of(combat).forbidsTokenGain(s2, step.kind === 'def' ? 'def' : 'att');\n",
+        new: "        const banned = false;\n",
+        why: "журнал не объясняет, что жетоны обороны запретила карта противника",
+    },
+    {
+        card: "Светоч веры", faction: SISTERS,
+        file: "js/fs/effects/ask/FSPlaceAsks.js",
+        old: "combat ? Object.assign({}, step, { includeReinforcements: true }) : step);",
+        new: "step);",
+        why: "жетон подкрепления (КЛ 0, Репентия) не предлагается к замене Сестрой Битвы",
+    },
+    {
+        card: "Светоч веры", faction: SISTERS,
+        file: "js/fs/effects/FSPlaceSteps.js",
+        old: "        if (!list.length && !tokens.length) return null;",
+        new: "        if (!list.length) return null;",
+        why: "ответ с жетоном отбрасывается: кубики не выданы, жетон на месте",
+    },
+    {
+        card: "Отметка Тзинча", faction: CHAOS,
+        file: "js/fs/effects/ask/FSPlaceAsks.js",
+        old: "combat ? Object.assign({}, step, { includeReinforcements: true }) : step);",
+        new: "step);",
+        why: "жетон культистов не предлагается к замене космодесантом хаоса (RRG прямо это разрешает)",
+    },
+    {
+        card: "Отметка Тзинча", faction: CHAOS,
+        file: "js/fs/effects/FSPlaceSteps.js",
+        old: "            R.addUnit(state, seat, def.id, field.system, field.pos);\n            R.log(state, seat, state.players[seat].name + ' заменяет жетон подкрепления",
+        new: "            R.log(state, seat, state.players[seat].name + ' заменяет жетон подкрепления",
+        why: "на месте жетона не встаёт космодесантник",
     },
 ];
 

@@ -111,9 +111,14 @@ class TokenAsks {
         const cubes = CombatCubes.of(combat);
         const before = cubes.get(s2, step.kind);
         const gained = cubes.add(s2, step.kind, n) - before;
+        const noun = step.kind === 'att' ? 'жетонов атаки' : 'жетонов обороны';
+        // A card of the opponent may forbid them for this round: the log says so, instead of
+        // leaving the player to wonder where the tokens of his card went.
+        const banned = n > 0 && gained <= 0 && CombatBans.of(combat).forbidsTokenGain(s2, step.kind === 'def' ? 'def' : 'att');
         R.log(state, seat, gained > 0
-            ? state.players[getter].name + ' получает ' + gained + ' ' + (step.kind === 'att' ? 'жетонов атаки' : 'жетонов обороны') + '.'
-            : state.players[getter].name + ' не получает жетоны боя.');
+            ? state.players[getter].name + ' получает ' + gained + ' ' + noun + '.'
+            : (banned ? state.players[getter].name + ' не получает ' + noun + ': карта противника запрещает их получать в этом раунде.'
+                : state.players[getter].name + ' не получает жетоны боя.'));
         return null;
     }
 

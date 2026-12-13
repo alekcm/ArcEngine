@@ -142,6 +142,13 @@ function invariants(st) {
     for (const p of st.players) {
         if (R.player(st, p.seat).structureTokensLeft() < 0) problems.push(p.name + ': жетонов контроля построек меньше нуля');
     }
+    // The combat deck is ten cards wherever they lie: the pile, the hand of a
+    // battle, the table, the cards set aside. The dossier of a faction shows the
+    // WHOLE deck — a card that went missing between them would show up there.
+    for (const p of st.players) {
+        const whole = R.player(st, p.seat).combatDeck.whole();
+        if (whole.length !== 10) problems.push(p.name + ': боевая колода из ' + whole.length + ' карт вместо десяти (' + (st.combat ? 'в бою' : 'вне боя') + ')');
+    }
     if (!st.combat) {
         for (const u of st.units) if (u.reinforcementCombat) problems.push('жетон подкрепления ' + u.id + ' остался на доске после боя');
     }
@@ -187,7 +194,7 @@ function logSanity(st) {
 function newStats() {
     return { commands: 0, questions: 0, orders: 0, moves: 0, marchesIntoEnemy: 0, battles: 0, combatRounds: 0, cardsPlayed: 0,
         reinforcements: 0, retreats: 0, strikes: 0, unitsBought: 0, structuresBought: 0, combatUpgrades: 0, orderUpgrades: 0,
-        upgradesUsed: 0, prosperity: 0, events: 0, storms: 0, trims: 0, eventTokens: 0, refusals: 0, schemes: 0 };
+        upgradesUsed: 0, prosperity: 0, events: 0, storms: 0, trims: 0, eventTokens: 0, refusals: 0, schemes: 0, defenderFirst: 0 };
 }
 
 function playGame(players, seed, rounds, run, teams) {
@@ -243,7 +250,13 @@ function playGame(players, seed, rounds, run, teams) {
             if (!inCombat) { inCombat = true; combatRound = r; stats.battles++; stats.combatRounds++; }
             else if (r > combatRound) { combatRound = r; stats.combatRounds++; }
         } else inCombat = false;
-        const seat = R.activeSeat(st);
+        // The cards are chosen at the same time: the defender may lay his card down before the
+        // attacker does. The parity of the party, the round and the battle round lets him go first
+        // in about every second round, so both orders are played in every party.
+        const acting = R.actingSeats(st);
+        const defenderFirst = acting.length > 1 && st.combat && ((Number(seed) | 0) + st.round + (CombatTurn.of(st.combat).round || 1)) % 2 === 0;
+        const seat = defenderFirst ? acting[acting.length - 1] : acting[0];
+        if (defenderFirst) stats.defenderFirst++;
         const bot = bots[seat];
         if (!bot) fail('нет бота для места ' + seat, { phase: st.phase, pending: st.pending });
         // Бот получает только вид своего места — то же, что уходит клиенту.
@@ -418,7 +431,7 @@ if (VERBOSE) {
 const secs = ((Date.now() - started) / 1000).toFixed(1);
 console.log('\n  ' + C.dim + 'Всего: партий ' + played + ', команд ' + total.commands + ', боёв ' + total.battles + ', карт боя ' + total.cardsPlayed
     + ', ударов ' + total.strikes + ', покупок ' + (total.unitsBought + total.structuresBought) + ', событий ' + total.events + ', вопросов ' + total.questions
-    + ', отказов правил ' + total.refusals + '; ' + secs + ' с' + C.r);
+    + ', отказов правил ' + total.refusals + ', карт первым защитником ' + total.defenderFirst + '; ' + secs + ' с' + C.r);
 if (failed.length) {
     console.log('\n' + C.red + C.b + '  Не прошло: ' + failed.length + ' из ' + (played + failed.length) + C.r);
     for (const f of failed) console.log('   — ' + f.tag + ': ' + f.error);

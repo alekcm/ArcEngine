@@ -257,10 +257,14 @@ function battleOf(faction, foe, seed = 11) {
 
 // A combat where the attacker plays one named card of his own faction. The
 // hands are forced: the card under the test, and nothing for the defender.
-function cardBattle(cardName, faction = 'имперская-гвардия', seed = 11) {
+// `extra`: ids of more units of the card's owner that stand in the same battle
+// (a unit ability needs its requisite unit). `asDefender`: the card is played
+// by the defender (seat 1) — the attacker has nothing to play.
+function cardBattle(cardName, faction = 'имперская-гвардия', seed = 11, extra = [], asDefender = false) {
     const foe = faction === 'орки' ? 'имперская-гвардия' : 'орки';
     const cl0 = id => FS_DATA.factions.find(f => f.id === id).units.find(u => u.kl === 0 && u.type === 'ground').id;
-    const st = FS_RULES.newReadyGame({ seed, players: [{ faction, name: 'A' }, { faction: foe, name: 'B' }] });
+    const mine = asDefender ? 1 : 0;
+    const st = FS_RULES.newReadyGame({ seed, players: (asDefender ? [foe, faction] : [faction, foe]).map((id, i) => ({ faction: id, name: 'AB'[i] })) });
     st.units = [];
     st.structures = [];
     st.objectives = [];
@@ -271,20 +275,23 @@ function cardBattle(cardName, faction = 'имперская-гвардия', see
     st.order = null;
     const sys = st.systems[0];
     const pos = worldOf(st, sys.id);
-    for (let i = 0; i < 3; i++) unit(st, 0, cl0(faction), sys.id, pos);
-    for (let i = 0; i < 3; i++) unit(st, 1, cl0(foe), sys.id, pos);
+    for (let i = 0; i < 3; i++) unit(st, mine, cl0(faction), sys.id, pos);
+    for (const id of extra) unit(st, mine, id, sys.id, pos);
+    for (let i = 0; i < 3; i++) unit(st, 1 - mine, cl0(foe), sys.id, pos);
     advance(st, 0, sys.id, pos);
     const res = FS_RULES.apply(st, 0, { type: 'endAdvance' });
     if (!res.ok) throw new Error('бой не начался: ' + res.error);
-    st.combat.cards.attacker.hand = [cardName];
-    st.combat.cards.defender.hand = [];
+    st.combat.cards.attacker.hand = asDefender ? [] : [cardName];
+    st.combat.cards.defender.hand = asDefender ? [cardName] : [];
     for (const seat of [0, 1]) {
         if (st.combat.step === 'reinforce-' + (seat === 0 ? 'attacker' : 'defender')) {
             const skipped = FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
             if (!skipped.ok) throw new Error('подкрепление не пропущено: ' + skipped.error);
         }
     }
-    const played = FS_RULES.apply(st, 0, { type: 'combat', action: 'playCard', index: 0 });
+    // The attacker has no card: his turn to choose passes by itself.
+    if (asDefender) FS_RULES.advanceCombatSteps(st);
+    const played = FS_RULES.apply(st, mine, { type: 'combat', action: 'playCard', index: 0 });
     if (!played.ok) throw new Error('карта не сыграна: ' + played.error);
     return st;
 }
@@ -3582,10 +3589,11 @@ rule('combat-command-turn', 'сеть принимает только дейст
     eq(FS_RULES.apply(st, 0, { type: 'combat', action: 'reinforce', count: 1 }).ok, false, 'повторно атакующий подкрепиться не может');
     eq(FS_RULES.apply(st, 1, { type: 'combat', action: 'playCard', index: 0 }).ok, false, 'защитник пока не выбирает карту');
     eq(FS_RULES.apply(st, 1, { type: 'combat', action: 'reinforce', count: 0 }).ok, true, 'защитник пропускает призыв');
-    eq(c(st).step, 'choose-attacker', 'сначала карта атакующего');
-    eq(FS_RULES.apply(st, 1, { type: 'combat', action: 'playCard', index: 0 }).ok, false, 'чужой преждевременный выбор отклонён');
+    eq(c(st).step, 'choose-attacker', 'шаг выбора карты называет атакующего первым');
+    // «Simultaneously» (simul-2): the defender need not wait for the attacker, so his early
+    // choice is accepted; the step names the side whose card is still awaited.
     eq(FS_RULES.apply(st, 0, { type: 'combat', action: 'playCard', index: 0 }).ok, true, 'атакующий выбирает карту');
-    eq(c(st).step, 'choose-defender', 'затем выбирает защитник');
+    eq(c(st).step, 'choose-defender', 'затем ждём защитника');
     eq(FS_RULES.apply(st, 0, { type: 'combat', action: 'playCard', index: 0 }).ok, false, 'повторный выбор атакующего отклонён');
 });
 
@@ -5098,6 +5106,55 @@ rule('strike-1', '«Both the void and world areas must be in the active system. 
     else eq(targets.some(t => t.pos === worldPos), false, 'нельзя бить не соседний мир');
 });
 
+rule('strike-diag-1', '«The void and world must be adjacent to each other.» (FAQ: «Can I orbital strike a world that is diagonal to my ships? No.») — по диагонали тайла бить нельзя, и интерфейсу это известно', () => {
+    const st = empty();
+    // A tile with a void V, a world W on the DIAGONAL of V, a world N next to V and
+    // a second void U next to W: every case of the question lives on one tile.
+    let found = null;
+    for (const sys of st.systems) {
+        for (const v of sys.areas.filter(a => !a.world)) {
+            const next = a => FS_RULES.areasAround(st, sys.id, v.pos).some(b => b.system === sys.id && b.pos === a.pos);
+            const w = sys.areas.find(a => a.world && !next(a));
+            const n = sys.areas.find(a => a.world && next(a));
+            const u = w && sys.areas.find(a => !a.world && a.pos !== v.pos && FS_RULES.areasAround(st, sys.id, a.pos).some(b => b.system === sys.id && b.pos === w.pos));
+            if (w && n && u && !found) found = { sys, v: v.pos, w: w.pos, n: n.pos, u: u.pos };
+        }
+    }
+    if (!found) throw new Error('на карте нет тайла «пустота, мир по диагонали, соседний мир, вторая пустота»');
+    const { sys, v, w, n, u } = found;
+    const strike = () => { st.order = { seat: 0, order: 'advance', system: sys.id, pos: n, phase: 'strike' }; };
+    const diag = () => FS_RULES.orbitalStrikeDiagonals(st, 0).map(t => t.pos).sort();
+    const targets = () => FS_RULES.orbitalStrikeTargets(st, 0).map(t => t.pos).sort();
+    // The ships in V; the enemy holds both worlds.
+    const ship = unit(st, 0, defOf(st, 0, 'ship'), sys.id, v);
+    olk(st, 1, sys.id, w);
+    olk(st, 1, sys.id, n);
+    strike();
+    // The rule is the printed one: the world next to the void is a target, the diagonal one is not.
+    eq(targets(), [n], 'бить можно только соседний мир');
+    refused(FS_RULES.apply(st, 0, { type: 'orbitalStrike', system: sys.id, pos: w, from: v }), /нельзя нанести удар/, 'удар по диагонали');
+    // The interface is told which enemy world is out of reach for this reason alone.
+    eq(diag(), [w], 'по диагонали лежит один мир');
+    eq(FS_RULES.orbitalStrikeDiagonals(st, 0)[0].from, [v], 'названа пустота, откуда не достать');
+    // A routed fleet does not shoot at all, so nothing is «out of reach» of it.
+    ship.routed = true;
+    eq(diag(), [], 'деморализованные корабли ничего не выбирают');
+    ship.routed = false;
+    // Ships also in the void next to W: W is next to one of them now — a target, not a diagonal.
+    const second = unit(st, 0, defOf(st, 0, 'ship'), sys.id, u);
+    eq(diag(), [], 'мир рядом с пустотой кораблей больше не по диагонали');
+    eq(targets(), [n, w].sort(), 'оба мира — цели');
+    // Only an ENEMY world counts: our own and an empty one are not «diagonal targets».
+    st.units = st.units.filter(x => x.id !== second.id);
+    st.units = st.units.filter(x => !(x.seat === 1 && x.area === w));
+    eq(diag(), [], 'пустой мир по диагонали — не вражеский');
+    unit(st, 0, defOf(st, 0, 'ground'), sys.id, w);
+    eq(diag(), [], 'свой мир по диагонали — не вражеский');
+    // No ships — nothing to shoot with.
+    st.units = st.units.filter(x => x.id !== ship.id);
+    eq(diag(), [], 'без кораблей в пустоте нечего считать');
+});
+
 rule('strike-2', '«An orbital strike cannot be resolved against a world containing a bastion.»', () => {
     const st = empty();
     const sys = st.systems[0];
@@ -5985,6 +6042,64 @@ rule('discard-1', '«When a card is discarded, it is revealed to all players and
     eq(deck.cards().slice().sort().join(','), deckBefore.concat([name]).sort().join(','), 'перемешивание не меняет состав');
 });
 
+// The combat deck as the players see it: `decksCombatKnown` of the view is what
+// the dossier of a faction lists. Ten cards, always the same ten.
+const startingDeck = faction => FS_CATALOG.baseCombatCards(faction).flatMap(card => [card.name, card.name]).sort();
+function deckViews(st) {
+    const out = [];
+    for (const viewer of [0, 1]) {
+        const view = FS_RULES.view(st, viewer);
+        for (const seat of [0, 1]) {
+            out.push({ viewer, seat, list: view.players[seat].decksCombatKnown, count: view.players[seat].decks.combat });
+        }
+    }
+    return out;
+}
+function checkDeckViews(st, label) {
+    for (const v of deckViews(st)) {
+        const who = label + ': колода места ' + v.seat + ' глазами места ' + v.viewer;
+        eq(v.list, startingDeck(st.players[v.seat].faction), who);
+        eq(v.count, 10, who + ' — число карт');
+    }
+}
+
+rule('deck-view-1', '«Each faction’s combat deck consists of ten combat cards» — колода, которую видят игроки, — те же десять карт на каждом шаге боя: в руке, рубашкой вверх, открытая, после боя', () => {
+    const st = battleOf('имперская-гвардия', 'орки', 5);
+    eq(st.combat.cards.attacker.hand.length, 5, 'рука раздана: пять карт из десяти');
+    checkDeckViews(st, 'после раздачи');
+    const stages = new Set();
+    for (let i = 0; i < 80 && st.combat; i++) {
+        const co = st.combat;
+        stages.add(co.step + (CombatCards.of(co).anyStaged ? '+лежит' : '') + (CombatCards.of(co).played('attacker').length ? '+открыта' : ''));
+        playCombat(st, 1);
+        checkDeckViews(st, 'шаг ' + (i + 1) + ' (' + (st.combat ? st.combat.step : 'бой кончен') + ')');
+    }
+    eq(!!st.combat, false, 'бой доигран');
+    // The sweep really passed through the stages: with the hand, a card face down, a card face up.
+    eq([...stages].some(x => x.includes('+лежит')), true, 'был шаг с картой рубашкой вверх');
+    eq([...stages].some(x => x.includes('+открыта')), true, 'был шаг с открытой картой');
+    checkDeckViews(st, 'после боя');
+});
+
+rule('deck-view-2', '«discards the combat cards he used during the combat by shuffling them back into his combat deck» — карта, отложенная на время боя («Мек бойз»), и чужая карта с взятыми взаймы значками не меняют ни одну из колод; после боя отложенных не остаётся', () => {
+    const st = battleOf('имперская-гвардия', 'орки', 5);
+    const table = CombatCards.of(st.combat);
+    // As «Мек бойз» does it: the top card of the foe's deck is out of the battle,
+    // and its icons are lent to the player of the ability until the end of the round.
+    const top = FS_RULES.player(st, 1).combatDeck.draw();
+    table.discard('defender', top);
+    table.put('attacker', { name: top, card: FS_CATALOG.card('combat', 'орки', top), valuesOnly: true, borrowed: true }, 1);
+    eq(FS_RULES.player(st, 1).combatDeck.size(), 4, 'карта вынута из колоды противника');
+    checkDeckViews(st, 'карта отложена');
+    for (let i = 0; i < 80 && st.combat; i++) {
+        playCombat(st, 1);
+        checkDeckViews(st, 'шаг ' + (i + 1) + ' (' + (st.combat ? st.combat.step : 'бой кончен') + ')');
+    }
+    eq(!!st.combat, false, 'бой доигран');
+    eq(FS_RULES.player(st, 1).combatDeck.size(), 10, 'отложенная карта вернулась в колоду владельца');
+    eq(FS_RULES.player(st, 0).combatDeck.size(), 10, 'у гвардейцев колода тоже из десяти');
+});
+
 rule('simul-1', '«During combat, the attacker resolves his abilities first followed by the defender.»', () => {
     // Очередь шагов боя: подкрепления и карты первым называет нападающий.
     // Оба игрока должны иметь жетоны: пустые шаги сервер проходит сам.
@@ -6000,6 +6115,110 @@ rule('simul-1', '«During combat, the attacker resolves his abilities first foll
     eq(order.find(x => /^choose-/.test(x)), 'choose-attacker', 'карты первым выбирает нападающий');
     // И обратный контроль: защитник идёт после, а не вместо.
     eq(order.indexOf('reinforce-defender') > order.indexOf('reinforce-attacker'), true, 'защитник — после нападающего');
+});
+
+rule('simul-2', '«The attacker and defender simultaneously choose one combat card from their hands and place it facedown»: оба кладут карту сразу, в любом порядке', () => {
+    const play = (st, seat) => FS_RULES.apply(st, seat, { type: 'combat', action: 'playCard', index: 0 });
+    const reveals = st => (st.log || []).map(l => l.text).filter(t => /вскрывает боевую карту/.test(t));
+    for (const first of ['defender', 'attacker']) {
+        const second = first === 'attacker' ? 'defender' : 'attacker';
+        const seatOf = side => (side === 'attacker' ? 0 : 1);
+        const st = groundBattle({ reinforce: 0 });
+        const tag = ' (первым кладёт ' + (first === 'attacker' ? 'атакующий' : 'защитник') + ')';
+        eq(c(st).step, 'choose-attacker', 'шаг выбора карты' + tag);
+        eq(FS_RULES.actingSeats(st).slice().sort().join(), '0,1', 'выбирать могут оба сразу' + tag);
+        eq(FS_RULES.canAct(st, 0) && FS_RULES.canAct(st, 1), true, 'оба вправе действовать' + tag);
+        eq(play(st, seatOf(first)).ok, true, 'первая карта принята' + tag);
+        eq(c(st).step, 'choose-' + second, 'шаг ждёт того, кто ещё не выбрал' + tag);
+        const again = play(st, seatOf(first));
+        eq(again.ok, false, 'вторую карту та же сторона не кладёт' + tag);
+        eq(/уже лежит/.test(again.error || ''), true, 'отказ объясняет причину: ' + again.error);
+        eq(FS_RULES.actingSeats(st).join(), String(seatOf(second)), 'действует только тот, кто ещё не выбрал' + tag);
+        eq(FS_RULES.canAct(st, seatOf(first)), false, 'положивший ждёт' + tag);
+        // What the opponent sees: that a card lies there — and not which one.
+        const foeView = FS_RULES.view(st, seatOf(second));
+        eq(CombatCards.of(foeView.combat).laid(first), true, 'сопернику видно, что карта лежит' + tag);
+        eq(CombatCards.of(foeView.combat).staged(first), null, 'но не какая именно' + tag);
+        eq(FS_RULES.canAct(foeView, seatOf(second)), true, 'и что ему пора выбирать' + tag);
+        eq(CombatCards.of(foeView.combat).laid(second), false, 'своя карта ещё не лежит' + tag);
+        const ownView = FS_RULES.view(st, seatOf(first));
+        eq(FS_RULES.canAct(ownView, seatOf(first)), false, 'в своём виде положивший тоже ждёт' + tag);
+        eq(play(st, seatOf(second)).ok, true, 'вторая карта принята' + tag);
+        // The attacker's card is turned over first whoever laid his card first.
+        const open = reveals(st);
+        eq(open[0].startsWith(st.players[0].name), true, 'первой вскрыта карта атакующего' + tag + ': ' + open[0]);
+        playCombat(st, 40);
+        const all = reveals(st);
+        eq(all.length >= 2 && all[1].startsWith(st.players[1].name), true, 'затем вскрыта карта защитника' + tag);
+    }
+    // A side without cards has nothing to lay down: the other side's card is all that is awaited.
+    const st = groundBattle({ reinforce: 0 });
+    c(st).cards.attacker.hand = [];
+    FS_RULES.advanceCombatSteps(st);
+    eq(c(st).step, 'choose-defender', 'у атакующего нет карт — ждём защитника');
+    eq(FS_RULES.actingSeats(st).join(), '1', 'действует один защитник');
+    eq(FS_RULES.apply(st, 0, { type: 'combat', action: 'playCard', index: 0 }).ok, false, 'без карт в руке выбирать нечего');
+    eq(play(st, 1).ok, true, 'защитник кладёт карту');
+    eq(c(st).step === 'reveal' || c(st).step === 'effect' || c(st).step.startsWith('damage'), true, 'бой идёт дальше: ' + c(st).step);
+    // The step may name a side that owes nothing (a stale record, a loaded save): the card on the
+    // table is not forgotten — it is turned over, and the battle goes on.
+    const stale = groundBattle({ reinforce: 0 });
+    c(stale).cards.attacker.hand = [];
+    c(stale).cards.defender.hand = [];
+    c(stale).staged = { attacker: null, defender: { name: 'Мек бойз', card: null, seat: 1 } };
+    c(stale).step = 'choose-defender';
+    FS_RULES.advanceCombatSteps(stale);
+    eq(reveals(stale).length, 1, 'карта на столе вскрыта, хотя шаг называл сторону без карт');
+});
+
+rule('simul-3', '«Тактический гений»: оба игрока решают, играть ли карту из колоды, до того как кто-то из них положил карту', () => {
+    const IG = 'имперская-гвардия';
+    const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground', players: [{ faction: IG, name: 'A', id: 'p0' }, { faction: IG, name: 'D', id: 'p1' }],
+        units: { 'гвардейцы': 2 }, foeUnits: { 'гвардейцы': 2 } });
+    const card = FS_DATA.events.find(e => e.faction === IG && e.name === 'Тактический гений');
+    const trig = FS_EFFECTS.parse(card.text || '', { kind: 'event', faction: IG }).find(s => s.op === 'trigger');
+    for (const seat of [0, 1]) {
+        st.players[seat].schemes = [{ name: card.name, text: card.text || '', trigger: trig ? trig.trigger : null, steps: trig ? trig.steps : [],
+            note: trig ? !!trig.note : true, defer: trig ? !!trig.defer : false }];
+        FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+    }
+    const laid = () => ['attacker', 'defender'].filter(side => CombatCards.of(c(st)).laid(side));
+    eq(c(st).step, 'choose-attacker', 'шаг выбора карты');
+    eq(!!st.pending && st.pending.question.kind, 'scheme', 'атакующего спрашивают о плане');
+    eq(st.pending.answerSeat, 0, 'вопрос задан атакующему');
+    eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { no: true } }).ok, true, 'атакующий отказывается');
+    eq(!!st.pending && st.pending.question.kind, 'scheme', 'затем спрашивают защитника — карта ещё никем не положена');
+    eq(st.pending.answerSeat, 1, 'вопрос задан защитнику');
+    eq(laid().length, 0, 'ни одна карта пока не лежит');
+    eq(FS_RULES.apply(st, 1, { type: 'effect', answer: { no: true } }).ok, true, 'защитник отказывается');
+    eq(!!st.pending, false, 'вопросов больше нет');
+    eq(FS_RULES.actingSeats(st).slice().sort().join(), '0,1', 'теперь выбирают оба');
+    eq(st.players[0].schemes.length + st.players[1].schemes.length, 2, 'отказ не сбрасывает план');
+});
+
+rule('simul-4', 'Бот выбирает карту, не дожидаясь соперника: защитник-бот кладёт её на шаге атакующего, положивший бот ждёт', () => {
+    const st = groundBattle({ reinforce: 0 });
+    const bots = [0, 1].map(seat => FS_BOT.create({ seat, seed: 'simul-4', level: 'novice' }));
+    const view = seat => FS_RULES.view(st, seat);
+    eq(c(st).step, 'choose-attacker', 'шаг выбора карты называет атакующего');
+    eq(bots[1].acts(view(1)), true, 'бот-защитник действует уже сейчас');
+    const step = bots[1].next(view(1));
+    eq(!!step && !!step.cmd && step.cmd.action, 'playCard', 'и кладёт карту');
+    eq(FS_RULES.apply(st, 1, step.cmd).ok, true, 'карта защитника принята до карты атакующего');
+    eq(bots[1].acts(view(1)), false, 'карта лежит — бот-защитник больше не действует');
+    eq(bots[1].next(view(1)), null, 'и ничего не предлагает');
+    eq(bots[0].acts(view(0)), true, 'бот-атакующий ещё выбирает');
+    const own = bots[0].next(view(0));
+    eq(!!own && !!own.cmd && own.cmd.action, 'playCard', 'и кладёт свою карту');
+    eq(FS_RULES.apply(st, 0, own.cmd).ok, true, 'карта атакующего принята');
+    // The other order: the attacker lays his card first and then waits for the defender.
+    const st2 = groundBattle({ reinforce: 0 });
+    const view2 = seat => FS_RULES.view(st2, seat);
+    const first = bots[0].next(view2(0));
+    eq(FS_RULES.apply(st2, 0, first.cmd).ok, true, 'карта атакующего принята первой');
+    eq(bots[0].acts(view2(0)), false, 'бот-атакующий положил карту и ждёт защитника');
+    eq(bots[0].next(view2(0)), null, 'и ничего не предлагает');
+    eq(bots[1].acts(view2(1)), true, 'бот-защитник ещё выбирает');
 });
 
 rule('areas-1', '«Each system is divided into four areas which are separated from each other by gold borders.»', () => {
@@ -9475,6 +9694,482 @@ rule('card-d2', '«unless that ability uses the word must» — обязател
         FS_RULES.apply(st2, st2.pending.answerSeat, { type: 'effect', answer: { yes: true } });
     }
     eq(offers > 0, true, 'необязательную способность предлагают');
+});
+
+// The questions of a played card, answered one after another. `pick(q)` gives
+// the answer of a question (`null` — the default: consent, the first units, the
+// first dice, the first branch). Returns the questions in the order they came.
+function drainCard(st, pick = () => null) {
+    const asked = [];
+    for (let i = 0; i < 30 && st.pending; i++) {
+        const q = st.pending.question || {};
+        const seat = st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat;
+        asked.push({ kind: q.kind, seat, text: String(q.text || '') });
+        const answer = pick(q) || (q.kind === 'ability' || q.kind === 'yesno' ? { yes: true }
+            : q.kind === 'units' ? { units: (q.options || []).slice(0, q.n || 1) }
+            : q.kind === 'dice' ? { dice: (q.options || []).slice(0, q.n || 1) }
+            : q.kind === 'areas' ? { area: (q.options || [])[0] } : { choice: 0 });
+        const res = FS_RULES.apply(st, seat, { type: 'effect', answer });
+        if (!res.ok) throw new Error('ответ на ' + q.op + ' отклонён: ' + res.error);
+    }
+    return asked;
+}
+const liveDice = (st, side) => st.combat.dice[side].filter(Boolean);
+const ownUnits = st => st.units.filter(u => u.seat === 0);
+
+rule('card-e1', '«If a player chooses to resolve an ability, he must resolve all of it» (Combat Card Resolution) — «Уничтожьте 1 отряд, чтобы получить 3 att. token» («Крушащие клешни»): цена и награда — одна способность, разрешение спрашивают один раз', () => {
+    const name = 'Крушащие клешни', faction = 'тираниды';
+    const yes = cardBattle(name, faction);
+    const asked = drainCard(yes);
+    eq(asked.filter(q => q.kind === 'ability').length, 1, 'разрешение спрашивают один раз, а не отдельно на цену и на награду');
+    eq(yes.combat.tokens.attacker.att, 3, 'награда выдана');
+    eq(ownUnits(yes).length, 2, 'цена заплачена: один отряд уничтожен');
+    // The refusal takes both halves away: the reward cannot be had without the price.
+    const no = cardBattle(name, faction);
+    eq(drainCard(no, q => q.kind === 'ability' ? { no: true } : null).length, 1, 'после отказа вопросов больше нет');
+    eq(no.combat.tokens.attacker.att, 0, 'отказ: награды нет');
+    eq(ownUnits(no).length, 3, 'отказ: отряд цел');
+});
+
+rule('card-e2', '«he must resolve all of it» — цену нечем платить, значит способность не выполняется: награда не выдаётся даром («Крушащие клешни», «Подавляющее присутствие»)', () => {
+    for (const name of ['Крушащие клешни', 'Подавляющее присутствие']) {
+        const st = cardBattle(name, 'тираниды');
+        // Nothing to destroy: every unit of the player is routed, and the card
+        // asks for an unrouted one.
+        for (const u of ownUnits(st)) u.routed = true;
+        drainCard(st);
+        eq(st.combat.tokens.attacker.att + st.combat.tokens.attacker.def, 0, name + ': жетоны без уничтоженного отряда не выданы');
+        eq(ownUnits(st).length, 3, name + ': отряды целы');
+    }
+});
+
+rule('card-e3', '«he must resolve all of it» — «Потратьте любое количество … За каждый потраченный … получите …» («Величие роя», «Прорвать фронт», «Превосходство», «Перегруппировка», «Монт\'ка», «Мощь Императора»): плата и выплата — одна способность', () => {
+    const cases = [
+        { name: 'Величие роя', faction: 'тираниды', dice: ['morale', 'morale', 'att'] },
+        { name: 'Прорвать фронт', faction: 'космодесант', dice: ['morale', 'morale', 'att'] },
+        { name: 'Превосходство', faction: 'империя-тау', dice: ['morale', 'morale', 'att'] },
+        { name: 'Перегруппировка', faction: 'империя-тау', dice: ['morale', 'morale', 'att', 'def'] },
+        // The payment of a UNIT ability: its requisite unit stands in the battle.
+        { name: 'Монт\'ка', faction: 'империя-тау', dice: ['att', 'def', 'morale'], extra: ['бронекостюмы'] },
+        { name: 'Мощь Императора', faction: 'космодесант', dice: ['att', 'att', 'morale'], extra: ['титаны-класса-варлорд'] },
+    ];
+    for (const c of cases) {
+        const st = cardBattle(c.name, c.faction, 11, c.extra || []);
+        st.combat.dice.attacker = c.dice.slice();
+        const asked = drainCard(st, q => q.kind === 'dice' ? { dice: q.options.slice(0, 2) } : null);
+        const spent = asked.findIndex(q => q.kind === 'dice');
+        if (spent < 0) return c.name + ': плату кубами не спросили';
+        // What the payment buys is not offered as an ability of its own: after
+        // the cubes are chosen there is no permission question any more.
+        eq(asked.slice(spent).filter(q => q.kind === 'ability').length, 0, c.name + ': выплата за потраченное — не вторая способность');
+        // Without the consent nothing is spent.
+        const no = cardBattle(c.name, c.faction, 11, c.extra || []);
+        no.combat.dice.attacker = c.dice.slice();
+        drainCard(no, q => q.kind === 'ability' ? { no: true } : null);
+        eq(liveDice(no, 'attacker'), c.dice, c.name + ': отказ — кубы на месте');
+    }
+    // The count of what was paid: two cubes of morale — two cubes in return.
+    const st = cardBattle('Величие роя', 'тираниды');
+    st.combat.dice.attacker = ['morale', 'morale', 'att'];
+    drainCard(st, q => q.kind === 'dice' ? { dice: q.options.slice(0, 2) } : null);
+    eq(liveDice(st, 'attacker'), ['att', 'att', 'att'], 'два куба морали потрачены, два куба получены');
+});
+
+rule('card-e4', '«Если вы это сделаете, …» — следствие входит в ту же способность («Лич гвардия»): одно разрешение; противник деморализует отряд только после вашего', () => {
+    const yes = cardBattle('Лич гвардия', 'некроны');
+    const asked = drainCard(yes);
+    eq(asked.filter(q => q.kind === 'ability').length, 1, 'одно разрешение на способность целиком');
+    eq(yes.units.filter(u => u.seat === 0 && u.routed).length, 1, 'ваш отряд деморализован');
+    eq(yes.units.filter(u => u.seat === 1 && u.routed).length, 1, 'отряд противника деморализован следом');
+    const no = cardBattle('Лич гвардия', 'некроны');
+    drainCard(no, q => q.kind === 'ability' ? { no: true } : null);
+    eq(no.units.filter(u => u.routed).length, 0, 'отказ: не деморализован никто');
+});
+
+rule('card-e5', '«Уничтожьте до 2 недеморализованных Гвардейцев, чтобы …» («Бронетанковый клин») — приносят в жертву только недеморализованных', () => {
+    const st = cardBattle('Бронетанковый клин', 'имперская-гвардия');
+    const routed = ownUnits(st)[0];
+    routed.routed = true;
+    let offered = null;
+    const asked = drainCard(st, q => {
+        if (q.kind !== 'units') return null;
+        offered = q.options.slice();
+        return { units: q.options.slice(0, q.n || 1) };
+    });
+    // The loss of the foe's cubes is what the destroyed units pay for: it is the
+    // same ability, so it is not asked for a second time.
+    eq(asked.filter(q => q.kind === 'ability').length, 1, 'разрешение спрашивают один раз');
+    eq(!!offered, true, 'движок спросил, кого уничтожить');
+    eq(offered.includes(routed.id), false, 'деморализованный отряд в жертву не предлагается');
+    eq(ownUnits(st).some(u => u.id === routed.id), true, 'деморализованный отряд цел');
+});
+
+rule('card-e6', '«the owner of the combat card makes all decisions» — выбрав ветку «уничтожьте 2 Гаунта, чтобы разместить бастион» («Роящие организмы»), игрока не спрашивают разрешение второй раз', () => {
+    const st = cardBattle('Роящие организмы', 'тираниды', 11, [], true);
+    const asked = drainCard(st, q => q.kind === 'choice' ? { choice: 1 } : null);
+    eq(asked.filter(q => q.kind === 'ability').length, 1, 'разрешение спрашивают один раз: ветка выбрана внутри уже данного');
+    eq(st.structures.filter(b => b.seat === 1).length, 1, 'бастион построен');
+    eq(st.units.filter(u => u.seat === 1).length, 1, 'два Гаунта уничтожены: цена заплачена');
+    // The same branch with nobody to pay with: no bastion for free.
+    const poor = cardBattle('Роящие организмы', 'тираниды', 11, [], true);
+    for (const u of poor.units.filter(x => x.seat === 1)) u.routed = true;
+    drainCard(poor, q => q.kind === 'choice' ? { choice: 1 } : null);
+    eq(poor.structures.filter(b => b.seat === 1).length, 0, 'без отрядов для жертвы бастиона нет');
+});
+
+rule('card-e7', '«A player can choose not to resolve one of his abilities» — плата «Уничтожьте …, чтобы …» тянет за собой только награду своего предложения: когда платить нечем, остальные предложения поля не пропадают', () => {
+    // The step of a price that cannot be paid ends the WHOLE list of its field, so
+    // everything that follows it in that list must be its own reward — the steps of
+    // the SAME printed sentence. A card with a second, independent sentence after a
+    // price would lose it together with the reward.
+    const loose = (steps, found) => {
+        steps.forEach((step, i) => {
+            if (!step || typeof step !== 'object') return;
+            if (step.op === 'destroy' && step.price) {
+                for (const next of steps.slice(i + 1)) {
+                    if (next && next.ability !== step.ability) found.push(step.ability + '  →  ' + next.op + ' «' + next.ability + '»');
+                }
+            }
+            for (const key of ['steps', 'yes', 'no', 'then']) if (Array.isArray(step[key])) loose(step[key], found);
+            for (const option of Array.isArray(step.options) ? step.options : []) if (option && typeof option === 'object') loose([option], found);
+        });
+        return found;
+    };
+    const fields = { combat: ['general', 'unit'], events: ['text'], orders: ['text'], tactics: ['text'] };
+    const kindOf = { combat: 'combat', events: 'event', orders: 'order', tactics: 'order' };
+    let priced = 0;
+    const bad = [];
+    for (const [kind, names] of Object.entries(fields)) {
+        for (const card of ctx.FS_DATA[kind] || []) for (const field of names) {
+            if (typeof card[field] !== 'string' || !card[field]) continue;
+            const steps = FS_EFFECTS.parse(card[field], { kind: kindOf[kind], faction: card.faction, reqs: card.reqs, present: card.reqs });
+            const found = loose(steps, []);
+            if (JSON.stringify(steps).includes('"price":true')) priced++;
+            for (const one of found) bad.push(card.faction + ' / ' + card.name + ': ' + one);
+        }
+    }
+    eq(priced >= 10, true, 'полей с платой не меньше десяти (иначе проверка ничего не проверяет): ' + priced);
+    eq(bad, [], 'после платы осталось предложение другой способности');
+    // The same scan must see a field that breaks the rule (the check proves itself).
+    const sample = FS_EFFECTS.parse('Уничтожьте 1 Ваш недеморализованный отряд, чтобы получить 3 `att. token`. Получите 1 `morale cube`.',
+        { kind: 'combat', faction: 'тираниды' });
+    eq(loose(sample, []).length, 1, 'независимое предложение после платы видно проверке');
+});
+
+rule('card-guard-1', '«Reinforcement tokens in combat are treated like plastic units for all rules and game effects (including unit requisites on cards)» — «Ложись!»: 1 def. token за каждого недеморализованного Гвардейца или Крейсера, максимум 3 — жетоны подкрепления считаются', () => {
+    const G = 'имперская-гвардия';
+    // The card is played with `guards` Guardsmen and `tokens` reinforcement tokens on the
+    // table (`routed` of the tokens flipped); the foe's hits keep the damage step open, so
+    // the def. tokens of the round can be read before the round discards them.
+    const lie = ({ guards, tokens, routed = 0, asDefender = false }) => {
+        const mine = asDefender ? 1 : 0, side = asDefender ? 'defender' : 'attacker', foe = asDefender ? 'attacker' : 'defender';
+        const st = FS_RULES.newBattleTest({ seed: 29, kind: 'ground',
+            players: (asDefender ? ['орки', G] : [G, 'орки']).map((faction, i) => ({ faction, name: 'AB'[i], id: 'p' + i })),
+            units: asDefender ? { 'бойзы': 5 } : { 'гвардейцы': guards }, foeUnits: asDefender ? { 'гвардейцы': guards } : { 'бойзы': 5 } });
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+        // Free tokens may stand beyond the limit of the step — as after a round that cost the
+        // army its plastic and left the reinforcements standing.
+        const table = ctx.CombatTokens.of(st.combat);
+        table.add(side, tokens, true);
+        for (let i = 0; i < routed; i++) table.route(side, i);
+        st.combat.cards[side].hand = ['Ложись!'];
+        st.combat.cards[foe].hand = [];
+        st.combat.dice[foe] = Array(7).fill('att');
+        st.combat.dice[side] = ['att', 'att'];
+        FS_RULES.advanceCombatSteps(st);
+        const played = FS_RULES.apply(st, mine, { type: 'combat', action: 'playCard', index: 0 });
+        eq(played.ok, true, 'карта сыграна: ' + (played.error || ''));
+        const asked = drainCard(st);
+        return { def: CombatCubes.of(st.combat).values(side).def, asked: asked.filter(q => q.kind === 'ability').length, step: st.combat.step };
+    };
+    // «В бою был 1 гвардеец и 2 подкрепления. Все недеморализованы»: три единицы — три жетона.
+    for (const asDefender of [false, true]) {
+        const who = asDefender ? 'защитник' : 'атакующий';
+        eq(lie({ guards: 1, tokens: 2, asDefender }).def, 3, who + ': 1 гвардеец и 2 подкрепления — 3 жетона обороны');
+        eq(lie({ guards: 1, tokens: 0, asDefender }).def, 1, who + ': один гвардеец — один жетон');
+        eq(lie({ guards: 1, tokens: 2, routed: 1, asDefender }).def, 2, who + ': деморализованное подкрепление не считается');
+        eq(lie({ guards: 4, tokens: 2, asDefender }).def, 3, who + ': больше трёх единиц — всё равно три жетона');
+    }
+    // Both printed paragraphs are asked (the general one and the unit one), nothing else.
+    eq(lie({ guards: 1, tokens: 2 }).asked, 2, 'два абзаца карты — два разрешения');
+    eq(lie({ guards: 1, tokens: 2 }).step, 'damage-attacker', 'раунд ждёт распределения урона: жетоны на столе');
+});
+
+rule('card-tok-1', '«Reinforcement tokens in combat are treated like plastic units for all rules and game effects» и «Mark of Tzeentch: this card can replace a reinforcement token with a Chaos Space Marine» — «Светоч веры» и «Отметка Тзинча» заменяют жетон подкрепления', () => {
+    // A battle of `faction` against the Orks with `units` in play and `tokens` reinforcement
+    // tokens on the table; the card's general ability runs for the seat `mine` at once.
+    const replaceBattle = ({ faction, cardName, units, tokens, mine = 0, kind = 'ground', morale = ['morale'], foeMorale = [] }) => {
+        const names = mine === 0 ? [faction, 'орки'] : ['орки', faction];
+        const foeUnits = kind === 'space' ? { 'атакующие-корабли-класса-натиск': 2 } : { 'бойзы': 3 };
+        const st = FS_RULES.newBattleTest({ seed: 5, kind,
+            players: names.map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: mine === 0 ? units : foeUnits, foeUnits: mine === 0 ? foeUnits : units });
+        st.players[mine].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: seat === mine ? tokens : 0 });
+        const side = mine === 0 ? 'attacker' : 'defender', other = mine === 0 ? 'defender' : 'attacker';
+        st.combat.dice[side] = morale.slice();
+        st.combat.dice[other] = foeMorale.slice();
+        const card = FS_DATA.combat.find(c => c.faction === faction && c.name === cardName);
+        const steps = FS_EFFECTS.parse(card.general, { kind: 'combat', faction, reqs: card.reqs, present: card.reqs });
+        FS_RULES.runEffects(st, mine, steps, { kind: 'combat', ctx: { side } });
+        return { st, side, tokenId: i => 'reinforce-' + side + '-' + i };
+    };
+    const answer = (st, plan) => {
+        const asked = [];
+        for (let i = 0; i < 8 && st.pending; i++) {
+            const q = st.pending.question || {};
+            const seat = st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat;
+            asked.push(q);
+            const res = FS_RULES.apply(st, seat, { type: 'effect', answer: (plan && plan(q)) || (q.kind === 'choice' ? { choice: 0 } : { units: (q.options || []).slice(0, q.n || 1) }) });
+            if (!res.ok) throw new Error('ответ отклонён: ' + res.error);
+        }
+        return asked;
+    };
+    const plasticOf = (st, seat, id) => st.units.filter(u => u.seat === seat && u.unit === id).length;
+    const SB = 'сестры-битвы', CH = 'космодесант-хаоса';
+    for (const mine of [0, 1]) {
+        const who = mine === 0 ? 'атакующий' : 'защитник';
+        // «Светоч веры»: no plastic Repentia, only the token of the Sisters (the printed command
+        // level zero ground unit — Repentia) is there to be replaced by a Sister of Battle.
+        const a = replaceBattle({ faction: SB, cardName: 'Светоч веры', units: { 'сестры-битвы': 2 }, tokens: 2, mine });
+        const asked = answer(a.st, null);
+        const q = asked.find(x => x.op === 'replaceUnit');
+        eq(!!q, true, who + ': о замене жетона спрашивают (раньше ветка молчала)');
+        eq(q && q.options, [a.tokenId(0), a.tokenId(1)], who + ': предлагаются оба жетона подкрепления и ничего другого');
+        eq(plasticOf(a.st, mine, SB), 3, who + ': на месте жетона встала Сестра Битвы');
+        eq(FS_RULES.tokenUnits(a.st, a.side), { used: 2, routed: 0, destroyed: 1, alive: 1 }, who + ': жетон ушёл со стола, второй остался');
+        eq(a.st.combat.dice[a.side].length, 3, who + ': после замены — один кубик морали и два полученных');
+        eq(a.st.units.filter(u => u.seat === mine && u.routed).length, 0, who + ': новая Сестра не деморализована');
+        // The plastic Repentia and the token are offered side by side, the owner decides.
+        const mixed = replaceBattle({ faction: SB, cardName: 'Светоч веры', units: { 'сестры-ренетентии': 1 }, tokens: 1, mine });
+        eq(answer(mixed.st, () => null).find(x => x.op === 'replaceUnit').options.length, 2, who + ': пластиковая Репентия и жетон — два варианта');
+    }
+    // A routed token may be replaced as well (the requisite itself is met by an unrouted unit);
+    // the foe's own tokens are never on offer.
+    {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [SB, 'орки'].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: { 'сестры-ренетентии': 1 }, foeUnits: { 'бойзы': 3 } });
+        st.players[0].assets.reinforcement = 5; st.players[1].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 1 });
+        CombatTokens.of(st.combat).route('attacker', 0);
+        const card = FS_DATA.combat.find(c => c.faction === SB && c.name === 'Светоч веры');
+        FS_RULES.runEffects(st, 0, FS_EFFECTS.parse(card.general, { kind: 'combat', faction: SB, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side: 'attacker' } });
+        const plastic = st.units.find(u => u.seat === 0).id;
+        const asked = answer(st, q => (q.op === 'replaceUnit' ? { units: ['reinforce-attacker-0'] } : null));
+        eq(asked.find(x => x.op === 'replaceUnit').options, [plastic, 'reinforce-attacker-0'], 'деморализованный жетон предлагается, жетон противника — нет');
+        eq(FS_RULES.tokenUnits(st, 'attacker'), { used: 1, routed: 0, destroyed: 1, alive: 0 }, 'заменённый жетон — не деморализован и не «потерян»');
+        eq(CombatPlans.of(st.combat).destroyedNow, 0, 'замена — не уничтожение: «за каждый уничтоженный отряд» за жетон не платит');
+        eq(st.units.filter(u => u.seat === 0 && u.unit === SB).length, 1, 'Сестра Битвы встала в бою');
+        eq(st.units.filter(u => u.seat === 0 && u.unit === SB && u.routed).length, 0, 'и она не деморализована');
+        // A token that is routed cannot meet the requisite of the card by itself.
+        const lone = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [SB, 'орки'].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: { 'сестры-битвы': 1 }, foeUnits: { 'бойзы': 3 } });
+        lone.players[0].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(lone, seat, { type: 'combat', action: 'reinforce', count: seat === 0 ? 1 : 0 });
+        CombatTokens.of(lone.combat).route('attacker', 0);
+        FS_RULES.runEffects(lone, 0, FS_EFFECTS.parse(card.general, { kind: 'combat', faction: SB, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side: 'attacker' } });
+        eq(!!lone.pending, false, 'деморализованный жетон один не выполняет условие «Сестра Репентия»');
+    }
+    // The answer comes over the network: a token of the OPPONENT named in it is never replaced.
+    {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [SB, 'орки'].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: { 'сестры-битвы': 2 }, foeUnits: { 'бойзы': 3 } });
+        st.players[0].assets.reinforcement = 5; st.players[1].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 1 });
+        const step = { op: 'replaceUnit', n: 1, pick: true, filter: { types: ['Сестра Репентия'] }, to: 'Сестры Битвы', who: 'me' };
+        FS_EFFECTS.apply(FS_RULES, st, 0, step, { units: ['reinforce-defender-0'] }, { kind: 'combat', side: 'attacker' });
+        eq(FS_RULES.tokenUnits(st, 'defender').alive, 1, 'жетон противника на месте');
+        eq(plasticOf(st, 0, SB), 2, 'и у меня не прибавилось Сестёр Битвы');
+    }
+    // One replacement of several units takes the models the supply has — no more.
+    {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [SB, 'орки'].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: { 'сестры-битвы': 3 }, foeUnits: { 'бойзы': 3 } });
+        st.players[0].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: seat === 0 ? 2 : 0 });
+        st.players[0].supply.units[SB] = 1;
+        const step = { op: 'replaceUnit', n: 2, pick: true, filter: { types: ['Сестра Репентия'] }, to: 'Сестры Битвы', who: 'me' };
+        FS_RULES.runEffects(st, 0, [step], { kind: 'combat', ctx: { side: 'attacker' } });
+        answer(st, q => ({ units: q.options }));
+        eq(plasticOf(st, 0, SB), 4, 'в запасе была одна модель — встала одна');
+        eq(st.players[0].supply.units[SB], 0, 'запас опустел');
+        eq(FS_RULES.tokenUnits(st, 'attacker'), { used: 2, routed: 0, destroyed: 1, alive: 1 }, 'заменён один жетон из двух');
+    }
+    // «Отметка Тзинча»: a cultist token becomes a Chaos Space Marine when the Chaos player has
+    // more morale cubes than his opponent.
+    for (const mine of [0, 1]) {
+        const who = mine === 0 ? 'атакующий' : 'защитник';
+        const c = replaceBattle({ faction: CH, cardName: 'Отметка Тзинча', units: { 'космодесант-хаоса': 1 }, tokens: 1, mine, morale: [], foeMorale: [] });
+        const asked = answer(c.st, null);
+        eq(asked.find(x => x.op === 'replaceUnit').options, [c.tokenId(0)], who + ': «Отметка Тзинча» предлагает жетон культистов');
+        eq(plasticOf(c.st, mine, CH), 2, who + ': жетон заменён Космодесантом Хаоса');
+        eq(FS_RULES.tokenUnits(c.st, c.side).destroyed, 1, who + ': жетон снят со стола');
+        // Not more morale than the opponent: no replacement, the token stays.
+        const less = replaceBattle({ faction: CH, cardName: 'Отметка Тзинча', units: { 'космодесант-хаоса': 1 }, tokens: 1, mine, morale: [], foeMorale: ['morale', 'morale'] });
+        eq(answer(less.st, null).some(x => x.op === 'replaceUnit'), false, who + ': без перевеса морали замены нет');
+        eq(FS_RULES.tokenUnits(less.st, less.side).alive, 1, who + ': жетон на месте');
+    }
+    // No model in the supply — no replacement from nothing, and the token is not wasted.
+    {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind: 'ground',
+            players: [CH, 'орки'].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })),
+            units: { 'космодесант-хаоса': 1 }, foeUnits: { 'бойзы': 3 } });
+        st.players[0].assets.reinforcement = 5;
+        for (const seat of [0, 1]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: seat === 0 ? 1 : 0 });
+        st.players[0].supply.units[CH] = 0;
+        const card = FS_DATA.combat.find(c2 => c2.faction === CH && c2.name === 'Отметка Тзинча');
+        FS_RULES.runEffects(st, 0, FS_EFFECTS.parse(card.general, { kind: 'combat', faction: CH, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side: 'attacker' } });
+        eq(answer(st, null).some(x => x.op === 'replaceUnit'), false, 'нет модели в запасе — о замене не спрашивают');
+        eq(FS_RULES.tokenUnits(st, 'attacker').alive, 1, 'жетон остался');
+    }
+    // A void battle: the token of the Sisters is a ship, not a Repentia — nothing to replace.
+    {
+        const v = replaceBattle({ faction: SB, cardName: 'Светоч веры', kind: 'space', units: { 'легкие-крейсеры-непокорный': 1 }, tokens: 1 });
+        eq(answer(v.st, null).some(x => x.op === 'replaceUnit'), false, 'в космосе жетон — корабль: Репентию он не заменяет');
+    }
+});
+
+rule('card-tok-2', '«Reinforcement tokens in combat are treated like plastic units for all rules and game effects» — при отступлении по карте жетон подкрепления — такой же отряд: его можно отвести, и он уходит с поля боя деморализованным', () => {
+    const TAU = 'империя-тау', DE = 'темные-эльдары';
+    // A battle of two factions with `tokens` and `foeTokens` reinforcement tokens on the table.
+    const battle = ({ attacker, defender, units, foeUnits, tokens = 0, foeTokens = 0, kind = 'ground' }) => {
+        const st = FS_RULES.newBattleTest({ seed: 5, kind,
+            players: [attacker, defender].map((f, i) => ({ faction: f, name: 'AB'[i], id: 'p' + i })), units, foeUnits });
+        for (const p of st.players) p.assets.reinforcement = 5;
+        FS_RULES.apply(st, 0, { type: 'combat', action: 'reinforce', count: tokens });
+        FS_RULES.apply(st, 1, { type: 'combat', action: 'reinforce', count: foeTokens });
+        return st;
+    };
+    // The general ability of a card plays for `seat`; the questions it asks are answered by `plan`.
+    const play = (st, seat, faction, cardName, plan) => {
+        const card = FS_DATA.combat.find(c => c.faction === faction && c.name === cardName);
+        FS_RULES.runEffects(st, seat, FS_EFFECTS.parse(card.general, { kind: 'combat', faction, reqs: card.reqs, present: card.reqs }),
+            { kind: 'combat', ctx: { side: seat === 0 ? 'attacker' : 'defender' } });
+        const asked = [];
+        for (let i = 0; i < 8 && st.pending; i++) {
+            const q = st.pending.question || {};
+            const who = st.pending.answerSeat === undefined ? st.pending.seat : st.pending.answerSeat;
+            asked.push({ ...q, who });
+            const given = plan(q);
+            const res = FS_RULES.apply(st, who, { type: 'effect', answer: given });
+            if (!res.ok) { asked.push({ refused: res.error }); break; }
+        }
+        return asked;
+    };
+    const decline = q => (q.kind === 'yesno' ? { no: true } : q.kind === 'dice' ? { dice: [] } : { units: [] });
+    // Retreat to the first area on offer; the unit is the one named, the token or the plastic.
+    const retreatWith = (id, rest) => q => {
+        if (q.op === 'retreat' && q.kind === 'units') return { units: [id] };
+        if (q.op === 'retreat' && q.kind === 'areas') return { area: q.options[0] };
+        return rest ? rest(q) : decline(q);
+    };
+    const mine = (st, seat) => st.units.filter(u => u.seat === seat);
+    const supplyOf = (st, seat) => JSON.stringify(st.players[seat].supply.units);
+    // «Тактическое отступление» (Тау, защитник): «Отступите одним из ваших отрядов» — жетон среди вариантов.
+    {
+        const st = battle({ attacker: 'орки', defender: TAU, units: { 'бойзы': 3 }, foeUnits: { 'воины-огня': 1 }, tokens: 1, foeTokens: 1 });
+        const supply = supplyOf(st, 1);
+        const asked = play(st, 1, TAU, 'Тактическое отступление', retreatWith('reinforce-defender-0'));
+        const units = asked.find(q => q.op === 'retreat' && q.kind === 'units');
+        const plastic = mine(st, 1).find(u => !u.reinforcementCombat).id;
+        eq(units && units.options, [plastic, 'reinforce-defender-0'], 'свой жетон предлагается рядом с пластиковым отрядом, жетон противника — нет');
+        const where = asked.find(q => q.op === 'retreat' && q.kind === 'areas');
+        eq(!!where && where.options.length > 0 && where.options.every(a => !!FS_RULES.area(FS_RULES.system(st, a.system), a.pos).world), true, 'жетон — наземный отряд: отступает в мир');
+        eq(FS_RULES.tokenUnits(st, 'defender'), { used: 1, routed: 0, destroyed: 0, alive: 0 }, 'жетон ушёл с поля боя и не уничтожен');
+        const gone = mine(st, 1).find(u => u.id === 'reinforce-defender-0');
+        eq(!!gone && !!gone.reinforcementCombat, true, 'до конца боя он стоит на столе как временный отряд');
+        eq(gone && gone.routed, true, 'и деморализован: «All retreating units are routed after retreating»');
+        eq(gone && where && where.options.some(a => a.system === gone.system && a.pos === gone.area), true, 'в той области, которую выбрал игрок');
+        eq(supplyOf(st, 1), supply, 'пластиковой модели из жетона не появилось');
+        eq(mine(st, 1).filter(u => !u.reinforcementCombat).map(u => u.routed), [false], 'пластиковый отряд остался и не деморализован');
+        eq(FS_RULES.tokenUnits(st, 'attacker').alive, 1, 'жетон противника на месте');
+    }
+    // The answer comes over the network: neither the token nor the plastic unit of the OPPONENT is
+    // taken away by it.
+    {
+        const st = battle({ attacker: 'орки', defender: TAU, units: { 'бойзы': 3 }, foeUnits: { 'воины-огня': 1 }, tokens: 1, foeTokens: 1 });
+        const asked = play(st, 1, TAU, 'Тактическое отступление', retreatWith('reinforce-attacker-0'));
+        eq(asked.some(q => q.refused), true, 'чужой жетон назвать нельзя: ответ отклонён');
+        eq(FS_RULES.tokenUnits(st, 'attacker').alive, 1, 'жетон противника никуда не ушёл');
+        const foe = battle({ attacker: 'орки', defender: TAU, units: { 'бойзы': 3 }, foeUnits: { 'воины-огня': 1 } });
+        const alien = mine(foe, 0)[0];
+        const again = play(foe, 1, TAU, 'Тактическое отступление', retreatWith(alien.id));
+        eq(again.some(q => q.refused), true, 'чужой пластиковый отряд назвать нельзя: ответ отклонён');
+        eq(mine(foe, 0).length, 3, 'отряды противника на месте');
+        eq(mine(foe, 0).some(u => u.routed || u.id === alien.id && u.area !== alien.area), false, 'и не тронуты');
+    }
+    // «Можете потратить 1 morale cube, чтобы восстановить этот деморализованный отряд» — the cube is what
+    // stands the retreated piece up: spent, it is restored; kept, the piece stays routed. A token and a
+    // plastic unit alike.
+    for (const piece of ['жетон', 'пластиковый отряд']) {
+        for (const pay of [true, false]) {
+            const st = battle({ attacker: 'орки', defender: TAU, units: { 'бойзы': 3 }, foeUnits: { 'воины-огня': 2 }, foeTokens: 1 });
+            st.combat.dice.defender = ['att', 'morale'];
+            const id = piece === 'жетон' ? 'reinforce-defender-0' : mine(st, 1).find(u => !u.reinforcementCombat).id;
+            const asked = play(st, 1, TAU, 'Тактическое отступление',
+                retreatWith(id, q => (q.op === 'spendDie' ? { dice: pay ? [1] : [] } : decline(q))));
+            eq(asked.some(q => q.op === 'spendDie'), true, piece + ': о кубике спрашивают');
+            eq(mine(st, 1).find(u => u.id === id).routed, !pay,
+                piece + (pay ? ': кубик потрачен — отряд восстановлен' : ': кубик оставлен — отряд остался деморализованным'));
+            eq(st.combat.dice.defender, pay ? ['att', null] : ['att', 'morale'], piece + (pay ? ': кубик морали потрачен (лежит на месте пустым)' : ': кубик морали цел'));
+        }
+    }
+    // The last piece of its side is a token: it still goes to an area of its kind, it is not «nowhere to retreat».
+    {
+        const st = battle({ attacker: 'орки', defender: TAU, units: { 'бойзы': 3 }, foeUnits: { 'воины-огня': 1 }, foeTokens: 1 });
+        for (const u of mine(st, 1).filter(x => !x.reinforcementCombat)) FS_RULES.destroyUnit(st, u);
+        const asked = play(st, 1, TAU, 'Тактическое отступление', retreatWith('reinforce-defender-0'));
+        const where = asked.find(q => q.op === 'retreat' && q.kind === 'areas');
+        eq(!!where && where.options.length > 0, true, 'единственному жетону стороны предлагают миры для отступления');
+        eq(FS_RULES.tokenUnits(st, 'defender').destroyed, 0, 'он не уничтожен «отступать некуда»');
+        eq(mine(st, 1).map(u => u.id), ['reinforce-defender-0'], 'и стоит на столе в выбранной области');
+    }
+    // In a void battle the token is a ship: it retreats to a void, and the last ship of the side may be the token.
+    {
+        const st = battle({ kind: 'space', attacker: 'орки', defender: TAU, units: { 'атакующие-корабли-класса-натиск': 2 },
+            foeUnits: { 'крейсеры-защитник': 1 }, foeTokens: 1 });
+        for (const u of mine(st, 1).filter(x => !x.reinforcementCombat)) FS_RULES.destroyUnit(st, u);
+        const asked = play(st, 1, TAU, 'Тактическое отступление', retreatWith('reinforce-defender-0'));
+        const where = asked.find(q => q.op === 'retreat' && q.kind === 'areas');
+        eq(!!where && where.options.length > 0 && where.options.every(a => !FS_RULES.area(FS_RULES.system(st, a.system), a.pos).world), true,
+            'жетон космического боя — корабль: ему предлагают только пустоты');
+        eq(mine(st, 1).map(u => u.id), ['reinforce-defender-0'], 'и он стоит там на столе');
+    }
+    // «Добейте выживших»: «Ваш противник может отступить 1 юнитом» — и его жетон среди вариантов.
+    {
+        const st = battle({ attacker: DE, defender: 'орки', units: { 'каббалиты-воины': 2 }, foeUnits: { 'бойзы': 1 }, tokens: 1, foeTokens: 1 });
+        const asked = play(st, 0, DE, 'Добейте выживших', retreatWith('reinforce-defender-0', q => (q.kind === 'yesno' ? { yes: true } : decline(q))));
+        const offer = asked.find(q => q.op === 'foeRetreatOffer');
+        eq(offer && offer.who, 1, 'о том, отступать ли, спрашивают противника');
+        const units = asked.find(q => q.op === 'retreat' && q.kind === 'units');
+        eq(units && units.who, 1, 'отряд для отступления выбирает он сам');
+        eq(units && units.options.sort(), ['reinforce-defender-0', mine(st, 1).find(u => !u.reinforcementCombat).id].sort(), 'его жетон — вариант наравне с пластиковым бойзом, жетон владельца карты — нет');
+        eq(FS_RULES.tokenUnits(st, 'defender').alive, 0, 'жетон противника отступил');
+        eq(mine(st, 1).find(u => u.id === 'reinforce-defender-0').routed, true, 'и деморализован');
+        eq(FS_RULES.tokenUnits(st, 'attacker').alive, 1, 'жетон владельца карты на месте');
+        eq(mine(st, 1).filter(u => !u.reinforcementCombat && u.routed).length, 0, 'бойз остался в бою');
+    }
+    // The foe has only tokens to retreat with: the offer is still made («юнит» — это и жетон).
+    {
+        const st = battle({ attacker: DE, defender: 'орки', units: { 'каббалиты-воины': 2 }, foeUnits: { 'бойзы': 1 }, tokens: 0, foeTokens: 1 });
+        const lone = mine(st, 1).find(u => !u.reinforcementCombat);
+        FS_RULES.routeUnit(st, lone);
+        const asked = play(st, 0, DE, 'Добейте выживших', retreatWith('reinforce-defender-0', q => (q.kind === 'yesno' ? { yes: true } : decline(q))));
+        eq(!!asked.find(q => q.op === 'foeRetreatOffer'), true, 'деморализованному защитнику с жетоном отступление предлагают');
+        eq(FS_RULES.tokenUnits(st, 'defender').alive, 0, 'и жетон отступает');
+    }
+    // No area to retreat to: the unit is destroyed (Retreats) — the token as well, and no unit appears on the table.
+    {
+        const st = battle({ attacker: TAU, defender: 'орки', units: { 'воины-огня': 1 }, foeUnits: { 'бойзы': 3 }, tokens: 1, foeTokens: 0 });
+        const asked = play(st, 0, TAU, 'Тактическое отступление', retreatWith('reinforce-attacker-0'));
+        eq(asked.some(q => q.op === 'retreat' && q.kind === 'areas'), false, 'атакующему отступать некуда');
+        eq(FS_RULES.tokenUnits(st, 'attacker'), { used: 1, routed: 0, destroyed: 1, alive: 0 }, 'жетон уничтожен');
+        eq(mine(st, 0).filter(u => u.reinforcementCombat).length, 0, 'на столе от него ничего не осталось');
+    }
 });
 
 rule('dom-3', '«The active player may resolve the special ability listed on the front of his faction sheet.» — способность можно и не применять', () => {

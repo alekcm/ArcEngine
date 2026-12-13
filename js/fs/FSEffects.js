@@ -291,12 +291,12 @@ const FS_EFFECTS = {
         if (/^Отступите одним из ваших отрядов\./i.test(s) && /восстановить этот деморализованный отряд/i.test(s)) {
             out = [mk('retreat', { who: 'me', pick: true, record: true },
                 'Отступите одним из ваших отрядов.')];
-            out[0].then = [
-                mk('spendDie', { n: 1, kind: 'morale', pick: true, any: false, all: false, who: 'me' },
-                   'Если вы это сделаете, можете потратить 1 `morale cube`, чтобы восстановить этот деморализованный отряд.'),
-                mk('restoreRetreated', { who: 'me' },
-                   'Если вы это сделаете, можете потратить 1 `morale cube`, чтобы восстановить этот деморализованный отряд.'),
-            ];
+            // The restoration is what the cube is spent FOR: it waits for the spend
+            // (a `then` of its own) and does not happen when the player keeps the cube.
+            const rally = 'Если вы это сделаете, можете потратить 1 `morale cube`, чтобы восстановить этот деморализованный отряд.';
+            const pay = mk('spendDie', { n: 1, kind: 'morale', pick: true, any: false, all: false, who: 'me' }, rally);
+            pay.then = [mk('restoreRetreated', { who: 'me' }, rally)];
+            out[0].then = [pay];
         } else if (/^Если у вас меньше отрядов, чем у противника/i.test(s) && /В противном случае получите 1 `att\. token`/i.test(s)) {
             const a = 'Если у вас меньше отрядов, чем у противника, получите 1 `def. token`, а ваш противник теряет 1 `att. cube`.';
             const b = 'В противном случае получите 1 `att. token`.';
@@ -311,23 +311,27 @@ const FS_EFFECTS = {
             const a = 'Получите 2 `att. token`.';
             const b = 'Потратьте до 2 `morale cube`.';
             const c = 'За каждый потраченный `morale cube` вы получаете либо 1 `att. cube`, либо 1 `def. cube`.';
+            // The payment and what it buys are one ability: one permission.
+            const bc = b + ' ' + c;
             out = [
                 mk('gainToken', { n: 2, kind: 'att', who: 'me' }, a),
-                mk('spendDie', { n: 2, kind: 'morale', pick: true, any: true, all: false, who: 'me' }, b),
+                mk('spendDie', { n: 2, kind: 'morale', pick: true, any: true, all: false, who: 'me' }, bc),
                 mk('choice', {
                     per: 'spent', perKind: 'morale', text: c, who: 'me',
                     options: [
                         mk('gainDie', { n: 1, kind: 'att', who: 'me' }, c),
                         mk('gainDie', { n: 1, kind: 'def', who: 'me' }, c),
                     ],
-                }, c),
+                }, bc),
             ];
         } else if (/^Потратьте любое количество кубиков\./i.test(s) && /За каждые 2 кубика/i.test(s)) {
             const a = 'Потратьте любое количество кубиков.';
             const b = 'За каждые 2 кубика, которые вы потратили, восстановите 1 свой деморализованный отряд.';
+            // The payment and what it buys are one ability: one permission.
+            const ab = a + ' ' + b;
             out = [
-                mk('spendDie', { n: 99, kind: 'any', pick: true, any: true, all: false, who: 'me' }, a),
-                mk('restore', { n: 1, per: 'spentPairs', perN: 2, pick: true, all: false, who: 'me' }, b),
+                mk('spendDie', { n: 99, kind: 'any', pick: true, any: true, all: false, who: 'me' }, ab),
+                mk('restore', { n: 1, per: 'spentPairs', perN: 2, pick: true, all: false, who: 'me' }, ab),
             ];
         } else if (/^Получите 2 `att\. token`\. Выберите 1 из отрядов или бастион противника\./i.test(s)) {
             const a = 'Получите 2 `att. token`.';
@@ -383,9 +387,11 @@ const FS_EFFECTS = {
         } else if (/^потратьте до 2 кубиков\./i.test(s) && /За каждый потраченный кубик вы получаете 2 `att\. token`/i.test(s)) {
             const a = 'потратьте до 2 кубиков.';
             const b = 'За каждый потраченный кубик вы получаете 2 `att. token`.';
+            // The payment and what it buys are one ability: one permission.
+            const ab = a + ' ' + b;
             out = [
-                mk('spendDie', { n: 2, kind: 'any', pick: true, any: true, all: false, who: 'me' }, a),
-                mk('gainToken', { n: 2, kind: 'att', per: 'spent', who: 'me' }, b),
+                mk('spendDie', { n: 2, kind: 'any', pick: true, any: true, all: false, who: 'me' }, ab),
+                mk('gainToken', { n: 2, kind: 'att', per: 'spent', who: 'me' }, ab),
             ];
         } else if (/^ваш противник (должен|может) потратить 3 `morale cube`\./i.test(s)) {
             const optional = /^ваш противник может потратить/i.test(s);
@@ -1799,11 +1805,16 @@ const FS_EFFECTS = {
         const steps = [];
         let prev = null;
         let prevCond = null;
+        // Where the steps of every sentence begin: a sentence that only
+        // completes the one before it is joined to it once the text is read
+        // (`joinAbilities`).
+        const marks = [];
         for (const raw of this.sentences(text)) {
             // «* если вы атакуете, посмотрите …» — the star of the italic marks
             // the paragraph of a unit ability; the sentence itself starts with
             // the words of the condition.
             const sentence = String(raw).replace(/^\s*\*\s*/, '');
+            marks.push({ sentence, at: steps.length });
             // «В начале раунда битвы вы можете сбросить эту карту. Уничтожьте 1
             // ваш отряд …, чтобы переместить …» («Праздник кровопролития»):
             // the sentence after a trigger without a body IS its effect. Read
@@ -1849,6 +1860,18 @@ const FS_EFFECTS = {
                 const body = sentence.slice(mThen[0].length).trim();
                 const inner = this.parse(body.replace(/\.+$/, '') + '.', ctx || {});
                 if (inner.length) {
+                    // The consequence is part of the ability that causes it:
+                    // the owner decided once. Only a consequence the card
+                    // itself leaves to him («… можете потратить …») is asked
+                    // again.
+                    const earlier = prev.ability;
+                    if (earlier && !/(?:^|[^а-яёa-z])(?:можете|может)(?:[^а-яёa-z]|$)/i.test(body)) {
+                        const text = earlier + ' ' + sentence;
+                        for (let k = steps.length - 1; k >= 0 && steps[k] && steps[k].ability === earlier; k--) {
+                            steps[k].ability = text;
+                        }
+                        for (const one of inner) if (one) one.ability = text;
+                    }
                     prev.then = (Array.isArray(prev.then) ? prev.then : []).concat(inner);
                     continue;
                 }
@@ -1857,9 +1880,18 @@ const FS_EFFECTS = {
             // the restriction refines the play before it: one card, values only.
             if (/^не применяйте её способности/i.test(sentence) && prev && prev.op === 'playCard' && !prev.values) {
                 prev.values = true;
-                prev.ability = sentence;
+                // The restriction is part of the ability it restricts: the
+                // permission shows both sentences.
+                prev.ability = prev.ability ? prev.ability + ' ' + sentence : sentence;
                 continue;
             }
+            // «Затем получите 1 `att. cube`, 1 `def. cube` или 1 `morale cube`, в
+            // зависимости от того, чего лишился противник» («Аколыты-гибриды»):
+            // the cube the owner gets is the very one the step above has just
+            // taken from the opponent — that step gives it itself, so the
+            // sentence is not a gain of its own.
+            if (/^затем\s+получите[\s\S]*?в зависимости от того, чего лишился противник/i.test(sentence)
+                && steps.some(one => one && one.op === 'stealMostDie' && one.gain)) continue;
             // The leading condition of the sentence is cut off here: the rest is
             // parsed as usual and every produced step carries it — the ability
             // is not offered, and in a non-optional context does not fire.
@@ -2035,7 +2067,40 @@ const FS_EFFECTS = {
             }
             prev = parsed[parsed.length - 1];
         }
+        this.joinAbilities(steps, marks);
         return steps;
+    },
+
+    // One ability is decided ONCE. A sentence that is only the payoff of the
+    // sentence before it — «Потратьте любое количество `morale cube`. За каждый
+    // потраченный `morale cube` получите …» — cannot be had without it, so the
+    // two are one ability: the steps share the text, and the owner of the card
+    // gives (or refuses) the permission for all of them together.
+    /** @param {any[]} steps @param {{sentence: string, at: number}[]} marks */
+    joinAbilities(steps, marks) {
+        /** @type {{from: number, to: number, text: string} | null} */
+        let head = null;
+        marks.forEach((mark, i) => {
+            const to = i + 1 < marks.length ? marks[i + 1].at : steps.length;
+            if (to === mark.at) return;
+            if (head && this.continuesAbility(mark.sentence, steps[head.to - 1])) {
+                const text = head.text + ' ' + mark.sentence;
+                for (let k = head.from; k < to; k++) if (steps[k]) steps[k].ability = text;
+                head.to = to;
+                head.text = text;
+                return;
+            }
+            head = { from: mark.at, to, text: String(steps[mark.at].ability || mark.sentence) };
+        });
+    },
+
+    // Does the sentence only pay off the step before it? The payoff of a
+    // payment («За каждый потраченный … / … который вы потратили»).
+    /** @param {string} sentence @param {any} last */
+    continuesAbility(sentence, last) {
+        if (!last || last.op !== 'spendDie') return false;
+        const payoff = this.peelPerCube(sentence);
+        return !!payoff && payoff.per === 'spent';
     },
 
     // The sentence of the payment that avoids the effect.
@@ -2324,6 +2389,10 @@ const FS_EFFECTS = {
         const pieces = [];
         for (const p of parts) pieces.push(...this.parse(String(p).trim().replace(/\.+$/, '') + '.', ctx || {}));
         if (!pieces.length) return null;
+        // The reward is the other half of the sentence: the price and the
+        // reward are ONE ability, so the pieces keep no text of their own —
+        // the sentence stamps them all and the owner is asked once.
+        for (const one of pieces) if (one) delete one.ability;
         const what = String(m[2] || '').trim();
         const clean = stripQualifier(what)
             .replace(/\s+для\s+того\s*$/i, '')
@@ -2339,10 +2408,13 @@ const FS_EFFECTS = {
             const a = Number(lvl[1]);
             const b = lvl[2] !== undefined ? Number(lvl[2]) : a;
             const step = { op: 'destroy', n: num(m[1]) || 1, who: 'me', pick: true, noText: true,
-                maxKl: Math.max(a, b), minKl: Math.min(a, b) };
+                maxKl: Math.max(a, b), minKl: Math.min(a, b), price: true };
             return [step].concat(pieces);
         }
-        const steps = [{ op: 'destroy', n: num(m[1]), who: 'me', pick: true, filter, text: 'уничтожьте: ' + clean }];
+        // `price`: the unit is destroyed to BUY the reward — with nobody to
+        // destroy the reward is not given for nothing.
+        const steps = [{ op: 'destroy', n: num(m[1]), who: 'me', pick: true, filter, price: true,
+            text: 'уничтожьте: ' + clean }];
         // «Уничтожьте одного недеморализованного Пожирателя в этой системе»
         // («Дождь из спор»): the victim may stand in any area of the system of
         // the battle, not only in the contested one.
@@ -2365,11 +2437,18 @@ const FS_EFFECTS = {
                 .trim();
             const units = this.unitNames(clean, faction);
             const filter = units.length ? { types: units } : (unitFilter(clean) || typeFilter(clean));
+            // The sacrifice must be unrouted when the card says so: the words
+            // stay in the text of the step, which is what the victims are
+            // chosen by.
+            const unrouted = /недеморализованн/i.test(String(what || '')) ? 'недеморализованных ' : '';
             const steps = [{
                 op: 'destroy', n: num(n), who: 'me', pick: true, filter, upTo,
-                text: (upTo ? 'уничтожьте до ' + n : 'уничтожьте ' + num(n)) + ' ' + clean,
+                text: (upTo ? 'уничтожьте до ' + n : 'уничтожьте ' + num(n)) + ' ' + unrouted + clean,
             }];
             const tailSteps = this.parse(String(tail || '').replace(/[.,\s]+$/, '') + '.', ctx || {});
+            // The reward belongs to the price it is paid for: one ability, one
+            // permission — the tail asks nothing of its own.
+            for (const one of tailSteps) if (one) delete one.ability;
             for (const one of tailSteps) if (one && !one.per) one.per = 'destroyed';
             // The reward is paid only for the units that really fell: a price that
             // cannot be paid gives nothing.
@@ -3560,6 +3639,8 @@ const FS_EFFECTS = {
         const add = step.then.filter(Boolean);
         step.then = [];
         if (!add.length) return false;
+        // The steps of the same ability follow the permission already given.
+        for (const one of add) if (one.ability && one.ability === step.ability) one.asked = true;
         list.splice(index + 1, 0, ...add);
         return true;
     },
@@ -3742,6 +3823,15 @@ const FS_EFFECTS = {
             .test(String(text || ''));
     },
 
+    // The step, and the steps it opens into, need no permission of their own:
+    // the owner has already given it for the ability they belong to.
+    /** @param {any} step */
+    markAsked(step) {
+        if (!step) return;
+        step.asked = true;
+        for (const one of step.steps || []) this.markAsked(one);
+    },
+
     // The question of the permission: the owner of the card decides whether the
     // ability happens at all. A clarification (op 'note') decides nothing, and
     // an ability that says «must» is not offered for refusal.
@@ -3868,6 +3958,29 @@ const FS_EFFECTS = {
         if ((pending.kind === 'combat' || (pending.ctx && pending.ctx.kind === 'combat'))
             && step && step.op === q.op) return this.diceStepSelectionMode(step);
         return q.required ? true : null;
+    },
+
+    /**
+     * How the answer to a question about dice is collected — ONE rule for the
+     * panel and for a click on a die lying on the board:
+     *   n      how many dice are asked for;
+     *   any    the player may stop at fewer, even at none («до двух»,
+     *          «любое количество», «потратить или принять эффект»);
+     *   multi  the dice are ticked and then confirmed with a button. A click on
+     *          the first die must not send the answer when the question asks for
+     *          several dice or lets the player stop early — only a question for
+     *          exactly one die is answered by the click itself.
+     * @param {any} pending
+     * @returns {{n: number, any: boolean, multi: boolean}}
+     */
+    diceAnswer(pending) {
+        const q = (pending && pending.question) || {};
+        const mode = this.diceSelectionMode(pending);
+        const n = Math.max(1, Number(q.n) || 1);
+        const any = mode === null ? !!q.any : mode === 'atMost';
+        // A saved step that knows its own rule (a reroll) is authoritative: the
+        // hint `multi` of an older question must not turn one die into a ticking.
+        return { n, any, multi: q.kind === 'dice' && (n > 1 || any || (mode === null && !!q.multi)) };
     },
 
     abilityQuestion(step, ctx) {
@@ -4294,6 +4407,23 @@ const FS_EFFECTS = {
             includeRouted: yes.op === 'destroy' && !yes.routed
                 && !/недеморализованн/i.test(String(yes.ability || yes.text || '')) });
         return this.unitsOf(R, state, foe, combat, candidates).length > 0;
+    },
+
+    /**
+     * The reinforcement token that `unitsOf` named by `id` (`reinforce-<side>-<n>`):
+     * its side, its slot in the battle, its owner and the printed unit it counts as.
+     * Null for anything that is not a token still standing in this battle.
+     */
+    tokenSlot(R, state, combat, id) {
+        if (!combat || typeof id !== 'string' || id.indexOf('reinforce-') !== 0) return null;
+        const tokens = CombatTokens.of(combat);
+        const side = ['attacker', 'defender'].find(s => tokens.indexOf(s, id) >= 0);
+        if (!side) return null;
+        const index = tokens.indexOf(side, id);
+        const seat = CombatSides.seatOf(combat, side);
+        const def = R.reinforceTokenDef(state, side);
+        if (!tokens.alive(side, index) || !def || seat === null || seat === undefined) return null;
+        return { side, index, seat, def };
     },
 
     unitsOf(R, state, seat, combat, step) {

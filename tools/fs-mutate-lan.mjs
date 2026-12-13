@@ -226,6 +226,12 @@ const TABLE = [
         replacement: "        let rounds;\n        if (msg.teams !== undefined) room.setTeams(msg.teams === true);\n        if (msg.rounds !== undefined) {",
         expected: /режим включился от отказанной длины/,
     },
+    {
+        name: "Одновременный выбор карты: бот ждёт, пока шаг назовёт его сторону",
+        old: "const seat = FS_RULES.actingSeats(state).find(s => room.bots.has(s));",
+        replacement: "const seat = FS_RULES.actingSeats(state).slice(0, 1).find(s => room.bots.has(s));",
+        expected: /бот-защитник сам кладёт карту/,
+    },
 ];
 
 const args = process.argv.slice(2);

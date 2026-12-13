@@ -100,9 +100,16 @@ class CombatCards {
         return out;
     }
 
-    /** The table is cleared for the next round. */
+    /**
+     * The table of a side is cleared at the end of the battle: the cards in
+     * play, the card face down and the cards set aside all go back into the
+     * deck, so none of them is remembered here any more — a card that is both
+     * in the deck and on the list would be counted twice.
+     */
     clear(side) {
-        this.pile(side).played = [];
+        const pile = this.pile(side);
+        pile.played = [];
+        pile.discarded = [];
         this.stage(side, null);
         this.setChosen(side, null);
         return this;
@@ -150,6 +157,14 @@ class CombatCards {
     /** The card a side has laid face down, or null. */
     staged(side) {
         return (this.combat.staged && this.combat.staged[side]) || null;
+    }
+
+    /**
+     * Does a card of the side lie face down on the table? The real state keeps the card
+     * (`staged`); a view keeps only the flag (`hideFrom`), and both answer here.
+     */
+    laid(side) {
+        return !!this.staged(side) || !!(this.combat.chosen && this.combat.chosen[side] === true);
     }
 
     /** A side lays a card face down (null lifts it). */

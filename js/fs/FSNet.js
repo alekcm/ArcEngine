@@ -19,6 +19,11 @@
 /** @satisfies {Record<string, any>} */
 const FSNet = {
     RETRY_SEC: 3,           // s: how often the connection is restored after a break
+    // The server sends the whole state after every move, and bots fighting each
+    // other move many times a second. Drawing a state costs far more than reading
+    // it, so a state that waits behind a newer one is never shown: at most one
+    // state per STATE_GAP_MS reaches the game, and it is the latest.
+    STATE_GAP_MS: 50,       // ms
 
     /** @param {{room?:string, name?:string, id?:string}} opts */
     connect(opts) {
@@ -100,6 +105,17 @@ const FSNet = {
             },
         };
 
+        // The states wait here for the game: only the newest one is kept. Every other
+        // message keeps its place in the order — the waiting state goes out before it.
+        let waiting = null, timerSet = false, lastAt = 0;
+        const deliver = () => {
+            timerSet = false;
+            const msg = waiting;
+            waiting = null;
+            if (!msg) return;
+            lastAt = Date.now();
+            net.emit('state', msg);
+        };
         // The connection: it is restored if the server is restarted.
         let stopped = false;
         const open = () => {
@@ -110,6 +126,8 @@ const FSNet = {
             };
             ws.onclose = () => {
                 net.connected = false;
+                // The state of the broken connection is old: the server sends a new one.
+                waiting = null;
                 net.emit('close', null);
                 if (stopped) return;
                 setTimeout(open, FSNet.RETRY_SEC * 1000);
@@ -119,6 +137,18 @@ const FSNet = {
                 let msg;
                 try { msg = JSON.parse(ev.data); } catch { return; }
                 if (!msg || !msg.t) return;
+                if (msg.t === 'state') {
+                    waiting = msg;
+                    // A hidden tab draws no frames and the browser stretches its timers to
+                    // seconds: there the state goes straight to the game, as it always did.
+                    if (typeof document !== 'undefined' && document.hidden) deliver();
+                    else if (!timerSet) {
+                        timerSet = true;
+                        setTimeout(deliver, Math.max(0, lastAt + FSNet.STATE_GAP_MS - Date.now()));
+                    }
+                    return;
+                }
+                if (waiting) deliver();
                 if (msg.t === 'joined') {
                     // A refused guest gets an empty id; preserve the credential
                     // so a later reconnect can still retry it.

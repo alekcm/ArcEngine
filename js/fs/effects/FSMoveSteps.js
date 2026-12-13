@@ -281,9 +281,16 @@ class MoveSteps {
     }
 
     static retreat(effects, f) {
-        const { R, state, seat, step, answer, combat, inCombat, units, ctx } = f;
-        const u = units(answer.units)[0];
-        if (!u) return null;
+        const { R, state, seat, step, answer, combat, inCombat, units, ctx, target } = f;
+        let u = units(answer.units)[0];
+        // A reinforcement token is named by the id of its slot: it retreats like a
+        // unit — leaves the battle, is routed and stays where it went until the
+        // combat is cleaned up (Rules Reference, «Reinforcement Tokens»).
+        const slot = !u && inCombat ? effects.tokenSlot(R, state, combat, (answer.units || [])[0]) : null;
+        if (!u && !slot) return null;
+        // The answer comes over the network: only a piece of the one who retreats
+        // (the foe for «ваш противник отступает») may be named in it.
+        if ((u ? u.seat : slot.seat) !== target) return { ok: false, error: 'Выберите отряд из предложенных.' };
         // «Отступите 1 своим отрядом за каждый потраченный `morale cube`»
         // («Скауты ветераны»): one retreat per cube, each with its own unit
         // and its own area — the step repeats itself while retreats are left.
@@ -300,21 +307,33 @@ class MoveSteps {
             if (!answer.area) {
                 // The area of the retreat fits the unit that leaves: a
                 // ground unit goes to a world, a ship to a void.
-                const def = R.unitOf(state, u);
+                const def = slot ? slot.def : R.unitOf(state, u);
+                const owner = slot ? slot.seat : u.seat;
                 const wantWorld = def ? def.type === 'ground' : true;
-                let targets = typeof R.retreatTargets === 'function' ? R.retreatTargets(state, u.seat) : [];
+                let targets = typeof R.retreatTargets === 'function' ? R.retreatTargets(state, owner, slot ? slot.def : undefined) : [];
                 targets = targets.filter(t => {
                     const sys = R.system(state, t.system);
                     const a = sys ? R.area(sys, t.pos) : null;
                     return !!a && !!a.world === wantWorld;
                 });
                 if (targets.length) {
-                    return { question: { kind: 'areas', who: u.seat, op: 'retreat', options: targets, text: 'Куда отступить?' } };
+                    return { question: { kind: 'areas', who: owner, op: 'retreat', options: targets, text: 'Куда отступить?' } };
                 }
-                R.log(state, u.seat, state.players[u.seat].name + ': отступать некуда, отряд гибнет.');
-                R.destroyUnit(state, u);
+                R.log(state, owner, state.players[owner].name + ': отступать некуда, отряд гибнет.');
+                if (slot) R.destroyReinforcementToken(state, slot.side, slot.index, true);
+                else R.destroyUnit(state, u);
                 step.done = true;
                 return again();
+            }
+            if (slot) {
+                // The token leaves its slot and stands on the board as a unit of the
+                // area it reached (as for «Предвидение» and the Wave Serpent).
+                if (!CombatTokens.of(combat).moveAway(slot.side, slot.index)) return null;
+                u = { id: 'reinforce-' + slot.side + '-' + slot.index, seat: slot.seat,
+                    faction: state.players[slot.seat].faction, unit: slot.def.id,
+                    system: BattleField.of(combat).system, area: BattleField.of(combat).pos, routed: false,
+                    reinforcementCombat: { side: slot.side, index: slot.index } };
+                state.units.push(u);
             }
             R.board(state).moveUnit(u, answer.area, { seat: u.seat });
             if (typeof R.trimArea === 'function') R.trimArea(state, u.seat, u.system, u.area);

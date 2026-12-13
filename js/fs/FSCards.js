@@ -131,6 +131,31 @@ class FSCombatDeck {
 
     count(name) { return this.cards().filter(n => n === name).length; }
 
+    /**
+     * The WHOLE combat deck of the player: the pile plus every card a battle
+     * that is running has taken out of it — in the hand, face down on the
+     * table, face up in play or set aside for the battle. These are exactly
+     * the cards `finishCombat` shuffles back, so the answer is the same
+     * before, during and after the battle: the pile alone is smaller by the
+     * hand, and a list that shrinks in a battle shows what the hand holds.
+     * A card borrowed from the opponent («Мек бойз») is his, not a card of
+     * this deck.
+     * @returns {string[]}
+     */
+    whole() {
+        const names = this.cards().slice();
+        const combat = this.state.combat;
+        const side = combat ? CombatSides.sideOf(combat, this.player.seat) : null;
+        if (!side) return names;
+        const table = CombatCards.of(combat);
+        names.push(...table.hand(side));
+        for (const one of table.played(side)) if (one && one.name && !one.borrowed) names.push(one.name);
+        names.push(...table.discarded(side));
+        const staged = table.staged(side);
+        if (staged && staged.name) names.push(staged.name);
+        return names;
+    }
+
     /** One button per pair: the printed rule replaces two copies of one card. */
     pairOptions() {
         const counts = new Map();

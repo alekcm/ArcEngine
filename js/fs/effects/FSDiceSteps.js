@@ -31,7 +31,9 @@ class DiceSteps {
     static stealMostDie(effects, f) {
         const { R, state, seat, step, answer, combat, side } = f;
         if (answer.no) return null;
-        const kind = step.kind || answer.kind;
+        // A tie is answered with the index of the kind the owner picked.
+        const picked = Array.isArray(step.tied) ? step.tied[Number(answer.choice)] : undefined;
+        const kind = step.kind || picked || answer.kind;
         const s2 = CombatSides.foe(side);
         const turn = CombatTurn.of(combat);
         const at = turn.indexOf(s2, kind);

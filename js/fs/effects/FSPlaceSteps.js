@@ -271,9 +271,19 @@ class PlaceSteps {
     }
 
     static replaceUnit(effects, f) {
-        const { R, state, seat, step, answer, units } = f;
+        const { R, state, seat, step, answer, units, combat, inCombat } = f;
         const list = units(answer.units);
-        if (!list.length) return null;
+        // A standing reinforcement token of the battle is a command level zero unit too (it has
+        // no entry in `state.units`, only a slot): the answer names it by `reinforce-<side>-<i>`.
+        const tokens = [];
+        if (inCombat) for (const id of answer.units || []) {
+            if (typeof id !== 'string' || !id.startsWith('reinforce-')) continue;
+            const table = CombatTokens.of(combat);
+            const side = ['attacker', 'defender'].find(s2 => table.indexOf(s2, id) >= 0);
+            if (!side || CombatSides.seatOf(combat, side) !== seat) continue;
+            tokens.push({ side, index: table.indexOf(side, id) });
+        }
+        if (!list.length && !tokens.length) return null;
         const faction = FS_EFFECTS.factionOf({ faction: state.players[seat].faction });
         const names = FS_EFFECTS.unitNames(step.to, faction);
         const def = names.length ? faction.units.find(u => effects.sameName(u.name, names[0])) : null;
@@ -303,6 +313,18 @@ class PlaceSteps {
             R.log(state, seat, state.players[seat].name + ' заменяет отряд на «' + def.name + '».');
             // «замените … и получите 2 `any cube`» («Светоч веры»): the gain
             // follows a replacement that was really made.
+            step.done = true;
+        }
+        // The model of the token's replacement stands in the contested area, unrouted (Free
+        // Units); the token itself leaves the table — it is replaced, not destroyed, so it is no
+        // loss for «за каждый уничтоженный отряд» and gives no asset back.
+        const field = tokens.length ? BattleField.of(combat) : null;
+        for (const t of tokens) {
+            if ((p.supply.units[def.id] || 0) <= 0) break;
+            if (!R.destroyReinforcementToken(state, t.side, t.index, false)) continue;
+            p.supply.units[def.id]--;
+            R.addUnit(state, seat, def.id, field.system, field.pos);
+            R.log(state, seat, state.players[seat].name + ' заменяет жетон подкрепления на «' + def.name + '».');
             step.done = true;
         }
         return null;

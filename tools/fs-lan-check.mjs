@@ -777,6 +777,57 @@ try {
         await host.close();
     }
 
+    // The cards of a battle are chosen at the same time. The human attacks and has not laid his card
+    // yet: the bot defender must not wait for him, it lays its own card by itself. The human is played
+    // by the brain of a bot behind a real socket until the first battle in which he attacks.
+    {
+        const { FS_BOT: BOT, CombatTurn: Turn, CombatCards: Cards, CombatSides: Sides } = FS_TEST_ENGINE;
+        let proved = false, games = 0;
+        while (!proved && games < 6) {
+            games++;
+            const host = await connect();
+            host.send({ t: 'hello', room: 'SIMUL' + crypto.randomBytes(4).toString('hex').toUpperCase(), name: 'Хозяин' });
+            await host.take(t('joined'), 'хозяин садится к боту');
+            host.send({ t: 'faction', faction: 'орки' });
+            host.send({ t: 'addBot', faction: 'эльдары', level: 'novice' });
+            host.send({ t: 'options', rounds: 5 });
+            await host.take(message => message.t === 'room' && message.start && message.start.ok && message.rounds === 5, 'хозяин и бот готовы к партии');
+            host.send({ t: 'start' });
+            const brain = BOT.create({ seat: 0, seed: 'lan-simul-' + games, level: 'novice' });
+            const nextState = label => host.take(message => message.t === 'state' && message.view.seat === 0, label);
+            let view = (await nextState('первое состояние партии')).view;
+            for (let i = 0; i < 6000 && !view.over && !proved; i++) {
+                const c = view.combat;
+                if (c && Turn.of(c).choosing && Sides.sideOf(c, 0) === 'attacker' && !Cards.of(c).laid('attacker')) {
+                    // The human does not choose; the card of the bot defender must come by itself.
+                    if (!Cards.of(c).laid('defender')) {
+                        const botCard = host.take(message => message.t === 'state' && message.view.combat
+                            && Cards.of(message.view.combat).laid('defender'), 'карта бота');
+                        const reply = await Promise.race([botCard, delay(3000).then(() => null)]);
+                        assert.ok(reply, 'бот-защитник сам кладёт карту, пока человек выбирает: за 3 с карты нет');
+                        view = reply.view;
+                    }
+                    assert.equal(Cards.of(view.combat).laid('attacker'), false, 'человек свою карту ещё не клал');
+                    assert.equal(Turn.of(view.combat).choosing, true, 'выбор карт ещё идёт: человек остаётся выбирающим');
+                    proved = true;
+                    break;
+                }
+                if (!brain.acts(view)) { view = (await nextState('ход бота')).view; continue; }
+                const step = brain.next(view);
+                const tries = !step ? [] : step.advance ? [{ type: 'combat', action: 'reinforce', count: 0 }] : (step.tries || [step.cmd]);
+                let moved = false;
+                for (const cmd of tries) {
+                    host.send({ t: 'cmd', cmd });
+                    const reply = await host.take(message => message.t === 'err' || (message.t === 'state' && message.view.seat === 0), 'ответ сервера на ход человека: ' + cmd.type);
+                    if (reply.t === 'state') { view = reply.view; moved = true; break; }
+                }
+                if (!moved) view = (await nextState('состояние после отказанных ходов человека')).view;
+            }
+            await host.close();
+        }
+        assert.ok(proved, 'за ' + games + ' партий человек ни разу не напал на бота: проверка не состоялась');
+    }
+
     // After a middle lobby seat leaves, a normal three-player game must bind
     // each remaining socket to the same seat as the authoritative game state.
     {

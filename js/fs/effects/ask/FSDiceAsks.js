@@ -42,7 +42,9 @@ class DiceAsks {
             const max = Math.max.apply(null, have.map(k => counts[k]));
             const top = have.filter(k => counts[k] === max);
             if (top.length > 1) {
-                // «Если одинаково, выбираете Вы».
+                // «Если одинаково, выбираете Вы». The answer is the INDEX of the
+                // option: the step remembers which kinds were offered.
+                step.tied = top;
                 return {
                     question: {
                         kind: 'choice', who: seat, op: 'stealMostDie',
@@ -53,6 +55,10 @@ class DiceAsks {
             }
             step.kind = top[0];
         }
+        // One printed ability — one permission: the owner has already said «Применить»
+        // to the ability this step belongs to, and the kind is counted, not chosen — the
+        // cube is taken at once, with no second «Отнять у противника …?».
+        if (step.asked) return effects.apply(f.R, f.state, seat, step, {}, f.ctx);
         return { question: { kind: 'yesno', who: seat, op: 'stealMostDie', kind2: step.kind, text: 'Отнять у противника ' + effects.kindName(step.kind) + '?' } };
     }
 
@@ -212,7 +218,8 @@ class DiceAsks {
         const foeSide = CombatSides.foe(side);
         const foeSeat = CombatSides.seatOf(combat, foeSide);
         if (foeSeat === null || foeSeat === undefined) return null;
-        const units = effects.unitsOf(R, state, foeSeat, combat, {});
+        // The foe's reinforcement tokens are units he may retreat with, too.
+        const units = effects.unitsOf(R, state, foeSeat, combat, { includeReinforcements: true });
         if (!units.length) return null;
         step.stage = 'asked';
         return { question: {

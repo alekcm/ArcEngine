@@ -2425,9 +2425,16 @@ check('Аколыты-гибриды', 'противник теряет тот �
         foeDice: ['def', 'def', 'def', 'morale'],
     });
     refuseReinforce(st);
-    play(st, 0, 0);
+    const trace = play(st, 0, 0);
     eq(count(st, 'defender', 'def'), 2, 'противник потерял куб обороны (их было больше всего)');
-    return eq(count(st, 'attacker', 'def'), 1, 'вы получили куб обороны');
+    eq(count(st, 'attacker', 'def'), 1, 'вы получили куб обороны');
+    // One printed ability — one permission: «Применить способность?» is the only
+    // question when the kind is counted and not chosen. A second «Отнять у
+    // противника куб обороны?» after the «Применить» was a double confirmation.
+    eq(trace.map(t => t.kind + ':' + t.op), ['ability:ability'], 'один вопрос — разрешение на способность');
+    // «Затем получите …, в зависимости от того, чего лишился противник» — это
+    // тот же самый куб, а не второй: куб первой строки и ровно один полученный.
+    return eq(dice(st, 'attacker').length, 2, 'получен один куб, а не два');
 });
 
 check('Аколыты-гибриды', 'пороовну — выбираете вы', () => {
@@ -2442,8 +2449,12 @@ check('Аколыты-гибриды', 'пороовну — выбираете 
         return firstOption(s, q);
     });
     ok(!!asked, 'выбора нет, хотя кубиков поровну');
-    return eq(count(st, 'attacker', 'att') + count(st, 'attacker', 'def') + count(st, 'attacker', 'morale'), 2,
-        'ваш исходный куб и один полученный');
+    // The pick of the owner is taken from the foe and handed to the owner: the
+    // second of the tied kinds (`choice: 1`) is the morale cube.
+    eq(count(st, 'defender', 'morale'), 1, 'противник потерял выбранный вами куб (морали)');
+    eq(count(st, 'defender', 'def'), 2, 'другой куб из ничьей у противника остался');
+    eq(count(st, 'attacker', 'morale'), 1, 'вы получили именно тот куб, которого он лишился');
+    return eq(dice(st, 'attacker').length, 2, 'ваш исходный куб и один полученный');
 });
 
 // --- Роящие организмы -------------------------------------------------------
@@ -7277,6 +7288,22 @@ check('Отметка Тзинча', '1 `morale cube` и замена культ
     chaosRun(st, 'general');
     eq(count(st, 'attacker', 'morale'), 2, 'кубик морали получен до проверки');
     return ok(/космодесант хаоса/i.test((FS_RULES.unitOf(st, stateUnit(st, cultist.id)) || {}).name || ''), 'культист заменён');
+});
+check('Отметка Тзинча', 'жетон подкрепления культистов заменяется космодесантом хаоса (RRG: «can replace a reinforcement token»)', () => {
+    for (const chaos of [0, 1]) {
+        const st = chaosTokenBattle(chaos, false), side = chaos === 0 ? 'attacker' : 'defender';
+        // The plastic cultist is gone: only the token of the cultists is left to be replaced.
+        const base = FS_RULES.reinforceTokenDef(st, side);
+        FS_RULES.destroyUnit(st, st.units.find(u => u.seat === chaos && u.unit === base.id));
+        const card = FS_DATA.combat.find(c => c.faction === CHAOS && c.name === 'Отметка Тзинча');
+        FS_RULES.runEffects(st, chaos, FS_EFFECTS.parse(card.general, { kind: 'combat', faction: CHAOS, reqs: card.reqs, present: card.reqs }), { kind: 'combat', ctx: { side } });
+        ok(!!st.pending && pending(st).op === 'replaceUnit', 'о замене жетона не спросили (место ' + chaos + ')');
+        eq(pending(st).options, ['reinforce-' + side + '-0'], 'предложен жетон культистов (место ' + chaos + ')');
+        chaosEffectAnswer(st, firstOption);
+        const mine = st.units.filter(u => u.seat === chaos).map(u => u.unit).sort();
+        eq(mine, ['космодесант-хаоса', 'хелбруты'], 'на месте жетона встал Космодесант Хаоса (место ' + chaos + ')');
+        eq(FS_RULES.tokenUnits(st, side).alive, 0, 'жетон ушёл со стола (место ' + chaos + ')');
+    }
 });
 check('Отметка Тзинча', 'до 2 `morale cube` дают по кубику за каждый потраченный', () => {
     const st = chaosBattle({ card: 'Отметка Тзинча', dice: ['morale', 'morale', 'morale'] });
@@ -12435,6 +12462,21 @@ check('Светоч веры', 'ветка Репентии: замена на �
     eq(dice(st, 'attacker').length, 2, 'два кубика получены');
 });
 
+check('Светоч веры', 'жетон подкрепления — тоже Репентия (КЛ 0): без пластиковой Репентии заменяется он', () => {
+    // «Reinforcement tokens in combat are treated like plastic units for all rules and game
+    // effects»: with no plastic Repentia in the battle the token itself is the unit to replace.
+    const st = sbBattle({ card: 'Светоч веры', units: { 'сестры-битвы': 1 }, dice: [] });
+    st.players[0].assets.reinforcement = 2;
+    for (const seat of [0, 1]) ok(FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: seat === 0 ? 1 : 0 }).ok, 'жетон призван');
+    const trace = sbPlay(st, branch(0));
+    const q = trace.find(t => t.op === 'replaceUnit');
+    ok(!!q, 'о замене жетона не спросили (карта молчит: «жетоны войсками не считаются»)');
+    eq(q.options, ['reinforce-attacker-0'], 'предложен жетон подкрепления');
+    eq(myUnits(st).map(u => FS_RULES.unitOf(st, u).id), ['сестры-битвы', 'сестры-битвы'], 'на месте жетона встала Сестра Битвы');
+    eq(FS_RULES.tokenUnits(st, 'attacker').alive, 0, 'жетон ушёл со стола');
+    eq(dice(st, 'attacker').length, 2, 'два кубика получены');
+});
+
 check('Светоч веры', 'ветка Бастиона: без Репентии и без бастиона карта молчит, с бастионом — кубик морали и два жетона', () => {
     let st = sbBattle({ card: 'Светоч веры', units: { 'сестры-битвы': 1 }, dice: [] });
     sbPlay(st, branch(1));
@@ -13626,6 +13668,8 @@ check('Месть огненных драконов', 'атака блокиру
     eq(tokens(st, 'attacker').def, 2, 'носитель получает собственные жетоны');
     answerAll(st, null, 1); // «Ложись!» tries to grant defence tokens.
     eq(tokens(st, 'defender').def, 1, 'существующий жетон остался, новые запрещены; trace=' + JSON.stringify(st.trace) + ' step=' + st.combat.step + ' round=' + st.combat.round);
+    // The player is told why his card gave nothing: the log names the ban, not «не получает жетоны боя».
+    ok(st.log.some(l => /не получает жетонов обороны: карта противника запрещает/.test(l.text || '')), 'в журнале не сказано, почему жетонов обороны нет');
     ctx.CombatCubes.of(st.combat).add('defender', 'att', 1);
     eq(tokens(st, 'defender').att, 1, 'жетоны другого типа разрешены');
     const copy = JSON.parse(JSON.stringify(st));

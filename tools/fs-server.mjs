@@ -380,9 +380,11 @@ function driveBots(room) {
     if (!room.state || !room.bots.size || room.botTimer) return;
     const state = room.state;
     if (state.over || GameOutcome.of(state).over) return;
-    const seat = activeSeat(state);
+    // While the cards are chosen both players act at once: a bot lays its card down even
+    // when a human is still choosing his.
+    const seat = FS_RULES.actingSeats(state).find(s => room.bots.has(s));
+    if (seat === undefined) return;
     const bot = room.bots.get(seat);
-    if (!bot) return;
     const version = room.version;
     let step = null;
     try {

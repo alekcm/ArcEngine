@@ -680,11 +680,13 @@ const FSUI = {
         });
     },
 
-    // The «Текущая боевая колода» tab: exactly what shuffles tonight — the
-    // sorted, duplicated names of the viewer's own deck (draw order never
-    // leaves the server). For someone else's dossier it is a closed box.
+    // The combat deck tab: the WHOLE deck of the faction as it stands — the sorted,
+    // duplicated names of every card, the ones in hand during a battle included
+    // (draw order never leaves the server). It is the same list for every viewer
+    // and at every moment: nothing here says which card lies in the pile and
+    // which in the hand.
     renderDeckTab(body, state, seat, p) {
-        body.append(this.el('div', 'fs-drawer-eyebrow', 'Текущая боевая колода'));
+        body.append(this.el('div', 'fs-drawer-eyebrow', 'Боевая колода'));
         const names = this.combatDeckKnown(p, true);
         if (!names.length) {
             body.append(this.el('div', 'fs-drawer-note', 'Колода пуста.'));

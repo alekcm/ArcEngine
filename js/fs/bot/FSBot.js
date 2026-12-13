@@ -189,10 +189,10 @@ class FSBot {
         return FS_RULES.activeSeat(view);
     }
 
-    /** Is it this bot's turn to act? */
+    /** Is it this bot's turn to act? (While the cards are chosen, both sides may act at once.) */
     acts(view) {
         if (!view || view.over || GameOutcome.of(view).over) return false;
-        return FSBot.activeSeat(view) === this.seat;
+        return FS_RULES.canAct(view, this.seat);
     }
 
     /** The next command of this seat, or null when it is not this seat's turn. */
@@ -1701,8 +1701,10 @@ class FSBot {
             return { tries: [{ type: 'combat', action: 'reinforce', count }, { type: 'combat', action: 'reinforce', count: 0 }], must: true, label: 'reinforce', count };
         }
         if (step === 'choose-attacker' || step === 'choose-defender') {
-            const side = sideOf(step);
-            if (CombatSides.seatOf(c, side) !== seat) return null;
+            // Both players choose at the same time: the bot lays its card down when it
+            // owes one, whichever side the step names.
+            const side = CombatSides.sideOf(c, seat);
+            if (!side || CombatCards.of(c).laid(side)) return null;
             const hand = CombatCards.of(c).hand(side) || [];
             if (!hand.length) return { advance: true, label: 'playCard' };
             const faction = view.players[seat].faction;

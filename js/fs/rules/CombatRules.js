@@ -361,7 +361,11 @@ class CombatRules {
                 if (!turn.is('reinforce-' + side)) return { ok: false, error: 'Сейчас не ваш шаг подкрепления.' };
                 return this.combatReinforce(state, seat, side, cmd);
             case 'playCard':
-                if (!turn.is('choose-' + side)) return { ok: false, error: 'Сейчас не ваш выбор карты.' };
+                // «The attacker and defender simultaneously choose one combat card»: both
+                // lay their card down in either order; neither step belongs to one side.
+                if (!turn.choosing) return { ok: false, error: 'Сейчас не выбор боевой карты.' };
+                if (CombatCards.of(c).laid(side)) return { ok: false, error: 'Ваша карта уже лежит на столе: ждём соперника.' };
+                if (!this.cardOwed(state, side)) return { ok: false, error: 'Сейчас не ваш выбор карты.' };
                 return this.combatPlayCard(state, seat, side, cmd);
             case 'damage': {
                 // A card can give its owner the right to assign the opponent's
@@ -717,6 +721,20 @@ class CombatRules {
         return { ok: true };
     }
 
+    /** A side still has to lay a card face down: none lies on the table and its hand is not empty. */
+    cardOwed(state, side) {
+        const c = state.combat;
+        if (!c) return false;
+        const seat = CombatSides.seatOf(c, side);
+        return !CombatCards.of(c).laid(side) && this.engine.player(state, seat).combatHand.size() > 0;
+    }
+
+    /** The side whose card the battle still waits for (the attacker's first), or null. */
+    cardAwaited(state) {
+        for (const side of ['attacker', 'defender']) if (this.cardOwed(state, side)) return side;
+        return null;
+    }
+
     combatPlayCard(state, seat, side, cmd) {
         const c = state.combat;
         const hand = this.engine.player(state, seat).combatHand;
@@ -742,13 +760,11 @@ class CombatRules {
         // resolves his combat card.» Neither card is turned over before both of
         // them lie on the table: a card revealed too early resolves while the
         // other player is still choosing, and his own card play would overwrite
-        // the questions the first card is still asking.
-        const otherSide = CombatSides.foe(side);
-        const otherDone = !!cards.staged(otherSide)
-            || !this.engine.player(state, CombatSides.seatOf(c, otherSide)).combatHand.size();
+        // the questions the first card is still asking. The step names the side
+        // whose card is still awaited; the one who has laid his card waits.
         const turn = CombatTurn.of(c);
-        if (otherDone) turn.setStep('reveal');
-        else turn.setStep(side === 'attacker' ? 'choose-defender' : 'choose-attacker');
+        const awaited = this.cardAwaited(state);
+        turn.setStep(awaited ? 'choose-' + awaited : 'reveal');
         this.advanceCombatSteps(state);
         return { ok: true, card: card || null, staged: true };
     }
@@ -841,24 +857,25 @@ class CombatRules {
                 }
             }
             // «Вместо того, чтобы играть боевую карту из руки, вы можете сбросить
-            // эту карту…» («Тактический гений»): the moment of the card play.
+            // эту карту…» («Тактический гений»): the moment of the card play. Both
+            // players choose at once, so both are asked before the first card lies down.
             if (turn.choosing) {
-                const hs = turn.side;
-                const hseat = CombatSides.seatOf(c, hs);
-                if (CombatHooks.of(c).ask('playHook', hs)) {
+                for (const hs of ['attacker', 'defender']) {
+                    if (!CombatHooks.of(c).ask('playHook', hs)) continue;
                     const was = turn.step;
-                    if (this.engine.maybeScheme(state, hseat, 'combat-play', { kind: 'combat', ctx: { side: hs } })) {
+                    if (this.engine.maybeScheme(state, CombatSides.seatOf(c, hs), 'combat-play', { kind: 'combat', ctx: { side: hs } })) {
                         turn.hold(was);
                         return null;
                     }
                 }
             }
-            // A side with an empty hand has nothing to lay down: the choice
-            // belongs to the other side — the hand says so, not the record.
-            const handSize = s2 => this.engine.player(state, CombatSides.seatOf(c, s2)).combatHand.size();
-            if (turn.is('choose-attacker') && !handSize('attacker')) turn.setStep('choose-defender');
-            if (turn.is('choose-defender') && !handSize('defender')) {
-                turn.setStep(CombatCards.of(c).staged('attacker') ? 'reveal' : 'damage-attacker');
+            // A side with an empty hand has nothing to lay down, and a side whose card
+            // already lies on the table has nothing left to do: the step waits for the
+            // side that still owes a card — the hand and the table say so, not the record.
+            if (turn.choosing) {
+                const awaited = this.cardAwaited(state);
+                if (awaited) turn.setStep('choose-' + awaited);
+                else turn.setStep(CombatCards.of(c).anyStaged ? 'reveal' : 'damage-attacker');
             }
             if (turn.is('reveal')) {
                 this.combatReveal(state);
@@ -2089,14 +2106,19 @@ class CombatRules {
             this.combatRetreat(state, loser, attackerWins ? 'defender' : 'attacker', {});
     }
 
-    retreatTargets(state, seat) {
+    /**
+     * Where the units of `seat` may retreat. `token` is the printed unit of a
+     * reinforcement token that retreats on its own: it goes where a unit of its
+     * kind would, even when no plastic unit of its side is left in the area.
+     */
+    retreatTargets(state, seat, token) {
         const c = state.combat;
         if (!c) return [];
         const side = CombatSides.sideOf(c, seat);
         const units = BattleField.of(c).units(state, seat);
-        if (!units.length) return [];
+        if (!units.length && !token) return [];
         const defs = units.map(u => this.engine.unitOf(state, u)).filter(Boolean);
-        const ground = defs.length ? defs[0].type === 'ground' : true;
+        const ground = defs.length ? defs[0].type === 'ground' : (token ? token.type === 'ground' : true);
         // «If the units did not move into the contested area via an Advance
         // Order, they must move to an area that at least one unit moved from to
         // start the combat.» Otherwise the general retreat rules apply.

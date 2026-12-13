@@ -12,6 +12,22 @@
 // The glyphs of the four order tokens: one look at the panel or at the board.
 const FS_ORDER_ICONS = { advance: 'order.advance', deploy: 'order.deploy', strategize: 'order.strategize', dominate: 'order.dominate' };
 
+// What the confirm button of a question about several dice says: the verb of the
+// question («Потратить (1/2)») and what pressing it with NO die ticked means, for
+// the question that lets the player stop at none.
+const DICE_VERBS = {
+    default: ['Выбрать', 'Не выбирать'],
+    rerollDie: ['Перебросить', 'Не перебрасывать'],
+    rerollStrikeDice: ['Перебросить', 'Не перебрасывать'],
+    flipDie: ['Перевернуть', 'Не переворачивать'],
+    spendDie: ['Потратить', 'Не тратить'],
+    strikePayPick: ['Потратить', 'Не тратить'],
+    loseDie: ['Потерять', 'Не терять'],
+    foePayFork: ['Потратить', 'Принять эффект'],
+    foeSpendOrPay: ['Потратить', 'Принять эффект'],
+    destroyFoeUnlessPays: ['Потратить', 'Не платить'],
+};
+
 // The three ways into the game on the lobby screen. The first one is the party
 // itself; the other two are test modes for a single person who plays both seats.
 const FS_TEST_MODES = [
@@ -811,6 +827,7 @@ class FSGame {
         // of the battle below and it never outlives the step that asked for it.
         if (this.mode === 'damage') this.mode = 'idle';
         if (this.mode === 'retreat' && !(CombatTurn.of(s.combat) && CombatTurn.of(s.combat).is('retreat'))) this.mode = 'idle';
+        this.syncRetreatRings(s);
         const trimQueue = FS_RULES.trimQueue(s);
         if (this.mode === 'trim' && !trimQueue.blocked(me)) this.mode = 'idle';
         if (!trimQueue.blocked(me)) this.trimPick = [];
@@ -1362,6 +1379,11 @@ class FSGame {
             ctx.status = this.status || (kind
                 ? (kind === 'ship' ? 'Корабли' : 'Наземные войска') + ' · могут двигаться: ' + units.length + ' · выбрано: ' + picked.length
                 : 'Могут двигаться: ' + all.length + ' отрядов');
+            // The strike hits only the world NEXT to the void of the ships — an
+            // enemy world across the corner of the tile is out of reach, and the
+            // player hears it here, while he can still move the ships.
+            const diagonal = this.diagonalStrikeNote(s, me);
+            if (diagonal) ctx.note = diagonal;
             const names = new Map();
             for (const u of picked) {
                 const def = FS_RULES.unitOf(s, u);
@@ -1437,6 +1459,8 @@ class FSGame {
             if (targets.length) this.ringAreas(targets); else FSView.clearHighlights(this.view);
             ctx.text = targets.length ? 'Щёлкните по миру, чтобы ударить с орбиты.' : 'Цели нет.';
             ctx.status = 'Корабли в пустоте бьют по соседнему миру.';
+            const diagonal = this.diagonalStrikeNote(s, me);
+            if (diagonal) ctx.note = diagonal;
             for (const t of targets) {
                 const sys2 = Board.of(s).system(t.system);
                 const area = sys2 ? sys2.areas.find(a => a.pos === t.pos) : null;
@@ -1453,6 +1477,36 @@ class FSGame {
             });
         }
     }
+    /**
+     * Why an enemy world of the active system is not a target: it lies on the
+     * DIAGONAL of the tile from the void of the ships. The rule is the printed one
+     * (the strike hits a world NEXT to its void); the panel only says so, instead
+     * of leaving the player to wonder why no strike is offered.
+     * @returns {string} '' when no such world stands in the system
+     */
+    diagonalStrikeNote(s, me) {
+        const far = FS_RULES.orbitalStrikeDiagonals(s, me);
+        if (!far.length) return '';
+        const sys = Board.of(s).system(far[0].system);
+        const names = far.map(t => {
+            const area = sys && sys.areas.find(a => a.pos === t.pos);
+            return '«' + (area && area.world ? area.world.name : t.pos) + '»';
+        });
+        return (far.length > 1 ? 'Миры ' : 'Мир ') + names.join(', ')
+            + ' — по диагонали от ваших кораблей. По диагонали бомбардировать нельзя: '
+            + 'орбитальный удар бьёт только по миру, который граничит с пустотой, где стоят корабли.';
+    }
+
+    // The answer to a click on a world that is not a target of the strike.
+    strikeRefusal(s, me, target) {
+        const far = target && FS_RULES.orbitalStrikeDiagonals(s, me).find(t => t.system === target.system && t.pos === target.pos);
+        if (!far) return 'Удар идёт по вражескому миру в радиусе пустоты.';
+        const sys = Board.of(s).system(far.system);
+        const area = sys && sys.areas.find(a => a.pos === far.pos);
+        return 'По диагонали бомбардировать нельзя: мир' + (area && area.world ? ' «' + area.world.name + '»' : '')
+            + ' не граничит с пустотой, где стоят ваши корабли.';
+    }
+
     // A ring around each of the given areas: the board itself says where the
     // choice has to be made.
     ringAreas(list) {
@@ -2405,12 +2459,17 @@ class FSGame {
             }
             case 'choose-attacker':
             case 'choose-defender': {
-                const whose = turn.side;
-                if (whose !== side) {
-                    ctx.text = 'Карту выбирает ' + nameOf(whose) + '.';
-                    return;
+                // Both players choose at the same time: the step names the side whose card is
+                // awaited first, but the card of either side may be laid down now.
+                if (this.canPlayCard(s)) {
+                    ctx.text = cards.laid(other)
+                        ? nameOf(other) + ' уже выбрал карту. Ваш ход: выберите карту.'
+                        : 'Выберите карту: ' + nameOf(other) + ' выбирает одновременно с вами. Первой раскрывается карта атакующего.';
+                } else if (cards.laid(side)) {
+                    ctx.text = 'Ваша карта лежит на столе рубашкой вверх. Ждём выбор: ' + nameOf(other) + '.';
+                } else {
+                    ctx.text = 'Карту выбирает ' + nameOf(other) + '.';
                 }
-                ctx.text = 'Ваш ход: выберите карту.';
                 ctx.status = '';
                 return;
             }
@@ -2512,16 +2571,16 @@ class FSGame {
             case 'retreat': {
                 if (!CombatOutcome.of(c).lostBy(me)) { ctx.text = 'Проигравший отступает.'; return; }
                 // The areas the rules allow are named by the engine; the player picks
-                // one on the board or in the list.
+                // one on the board — each of them wears a ring — or in the list.
                 this.mode = 'retreat';
                 const areas = FS_RULES.retreatTargets(s, me);
-                ctx.status = areas.length ? 'Куда отойти — на карте.' : 'Отходить некуда: отряды гибнут.';
-                ctx.text = areas.length ? 'Отступление: щёлкните по области на доске.' : 'Области для отступления нет.';
+                this.markRetreat(s, areas);
+                ctx.status = areas.length ? 'Куда отойти — на карте, в подсвеченную область.' : 'Отходить некуда: отряды гибнут.';
+                ctx.text = areas.length ? 'Отступление: щёлкните по области, обведённой кольцом на доске.' : 'Области для отступления нет.';
                 for (const a of areas) {
-                    const sys2 = Board.of(s).system(a.system);
                     ctx.actions.push({
-                        kind: 'pick', icon: 'ui.retreat', label: (sys2 ? sys2.tile : a.system) + ' · ' + a.pos,
-                        hint: 'Отступить сюда',
+                        kind: 'pick', icon: 'ui.retreat', label: this.areaCaption(s, a),
+                        hint: this.retreatHint(s, me, a),
                         onClick: () => this.net.cmd({ type: 'combat', action: 'retreat', target: a }),
                     });
                 }
@@ -2543,16 +2602,16 @@ class FSGame {
         return s && s.systems ? Board.of(s).topOrder(systemId) : null;
     }
 
-    // The card of the table may be played only in the step of the player.
+    // The card of the hand may be laid down while this side still owes its card.
     canPlayCard(s) {
         const me = Seat.of(s).me;
         const c = s && s.combat;
         if (!c) return false;
         const mine = CombatSides.sideOf(c, me);
         if (!mine) return false;
-        // The card is played in the choosing step of its own side.
-        const turn = CombatTurn.of(c);
-        return turn.choosing && turn.side === mine;
+        // Both players choose at the same time: a card may be laid down while none of this
+        // side lies on the table and the hand is not empty — whichever side the step names.
+        return CombatTurn.of(c).choosing && FS_RULES.cardOwed(s, mine);
     }
 
     // The clicked piece of the damage: it joins or leaves the group that takes it.
@@ -2636,6 +2695,49 @@ class FSGame {
         return FS_RULES.retreatTargets(s, Seat.of(s).me);
     }
 
+    // The name of an area as the lists show it: the system (its tile) and the world that
+    // lies there — or «пустота». Not the bare code of the sector.
+    areaCaption(s, area) {
+        const sys = Board.of(s).system(area.system);
+        const found = sys && sys.areas.find(a => a.pos === area.pos);
+        return (sys ? sys.tile : area.system) + ' — ' + (found && found.world ? found.world.name : 'пустота');
+    }
+
+    // The rings of a list of areas: one on the face of each world (or in each void) — the
+    // same rings an «areas» question lights.
+    areaRings(s, list) {
+        const out = [];
+        for (const area of list || []) {
+            const sys = Board.of(s).system(area.system);
+            if (!sys) continue;
+            const disc = FSView.discAt(this.app, sys, area.pos, this.view.metrics);
+            out.push({ x: disc.x, y: disc.y + 2, z: disc.z });
+        }
+        return out;
+    }
+
+    // «Ваша область» or «Ничья область»: what the retreat puts the units under.
+    retreatHint(s, me, area) {
+        return FS_RULES.areaState(s, me, area.system, area.pos) === 'friendly'
+            ? 'Отступить сюда: ваша область' : 'Отступить сюда: никем не контролируется';
+    }
+
+    // The retreat is chosen on the board: every area the units may go to wears a ring for
+    // as long as the step lasts (`syncRetreatRings` takes them off).
+    markRetreat(s, areas) {
+        if (!this.view || !this.view.metrics) return;
+        FSView.highlight(this.view, this.areaRings(s, areas));
+        this.retreatMarked = true;
+    }
+
+    // The rings of the retreat live exactly as long as the retreat step does.
+    syncRetreatRings(s) {
+        if (!this.retreatMarked) return;
+        if (s && s.combat && CombatTurn.of(s.combat).is('retreat')) return;
+        this.retreatMarked = false;
+        FSView.clearHighlights(this.view);
+    }
+
     // Reinforcement slots are units too, but they live in combat rather than
     // state.units. Resolve only live, canonical IDs on one of the two sides.
     questionToken(s, id) {
@@ -2696,6 +2798,22 @@ class FSGame {
             FSView.highlight(this.view, structures);
             return;
         }
+        // Dice: a ring under every die the question offers, and a golden one under
+        // the dice already ticked — the choice is seen where the dice lie.
+        if (q.kind === 'dice') {
+            const must = s.pending.answerSeat === undefined ? s.pending.seat : s.pending.answerSeat;
+            const side = q.diceSide || (s.combat && CombatSides.sideOf(s.combat, must));
+            const ticked = this.effectPick || [];
+            const dice = [];
+            // Only the player who answers sees the offer lit; the others just wait.
+            for (const i of must === Seat.of(s).me ? (q.options || []) : []) {
+                const at = this.view.diePositions && this.view.diePositions.get(side + ':' + i);
+                if (at) dice.push({ x: at.x, y: at.y, z: at.z, size: 22, color: ticked.includes(i) ? '#ffd36b' : '#7df0a1' });
+            }
+            FSView.showSelection(this.app, this.view, dice);
+            FSView.highlight(this.view, []);
+            return;
+        }
         FSView.showSelection(this.app, this.view, []);
         const hl = [];
         // Structures and sectors: a ring on the spot they stand on / lie in.
@@ -2709,12 +2827,7 @@ class FSGame {
                 hl.push({ x: disc.x, y: disc.y + 2, z: disc.z });
             }
         } else if (q.kind === 'areas') {
-            for (const area of q.options || []) {
-                const sys = Board.of(s).system(area.system);
-                if (!sys) continue;
-                const disc = FSView.discAt(this.app, sys, area.pos, this.view.metrics);
-                hl.push({ x: disc.x, y: disc.y + 2, z: disc.z });
-            }
+            hl.push(...this.areaRings(s, q.options));
         } else if (q.kind === 'systems') {
             for (const id of q.options || []) {
                 const sys = Board.of(s).system(id);
@@ -2779,6 +2892,28 @@ class FSGame {
             return true;
         }
         return false;
+    }
+
+    /**
+     * A die is chosen — in the list of the panel or on the board. One rule
+     * (FS_EFFECTS.diceAnswer): a question for exactly one die is answered by
+     * the click itself; any other — several dice, «до двух», «любое количество»
+     * — only ticks the die, and the answer goes with the button.
+     */
+    chooseDie(pending, index) {
+        const rule = FS_EFFECTS.diceAnswer(pending);
+        if (!rule.multi) {
+            this.net.cmd({ type: 'effect', answer: { dice: [index] } });
+            this.effectPick = [];
+            this.effectDie = null;
+            return;
+        }
+        const picks = this.effectPick = this.effectPick || [];
+        const at = picks.indexOf(index);
+        if (at >= 0) picks.splice(at, 1);
+        else if (picks.length < rule.n) picks.push(index);
+        else this.status = 'Можно выбрать не больше ' + rule.n + '.';
+        this.refresh();
     }
 
     // The question of the effect: the player chooses the units, the dice, the
@@ -2859,15 +2994,12 @@ class FSGame {
                     }
                     return;
                 }
-                const diceMode = FS_EFFECTS.diceSelectionMode(pending);
-                // A saved combat step is authoritative even if the question's
-                // older display hints contradict it; keep the generic hints for
-                // non-reroll questions that do not have a selection mode.
-                const required = diceMode === null ? !!q.required : diceMode === true;
-                const any = diceMode === null ? !!q.any : diceMode === 'atMost';
-                const multi = q.kind === 'dice' && (diceMode === null
-                    ? (q.multi || (q.op === 'rerollDie' && any) || (required && q.n > 1))
-                    : (any || (required && q.n > 1)));
+                // One rule for the list here and for a click on a die of the board:
+                // a question for several dice, or one that lets the player stop
+                // early, is ticked and confirmed; only a question for exactly one
+                // die is answered by the click itself.
+                const rule = FS_EFFECTS.diceAnswer(pending);
+                const multi = rule.multi && q.kind === 'dice';
                 this.effectPick = this.effectPick || [];
                 for (const i of q.options) {
                     const d = dice[i];
@@ -2883,24 +3015,20 @@ class FSGame {
                                 this.refresh();
                                 return;
                             }
-                            if (multi) {
-                                const at = this.effectPick.indexOf(i);
-                                if (at >= 0) this.effectPick.splice(at, 1);
-                                else if (this.effectPick.length < q.n) this.effectPick.push(i);
-                                this.refresh();
-                                return;
-                            }
-                            send({ dice: [i] });
+                            this.chooseDie(pending, i);
                         },
                     });
                 }
-                if (multi) ctx.actions.push({
-                    kind: 'primary', label: (q.op === 'flipDie' ? 'Перевернуть'
-                        : (q.op === 'strikePayPick' ? 'Потратить' : 'Перебросить'))
-                        + ' (' + this.effectPick.length + '/' + q.n + ')',
-                    enabled: any || this.effectPick.length === q.n,
-                    onClick: () => send({ dice: this.effectPick.slice() }),
-                });
+                if (multi) {
+                    const verbs = DICE_VERBS[q.op] || DICE_VERBS.default;
+                    const k = this.effectPick.length;
+                    ctx.actions.push({
+                        kind: 'primary',
+                        label: rule.any && !k ? verbs[1] : verbs[0] + ' (' + k + '/' + rule.n + ')',
+                        enabled: rule.any || k === rule.n,
+                        onClick: () => send({ dice: this.effectPick.slice() }),
+                    });
+                }
                 return;
             }
             case 'scheme': {
@@ -3023,11 +3151,9 @@ class FSGame {
             case 'areas': {
                 ctx.status = 'Щёлкните по сектору на доске — или по строке слева.';
                 for (const area of q.options) {
-                    const sys = Board.of(s).system(area.system);
-                    const world = sys && sys.areas.find(a => a.pos === area.pos);
                     ctx.actions.push({
                         kind: 'pick',
-                        label: (sys ? sys.tile : area.system) + ' — ' + (world && world.world ? world.world.name : 'пустота'),
+                        label: this.areaCaption(s, area),
                         onClick: () => send({ [q.answerKey || 'area']: area }),
                     });
                 }
@@ -3740,7 +3866,7 @@ class FSGame {
         // The orbital strike: the target is picked on the board itself.
         if (this.mode === 'strike' && s.order && PhasePlan.of(s.order).is('strike') && meta.fs === 'area' && target) {
             const t = (this.strikeTargets || []).find(x => x.system === target.system && x.pos === target.pos);
-            if (!t) { this.status = 'Удар идёт по вражескому миру в радиусе пустоты.'; this.refresh(); return; }
+            if (!t) { this.status = this.strikeRefusal(s, me, target); this.refresh(); return; }
             this.mode = 'idle';
             this.strikeTargets = null;
             this.net.cmd({ type: 'orbitalStrike', system: t.system, pos: t.pos, from: t.from });
@@ -3764,15 +3890,7 @@ class FSGame {
                 && (!cbt || !meta.side || meta.side === qSide)
                 && (q.options || []).indexOf(index) >= 0) {
                 if (q.kind === 'diceFace') { this.effectDie = index; this.refresh(); return; }
-                if (q.multi || (q.required && q.n > 1)) {
-                    const picks = this.effectPick = this.effectPick || [];
-                    const at = picks.indexOf(index);
-                    if (at >= 0) picks.splice(at, 1);
-                    else if (picks.length < q.n) picks.push(index);
-                    this.refresh();
-                    return;
-                }
-                this.net.cmd({ type: 'effect', answer: { dice: [index] } });
+                this.chooseDie(s.pending, index);
                 return;
             }
         }
@@ -3948,7 +4066,7 @@ class FSGame {
             if (!target) return;
             const t = FS_RULES.orbitalStrikeTargets(s, me)
                 .find(x => x.system === target.system && x.pos === target.pos);
-            if (!t) { this.status = 'По этому миру бить нельзя.'; this.refresh(); return; }
+            if (!t) { this.status = this.strikeRefusal(s, me, target); this.refresh(); return; }
             this.net.cmd({ type: 'orbitalStrike', system: t.system, pos: t.pos, from: t.from });
             return;
         }

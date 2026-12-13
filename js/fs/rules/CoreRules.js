@@ -146,6 +146,37 @@ class CoreRules {
         return phase.turn;
     }
 
+    /**
+     * May this seat act right now? The active seat may; so may the side of a battle that
+     * still owes its card while the cards are chosen: both players lay their card down at
+     * the same time, in either order. Works on a view as well (a view keeps the flag that a
+     * card lies on the table, and the hand of the viewer himself).
+     * @param {any} state
+     * @param {number} seat
+     * @returns {boolean}
+     */
+    canAct(state, seat) {
+        if (this.activeSeat(state) === seat) return true;
+        const c = state && state.combat;
+        if (!c || Question.of(state).waiting || !CombatTurn.of(c).choosing) return false;
+        const side = CombatSides.sideOf(c, seat);
+        return !!side && this.engine.cardOwed(state, side);
+    }
+
+    /**
+     * Every seat that may act right now, the active one first: the server lets a bot lay
+     * its card down while a human is still choosing his.
+     * @param {any} state
+     * @returns {number[]}
+     */
+    actingSeats(state) {
+        const out = [this.activeSeat(state)];
+        for (const p of (state && state.players) || []) {
+            if (!out.includes(p.seat) && this.canAct(state, p.seat)) out.push(p.seat);
+        }
+        return out;
+    }
+
     unitDef(state, seat, unitId) {
         const p = state.players[seat];
         return p ? FS_CATALOG.unit(p.faction, unitId) : null;
@@ -364,8 +395,10 @@ class CoreRules {
             // Only the count leaves the server: the deck itself is known to all
             // players through decksCombatKnown below, and the rest is the pile
             // of a player. One loop, one shape.
+            // The combat deck is counted WHOLE, the hand of a battle
+            // included: the pile alone would tell how many cards are in hand.
             p.decks = {
-                combat: (p.decks.combat || []).length,
+                combat: FS_CARDS.combatDeck(this.engine, state, p.seat).whole().length,
                 event: (p.decks.event || []).length,
                 upgradeCombat: (p.decks.upgradeCombat || []).length,
                 upgradeOrder: (p.decks.upgradeOrder || []).length,
@@ -422,11 +455,14 @@ class CoreRules {
             copy.setup.myTurn = copy.setup.turn === seat;
         }
         // The combat deck is not hidden information: every player sees every
-        // deck's contents (sorted names only — the draw order stays on the server).
+        // deck's contents (sorted names only — the draw order stays on the
+        // server). The WHOLE deck: the cards of a battle's hand, table and
+        // discard are part of it, so the list never says which cards are in
+        // the hand and which stayed in the pile — that is hidden information.
         for (let i = 0; i < copy.players.length; i++) {
             const src = state.players[i];
             if (src && src.decks) {
-                copy.players[i].decksCombatKnown = (src.decks.combat || []).slice().sort();
+                copy.players[i].decksCombatKnown = FS_CARDS.combatDeck(this.engine, state, i).whole().sort();
                 copy.players[i].decksUpgradeCombatKnown = (src.decks.upgradeCombat || []).slice().sort();
                 copy.players[i].decksUpgradeOrderKnown = (src.decks.upgradeOrder || []).slice().sort();
             }

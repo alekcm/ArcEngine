@@ -625,6 +625,41 @@ class AdvanceRules {
         return out;
     }
 
+    /**
+     * The enemy worlds of the active system that the ships cannot shoot at only
+     * because they lie on the DIAGONAL of the tile from every void the ships stand
+     * in: a strike hits the world NEXT to its void, never across the corner of the
+     * tile (FAQ v1.1: «Can I orbital strike a world that is diagonal to my ships?
+     * No»). A question for the interface alone — it decides nothing: the targets of
+     * `orbitalStrikeTargets` stay exactly what the rule makes them.
+     * @param {any} state
+     * @param {number} seat
+     * @returns {{system: string, pos: string, from: string[]}[]}
+     */
+    orbitalStrikeDiagonals(state, seat) {
+        const order = state.order;
+        if (!order) return [];
+        const systemId = OrderContext.of(order).system;
+        const sys = this.engine.system(state, systemId);
+        if (!sys) return [];
+        const shipVoids = sys.areas.filter(from => !from.world && state.units.some(u => {
+            if (u.seat !== seat || u.system !== systemId || u.area !== from.pos || u.routed) return false;
+            const def = this.engine.unitOf(state, u);
+            return !!def && def.type === 'ship';
+        }));
+        if (!shipVoids.length) return [];
+        const out = [];
+        for (const area of sys.areas) {
+            if (!area.world) continue;
+            if (this.engine.areaState(state, seat, systemId, area.pos) !== 'enemy') continue;
+            const touching = shipVoids.some(from => this.engine.areasAround(state, systemId, from.pos)
+                .some(a => a.system === systemId && a.pos === area.pos));
+            if (touching) continue;
+            out.push({ system: systemId, pos: area.pos, from: shipVoids.map(from => from.pos) });
+        }
+        return out;
+    }
+
     cmdOrbitalStrike(state, seat, cmd) {
         const order = state.order;
         const strike = StrikePlan.of(order);

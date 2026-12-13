@@ -37,6 +37,10 @@ class ChooseSteps {
         const i = Number(answer.choice);
         const option = step.options && step.options[i];
         if (!option) return null;
+        // The branch the owner has just picked belongs to the ability he has
+        // already accepted («либо …, либо уничтожьте 2 Гаунта, чтобы разместить
+        // бастион»): its steps are not offered for refusal a second time.
+        effects.markAsked(option);
         if (effects.fullSupplyPlacement(option) && !effects.canOfferPlacement(R, state, seat, option)) {
             return { ok: false, error: 'Для платного размещения нужны все отряды, материалы и подходящий мир.' };
         }

@@ -55,6 +55,7 @@ const FSView = {
     PLANET_D: 96,          // world px: the diameter of the round face of a world
     PLANET_H: 7,           // world px: how thick the piece of the planet is
     PLANET_SHIFT: -8,      // world px: the circle is lifted toward the far edge, clear of the printed name
+    HIGHLIGHT_RINGS: 64,   // rings of the legal choices: a retreat may name every free area of the map
     ON_WORLD: 0.72,        // the miniatures on a world are smaller than the ones in the void
     // world px: the bounding size a structure is normalised to — 25% smaller again
     // (the OBJ models additionally stand at 0.7 of that size; the fallback uses the same constant).
@@ -70,6 +71,12 @@ const FSView = {
             setupSlots: new Map(),      // free cells during board assembly
             setupPreview: null,         // local, uncommitted tile
             markers: [],
+            // The retained board: key → piece (see `piece`); `claimed` — the keys
+            // met in the current pass; `open` — the piece being built.
+            pieces: new Map(),
+            claimed: new Set(),
+            open: null,
+            modelSeq: 0,
             highlights: [],
             materials: new Map(),
             planets: new Map(),
@@ -110,7 +117,7 @@ const FSView = {
         };
 
         // --- the highlights of the legal moves
-        for (let i = 0; i < 24; i++) {
+        for (let i = 0; i < this.HIGHLIGHT_RINGS; i++) {
             const ring = BABYLON.MeshBuilder.CreateTorus('fs-hl' + i, { diameter: 54, thickness: 5, tessellation: 20 }, view.scene);
             ring.material = view.material('hl', '#ffd479', { emissive: true });
             ring.isPickable = false;
@@ -889,14 +896,78 @@ const FSView = {
 
     // --- the markers --------------------------------------------------------
 
-    clearMarkers(view) {
+    // The markers are NOT rebuilt from nothing on every state. Each group of meshes
+    // is a PIECE: a key (who it is) and a signature (everything it is drawn from).
+    // A state that leaves the signature as it was leaves the meshes alone; a piece
+    // whose signature changed is disposed and built again; one that is gone is
+    // disposed. A miniature costs 10–30 ms to build (a clone of every part of the
+    // OBJ and its ink edges), the bots move several times a second and almost
+    // nothing on the table changes between two moves — building the whole table
+    // per state froze the game and fed the garbage collector.
+    //
+    // A piece may also name a FINE signature: what is only a place on the table
+    // (where the miniature stands, which way it faces). When just that changes the
+    // piece is not built again — `fine.apply` moves it where it belongs.
+    beginMarkers(view) {
+        if (!view.pieces) view.pieces = new Map();
+        view.claimed = new Set();
         // Where every piece stands, in world coordinates: the client draws the
-        // selection rings and the arrow of the march from here.
+        // selection rings and the arrow of the march from here. Filled anew on
+        // every state: the positions are cheap, the meshes are not.
         view.unitPositions = new Map();
-        for (const m of view.markers) {
-            // removeObject disposes the mesh with its children.
-            World3D.removeObject(view.app.location.view, m.mesh);
+        // The same for the dice of the battle: `side:index` → where the die lies.
+        view.diePositions = new Map();
+    },
+
+    /**
+     * One piece of the board: kept as it is when its signature is unchanged, built
+     * again otherwise.
+     * @param {any} view
+     * @param {string} key who the piece is: `unit:u12`, `die:attacker:0`…
+     * @param {string} sig everything the meshes are made from
+     * @param {(piece: any) => void} build creates the meshes (through `addMarker`)
+     * @param {{ sig: string, apply: (piece: any) => void }} [fine] the place of the piece
+     */
+    piece(view, key, sig, build, fine) {
+        if (!view.pieces) view.pieces = new Map();
+        if (!view.claimed) view.claimed = new Set();
+        view.claimed.add(key);
+        let rec = view.pieces.get(key);
+        if (rec && rec.sig === sig) {
+            if (fine && rec.fine !== fine.sig) { rec.fine = fine.sig; fine.apply(rec); }
+            return rec;
         }
+        if (rec) this.dropPiece(view, rec);
+        rec = { key, sig: null, fine: fine ? fine.sig : '', markers: [] };
+        // Tracked before it is built: a build that throws leaves its meshes to the
+        // next pass (the signature stays empty, so the piece is made again).
+        view.pieces.set(key, rec);
+        const outer = view.open;
+        view.open = rec;
+        try { build(rec); } finally { view.open = outer; }
+        rec.sig = sig;
+        return rec;
+    },
+
+    dropPiece(view, rec) {
+        const gone = new Set(rec.markers);
+        for (const m of rec.markers) this.freeMarker(view, m.mesh);
+        if (view.markers) view.markers = view.markers.filter(m => !gone.has(m));
+        if (view.animated) view.animated = view.animated.filter(a => !rec.markers.some(m => m.mesh === a.mesh));
+        view.pieces.delete(rec.key);
+    },
+
+    // The end of the pass: whatever the state no longer has leaves the table.
+    endMarkers(view) {
+        for (const rec of [...view.pieces.values()]) if (!view.claimed.has(rec.key)) this.dropPiece(view, rec);
+    },
+
+    // The whole board goes at once (the next pass builds it from nothing).
+    clearMarkers(view) {
+        view.unitPositions = new Map();
+        view.diePositions = new Map();
+        for (const rec of [...(view.pieces ? view.pieces.values() : [])]) this.dropPiece(view, rec);
+        for (const m of view.markers || []) this.freeMarker(view, m.mesh);
         view.markers = [];
         view.animated = [];
     },
@@ -907,11 +978,32 @@ const FSView = {
     },
 
     addMarker(view, mesh, kind) {
+        this.inkMarker(view, mesh, kind);
+        const marker = { mesh };
+        (view.markers || (view.markers = [])).push(marker);
+        let rec = view.open;
+        if (!rec) {
+            // Outside any piece the mesh lives until the next pass, as markers
+            // always did: the piece is never claimed, so `endMarkers` takes it.
+            if (!view.pieces) view.pieces = new Map();
+            view.looseSeq = (view.looseSeq || 0) + 1;
+            rec = { key: 'loose:' + view.looseSeq, sig: null, fine: '', markers: [] };
+            view.pieces.set(rec.key, rec);
+        }
+        rec.markers.push(marker);
+        return mesh;
+    },
+
+    // The two calls into the toon pipeline of World3D: a mesh enters it (shadow,
+    // ink edges) and leaves it (removeObject disposes the mesh with its children).
+    inkMarker(view, mesh, kind) {
         // HighlightLayer's stencil mask floods these overlapping tabletop meshes.
         // Keep the ink edges but don't obscure the miniatures with silhouette masks.
         World3D.addObject(view.app.location.view, mesh, kind || 'actor', { outline: false });
-        view.markers.push({ mesh });
-        return mesh;
+    },
+
+    freeMarker(view, mesh) {
+        World3D.removeObject(view.app.location.view, mesh);
     },
 
     // Lighten (amt > 0) or darken (amt < 0) a #rrggbb color.
@@ -1116,7 +1208,7 @@ const FSView = {
             root.scaling.setAll(scale);
             root.position.set(offX, offY, offZ);
             root.setEnabled(false);
-            const model = { root, parts, scale, offset: { x: offX, y: offY, z: offZ } };
+            const model = { uid: view.modelSeq = (view.modelSeq || 0) + 1, root, parts, scale, offset: { x: offX, y: offY, z: offZ } };
             view.structureModelCache.set(key, model);
             view.structureModelLoads.delete(key);
             if (view.onModelReady) view.onModelReady();
@@ -1468,7 +1560,10 @@ const FSView = {
             root.scaling.setAll(scale);
             root.position.set(-(min.x + max.x) * .5 * scale, -min.y * scale, -(min.z + max.z) * .5 * scale);
             root.setEnabled(false);
-            const model = { root, parts, materials, partMats: parts.map(m => materials.indexOf(m.material)), size: size.scale(scale) };
+            // The uid tells a piece which model it was made from: a new one (the
+            // cache was cleared, the paint changed) means the clones are stale.
+            const model = { uid: view.modelSeq = (view.modelSeq || 0) + 1, root, parts, materials,
+                partMats: parts.map(m => materials.indexOf(m.material)), size: size.scale(scale) };
             view.modelCache.set(key, model);
             view.modelLoads.delete(key);
             if (view.onModelReady) view.onModelReady();
@@ -1554,7 +1649,7 @@ const FSView = {
             minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x + this.TILE);
             minY = Math.min(minY, p.y); maxY = Math.max(maxY, p.y + this.TILE);
         }
-        if (!pts.length) { view.metrics = null; return; }
+        if (!pts.length) { view.metrics = null; view.metricsKey = ''; return; }
         const originX = app.location.width / 2;
         const originY = app.location.height / 2;
         view.metrics = {
@@ -1564,6 +1659,308 @@ const FSView = {
             w: maxX - minX,
             h: maxY - minY,
         };
+        // Where the board stands on the table: every piece is placed from it, so
+        // a piece is kept only while this is the same (it moves while tiles are laid).
+        view.metricsKey = [originX, originY, view.metrics.cx, view.metrics.cy, view.metrics.w, view.metrics.h].join(',');
+    },
+
+    // --- the miniatures ----------------------------------------------------------
+
+    // Where an OBJ miniature stands: the same call builds it and moves it, so a
+    // moved piece cannot differ from a new one. The pieces are picked by their
+    // metadata — a unit that marched into another area says so.
+    placeHolder(holder, model, pos, scale, routed, yaw, area) {
+        holder.rotation.set(0, 0, 0);
+        this.placeFactionModel(holder, model, pos, scale, routed, yaw);
+        if (!area) return;
+        for (const m of [holder].concat(holder.getChildMeshes ? holder.getChildMeshes(false) : [])) {
+            if (m.metadata && m.metadata.fs === 'unit') m.metadata = Object.assign({}, m.metadata, area);
+        }
+    },
+
+    // One unit of the board: a piece of its own. A miniature of an OBJ is KEPT
+    // while only its place changes (a march, a new neighbour, a turn to the enemy):
+    // it is moved. The stand-in shapes that show until the OBJ has loaded are
+    // cheap and are made again.
+    drawUnit(view, q) {
+        const u = q.unit, def = q.def;
+        // The turn the miniature finally stands at: to the enemy in a battle,
+        // otherwise its own. A demoralised one lies and turns nowhere.
+        const yaw = q.routed ? 0 : (q.turn != null ? q.turn : q.yaw);
+        const model = def ? this.factionModel(view, u.faction, def.type, u.unit, q.palette) : null;
+        const place = [q.x, q.y, q.z, q.routed ? 1 : 0, q.mScale, yaw, q.sysId, q.pos].join(',');
+        const look = [u.id, u.unit, u.faction, def ? def.type : '', q.color, this.paletteKey(q.palette),
+            q.reinforcement ? 1 : 0].join('|');
+        const spot = { x: q.x, y: q.y, z: q.z }, area = { system: q.sysId, pos: q.pos };
+        this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|F|' + place, rec => {
+            const holder = def && this.addFactionUnit(view, u, q.base, q.off, q.color, def.type, q.onWorld, q.palette);
+            if (holder) {
+                rec.holder = holder; rec.model = model;
+                this.placeHolder(holder, model, spot, q.mScale, q.routed, yaw, area);
+                return;
+            }
+            // Until a faction OBJ loads (or if it fails), use sculpted silhouettes rather than
+            // identical flat counters: ships read as long hulls, ground units as raised pieces.
+            const ship = def && def.type === 'ship';
+            const unitMeta = { fs: 'unit', unit: u.id, system: q.sysId, pos: q.pos };
+            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: true });
+            if (ship) {
+                // Distinct fallback silhouette: a tapered hull, broad swept wings and a lit cockpit.
+                const craft = new BABYLON.TransformNode('fs-u' + u.id, view.scene);
+                // The hull is 30 long and 8 wide: after tipping it up,
+                // its half-length, not its half-width, rests above the board.
+                craft.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 15 : 4), q.base.z + q.off.y);
+                craft.metadata = unitMeta;
+                const hull = BABYLON.MeshBuilder.CreateCylinder('fs-ship-hull-' + u.id,
+                    { height: 30, diameterTop: 2.5, diameterBottom: 8, tessellation: 8 }, view.scene);
+                hull.parent = craft; hull.rotation.z = Math.PI / 2; hull.material = unitMaterial;
+                const wing = BABYLON.MeshBuilder.CreateBox('fs-ship-wing-' + u.id,
+                    { width: 13, depth: 23, height: 2 }, view.scene);
+                wing.parent = craft; wing.position.x = -2; wing.material = unitMaterial;
+                const engine = BABYLON.MeshBuilder.CreateBox('fs-ship-engine-' + u.id,
+                    { width: 7, depth: 4, height: 3 }, view.scene);
+                engine.parent = craft; engine.position.set(-10, 0, 0);
+                engine.material = view.material(q.reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, q.color, { emissive: true });
+                const cockpit = BABYLON.MeshBuilder.CreateSphere('fs-ship-cockpit-' + u.id,
+                    { diameter: 4, segments: 8 }, view.scene);
+                cockpit.parent = craft; cockpit.position.set(4, 2, 0);
+                cockpit.material = view.material('unit-cockpit', '#a9e7ff', { emissive: true });
+                for (const part of [hull, wing, engine, cockpit]) {
+                    part.isPickable = true; part.metadata = unitMeta;
+                }
+                if (u.routed) craft.rotation.z = Math.PI / 2;
+                else if (yaw) craft.rotation.y = yaw;
+                craft.scaling.scaleInPlace(q.scl);
+                this.addMarker(view, craft, 'actor');
+            } else {
+                const mesh = BABYLON.MeshBuilder.CreateCylinder('fs-u' + u.id,
+                    { diameterTop: 16, diameterBottom: 24, height: 18, tessellation: 8 }, view.scene);
+                // The fallback is 18 high and 24 wide at its base.
+                mesh.position.set(q.base.x + q.off.x, q.base.y + (u.routed ? 12 : 9), q.base.z + q.off.y);
+                mesh.material = unitMaterial;
+                if (u.routed) mesh.rotation.z = Math.PI / 2;
+                else if (yaw) mesh.rotation.y = yaw;
+                mesh.scaling.scaleInPlace(q.scl);
+                mesh.isPickable = true; mesh.metadata = unitMeta;
+                this.addMarker(view, mesh, 'actor');
+            }
+        }, model ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, q.mScale, q.routed, yaw, area) } : undefined);
+    },
+
+    // The miniature of a structure; the caller keeps it as a piece (see `piece`).
+    drawStructure(app, view, s, sys, color, structModel, h) {
+        const disc = this.discAt(app, sys, s.area, view.metrics);
+        const diag = (this.PLANET_D / 2 + 15) * Math.SQRT1_2;   // past the rim, to the upper-left
+        let sx = disc.x - diag;
+        const sz = disc.z - diag;
+        if (s.type === 'factory') sx -= 10;   // the factory stands a touch further left
+        const tileH = h(sx, sz) + 6.5;   // the flat printed top of the tile
+        const root = new BABYLON.TransformNode('fs-structure-' + s.id, view.scene);
+        // 30% smaller than the landmark size the models normalise to —
+        // the fort keeps its own extra notch below the rest.
+        const scaleMul = s.type === 'bastion' ? 0.6 : 0.7;
+        if (structModel) {
+            root.scaling.setAll(structModel.scale * scaleMul);
+            root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
+        } else {
+            root.scaling.setAll(this.STRUCTURE_SIZE / 28 * scaleMul);
+            root.position.set(sx, tileH, sz);
+        }
+        const meta = { fs: 'structure', structure: s.id, system: s.system, pos: s.area };
+        root.metadata = meta;
+        const main = view.material('struct-' + s.type, color);
+        const dark = view.material('struct-metal', '#26313c');
+        const trim = view.material('struct-trim-' + s.seat, color);
+        const light = view.material('struct-lights', '#8bdcf4');
+        // The real tabletop model of the structure, in the owner's colour;
+        // until it loads (or if it fails) the procedural miniature stands.
+        if (structModel) {
+            const mat = view.material('struct-obj-' + s.type + '-' + s.seat, color);
+            for (let i = 0; i < structModel.parts.length; i++) {
+                const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
+                if (!clone) continue;
+                clone.material = mat;
+                clone.isPickable = true;
+                clone.metadata = meta;
+                clone.setEnabled(true);
+            }
+            this.addMarker(view, root, 'actor');
+            return;
+        }
+        const part = (name, shape, x, y, z, material) => {
+            const mesh = shape.kind === 'box'
+                ? BABYLON.MeshBuilder.CreateBox(name, shape.opts, view.scene)
+                : BABYLON.MeshBuilder.CreateCylinder(name, shape.opts, view.scene);
+            mesh.parent = root; mesh.position.set(x, y, z); mesh.material = material;
+            mesh.isPickable = true; mesh.metadata = meta;
+            return mesh;
+        };
+        if (s.type === 'factory') {
+            part('fs-factory-pad-' + s.id, { kind: 'box', opts: { width: 28, depth: 25, height: 3 } }, 0, 1.5, 0, dark);
+            part('fs-factory-hall-' + s.id, { kind: 'box', opts: { width: 14, depth: 12, height: 12 } }, -2, 9, 1, main);
+            part('fs-factory-silo-' + s.id, { kind: 'cyl', opts: { diameter: 10, height: 20, tessellation: 12 } }, 7, 11.5, -5, dark);
+            part('fs-factory-cap-' + s.id, { kind: 'cyl', opts: { diameter: 12, height: 2.5, tessellation: 12 } }, 7, 22, -5, trim);
+            part('fs-factory-stack-' + s.id, { kind: 'cyl', opts: { diameterTop: 2.5, diameterBottom: 5, height: 17, tessellation: 10 } }, -9, 10, -6, trim);
+            for (let i = 0; i < 3; i++) part('fs-factory-light-' + s.id + '-' + i, { kind: 'box', opts: { width: 2.5, height: 1.5, depth: .8 } }, -8 + i * 5, 7, 7.1, light);
+        } else if (s.type === 'city') {
+            part('fs-city-pad-' + s.id, { kind: 'box', opts: { width: 30, depth: 28, height: 2.5 } }, 0, 1.25, 0, dark);
+            part('fs-city-tower-' + s.id, { kind: 'box', opts: { width: 11, depth: 10, height: 22 } }, 0, 13.5, 0, main);
+            part('fs-city-wing-a-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 14 } }, -9, 9.5, 3, dark);
+            part('fs-city-wing-b-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 17 } }, 9, 11, -3, main);
+            part('fs-city-spire-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 4, height: 8, tessellation: 8 } }, 0, 28.5, 0, trim);
+            for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
+                part('fs-city-window-' + s.id + '-' + row + '-' + col, { kind: 'box', opts: { width: 1.4, height: 2.1, depth: .6 } }, -3.5 + col * 3.5, 7 + row * 5, 5.25, light);
+            }
+        } else {
+            part('fs-bastion-pad-' + s.id, { kind: 'box', opts: { width: 31, depth: 31, height: 3 } }, 0, 1.5, 0, dark);
+            part('fs-bastion-keep-' + s.id, { kind: 'box', opts: { width: 17, depth: 16, height: 19 } }, 0, 12.5, 0, main);
+            for (const [i, x, z, towerH] of [[0,-10,-10,13],[1,10,-10,16],[2,-10,10,16],[3,10,10,13]]) {
+                part('fs-bastion-tower-' + s.id + '-' + i, { kind: 'box', opts: { width: 7, depth: 7, height: towerH } }, x, 1.5 + towerH / 2, z, dark);
+                part('fs-bastion-cap-' + s.id + '-' + i, { kind: 'cyl', opts: { diameter: 5, height: 2, tessellation: 8 } }, x, 2.5 + towerH, z, trim);
+            }
+            part('fs-bastion-beacon-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 3, height: 6, tessellation: 8 } }, 0, 25, 0, light);
+        }
+        this.addMarker(view, root, 'actor');
+    },
+
+    // The token of an objective with its flag; the caller keeps it as a piece (see `piece`).
+    drawObjective(app, view, o, sys, ownerColor, h) {
+        const p = this.areaPos(app, sys, o.area, view.metrics);
+        const root = new BABYLON.TransformNode('fs-objective-' + o.id, view.scene);
+        root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
+        const gold = view.material('objective-bronze', '#b88a43');
+        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: true });
+        const plinth = BABYLON.MeshBuilder.CreateCylinder('fs-objective-plinth-' + o.id, { diameter: 17, height: 3, tessellation: 12 }, view.scene);
+        plinth.parent = root; plinth.position.y = 1.5; plinth.material = gold;
+        const medallion = BABYLON.MeshBuilder.CreateCylinder('fs-objective-face-' + o.id, { diameter: 13, height: 1.5, tessellation: 12 }, view.scene);
+        medallion.parent = root; medallion.position.y = 3.4; medallion.material = gem;
+        const crest = BABYLON.MeshBuilder.CreatePolyhedron('fs-objective-crest-' + o.id, { type: 1, size: 4 }, view.scene);
+        crest.parent = root; crest.position.y = 5.3; crest.material = gold; crest.isPickable = false;
+        // The flag of the objective stands ON the token — one piece, moved
+        // and collected as one, painted with the colour of the player who
+        // needs to take it. It stands where the token stands.
+        const flag = new BABYLON.TransformNode('fs-objective-flag-' + o.id, view.scene);
+        flag.parent = root;
+        flag.position.y = 8.2;
+        const pole = BABYLON.MeshBuilder.CreateCylinder('fs-objective-flagpole-' + o.id,
+            { diameter: .9, height: 12, tessellation: 8 }, view.scene);
+        pole.parent = flag; pole.position.y = 6; pole.material = view.material('flag-pole', '#8a94a0');
+        const cloth = BABYLON.MeshBuilder.CreateBox('fs-objective-flagcloth-' + o.id,
+            { width: 10, height: 5.6, depth: .5 }, view.scene);
+        cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
+        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: true });
+        pole.isPickable = false; cloth.isPickable = false;
+        const meta = { fs: 'area', system: o.system, pos: o.area };
+        root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
+        this.addMarker(view, root, 'prop');
+    },
+
+    // The pile of order tokens of one system; the caller keeps it as a piece (see `piece`).
+    drawOrderTokens(app, view, state, sys, h) {
+        const p = this.tilePos(app, sys, view.metrics);
+        const base = h(p.x, p.y) + 8 + this.MARKER_Y;
+        sys.tokens.forEach((tok, i) => {
+            const owner = state.players.find(p2 => p2.seat === tok.seat);
+            const faction = owner ? owner.faction : '';
+            const color = (owner && owner.color) || this.factionColor(faction);
+            const root = new BABYLON.TransformNode('fs-tok-' + sys.id + '-' + i, view.scene);
+            // The pile grows upwards: every new token lies on the one below.
+            root.position.set(p.x, base + i * 7.4, p.y);
+            root.rotation.y = i * 0.35;
+            const body = BABYLON.MeshBuilder.CreateCylinder('fs-tok-body-' + sys.id + '-' + i, {
+                diameter: 30, height: 6, tessellation: 6,
+            }, view.scene);
+            body.parent = root;
+            body.material = view.material('tok-body-' + color, color, { emissive: true });
+            // The face of the token: while the order is closed the whole table
+            // sees the faction of the owner and nothing else. The sign of the
+            // order appears only when the player turns the token over.
+            const faceName = tok.faceUp ? 'order' : 'faction';
+            const top = BABYLON.MeshBuilder.CreateDisc('fs-tok-top-' + sys.id + '-' + i, {
+                radius: 13.4, tessellation: 24,
+            }, view.scene);
+            top.parent = root;
+            top.rotation.x = Math.PI / 2;
+            top.position.y = 3.15;
+            const topMat = view.material('tok-face-' + faceName + '-' + tok.order + '-' + color, color);
+            topMat.diffuseTexture = tok.faceUp
+                ? this.orderTexture(view, tok.order)
+                : this.factionTexture(view, faction);
+            topMat.opacityTexture = topMat.diffuseTexture;
+            topMat.useAlphaFromDiffuseTexture = true;
+            topMat.backFaceCulling = false;
+            top.material = topMat;
+            // The side that lies on the table carries the other mark.
+            const bottom = BABYLON.MeshBuilder.CreateDisc('fs-tok-bottom-' + sys.id + '-' + i, {
+                radius: 13.4, tessellation: 24,
+            }, view.scene);
+            bottom.parent = root;
+            bottom.rotation.x = -Math.PI / 2;
+            bottom.position.y = -3.15;
+            // One material per order: the texture is set on it below, so a shared one
+            // would show the order of whichever token was drawn last.
+            const low = view.material('tok-under-' + faceName + '-' + faction + '-' + tok.order + '-face', color);
+            low.diffuseTexture = tok.faceUp
+                ? this.factionTexture(view, faction)
+                : this.orderTexture(view, tok.order);
+            low.opacityTexture = low.diffuseTexture;
+            low.useAlphaFromDiffuseTexture = true;
+            low.backFaceCulling = false;
+            bottom.material = low;
+            // The token is a mouse target: clicking it opens its order.
+            const meta = { fs: 'order', system: sys.id, seat: tok.seat, order: tok.order };
+            root.metadata = meta;
+            for (const mesh of [body, top, bottom]) { mesh.isPickable = true; mesh.metadata = meta; }
+            this.addMarker(view, root, 'actor');
+        });
+    },
+
+    // One warp storm; the caller keeps it as a piece (see `piece`).
+    drawStorm(view, storm, pos, h) {
+        const horizontal = pos.horizontal;
+        const root = new BABYLON.TransformNode('fs-storm-' + storm.id, view.scene);
+        root.position.set(pos.x, h(pos.x, pos.y) + 6.5, pos.y);
+        const moved = storm.moved === true;
+        const selected = view.stormPending === storm.id;
+        const meta = { fs: 'storm', storm: storm.id, edge: pos.edge, key: pos.key,
+            tiles: pos.tiles, system: storm.system, side: storm.side };
+        root.metadata = meta;
+        const barrier = BABYLON.MeshBuilder.CreateBox('fs-storm-barrier-' + storm.id, {
+            width: horizontal ? this.TILE - 20 : 6,
+            depth: horizontal ? 6 : this.TILE - 20,
+            height: 4,
+        }, view.scene);
+        barrier.parent = root; barrier.position.y = 2;
+        // A storm that already moved this phase is duller; the chosen one glows green.
+        barrier.material = selected
+            ? view.material('storm-barrier-sel', '#35d07f', { emissive: true, alpha: 0.95 })
+            : moved
+                ? view.material('storm-barrier-moved', '#463c50', {})
+                : view.material('storm-barrier', '#8b376f', { emissive: true });
+        // The barrier is the mouse target: a click on it selects the storm.
+        barrier.isPickable = true;
+        barrier.metadata = meta;
+        this.addMarker(view, root, 'prop');
+    },
+
+    // One green ghost of a storm; the caller keeps it as a piece (see `piece`).
+    drawStormGhost(view, ghost, pos, h) {
+        const horizontal = pos.horizontal;
+        const root = new BABYLON.TransformNode('fs-storm-ghost-' + ghost.storm + '-' + ghost.dir, view.scene);
+        root.position.set(pos.x, h(pos.x, pos.y) + 6.5, pos.y);
+        root.metadata = { fs: 'storm-ghost', storm: ghost.storm, dir: ghost.dir,
+            edge: pos.edge, key: pos.key, tiles: pos.tiles,
+            system: ghost.system, side: ghost.side };
+        const barrier = BABYLON.MeshBuilder.CreateBox('fs-storm-ghost-barrier-' + ghost.storm + '-' + ghost.dir, {
+            width: horizontal ? this.TILE - 20 : 6,
+            depth: horizontal ? 6 : this.TILE - 20,
+            height: 5,
+        }, view.scene);
+        barrier.parent = root; barrier.position.y = 2.5;
+        barrier.material = view.material('storm-ghost', '#35d07f', { emissive: true, alpha: 0.45 });
+        barrier.isPickable = true;
+        barrier.metadata = root.metadata;
+        this.addMarker(view, root, 'prop');
     },
 
     // The whole board from the state.
@@ -1585,8 +1982,9 @@ const FSView = {
         }
         this.updateSetupSlots(app, view, state);
         this.updatePlanets(app, view, state);
-        // The markers.
-        this.clearMarkers(view);
+        // The markers: what the last state drew and this one does not change stays
+        // as it is (see `piece`); only the rest is built again.
+        this.beginMarkers(view);
         const h = (x, y) => app.location.terrain.heightAt(x, y);
         // The units.
         const byArea = new Map();
@@ -1627,63 +2025,10 @@ const FSView = {
                 }
                 if (view.unitPositions) view.unitPositions.set(u.id, { x: base.x + off.x, y: base.y, z: base.z + off.y });
                 const tune = this.tuneFor(owner ? owner.faction : '', def && def.type, u.unit);
-                placed.push({ root: null, x: base.x + off.x, y: base.y, z: base.z + off.y, seat: u.seat,
+                placed.push({ unit: u, def, color, palette, reinforcement, isShip, base, off, onWorld, sysId, pos,
+                    x: base.x + off.x, y: base.y, z: base.z + off.y, seat: u.seat,
                     routed: !!u.routed, yaw: tune.yaw * Math.PI / 180, scl: tune.scale,
-                    model: null, mScale: onWorld * tune.scale });
-                const slot = placed[placed.length - 1];
-                const model = def && this.addFactionUnit(view, u, base, off, color, def.type, onWorld, palette);
-                if (model) {
-                    slot.root = model;
-                    slot.model = this.factionModel(view, u.faction, def.type, u.unit, palette);
-                    return;
-                }
-                // Until a faction OBJ loads (or if it fails), use sculpted silhouettes rather than
-                // identical flat counters: ships read as long hulls, ground units as raised pieces.
-                const ship = def && def.type === 'ship';
-                const unitMeta = { fs: 'unit', unit: u.id, system: sysId, pos };
-                const unitMaterial = view.material(reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, color, { emissive: true });
-                if (ship) {
-                    // Distinct fallback silhouette: a tapered hull, broad swept wings and a lit cockpit.
-                    const craft = new BABYLON.TransformNode('fs-u' + u.id, view.scene);
-                    slot.root = craft;
-                    // The hull is 30 long and 8 wide: after tipping it up,
-                    // its half-length, not its half-width, rests above the board.
-                    craft.position.set(base.x + off.x, base.y + (u.routed ? 15 : 4), base.z + off.y);
-                    craft.metadata = unitMeta;
-                    const hull = BABYLON.MeshBuilder.CreateCylinder('fs-ship-hull-' + u.id,
-                        { height: 30, diameterTop: 2.5, diameterBottom: 8, tessellation: 8 }, view.scene);
-                    hull.parent = craft; hull.rotation.z = Math.PI / 2; hull.material = unitMaterial;
-                    const wing = BABYLON.MeshBuilder.CreateBox('fs-ship-wing-' + u.id,
-                        { width: 13, depth: 23, height: 2 }, view.scene);
-                    wing.parent = craft; wing.position.x = -2; wing.material = unitMaterial;
-                    const engine = BABYLON.MeshBuilder.CreateBox('fs-ship-engine-' + u.id,
-                        { width: 7, depth: 4, height: 3 }, view.scene);
-                    engine.parent = craft; engine.position.set(-10, 0, 0);
-                    engine.material = view.material(reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, color, { emissive: true });
-                    const cockpit = BABYLON.MeshBuilder.CreateSphere('fs-ship-cockpit-' + u.id,
-                        { diameter: 4, segments: 8 }, view.scene);
-                    cockpit.parent = craft; cockpit.position.set(4, 2, 0);
-                    cockpit.material = view.material('unit-cockpit', '#a9e7ff', { emissive: true });
-                    for (const part of [hull, wing, engine, cockpit]) {
-                        part.isPickable = true; part.metadata = unitMeta;
-                    }
-                    if (u.routed) craft.rotation.z = Math.PI / 2;
-                    else if (slot.yaw) craft.rotation.y = slot.yaw;
-                    craft.scaling.scaleInPlace(slot.scl);
-                    this.addMarker(view, craft, 'actor');
-                } else {
-                    const mesh = BABYLON.MeshBuilder.CreateCylinder('fs-u' + u.id,
-                        { diameterTop: 16, diameterBottom: 24, height: 18, tessellation: 8 }, view.scene);
-                    // The fallback is 18 high and 24 wide at its base.
-                    mesh.position.set(base.x + off.x, base.y + (u.routed ? 12 : 9), base.z + off.y);
-                    slot.root = mesh;
-                    mesh.material = unitMaterial;
-                    if (u.routed) mesh.rotation.z = Math.PI / 2;
-                    else if (slot.yaw) mesh.rotation.y = slot.yaw;
-                    mesh.scaling.scaleInPlace(slot.scl);
-                    mesh.isPickable = true; mesh.metadata = unitMeta;
-                    this.addMarker(view, mesh, 'actor');
-                }
+                    mScale: onWorld * tune.scale, turn: null });
             });
             // During a battle every miniature turns to face the enemy: the front
             // of the model (the gun) is its +Z, so rotation.y = atan2(dx, dz).
@@ -1697,19 +2042,15 @@ const FSView = {
                     const fx = foes.reduce((a, q) => a + q.x, 0) / foes.length;
                     const fz = foes.reduce((a, q) => a + q.z, 0) / foes.length;
                     for (const q of placed) {
-                        if (q.seat !== seat || q.routed || !q.root) continue;
+                        if (q.seat !== seat || q.routed) continue;
                         // The manual correction of the model's front rides on
                         // top of the facing turn: a wrong-side OBJ is fixed in
                         // the lobby tuner, and the fix shows up exactly here.
-                        const totalYaw = Math.atan2(fx - q.x, fz - q.z) + (q.yaw || 0);
-                        if (q.model) {
-                            this.placeFactionModel(q.root, q.model, { x: q.x, y: q.y, z: q.z }, q.mScale, false, totalYaw);
-                        } else {
-                            q.root.rotation.y = totalYaw;
-                        }
+                        q.turn = Math.atan2(fx - q.x, fz - q.z) + (q.yaw || 0);
                     }
                 }
             }
+            for (const q of placed) this.drawUnit(view, q);
         }
         // Structures are small, quiet tabletop miniatures standing at the
         // upper-left shoulder of the world they stand on — off the planet's rim,
@@ -1717,177 +2058,35 @@ const FSView = {
         for (const s of state.structures) {
             const sys = Board.of(state).system(s.system);
             if (!sys) continue;
-            const disc = this.discAt(app, sys, s.area, view.metrics);
-            const diag = (this.PLANET_D / 2 + 15) * Math.SQRT1_2;   // past the rim, to the upper-left
-            let sx = disc.x - diag;
-            const sz = disc.z - diag;
-            if (s.type === 'factory') sx -= 10;   // the factory stands a touch further left
-            const tileH = h(sx, sz) + 6.5;   // the flat printed top of the tile
             const owner = state.players.find(p2 => p2.seat === s.seat);
             const color = (owner && owner.palette && owner.palette.primary) || (owner && owner.color) || this.factionColor(owner ? owner.faction : '');
-            const root = new BABYLON.TransformNode('fs-structure-' + s.id, view.scene);
             const structModel = this.structureModel(view, s.type);
-            // 30% smaller than the landmark size the models normalise to —
-            // the fort keeps its own extra notch below the rest.
-            const scaleMul = s.type === 'bastion' ? 0.6 : 0.7;
-            if (structModel) {
-                root.scaling.setAll(structModel.scale * scaleMul);
-                root.position.set(sx + structModel.offset.x * scaleMul, tileH + structModel.offset.y * scaleMul, sz + structModel.offset.z * scaleMul);
-            } else {
-                root.scaling.setAll(this.STRUCTURE_SIZE / 28 * scaleMul);
-                root.position.set(sx, tileH, sz);
-            }
-            const meta = { fs: 'structure', structure: s.id, system: s.system, pos: s.area };
-            root.metadata = meta;
-            const main = view.material('struct-' + s.type, color);
-            const dark = view.material('struct-metal', '#26313c');
-            const trim = view.material('struct-trim-' + s.seat, color);
-            const light = view.material('struct-lights', '#8bdcf4');
-            // The real tabletop model of the structure, in the owner's colour;
-            // until it loads (or if it fails) the procedural miniature stands.
-            if (structModel) {
-                const mat = view.material('struct-obj-' + s.type + '-' + s.seat, color);
-                for (let i = 0; i < structModel.parts.length; i++) {
-                    const clone = structModel.parts[i].clone('fs-struct-part-' + s.id + '-' + i, root, false);
-                    if (!clone) continue;
-                    clone.material = mat;
-                    clone.isPickable = true;
-                    clone.metadata = meta;
-                    clone.setEnabled(true);
-                }
-                this.addMarker(view, root, 'actor');
-                continue;
-            }
-            const part = (name, shape, x, y, z, material) => {
-                const mesh = shape.kind === 'box'
-                    ? BABYLON.MeshBuilder.CreateBox(name, shape.opts, view.scene)
-                    : BABYLON.MeshBuilder.CreateCylinder(name, shape.opts, view.scene);
-                mesh.parent = root; mesh.position.set(x, y, z); mesh.material = material;
-                mesh.isPickable = true; mesh.metadata = meta;
-                return mesh;
-            };
-            if (s.type === 'factory') {
-                part('fs-factory-pad-' + s.id, { kind: 'box', opts: { width: 28, depth: 25, height: 3 } }, 0, 1.5, 0, dark);
-                part('fs-factory-hall-' + s.id, { kind: 'box', opts: { width: 14, depth: 12, height: 12 } }, -2, 9, 1, main);
-                part('fs-factory-silo-' + s.id, { kind: 'cyl', opts: { diameter: 10, height: 20, tessellation: 12 } }, 7, 11.5, -5, dark);
-                part('fs-factory-cap-' + s.id, { kind: 'cyl', opts: { diameter: 12, height: 2.5, tessellation: 12 } }, 7, 22, -5, trim);
-                part('fs-factory-stack-' + s.id, { kind: 'cyl', opts: { diameterTop: 2.5, diameterBottom: 5, height: 17, tessellation: 10 } }, -9, 10, -6, trim);
-                for (let i = 0; i < 3; i++) part('fs-factory-light-' + s.id + '-' + i, { kind: 'box', opts: { width: 2.5, height: 1.5, depth: .8 } }, -8 + i * 5, 7, 7.1, light);
-            } else if (s.type === 'city') {
-                part('fs-city-pad-' + s.id, { kind: 'box', opts: { width: 30, depth: 28, height: 2.5 } }, 0, 1.25, 0, dark);
-                part('fs-city-tower-' + s.id, { kind: 'box', opts: { width: 11, depth: 10, height: 22 } }, 0, 13.5, 0, main);
-                part('fs-city-wing-a-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 14 } }, -9, 9.5, 3, dark);
-                part('fs-city-wing-b-' + s.id, { kind: 'box', opts: { width: 8, depth: 10, height: 17 } }, 9, 11, -3, main);
-                part('fs-city-spire-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 4, height: 8, tessellation: 8 } }, 0, 28.5, 0, trim);
-                for (let row = 0; row < 3; row++) for (let col = 0; col < 3; col++) {
-                    part('fs-city-window-' + s.id + '-' + row + '-' + col, { kind: 'box', opts: { width: 1.4, height: 2.1, depth: .6 } }, -3.5 + col * 3.5, 7 + row * 5, 5.25, light);
-                }
-            } else {
-                part('fs-bastion-pad-' + s.id, { kind: 'box', opts: { width: 31, depth: 31, height: 3 } }, 0, 1.5, 0, dark);
-                part('fs-bastion-keep-' + s.id, { kind: 'box', opts: { width: 17, depth: 16, height: 19 } }, 0, 12.5, 0, main);
-                for (const [i, x, z, towerH] of [[0,-10,-10,13],[1,10,-10,16],[2,-10,10,16],[3,10,10,13]]) {
-                    part('fs-bastion-tower-' + s.id + '-' + i, { kind: 'box', opts: { width: 7, depth: 7, height: towerH } }, x, 1.5 + towerH / 2, z, dark);
-                    part('fs-bastion-cap-' + s.id + '-' + i, { kind: 'cyl', opts: { diameter: 5, height: 2, tessellation: 8 } }, x, 2.5 + towerH, z, trim);
-                }
-                part('fs-bastion-beacon-' + s.id, { kind: 'cyl', opts: { diameterTop: 1, diameterBottom: 3, height: 6, tessellation: 8 } }, 0, 25, 0, light);
-            }
-            this.addMarker(view, root, 'actor');
+            this.piece(view, 'structure:' + s.id,
+                [s.id, s.type, s.seat, s.system, s.area, color, structModel ? structModel.uid : 0, view.metricsKey].join('|'),
+                () => this.drawStructure(app, view, s, sys, color, structModel, h));
         }
         // The objective tokens.
         for (const o of state.objectives) {
             if (o.taken) continue;                  // the token is already in the play area
             const sys = Board.of(state).system(o.system);
             if (!sys) continue;
-            const p = this.areaPos(app, sys, o.area, view.metrics);
-            const root = new BABYLON.TransformNode('fs-objective-' + o.id, view.scene);
-            root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
-            const gold = view.material('objective-bronze', '#b88a43');
-            const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: true });
-            const plinth = BABYLON.MeshBuilder.CreateCylinder('fs-objective-plinth-' + o.id, { diameter: 17, height: 3, tessellation: 12 }, view.scene);
-            plinth.parent = root; plinth.position.y = 1.5; plinth.material = gold;
-            const medallion = BABYLON.MeshBuilder.CreateCylinder('fs-objective-face-' + o.id, { diameter: 13, height: 1.5, tessellation: 12 }, view.scene);
-            medallion.parent = root; medallion.position.y = 3.4; medallion.material = gem;
-            const crest = BABYLON.MeshBuilder.CreatePolyhedron('fs-objective-crest-' + o.id, { type: 1, size: 4 }, view.scene);
-            crest.parent = root; crest.position.y = 5.3; crest.material = gold; crest.isPickable = false;
-            // The flag of the objective stands ON the token — one piece, moved
-            // and collected as one, painted with the colour of the player who
-            // needs to take it. It stands where the token stands.
+            // The flag stands in the colour of the player who needs to take the token.
             const owner = FS_RULES.objectiveOwner(state, o);
             const ownerColor = (owner && owner.color) || this.factionColor(o.faction) || '#e3b64f';
-            const flag = new BABYLON.TransformNode('fs-objective-flag-' + o.id, view.scene);
-            flag.parent = root;
-            flag.position.y = 8.2;
-            const pole = BABYLON.MeshBuilder.CreateCylinder('fs-objective-flagpole-' + o.id,
-                { diameter: .9, height: 12, tessellation: 8 }, view.scene);
-            pole.parent = flag; pole.position.y = 6; pole.material = view.material('flag-pole', '#8a94a0');
-            const cloth = BABYLON.MeshBuilder.CreateBox('fs-objective-flagcloth-' + o.id,
-                { width: 10, height: 5.6, depth: .5 }, view.scene);
-            cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
-            cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: true });
-            pole.isPickable = false; cloth.isPickable = false;
-            const meta = { fs: 'area', system: o.system, pos: o.area };
-            root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
-            this.addMarker(view, root, 'prop');
+            this.piece(view, 'objective:' + o.id, [o.id, o.system, o.area, o.faction, ownerColor, view.metricsKey].join('|'),
+                () => this.drawObjective(app, view, o, sys, ownerColor, h));
         }
         // The order tokens in the hexes of the tiles: a hex of the colour of the
         // owner, the mark of the order on the top face and the mark of the faction
         // on the bottom one. The tokens of one system lie on top of each other.
         for (const sys of state.systems) {
             if (!sys.tokens.length) continue;
-            const p = this.tilePos(app, sys, view.metrics);
-            const base = h(p.x, p.y) + 8 + this.MARKER_Y;
-            sys.tokens.forEach((tok, i) => {
+            const marks = sys.tokens.map(tok => {
                 const owner = state.players.find(p2 => p2.seat === tok.seat);
-                const faction = owner ? owner.faction : '';
-                const color = (owner && owner.color) || this.factionColor(faction);
-                const root = new BABYLON.TransformNode('fs-tok-' + sys.id + '-' + i, view.scene);
-                // The pile grows upwards: every new token lies on the one below.
-                root.position.set(p.x, base + i * 7.4, p.y);
-                root.rotation.y = i * 0.35;
-                const body = BABYLON.MeshBuilder.CreateCylinder('fs-tok-body-' + sys.id + '-' + i, {
-                    diameter: 30, height: 6, tessellation: 6,
-                }, view.scene);
-                body.parent = root;
-                body.material = view.material('tok-body-' + color, color, { emissive: true });
-                // The face of the token: while the order is closed the whole table
-                // sees the faction of the owner and nothing else. The sign of the
-                // order appears only when the player turns the token over.
-                const faceName = tok.faceUp ? 'order' : 'faction';
-                const top = BABYLON.MeshBuilder.CreateDisc('fs-tok-top-' + sys.id + '-' + i, {
-                    radius: 13.4, tessellation: 24,
-                }, view.scene);
-                top.parent = root;
-                top.rotation.x = Math.PI / 2;
-                top.position.y = 3.15;
-                const topMat = view.material('tok-face-' + faceName + '-' + tok.order + '-' + color, color);
-                topMat.diffuseTexture = tok.faceUp
-                    ? this.orderTexture(view, tok.order)
-                    : this.factionTexture(view, faction);
-                topMat.opacityTexture = topMat.diffuseTexture;
-                topMat.useAlphaFromDiffuseTexture = true;
-                topMat.backFaceCulling = false;
-                top.material = topMat;
-                // The side that lies on the table carries the other mark.
-                const bottom = BABYLON.MeshBuilder.CreateDisc('fs-tok-bottom-' + sys.id + '-' + i, {
-                    radius: 13.4, tessellation: 24,
-                }, view.scene);
-                bottom.parent = root;
-                bottom.rotation.x = -Math.PI / 2;
-                bottom.position.y = -3.15;
-                const low = view.material('tok-under-' + faceName + '-' + faction + '-face', color);
-                low.diffuseTexture = tok.faceUp
-                    ? this.factionTexture(view, faction)
-                    : this.orderTexture(view, tok.order);
-                low.opacityTexture = low.diffuseTexture;
-                low.useAlphaFromDiffuseTexture = true;
-                low.backFaceCulling = false;
-                bottom.material = low;
-                // The token is a mouse target: clicking it opens its order.
-                const meta = { fs: 'order', system: sys.id, seat: tok.seat, order: tok.order };
-                root.metadata = meta;
-                for (const mesh of [body, top, bottom]) { mesh.isPickable = true; mesh.metadata = meta; }
-                this.addMarker(view, root, 'actor');
+                return [tok.seat, tok.order, !!tok.faceUp, owner ? owner.faction : '', (owner && owner.color) || ''];
             });
+            this.piece(view, 'tokens:' + sys.id, JSON.stringify([view.metricsKey, marks]),
+                () => this.drawOrderTokens(app, view, state, sys, h));
         }
         // Warp storms are barriers on the canonical edge BETWEEN two tiles.
         // The shared WarpStormField computes that position; no tile centre is
@@ -1895,53 +2094,21 @@ const FSView = {
         for (const storm of state.storms) {
             const pos = FS_WARP_STORMS.position(state, storm, view.metrics, this.TILE);
             if (!pos) continue;
-            const horizontal = pos.horizontal;
-            const root = new BABYLON.TransformNode('fs-storm-' + storm.id, view.scene);
-            root.position.set(pos.x, h(pos.x, pos.y) + 6.5, pos.y);
-            const moved = storm.moved === true;
-            const selected = view.stormPending === storm.id;
-            const meta = { fs: 'storm', storm: storm.id, edge: pos.edge, key: pos.key,
-                tiles: pos.tiles, system: storm.system, side: storm.side };
-            root.metadata = meta;
-            const barrier = BABYLON.MeshBuilder.CreateBox('fs-storm-barrier-' + storm.id, {
-                width: horizontal ? this.TILE - 20 : 6,
-                depth: horizontal ? 6 : this.TILE - 20,
-                height: 4,
-            }, view.scene);
-            barrier.parent = root; barrier.position.y = 2;
             // A storm that already moved this phase is duller; the chosen one glows green.
-            barrier.material = selected
-                ? view.material('storm-barrier-sel', '#35d07f', { emissive: true, alpha: 0.95 })
-                : moved
-                    ? view.material('storm-barrier-moved', '#463c50', {})
-                    : view.material('storm-barrier', '#8b376f', { emissive: true });
-            // The barrier is the mouse target: a click on it selects the storm.
-            barrier.isPickable = true;
-            barrier.metadata = meta;
-            this.addMarker(view, root, 'prop');
+            this.piece(view, 'storm:' + storm.id,
+                JSON.stringify([storm.id, pos, storm.moved === true, view.stormPending === storm.id, storm.system, storm.side]),
+                () => this.drawStorm(view, storm, pos, h));
         }
         // The green ghosts: where the chosen storm may go right now.
         for (const ghost of view.stormGhosts || []) {
             const pos = FS_WARP_STORMS.position(state, ghost, view.metrics, this.TILE);
             if (!pos) continue;
-            const horizontal = pos.horizontal;
-            const root = new BABYLON.TransformNode('fs-storm-ghost-' + ghost.storm + '-' + ghost.dir, view.scene);
-            root.position.set(pos.x, h(pos.x, pos.y) + 6.5, pos.y);
-            root.metadata = { fs: 'storm-ghost', storm: ghost.storm, dir: ghost.dir,
-                edge: pos.edge, key: pos.key, tiles: pos.tiles,
-                system: ghost.system, side: ghost.side };
-            const barrier = BABYLON.MeshBuilder.CreateBox('fs-storm-ghost-barrier-' + ghost.storm + '-' + ghost.dir, {
-                width: horizontal ? this.TILE - 20 : 6,
-                depth: horizontal ? 6 : this.TILE - 20,
-                height: 5,
-            }, view.scene);
-            barrier.parent = root; barrier.position.y = 2.5;
-            barrier.material = view.material('storm-ghost', '#35d07f', { emissive: true, alpha: 0.45 });
-            barrier.isPickable = true;
-            barrier.metadata = root.metadata;
-            this.addMarker(view, root, 'prop');
+            this.piece(view, 'ghost:' + ghost.storm + ':' + ghost.dir, JSON.stringify([ghost, pos]),
+                () => this.drawStormGhost(view, ghost, pos, h));
         }
         this.drawCombat(app, view, state);
+        // What the state no longer has leaves the table.
+        this.endMarkers(view);
     },
 
     // --- the fight on the board ----------------------------------------------
@@ -2038,44 +2205,53 @@ const FSView = {
                     pt = rowPos(dist, (inRow - (nRow - 1) / 2) * C.die * 1.7);
                 }
                 const rest = { x: pt.x, y: groundY(pt.x, pt.z) + C.die / 2, z: pt.z };
-                const node = new BABYLON.TransformNode('fs-die-' + side.id + '-' + i, view.scene);
-                node.position.set(rest.x, rest.y, rest.z);
-                node.rotation.y = (i * 1.7) % (Math.PI / 2);
-                node.metadata = { fs: 'die', system: field.system, pos: field.pos, side: side.id, face, index: i };
-                const cube = BABYLON.MeshBuilder.CreateBox('fs-die-body-' + side.id + '-' + i, { size: C.die }, view.scene);
-                cube.parent = node;
-                cube.material = view.material('die-body-' + (face || 'blank'), fsDieColor(face));
-                const faceMesh = BABYLON.MeshBuilder.CreateDisc('fs-die-face-' + side.id + '-' + i, {
-                    radius: C.die * 0.48, tessellation: 18,
-                }, view.scene);
-                faceMesh.parent = node;
-                faceMesh.rotation.x = Math.PI / 2;
-                faceMesh.position.y = C.die / 2 + 0.06;
-                const mat = view.material('die-face-' + (face || 'blank'), '#f4ecd9');
-                mat.diffuseTexture = this.dieTexture(view, face || 'blank');
-                mat.opacityTexture = mat.diffuseTexture;
-                mat.useAlphaFromDiffuseTexture = true;
-                mat.backFaceCulling = false;
-                faceMesh.material = mat;
-                for (const mesh of [cube, faceMesh]) {
-                    mesh.isPickable = true;
-                    mesh.metadata = node.metadata;
-                }
-                this.addMarker(view, node, 'actor');
-                const key = 'die:' + turn.round + ':' + side.id + ':' + i + ':' + (face || 'blank');
-                if (!view.combatSeen.has(key)) {
-                    view.combatSeen.add(key);
-                    // The die lands where it was put: the flight takes it there
-                    // from over the map.
-                    this.throwDie(view, node, key, i, side.id, rest);
-                } else {
-                    const f = view.flights.get(key);
-                    if (f) {
-                        f.node = node;
-                        if (!f.done) this.placeFlight(node, f);
-                        else node.position.set(rest.x, rest.y, rest.z);
+                if (view.diePositions) view.diePositions.set(side.id + ':' + i, { x: rest.x, y: rest.y, z: rest.z });
+                // A die is kept while its round, its face and its place on the table are
+                // the same: its flight goes on in the same node.
+                this.piece(view, 'die:' + side.id + ':' + i,
+                    JSON.stringify([turn.round, face, field.system, field.pos, rest.x, rest.y, rest.z]), () => {
+                    const node = new BABYLON.TransformNode('fs-die-' + side.id + '-' + i, view.scene);
+                    node.position.set(rest.x, rest.y, rest.z);
+                    node.rotation.y = (i * 1.7) % (Math.PI / 2);
+                    node.metadata = { fs: 'die', system: field.system, pos: field.pos, side: side.id, face, index: i };
+                    const cube = BABYLON.MeshBuilder.CreateBox('fs-die-body-' + side.id + '-' + i, { size: C.die }, view.scene);
+                    cube.parent = node;
+                    cube.material = view.material('die-body-' + (face || 'blank'), fsDieColor(face));
+                    const faceMesh = BABYLON.MeshBuilder.CreateDisc('fs-die-face-' + side.id + '-' + i, {
+                        radius: C.die * 0.48, tessellation: 18,
+                    }, view.scene);
+                    faceMesh.parent = node;
+                    faceMesh.rotation.x = Math.PI / 2;
+                    faceMesh.position.y = C.die / 2 + 0.06;
+                    const mat = view.material('die-face-' + (face || 'blank'), '#f4ecd9');
+                    mat.diffuseTexture = this.dieTexture(view, face || 'blank');
+                    mat.opacityTexture = mat.diffuseTexture;
+                    mat.useAlphaFromDiffuseTexture = true;
+                    mat.backFaceCulling = false;
+                    faceMesh.material = mat;
+                    for (const mesh of [cube, faceMesh]) {
+                        mesh.isPickable = true;
+                        mesh.metadata = node.metadata;
                     }
-                }
+                    this.addMarker(view, node, 'actor');
+                    const key = 'die:' + turn.round + ':' + side.id + ':' + i + ':' + (face || 'blank');
+                    if (!view.combatSeen.has(key)) {
+                        view.combatSeen.add(key);
+                        // The die lands where it was put: the flight takes it there
+                        // from over the map.
+                        this.throwDie(view, node, key, i, side.id, rest);
+                    } else {
+                        const f = view.flights.get(key);
+                        if (f) {
+                            f.node = node;
+                            // The row may have shifted since the throw (a die was added):
+                            // the flight lands where the die stands now, not where it stood.
+                            f.to = rest;
+                            if (!f.done) this.placeFlight(node, f);
+                            else node.position.set(rest.x, rest.y, rest.z);
+                        }
+                    }
+                });
             });
             // The cubes of the side: the attack and defence tokens of its cards
             // and the reinforcement tokens it spent — on the ground in front.
@@ -2088,31 +2264,34 @@ const FSView = {
                 const inRow = i % 8;
                 const nRow = Math.min(8, cubes.length - row * 8);
                 const pt = rowPos(disc ? base - 13 : Math.max(6, base - 16 - row * 10.5), (inRow - (nRow - 1) / 2) * 12.5);
-                const node = new BABYLON.TransformNode('fs-ctok-' + side.id + '-' + i, view.scene);
-                node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
-                node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id };
-                // The one-round attack/defence tokens are tokens, not cubes:
-                // flat discs with the bolter/shield blazon, exactly like the
-                // reinforcement tokens.
-                const isAtt = icon.indexOf('att') >= 0;
-                const body = BABYLON.MeshBuilder.CreateCylinder('fs-ctok-body-' + side.id + '-' + i,
-                    { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
-                body.parent = node;
-                body.material = view.material('ctok-' + icon, isAtt ? '#c85a3f' : '#4173ba', { emissive: true });
-                const face = BABYLON.MeshBuilder.CreateDisc('fs-ctok-face-' + side.id + '-' + i,
-                    { radius: 4.4, tessellation: 24 }, view.scene);
-                face.parent = node;
-                face.rotation.x = Math.PI / 2;
-                face.position.y = 1.45;
-                const fmat = view.material('ctok-face-' + icon, '#f4ecd9');
-                fmat.diffuseTexture = this.iconTexture(view, icon.replace('cube.', 'token.'), '#f4ecd9');
-                fmat.opacityTexture = fmat.diffuseTexture;
-                fmat.useAlphaFromDiffuseTexture = true;
-                fmat.backFaceCulling = false;
-                face.material = fmat;
-                body.isPickable = true;
-                body.metadata = node.metadata;
-                this.addMarker(view, node, 'prop');
+                this.piece(view, 'cube:' + side.id + ':' + i,
+                    JSON.stringify([icon, pt.x, pt.z, groundY(pt.x, pt.z), field.system, field.pos]), () => {
+                    const node = new BABYLON.TransformNode('fs-ctok-' + side.id + '-' + i, view.scene);
+                    node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
+                    node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id };
+                    // The one-round attack/defence tokens are tokens, not cubes:
+                    // flat discs with the bolter/shield blazon, exactly like the
+                    // reinforcement tokens.
+                    const isAtt = icon.indexOf('att') >= 0;
+                    const body = BABYLON.MeshBuilder.CreateCylinder('fs-ctok-body-' + side.id + '-' + i,
+                        { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
+                    body.parent = node;
+                    body.material = view.material('ctok-' + icon, isAtt ? '#c85a3f' : '#4173ba', { emissive: true });
+                    const face = BABYLON.MeshBuilder.CreateDisc('fs-ctok-face-' + side.id + '-' + i,
+                        { radius: 4.4, tessellation: 24 }, view.scene);
+                    face.parent = node;
+                    face.rotation.x = Math.PI / 2;
+                    face.position.y = 1.45;
+                    const fmat = view.material('ctok-face-' + icon, '#f4ecd9');
+                    fmat.diffuseTexture = this.iconTexture(view, icon.replace('cube.', 'token.'), '#f4ecd9');
+                    fmat.opacityTexture = fmat.diffuseTexture;
+                    fmat.useAlphaFromDiffuseTexture = true;
+                    fmat.backFaceCulling = false;
+                    face.material = fmat;
+                    body.isPickable = true;
+                    body.metadata = node.metadata;
+                    this.addMarker(view, node, 'prop');
+                });
             });
             // A reinforcement token IS the faction's CL0 unit (the rules,
             // "Reinforcement Tokens"): its own miniature, painted fully white.
@@ -2171,53 +2350,60 @@ const FSView = {
             for (let k = 0; k < live.length; k++) {
                 const i = live[k];
                 const pt = reinPositions[k];
-                const node = new BABYLON.TransformNode('fs-rein-' + side.id + '-' + i, view.scene);
-                node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
-                // The id is what the damage command names; the white miniature
-                // on the board is therefore pickable like any other unit.
-                node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id,
-                    reinforce: true, index: i, reinforceId: 'reinforce-' + side.id + '-' + i };
                 const isRouted = flipped.indexOf(i) >= 0;
-                if (reinModel) {
-                    // The CL0 miniature, every part plain white; a routed token
-                    // lies flipped on its side, inert.
-                    const k = (area.world ? this.ON_WORLD : 1) * reinTune.scale;
-                    const baseYaw = reinTune.yaw * Math.PI / 180;
-                    const reinYaw = isRouted ? 0 : (foeCenter ? Math.atan2(foeCenter.x - pt.x, foeCenter.z - pt.z) + baseYaw : baseYaw);
-                    this.placeFactionModel(node, reinModel, { x: pt.x, y: groundY(pt.x, pt.z), z: pt.z }, k, isRouted, reinYaw);
-                    for (let p = 0; p < reinModel.parts.length; p++) {
-                        const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
-                        if (!clone) continue;
-                        clone.material = whiteMat;
-                        clone.isPickable = true;
-                        clone.metadata = node.metadata;
-                        clone.setEnabled(true);
+                // The CL0 miniature, every part plain white; a routed token
+                // lies flipped on its side, inert.
+                const reinScale = (area.world ? this.ON_WORLD : 1) * reinTune.scale;
+                const baseYaw = reinTune.yaw * Math.PI / 180;
+                const reinYaw = isRouted ? 0 : (foeCenter ? Math.atan2(foeCenter.x - pt.x, foeCenter.z - pt.z) + baseYaw : baseYaw);
+                const spot = { x: pt.x, y: groundY(pt.x, pt.z), z: pt.z };
+                view.reinforceAnchors.push({ side: side.id, index: i, routed: isRouted, x: pt.x, y: groundY(pt.x, pt.z), z: pt.z });
+                const place = [spot.x, spot.y, spot.z, isRouted ? 1 : 0, reinScale, reinYaw].join(',');
+                const look = [side.id, i, field.system, field.pos, sidePlayer.faction].join('|');
+                // An OBJ token is kept while it only changes its place; the flat
+                // disc that stands in for it is made again.
+                this.piece(view, 'rein:' + side.id + ':' + i, reinModel ? look + '|M' + reinModel.uid : look + '|F|' + place, rec => {
+                    const node = new BABYLON.TransformNode('fs-rein-' + side.id + '-' + i, view.scene);
+                    node.position.set(pt.x, groundY(pt.x, pt.z) + 1.4, pt.z);
+                    // The id is what the damage command names; the white miniature
+                    // on the board is therefore pickable like any other unit.
+                    node.metadata = { fs: 'token', system: field.system, pos: field.pos, side: side.id,
+                        reinforce: true, index: i, reinforceId: 'reinforce-' + side.id + '-' + i };
+                    if (reinModel) {
+                        rec.holder = node; rec.model = reinModel;
+                        this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);
+                        for (let p = 0; p < reinModel.parts.length; p++) {
+                            const clone = reinModel.parts[p].clone('fs-rein-part-' + side.id + '-' + i + '-' + p, node, false);
+                            if (!clone) continue;
+                            clone.material = whiteMat;
+                            clone.isPickable = true;
+                            clone.metadata = node.metadata;
+                            clone.setEnabled(true);
+                        }
+                    } else {
+                        const tokenDisc = BABYLON.MeshBuilder.CreateCylinder('fs-rein-body-' + side.id + '-' + i,
+                            { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
+                        tokenDisc.parent = node;
+                        tokenDisc.material = view.material('rein-' + side.id + '-' + i, '#e8e2d2', { emissive: true });
+                        const face = BABYLON.MeshBuilder.CreateDisc('fs-rein-face-' + side.id + '-' + i,
+                            { radius: 4.4, tessellation: 24 }, view.scene);
+                        face.parent = node;
+                        face.rotation.x = Math.PI / 2;
+                        face.position.y = 1.45;
+                        const fmat = view.material('rein-face-' + side.id + '-' + i, '#f4ecd9');
+                        fmat.diffuseTexture = this.iconTexture(view, 'order.event', '#3a3428');
+                        fmat.opacityTexture = fmat.diffuseTexture;
+                        fmat.useAlphaFromDiffuseTexture = true;
+                        fmat.backFaceCulling = false;
+                        face.material = fmat;
+                        if (isRouted) {
+                            node.rotation.z = Math.PI / 2;
+                            node.position.y = groundY(pt.x, pt.z) + 5; // half the disc's diameter
+                        }
+                        for (const part of [tokenDisc, face]) { part.isPickable = true; part.metadata = node.metadata; }
                     }
-                    view.reinforceAnchors.push({ side: side.id, index: i, routed: isRouted, x: pt.x, y: groundY(pt.x, pt.z), z: pt.z });
-                } else {
-                    const tokenDisc = BABYLON.MeshBuilder.CreateCylinder('fs-rein-body-' + side.id + '-' + i,
-                        { diameter: 10, height: 2.8, tessellation: 24 }, view.scene);
-                    tokenDisc.parent = node;
-                    tokenDisc.material = view.material('rein-' + side.id + '-' + i, '#e8e2d2', { emissive: true });
-                    const face = BABYLON.MeshBuilder.CreateDisc('fs-rein-face-' + side.id + '-' + i,
-                        { radius: 4.4, tessellation: 24 }, view.scene);
-                    face.parent = node;
-                    face.rotation.x = Math.PI / 2;
-                    face.position.y = 1.45;
-                    const fmat = view.material('rein-face-' + side.id + '-' + i, '#f4ecd9');
-                    fmat.diffuseTexture = this.iconTexture(view, 'order.event', '#3a3428');
-                    fmat.opacityTexture = fmat.diffuseTexture;
-                    fmat.useAlphaFromDiffuseTexture = true;
-                    fmat.backFaceCulling = false;
-                    face.material = fmat;
-                    if (isRouted) {
-                        node.rotation.z = Math.PI / 2;
-                        node.position.y = groundY(pt.x, pt.z) + 5; // half the disc's diameter
-                    }
-                    for (const part of [tokenDisc, face]) { part.isPickable = true; part.metadata = node.metadata; }
-                    view.reinforceAnchors.push({ side: side.id, index: i, routed: isRouted, x: pt.x, y: groundY(pt.x, pt.z), z: pt.z });
-                }
-                this.addMarker(view, node, 'prop');
+                    this.addMarker(view, node, 'prop');
+                }, reinModel ? { sig: place, apply: rec => this.placeHolder(rec.holder, rec.model, spot, reinScale, isRouted, reinYaw) } : undefined);
             }
         }
         // The chips are rebuilt after the whole sector is placed.
@@ -2583,6 +2769,9 @@ const FSView = {
             if (ring.material && item.color) ring.material.emissiveColor = BABYLON.Color3.FromHexString(item.color);
             if (ring.metadata == null) ring.metadata = {};
             ring.metadata.phase = i * 0.8;
+            // A smaller piece (a die) gets a smaller ring: `size` is its diameter.
+            ring.metadata.base = item.size ? item.size / 34 : 1;
+            ring.scaling.set(ring.metadata.base, 1, ring.metadata.base);
         }
         view.selection = list.slice(0, view.selectionRings.length);
     },
@@ -2635,7 +2824,8 @@ const FSView = {
         for (const ring of view.selectionRings || []) {
             if (ring.isEnabled && ring.isEnabled()) {
                 const phase = (ring.metadata && ring.metadata.phase) || 0;
-                const s = 1 + Math.sin(t * 4.2 + phase) * .07;
+                const base = (ring.metadata && ring.metadata.base) || 1;
+                const s = base * (1 + Math.sin(t * 4.2 + phase) * .07);
                 ring.scaling.set(s, 1, s);
             }
         }

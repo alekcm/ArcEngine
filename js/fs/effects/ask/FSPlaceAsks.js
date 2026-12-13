@@ -168,7 +168,9 @@ class PlaceAsks {
 
     static retreat(effects, f) {
         const { R, state, seat, step, combat, target } = f;
-        const units = effects.unitsOf(R, state, target, combat, {});
+        // A reinforcement token is a unit of its battle for every effect (Rules
+        // Reference, «Reinforcement Tokens»): it may be the one that retreats.
+        const units = effects.unitsOf(R, state, target, combat, { includeReinforcements: true });
         if (!units.length) return null;
         return { question: { kind: 'units', who: effects.askerOf(step, target, seat), op: 'retreat', n: 1, options: units.map(u => u.id), text: 'Какой отряд отступает?' } };
     }
@@ -330,7 +332,10 @@ class PlaceAsks {
         const def = names.length && faction.units.find(u => effects.sameName(u.name, names[0]));
         if (!def || (p.supply.units[def.id] || 0) <= 0) return null;
         if (step.pay && R.player(state, seat).assetCount(step.pay.kind) < (step.pay.n || 1)) return null;
-        const units = effects.unitsOf(R, state, seat, combat, step);
+        // «Reinforcement tokens in combat are treated like plastic units for all rules and game
+        // effects»: a standing token is a unit of the printed command level zero and may be the
+        // one replaced («Светоч веры», «Отметка Тзинча» — the Rules Reference names the latter).
+        const units = effects.unitsOf(R, state, seat, combat, combat ? Object.assign({}, step, { includeReinforcements: true }) : step);
         if (!units.length) return null;
         return { question: { kind: 'units', who: seat, op: 'replaceUnit', n: Math.min(step.n || 1, units.length), options: units.map(u => u.id), text: 'Какой отряд заменить?' } };
     }
@@ -394,8 +399,18 @@ class PlaceAsks {
         const units = effects.unitsOf(R, state, target, combat, candidates);
         // The same for a destroy that the card makes optional («уничтожьте до
         // 2 Гвардейцев, чтобы …»): no such unit — nothing is destroyed, and
-        // the reward that follows counts zero.
-        if (!units.length) { step.destroyedCount = 0; return null; }
+        // the reward that follows counts zero. A destroy that is the PRICE of
+        // a reward («Уничтожьте 1 отряд, чтобы получить 3 `att. token`»)
+        // cannot be paid with nobody to destroy: the whole sentence stops.
+        if (!units.length) {
+            step.destroyedCount = 0;
+            if (step.price) {
+                R.log(state, seat, state.players[seat].name + ' нечем оплатить: «'
+                    + String(step.ability || '').slice(0, 60) + '» не выполняется.');
+                return { stop: true };
+            }
+            return null;
+        }
         const avoid = step.avoidAsked ? null : effects.avoidQuestion(R, state, target, step, combat, side);
         if (avoid) {
             step.avoidAsked = true;
