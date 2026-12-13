@@ -1082,13 +1082,22 @@ function listen(port, attempt = 0) {
         boundPort = port;
         const addr = `http://localhost:${port}/`;
         const ips = localAddresses();
+        // Which address belongs to whom. The host's report was exact: a friend on
+        // Radmin VPN got in immediately through the VPN address, while the home
+        // one (192.168.0.122) never answered — different networks, different
+        // link. Printing two bare URLs made that look like a bug instead of a
+        // choice, so each line now says who it is for.
         console.log(`\n${C.cyn}${C.b}  Forbidden Stars${C.r} ${C.dim}— сервер для локальной сети${C.r}`);
         console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);
         console.log(`  этот компьютер: ${C.grn}${C.b}${addr}${C.r}`);
         console.log(`  ${C.grn}${C.b}комната «${defaultRoom.code}»${C.r} ${C.dim}— ссылка для друзей (отправьте её в чат):${C.r}`);
-        for (const ip of ips) console.log(`    ${C.grn}${C.b}http://${ip}:${port}/?room=${defaultRoom.code}${C.r}`);
-        if (ips.length) console.log(`${C.dim}  Простая ссылка ${C.r}${C.dim}http://<этот-компьютер>:${port}/${C.r}${C.dim} тоже ведёт в эту комнату.${C.r}`);
-        else {
+        for (const item of lanAddresses()) {
+            const forWhom = item.kind === 'vpn'
+                ? `${C.dim}— для друзей из другой сети, через VPN (${item.iface})${C.r}`
+                : `${C.dim}— для друзей в вашей домашней сети${C.r}`;
+            console.log(`    ${C.grn}${C.b}http://${item.address}:${port}/?room=${defaultRoom.code}${C.r} ${forWhom}`);
+        }
+        if (!ips.length) {
             // No usable network address: friends have nothing to open. Say why
             // instead of printing a localhost-only banner that looks fine — this
             // is exactly the state a host cannot diagnose on his own.
