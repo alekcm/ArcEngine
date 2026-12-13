@@ -31,7 +31,7 @@ if errorlevel 1 (
 rem --- administrator rights --------------------------------------------------
 net session >nul 2>&1
 if errorlevel 1 (
-    echo   Нужны права администратора - запрашиваю...
+    echo   Administrator rights are needed - asking for them...
     if defined ACTION (
         powershell -NoProfile -ExecutionPolicy Bypass -Command "Start-Process -FilePath '%~f0' -ArgumentList '%PORT%','--remove' -Verb RunAs"
     ) else (
@@ -41,9 +41,9 @@ if errorlevel 1 (
 )
 
 if defined ACTION (
-    node -e "import('./tools/fs-net-address.mjs').then(async m=>{const r=await m.closePort(%PORT%);console.log(r.ok?'  Порт %PORT% снова закрыт для входящих.':'  Не удалось: '+r.error);})"
+    node -e "import('./tools/fs-net-address.mjs').then(async m=>{const r=await m.closePort(%PORT%);console.log(r.ok?'  Port %PORT% is closed for inbound again.':'  Failed: '+r.error);})"
 ) else (
-    node -e "import('./tools/fs-net-address.mjs').then(async m=>{const r=await m.openPort(%PORT%);console.log(r.ok?'  Порт %PORT% открыт для входящих (частные сети).':'  Не удалось: '+r.error);})"
+    node -e "import('./tools/fs-net-address.mjs').then(async m=>{const r=await m.openPort(%PORT%);console.log(r.ok?'  Port %PORT% is open for inbound (private networks).':'  Failed: '+r.error);})"
 )
 echo.
 pause

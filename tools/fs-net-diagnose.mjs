@@ -19,7 +19,7 @@ import http from 'node:http';
 import net from 'node:net';
 import crypto from 'node:crypto';
 import * as childProcess from 'node:child_process';
-import { lanAddresses, portMatches, PORT_LINE } from './fs-net-address.mjs';
+import { lanAddresses, pickInvite, portMatches, PORT_LINE } from './fs-net-address.mjs';
 
 const port = Number(process.argv[2]) || 8080;
 // Windows-only branches, but testable anywhere: FS_FORCE_WIN=1 pretends to be
@@ -78,7 +78,13 @@ function get(host, path = '/', timeout = 3000) {
             let body = '';
             res.setEncoding('utf8');
             res.on('data', chunk => { if (body.length < 200000) body += chunk; });
-            res.on('end', () => resolve({ ok: true, status: res.statusCode, body, headers: res.headers }));
+            res.on('end', () => resolve({
+                ok: true, status: res.statusCode, body, headers: res.headers,
+                // Our own address reached through the loopback: the request never
+                // touched the network and never met the firewall. Any claim about
+                // "the network address works" must be qualified by this flag.
+                loopback: !req.socket.remoteAddress || req.socket.remoteAddress === req.socket.localAddress,
+            }));
         });
         req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'таймаут ' + timeout + ' мс' }); });
         req.on('error', error => resolve({ ok: false, code: error.code, error: error.message }));
@@ -148,19 +154,41 @@ const addresses = lanAddresses();
 // Only an address that actually answered is a link worth sending: printing a
 // link to a closed port is exactly the "looks fine but nobody can join" state.
 const reachable = [];
+// Set only if some non-loopback address answered — see the firewall section.
+// Until then this report cannot claim that friends get in.
+let provedRemote = false;
 if (!addresses.length) {
     bad('нет ни одного сетевого адреса', 'Компьютер не в сети или не получил адрес (ipconfig / ifconfig). Друзьям некуда подключаться.');
+} else if (!isUp) {
+    // Nothing is listening, so every address would fail for the same reason the
+    // first line already states. Probing here would add three red lines that say
+    // "the server is not started" in a different wording — and blame the network.
+    for (const item of addresses) {
+        const kindText = item.kind === 'vpn' ? ' (VPN: только для тех, кто в ней же)' : '';
+        console.log(`  ${C.dim}  • ${item.address}${C.r} ${C.dim}· ${item.iface}${kindText}${C.r}`);
+    }
+    note('адреса, которые получат друзья, — выше; отвечает ли по ним сервер, станет видно после запуска');
 } else {
     for (const item of addresses) {
         const ip = item.address;
         const via = await get(ip);
+        const kindText = item.kind === 'vpn' ? ' · VPN-сеть: друг должен быть в ней же' : '';
         if (!via.ok) {
-            bad(`по сетевому адресу ${ip} сервер не отвечает`, (via.error || via.code) + ' · адаптер: ' + item.iface);
+            bad(`по сетевому адресу ${ip} сервер не отвечает`, (via.error || via.code) + ' · адаптер: ' + item.iface + kindText);
         } else {
-            ok(`адрес ${ip} отвечает`, 'HTTP ' + via.status + ' · адаптер: ' + item.iface);
+            ok(`адрес ${ip} отвечает`, 'HTTP ' + via.status + ' · адаптер: ' + item.iface + kindText);
             reachable.push(ip);
+            // Our own address answers through the loopback, bypassing the
+            // firewall. A private (RFC1918) address is ours beyond doubt; only a
+            // carrier-grade/VPN one could, in theory, be forwarded by the system.
+            if (!via.loopback && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(item.address)) {
+                provedRemote = true;
+            }
         }
     }
+    // Which address to send: a home-network one first. A VPN address only works
+    // for somebody already in that VPN — say it, do not pretend otherwise.
+    const { best, vpnOnly } = pickInvite(addresses, reachable);
     // Transparency: an address that is filtered out can still be the RIGHT one
     // (a second router, a phone hotspot named oddly). Say what was skipped, with
     // the exact way to test it, instead of silently hiding it.
@@ -171,9 +199,20 @@ if (!addresses.length) {
             'Это адаптеры виртуальных машин или без DHCP — обычно они недоступны другим. '
             + 'Если это ваша настоящая сеть, проверьте вручную: откройте у друга http://' + skipped[0] + ':' + port + '/');
     }
-    if (reachable.length) console.log(`\n  ${C.dim}ссылка для друзей: ${C.r}${C.grn}http://${reachable[0]}:${port}/${C.r}`);
-    else note('ссылки для друзей нет: ни один сетевой адрес не принял подключение',
-        'Ссылку отправлять некуда, пока не исправлено то, что выше (обычно брандмауэр).');
+    if (best) console.log(`\n  ${C.dim}ссылка для друзей: ${C.r}${C.grn}http://${best.address}:${port}/${C.r}`
+        + (best.kind === 'vpn' ? `  ${C.ylw}только для тех, кто в этой VPN${C.r}` : ''));
+    // Only say "no link" when there really is none: with a link printed above
+    // this line would contradict the screen the host is looking at.
+    if (!best && isUp) {
+        note('ссылки для друзей нет: ни один сетевой адрес не принял подключение',
+            'Ссылку отправлять некуда, пока не исправлено то, что выше (обычно брандмауэр).');
+    } else if (best && best.kind === 'vpn') {
+        note('кроме VPN-адреса предложить нечего',
+            'Друзья должны войти в ту же VPN (Radmin/Hamachi/Tailscale) — иначе этот адрес им недоступен.');
+    } else if (best && best.kind === 'lan' && vpnOnly.length) {
+        note('есть и адрес VPN: ' + vpnOnly.join(', '),
+            'Друзьям из другой домашней сети отправляйте его — но сначала все должны войти в ту же VPN (Radmin/Hamachi/Tailscale).');
+    }
 }
 
 // 3. The firewall. A request from this machine to its OWN address proves
@@ -182,20 +221,46 @@ if (!addresses.length) {
 //    REAL rules are read: the only thing that lets a friend in is a rule that
 //    opens this TCP port for inbound connections.
 head('брандмауэр');
-if (addresses.length && isUp) {
-    const local = await get('127.0.0.1');
-    const remote = await get(addresses[0].address);
-    if (local.ok && !remote.ok) {
-        bad('localhost пускает, а сетевой адрес — нет: это брандмауэр', firewallHint());
-    } else if (remote.ok) {
-        note('сетевой адрес отвечает — но это ещё не доказательство',
-            'С этого же компьютера на свой адрес Windows идёт через петлю, минуя брандмауэр.'
-            + ' Входящее соединение из сети проверяется ниже — по настоящим правилам.');
+let refused = '';
+// The rules are worth reading even when the server is not running: that is
+// exactly when the host looks at this report. The connectivity test is skipped
+// then (nothing to connect to), the rule itself is not.
+if (addresses.length) {
+    if (isUp) {
+        const local = await get('127.0.0.1');
+        // A VPN address that is not in use, or a 169.254 one, refuses the
+        // connection for its own reasons — that is not evidence about the
+        // firewall, and blaming it sent the host to open a port already open.
+        // Only a home-network address can be the witness here.
+        const witness = addresses.find(a => a.kind === 'lan' && !a.address.startsWith('169.254.'));
+        const remote = witness ? await get(witness.address) : { ok: false, skipped: true };
+        if (!witness) {
+            note('входящее соединение не на чем проверить',
+                'Нет домашнего сетевого адреса — только VPN или 169.254.x.x. Судите по правилу ниже.');
+        } else if (local.ok && !remote.ok) {
+            // Kept aside: if a rule for this port exists, the refusal is the
+            // VPN/link-local adapter talking, not the firewall.
+            refused = witness.address;
+        } else if (remote.ok && !remote.loopback) {
+            note('адрес ' + witness.address + ' отвечает не через петлю',
+                'Это уже похоже на настоящее входящее соединение — проверьте у друга.');
+        }
+    } else {
+        note('сервер не запущен — проверяю только правила брандмауэра',
+            'Запустите fs.bat, чтобы проверить и само подключение.');
     }
     if (ON_WINDOWS) {
         const rules = await firewallRules(port);
         if (rules.error) note('не удалось прочитать правила брандмауэра', rules.error);
-        else if (rules.allow.length) ok('есть правило, открывающее порт ' + port, rules.allow.join('; '));
+        else if (rules.allow.length) {
+            ok('есть правило, открывающее порт ' + port, rules.allow.join('; '));
+            if (refused) {
+                // The rule is there, so do not send the host to open it again.
+                note('адрес ' + refused + ' не принял подключение, хотя порт открыт',
+                    'Так бывает, когда этот адрес ведёт в VPN, к которой сейчас никто не подключён, '
+                    + 'или сеть не выдала адрес. Порт трогать не нужно.');
+            }
+        }
         else bad('нет правила, открывающего порт ' + port + ' для входящих',
             'По умолчанию Windows блокирует входящие, и друг не достучится, хотя у вас всё открывается.'
             + ' ' + firewallHint() + (rules.any.length ? ' (открыты другие порты: ' + rules.any.join(', ') + ')' : ''));
@@ -216,6 +281,24 @@ console.log(`  ${C.dim}  • у кого-то из вас включён VPN —
 console.log(`  ${C.dim}  • сеть Windows помечена как «Общедоступная» — правило для «частной» не действует;${C.r}`);
 console.log(`  ${C.dim}  • ссылку открыли со старой вкладки: обновите страницу (Ctrl+F5).${C.r}`);
 
-console.log('\n' + (problems ? C.red + C.b + `  Проблем: ${problems}. Смотрите FAIL выше.` + C.r
-    : C.grn + C.b + '  Этот компьютер к игре готов: сервер отвечает по сетевому адресу.' + C.r) + '\n');
+// The server being down is one problem, not five. Say what it is and what to
+// do, instead of pointing at the firewall for something the host can fix by
+// starting the game. Real firewall problems are still listed above.
+let summary;
+if (!isUp && problems === 1) {
+    summary = C.ylw + C.b + '  Сервер не запущен — это единственная находка.'
+        + C.r + '\n' + `${C.dim}  Запустите fs.bat и повторите: fs.bat --diag${C.r}`;
+} else if (!isUp) {
+    summary = C.red + C.b + `  Проблем: ${problems}, одна из них — сервер не запущен. Смотрите FAIL выше.` + C.r;
+} else if (problems) {
+    summary = C.red + C.b + `  Проблем: ${problems}. Смотрите FAIL выше.` + C.r;
+} else if (provedRemote) {
+    summary = C.grn + C.b + '  Этот компьютер к игре готов: сервер отвечает по сетевому адресу.' + C.r;
+} else {
+    // Asking our own address from our own machine never tests the firewall,
+    // so a green run here is NOT "friends can join". Say only what is known.
+    summary = C.grn + C.b + '  Сервер запущен и правило брандмауэра на месте.' + C.r + '\n'
+        + `${C.dim}  Проверить по-настоящему может только другой компьютер: отправьте другу ссылку выше.${C.r}`;
+}
+console.log('\n' + summary + '\n');
 process.exitCode = problems ? 1 : 0;

@@ -56,16 +56,16 @@ if not defined READ_ONLY (
     if errorlevel 1 (
         if not defined FS_ELEVATED (
             echo.
-            echo   Windows Firewall: чтобы друзья могли войти, нужно открыть порт,
-            echo   а для этого нужны права администратора. Сейчас будет запрос UAC.
-            echo   Откажетесь - игра запустится, но друзья не смогут подключиться.
+            echo   Windows Firewall: to let friends in, the game port must be opened,
+            echo   and that needs administrator rights. A UAC prompt follows now.
+            echo   If you refuse - the game still starts, but nobody can join.
             echo.
             rem FS_ELEVATED tells the elevated copy to skip the browser tab (the
             rem original window already opened one) and not to elevate again.
             set "FS_ELEVATED=1"
             powershell -NoProfile -ExecutionPolicy Bypass -Command "$env:FS_ELEVATED='1'; Start-Process -FilePath '%~f0' -ArgumentList '%*' -Verb RunAs -ErrorAction Stop" 2>nul
             if not errorlevel 1 exit /b
-            echo   [i] Без прав администратора: продолжаю как есть.
+            echo   [i] No administrator rights: continuing as is.
             echo.
         )
     )
@@ -75,7 +75,7 @@ node tools\fs-launch.mjs %PORT_ARG% %EXTRA%
 
 if errorlevel 1 (
     echo.
-    echo   [x] Сервер завершился с ошибкой - смотрите сообщение выше.
+    echo   [x] The server stopped with an error - see the message above.
     pause
 )
 endlocal

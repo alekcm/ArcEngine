@@ -17,6 +17,8 @@ const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..'
 const FILE = path.join(ROOT, 'tools/fs-server.mjs');
 // The invite addresses live in their own module: the two mutations below edit it.
 const ADDR_FILE = path.join(ROOT, 'tools/fs-net-address.mjs');
+// The diagnosis prints what the host reads, so its wording is protected too.
+const DIAG_FILE = path.join(ROOT, 'tools/fs-net-diagnose.mjs');
 const TABLE = [
     {
         name: 'Страница не знает комнату по умолчанию',
@@ -159,9 +161,33 @@ const TABLE = [
     {
         name: 'Адрес виртуальной машины предлагается друзьям',
         file: 'addresses',
-        old: 'if (!o.includeVirtual && VIRTUAL_ADAPTER.test(name)) continue;\n            out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });',
-        replacement: 'out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });',
+        old: "if (!o.includeVirtual && kind === 'vm') continue;\n            out.push({ address: i.address, iface: name, kind, rank: addressRank(i.address, name) });",
+        replacement: "out.push({ address: i.address, iface: name, kind, rank: addressRank(i.address, name) });",
         expected: /host-only сети виртуальной машины|VirtualBox\/WSL/,
+    },
+    // The bug from the report: a VPN overlay (Radmin 26.x) sorted into the
+    // virtual-machine bucket and silently dropped — the one address a friend in
+    // another home network could have used.
+    {
+        name: 'VPN-адрес выброшен как виртуальный',
+        file: 'addresses',
+        old: "if (!o.includeVirtual && kind === 'vm') continue;",
+        replacement: "if (!o.includeVirtual && kind !== 'lan') continue;",
+        expected: /Radmin помечен как vpn|адрес VPN \(Radmin\) предлагается/,
+    },
+    {
+        name: 'Каждый адрес назван домашним (VPN неотличим)',
+        file: 'addresses',
+        old: "if (VPN_ADAPTER.test(iface || '') || VPN_RANGE.test(ip)) return 'vpn';",
+        replacement: "if (VPN_ADAPTER.test(iface || '') || VPN_RANGE.test(ip)) return 'lan';",
+        expected: /Radmin помечен как vpn/,
+    },
+    {
+        name: 'Диагностика молчит о брандмауэре при выключенном сервере',
+        file: 'diagnose',
+        old: 'if (addresses.length) {\n    if (isUp) {\n        const local = await get(\'127.0.0.1\');',
+        replacement: 'if (addresses.length && isUp) {\n    if (isUp) {\n        const local = await get(\'127.0.0.1\');',
+        expected: /правила брандмауэра читаются и при выключенном сервере/,
     },
 ];
 
@@ -197,7 +223,8 @@ console.log('  Мутации LAN: сломанная приватность и 
 let failures = clean('до мутаций') ? 0 : 1;
 let caught = 0;
 for (const row of rows) {
-    const file = row.file === 'addresses' ? ADDR_FILE : FILE;
+    const file = row.file === 'addresses' ? ADDR_FILE
+        : row.file === 'diagnose' ? DIAG_FILE : FILE;
     const original = fs.readFileSync(file, 'utf8');
     const count = original.split(row.old).length - 1;
     if (count !== 1) {

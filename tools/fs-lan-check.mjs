@@ -20,7 +20,7 @@ import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
-import { lanAddresses, inviteLink, portMatches, ensureFirewallPort, firstFreePort, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
+import { lanAddresses, pickInvite, inviteLink, portMatches, ensureFirewallPort, firstFreePort, addressKind, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -910,6 +910,35 @@ try {
     // machine. Both are checked on the pure function, then the real server.
     const ifacesOf = list => Object.fromEntries(list.map(([name, addr, family]) =>
         [name, [{ address: addr, family: family, internal: false }]]));
+    // A VPN overlay (Radmin 26.x, Tailscale 100.64-127.x) is a real way to play
+    // with friends in ANOTHER home network. Filtering it out silently removed
+    // the only working address — it must be offered, marked as VPN.
+    const withVpn = {
+      'Беспроводная сеть': [{ address: '192.168.0.122', family: 'IPv4', internal: false }],
+      'Radmin VPN': [{ address: '26.192.168.118', family: 'IPv4', internal: false }],
+      'VirtualBox Host-Only Network': [{ address: '192.168.56.1', family: 'IPv4', internal: false }],
+    };
+    const kinds = lanAddresses({ interfaces: () => withVpn });
+    assert.deepEqual(kinds.map(i => i.address), ['192.168.0.122', '26.192.168.118'],
+        'адрес VPN (Radmin) предлагается, а виртуальной машины — нет');
+    assert.equal(kinds[0].kind, 'lan', 'домашняя сеть помечена как lan');
+    assert.equal(kinds[1].kind, 'vpn', 'Radmin помечен как vpn, а не выброшен');
+    assert.equal(addressKind('Radmin VPN', '26.192.168.118'), 'vpn', 'адаптер Radmin распознан по имени');
+    assert.equal(addressKind('tailscale0', '100.101.5.5'), 'vpn', 'Tailscale распознан');
+    assert.equal(addressKind('Ethernet 2', '26.5.5.5'), 'vpn', 'диапазон 26.x распознан и без имени');
+    assert.equal(addressKind('VirtualBox Host-Only Network', '192.168.56.1'), 'vm', 'VirtualBox остаётся скрытым');
+
+    const pickList = [
+        { address: '192.168.0.122', kind: 'lan' },
+        { address: '26.192.168.118', kind: 'vpn' },
+    ];
+    assert.equal(pickInvite(pickList, ['192.168.0.122', '26.192.168.118']).best.address, '192.168.0.122',
+        'при двух рабочих адресах друзьям предлагается домашний, а не VPN');
+    assert.equal(pickInvite(pickList, ['26.192.168.118']).best.address, '26.192.168.118',
+        'если VPN — единственный рабочий адрес, предлагается он');
+    assert.equal(pickInvite(pickList, []).best, null, 'без рабочих адресов ссылки нет');
+    assert.deepEqual(pickInvite(pickList, []).vpnOnly, ['26.192.168.118'], 'VPN-адрес назван отдельно');
+
     const oldNode = ifacesOf([['Wi-Fi', '192.168.1.5', 4]]);
     assert.deepEqual(lanAddresses({ interfaces: () => oldNode }).map(i => i.address), ['192.168.1.5'],
         'Node 18.0–18.3 отдаёт семейство числом 4 — адрес всё равно обязан найтись');
@@ -1037,6 +1066,79 @@ try {
     const enBlock = 'LocalPort:  80,443,8080\nAction:  Allow\nProtocol:  TCP';
     assert.deepEqual([...enBlock.matchAll(FS_PORT_LINE)].map(m => m[1].split(',').map(x => x.trim())).flat(), ['80', '443', '8080'],
         'несколько портов в одной строке разобраны');
+
+    // cmd.exe reads a .bat in the OEM codepage, so UTF-8 Cyrillic in a batch file
+    // comes out as "╨б╨╡╤А╨▓╨╡╤А" — the host sees garbage instead of the error.
+    // Every batch file in the repo must stay ASCII-only.
+    for (const name of fs.readdirSync(ROOT).filter(f => f.toLowerCase().endsWith('.bat'))) {
+        const raw = fs.readFileSync(path.join(ROOT, name));
+        assert.ok(!raw.some(byte => byte > 127), name + ': в .bat только ASCII (иначе cmd печатает кракозябры)');
+    }
+
+    // --- the report the host actually reads: fs.bat --diag ---------------------
+    // The bugs found there were all in the WORDING, and wording is what tells a
+    // host to open a port that is already open. So the report is run for real on
+    // a made-up machine (tools/fs-net-fixtures.mjs) and its lines are asserted.
+    // The fake firewall must speak about the port this check actually used.
+    // Its directory was removed by the earlier cleanup, so put it back.
+    fs.mkdirSync(bin, { recursive: true });
+    fs.rmSync(record, { force: true });
+    netshSays(`printf 'Rule Name:   FS LAN ${server.port}\\nProtocol:  TCP\\nLocalPort:  ${server.port}\\nAction:  Allow\\n'`);
+    const diag = (env) => new Promise(resolve => {
+        const child = spawn(process.execPath,
+            ['--import', path.join(ROOT, 'tools', 'fs-net-fixtures.mjs'), path.join(ROOT, 'tools', 'fs-net-diagnose.mjs'), String(server.port)],
+            { cwd: ROOT, env: { ...process.env, FS_FORCE_WIN: '1', PATH: bin + path.delimiter + process.env.PATH, ...env } });
+        let out = '';
+        child.stdout.on('data', d => { out += d; });
+        child.stderr.on('data', d => { out += d; });
+        child.once('close', () => resolve(out.replace(/\x1b\[[0-9;]*m/g, '')));
+    });
+    // Only a VPN address, and it answers: the link must be given and labelled,
+    // not withheld. (The fixture cannot answer for real, so it points the probe
+    // at 127.0.0.1 — the request is still a real one, to the running server.)
+    const vpnOnly = await diag({ FS_FIXTURE_NET: 'radmin', FS_FIXTURE_ANSWER: '26.192.168.118' });
+    assert.match(vpnOnly, /http:\/\/26\.192\.168\.118:\d+/, 'адрес VPN предложен как ссылка');
+    assert.match(vpnOnly, /только для тех, кто в этой VPN/, 'ссылка через VPN помечена честно');
+    assert.doesNotMatch(vpnOnly, /ссылки для друзей нет/, 'ссылка есть — и отказ от неё не печатается');
+    // Server up, on this machine's real adapters: the end-to-end wording the host
+    // sees must never tell him to open a port the firewall already allows.
+    const up = await diag({ FS_FIXTURE_NET: 'current' });
+    assert.ok(!/FAIL на порту/.test(up), 'запущенный сервер не считается выключенным');
+    assert.doesNotMatch(up, /Открыть порт:/, 'при открытом правиле не предлагается открывать порт');
+    // The home address did not get a DHCP lease (169.254) and the VPN one refuses
+    // the connection, while the rule for the port IS open. The report must not
+    // send the host to open it again — that was the bug this all started with.
+    const partial = await diag({ FS_FIXTURE_NET: 'linklocal+radmin', FS_FIXTURE_ANSWER: '169.254.0.21' });
+    assert.match(partial, /есть правило, открывающее порт/, 'правило всё-таки прочитано');
+    assert.doesNotMatch(partial, /это брандмауэр/, 'отказ VPN-адреса не выдаётся за брандмауэр');
+    assert.doesNotMatch(partial, /Открыть порт:/, 'уже открытый порт не предлагается открыть');
+    assert.match(partial, /169\.254\.x\.x/, 'адрес без DHCP назван своим именем');
+    assert.match(partial, /входящее соединение не на чем проверить/, 'без домашнего адреса проверка честно пропущена');
+    // The home address refuses while the rule is open: say that the port is not
+    // the culprit, instead of the old "это брандмауэр" + "откройте порт".
+    const homeRefused = await diag({});
+    assert.match(homeRefused, /не принял подключение, хотя порт открыт/, 'отказ при открытом правиле назван прямо');
+    assert.match(homeRefused, /Порт трогать не нужно/, 'при открытом правиле прямо сказано, что порт ни при чём');
+    assert.doesNotMatch(homeRefused, /это брандмауэр/, 'при открытом правиле брандмауэр не обвиняется');
+    // The other half of the same coin: with NO rule, the advice to open the port
+    // is exactly right. Only the rule may drive that advice — never a probe.
+    fs.rmSync(record, { force: true });
+    netshSays('exit 0');
+    const noRule = await diag({ FS_FIXTURE_NET: 'linklocal+radmin', FS_FIXTURE_ANSWER: '169.254.0.21' });
+    assert.match(noRule, /нет правила, открывающего порт/, 'без правила так и сказано');
+    assert.match(noRule, /Открыть порт:/, 'без правила подсказка «открыть порт» уместна');
+    fs.rmSync(record, { force: true });
+    netshSays(`printf 'Rule Name:   FS LAN ${server.port}\\nProtocol:  TCP\\nLocalPort:  ${server.port}\\nAction:  Allow\\n'`);
+    // Server stopped: the firewall rules must still be reported. They were
+    // behind an `if (isUp)` guard and the section printed nothing at all —
+    // exactly when the host opens the report.
+    server.child.stdin.write('q\n');
+    await Promise.race([new Promise(resolve => server.child.once('exit', resolve)), delay(3000)]);
+    const down = await diag({});
+    assert.match(down, /брандмауэр[\s\S]*есть правило, открывающее порт \d+/, 'правила брандмауэра читаются и при выключенном сервере');
+    assert.match(down, /26\.192\.168\.118/, 'адрес Radmin показан и при выключенном сервере');
+    assert.match(down, /Сервер не запущен — это единственная находка/, 'выключенный сервер — одна находка, а не пачка проблем');
+    assert.doesNotMatch(down, /Проблем: [2-9]/, 'выключенный сервер не считается несколькими проблемами');
 
     await delay(25);
     for (const join of joins) assert.ok(!server.output().includes(join.id), 'диагностический журнал не раскрывает секрет');

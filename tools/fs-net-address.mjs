@@ -27,11 +27,17 @@
 import os from 'node:os';
 import net from 'node:net';
 
-// Имена адаптеров, которые ведут не в домашнюю сеть, а внутрь виртуальной
-// машины или служебного коммутатора. Регистр не важен: у Windows это
-// «VirtualBox Host-Only Network», «vEthernet (WSL)», «vEthernet (Default
-// Switch)» и т. п.
-const VIRTUAL_ADAPTER = /virtualbox|vmware|vmnet|hyper-v|vethernet|default switch|\bwsl\b|docker|loopback|tap-|tun\d|tailscale|zerotier|hamachi|bluetooth|npcap|teredo|isatap|radmin/i;
+// Адаптеры, ведущие внутрь виртуальной машины или служебного коммутатора:
+// друзьям такой адрес не подходит никогда. Регистр не важен.
+const VIRTUAL_ADAPTER = /virtualbox|vmware|vmnet|hyper-v|vethernet|default switch|\bwsl\b|docker|loopback|bridge\d|bluetooth|npcap|teredo|isatap/i;
+
+// Оверлеи для игры через интернет: Radmin VPN (26.x), Tailscale
+// (100.64–127.x), Hamachi, ZeroTier, WireGuard. Их адреса РАБОТАЮТ — но только
+// для того, кто уже в той же частной сети, поэтому они показываются с
+// пометкой, а не выбрасываются. Молча выбросить Radmin значило убрать
+// единственный путь между разными домашними сетями.
+const VPN_ADAPTER = /radmin|tailscale|hamachi|zerotier|wireguard|openvpn|\bvpn\b/i;
+const VPN_RANGE = /^(26\.|25\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/;
 
 // Семейство адреса в любом виде, в каком его отдаёт Node: строка 'IPv4'
 // (18.4 и новее) или число 4 (18.0–18.3).
@@ -43,9 +49,19 @@ function isIPv6(family) {
     return family === 'IPv6' || family === 6 || String(family) === '6';
 }
 
+// Что это за адрес: 'lan' (домашняя сеть), 'vpn' (оверлей, в котором друг тоже
+// должен быть) или 'vm' (виртуальная машина — не показываем).
+export function addressKind(iface, ip) {
+    if (VIRTUAL_ADAPTER.test(iface || '')) return 'vm';
+    if (VPN_ADAPTER.test(iface || '') || VPN_RANGE.test(ip)) return 'vpn';
+    return 'lan';
+}
+
 // Насколько адрес годится для ссылки друзьям: меньше — лучше.
 function addressRank(ip, iface) {
-    if (VIRTUAL_ADAPTER.test(iface || '')) return 9;   // адаптер виртуальной машины
+    const kind = addressKind(iface, ip);
+    if (kind === 'vm') return 9;                      // адаптер виртуальной машины
+    if (kind === 'vpn') return 3;                     // только внутри той же сети
     if (ip.startsWith('192.168.')) return 0;          // домашние сети роутеров
     if (ip.startsWith('10.')) return 1;               // офисные и крупные домашние
     if (/^172\.(1[6-9]|2[0-9]|3[01])\./.test(ip)) return 2;
@@ -56,6 +72,18 @@ function addressRank(ip, iface) {
 // Все IPv4-адреса этого компьютера, годные для ссылки, лучший первым.
 //   opts.interfaces — подмена os.networkInterfaces() для проверки;
 //   opts.includeVirtual — показать и виртуальные адаптеры (диагностика).
+// Which address to hand out, given what actually answered. A home-network one
+// always wins: it is the shortest path between two machines in the same flat.
+// A VPN address is offered only as the fallback, and the report labels it — the
+// friend must be in the same VPN, which is not something to discover afterwards.
+// Pure, so the choice is tested without a network.
+export function pickInvite(addresses, reachable) {
+    const up = new Set(reachable || []);
+    const best = (addresses || []).find(i => i.kind === 'lan' && up.has(i.address))
+        || (addresses || []).find(i => up.has(i.address));
+    const vpnOnly = (addresses || []).filter(i => i.kind === 'vpn').map(i => i.address);
+    return { best: best || null, vpnOnly };
+}
 export function lanAddresses(opts) {
     const o = opts || {};
     const ifaces = (o.interfaces || os.networkInterfaces)();
@@ -63,12 +91,27 @@ export function lanAddresses(opts) {
     for (const [name, list] of Object.entries(ifaces || {})) {
         for (const i of list || []) {
             if (!isIPv4(i.family) || i.internal) continue;
-            if (!o.includeVirtual && VIRTUAL_ADAPTER.test(name)) continue;
-            out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });
+            const kind = addressKind(name, i.address);
+            if (!o.includeVirtual && kind === 'vm') continue;
+            out.push({ address: i.address, iface: name, kind, rank: addressRank(i.address, name) });
         }
     }
-    out.sort((a, b) => a.rank - b.rank);
-    return out;
+    // The same address on several adapters (a VPN tunnelling over Wi-Fi) is one
+    // address for friends: the best label wins, otherwise the report prints it
+    // twice and offers a VPN link that is really the home-network one.
+    const byIp = new Map();
+    for (const item of out) {
+        const seen = byIp.get(item.address);
+        if (!seen) { byIp.set(item.address, item); continue; }
+        const iface = seen.iface.includes(item.iface) ? seen.iface : seen.iface + ' / ' + item.iface;
+        // Same address seen on two adapters (a VPN tunnelling over Wi-Fi): keep
+        // the better rank AND the better kind together. Mixing them would label
+        // a link "только для тех, кто в этой VPN" while printing the Wi-Fi one.
+        const keep = item.rank < seen.rank ? item : seen;
+        const kind = seen.kind === 'lan' || item.kind === 'lan' ? 'lan' : keep.kind;
+        byIp.set(item.address, { ...keep, kind, iface });
+    }
+    return [...byIp.values()].sort((a, b) => a.rank - b.rank);
 }
 
 // Адреса IPv6 (только для подсказки: ссылки строятся по IPv4).
@@ -79,8 +122,8 @@ export function lanAddresses6(opts) {
     for (const [name, list] of Object.entries(ifaces || {})) {
         for (const i of list || []) {
             if (!isIPv6(i.family) || i.internal) continue;
-            if (!o.includeVirtual && VIRTUAL_ADAPTER.test(name)) continue;
-            out.push({ address: i.address, iface: name });
+            if (!o.includeVirtual && addressKind(name, i.address) === 'vm') continue;
+            out.push({ address: i.address, iface: name, kind: addressKind(name, i.address) });
         }
     }
     return out;
