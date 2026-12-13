@@ -18,7 +18,8 @@
 import http from 'node:http';
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { lanAddresses } from './fs-net-address.mjs';
+import * as childProcess from 'node:child_process';
+import { lanAddresses, portMatches, PORT_LINE } from './fs-net-address.mjs';
 
 const port = Number(process.argv[2]) || 8080;
 const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\x1b[32m', ylw: '\x1b[33m', cyn: '\x1b[36m' };
@@ -28,6 +29,44 @@ const ok = (text, detail) => console.log(`  ${C.grn}ok  ${C.r}${text}${detail ? 
 const bad = (text, hint) => { problems++; console.log(`  ${C.red}FAIL${C.r} ${text}${hint ? '\n       ' + C.ylw + hint + C.r : ''}`); };
 const note = (text, hint) => console.log(`  ${C.ylw}!!  ${C.r}${text}${hint ? '\n       ' + C.dim + hint + C.r : ''}`);
 const head = text => console.log('\n' + C.b + '  ' + text + C.r);
+
+// The one command that really opens the port — quoted once and reused.
+function firewallHint() {
+    return 'Открыть порт: запустите fs-open-port.bat от имени администратора (или в PowerShell от администратора: '
+        + netshCommand() + ').';
+}
+function netshCommand() {
+    return `netsh advfirewall firewall add rule name="FS LAN ${port}" dir=in action=allow protocol=TCP localport=${port} profile=private`;
+}
+
+// Which inbound rules open this TCP port? netsh prints rules in the local
+// language, so ports are matched by number and the action by either word.
+function firewallRules(wantedPort) {
+    return new Promise(resolve => {
+        const child = childProcess.spawn('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'dir=in'], { windowsHide: true });
+        let out = '', err = '';
+        child.stdout.on('data', d => { out += d.toString(); });
+        child.stderr.on('data', d => { err += d.toString(); });
+        child.once('error', error => resolve({ error: error.message, allow: [], any: [] }));
+        child.once('close', () => {
+            if (err.trim()) return resolve({ error: err.trim().split('\n')[0], allow: [], any: [] });
+            const allow = [], other = [];
+            for (const block of out.split(/\n\s*\n/)) {
+                if (!/\bTCP\b/i.test(block)) continue;
+                if (!/(allow|разреш)/i.test(block)) continue;
+                const ports = [...block.matchAll(PORT_LINE)]
+                    .flatMap(m => m[1].split(',').map(x => x.trim())).filter(Boolean);
+                if (!ports.length) continue;
+                if (ports.some(spec => portMatches(spec, wantedPort))) {
+                    const name = /(?:rule name|имя правила)\s*:\s*([^\n]+)/i.exec(block);
+                    allow.push(name ? name[1].trim().slice(0, 60) : 'правило на порт ' + wantedPort);
+                } else other.push(...ports);
+            }
+            resolve({ allow: [...new Set(allow)], any: [...new Set(other)].slice(0, 6) });
+        });
+    });
+}
+
 
 // A plain GET to a given host — the same request a friend's browser makes first.
 function get(host, path = '/', timeout = 3000) {
@@ -124,18 +163,31 @@ if (!addresses.length) {
         'Ссылку отправлять некуда, пока не исправлено то, что выше (обычно брандмауэр).');
 }
 
-// 3. A port that only localhost accepts is the classic Windows Firewall symptom.
+// 3. The firewall. A request from this machine to its OWN address proves
+//    nothing here (see the note at the top of the file): Windows routes it
+//    through the loopback and never shows it to the firewall. So on Windows the
+//    REAL rules are read: the only thing that lets a friend in is a rule that
+//    opens this TCP port for inbound connections.
 head('брандмауэр');
 if (addresses.length && isUp) {
     const local = await get('127.0.0.1');
     const remote = await get(addresses[0].address);
     if (local.ok && !remote.ok) {
-
-        bad('localhost пускает, а сетевой адрес — нет: это брандмауэр', 
-            'Разрешите Node.js в брандмауэре Windows. Windows → «Брандмауэр Защитника» → «Разрешить приложение» → Node.js → поставьте галочку «Частная». '
-            + 'Либо одной командой в PowerShell от администратора: New-NetFirewallRule -DisplayName "FS LAN 8080" -Direction Inbound -Protocol TCP -LocalPort ' + port + ' -Action Allow -Profile Private');
+        bad('localhost пускает, а сетевой адрес — нет: это брандмауэр', firewallHint());
     } else if (remote.ok) {
-        ok('сетевой адрес пускает без участия localhost', 'брандмауэр на этом порту не мешает');
+        note('сетевой адрес отвечает — но это ещё не доказательство',
+            'С этого же компьютера на свой адрес Windows идёт через петлю, минуя брандмауэр.'
+            + ' Входящее соединение из сети проверяется ниже — по настоящим правилам.');
+    }
+    if (process.platform === 'win32') {
+        const rules = await firewallRules(port);
+        if (rules.error) note('не удалось прочитать правила брандмауэра', rules.error);
+        else if (rules.allow.length) ok('есть правило, открывающее порт ' + port, rules.allow.join('; '));
+        else bad('нет правила, открывающего порт ' + port + ' для входящих',
+            'По умолчанию Windows блокирует входящие, и друг не достучится, хотя у вас всё открывается.'
+            + ' ' + firewallHint() + (rules.any.length ? ' (открыты другие порты: ' + rules.any.join(', ') + ')' : ''));
+    } else {
+        note('брандмауэр этой системы не проверяется', 'На Linux/macOS посмотрите правила файрвола вручную.');
     }
     if (addresses[0].address.startsWith('169.254.')) {
         note('адрес 169.254.x.x — DHCP не ответил', 'Компьютер в сети, но адреса нет. Друзьям такой адрес не подходит: переподключите Wi-Fi/кабель.');
@@ -148,7 +200,7 @@ console.log(`  ${C.dim}  • друг в другой сети: гостевая
 console.log(`  ${C.dim}    адрес 192.168.x.x работает только внутри вашей домашней сети;${C.r}`);
 console.log(`  ${C.dim}  • на роутере включена изоляция клиентов (AP isolation / «гостевая сеть»);${C.r}`);
 console.log(`  ${C.dim}  • у кого-то из вас включён VPN — он уводит трафик мимо домашней сети;${C.r}`);
-console.log(`  ${C.dim}  • сеть Windows помечена как «Общедоступная» — брандмауэр режет всё;${C.r}`);
+console.log(`  ${C.dim}  • сеть Windows помечена как «Общедоступная» — правило для «частной» не действует;${C.r}`);
 console.log(`  ${C.dim}  • ссылку открыли со старой вкладки: обновите страницу (Ctrl+F5).${C.r}`);
 
 console.log('\n' + (problems ? C.red + C.b + `  Проблем: ${problems}. Смотрите FAIL выше.` + C.r

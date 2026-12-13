@@ -18,7 +18,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
-import { lanAddresses, inviteLink } from './fs-net-address.mjs';
+import { lanAddresses, inviteLink, portMatches, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -940,6 +940,21 @@ try {
         assert.ok(!/^169\.254\./.test(expected[0]),
             'адрес без DHCP не стоит первым, если есть обычный: друзьям уходит invites[0]');
     }
+
+    // The diagnosis must not lie about the firewall. A request from this machine
+    // to its own address goes through the loopback and never reaches Windows
+    // Firewall, so "the LAN address answers" proves nothing — reading the real
+    // netsh rules is what does. The port matcher is checked on the shapes netsh
+    // prints (English and Russian labels, single ports and ranges).
+    assert.equal(portMatches('8080', 8080), true, 'правило на порт 8080 найдено');
+    assert.equal(portMatches('9090', 8080), false, 'чужой порт не считается своим');
+    assert.equal(portMatches('8000-8100', 8080), true, 'порт внутри диапазона найден');
+    assert.equal(portMatches('8000-8100', 9080), false, 'порт вне диапазона не найден');
+    const ruBlock = 'Локальный порт:                       8080\nДействие: Разрешить\nПротокол: TCP';
+    assert.deepEqual([...ruBlock.matchAll(FS_PORT_LINE)].map(m => m[1]), ['8080'], 'русская подпись порта разобрана');
+    const enBlock = 'LocalPort:  80,443,8080\nAction:  Allow\nProtocol:  TCP';
+    assert.deepEqual([...enBlock.matchAll(FS_PORT_LINE)].map(m => m[1].split(',').map(x => x.trim())).flat(), ['80', '443', '8080'],
+        'несколько портов в одной строке разобраны');
 
     await delay(25);
     for (const join of joins) assert.ok(!server.output().includes(join.id), 'диагностический журнал не раскрывает секрет');

@@ -89,3 +89,18 @@ export function lanAddresses6(opts) {
 export function inviteLink(ip, port, room) {
     return 'http://' + ip + ':' + port + '/?room=' + room;
 }
+
+// --- the firewall rule parser ------------------------------------------------
+// A line like "LocalPort:  8080" / "Локальный порт:  8080" / "Порт: 80,443".
+// netsh prints rules in the local language, so the label is matched in both and
+// the digits are read after the colon. Lives here because the diagnosis tool and
+// the LAN check must agree on what "the port is open" means.
+export const PORT_LINE = /^[ \t]*[^:\n]*(?:localport|локальный порт|порт)[^:\n]*:[ \t]*([0-9][0-9,\- ]*)/gim;
+
+// Does one netsh port spec ("8080", "80,443", "8000-8100") cover the port?
+export function portMatches(spec, wanted) {
+    const s = String(spec).trim();
+    if (/^\d+$/.test(s)) return Number(s) === wanted;
+    const range = /^(\d+)-(\d+)$/.exec(s);
+    return !!range && wanted >= Number(range[1]) && wanted <= Number(range[2]);
+}

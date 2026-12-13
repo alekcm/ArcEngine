@@ -122,6 +122,13 @@ const TABLE = [
         expected: /Node 18\.0–18\.3|ссылками-приглашениями для друзей/,
     },
     {
+        name: 'Правило брандмауэра на любой порт считается открытым',
+        file: 'addresses',
+        old: "if (/^\\d+$/.test(s)) return Number(s) === wanted;",
+        replacement: "if (/^\\d+$/.test(s)) return true;",
+        expected: /чужой порт не считается своим|правило на порт 8080 найдено/,
+    },
+    {
         name: 'Адрес виртуальной машины предлагается друзьям',
         file: 'addresses',
         old: 'if (!o.includeVirtual && VIRTUAL_ADAPTER.test(name)) continue;\n            out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });',
