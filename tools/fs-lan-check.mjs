@@ -18,6 +18,7 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
+import { lanAddresses, inviteLink } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -898,6 +899,47 @@ try {
     assert.equal(secondView.view.undo, 1, 'сокет после выхода не отменил ход');
     bBack.send({ t: 'undo' });
     await bBack.take(message => message.t === 'state' && message.view.undo === 0, 'вернувшийся участник отменяет ход');
+
+    // --- the invite addresses -------------------------------------------------
+    // A friend can only connect to an address that exists in his network. Two
+    // ways this silently broke: `family` is the number 4 on Node 18.0–18.3 (not
+    // 'IPv4'), which dropped EVERY address; and Windows' VirtualBox/WSL/Hyper-V
+    // adapters were ranked above the real one, so the link pointed at a virtual
+    // machine. Both are checked on the pure function, then the real server.
+    const ifacesOf = list => Object.fromEntries(list.map(([name, addr, family]) =>
+        [name, [{ address: addr, family: family, internal: false }]]));
+    const oldNode = ifacesOf([['Wi-Fi', '192.168.1.5', 4]]);
+    assert.deepEqual(lanAddresses({ interfaces: () => oldNode }).map(i => i.address), ['192.168.1.5'],
+        'Node 18.0–18.3 отдаёт семейство числом 4 — адрес всё равно обязан найтись');
+    const modern = ifacesOf([['Wi-Fi', '192.168.1.5', 'IPv4']]);
+    assert.deepEqual(lanAddresses({ interfaces: () => modern }).map(i => i.address), ['192.168.1.5'],
+        'Node 18.4+ отдаёт семейство строкой IPv4');
+    const virtual = ifacesOf([
+        ['VirtualBox Host-Only Network', '192.168.56.1', 'IPv4'],
+        ['vEthernet (WSL)', '172.28.224.1', 'IPv4'],
+        ['Ethernet', '10.0.0.5', 'IPv4'],
+    ]);
+    assert.equal(lanAddresses({ interfaces: () => virtual })[0].address, '10.0.0.5',
+        'настоящий адаптер стоит первым, а не VirtualBox/WSL');
+    assert.ok(!lanAddresses({ interfaces: () => virtual }).some(i => i.address === '192.168.56.1'),
+        'адрес host-only сети виртуальной машины не предлагается друзьям');
+    const onlyLoopback = { 'Loopback': [{ address: '127.0.0.1', family: 'IPv4', internal: true }] };
+    assert.deepEqual(lanAddresses({ interfaces: () => onlyLoopback }), [],
+        'без сети список пуст, а не заполнен петлёй');
+    assert.equal(inviteLink('10.0.0.5', 8080, 'ABCD'), 'http://10.0.0.5:8080/?room=ABCD',
+        'ссылка-приглашение собирается одним способом');
+    // The running server must report the same addresses in 'joined' that it
+    // prints at startup: the lobby's «скопировать ссылку» takes invites[0].
+    const inviteHosts = defaultJoin.invites.map(link => /^http:\/\/([^:/]+):\d+\/\?room=([A-Z0-9]{4})$/.exec(link))
+        .filter(Boolean);
+    assert.equal(inviteHosts.length, defaultJoin.invites.length, 'каждая ссылка-приглашение разобрана');
+    for (const [, , roomCode] of inviteHosts) assert.equal(roomCode, defaultJoin.room, 'ссылка ведёт в ту же комнату');
+    const expected = lanAddresses().map(i => i.address);
+    assert.deepEqual(inviteHosts.map(m => m[1]), expected, 'сервер прислал ровно те адреса, что видит система');
+    if (expected.length > 1 && expected.some(h => /^169\.254\./.test(h))) {
+        assert.ok(!/^169\.254\./.test(expected[0]),
+            'адрес без DHCP не стоит первым, если есть обычный: друзьям уходит invites[0]');
+    }
 
     await delay(25);
     for (const join of joins) assert.ok(!server.output().includes(join.id), 'диагностический журнал не раскрывает секрет');

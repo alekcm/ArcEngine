@@ -248,12 +248,26 @@ class FSGame {
 
     // The link a friend can open in this LAN. Opened through localhost (fs.bat
     // opens it that way) localhost is useless for the friends, so the invite
-    // link the server reported in 'joined' is used instead.
+    // link the server reported in 'joined' is used instead. The server already
+    // sorted them: real adapters first, VirtualBox/WSL/Hyper-V and link-local
+    // last — so invites[0] is the address a friend is most likely to reach.
     shareLink() {
         const host = location.hostname;
         const local = host === 'localhost' || host === '127.0.0.1' || host === '[::1]';
-        if (local && this.invites.length) return this.invites[0];
+        // The server knows the addresses of this machine; the page itself only
+        // knows the one it was opened through.
+        if (this.invites.length && (local || !this.reachableHost(host))) return this.invites[0];
         return location.origin + '/?room=' + this.lobby.code;
+    }
+
+    // Is this page's own address usable by another machine? A link-local address
+    // (169.254.x.x) means "no DHCP answered": the host reached himself, but a
+    // friend cannot use it — the invite the server reported works better.
+    reachableHost(host) {
+        if (/^169\.254\./.test(host)) return false;
+        if (host === '0.0.0.0' || host === '::1' || host === '[::1]') return false;
+        if (/^127\./.test(host)) return false;
+        return true;
     }
 
     // This seat in the room list (null until the server has answered the hello).

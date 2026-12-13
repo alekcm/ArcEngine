@@ -26,6 +26,7 @@ import url from 'node:url';
 import vm from 'node:vm';
 import { execFile } from 'node:child_process';
 import { createEngineContext } from './fs-engine.mjs';
+import { lanAddresses, inviteLink } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const NO_OPEN = process.argv.includes('--no-open');
@@ -1031,40 +1032,20 @@ try {
     process.stdin.resume();
 } catch { /* no stdin — the window close stops the server */ }
 
-// Prefer the ordinary private ranges for the invite link (the friends sit on the
-// same LAN); link-local addresses go last — they are rarely reachable by peers.
-function addressRank(ip) {
-    if (ip.startsWith('192.168.')) return 0;
-    if (ip.startsWith('10.')) return 1;
-    if (/^172\.(1[6-9]|2[0-9]|3[01])\./.test(ip)) return 2;
-    if (ip.startsWith('169.254.')) return 9;
-    return 5;
-}
-
-function localAddresses() {
-    const out = [];
-    const ifaces = osInterfaces();
-    for (const list of Object.values(ifaces || {})) {
-        for (const i of list) {
-            if (i.family !== 'IPv4' || i.internal) continue;
-            out.push(i.address);
-        }
-    }
-    out.sort((a, b) => addressRank(a) - addressRank(b));
-    return out;
-}
-
-function osInterfaces() {
-    return os.networkInterfaces();
-}
-
 // The invite links of a room: one per LAN address of this machine. The clients
 // use them to build the link they show in the lobby — that way the link works
 // even when the host opened the game through localhost.
+//
+// Which addresses are usable (and in what order) is decided in one place —
+// tools/fs-net-address.mjs: it knows that `family` is a string on Node 18.4+
+// but a number on 18.0–18.3, and that Windows adds VirtualBox/WSL/Hyper-V
+// adapters whose addresses no friend can reach.
+function localAddresses() {
+    return lanAddresses().map(i => i.address);
+}
+
 function roomInvites(room) {
-    const out = [];
-    for (const ip of localAddresses()) out.push('http://' + ip + ':' + boundPort + '/?room=' + room.code);
-    return out;
+    return localAddresses().map(ip => inviteLink(ip, boundPort, room.code));
 }
 
 function listen(port, attempt = 0) {
@@ -1090,7 +1071,18 @@ function listen(port, attempt = 0) {
         console.log(`  ${C.grn}${C.b}комната «${defaultRoom.code}»${C.r} ${C.dim}— ссылка для друзей (отправьте её в чат):${C.r}`);
         for (const ip of ips) console.log(`    ${C.grn}${C.b}http://${ip}:${port}/?room=${defaultRoom.code}${C.r}`);
         if (ips.length) console.log(`${C.dim}  Простая ссылка ${C.r}${C.dim}http://<этот-компьютер>:${port}/${C.r}${C.dim} тоже ведёт в эту комнату.${C.r}`);
+        else {
+            // No usable network address: friends have nothing to open. Say why
+            // instead of printing a localhost-only banner that looks fine — this
+            // is exactly the state a host cannot diagnose on his own.
+            console.log(`${C.ylw}  Не нашёл ни одного сетевого адреса, по которому друзья могли бы войти.${C.r}`);
+            console.log(`${C.dim}  Проверьте, что компьютер подключён к сети (Wi-Fi или кабель) и что адрес получен:${C.r}`);
+            console.log(`${C.dim}    Windows: ipconfig  ·  macOS/Linux: ifconfig${C.r}`);
+            console.log(`${C.dim}  Адрес вида 169.254.x.x значит «сеть есть, но DHCP не ответил».${C.r}`);
+        }
         console.log(`${C.dim}  Другая комната: добавьте ?room=КОД к ссылке (код придумает хост).${C.r}`);
+        console.log(`${C.dim}  Не подключаются — разрешите Node.js в брандмауэре для своей сети${C.r}`
+            + `${C.dim} (частная сеть, порт ${port}).${C.r}`);
         console.log(`${C.dim}  q + Enter — остановить (Ctrl+C свободен для копирования)${C.r}\n`);
         if (!NO_OPEN) {
             const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');

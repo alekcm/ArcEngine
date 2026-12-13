@@ -15,6 +15,8 @@ import { spawnSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FILE = path.join(ROOT, 'tools/fs-server.mjs');
+// The invite addresses live in their own module: the two mutations below edit it.
+const ADDR_FILE = path.join(ROOT, 'tools/fs-net-address.mjs');
 const TABLE = [
     {
         name: 'Страница не знает комнату по умолчанию',
@@ -112,6 +114,20 @@ const TABLE = [
         replacement: 'if (!room.players.length) rooms.delete(room.code);',
         expected: /после выхода последнего игрока адрес и код/,
     },
+    {
+        name: 'Семейство адреса сравнивается только строкой (Node 18.0–18.3 теряет адреса)',
+        file: 'addresses',
+        old: "return family === 'IPv4' || family === 4 || String(family) === '4';",
+        replacement: "return family === 'IPv4';",
+        expected: /Node 18\.0–18\.3|ссылками-приглашениями для друзей/,
+    },
+    {
+        name: 'Адрес виртуальной машины предлагается друзьям',
+        file: 'addresses',
+        old: 'if (!o.includeVirtual && VIRTUAL_ADAPTER.test(name)) continue;\n            out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });',
+        replacement: 'out.push({ address: i.address, iface: name, rank: addressRank(i.address, name) });',
+        expected: /host-only сети виртуальной машины|VirtualBox\/WSL/,
+    },
 ];
 
 const args = process.argv.slice(2);
@@ -146,16 +162,17 @@ console.log('  Мутации LAN: сломанная приватность и 
 let failures = clean('до мутаций') ? 0 : 1;
 let caught = 0;
 for (const row of rows) {
-    const original = fs.readFileSync(FILE, 'utf8');
+    const file = row.file === 'addresses' ? ADDR_FILE : FILE;
+    const original = fs.readFileSync(file, 'utf8');
     const count = original.split(row.old).length - 1;
     if (count !== 1) {
         console.error('  якорь ' + row.name + ': найдено ' + count + ' раз');
         failures++;
         continue;
     }
-    fs.writeFileSync(FILE, original.replace(row.old, row.replacement));
+    fs.writeFileSync(file, original.replace(row.old, row.replacement));
     let result;
-    try { result = run(); } finally { fs.writeFileSync(FILE, original); }
+    try { result = run(); } finally { fs.writeFileSync(file, original); }
     if (result.status === 1 && !result.error && result.text.includes('LAN: FAIL') && row.expected.test(result.text)) {
         caught++;
         console.log('  ловит ' + row.name);
