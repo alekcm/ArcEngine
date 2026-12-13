@@ -929,6 +929,14 @@ const server = http.createServer(async (req, res) => {
         res.writeHead(400); return res.end('Bad URL');
     }
     if (pathname === '/') pathname = '/index.html';
+    // Never serve the repository wholesale. Nemesis uses an allow-list for the
+    // same reason: a game server exposes its files to the LOCAL NETWORK, and this
+    // checkout carries .git (gigabytes of history and any remote URLs in it), the
+    // editor's saves, and the build scripts. A friend's browser could fetch them.
+    // Dot-segments cover .git, .env, .netrc and friends; /api is not a file root.
+    if (pathname.split('/').some(seg => seg.startsWith('.')) || pathname.startsWith('/api/')) {
+        res.writeHead(403); return res.end('Forbidden');
+    }
     const filePath = path.join(ROOT, pathname);
     if (!filePath.startsWith(ROOT + path.sep) && filePath !== ROOT) {
         res.writeHead(403); return res.end('Forbidden');
