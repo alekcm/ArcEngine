@@ -192,6 +192,18 @@ class CardAsks {
         return null;
     }
 
+    /**
+     * The `repeatCard` steps inside freshly parsed steps are told how far back they read: a repeated
+     * ability that looks back itself means the round before the one it was resolved in.
+     * @param {*} node a step, a list of steps, or anything a step holds (the branches of a choice…)
+     * @param {number} back rounds beyond «the previous one»
+     */
+    static reachBack(node, back) {
+        if (!node || typeof node !== 'object') return;
+        if (node.op === 'repeatCard') node.back = back;
+        for (const key of Object.keys(node)) CardAsks.reachBack(node[key], back);
+    }
+
     static repeatCard(effects, f) {
         const { R, state, seat, step, combat, inCombat, side, p } = f;
         // «Повторите основную способность карты, разыгранной в
@@ -201,11 +213,20 @@ class CardAsks {
         // player resolved one round ago is read again — with the
         // requisites of the unit ability checked anew.
         if (!inCombat) return null;
+        // The card of that round may repeat one itself (the base deck holds two «Почитание духа
+        // машины»). Read in the present round it would name itself again and the repeat would never
+        // end, so the repeated ability is read as it stood in ITS round: the repeat inside it looks
+        // one round further back. The chain ends at a card with an ability of its own, or runs out
+        // of rounds.
+        const back = step.back || 0;
+        const round = CombatTurn.of(combat).round - 1 - back;
         const entry = CombatCards.of(combat).played(side)
-            .find(x => (x.round || 0) === CombatTurn.of(combat).round - 1);
+            .find(x => (x.round || 0) === round);
         const card = entry && entry.card;
         if (!card) {
-            R.log(state, seat, 'В предыдущем раунде боя карта не разыгрывалась — повторять нечего.');
+            R.log(state, seat, back
+                ? 'В раунде, до которого дошла цепочка повторов, карта не разыгрывалась — повторять нечего.'
+                : 'В предыдущем раунде боя карта не разыгрывалась — повторять нечего.');
             return null;
         }
         const text = step.box === 'unit' ? (card.unit || '') : (card.general || '');
@@ -228,6 +249,7 @@ class CardAsks {
             ctx2.present = standing.map(u => (R.unitOf(state, u) || {}).name).filter(Boolean);
         }
         const steps = effects.parse(text, ctx2);
+        CardAsks.reachBack(steps, back + 1);
         R.log(state, seat, state.players[seat].name + ' повторяет способность карты «' + card.name + '».');
         if (!steps.length) return null;
         // The steps of the repeated ability are performed right after

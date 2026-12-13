@@ -412,6 +412,540 @@ rule('bot-storm-target-score', 'бот считает ценность по ре
 });
 
 // ============================================================================
+head('Боты: бой — вместимость мира и отступление');
+
+// A prepared battle of two bots, the seat 0 attacking and the seat 1 defending.
+// `watch(seat, step, view)` sees every decision before it is applied; a true
+// answer stops the battle. `token` is the seat whose victory token lies on the
+// field. Returns true when stopped, false when the battle ended first.
+function botFight({ seed, factions, units, foeUnits, hands, token, watch, board }) {
+    const st = FS_RULES.newBattleTest({ seed, players: factions.map((faction, i) => ({ faction, name: 'P' + i, id: 'p' + i })), units, foeUnits });
+    if (board) board(st);
+    for (const side of Object.keys(hands || {})) st.combat.cards[side].hand = hands[side].slice();
+    if (token !== undefined && token !== null) {
+        const field = BattleField.of(st.combat);
+        st.objectives.push({ id: 'obj-fight', seat: token, faction: factions[token], system: field.system, area: field.pos });
+    }
+    const bots = [0, 1].map(seat => FS_BOT.create({ seat, seed: 'bot-fight|' + seed, level: 'veteran' }));
+    for (let n = 0; n < 80 && st.combat; n++) {
+        const seat = FS_RULES.actingSeats(st)[0];
+        const view = FS_RULES.view(st, seat);
+        const step = bots[seat].next(view);
+        if (!step) throw new Error('бот ' + seat + ' не нашёл хода на шаге ' + st.combat.step);
+        if (step.advance) { FS_RULES.advanceCombatSteps(st); continue; }
+        if (watch(seat, step, view)) return true;
+        for (const cmd of step.tries || [step.cmd]) if (FS_RULES.apply(st, seat, cmd).ok !== false) break;
+    }
+    return false;
+}
+
+rule('bot-march-cap-1', '«players must destroy any of their units that are in excess of an area’s unit capacity» — бот не ведёт в бой больше отрядов, чем вмещает мир, если там нет жетона его команды; с жетоном — не больше чем на пару сверх', () => {
+    // A world of capacity 1–2 next to a world with four of his units.
+    const probe = empty(7);
+    let lane = null;
+    for (const sys of probe.systems) {
+        const worlds = sys.areas.filter(a => a.world);
+        for (const to of worlds) for (const from of worlds) {
+            const near = to.pos !== from.pos && (to.pos[0] === from.pos[0] || to.pos[1] === from.pos[1]);
+            if (!lane && near && FS_RULES.capacity(probe, sys.id, to.pos) <= 2) lane = { system: sys.id, from: from.pos, to: to.pos };
+        }
+    }
+    if (!lane) return 'на доске нет соседних миров вместимости не больше двух';
+    const marches = (tokenSeat, foes = 1) => {
+        const st = empty(7);
+        for (let i = 0; i < 4; i++) guard(st, 0, lane.system, lane.from);
+        for (let i = 0; i < foes; i++) olk(st, 1, lane.system, lane.to);
+        if (tokenSeat !== null) st.objectives.push({ id: 'obj-lane', seat: tokenSeat, faction: st.players[tokenSeat].faction, system: lane.system, area: lane.to });
+        advance(st, 0, lane.system, lane.from);
+        const view = FS_RULES.view(st, 0);
+        const bot = FS_BOT.create({ seat: 0, seed: 'bot-march-cap', level: 'veteran' });
+        let trace = null;
+        bot.trace = (label, candidates, pick) => { if (label === 'moveUnits') trace = { candidates, pick }; };
+        bot.marchChoice(view, () => 0, view.order);
+        if (!trace) throw new Error('бот не записал оценку маршей');
+        const pick = trace.pick && trace.pick.hostile ? trace.pick.moves.length : 0;
+        return { cap: FS_RULES.capacity(st, lane.system, lane.to), sizes: trace.candidates.filter(x => x.hostile).map(x => x.moves.length), pick };
+    };
+    const plain = marches(null);
+    if (!plain.sizes.length) return 'бот не рассматривает бой за мир с чужим отрядом';
+    eq(Math.max(...plain.sizes) <= plain.cap, true, 'пустой мир: в бой идёт не больше вместимости (' + plain.cap + '), группы ' + plain.sizes);
+    const foes = marches(1);
+    eq(Math.max(...foes.sizes) <= foes.cap, true, 'жетон ЧУЖОЙ фракции не даёт права на лишних: группы ' + foes.sizes);
+    const own = marches(0);
+    eq(Math.max(...own.sizes), Math.min(own.cap + 2, 4), 'жетон своей фракции: пара отрядов сверх вместимости допустима, группы ' + own.sizes);
+    // The surplus is destroyed after the battle: it is brought only for a surer win.
+    eq(own.pick > 0 && own.pick < Math.max(...own.sizes), true, 'слабый защитник: лишние отряды не нужны, бот ведёт ' + own.pick + ' из ' + own.sizes);
+    const hard = marches(0, 2);
+    eq(hard.pick, Math.max(...hard.sizes), 'сильный защитник: ради победы за жетон бот берёт и лишних, группы ' + hard.sizes + ', ведёт ' + hard.pick);
+    return true;
+});
+
+rule('bot-deploy-only-1', '«Принудительная вербовка»: на городах-фабриках производятся только Гвардейцы — бот не предлагает движку то, что он откажет', () => {
+    const st = empty(7);
+    const sys = st.systems.find(x => x.areas.filter(a => a.world).length >= 2);
+    if (!sys) return 'на доске нет системы с двумя мирами';
+    const [city, plant] = sys.areas.filter(a => a.world);
+    FS_RULES.addStructure(st, 0, 'city', sys.id, city.pos);
+    FS_RULES.addStructure(st, 0, 'factory', sys.id, plant.pos);
+    st.players[0].materiel = 30;
+    st.order = { seat: 0, order: 'deploy', system: sys.id, pos: plant.pos, phase: 'deploy', deployStep: 'units' };
+    ctx.DeployLimits.of(st.order).setCitiesAsFactories('Гвардейцы');
+    const view = FS_RULES.view(st, 0);
+    const bot = FS_BOT.create({ seat: 0, seed: 'bot-deploy-only', level: 'veteran' });
+    let trace = null;
+    bot.trace = (label, candidates) => { if (label === 'buyUnit') trace = candidates; };
+    bot.purchaseChoice(view, () => 0, view.order, FS_RULES.system(view, sys.id));
+    if (!trace) return 'бот не записал оценку покупок';
+    const at = pos => new Set(trace.filter(x => x.unit && x.pos === pos).map(x => x.unit));
+    const guards = defOf(st, 0, 'ground');
+    eq([...at(city.pos)], [guards], 'на городе-фабрике — только Гвардейцы');
+    eq(at(plant.pos).size > 1, true, 'настоящая фабрика держит весь список: ' + [...at(plant.pos)]);
+    return true;
+});
+
+rule('bot-march-fallback-1', 'приказ может ограничить ГРУППУ («Орочьи корабли», предел перемещения): отказанный марш бот сжимает до меньшей группы, а не теряет приказ', () => {
+    const st = empty(7);
+    const sys = st.systems.find(x => x.areas.filter(a => a.world).length >= 2);
+    const [from, to] = sys.areas.filter(a => a.world);
+    for (let i = 0; i < 4; i++) guard(st, 0, sys.id, from.pos);
+    for (let i = 0; i < 2; i++) olk(st, 1, sys.id, to.pos);
+    advance(st, 0, sys.id, from.pos);
+    MarchPlan.of(st.order).setMoveLimit(1);
+    const view = FS_RULES.view(st, 0);
+    const bot = FS_BOT.create({ seat: 0, seed: 'bot-march-fallback', level: 'veteran' });
+    const step = bot.next(view);
+    const tries = step && (step.tries || [step.cmd]) || [];
+    const first = tries.find(cmd => cmd.type === 'moveUnits');
+    if (!first) return 'бот не пошёл в марш: ' + JSON.stringify(tries.map(cmd => cmd.type));
+    if (first.moves.length < 2) return 'бот и так идёт одним отрядом — предел не проверяется: ' + first.moves.length;
+    let taken = null;
+    for (const cmd of tries) if (FS_RULES.apply(st, 0, cmd).ok !== false) { taken = cmd; break; }
+    eq(taken && taken.type, 'moveUnits', 'после отказа бот всё же идёт в марш, а не кончает приказ');
+    eq(taken.moves.length, 1, 'предел перемещения — один отряд');
+    return true;
+});
+
+rule('bot-retreat-card-1', 'карты, уводящие свои отряды из боя, бот кладёт в проигранном бою, а не в выигрываемом — и не в бою за жетон своей фракции', () => {
+    const HAND = ['Волновой змей', 'Бей и беги', 'Прикрытие рейнджеров', 'Воющие баньши', 'Руководство Аутарха'];
+    // «Прикрытие рейнджеров» leads out only the defender: the attacker gets tokens.
+    const exits = attacker => attacker ? ['Волновой змей', 'Бей и беги'] : ['Волновой змей', 'Бей и беги', 'Прикрытие рейнджеров'];
+    const laid = (attacker, strong, token, seed) => {
+        const eldar = strong ? { 'аспектные-воины': 3, 'гравитанки-сокол': 1 } : { 'аспектные-воины': 1, 'гравитанки-сокол': 1 };
+        const orks = strong ? { 'бойзы': 1 } : { 'нобзы': 5 };
+        let name = null;
+        const me = attacker ? 0 : 1;
+        botFight({
+            seed, factions: attacker ? ['эльдары', 'орки'] : ['орки', 'эльдары'],
+            units: attacker ? eldar : orks, foeUnits: attacker ? orks : eldar,
+            hands: { [attacker ? 'attacker' : 'defender']: HAND }, token: token ? me : null,
+            watch: (seat, step) => { if (seat === me && step.cmd && step.cmd.action === 'playCard') name = HAND[step.cmd.index]; return name !== null; },
+        });
+        return name;
+    };
+    for (const attacker of [true, false]) {
+        for (const token of [false, true]) {
+            for (let seed = 1; seed <= 6; seed++) {
+                const name = laid(attacker, true, token, seed);
+                if (name === null) return 'бот не выбрал карту (сид ' + seed + ')';
+                eq(exits(attacker).includes(name), false, (attacker ? 'атака' : 'оборона') + (token ? ' за свой жетон' : '') + ', выигрыш: карта отступления «' + name + '» (сид ' + seed + ')');
+            }
+        }
+        const lost = [1, 2, 3, 4, 5, 6].map(seed => laid(attacker, false, false, seed));
+        eq(lost.some(name => exits(attacker).includes(name)), true, (attacker ? 'атака' : 'оборона') + ', проигрыш: бот так и не кладёт карту отступления, карты ' + lost);
+    }
+    return true;
+});
+
+rule('bot-retreat-answer-1', 'вопрос «уйти из боя?» бот решает по шансам: в выигрываемом бою «нет», в безнадёжном «да», у своего жетона терпит дольше', () => {
+    // The answers of a seat to the questions of the cards that lead out of the battle.
+    const answers = ({ factions, units, foeUnits, hands, token, seat, hit, seeds = [1, 2, 3, 4, 5, 6, 7, 8] }) => {
+        const out = [];
+        for (const seed of seeds) {
+            let got = null;
+            botFight({ seed, factions, units, foeUnits, hands, token, watch: (who, step, view) => {
+                if (who !== seat || !step.question) return false;
+                const q = Question.of(view).question || {};
+                if (!hit.test(q.text || '')) return false;
+                got = step.tries[0].answer;
+                return true;
+            } });
+            out.push(got);
+        }
+        return out.filter(Boolean);
+    };
+    const strong = { 'аспектные-воины': 3, 'гравитанки-сокол': 1 };
+    const wave = { factions: ['эльдары', 'орки'], hands: { attacker: ['Волновой змей'] }, seat: 0, hit: /переместить любое количество отрядов/ };
+    const won = answers({ ...wave, units: strong, foeUnits: { 'бойзы': 1 } });
+    if (won.length < 4) return 'вопрос «Волнового змея» задан слишком редко: ' + won.length;
+    eq(won.every(a => a.no === true), true, 'выигрывает: все ответы «нет», получили ' + JSON.stringify(won));
+    const wonToken = answers({ ...wave, units: strong, foeUnits: { 'бойзы': 1 }, token: 0 });
+    eq(wonToken.every(a => a.no === true), true, 'выигрывает за свой жетон: все ответы «нет», получили ' + JSON.stringify(wonToken));
+    const hopeless = answers({ ...wave, units: { 'гравитанки-сокол': 1 }, foeUnits: { 'гарганты': 3 } });
+    if (hopeless.length < 4) return 'в безнадёжном бою вопрос задан слишком редко: ' + hopeless.length;
+    eq(hopeless.every(a => a.yes === true), true, 'безнадёжный бой: все ответы «да», получили ' + JSON.stringify(hopeless));
+    // The same battle with and without the token: the token only makes him stay longer.
+    const odds = { ...wave, units: { 'гравитанки-сокол': 1 }, foeUnits: { 'гарганты': 2 }, seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] };
+    const bare = answers(odds), pinned = answers({ ...odds, token: 0 });
+    eq(bare.length, pinned.length, 'вопросы те же с жетоном и без');
+    eq(bare.some((a, i) => a.yes && pinned[i].no), true, 'есть бой, где без жетона бот уходит, а у своего жетона держится: ' + JSON.stringify(bare) + ' / ' + JSON.stringify(pinned));
+    eq(bare.some((a, i) => a.no && pinned[i].yes), false, 'жетон не заставляет бота уходить');
+    // The choice «перебросить 2 кубика ЛИБО отступить» (the fall back of the Tau).
+    const fall = { factions: ['империя-тау', 'орки'], hands: { attacker: ['Притворное отступление'] }, seat: 0, hit: /либо перебросить 2/, units: { 'воины-огня': 3, 'бронекостюмы': 1 }, foeUnits: { 'бойзы': 2 } };
+    const picks = answers(fall);
+    if (picks.length < 4) return 'выбор «Притворного отступления» задан слишком редко: ' + picks.length;
+    eq(picks.every(a => a.choice === 0), true, 'выигрывает: перебрасывает кубики и не отступает, получили ' + JSON.stringify(picks));
+    // «Отступить отрядом вместо уничтожения»: a unit that would die lives — always yes.
+    const plan = answers({ factions: ['темные-эльдары', 'орки'], hands: { attacker: ['Тактика рейдеров'] }, seat: 0, hit: /вместо уничтожения/, units: { 'каббалиты-воины': 3 }, foeUnits: { 'бойзы': 3 } });
+    if (plan.length < 4) return 'вопрос о спасении отряда задан слишком редко: ' + plan.length;
+    eq(plan.every(a => a.yes === true), true, 'спасение отряда от гибели: все ответы «да», получили ' + JSON.stringify(plan));
+    // The offer of a foe card: «Отступить одним своим отрядом?»
+    const offer = { factions: ['темные-эльдары', 'эльдары'], hands: { attacker: ['Добейте выживших'] }, seat: 1, hit: /Отступить одним своим отрядом/ };
+    const wins = answers({ ...offer, units: { 'каббалиты-воины': 2 }, foeUnits: strong });
+    if (wins.length < 3) return 'предложение отступить задано слишком редко: ' + wins.length;
+    eq(wins.every(a => a.no === true), true, 'своя сторона выигрывает: отказывается от отступления, получили ' + JSON.stringify(wins));
+    const loses = answers({ ...offer, units: { 'каббалиты-воины': 5 }, foeUnits: { 'гравитанки-сокол': 1 } });
+    if (loses.length < 3) return 'предложение отступить в проигрыше задано слишком редко: ' + loses.length;
+    eq(loses.every(a => a.yes === true), true, 'своя сторона проигрывает: принимает отступление, получили ' + JSON.stringify(loses));
+    return true;
+});
+
+rule('bot-deploy-cap-1', '«players must destroy any of their units that are in excess of an area’s unit capacity» — бот не покупает отряд в мир, где его отряды уже заполнили вместимость: лишний погиб бы после приказа', () => {
+    const st = empty(7);
+    const sys = st.systems.find(x => x.areas.filter(a => a.world && FS_RULES.capacity(st, x.id, a.pos) >= 2).length >= 2);
+    if (!sys) return 'на доске нет системы с двумя мирами вместимости не меньше двух';
+    const [full, roomy] = sys.areas.filter(a => a.world && FS_RULES.capacity(st, sys.id, a.pos) >= 2);
+    FS_RULES.addStructure(st, 0, 'factory', sys.id, roomy.pos);
+    st.players[0].materiel = 30;
+    const cap = pos => FS_RULES.capacity(st, sys.id, pos);
+    for (let i = 0; i < cap(full.pos); i++) guard(st, 0, sys.id, full.pos);
+    for (let i = 0; i < cap(roomy.pos) - 1; i++) guard(st, 0, sys.id, roomy.pos);
+    st.order = { seat: 0, order: 'deploy', system: sys.id, pos: roomy.pos, phase: 'deploy', deployStep: 'units' };
+    const offers = () => {
+        const view = FS_RULES.view(st, 0);
+        const bot = FS_BOT.create({ seat: 0, seed: 'bot-deploy-cap', level: 'veteran' });
+        let trace = null;
+        bot.trace = (label, candidates) => { if (label === 'buyUnit') trace = candidates; };
+        bot.purchaseChoice(view, () => 0, view.order, FS_RULES.system(view, sys.id));
+        if (!trace) throw new Error('бот не записал оценку покупок');
+        const places = new Set(trace.filter(x => x.unit).map(x => x.pos));
+        return { full: places.has(full.pos), roomy: places.has(roomy.pos) };
+    };
+    // One place is full, the other holds one more unit.
+    eq(offers(), { full: false, roomy: true }, 'полный мир не предлагается, мир с местом — предлагается');
+    // The unit bought earlier in the same order fills the last place.
+    const bought = FS_RULES.apply(st, 0, { type: 'buyUnit', unit: defOf(st, 0, 'ground'), system: sys.id, pos: roomy.pos });
+    eq(bought.ok !== false, true, 'покупка в мир с местом принята: ' + (bought.error || ''));
+    eq(offers(), { full: false, roomy: false }, 'купленный в этом приказе отряд занял последнее место: больше мест нет');
+    return true;
+});
+
+rule('bot-guard-cap-1', '«Массовое Производство» выпускает 2 отряда в мир своей фабрики: если там нет места на двоих, бот способность не запускает', () => {
+    const st = empty(7);
+    const sys = st.systems.find(x => x.areas.some(a => a.world && FS_RULES.capacity(st, x.id, a.pos) >= 3));
+    if (!sys) return 'на доске нет мира вместимости не меньше трёх';
+    const plant = sys.areas.find(a => a.world && FS_RULES.capacity(st, sys.id, a.pos) >= 3);
+    FS_RULES.addStructure(st, 0, 'factory', sys.id, plant.pos);
+    st.players[0].materiel = 30;
+    st.order = { seat: 0, order: 'dominate', system: sys.id, pos: plant.pos, phase: 'dominate' };
+    const cap = FS_RULES.capacity(st, sys.id, plant.pos);
+    const skips = () => {
+        const view = FS_RULES.view(st, 0);
+        const step = FS_BOT.create({ seat: 0, seed: 'bot-guard-cap', level: 'veteran' }).next(view);
+        if (!step || !step.cmd || step.cmd.type !== 'finishDominate') throw new Error('бот не закончил приказ доминирования: ' + JSON.stringify(step && (step.cmd || step.label)));
+        return step.cmd.skip;
+    };
+    eq(skips(), false, 'в мире фабрики пусто: производство запускается');
+    for (let i = 0; i < cap - 2; i++) guard(st, 0, sys.id, plant.pos);
+    eq(skips(), false, 'в мире фабрики место ровно на двоих: производство запускается');
+    guard(st, 0, sys.id, plant.pos);
+    eq(skips(), true, 'в мире фабрики место на одного: двух отрядов не вместить — способность не запускается');
+    // The ability of another faction is not a production: it is never skipped for this reason.
+    const orks = empty(7);
+    FS_RULES.addStructure(orks, 1, 'factory', sys.id, plant.pos);
+    for (let i = 0; i < cap; i++) olk(orks, 1, sys.id, plant.pos);
+    orks.order = { seat: 1, order: 'dominate', system: sys.id, pos: plant.pos, phase: 'dominate' };
+    orks.phase = 'operations'; orks.turn = 1;
+    const step = FS_BOT.create({ seat: 1, seed: 'bot-guard-cap', level: 'veteran' }).next(FS_RULES.view(orks, 1));
+    eq(step && step.cmd && step.cmd.type, 'finishDominate', 'орки закончили приказ доминирования');
+    eq(step.cmd.skip, false, 'чужую способность переполненный мир не отменяет');
+
+    // The production may start by another road than the order of domination: it then buys only where the units fit.
+    const started = fill => {
+        const one = empty(7);
+        FS_RULES.addStructure(one, 0, 'factory', sys.id, plant.pos);
+        one.players[0].materiel = 30;
+        for (let i = 0; i < fill; i++) guard(one, 0, sys.id, plant.pos);
+        one.order = { seat: 0, order: 'dominate', system: sys.id, pos: plant.pos, phase: 'dominate' };
+        FS_RULES.runEffects(one, 0, [{ op: 'guardDeploy' }], { kind: 'ability', ctx: null });
+        if (!PhasePlan.of(one.order).is('guardDeploy')) throw new Error('производство не началось');
+        const view = FS_RULES.view(one, 0);
+        const bot = FS_BOT.create({ seat: 0, seed: 'bot-guard-cap', level: 'veteran' });
+        let trace = null;
+        bot.trace = (label, candidates) => { if (label === 'guardDeploy') trace = candidates; };
+        bot.next(view);
+        if (!trace) throw new Error('бот не записал оценку производства');
+        return trace.some(x => x.unit);
+    };
+    eq(started(cap - 2), true, 'в мир фабрики помещаются двое: бот выбирает, кого произвести');
+    eq(started(cap - 1), false, 'в мире фабрики место на одного: производить некого');
+
+    // Two factories in the system: the one whose world has room makes the units.
+    const twin = sys.areas.filter(a => a.world && a !== plant && FS_RULES.capacity(st, sys.id, a.pos) >= 2)[0];
+    if (!twin) return 'в системе нет второго мира для второй фабрики';
+    const chosen = [];
+    for (let i = 1; i <= 12; i++) {
+        const two = empty(7);
+        for (const area of [plant, twin]) FS_RULES.addStructure(two, 0, 'factory', sys.id, area.pos);
+        two.players[0].materiel = 30;
+        for (let k = 0; k < FS_RULES.capacity(two, sys.id, twin.pos); k++) guard(two, 0, sys.id, twin.pos);
+        two.order = { seat: 0, order: 'dominate', system: sys.id, pos: plant.pos, phase: 'dominate' };
+        FS_RULES.runEffects(two, 0, [{ op: 'guardDeploy' }], { kind: 'ability', ctx: null });
+        const step = FS_BOT.create({ seat: 0, seed: 'bot-guard-cap|' + i, level: 'veteran' }).next(FS_RULES.view(two, 0));
+        const answer = step && step.tries && step.tries[0] && step.tries[0].answer;
+        if (!answer || !answer.factory) return 'бот не выбрал фабрику: ' + JSON.stringify(step && (step.tries || step.cmd));
+        chosen.push(answer.factory.pos);
+    }
+    eq(chosen.filter(pos => pos !== plant.pos), [], 'фабрику выбирают в мире с местом, а не в переполненном: ' + chosen);
+    return true;
+});
+
+rule('bot-retreat-area-1', '«players must destroy any of their units that are in excess of an area’s unit capacity» — проигравший бой отступает туда, где его отряды помещаются, а не в переполненный мир', () => {
+    // The loser (the Guard defends) has two friendly worlds in the system of the field: one is full, the other has room.
+    const FACTION_PAIR = ['орки', 'имперская-гвардия'];
+    const fight = { units: { 'нобзы': 5 }, foeUnits: { 'огрины': 3 } };
+    const layout = st => {
+        const field = BattleField.of(st.combat);
+        const sys = st.systems.find(x => x.id === field.system);
+        const cap = a => FS_RULES.capacity(st, sys.id, a.pos);
+        const others = sys.areas.filter(a => a.world && a.pos !== field.pos).sort((a, b) => cap(a) - cap(b));
+        return { sys, full: others[0], roomy: others[others.length - 1], cap };
+    };
+    const probe = layout(FS_RULES.newBattleTest({ seed: 1, players: FACTION_PAIR.map((faction, i) => ({ faction, name: 'P' + i, id: 'p' + i })), ...fight }));
+    if (probe.full === probe.roomy || probe.cap(probe.roomy) < 4) return 'у поля боя нет двух миров с разной вместимостью';
+    // The dice decide whether the Guard loses with troops left: the seeds that do not reach a retreat are skipped.
+    const picks = [];
+    for (let seed = 1; seed <= 24; seed++) {
+        let target = null, force = 0;
+        botFight({
+            seed, factions: FACTION_PAIR, ...fight,
+            board: st => {
+                const { sys, full, roomy, cap } = layout(st);
+                for (let i = 0; i < cap(full); i++) guard(st, 1, sys.id, full.pos);
+                guard(st, 1, sys.id, roomy.pos);
+            },
+            watch: (seat, step, view) => {
+                if (seat !== 1 || step.label !== 'retreat') return false;
+                target = step.cmd.target;
+                force = BattleField.of(view.combat).units(view, 1).length;
+                return true;
+            },
+        });
+        if (!target) continue;
+        if (force < 1 || force > probe.cap(probe.roomy) - 1) return 'в мир с местом должны помещаться все, кто отступает: ' + force;
+        picks.push(target.pos);
+    }
+    if (picks.length < 8) return 'проигранный бой с отступлением получился только в ' + picks.length + ' сидах из 24';
+    eq(picks.filter(pos => pos === probe.full.pos), [], 'в переполненный мир (' + probe.full.pos + ') бот не отступает, выбор по сидам: ' + picks);
+    return true;
+});
+
+// ============================================================================
+head('Боты: стартовая расстановка');
+
+// The scheme the bots follow when they place the starting forces (docs/forbidden-stars/16-bots-plan.md): the
+// starting forces together are 100 conditional units, every piece has its share (a unit weighs its price, a
+// structure 1). The first system takes random warriors until their share reaches `first`, then one structure;
+// the second does the same up to `second` when more than `split` is still in reserve, else it takes everything
+// and the third stays empty; the third takes the rest. The numbers are the scheme itself, written out here and
+// not read from the bot: a changed constant must break the pin.
+const SETUP_SCHEME = { power: 100, first: 30, second: 25, split: 50, structure: 1 };
+
+// The interactive setup of the board played by the bots, one step at a time. `tiles[seat]` lists the systems of the
+// seat in the order he laid them — `{ system, units: [ids], structures: [types] }`, in the order the forces were
+// placed. `refused` counts the commands a bot offered first and the rules turned down.
+function setupPlay(factions, seed) {
+    const st = FS_RULES.newGame({ seed, rounds: 8, players: factions.map((faction, i) => ({ faction, name: 'P' + i, id: 'p' + i })), interactiveSetup: true });
+    const bots = st.players.map(p => FS_BOT.create({ seat: p.seat, seed: 'bot-setup|' + seed, level: 'veteran' }));
+    const board = BoardSetup.of(st);
+    const play = { st, board, bots, tiles: st.players.map(() => []), refused: 0, start: st.players.map(p => JSON.parse(JSON.stringify(p.initialForces))) };
+    // A command of a seat (a bot's or a hand-made one); the result of the rules.
+    play.apply = (seat, cmd) => {
+        const forces = board.is(BoardSetup.FORCES);
+        const res = FS_RULES.apply(st, seat, cmd);
+        if (res.ok === false) return res;
+        if (cmd.type === 'placeSystemTile') play.tiles[seat].push({ system: board.currentSystem, units: [], structures: [] });
+        const tile = play.tiles[seat][play.tiles[seat].length - 1];
+        if (forces && cmd.type === 'setupUnit') tile.units.push(cmd.unit);
+        if (forces && cmd.type === 'setupStructure') tile.structures.push(cmd.structure);
+        return res;
+    };
+    // The next decision of the bot whose turn it is. The first command that works is applied: a refusal is counted.
+    play.step = () => {
+        const seat = FS_RULES.activeSeat(st);
+        const move = bots[seat].next(FS_RULES.view(st, seat));
+        if (!move) throw new Error('бот ' + seat + ' не нашёл хода на шаге «' + board.stage + '»');
+        const forces = board.is(BoardSetup.FORCES);
+        for (const cmd of move.tries || [move.cmd]) {
+            if (play.apply(seat, cmd).ok !== false) return { seat, cmd, forces };
+            if (forces) play.refused++;
+        }
+        throw new Error('бот ' + seat + ': ни одна команда не принята на шаге «' + board.stage + '»: ' + JSON.stringify(move.tries || move.cmd));
+    };
+    // Play on until `done(step)` says so, or the board is built.
+    play.until = done => {
+        for (let n = 0; n < 3000 && board.active; n++) if (done(play.step())) return true;
+        return !board.active;
+    };
+    return play;
+}
+
+// The seat is about to place its `nth` tile's forces: the tile of the seat is on the board, and nothing has been put on it yet.
+const atForces = (play, seat, nth) => () => play.board.is(BoardSetup.FORCES) && play.board.turn === seat && play.tiles[seat].length === nth;
+const untilForces = (play, seat, nth) => {
+    for (let n = 0; n < 3000 && !atForces(play, seat, nth)(); n++) play.step();
+    if (!atForces(play, seat, nth)()) throw new Error('бот ' + seat + ' не дошёл до расстановки сил на тайле ' + nth);
+};
+// The seat places forces on its tile until it ends the tile: the commands of the bot, accepted one after another.
+const forcesOnTile = (play, seat) => {
+    const placed = [];
+    for (let n = 0; n < 60; n++) {
+        const { cmd } = play.step();
+        if (cmd.type === 'finishSetupForces') return placed;
+        placed.push(cmd);
+    }
+    throw new Error('бот ' + seat + ' не заканчивает тайл');
+};
+// What one piece is worth: a unit its price, a structure one point, as a share of all the starting forces of the seat.
+function setupShares(play, seat) {
+    const price = id => FS_RULES.unitDef(play.st, seat, id).cost;
+    const weigh = pool => Object.entries(pool.units).reduce((sum, [id, n]) => sum + n * price(id), 0)
+        + Object.values(pool.structures).reduce((sum, n) => sum + n * SETUP_SCHEME.structure, 0);
+    const total = weigh(play.start[seat]);
+    return { total, unit: id => price(id) * SETUP_SCHEME.power / total, pool: pool => weigh(pool) * SETUP_SCHEME.power / total };
+}
+
+// Where the placement of a seat leaves the scheme: one line for every breach, none when the scheme is followed.
+function schemeBreaches(play, seat) {
+    const worth = setupShares(play, seat);
+    const pool = JSON.parse(JSON.stringify(play.start[seat]));
+    const breaches = [];
+    play.tiles[seat].forEach((tile, k) => {
+        const last = k === play.tiles[seat].length - 1;
+        const reserve = worth.pool(pool);
+        const limit = last ? Infinity : k === 0 ? SETUP_SCHEME.first : reserve > SETUP_SCHEME.split ? SETUP_SCHEME.second : Infinity;
+        let run = 0;
+        for (const id of tile.units) {
+            if (run >= limit) breaches.push('тайл ' + (k + 1) + ': «' + id + '» ставится при ' + run.toFixed(1) + ' ≥ ' + limit);
+            run += worth.unit(id);
+            pool.units[id]--;
+        }
+        const unitsLeft = Object.values(pool.units).reduce((sum, n) => sum + n, 0);
+        if (limit !== Infinity && run < limit && unitsLeft > 0) breaches.push('тайл ' + (k + 1) + ': остановился на ' + run.toFixed(1) + ' < ' + limit + ', отрядов в запасе ' + unitsLeft);
+        const structuresLeft = Object.values(pool.structures).reduce((sum, n) => sum + n, 0);
+        for (const type of tile.structures) pool.structures[type]--;
+        if (limit === Infinity && structuresLeft > tile.structures.length && !last) breaches.push('тайл ' + (k + 1) + ': постройки оставлены в запасе');
+        if (limit !== Infinity && tile.structures.length !== Math.min(1, structuresLeft)) breaches.push('тайл ' + (k + 1) + ': построек ' + tile.structures.length + ' из ' + structuresLeft + ', нужна одна');
+        const next = play.tiles[seat][2];
+        if (k === 1 && reserve <= SETUP_SCHEME.split && next && (next.units.length || next.structures.length)) breaches.push('при запасе ' + reserve.toFixed(1) + ' третий тайл должен остаться пустым');
+    });
+    return breaches;
+}
+
+// A faction and a foe that is not of its faction (the foe's start must not be the same).
+const setupFoe = faction => (faction === 'орки' ? 'эльдары' : 'орки');
+
+rule('bot-setup-1', '«The player may place any number of his initial forces on the tile he just placed» — бот делит стартовые силы по системам: первая — до 30 условных единиц и одна постройка, вторая — до 25 (запас больше 50) или всё, что осталось; третья берёт остаток', () => {
+    let games = 0, refusedFirst = 0, oneSystem = 0;
+    const breaches = [];
+    const firstUnits = {};
+    for (const faction of FS_DATA.factions) for (const seed of [1, 3, 5]) {
+        const play = setupPlay([faction.id, setupFoe(faction.id)], seed);
+        play.until(() => false);
+        games++;
+        refusedFirst += play.refused;
+        for (const seat of [0, 1]) {
+            for (const line of schemeBreaches(play, seat)) breaches.push(play.st.players[seat].faction + ', сид ' + seed + ': ' + line);
+            const withUnits = play.tiles[seat].filter(tile => tile.units.length).length;
+            if (withUnits < 2) oneSystem++;
+            const own = play.st.players[seat].faction;
+            (firstUnits[own] = firstUnits[own] || new Set()).add(play.tiles[seat][0].units[0]);
+        }
+    }
+    eq(breaches.slice(0, 4), [], 'расстановка следует схеме (нарушений ' + breaches.length + ' в ' + games + ' партиях)');
+    eq(refusedFirst, 0, 'правила не отклоняют первую же команду бота');
+    eq(oneSystem, 0, 'отряды стоят не в одной системе');
+    // «a random unit»: with the seed changing, the first warrior placed changes too (a pick that always takes the first one never varies).
+    const varied = Object.values(firstUnits).filter(set => set.size > 1).length;
+    if (varied < 4) return 'первый отряд выбирается не случайно: он менялся от сида к сиду только у ' + varied + ' фракций из ' + Object.keys(firstUnits).length;
+    return true;
+});
+
+rule('bot-setup-2', '«The player may place any number of his initial forces on the tile he just placed» — пример Механикус: два скитария и титан = 60 условных единиц, первая система кончена одной фабрикой; запас 40 уходит целиком во вторую, третья пуста', () => {
+    for (let seed = 1; seed <= 5; seed += 2) {
+        const play = setupPlay(['адептус-механикус', 'орки'], seed);
+        untilForces(play, 0, 1);
+        // The first system is made by hand: the two skitarii and the titan stand in it.
+        const put = (cmd, what) => eq(play.apply(0, cmd).ok, true, what);
+        const sys = FS_RULES.system(play.st, play.board.currentSystem);
+        const worlds = sys.areas.filter(a => a.world).map(a => a.pos);
+        put({ type: 'setupUnit', unit: 'скитарии', pos: worlds[0] }, 'первый скитарий');
+        put({ type: 'setupUnit', unit: 'скитарии', pos: worlds[1] }, 'второй скитарий');
+        put({ type: 'setupUnit', unit: 'тяжелые-титаны', pos: worlds[2] }, 'титан');
+        // 26.7 + 33.3 = 60: the system takes no more warriors — one structure, then the end.
+        const first = forcesOnTile(play, 0);
+        eq(first.map(cmd => cmd.type), ['setupStructure'], 'сид ' + seed + ': после титана — одна постройка и конец тайла');
+        eq(play.tiles[0][0].units.length, 3, 'сид ' + seed + ': на первой системе три отряда');
+        // The reserve is 40 (a skitarius, the cruiser, the second factory): all of it goes to the second system.
+        untilForces(play, 0, 2);
+        const second = forcesOnTile(play, 0);
+        eq(second.map(cmd => cmd.type).sort(), ['setupStructure', 'setupUnit', 'setupUnit'], 'сид ' + seed + ': вторая система берёт весь запас');
+        const pool = play.st.players[0].initialForces;
+        eq([Object.values(pool.units).reduce((sum, n) => sum + n, 0), Object.values(pool.structures).reduce((sum, n) => sum + n, 0)], [0, 0], 'сид ' + seed + ': в запасе ничего не осталось');
+        // The third system stays empty.
+        untilForces(play, 0, 3);
+        eq(forcesOnTile(play, 0), [], 'сид ' + seed + ': третья система пуста');
+        eq(play.refused, 0, 'сид ' + seed + ': команды бота приняты с первого раза');
+    }
+    return true;
+});
+
+rule('bot-setup-3', '«The player may place any number of his initial forces on the tile he just placed» — запас больше 50 условных единиц: вторая система берёт отряды до 25 и одну постройку, остаток достаётся третьей', () => {
+    for (let seed = 1; seed <= 9; seed += 2) {
+        const play = setupPlay(['адептус-механикус', 'орки'], seed);
+        untilForces(play, 0, 1);
+        // The titan and a factory stand in the first system: 33.3 + 6.7, the reserve is 60.
+        const sys = FS_RULES.system(play.st, play.board.currentSystem);
+        const worlds = sys.areas.filter(a => a.world).map(a => a.pos);
+        eq(play.apply(0, { type: 'setupUnit', unit: 'тяжелые-титаны', pos: worlds[0] }).ok, true, 'титан');
+        eq(play.apply(0, { type: 'setupStructure', structure: 'factory', pos: worlds[1] }).ok, true, 'фабрика');
+        play.apply(0, { type: 'finishSetupForces' });
+        untilForces(play, 0, 2);
+        const second = forcesOnTile(play, 0);
+        // The four left warriors are worth 13.3 each: two of them pass 25 and the second factory follows.
+        eq([second.filter(cmd => cmd.type === 'setupUnit').length, second.filter(cmd => cmd.type === 'setupStructure').length], [2, 1], 'сид ' + seed + ': вторая система — два отряда и одна постройка');
+        eq(second[second.length - 1].type, 'setupStructure', 'сид ' + seed + ': постройка идёт после отрядов');
+        untilForces(play, 0, 3);
+        const third = forcesOnTile(play, 0);
+        eq([third.filter(cmd => cmd.type === 'setupUnit').length, third.filter(cmd => cmd.type === 'setupStructure').length], [2, 0], 'сид ' + seed + ': третья система берёт остаток');
+        eq(play.refused, 0, 'сид ' + seed + ': команды бота приняты с первого раза');
+    }
+    return true;
+});
+
+rule('bot-setup-4', '«He cannot exceed an area’s unit capacity» и «a player must place all remaining initial units and structures» на третьем тайле — план уступает правилам: если остаток не поместится на тайлах впереди, система берёт лишнее', () => {
+    const play = setupPlay(['имперская-гвардия', 'орки'], 1);
+    untilForces(play, 0, 1);
+    // Fifteen guardsmen (6.7 each) and two small tiles to come: five warriors would pass 30, but ten would not fit later (4 + 5 places).
+    play.st.players[0].initialForces = { units: { 'гвардейцы': 15 }, structures: {} };
+    play.start[0] = JSON.parse(JSON.stringify(play.st.players[0].initialForces));
+    play.board.record.hands[0] = ['8A', '4A'];
+    const first = forcesOnTile(play, 0);
+    eq(first.length, 6, 'шесть отрядов: пятый переходит 30, а оставшиеся десять не поместятся — берётся ещё один');
+    eq(play.refused, 0, 'команды бота приняты с первого раза');
+    return true;
+});
+
+// ============================================================================
 //  Setup
 // ============================================================================
 head('Сборка карты (Setup)');

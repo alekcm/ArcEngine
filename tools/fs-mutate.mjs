@@ -31,6 +31,25 @@ const SISTERS = 'сестры-битвы';
  * change a line nobody can find again.
  */
 const TABLE = [
+    // --- «Почитание духа машины»: a repeat of a repeat looks one round further back --------
+    {
+        card: 'Почитание духа машины', faction: MECH, file: 'js/fs/effects/ask/FSCardAsks.js',
+        old: '        CardAsks.reachBack(steps, back + 1);',
+        new: '        CardAsks.reachBack(steps, 0);',
+        why: 'повтор внутри повторённой способности читает ту же карту, что и она сама, — цепочка не кончается',
+    },
+    {
+        card: 'Почитание духа машины', faction: MECH, file: 'js/fs/effects/ask/FSCardAsks.js',
+        old: '        for (const key of Object.keys(node)) CardAsks.reachBack(node[key], back);',
+        new: '        for (const key of Array.isArray(node) ? Object.keys(node) : []) CardAsks.reachBack(node[key], back);',
+        why: 'повтор в ветке выбора («Жизнеотсос») не получает своего расстояния',
+    },
+    {
+        card: 'Почитание духа машины', faction: MECH, file: 'js/fs/effects/ask/FSCardAsks.js',
+        old: '        const round = CombatTurn.of(combat).round - 1 - back;',
+        new: '        const round = CombatTurn.of(combat).round - 1;',
+        why: 'шаг читает раунд прошлого повтора, а не свой: повтор снова находит самого себя',
+    },
     {
         card: 'Багровая стража', faction: MECH, file: 'js/fs/FSEffects.js',
         old: "        return !!step && step.op === 'placeUnit' && (step.requireFullSupply",

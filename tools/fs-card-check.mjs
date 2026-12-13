@@ -332,6 +332,24 @@ function playedBefore(st, side, name, round) {
     st.combat.cards[side].played.push({ name, card, side, round: round || 1 });
 }
 
+/**
+ * `fn` with a cap on the effect steps it may run: a card that repeats itself must come to an end,
+ * and a check that waits for it forever reports nothing — the cap turns the spin into a failure.
+ */
+function withStepCap(cap, fn) {
+    const real = FS_EFFECTS.step;
+    let steps = 0;
+    FS_EFFECTS.step = function (...args) {
+        if (++steps > cap) throw new Error('эффект зациклился: больше ' + cap + ' шагов');
+        return real.apply(this, args);
+    };
+    try {
+        return fn();
+    } finally {
+        FS_EFFECTS.step = real;
+    }
+}
+
 const cardOf = name => FS_DATA.combat.find(c => c.faction === MECH && c.name === name);
 
 // ============================================================================
@@ -370,6 +388,38 @@ check('Почитание духа машины', 'повторяется общ
     refuseReinforce(st);
     play(st, 0, 0);
     return eq([count(st, 'attacker', 'att'), tokens(st, 'attacker').def], [2, 1], 'кубов атаки и жетонов обороны');
+});
+
+// The card of the previous round may itself be «Почитание духа машины» (the base deck holds two of
+// them): what it repeated is what is repeated now — one round further back each time — and the
+// chain ends at the first card with an ability of its own or at the start of the battle.
+check('Почитание духа машины', 'после неё же: повторяется то, что повторила она, — карта ещё на раунд раньше', () => {
+    const st = battle({ card: 'Почитание духа машины', round: 3, units: { 'скитарии': 2 }, foeUnits: { 'гвардейцы': 2 }, dice: ['att'] });
+    playedBefore(st, 'attacker', 'Ржавые сталкеры', 1);
+    playedBefore(st, 'attacker', 'Почитание духа машины', 2);
+    refuseReinforce(st);
+    withStepCap(400, () => play(st, 0, 0));
+    return eq([count(st, 'attacker', 'att'), tokens(st, 'attacker').def], [2, 1], 'кубов атаки и жетонов обороны');
+});
+
+check('Почитание духа машины', 'цепочка повторов доходит до начала боя: повторять нечего, бой идёт дальше', () => {
+    const st = battle({ card: 'Почитание духа машины', round: 2, units: { 'скитарии': 2 }, foeUnits: { 'гвардейцы': 2 }, dice: ['att'] });
+    playedBefore(st, 'attacker', 'Почитание духа машины', 1);
+    refuseReinforce(st);
+    withStepCap(400, () => play(st, 0, 0));
+    return eq([count(st, 'attacker', 'att'), tokens(st, 'attacker').def], [1, 1], 'кубов атаки и жетонов обороны');
+});
+
+check('Почитание духа машины', 'повторённая способность, что сама смотрит назад, читает карту раунда перед повторённой', () => {
+    // «Жизнеотсос» (round 2) may activate the unit ability of the card of the round before it —
+    // «Техножрецы» (round 1): 1 `def. cube`. Repeated in round 3 it keeps its own distance.
+    const st = battle({ card: 'Почитание духа машины', round: 3, units: { 'скитарии': 2 }, foeUnits: { 'гвардейцы': 2 }, dice: ['att'] });
+    playedBefore(st, 'attacker', 'Техножрецы', 1);
+    playedBefore(st, 'attacker', 'Жизнеотсос', 2);
+    refuseReinforce(st);
+    withStepCap(400, () => play(st, 0, 0, branch(1)));
+    return eq([count(st, 'attacker', 'att'), count(st, 'attacker', 'morale'), count(st, 'attacker', 'def'), tokens(st, 'attacker').def],
+        [0, 1, 1, 1], 'кубов атаки, морали, обороны и жетонов обороны');
 });
 
 // --- 2. Техножрецы ----------------------------------------------------------

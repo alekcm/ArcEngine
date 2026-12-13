@@ -23,7 +23,7 @@
 // yardsticks they share: the worth of a unit, the odds of a battle, the
 // distances of the map, the state of the tokens, the worth of a combat card.
 
-/* global FS_RULES, FS_CATALOG, FS_EFFECTS, CombatSides, CombatTurn */
+/* global FS_RULES, FS_CATALOG, FS_EFFECTS, CombatSides, CombatTurn, CombatCards */
 
 const FSBotBrain = {
     // --- the roulette --------------------------------------------------------
@@ -169,6 +169,28 @@ const FSBotBrain = {
         return { steps, near, power };
     },
 
+    // --- the starting forces -------------------------------------------------
+
+    /** The starting forces of a faction together count for this many conditional units. */
+    SETUP_POWER: 100,
+
+    /** What a structure weighs next to a unit, whose weight is its price: every structure of the start counts as one point. */
+    SETUP_STRUCTURE_WEIGHT: 1,
+
+    /** The first system takes random warriors until they are worth this many units, then one structure. */
+    SETUP_FIRST_SHARE: 30,
+
+    /** The second system does the same up to this worth, when more than `SETUP_SPLIT_RESERVE` is in reserve as it begins. */
+    SETUP_SECOND_SHARE: 25,
+
+    /** With this much or less in reserve the second system takes everything that is left, and the third one stays empty. */
+    SETUP_SPLIT_RESERVE: 50,
+
+    /** The conditional units of the starting forces: `weight` of the piece out of all the `total` weight, as a share of `SETUP_POWER`. */
+    setupShare(weight, total) {
+        return total > 0 ? weight * this.SETUP_POWER / total : 0;
+    },
+
     // --- the objectives ------------------------------------------------------
 
     /**
@@ -277,6 +299,129 @@ const FSBotBrain = {
             att += card.icons.att || 0; def += card.icons.def || 0; morale += card.icons.morale || 0; n++;
         }
         return n ? { att: att / n, def: def / n, morale: morale / n } : { att: 0.8, def: 0.8, morale: 0.5 };
+    },
+
+    // --- the battle in progress ----------------------------------------------
+
+    /**
+     * How sure a lead in morale is: the spread of the final gap between the
+     * sides, in morale. The dice and the cards laid are on the table; what is
+     * left to chance is the cards to come and the units the damage falls on.
+     */
+    BATTLE_SPREAD: 2.5,
+
+    /**
+     * A battle is lost — and its units may leave it by a retreat or a move away —
+     * when the chance to win it is below this. A battle over the token of the
+     * bot's own faction is fought to the end: it is given up only when nothing
+     * is left to hope for.
+     */
+    LEAVE_BELOW: 0.3,
+    LEAVE_BELOW_TOKEN: 0.1,
+
+    /** A battle over the own token may be fed this many units above the capacity of the world: a couple of warriors for a sure win. */
+    TOKEN_SURPLUS: 2,
+
+    /** What a card that leads out of a battle not yet lost costs, in materiel: ten is never taken while the hand holds another card. */
+    EXIT_CARD_PENALTY: 10,
+
+    /**
+     * A retreat into an area that cannot hold the units destroys the surplus for certain; the friendliness
+     * of the area is only a hope. The worth of the units lost counts this many times over.
+     */
+    RETREAT_LOSS_WEIGHT: 2,
+
+    /**
+     * The morale that `damage` takes from the pieces of a side: the owner
+     * routes the piece that can swallow the rest of the damage, the cheapest in
+     * morale first; with no such piece the cheapest pieces fall one by one. The
+     * pieces hit leave the list (`pieces`: `{health, morale}` of the standing ones).
+     */
+    moraleLost(pieces, damage) {
+        let left = Math.max(0, damage), lost = 0;
+        while (left > 0 && pieces.length) {
+            const cheapest = (a, b) => a.morale - b.morale || b.health - a.health;
+            const hit = pieces.filter(p => p.health > left).sort(cheapest)[0] || pieces.slice().sort(cheapest)[0];
+            lost += hit.morale;
+            left -= Math.min(left, hit.health);
+            pieces.splice(pieces.indexOf(hit), 1);
+        }
+        return lost;
+    },
+
+    /**
+     * The chance of a seat to win the battle in progress, 0..1: the morale each
+     * side holds now, plus the cards it has still to lay (the icons of its hand
+     * for the bot, of the known deck for the foe), minus the morale of the units
+     * the damage of the rounds left will rout or destroy. The defender wins a tie.
+     */
+    battleOdds(view, seat) {
+        const R = FS_RULES;
+        const c = view.combat;
+        const mine = c ? CombatSides.sideOf(c, seat) : null;
+        if (!mine) return 0.5;
+        const turn = CombatTurn.of(c);
+        const cards = CombatCards.of(c);
+        // The damage steps still to come: this round's is one of them.
+        const left = Math.max(1, turn.maxRounds - turn.round + 1);
+        const stand = side => {
+            const owner = CombatSides.seatOf(c, side);
+            const player = view.players[owner];
+            const own = side === mine;
+            const now = R.combatValues(view, side);
+            const laid = cards.played(side).some(x => x && x.round === turn.round);
+            // A card a round; the bot cannot lay more than its hand holds.
+            const more = Math.min(left - (laid ? 1 : 0), own ? cards.hand(side).length : left);
+            return {
+                att: now.att, def: now.def, morale: now.morale, more,
+                avg: this.deckAverage(player.faction, own ? cards.hand(side) : player.decksCombatKnown),
+                pieces: R.damagePieces(view, side).filter(p => !p.routed).map(p => ({ health: p.health, morale: p.morale || 0 })),
+            };
+        };
+        const me = stand(mine), foe = stand(CombatSides.foe(mine));
+        for (let round = 0; round < left; round++) {
+            for (const s of [me, foe]) {
+                if (round < left - s.more) continue;
+                s.att += s.avg.att; s.def += s.avg.def; s.morale += s.avg.morale;
+            }
+            const lostMe = this.moraleLost(me.pieces, foe.att - me.def);
+            const lostFoe = this.moraleLost(foe.pieces, me.att - foe.def);
+            me.morale -= lostMe; foe.morale -= lostFoe;
+        }
+        const edge = mine === 'defender' ? 0.5 : -0.5;
+        return 1 / (1 + Math.exp(-(me.morale - foe.morale + edge) / this.BATTLE_SPREAD));
+    },
+
+    /**
+     * Does the step take the units of its owner out of the battle: a retreat, an
+     * evacuation, a move to another area? A unit brought INTO the battle (from
+     * anywhere on the board, to the world of the battle) does not leave it; a
+     * choice leaves only when every option does — the player may take another.
+     * `kind` ('attack' | 'defense') drops the steps that are for the other side.
+     */
+    leavesBattle(step, kind) {
+        if (!step || typeof step !== 'object' || step.who === 'foe') return false;
+        if (kind && step.cond && step.cond.side && step.cond.side !== kind) return false;
+        if (step.op === 'retreat' || step.op === 'evacuate') return true;
+        if ((step.op === 'moveUnit' || step.op === 'moveUnits') && !step.allBoard && !/^combat/.test(step.dest || '')) return true;
+        if (step.op === 'teleport' && step.to !== 'combatWorld') return true;
+        if (step.op === 'choice') return (step.options || []).length > 0 && step.options.every(o => this.leavesBattle(o, kind));
+        return (step.then || []).some(s => this.leavesBattle(s, kind));
+    },
+
+    /**
+     * A card whose ability can take the units of its player out of the battle on
+     * this side: a retreat, a move away. The unit text counts only while its unit
+     * stands in the battle. A card that merely saves a unit from destruction
+     * (`retreatInstead`) is not one: it cuts the losses and is always welcome.
+     */
+    exitCard(view, seat, side, card) {
+        const faction = view.players[seat].faction;
+        const kind = side === 'attacker' ? 'attack' : 'defense';
+        const texts = [card.general];
+        if (card.unit && FS_EFFECTS.meetsRequisite(card, FS_RULES.presentNames(view, seat), { kind: 'combat', faction })) texts.push(card.unit);
+        return texts.some(text => text && !/^—/.test(text)
+            && FS_EFFECTS.parse(text, { kind: 'combat', faction }).some(step => this.leavesBattle(step, kind)));
     },
 
     /**

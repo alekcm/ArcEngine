@@ -29,7 +29,7 @@
 
 /* global FS_RULES, FS_CATALOG, FS_REQUISITIONS, FS_BOT_PERSONAS, FS_EFFECTS, FSBotBrain, PhasePlan, MarchPlan, OrderContext, OrderMove, OrderTally, OrderDeal, CombatTurn,
    CombatSides, CombatHooks, CombatCards, CombatOutcome, BattleField, Question, StrikeDamage, GameOutcome, GamePhase, EventPhase,
-   EventRound, BoardSetup, Purchases, DeployScope, UpgradeOrder, TileGeometry, Teams */
+   EventRound, BoardSetup, Purchases, DeployScope, DeployLimits, UpgradeOrder, TileGeometry, Teams */
 
 const FS_BOT = {
     /** The default difficulty for a newly added bot. */
@@ -355,20 +355,31 @@ class FSBot {
         const first = opts[0];
         const some = k => botShuffled(rnd, opts).slice(0, Math.min(k, opts.length));
         const out = [];
+        // The cards that take my own units out of the battle are for a lost one.
+        const stance = this.exitStance(view, q);
+        if (stance) return stance === 'go' ? [{ yes: true }, { no: true }, {}] : [{ no: true }, { yes: true }, {}];
         switch (q.kind) {
             case 'ability':
                 out.push(this.abilityAnswer(view, q, rnd), { yes: true }, {}, { no: true });
                 break;
             case 'yesno':
                 if (q.op === 'avoid') out.push(botChance(rnd, 0.5) ? { dice: opts.slice(0, n) } : { dice: [] }, { dice: [] }, { dice: opts.slice(0, n) }, { no: true });
+                // The plan costs nothing: a unit that would be destroyed retreats and lives.
+                else if (q.op === 'retreatInstead') out.push({ yes: true }, { no: true }, {});
                 else out.push(botChance(rnd, 0.7) ? { yes: true } : { no: true }, { yes: true }, { no: true }, {});
                 break;
             case 'scheme':
                 out.push(botChance(rnd, 0.7) ? { choice: Math.floor(rnd() * Math.max(1, opts.length)) } : { no: true }, { choice: 0 }, { no: true }, {});
                 break;
-            case 'choice':
-                out.push({ choice: Math.floor(rnd() * Math.max(1, opts.length)) }, { choice: 0 }, { no: true }, {});
+            case 'choice': {
+                // «либо перебросить…, либо отступить»: the option that leaves the battle is taken in a lost one only.
+                const kind = view.combat ? this.sideKind(view) : null;
+                const stay = opts.map((o, i) => i).filter(i => !this.brain.leavesBattle(opts[i], kind));
+                const all = opts.map((o, i) => i);
+                const pool = view.combat && stay.length && stay.length < all.length && !this.mayLeave(view) ? stay : all;
+                out.push({ choice: pool.length ? pool[Math.floor(rnd() * pool.length)] : 0 }, { choice: 0 }, { no: true }, {});
                 break;
+            }
             case 'units':
                 out.push({ units: this.unitsAnswer(view, q, rnd, n) }, { units: some(n) }, { units: opts.slice(0, n) }, { units: first === undefined ? [] : [first] }, { units: [] }, { no: true });
                 break;
@@ -389,7 +400,9 @@ class FSBot {
                 break;
             case 'areas': {
                 const key = q.answerKey || 'area';
-                out.push({ [key]: botPick(rnd, opts) }, { [key]: first }, { area: first }, { no: true });
+                // «Массовое Производство»: the factory whose world holds the two units it makes.
+                const roomy = q.op === 'guardDeploy' ? opts.filter(a => this.roomAt(view, a.system, a.pos) >= 2) : [];
+                out.push({ [key]: botPick(rnd, roomy.length ? roomy : opts) }, { [key]: first }, { area: first }, { no: true });
                 break;
             }
             case 'systems':
@@ -420,6 +433,95 @@ class FSBot {
         // The orks buy a unit at every domination; the greedy ones save sometimes.
         const p = botChance(rnd, Math.min(0.95, 0.6 + 0.2 * w.aggression)) ? { yes: true } : { no: true };
         return p;
+    }
+
+    /**
+     * A question whose «yes» takes the bot's own units out of the battle — a card that
+     * retreats them or moves them away, a retreat the card of the foe offers: 'go'
+     * when the battle is lost, 'stay' while it is not, null for any other question.
+     */
+    exitStance(view, q) {
+        if (!view.combat || !this.leavesBattle(view, q)) return null;
+        return this.mayLeave(view) ? 'go' : 'stay';
+    }
+
+    /** Would «yes» to this question take the units of the bot out of the battle? */
+    leavesBattle(view, q) {
+        if (q.kind === 'yesno') return q.op === 'foeRetreatOffer';
+        if (q.kind !== 'ability') return false;
+        // One printed sentence is one ability: the steps of the effect that share its text.
+        const kind = this.sideKind(view);
+        return Question.of(view).steps.some(step => step && step.ability === q.text && this.brain.leavesBattle(step, kind));
+    }
+
+    /** 'attack' or 'defense': the side of the battle in progress the bot fights on. */
+    sideKind(view) {
+        return CombatSides.sideOf(view.combat, this.seat) === 'attacker' ? 'attack' : 'defense';
+    }
+
+    /**
+     * May the bot leave this battle? Only a lost one: its chance to win is low. A
+     * battle over the token of its own faction is fought to the end — a win is
+     * worth more than the units a retreat would save.
+     */
+    mayLeave(view) {
+        const B = this.brain;
+        const field = BattleField.of(view.combat);
+        const below = this.ownTokenAt(view, field.system, field.pos) ? B.LEAVE_BELOW_TOKEN : B.LEAVE_BELOW;
+        return B.battleOdds(view, this.seat) < below;
+    }
+
+    /** Does the victory token of my faction (of my team) lie on this world? */
+    ownTokenAt(view, system, pos) {
+        const teams = Teams.of(view);
+        return (view.objectives || []).some(o => o.system === system && o.area === pos && teams.sameTeam(this.R.objectiveOwnerSeat(view, o), this.seat));
+    }
+
+    // --- the capacity of the areas ----------------------------------------------
+
+    /**
+     * The capacity printed on an area: the skulls of its world, three for a void, never above the
+     * five-unit limit. A card may raise it while its order is in play, but the check at the end of
+     * the Event Phase takes the printed one: the units above it never last.
+     */
+    printedCapacity(view, system, pos) {
+        const R = this.R;
+        const area = R.area(R.system(view, system), pos);
+        if (!area) return 0;
+        return Math.min(area.world ? area.world.capacity || R.AREA_CAP : R.AREA_CAP, R.AREA_MAX_UNITS);
+    }
+
+    /** How many more units of the bot an area holds before its capacity is exceeded: the check counts every piece standing there. */
+    roomAt(view, system, pos) {
+        const mine = this.R.unitsAt(view, system, pos).filter(u => u.seat === this.seat);
+        return this.printedCapacity(view, system, pos) - mine.length;
+    }
+
+    /**
+     * What it costs to bring `arriving` (unit definitions) into an area: the units above its
+     * capacity are destroyed at the next check, the cheapest of them — `over` is their number,
+     * `loss` their worth.
+     */
+    spill(view, system, pos, arriving) {
+        const R = this.R, B = this.brain;
+        const there = R.unitsAt(view, system, pos).filter(u => u.seat === this.seat);
+        const all = there.map(u => R.unitOf(view, u)).concat(arriving);
+        const over = Math.max(0, all.length - this.printedCapacity(view, system, pos));
+        const loss = all.map(def => B.unitValue(def)).sort((x, y) => x - y).slice(0, over).reduce((sum, v) => sum + v, 0);
+        return { over, loss };
+    }
+
+    /**
+     * «Массовое Производство» makes two units of one type in the world of its factory. Without a
+     * factory world that holds two more units the production would only fill the world above its
+     * capacity: the order is better left alone.
+     */
+    guardProductionUseless(view) {
+        const R = this.R, seat = this.seat;
+        if (!FS_EFFECTS.abilityFor(R.faction(view, seat)).some(step => step.op === 'guardDeploy')) return false;
+        const active = OrderContext.of(view.order).system;
+        return !view.structures.some(st => st.seat === seat && st.type === 'factory' && st.system === active
+            && this.roomAt(view, st.system, st.area) >= 2);
     }
 
     /** The units a card asks for: ours — the dearest; theirs — also the dearest. */
@@ -783,48 +885,87 @@ class FSBot {
             row: pick.cell.row, col: pick.cell.col }, must: true, label: 'placeSystemTile' };
     }
 
-    /** The initial forces: the ground units on the worlds with tokens and income, the ships in the void. */
+    /**
+     * What the plan of the setup allows in the system just placed. The starting forces of the faction
+     * count for `SETUP_POWER` conditional units together; a unit weighs its price, a structure
+     * `SETUP_STRUCTURE_WEIGHT`, and each piece has its share of the whole (`setupShare`). Returns
+     * `limit` — the worth of warriors the system may take (`Infinity`: all that is left) —, `warriors`
+     * — what stands in it already (in Blitz also what a requisition put there) — and `structures`,
+     * their number. The first system takes warriors up to `SETUP_FIRST_SHARE`; the second up to
+     * `SETUP_SECOND_SHARE` when more than `SETUP_SPLIT_RESERVE` was in reserve as it began, else
+     * everything; the last tile of the hand takes the rest, as the rules demand.
+     */
+    setupPlan(view, sys) {
+        const R = this.R, seat = this.seat, B = this.brain;
+        const faction = FS_CATALOG.faction(view.players[seat].faction);
+        const initial = view.players[seat].initialForces || { units: {}, structures: {} };
+        const price = id => (R.unitDef(view, seat, id) || {}).cost || 0;
+        const sum = (list, weigh) => list.reduce((total, one) => total + weigh(one), 0);
+        const structureWeight = n => n * B.SETUP_STRUCTURE_WEIGHT;
+        // The whole of the starting forces, and what of it is still to be placed.
+        const total = sum(faction.units, u => (u.start || 0) * price(u.id))
+            + sum(['city', 'factory', 'bastion'], type => structureWeight((faction.start || {})[type] || 0));
+        const pool = sum(Object.entries(initial.units), ([id, n]) => n * price(id)) + sum(Object.values(initial.structures), structureWeight);
+        const warriors = sum(view.units.filter(u => u.seat === seat && u.system === sys.id), u => price(u.unit));
+        const structures = view.structures.filter(s => s.seat === seat && s.system === sys.id).length;
+        // The reserve of the system is what the starting forces still held as it began.
+        const reserve = B.setupShare(pool + warriors + structureWeight(structures), total);
+        const hand = view.setup.hand || BoardSetup.of(view).hand(seat);
+        const first = ((view.setup.placedBySeat || [])[seat] || 0) <= 1;
+        let limit = Infinity;
+        if (hand.length) limit = first ? B.SETUP_FIRST_SHARE : reserve > B.SETUP_SPLIT_RESERVE ? B.SETUP_SECOND_SHARE : Infinity;
+        return { limit, warriors: B.setupShare(warriors, total), structures, reserve };
+    }
+
+    /**
+     * The initial forces, spread over the systems of the seat instead of heaped on the home: in each
+     * system random warriors are set while their worth is below the limit of the plan (`setupPlan`),
+     * then one structure, and the system is done. A ground unit goes to the world with the most to
+     * hold and the fewest of my units, a ship to the void where my ships already stand.
+     */
     setupForces(view, rnd) {
         const R = this.R, seat = this.seat;
         const board = BoardSetup.of(view);
-        const me = view.players[seat];
-        const initial = me.initialForces || { units: {}, structures: {} };
+        const initial = view.players[seat].initialForces || { units: {}, structures: {} };
         const sys = R.system(view, board.currentSystem);
         const finish = { type: 'finishSetupForces' };
         if (!sys) return { cmd: finish, must: true, label: 'finishSetupForces' };
-        const tile = FS_CATALOG.tile(sys.tile);
-        const isHome = !!tile && tile.home === me.faction;
-        const placed = (view.setup.placedBySeat || [])[seat] || 0;
-        const last = placed >= 3;
+        const plan = this.setupPlan(view, sys);
         const worldScore = a => (a.world ? (a.world.objective ? 3 : 0) + (a.world.materiel || 0) + (a.world.assets || []).length * 0.5 : 0);
-        const placements = [];
-        const structId = Object.keys(initial.structures).find(id => initial.structures[id] > 0);
-        if (structId) {
-            const areas = sys.areas.filter(a => a.world && R.canPlaceStructure(view, seat, sys.id, a.pos, { ignoreControl: true }).ok)
-                .map(a => ({ a, score: worldScore(a) + (structId === 'factory' ? (a.world.capacity || 0) : 0) + rnd() * 0.3 })).sort((x, y) => y.score - x.score);
-            if (areas.length) placements.push({ type: 'setupStructure', structure: structId, pos: areas[0].a.pos });
-        }
-        const unitId = Object.keys(initial.units).find(id => initial.units[id] > 0);
-        if (unitId) {
-            const def = R.unitDef(view, seat, unitId);
-            const ground = def.type !== 'ship';
+        // What this system can still take, one entry per piece: a type with more pieces is the likelier pick.
+        const warriors = [], structures = [];
+        for (const id of Object.keys(initial.units)) {
+            if (!(initial.units[id] > 0)) continue;
+            const ground = R.unitDef(view, seat, id).type !== 'ship';
             const areas = sys.areas.filter(a => !!a.world === ground && R.unitsAt(view, sys.id, a.pos).length < R.capacity(view, sys.id, a.pos))
                 .map(a => {
-                    const here = R.unitsAt(view, sys.id, a.pos).length;
-                    // The ground units spread over the worlds (every world of the
-                    // home is a world to hold), the ships stay together.
-                    const score = ground ? worldScore(a) - here * 2.5 : 1 + here * 0.5;
+                    const stand = R.unitsAt(view, sys.id, a.pos).length;
+                    // The ground units spread over the worlds, the ships stay together.
+                    const score = ground ? worldScore(a) - stand * 2.5 : 1 + stand * 0.5;
                     return { a, score: score + rnd() * 0.3 };
                 }).sort((x, y) => y.score - x.score);
-            if (areas.length) placements.push({ type: 'setupUnit', unit: unitId, pos: areas[0].a.pos });
+            for (let i = 0; areas.length && i < initial.units[id]; i++) warriors.push({ type: 'setupUnit', unit: id, pos: areas[0].a.pos });
         }
-        // Everything lands on the home (and on the last tile, by the rules); on
-        // another tile the forces wait — unless the rules say they would not fit later.
-        if (isHome || last) {
-            if (placements.length) return { cmd: placements[0], must: true, label: placements[0].type };
-            return { cmd: finish, must: true, label: 'finishSetupForces' };
+        for (const type of Object.keys(initial.structures)) {
+            if (!(initial.structures[type] > 0)) continue;
+            const areas = sys.areas.filter(a => a.world && R.canPlaceStructure(view, seat, sys.id, a.pos, { ignoreControl: true }).ok)
+                .map(a => ({ a, score: worldScore(a) + (type === 'factory' ? (a.world.capacity || 0) : 0) + rnd() * 0.3 }))
+                .sort((x, y) => y.score - x.score);
+            for (let i = 0; areas.length && i < initial.structures[type]; i++) structures.push({ type: 'setupStructure', structure: type, pos: areas[0].a.pos });
         }
-        return { tries: [finish].concat(placements), must: true, label: 'finishSetupForces' };
+        let next = null;
+        if (warriors.length && plan.warriors < plan.limit) next = botPick(rnd, warriors);
+        else if (structures.length && (plan.limit === Infinity || plan.structures < 1)) next = botPick(rnd, structures);
+        // The plan is done here, but the rules do not let a tile go while what is left would not fit
+        // on the tiles to come: then this one takes one more piece.
+        const hand = view.setup.hand || board.hand(seat);
+        if (!next && !R.setupForcesFit(view, seat, null, -1, hand)) next = botPick(rnd, warriors.concat(structures)) || null;
+        // Should the rules refuse anyway, everything else that stands here is tried before giving up.
+        const key = one => [one.type, one.unit || one.structure, one.pos].join('|');
+        const seen = new Set(next ? [key(next)] : []);
+        const spare = botShuffled(rnd, warriors).concat(botShuffled(rnd, structures)).filter(one => !seen.has(key(one)) && seen.add(key(one)));
+        const tries = next ? [next, ...spare, finish] : [finish, ...spare];
+        return { tries, must: true, label: next ? next.type : 'finishSetupForces' };
     }
 
     /** Whose token goes where: the token of the farthest player, on the world I hold or the poorest one. */
@@ -1172,7 +1313,17 @@ class FSBot {
             this.attempts[key] = (this.attempts[key] || 0) + 1;
             if (this.attempts[key] <= 3) {
                 const pick = this.marchChoice(view, rnd, order);
-                if (pick) return { cmd: { type: 'moveUnits', moves: pick.moves }, must: false, label: 'moveUnits', hostile: pick.hostile };
+                if (pick) {
+                    // A card may limit a GROUP in ways one unit never meets («Орочьи
+                    // корабли»: two units through the void): a refused march falls
+                    // back to a smaller group, and at last to the end of the order.
+                    const n = pick.moves.length;
+                    const sizes = [...new Set([n, Math.ceil(n / 2), 1])];
+                    /** @type {Array<{ type: string, moves?: any }>} */
+                    const tries = sizes.map(k => ({ type: 'moveUnits', moves: pick.moves.slice(0, k) }));
+                    tries.push({ type: 'endAdvance' });
+                    return { tries, must: false, label: 'moveUnits', hostile: pick.hostile };
+                }
             }
             return { cmd: { type: 'endAdvance' }, must: true, label: 'endAdvance' };
         }
@@ -1240,11 +1391,13 @@ class FSBot {
             if (!can.length) continue;
             const capacity = R.capacity(view, sys.id, area.pos);
             const already = R.unitsAt(view, sys.id, area.pos).filter(u => u.seat === seat);
-            // A march may exceed the capacity (the extra is trimmed after the
-            // order), never the five-unit limit: into a battle the limit rules,
-            // into a free world the capacity does.
+            // What stands above the capacity of the area after the battle is
+            // destroyed: the bot brings no more units than the area holds — only
+            // a battle over the token of its own faction may be fed a couple
+            // more, for a sure win. The five-unit limit binds in any case.
             const limit = R.unitLimit(view, sys.id, area.pos, seat);
-            const room = Math.max(0, hostile ? limit : Math.min(capacity - already.length, limit));
+            const surplus = hostile && this.ownTokenAt(view, sys.id, area.pos) ? B.TOKEN_SURPLUS : 0;
+            const room = Math.max(0, Math.min(capacity - already.length + surplus, limit));
             if (!room) continue;
             // The groups: the dearest first, so that the strongest go into a
             // battle; from one area — everything, everything but a guard, one
@@ -1334,6 +1487,13 @@ class FSBot {
             if (theirToken && area.world) prize += 6;
             const risk = (groupValue + B.powerOf(view, already)) * 0.8;
             score += odds * prize - (1 - odds) * risk / Math.max(0.5, w.risk);
+            // A won battle leaves the area above its capacity destroying the cheapest
+            // units: the surplus pays only where it makes the win surer.
+            const over = already.length + group.length - R.capacity(view, sys.id, area.pos);
+            if (over > 0) {
+                const values = group.concat(already).map(u => B.unitValue(R.unitOf(view, u))).sort((a, b) => a - b);
+                score -= odds * values.slice(0, over).reduce((sum, v) => sum + v, 0);
+            }
             score += (w.aggression - 1) * 3 * tempo;
             if (odds < 0.35) score -= 6 / Math.max(0.5, w.risk);
             if (plan.kind === 'attack' && foes.includes(plan.foe)) score += 3;
@@ -1472,6 +1632,10 @@ class FSBot {
                 for (const area of sys.areas) {
                     if (!!area.world !== (def.type !== 'ship')) continue;
                     if (!R.canPlaceUnit(view, seat, sys.id, area.pos, def).ok) continue;
+                    if (this.deployForbids(view, order, sys, area, def)) continue;
+                    // The rules let a deploy exceed the capacity of an area, and every unit above it is
+                    // destroyed after the order: the bot does not pay for a unit that has no room.
+                    if (this.roomAt(view, sys.id, area.pos) < 1) continue;
                     let score = this.unitWant(view, def, sys, area.pos) - cost * price;
                     if (cache) score -= 2.2 - (def.cost >= 4 ? 0.8 : 0);  // the cache is worth two materiel; spend it on the dear ones
                     candidates.push({ unit: def.id, pos: area.pos, cache, score });
@@ -1488,6 +1652,17 @@ class FSBot {
         }
         const pick = this.choose(rnd, candidates, 'buyUnit');
         return pick && (pick.unit || pick.structure) ? pick : null;
+    }
+
+    /**
+     * Does the order forbid this unit in this area? A card may turn the cities into
+     * factories that make one kind of unit only («только Гвардейцы»); a real factory
+     * keeps its whole list. The engine refuses such a purchase, the bot does not offer it.
+     */
+    deployForbids(view, order, sys, area, def) {
+        const only = DeployLimits.of(order).factoryOnly;
+        if (!only || FS_EFFECTS.sameName(def.name, only)) return false;
+        return !view.structures.some(st => st.seat === this.seat && st.system === sys.id && st.area === area.pos && st.type === 'factory');
     }
 
     /** The structures worth buying in this system now, each with its place. */
@@ -1562,7 +1737,11 @@ class FSBot {
             for (const def of defs) {
                 const cost = R.unitPrice(view, seat, def, {});
                 if (cost > left) continue;
-                for (const area of worlds) candidates.push({ unit: def.id, pos: area.pos, score: this.unitWant(view, def, sys, area.pos) - cost * 0.6 });
+                for (const area of worlds) {
+                    // «Минимум 2 отряда»: the first unit is bought only where a second one fits too.
+                    if (this.roomAt(view, sys.id, area.pos) < (bought ? 1 : 2)) continue;
+                    candidates.push({ unit: def.id, pos: area.pos, score: this.unitWant(view, def, sys, area.pos) - cost * 0.6 });
+                }
             }
             const pick = this.choose(rnd, candidates, 'guardDeploy');
             if (pick && pick.unit) return { cmd: { type: 'buyUnit', unit: pick.unit, system: sys.id, pos: pick.pos }, must: false, label: 'buyUnit' };
@@ -1636,7 +1815,7 @@ class FSBot {
             const kinds = ['forge', 'cache', 'reinforcement'].filter(k => player.hasRoomFor(k));
             if (kinds.length) return { cmd: { type: 'takeProsperity', asset: this.assetAnswer(view, kinds, rnd) }, must: false, label: 'takeProsperity' };
         }
-        return { cmd: { type: 'finishDominate', skip: false }, must: true, label: 'finishDominate' };
+        return { cmd: { type: 'finishDominate', skip: this.guardProductionUseless(view) }, must: true, label: 'finishDominate' };
     }
 
     // --- the refresh: the storms and the events -----------------------------------------
@@ -1708,9 +1887,13 @@ class FSBot {
             const hand = CombatCards.of(c).hand(side) || [];
             if (!hand.length) return { advance: true, label: 'playCard' };
             const faction = view.players[seat].faction;
+            // A card that leads out of the battle is for a lost one: while it is
+            // not lost the bot lays another card, whatever the icons say.
+            const keep = !this.mayLeave(view);
             const candidates = hand.map((name, index) => {
                 const card = FS_CATALOG.card('combat', faction, name);
-                return { index, score: card ? B.cardScore(view, seat, side, card, w) : 0 };
+                const exit = card && keep && B.exitCard(view, seat, side, card) ? B.EXIT_CARD_PENALTY : 0;
+                return { index, score: (card ? B.cardScore(view, seat, side, card, w) : 0) - exit };
             });
             const pick = this.choose(rnd, candidates, 'playCard') || candidates[0];
             return { cmd: { type: 'combat', action: 'playCard', index: pick.index }, must: true, label: 'playCard' };
@@ -1728,11 +1911,15 @@ class FSBot {
         if (step === 'retreat') {
             if (CombatOutcome.of(c).loserSeat !== seat) return null;
             const targets = R.retreatTargets(view, seat);
+            // The whole force of the side leaves the field together: what the area it reaches cannot
+            // hold is destroyed at once, the cheapest units first.
+            const force = BattleField.of(c).units(view, seat).map(u => R.unitOf(view, u));
             const candidates = targets.map(t => {
                 const state = R.areaState(view, seat, t.system, t.pos);
                 let foes = 0;
                 for (const p of view.players) if (Teams.of(view).isFoe(seat, p.seat)) foes += B.presence(view, p.seat, t.system).power;
-                return { t, score: (state === 'friendly' ? 3 : 1) - foes * 0.3 + rnd() * 0.3 };
+                const lost = this.spill(view, t.system, t.pos, force).loss * B.RETREAT_LOSS_WEIGHT;
+                return { t, score: (state === 'friendly' ? 3 : 1) - foes * 0.3 + rnd() * 0.3 - lost };
             });
             const pick = this.choose(rnd, candidates, 'retreat');
             return { cmd: { type: 'combat', action: 'retreat', target: pick ? pick.t : botPick(rnd, targets) }, must: true, label: 'retreat' };
