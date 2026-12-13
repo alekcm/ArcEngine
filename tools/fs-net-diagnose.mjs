@@ -1,0 +1,156 @@
+// ============================================================================
+//  fs-net-diagnose.mjs — почему друзья не подключаются (запуск у ХОЗЯИНА)
+// ----------------------------------------------------------------------------
+//  node tools/fs-net-diagnose.mjs            проверить запущенный сервер на :8080
+//  node tools/fs-net-diagnose.mjs 9000       другой порт
+//  fs-diag.bat                               то же самое двойным щелчком (Windows)
+//
+//  Проверка идёт С ЭТОГО компьютера и отвечает на вопрос, который иначе видно
+//  только со стороны друга: какой адрес реально слушается, пускает ли сервер
+//  WebSocket, доходит ли до него запрос по сетевому адресу (а не только по
+//  localhost) и не режет ли соединение брандмауэр.
+//
+//  Важно понимать, чего этот инструмент НЕ делает: он не проверяет сеть друга.
+//  Если у вас всё зелёное, а у друга не открывается — проблема между машинами:
+//  разные сети (гостевая Wi-Fi, мобильный интернет), изоляция клиентов на
+//  роутере, VPN или брандмауэр.
+// ============================================================================
+import http from 'node:http';
+import net from 'node:net';
+import crypto from 'node:crypto';
+import { lanAddresses } from './fs-net-address.mjs';
+
+const port = Number(process.argv[2]) || 8080;
+const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\x1b[32m', ylw: '\x1b[33m', cyn: '\x1b[36m' };
+let problems = 0;
+
+const ok = (text, detail) => console.log(`  ${C.grn}ok  ${C.r}${text}${detail ? '  ' + C.dim + detail + C.r : ''}`);
+const bad = (text, hint) => { problems++; console.log(`  ${C.red}FAIL${C.r} ${text}${hint ? '\n       ' + C.ylw + hint + C.r : ''}`); };
+const note = (text, hint) => console.log(`  ${C.ylw}!!  ${C.r}${text}${hint ? '\n       ' + C.dim + hint + C.r : ''}`);
+const head = text => console.log('\n' + C.b + '  ' + text + C.r);
+
+// A plain GET to a given host — the same request a friend's browser makes first.
+function get(host, path = '/', timeout = 3000) {
+    return new Promise(resolve => {
+        const req = http.get({ host, port, path, timeout }, res => {
+            let body = '';
+            res.setEncoding('utf8');
+            res.on('data', chunk => { if (body.length < 200000) body += chunk; });
+            res.on('end', () => resolve({ ok: true, status: res.statusCode, body, headers: res.headers }));
+        });
+        req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'таймаут ' + timeout + ' мс' }); });
+        req.on('error', error => resolve({ ok: false, code: error.code, error: error.message }));
+    });
+}
+
+// A WebSocket upgrade: the server must answer 101, otherwise the lobby cannot
+// even say hello (this is where "connected but nothing happens" comes from).
+function upgrade(host, timeout = 3000) {
+    return new Promise(resolve => {
+        const key = crypto.randomBytes(16).toString('base64');
+        const req = http.request({
+            host, port, path: '/ws', timeout,
+            headers: { Connection: 'Upgrade', Upgrade: 'websocket', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': key },
+        });
+        req.once('upgrade', (res, socket) => {
+            const expected = crypto.createHash('sha1').update(key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').digest('base64');
+            const good = res.headers['sec-websocket-accept'] === expected;
+            socket.destroy();
+            resolve({ ok: good, status: 101, error: good ? '' : 'неверный Sec-WebSocket-Accept' });
+        });
+        req.once('response', res => { res.resume(); resolve({ ok: false, status: res.statusCode, error: 'HTTP ' + res.statusCode }); });
+        req.once('timeout', () => { req.destroy(); resolve({ ok: false, error: 'таймаут ' + timeout + ' мс' }); });
+        req.once('error', error => resolve({ ok: false, code: error.code, error: error.message }));
+        req.end();
+    });
+}
+
+// Is anybody listening on the port at all (any interface)?
+function listening() {
+    return new Promise(resolve => {
+        const socket = net.connect({ host: '127.0.0.1', port });
+        socket.setTimeout(2000);
+        socket.once('connect', () => { socket.destroy(); resolve(true); });
+        socket.once('timeout', () => { socket.destroy(); resolve(false); });
+        socket.once('error', () => resolve(false));
+    });
+}
+
+console.log(`\n${C.cyn}${C.b}  Forbidden Stars${C.r} ${C.dim}— проверка подключения по сети (порт ${port})${C.r}`);
+console.log(`${C.dim}  ${'-'.repeat(56)}${C.r}`);
+
+// 1. The server process and the page itself.
+head('сервер и страница');
+const isUp = await listening();
+if (!isUp) {
+    bad(`на порту ${port} никто не слушает`, 'Запущен ли сервер? Запустите fs.bat в этом же окне и повторите проверку.');
+} else {
+    ok(`порт ${port} слушается`);
+    const local = await get('127.0.0.1');
+    if (!local.ok) bad('страница не открывается по localhost 127.0.0.1', local.error);
+    else if (local.status !== 200) bad('localhost ответил HTTP ' + local.status);
+    else {
+        ok('страница открывается по localhost', 'HTTP 200');
+        const room = /<meta name="fs-default-room" content="([A-Z0-9]{4})">/.exec(local.body);
+        ok('сервер отдаёт страницу игры', room ? 'комната по умолчанию ' + room[1] : 'код комнаты не найден');
+        if (!room) note('страница без кода комнаты', 'Возможно, на порту висит другой сервер (не fs-server.mjs).');
+    }
+    const ws = await upgrade('127.0.0.1');
+    if (!ws.ok) bad('WebSocket не поднимается по localhost', ws.error + ' — лобби не сможет подключиться даже у вас.');
+    else ok('WebSocket поднимается по localhost', 'HTTP 101');
+}
+
+// 2. The addresses friends would actually use.
+head('сетевые адреса для друзей');
+const addresses = lanAddresses();
+// Only an address that actually answered is a link worth sending: printing a
+// link to a closed port is exactly the "looks fine but nobody can join" state.
+const reachable = [];
+if (!addresses.length) {
+    bad('нет ни одного сетевого адреса', 'Компьютер не в сети или не получил адрес (ipconfig / ifconfig). Друзьям некуда подключаться.');
+} else {
+    for (const item of addresses) {
+        const ip = item.address;
+        const via = await get(ip);
+        if (!via.ok) {
+            bad(`по сетевому адресу ${ip} сервер не отвечает`, (via.error || via.code) + ' · адаптер: ' + item.iface);
+        } else {
+            ok(`адрес ${ip} отвечает`, 'HTTP ' + via.status + ' · адаптер: ' + item.iface);
+            reachable.push(ip);
+        }
+    }
+    if (reachable.length) console.log(`\n  ${C.dim}ссылка для друзей: ${C.r}${C.grn}http://${reachable[0]}:${port}/${C.r}`);
+    else note('ссылки для друзей нет: ни один сетевой адрес не принял подключение',
+        'Ссылку отправлять некуда, пока не исправлено то, что выше (обычно брандмауэр).');
+}
+
+// 3. A port that only localhost accepts is the classic Windows Firewall symptom.
+head('брандмауэр');
+if (addresses.length && isUp) {
+    const local = await get('127.0.0.1');
+    const remote = await get(addresses[0].address);
+    if (local.ok && !remote.ok) {
+
+        bad('localhost пускает, а сетевой адрес — нет: это брандмауэр', 
+            'Разрешите Node.js в брандмауэре Windows. Windows → «Брандмауэр Защитника» → «Разрешить приложение» → Node.js → поставьте галочку «Частная». '
+            + 'Либо одной командой в PowerShell от администратора: New-NetFirewallRule -DisplayName "FS LAN 8080" -Direction Inbound -Protocol TCP -LocalPort ' + port + ' -Action Allow -Profile Private');
+    } else if (remote.ok) {
+        ok('сетевой адрес пускает без участия localhost', 'брандмауэр на этом порту не мешает');
+    }
+    if (addresses[0].address.startsWith('169.254.')) {
+        note('адрес 169.254.x.x — DHCP не ответил', 'Компьютер в сети, но адреса нет. Друзьям такой адрес не подходит: переподключите Wi-Fi/кабель.');
+    }
+}
+
+// 4. What this check cannot see.
+head('если у вас всё зелёное, а у друга не открывается');
+console.log(`  ${C.dim}  • друг в другой сети: гостевая Wi-Fi, мобильный интернет, другой роутер —${C.r}`);
+console.log(`  ${C.dim}    адрес 192.168.x.x работает только внутри вашей домашней сети;${C.r}`);
+console.log(`  ${C.dim}  • на роутере включена изоляция клиентов (AP isolation / «гостевая сеть»);${C.r}`);
+console.log(`  ${C.dim}  • у кого-то из вас включён VPN — он уводит трафик мимо домашней сети;${C.r}`);
+console.log(`  ${C.dim}  • сеть Windows помечена как «Общедоступная» — брандмауэр режет всё;${C.r}`);
+console.log(`  ${C.dim}  • ссылку открыли со старой вкладки: обновите страницу (Ctrl+F5).${C.r}`);
+
+console.log('\n' + (problems ? C.red + C.b + `  Проблем: ${problems}. Смотрите FAIL выше.` + C.r
+    : C.grn + C.b + '  Этот компьютер к игре готов: сервер отвечает по сетевому адресу.' + C.r) + '\n');
+process.exitCode = problems ? 1 : 0;
