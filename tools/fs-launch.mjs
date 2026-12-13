@@ -3,7 +3,7 @@
 // ----------------------------------------------------------------------------
 //  fs.bat calls this file, so a host never has to know about a second script:
 //
-//      node tools/fs-launch.mjs [--port=8080] [--no-open] [--diag] [--no-firewall]
+//      node tools/fs-launch.mjs [--port=8090] [--no-open] [--diag] [--no-firewall]
 //
 //  What it does before the party:
 //
@@ -30,7 +30,7 @@ const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\
 
 const args = process.argv.slice(2);
 const argPort = args.find(a => /^--port=\d+$/.test(a));
-const wanted = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8080);
+const wanted = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8090);
 // The firewall rule must be for the port the game will ACTUALLY use, so the
 // free port is chosen here, once, and the server is told not to move.
 const port = await firstFreePort(wanted);

@@ -5,13 +5,13 @@
 //  the game itself over a WebSocket. No dependencies — the WebSocket protocol
 //  (RFC 6455) is implemented here, Node's http server does the rest.
 //
-//      node tools/fs-server.mjs [--port=8080]
+//      node tools/fs-server.mjs [--port=8090]
 //
 //  The server owns the game: the clients send commands (FSRules.apply) and get
 //  the new state back. Two to four players play in a room. A client that opens
 //  the plain address lands in the default room (the one printed at startup);
 //  anybody with a link ?room=CODE joins that room explicitly:
-//      http://<this computer>:8080/?room=ABCD
+//      http://<this computer>:8090/?room=ABCD
 //  Everybody chooses a faction and presses «Готов»; the host of the room (the
 //  first player who is online) starts the party with «Начать игру».
 // ============================================================================
@@ -32,7 +32,7 @@ const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..'
 const NO_OPEN = process.argv.includes('--no-open');
 const STRICT_PORT = process.argv.includes('--strict-port');
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
-const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8080);
+const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8090);
 // The port the server actually bound to (it may differ from PORT_BASE when the
 // port is taken and the next one is tried) — the invite links are built from it.
 let boundPort = PORT_BASE;
@@ -1089,11 +1089,6 @@ function listen(port, attempt = 0) {
             console.log(`${C.dim}    Windows: ipconfig  ·  macOS/Linux: ifconfig${C.r}`);
             console.log(`${C.dim}  Адрес вида 169.254.x.x значит «сеть есть, но DHCP не ответил».${C.r}`);
         }
-        console.log(`${C.dim}  Другая комната: добавьте ?room=КОД к ссылке (код придумает хост).${C.r}`);
-        // fs.bat already opened the firewall port before this line is printed, so
-        // "allow Node.js in the firewall" here only contradicted the line above
-        // it. The real check is fs.bat --diag; point there instead of guessing.
-        console.log(`${C.dim}  Друзья не заходят? Запустите fs.bat --diag — он скажет, что именно мешает.${C.r}`);
         console.log(`${C.dim}  q + Enter — остановить (Ctrl+C свободен для копирования)${C.r}\n`);
         if (!NO_OPEN) {
             const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');

@@ -7,7 +7,7 @@ rem  then opens a browser. The printed invite link (with the room code) is for
 rem  the friends in the same network; the plain address also lands in the common
 rem  room. Needs Node.js only - the kit itself has zero dependencies.
 rem
-rem    fs.bat                 -> port 8080 (or the next free one), browser opens
+rem    fs.bat                 -> port 8090 (or the next free one), browser opens
 rem    fs.bat 9000            -> port 9000
 rem    fs.bat 9000 --no-open  -> do not open a browser
 rem    fs.bat --diag          -> connection check instead of the game
