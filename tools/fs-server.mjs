@@ -1087,7 +1087,10 @@ function listen(port, attempt = 0) {
         if (!NO_OPEN) {
             const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');
             const args = process.platform === 'win32' ? ['/c', 'start', '', addr] : [addr];
-            execFile(cmd, args, () => { });
+            // fs.bat elevates itself once to open the firewall port. The original
+            // window may already have opened a browser, so the elevated copy
+            // (FS_ELEVATED=1) opens none: one invitation, not two tabs.
+            if (!process.env.FS_ELEVATED) execFile(cmd, args, () => { });
         }
     });
 }

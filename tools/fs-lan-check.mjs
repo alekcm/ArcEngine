@@ -18,7 +18,9 @@ import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
-import { lanAddresses, inviteLink, portMatches, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import { lanAddresses, inviteLink, portMatches, ensureFirewallPort, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -940,6 +942,52 @@ try {
         assert.ok(!/^169\.254\./.test(expected[0]),
             'адрес без DHCP не стоит первым, если есть обычный: друзьям уходит invites[0]');
     }
+
+    // fs.bat is the ONLY entrance the host runs, so it must do by itself what
+    // used to live in separate scripts: notice that the firewall port is closed
+    // and open it. These are the states from the bug report — "Nemesis works on
+    // 8090, Forbidden Stars does not on 8080" — checked on the decision function
+    // the launcher prints, with a fake netsh on PATH.
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-netsh-'));
+    const record = path.join(bin, 'added.log');
+    const netshSays = (body) => {
+        fs.writeFileSync(path.join(bin, 'netsh'), '#!/bin/sh\ncase "$*" in\n'
+            + '  *"show rule"*) ' + body + ';;\n'
+            + `  *"add rule"*) ( IFS='|'; echo "$*" ) >> ${JSON.stringify(record)}; exit 0;;\n`
+            + '  *"delete rule"*) exit 1;;\n'
+            + 'esac\n');
+        fs.chmodSync(path.join(bin, 'netsh'), 0o755);
+    };
+    const withFakeNetsh = async fn => {
+        const saved = process.env.PATH;
+        process.env.PATH = bin + path.delimiter + saved;
+        try { return await fn(); } finally { process.env.PATH = saved; }
+    };
+    netshSays("printf 'Rule Name:   Nemesis LAN 8090\\nProtocol:  TCP\\nLocalPort:  8090\\nAction:  Allow\\n'");
+    // 1. The port is closed and we are admin: fs.bat opens it itself.
+    const closed = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
+    assert.equal(closed.state, 'opened', 'fs.bat сам открывает закрытый порт');
+    assert.ok(fs.readFileSync(record, 'utf8').includes('localport=8080'), 'правило добавлено именно для порта игры');
+    // The record keeps fields separated by "|" so a rule name that was split
+    // into `name=` + "FS" + "LAN" + 8080 shows up as separate fields. Windows
+    // would create a rule literally named "FS" and no friend would get in.
+    const added = fs.readFileSync(record, 'utf8');
+    assert.ok(added.split('\n').some(line => line.split('|').includes('name=FS LAN 8080')),
+        'имя правила — один аргумент «name=FS LAN 8080», а не «name=» и слова по отдельности');
+    assert.deepEqual(closed.any, ['8090'], 'видно, что открыт чужой порт (Nemesis)');
+    // 2. Not admin: the port stays closed, but the state is reported honestly.
+    fs.rmSync(record, { force: true });
+    const notAdmin = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: false }));
+    assert.equal(notAdmin.state, 'closed', 'без администратора порт не открывается втихую');
+    assert.ok(!fs.existsSync(record), 'без администратора netsh не вызывается');
+    // 3. Already open: nothing is touched.
+    netshSays("printf 'Rule Name:   FS LAN 8080\\nProtocol:  TCP\\nLocalPort:  8080\\nAction:  Allow\\n'");
+    const open = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
+    assert.equal(open.state, 'open', 'открытый порт распознан');
+    assert.ok(!fs.existsSync(record), 'открытый порт не открывают повторно');
+    // 4. Not Windows: the whole check is skipped, never a crash.
+    assert.equal((await ensureFirewallPort(8080, { windows: false, admin: true })).state, 'not-windows', 'вне Windows проверка пропускается');
+    fs.rmSync(bin, { recursive: true, force: true });
 
     // The diagnosis must not lie about the firewall. A request from this machine
     // to its own address goes through the loopback and never reaches Windows

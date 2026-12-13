@@ -122,11 +122,25 @@ const TABLE = [
         expected: /Node 18\.0–18\.3|ссылками-приглашениями для друзей/,
     },
     {
+        name: 'Запуск не открывает порт, хотя его нет (друзья не зайдут)',
+        file: 'addresses',
+        old: "    if (!o.admin) return { state: 'closed', allow: [], any: rules.any };",
+        replacement: "    return { state: 'closed', allow: [], any: rules.any };",
+        expected: /fs\.bat сам открывает закрытый порт/,
+    },
+    {
+        name: 'Имя правила брандмауэра разбито на отдельные аргументы',
+        file: 'addresses',
+        old: "['advfirewall', 'firewall', 'add', 'rule', `name=FS LAN ${port}`, 'dir=in', 'action=allow',",
+        replacement: "['advfirewall', 'firewall', 'add', 'rule', 'name=', `FS LAN ${port}`, 'dir=in', 'action=allow',",
+        expected: /имя правила/,
+    },
+    {
         name: 'Правило брандмауэра на любой порт считается открытым',
         file: 'addresses',
         old: "if (/^\\d+$/.test(s)) return Number(s) === wanted;",
         replacement: "if (/^\\d+$/.test(s)) return true;",
-        expected: /чужой порт не считается своим|правило на порт 8080 найдено/,
+        expected: /чужой порт не считается своим|правило на порт 8080 найдено|fs\.bat сам открывает закрытый порт|'open' !== 'opened'/,
     },
     {
         name: 'Адрес виртуальной машины предлагается друзьям',

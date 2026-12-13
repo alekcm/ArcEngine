@@ -104,3 +104,108 @@ export function portMatches(spec, wanted) {
     const range = /^(\d+)-(\d+)$/.exec(s);
     return !!range && wanted >= Number(range[1]) && wanted <= Number(range[2]);
 }
+
+// --- the firewall rules ------------------------------------------------------
+// netsh prints rules in the local language, so the blocks are matched by the
+// technology (TCP), the action (allow/разрешить) and the port numbers, never by
+// field order. Shared by the diagnosis tool and by the launcher (fs.bat asks
+// this module whether the port is actually open before the friends arrive).
+import { spawn } from 'node:child_process';
+
+export function netshOpenCommand(port) {
+    return `netsh advfirewall firewall add rule name="FS LAN ${port}" dir=in action=allow protocol=TCP localport=${port} profile=private`;
+}
+
+// { allow: [rule names], any: [other ports opened], error }: does an inbound
+// rule open `port`? An empty `allow` is the answer that mattered in the bug
+// report: Nemesis on 8090 had a rule, Forbidden Stars on 8080 never did.
+export function firewallRules(port) {
+    return new Promise(resolve => {
+        let child;
+        try {
+            child = spawn('netsh', ['advfirewall', 'firewall', 'show', 'rule', 'dir=in'], { windowsHide: true });
+        } catch (error) { return resolve({ error: error.message, allow: [], any: [] }); }
+        let out = '', err = '';
+        child.stdout.on('data', d => { out += d.toString(); });
+        child.stderr.on('data', d => { err += d.toString(); });
+        child.once('error', error => resolve({ error: error.message, allow: [], any: [] }));
+        child.once('close', () => {
+            if (err.trim()) return resolve({ error: err.trim().split('\n')[0], allow: [], any: [] });
+            const allow = [], other = [];
+            for (const block of out.split(/\n\s*\n/)) {
+                if (!/\bTCP\b/i.test(block)) continue;
+                if (!/(allow|разреш)/i.test(block)) continue;
+                const ports = [...block.matchAll(PORT_LINE)]
+                    .flatMap(m => m[1].split(',').map(x => x.trim())).filter(Boolean);
+                if (!ports.length) continue;
+                if (ports.some(spec => portMatches(spec, port))) {
+                    const name = /(?:rule name|имя правила)\s*:\s*([^\n]+)/i.exec(block);
+                    allow.push(name ? name[1].trim().slice(0, 60) : 'правило на порт ' + port);
+                } else other.push(...ports);
+            }
+            resolve({ allow: [...new Set(allow)], any: [...new Set(other)].slice(0, 6) });
+        });
+    });
+}
+
+// The firewall group the launcher's rule lives in — one toggle for both profiles
+// (a Wi-Fi network Windows marks as public would otherwise still block).
+export const FIREWALL_GROUP = 'Forbidden Stars (ArcEngine)';
+
+// Add the inbound rules. This is a no-op on other platforms.
+// The rule name contains spaces, so it must be one quoted argument: passing it
+// as `name=` + separate words makes Windows create a rule literally named "FS".
+export function openPort(port) {
+    return runNetsh([
+        ['advfirewall', 'firewall', 'add', 'rule', `name=FS LAN ${port}`, 'dir=in', 'action=allow',
+            'protocol=TCP', `localport=${port}`, 'profile=private'],
+        ['advfirewall', 'firewall', 'add', 'rule', `name=FS LAN ${port} (all profiles)`, 'dir=in',
+            'action=allow', 'protocol=TCP', `localport=${port}`, 'profile=domain,private,public'],
+    ]);
+}
+
+export function closePort(port) {
+    return runNetsh([
+        ['advfirewall', 'firewall', 'delete', 'rule', `name=FS LAN ${port}`],
+        ['advfirewall', 'firewall', 'delete', 'rule', `name=FS LAN ${port} (all profiles)`],
+    ]);
+}
+
+function runNetsh(argsList) {
+    return new Promise(resolve => {
+        let index = 0;
+        const next = () => {
+            if (index >= argsList.length) return resolve({ ok: true });
+            const args = argsList[index++];
+            let child;
+            try { child = spawn('netsh', args, { windowsHide: true }); }
+            catch (error) { return resolve({ ok: false, error: error.message }); }
+            let err = '';
+            child.stderr.on('data', d => { err += d.toString(); });
+            child.once('error', error => resolve({ ok: false, error: error.message }));
+            child.once('close', code => {
+                // Deleting a rule that does not exist is not a failure.
+                if (code === 0 || /не найден|not found|No rules/i.test(err)) { next(); return; }
+                resolve({ ok: false, error: err.trim().split('\n').pop() || ('код ' + code) });
+            });
+        };
+        next();
+    });
+}
+
+// The whole decision fs.bat needs before the friends arrive, as data:
+//   { state: 'not-windows' | 'unreadable' | 'open' | 'opened' | 'closed' | 'failed',
+//     allow: [...], any: [...], error }
+// The launcher only prints this; the LAN check calls it with a fake netsh, so the
+// rule that "Nemesis works but Forbidden Stars does not" is pinned by a test.
+export async function ensureFirewallPort(port, opts) {
+    const o = opts || {};
+    if (!o.windows) return { state: 'not-windows', allow: [], any: [] };
+    const rules = await firewallRules(port);
+    if (rules.error) return { state: 'unreadable', allow: [], any: [], error: rules.error };
+    if (rules.allow.length) return { state: 'open', allow: rules.allow, any: rules.any };
+    if (!o.admin) return { state: 'closed', allow: [], any: rules.any };
+    const res = await openPort(port);
+    if (!res.ok) return { state: 'failed', allow: [], any: rules.any, error: res.error };
+    return { state: 'opened', allow: [], any: rules.any };
+}

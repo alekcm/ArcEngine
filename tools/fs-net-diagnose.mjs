@@ -22,6 +22,9 @@ import * as childProcess from 'node:child_process';
 import { lanAddresses, portMatches, PORT_LINE } from './fs-net-address.mjs';
 
 const port = Number(process.argv[2]) || 8080;
+// Windows-only branches, but testable anywhere: FS_FORCE_WIN=1 pretends to be
+// Windows so the LAN check can exercise the netsh parsing without Windows.
+const ON_WINDOWS = process.platform === 'win32' || process.env.FS_FORCE_WIN === '1';
 const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\x1b[32m', ylw: '\x1b[33m', cyn: '\x1b[36m' };
 let problems = 0;
 
@@ -179,7 +182,7 @@ if (addresses.length && isUp) {
             'С этого же компьютера на свой адрес Windows идёт через петлю, минуя брандмауэр.'
             + ' Входящее соединение из сети проверяется ниже — по настоящим правилам.');
     }
-    if (process.platform === 'win32') {
+    if (ON_WINDOWS) {
         const rules = await firewallRules(port);
         if (rules.error) note('не удалось прочитать правила брандмауэра', rules.error);
         else if (rules.allow.length) ok('есть правило, открывающее порт ' + port, rules.allow.join('; '));
