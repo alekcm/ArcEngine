@@ -30,6 +30,7 @@ import { lanAddresses, inviteLink } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const NO_OPEN = process.argv.includes('--no-open');
+const STRICT_PORT = process.argv.includes('--strict-port');
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8080);
 // The port the server actually bound to (it may differ from PORT_BASE when the
@@ -1050,6 +1051,14 @@ function roomInvites(room) {
 
 function listen(port, attempt = 0) {
     server.once('error', err => {
+        // --strict-port: the caller already chose a free port and opened exactly
+        // that one in the firewall. Silently moving to the next port would leave
+        // the rule on the old one and the friends knocking on a closed door.
+        if (err.code === 'EADDRINUSE' && STRICT_PORT) {
+            console.error(`${C.red}Порт ${port} занят, а запуск с --strict-port: не подменяю его.${C.r}`);
+            console.error(`${C.dim}  Закройте программу, занявшую порт, или укажите другой: fs.bat 9000${C.r}`);
+            process.exit(1);
+        }
         if (err.code === 'EADDRINUSE' && attempt < 20) {
             console.log(`${C.dim}  порт ${port} занят, пробую ${port + 1}${C.r}`);
             // The callback of the failed listen() stays registered as a
@@ -1081,8 +1090,10 @@ function listen(port, attempt = 0) {
             console.log(`${C.dim}  Адрес вида 169.254.x.x значит «сеть есть, но DHCP не ответил».${C.r}`);
         }
         console.log(`${C.dim}  Другая комната: добавьте ?room=КОД к ссылке (код придумает хост).${C.r}`);
-        console.log(`${C.dim}  Не подключаются — разрешите Node.js в брандмауэре для своей сети${C.r}`
-            + `${C.dim} (частная сеть, порт ${port}).${C.r}`);
+        // fs.bat already opened the firewall port before this line is printed, so
+        // "allow Node.js in the firewall" here only contradicted the line above
+        // it. The real check is fs.bat --diag; point there instead of guessing.
+        console.log(`${C.dim}  Друзья не заходят? Запустите fs.bat --diag — он скажет, что именно мешает.${C.r}`);
         console.log(`${C.dim}  q + Enter — остановить (Ctrl+C свободен для копирования)${C.r}\n`);
         if (!NO_OPEN) {
             const cmd = process.platform === 'win32' ? 'cmd' : (process.platform === 'darwin' ? 'open' : 'xdg-open');

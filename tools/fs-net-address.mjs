@@ -25,6 +25,7 @@
 //     машин, петля и прочие нерабочие адреса уходят в конец.
 // ============================================================================
 import os from 'node:os';
+import net from 'node:net';
 
 // Имена адаптеров, которые ведут не в домашнюю сеть, а внутрь виртуальной
 // машины или служебного коммутатора. Регистр не важен: у Windows это
@@ -207,5 +208,33 @@ export async function ensureFirewallPort(port, opts) {
     if (!o.admin) return { state: 'closed', allow: [], any: rules.any };
     const res = await openPort(port);
     if (!res.ok) return { state: 'failed', allow: [], any: rules.any, error: res.error };
+    // Trust, but verify: netsh can accept the command and still not have the
+    // rule (a policy, a read-only store). The next launch would happily report
+    // "opened" again while friends still cannot connect.
+    const after = await firewallRules(port);
+    if (!after.error && !after.allow.length) {
+        return { state: 'failed', allow: [], any: rules.any, error: 'правило не появилось после добавления' };
+    }
     return { state: 'opened', allow: [], any: rules.any };
+}
+
+// The first free port from `start` up: does anybody accept a connection there?
+// Note what this does NOT catch: on Windows a port already listening on 0.0.0.0
+// can still be bound again, so a "free" answer is a hint, not a promise — the
+// server is started with --strict-port and reports a real collision instead of
+// quietly moving the game to a port whose firewall rule nobody opened.
+export function probePort(port, host = '127.0.0.1') {
+    return new Promise(resolve => {
+        const socket = net.connect({ host, port });
+        const done = free => { socket.destroy(); resolve(free); };
+        socket.setTimeout(600);
+        socket.once('connect', () => done(false));
+        socket.once('timeout', () => done(true));
+        socket.once('error', error => done(error.code === 'ECONNREFUSED'));
+    });
+}
+
+export async function firstFreePort(start, tries = 20) {
+    for (let i = 0; i < tries; i++) if (await probePort(start + i)) return start + i;
+    return start;
 }

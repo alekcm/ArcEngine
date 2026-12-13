@@ -122,6 +122,20 @@ const TABLE = [
         expected: /Node 18\.0–18\.3|ссылками-приглашениями для друзей/,
     },
     {
+        name: 'Правило открывается для запрошенного порта, а сервер уходит на другой',
+        file: 'addresses',
+        old: "export async function firstFreePort(start, tries = 20) {\n    for (let i = 0; i < tries; i++) if (await probePort(start + i)) return start + i;\n    return start;\n}",
+        replacement: "export async function firstFreePort(start, tries = 20) {\n    return start;\n}",
+        expected: /занятый порт пропускается|освободившийся порт|!==/,
+    },
+    {
+        name: 'Открытие порта не проверяется: «открыл» без правила',
+        file: 'addresses',
+        old: "    const after = await firewallRules(port);",
+        replacement: "    const after = { allow: ['не проверяем'] };",
+        expected: /если правило не появилось, это не «открыто»/,
+    },
+    {
         name: 'Запуск не открывает порт, хотя его нет (друзья не зайдут)',
         file: 'addresses',
         old: "    if (!o.admin) return { state: 'closed', allow: [], any: rules.any };",

@@ -11,6 +11,7 @@ rem    fs.bat                 -> port 8080 (or the next free one), browser opens
 rem    fs.bat 9000            -> port 9000
 rem    fs.bat 9000 --no-open  -> do not open a browser
 rem    fs.bat --diag          -> connection check instead of the game
+rem    fs.bat --link          -> the link to send friends (game already running)
 rem    fs.bat --no-firewall   -> do not touch the firewall rules
 rem
 rem  Why the firewall is handled here. Windows allows Node.js only on the ports
@@ -43,11 +44,14 @@ for %%A in (%*) do (
 echo %* | findstr /i /c:"--no-open" >nul && set "EXTRA=%EXTRA% --no-open"
 echo %* | findstr /i /c:"--no-firewall" >nul && set "EXTRA=%EXTRA% --no-firewall"
 echo %* | findstr /i /c:"--diag" >nul && set "EXTRA=%EXTRA% --diag"
+echo %* | findstr /i /c:"--link" >nul && set "EXTRA=%EXTRA% --link"
 
 rem --- administrator rights: needed only to open the firewall port -----------
-rem The diagnosis only reads the rules, so it never asks for elevation.
-echo %* | findstr /i /c:"--diag" >nul
-if errorlevel 1 (
+rem Only reading commands (--diag, --link) never ask for elevation.
+set "READ_ONLY="
+echo %* | findstr /i /c:"--diag" >nul && set "READ_ONLY=1"
+echo %* | findstr /i /c:"--link" >nul && set "READ_ONLY=1"
+if not defined READ_ONLY (
     net session >nul 2>&1
     if errorlevel 1 (
         if not defined FS_ELEVATED (

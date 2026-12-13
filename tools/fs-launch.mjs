@@ -24,7 +24,7 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import url from 'node:url';
-import { lanAddresses, ensureFirewallPort, netshOpenCommand } from './fs-net-address.mjs';
+import { lanAddresses, ensureFirewallPort, netshOpenCommand, firstFreePort } from './fs-net-address.mjs';
 
 const HERE = path.dirname(url.fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -32,7 +32,10 @@ const C = { r: '\x1b[0m', b: '\x1b[1m', dim: '\x1b[2m', red: '\x1b[31m', grn: '\
 
 const args = process.argv.slice(2);
 const argPort = args.find(a => /^--port=\d+$/.test(a));
-const port = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8080);
+const wanted = argPort ? Number(argPort.split('=')[1]) : (Number(process.env.PORT) || 8080);
+// The firewall rule must be for the port the game will ACTUALLY use, so the
+// free port is chosen here, once, and the server is told not to move.
+const port = await firstFreePort(wanted);
 const withFirewall = !args.includes('--no-firewall');
 
 // Is this console already elevated? `net session` succeeds only for an
@@ -67,7 +70,7 @@ async function ensureFirewall() {
         return true;
     }
     if (res.state === 'opened') {
-        console.log(`${C.grn}  Брандмауэр: порт ${port} был закрыт — открыл его для входящих.${C.r}`);
+        console.log(`${C.grn}  Брандмауэр: порт ${port} был закрыт — открыл его для входящих (проверено).${C.r}`);
         return true;
     }
     if (res.state === 'unreadable') {
@@ -89,18 +92,39 @@ async function ensureFirewall() {
     return false;
 }
 
-if (args.includes('--diag')) {
+// --link: the host runs the game already and only wants the address to send the
+// friends. Printing it here (instead of "copy selected text" and accidentally
+// returning the localhost line) keeps their own tab in place.
+if (args.includes('--link')) {
+    const list = lanAddresses();
+    const fw = await ensureFirewallPort(port, { windows: ON_WINDOWS, admin: await isAdmin() });
+    console.log('');
+    if (fw.state === 'closed' || fw.state === 'failed') {
+        console.log(`${C.ylw}  Брандмауэр: порт ${port} закрыт — друзья по ссылке не зайдут.${C.r}`);
+        console.log(`${C.dim}  Запустите fs.bat (он попросит права и откроет порт).${C.r}`);
+    } else if (fw.state === 'opened') {
+        console.log(`${C.grn}  Брандмауэр: порт ${port} открыт.${C.r}`);
+    }
+    if (!list.length) {
+        console.log(`${C.red}  Сетевого адреса нет — отправлять нечего.${C.r}`);
+    } else {
+        console.log(`${C.b}  Ссылка для друзей (отправьте её в чат):${C.r}`);
+        for (const item of list) {
+            console.log(`    ${C.grn}${C.b}http://${item.address}:${port}/${C.r} ${C.dim}(${item.iface})${C.r}`);
+        }
+        console.log(`${C.dim}  Откройте её у себя только для проверки: друзьям она откроет тот же общий зал.${C.r}`);
+        console.log(`${C.dim}  Свой код комнаты виден в вашем окне игры — добавьте ?room=КОД, если играете не в общей.${C.r}`);
+    }
+    console.log('');
+    process.exit(0);
+} else if (args.includes('--diag')) {
     // The full diagnosis, same code the old fs-diag.bat ran.
     const child = spawn(process.execPath, [path.join(HERE, 'fs-net-diagnose.mjs'), String(port)], { stdio: 'inherit' });
     child.once('exit', code => process.exit(code || 0));
 } else {
     await ensureFirewall();
-    const addresses = printAddresses();
-    if (addresses.length) {
-        console.log(`${C.dim}  Ссылка для друзей появится ниже, после запуска сервера:${C.r}`
-            + ` ${C.grn}${C.dim}http://${addresses[0].address}:${port}/${C.r}`);
-    }
-    const server = spawn(process.execPath, [path.join(HERE, 'fs-server.mjs'), '--port=' + port,
+    printAddresses();
+    const server = spawn(process.execPath, [path.join(HERE, 'fs-server.mjs'), '--port=' + port, '--strict-port',
         ...(args.includes('--no-open') ? ['--no-open'] : [])], { stdio: 'inherit' });
     // The console belongs to the server from here: q+Enter stops it, Ctrl+C is
     // left alone (it is the copy shortcut), exactly as before.

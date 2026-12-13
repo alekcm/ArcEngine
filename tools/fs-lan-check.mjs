@@ -20,7 +20,7 @@ import url from 'node:url';
 import { createEngineContext } from './fs-engine.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
-import { lanAddresses, inviteLink, portMatches, ensureFirewallPort, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
+import { lanAddresses, inviteLink, portMatches, ensureFirewallPort, firstFreePort, PORT_LINE as FS_PORT_LINE } from './fs-net-address.mjs';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 const FS_TEST_ENGINE = createEngineContext();
@@ -949,12 +949,19 @@ try {
     // 8090, Forbidden Stars does not on 8080" — checked on the decision function
     // the launcher prints, with a fake netsh on PATH.
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-netsh-'));
+    const bin2 = fs.mkdtempSync(path.join(os.tmpdir(), 'fs-netsh2-'));
     const record = path.join(bin, 'added.log');
-    const netshSays = (body) => {
+    // A stateful fake netsh: `add rule` makes the rule visible to the next
+    // `show rule`, exactly like the real one — the launcher re-reads the rules
+    // after adding, and a fake that always said "nothing" would fail that step.
+    const netshSays = (body, opts) => {
+        const o = opts || {};
         fs.writeFileSync(path.join(bin, 'netsh'), '#!/bin/sh\ncase "$*" in\n'
-            + '  *"show rule"*) ' + body + ';;\n'
-            + `  *"add rule"*) ( IFS='|'; echo "$*" ) >> ${JSON.stringify(record)}; exit 0;;\n`
-            + '  *"delete rule"*) exit 1;;\n'
+            + `  *"show rule"*) if [ -f ${JSON.stringify(record)} ]; then `
+            + `printf 'Rule Name:   FS LAN 8080\\nProtocol:  TCP\\nLocalPort:  8080\\nAction:  Allow\\n'; `
+            + `else ${body}; fi;;\n`
+            + `  *"add rule"*) ${o.ignoreAdd ? 'exit 0' : `( IFS='|'; echo "$*" ) >> ${JSON.stringify(record)}`};;\n`
+            + '  *"delete rule"*) rm -f ' + JSON.stringify(record) + '; exit 1;;\n'
             + 'esac\n');
         fs.chmodSync(path.join(bin, 'netsh'), 0o755);
     };
@@ -981,6 +988,7 @@ try {
     assert.equal(notAdmin.state, 'closed', 'без администратора порт не открывается втихую');
     assert.ok(!fs.existsSync(record), 'без администратора netsh не вызывается');
     // 3. Already open: nothing is touched.
+    fs.rmSync(record, { force: true });
     netshSays("printf 'Rule Name:   FS LAN 8080\\nProtocol:  TCP\\nLocalPort:  8080\\nAction:  Allow\\n'");
     const open = await withFakeNetsh(() => ensureFirewallPort(8080, { windows: true, admin: true }));
     assert.equal(open.state, 'open', 'открытый порт распознан');
@@ -988,6 +996,32 @@ try {
     // 4. Not Windows: the whole check is skipped, never a crash.
     assert.equal((await ensureFirewallPort(8080, { windows: false, admin: true })).state, 'not-windows', 'вне Windows проверка пропускается');
     fs.rmSync(bin, { recursive: true, force: true });
+    fs.rmSync(bin2, { recursive: true, force: true });
+
+    // netsh can accept the command and still not have the rule (a policy, a
+    // read-only store). Claiming "opened" would repeat the whole bug: the host
+    // believes the port is open while every friend is refused.
+    const noLanding = path.join(bin2, 'netsh');
+    fs.mkdirSync(bin2, { recursive: true });
+    fs.writeFileSync(noLanding, '#!/bin/sh\ncase "$*" in\n  *"show rule"*) exit 0;;\n  *"add rule"*) exit 0;;\n  *"delete rule"*) exit 1;;\nesac\n');
+    fs.chmodSync(noLanding, 0o755);
+    const before = process.env.PATH;
+    process.env.PATH = bin2 + path.delimiter + before;
+    let notLanded;
+    try { notLanded = await ensureFirewallPort(8080, { windows: true, admin: true }); }
+    finally { process.env.PATH = before; }
+    assert.equal(notLanded.state, 'failed', 'если правило не появилось, это не «открыто»');
+    assert.match(notLanded.error || '', /не появилось/, 'сказано, что правило не появилось');
+
+    // The firewall rule must be for the port the game ACTUALLY uses. This bit
+    // the launch once: port 8080 was busy, the server moved to 8081, and the
+    // rule stayed on 8080 — friends knocked on a closed door.
+    const busy = net.createServer();
+    await new Promise(resolve => busy.listen(0, '127.0.0.1', resolve));
+    const busyPort = busy.address().port;
+    assert.equal(await firstFreePort(busyPort), busyPort + 1, 'занятый порт пропускается');
+    await new Promise(resolve => busy.close(resolve));
+    assert.equal(await firstFreePort(busyPort), busyPort, 'освободившийся порт не пропускается');
 
     // The diagnosis must not lie about the firewall. A request from this machine
     // to its own address goes through the loopback and never reaches Windows
@@ -1010,6 +1044,10 @@ try {
 } catch (error) {
     console.error('  LAN: FAIL — ' + (error && error.stack || error));
     process.exitCode = 1;
+    // A failing assertion must not leave the check hanging: an open probe socket
+    // or a pending connection kept the process alive for two minutes, and the
+    // mutation runner (30 s budget) then saw "timeout" instead of "caught".
+    process.exit(1);
 } finally {
     for (const client of clients) client.socket.destroy();
     if (server) {

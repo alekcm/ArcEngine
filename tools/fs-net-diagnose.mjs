@@ -161,6 +161,16 @@ if (!addresses.length) {
             reachable.push(ip);
         }
     }
+    // Transparency: an address that is filtered out can still be the RIGHT one
+    // (a second router, a phone hotspot named oddly). Say what was skipped, with
+    // the exact way to test it, instead of silently hiding it.
+    const all = lanAddresses({ includeVirtual: true }).map(i => i.address);
+    const skipped = all.filter(a => !addresses.some(i => i.address === a));
+    if (skipped.length) {
+        note('не предлагаю друзьям адреса: ' + skipped.join(', '),
+            'Это адаптеры виртуальных машин или без DHCP — обычно они недоступны другим. '
+            + 'Если это ваша настоящая сеть, проверьте вручную: откройте у друга http://' + skipped[0] + ':' + port + '/');
+    }
     if (reachable.length) console.log(`\n  ${C.dim}ссылка для друзей: ${C.r}${C.grn}http://${reachable[0]}:${port}/${C.r}`);
     else note('ссылки для друзей нет: ни один сетевой адрес не принял подключение',
         'Ссылку отправлять некуда, пока не исправлено то, что выше (обычно брандмауэр).');
