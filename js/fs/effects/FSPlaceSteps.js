@@ -98,7 +98,7 @@ class PlaceSteps {
         // strike. A model dropped from orbit came from nowhere: it has no area
         // to retreat to.
         if (step.mayBattle && typeof R.queueEffectCombat === 'function') {
-            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(o => o !== seat);
+            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(o => Teams.of(state).isFoe(seat, o));
             if (enemies.length === 1) R.queueEffectCombat(state, seat, enemies[0], area, arrivals);
         }
         step.done = true;

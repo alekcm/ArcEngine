@@ -9,7 +9,7 @@
 //  node tools/check.mjs --lan      real-server identity and reconnect checks
 //  node tools/check.mjs --screens  the screens only (fs-screens.mjs)
 //  node tools/check.mjs --walk     the walk only (fs-walk.mjs): a party through the client's eyes
-//  node tools/check.mjs --play     bot games, level arena and every persona's mirrored-game check
+//  node tools/check.mjs --play     bot games, level arena (duels and 2×2 teams) and every persona's mirrored-game check
 //
 //  Types: TypeScript checks the JS via JSDoc — tsconfig.json (game) and
 //  _utils/editor/tsconfig.json (editor). TypeScript is not a project dependency:
@@ -57,6 +57,12 @@ const STEPS = [
   // parties (the seats alternate). The evaluation must beat the random choice —
   // the gate fails when it wins fewer than half of the decided parties.
   { flag: '--play', title: 'арена ботов', run: () => spawnSync(process.execPath, ['tools/fs-bot-arena.mjs', '--games=16', '--quiet', '--expect=0.5'], { cwd: ROOT, stdio: 'inherit' }) },
+  // The same arena at the team table (2×2): two «Обычный» bots against two «Новичок» ones.
+  // The gate is looser than the duel's — shared tokens and a teammate make a party less
+  // decisive — but a team of evaluating bots must not lose to a random one, and the
+  // bots must play the team table through (an illegal command they must make, or a
+  // bot with nothing to do, stops the arena with an error).
+  { flag: '--play', title: 'арена ботов: команды 2×2', run: () => spawnSync(process.execPath, ['tools/fs-bot-arena.mjs', '--teams', '--games=16', '--quiet', '--expect=0.4'], { cwd: ROOT, stdio: 'inherit' }) },
   // Every faction doctrine plays both seats over the interactive and ready setups.
   { flag: '--play', title: 'зеркальные партии всех доктрин', run: () => spawnSync(process.execPath, ['tools/fs-bot-persona-check.mjs'], { cwd: ROOT, stdio: 'inherit' }) },
 ];

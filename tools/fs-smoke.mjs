@@ -821,6 +821,34 @@ try {
     fail(e.message);
 }
 
+// --- the teams of a party: one object ----------------------------------------
+section('команды партии: один объект');
+try {
+    // Кто чей союзник и противник — вопрос Teams: правила, панель и боты не
+    // читают state.teams руками и не сравнивают места через `!==`, где речь о
+    // противнике. А победившая команда — поле GameOutcome (`winnerTeam`).
+    const rules = [
+        { name: 'команды мест', owners: new Set(['js/fs/core/FSTeams.js']), re: /\b(?:state|view|st)\.teams\b/g },
+        { name: 'победившая команда', owners: new Set(['js/fs/core/FSGameOutcome.js']), re: /\.winnerTeam\b/g },
+    ];
+    const offenders = [];
+    for (const file of htmlFiles().filter(f => f.endsWith('.js') && !f.startsWith('libs/'))) {
+        const text = fs.readFileSync(path.join(ROOT, file), 'utf8');
+        for (const rule of rules) {
+            if (rule.owners.has(file)) continue;
+            let m;
+            while ((m = rule.re.exec(text))) {
+                const line = text.slice(0, m.index).split('\n').length;
+                offenders.push(rule.name + ': ' + file + ':' + line);
+            }
+        }
+    }
+    if (offenders.length) throw new Error(offenders.slice(0, 4).join('; '));
+    ok('команды мест спрашивают у Teams, победившую команду — у GameOutcome');
+} catch (e) {
+    fail(e.message);
+}
+
 // --- the building of the board: one object -----------------------------------
 section('сборка карты: один объект');
 try {

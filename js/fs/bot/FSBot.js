@@ -29,7 +29,7 @@
 
 /* global FS_RULES, FS_CATALOG, FS_REQUISITIONS, FS_BOT_PERSONAS, FS_EFFECTS, FSBotBrain, PhasePlan, MarchPlan, OrderContext, OrderMove, OrderTally, OrderDeal, CombatTurn,
    CombatSides, CombatHooks, CombatCards, CombatOutcome, BattleField, Question, StrikeDamage, GameOutcome, GamePhase, EventPhase,
-   EventRound, BoardSetup, Purchases, DeployScope, UpgradeOrder, TileGeometry */
+   EventRound, BoardSetup, Purchases, DeployScope, UpgradeOrder, TileGeometry, Teams */
 
 const FS_BOT = {
     /** The default difficulty for a newly added bot. */
@@ -275,7 +275,8 @@ class FSBot {
         const me = view.players[seat];
         const targets = B.targets(view, seat);
         const exposed = B.exposed(view, seat);
-        const leader = B.leader(view);
+        const leaders = B.leaders(view);
+        const teams = Teams.of(view);
         const endgame = roundsLeft <= 2 || progress >= 0.65;
         const out = [];
         // Grab: the cheapest of my tokens that are not mine yet — the steps to
@@ -293,14 +294,14 @@ class FSBot {
         if (endgame) { grab += 6 * (trig.endgame || 1); grabTrigger = 'endgame'; }
         const target = nearest ? nearest.id : null;
         out.push({ kind: 'grab', target, score: grab, trigger: grabTrigger });
-        // Attack: one of the others.
+        // Attack: one of the foes (a teammate is never attacked).
         for (const p of view.players) {
-            if (p.seat === seat || p.eliminated) continue;
+            if (!teams.isFoe(seat, p.seat) || p.eliminated) continue;
             let s = 5 * w.aggression * tempo;
             let trigger = null;
             const grudge = this.memory.grudges[p.seat] || 0;
             if (grudge > 0.4) { s += grudge * 3 * (trig.grudge || 1); trigger = 'grudge'; }
-            if (leader === p.seat) { s += 4 * (trig.leader || 1) * (1 + progress); trigger = 'leader'; }
+            if (leaders.includes(p.seat)) { s += 4 * (trig.leader || 1) * (1 + progress); trigger = 'leader'; }
             let steps = Infinity;
             for (const sys of B.systemsOf(view, p.seat)) steps = Math.min(steps, B.reach(view, seat, sys).steps);
             if (Number.isFinite(steps)) s += Math.max(0, 3 - steps);
@@ -446,8 +447,9 @@ class FSBot {
     foeAnswer(view, opts, rnd) {
         const plan = this.memory.plan;
         if (plan && plan.foe !== null && opts.includes(plan.foe)) return plan.foe;
-        const leader = this.brain.leader(view);
-        if (leader !== null && leader !== this.seat && opts.includes(leader)) return leader;
+        const teams = Teams.of(view);
+        const leader = this.brain.leaders(view).find(s => teams.isFoe(this.seat, s) && opts.includes(s));
+        if (leader !== undefined) return leader;
         return botPick(rnd, opts);
     }
 
@@ -558,7 +560,7 @@ class FSBot {
             }, 0);
         }
         if (option.kind === 'rout') {
-            return 1 + R.unitsAt(view, option.system, option.pos).filter(unit => unit.seat !== this.seat && !unit.routed)
+            return 1 + R.unitsAt(view, option.system, option.pos).filter(unit => Teams.of(view).isFoe(this.seat, unit.seat) && !unit.routed)
                 .reduce((sum, unit) => sum + this.brain.unitValue(R.unitOf(view, unit)) * 0.25, 0);
         }
         if (option.kind === 'order-upgrade') {
@@ -634,8 +636,9 @@ class FSBot {
                 const other = across && R.system(view, across);
                 const tile = FS_CATALOG.tile(sys.tile);
                 const otherTile = other && FS_CATALOG.tile(other.tile);
-                const homeBorderToFoe = (tile && tile.home === faction && other && other.owner !== seat)
-                    || (otherTile && otherTile.home === faction && sys.owner !== seat);
+                const teams = Teams.of(view);
+                const homeBorderToFoe = (tile && tile.home === faction && other && teams.isFoe(seat, other.owner))
+                    || (otherTile && otherTile.home === faction && teams.isFoe(seat, sys.owner));
                 const score = this.borderWorth(view, sys.id, across) + (homeBorderToFoe ? 1.5 : 0);
                 options.push({ system: sys.id, side, score: score + rnd() * 0.5 });
             }
@@ -735,7 +738,9 @@ class FSBot {
         const me = view.players[seat];
         const faction = me.faction;
         const mine = view.systems.filter(s => s.owner === seat);
-        const theirs = view.systems.filter(s => s.owner !== seat && s.owner !== undefined && s.owner !== null);
+        // The tiles of the foes: a teammate's tile is no neighbour to keep away from.
+        const theirs = view.systems.filter(s => s.owner !== seat && s.owner !== undefined && s.owner !== null
+            && Teams.of(view).isFoe(seat, s.owner));
         const homeSystem = mine.find(s => {
             const placed = FS_CATALOG.tile(s.tile);
             return placed && placed.home === faction;
@@ -858,7 +863,7 @@ class FSBot {
         const pair = [[aId, bId], [bId, aId]];
         let worth = 0;
         for (const [from, to] of pair) {
-            const foes = view.players.filter(p => p.seat !== seat && !p.eliminated);
+            const foes = view.players.filter(p => Teams.of(view).isFoe(seat, p.seat) && !p.eliminated);
             let foePower = 0;
             for (const p of foes) foePower += B.presence(view, p.seat, from).power;
             const myStake = this.stakeAt(view, to);
@@ -884,8 +889,8 @@ class FSBot {
     interestAt(view, systemId) {
         const R = this.R, seat = this.seat;
         let interest = 0;
-        for (const o of view.objectives || []) if (o.system === systemId && R.objectiveOwnerSeat(view, o) === seat && R.control(view, seat, o.system, o.area) !== 'friendly') interest += 2;
-        for (const u of view.units) if (u.seat !== seat && u.system === systemId) interest += 0.3;
+        for (const o of view.objectives || []) if (o.system === systemId && Teams.of(view).sameTeam(R.objectiveOwnerSeat(view, o), seat) && !R.objectiveCollector(view, o)) interest += 2;
+        for (const u of view.units) if (Teams.of(view).isFoe(seat, u.seat) && u.system === systemId) interest += 0.3;
         return interest;
     }
 
@@ -938,8 +943,9 @@ class FSBot {
         const worlds = sys.areas.filter(a => a.world), voids = sys.areas.filter(a => !a.world);
         let foeGround = 0, foeShips = 0, foeValueGround = 0, foeValueShips = 0, foeStructures = 0, foeNear = 0;
         const foeSeats = new Set();
+        const teams = Teams.of(view);
         for (const u of view.units) {
-            if (u.seat === seat) continue;
+            if (!teams.isFoe(seat, u.seat)) continue;
             const def = R.unitOf(view, u);
             if (u.system === systemId) {
                 if (def && def.type === 'ship') { foeShips += B.unitPower(def); foeValueShips += B.unitValue(def); }
@@ -948,7 +954,7 @@ class FSBot {
             } else if (neighbours.includes(u.system)) foeNear += B.unitPower(def);
         }
         for (const s of view.structures) {
-            if (s.seat === seat) continue;
+            if (!teams.isFoe(seat, s.seat)) continue;
             if (s.system === systemId) { foeStructures++; foeSeats.add(s.seat); }
         }
         // Who of mine may arrive by an advance here: the ships from the system
@@ -967,7 +973,8 @@ class FSBot {
             if (o.system !== systemId) continue;
             const owner = R.objectiveOwnerSeat(view, o);
             const control = R.control(view, seat, o.system, o.area);
-            if (owner === seat) { if (control !== 'friendly') myTargets.push({ pos: o.area, defence: 0 }); }
+            // The tokens of the team are mine to collect: mine, or a teammate's.
+            if (teams.sameTeam(owner, seat)) { if (!R.objectiveCollector(view, o)) myTargets.push({ pos: o.area, defence: 0 }); }
             else theirTokens.push({ pos: o.area, owner, mine: control === 'friendly' });
         }
         for (const t of myTargets) for (const s of foeSeats) t.defence += B.powerAt(view, s, systemId, t.pos);
@@ -981,7 +988,7 @@ class FSBot {
         const deployLimit = factory ? R.deployLimit(view, seat, systemId) : 0;
         const top = sys.tokens.length ? sys.tokens[sys.tokens.length - 1] : null;
         return { sys, mine, foePower: foeGround + foeShips, foeGround, foeShips, foeValueGround, foeValueShips, foeStructures, foeNear, foeSeats, arrive,
-            myTargets, theirTokens, income, assets, worldsFree, worldsMine, factory, deployLimit, neighbours, topFoe: top && top.seat !== seat ? top.seat : null };
+            myTargets, theirTokens, income, assets, worldsFree, worldsMine, factory, deployLimit, neighbours, topFoe: top && teams.isFoe(seat, top.seat) ? top.seat : null };
     }
 
     /** The worth of one order in one system for this character and this plan, in materiel. */
@@ -1150,9 +1157,9 @@ class FSBot {
     }
 
     enemyAt(view, system, pos) {
-        const seat = this.seat;
-        return view.units.some(u => u.seat !== seat && u.system === system && u.area === pos)
-            || view.structures.some(s => s.seat !== seat && s.system === system && s.area === pos);
+        const seat = this.seat, teams = Teams.of(view);
+        return view.units.some(u => teams.isFoe(seat, u.seat) && u.system === system && u.area === pos)
+            || view.structures.some(s => teams.isFoe(seat, s.seat) && s.system === system && s.area === pos);
     }
 
     advance(view, rnd, order) {
@@ -1186,9 +1193,10 @@ class FSBot {
     strikeWorth(view, t) {
         const R = this.R, B = this.brain, seat = this.seat;
         let worth = 1;
-        for (const u of view.units) if (u.seat !== seat && u.system === t.system && u.area === t.pos) worth += B.unitValue(R.unitOf(view, u)) * 0.5;
-        for (const s of view.structures) if (s.seat !== seat && s.system === t.system && s.area === t.pos) worth += s.type === 'city' ? 2 : 1.5;
-        const myToken = (view.objectives || []).some(o => o.system === t.system && o.area === t.pos && R.objectiveOwnerSeat(view, o) === seat);
+        const teams = Teams.of(view);
+        for (const u of view.units) if (teams.isFoe(seat, u.seat) && u.system === t.system && u.area === t.pos) worth += B.unitValue(R.unitOf(view, u)) * 0.5;
+        for (const s of view.structures) if (teams.isFoe(seat, s.seat) && s.system === t.system && s.area === t.pos) worth += s.type === 'city' ? 2 : 1.5;
+        const myToken = (view.objectives || []).some(o => o.system === t.system && o.area === t.pos && teams.sameTeam(R.objectiveOwnerSeat(view, o), seat));
         if (myToken) worth += 3;
         return worth;
     }
@@ -1267,7 +1275,7 @@ class FSBot {
             if (hostile) {
                 // Enough to win with a margin, not a unit more than the world holds after the battle.
                 let theirPower = 0;
-                for (const s of R.warSeatsAt(view, sys.id, area.pos)) if (s !== seat) theirPower += B.powerAt(view, s, sys.id, area.pos);
+                for (const s of R.warSeatsAt(view, sys.id, area.pos)) if (Teams.of(view).isFoe(seat, s)) theirPower += B.powerAt(view, s, sys.id, area.pos);
                 const ways = new Set(can.filter(u => u.system !== active).map(u => u.system));
                 const way = [...ways].sort((a, b) => B.powerOf(view, can.filter(u => u.system === b)) - B.powerOf(view, can.filter(u => u.system === a)))[0] || null;
                 const sorted = byPower(can.filter(u => u.system === active || u.system === way));
@@ -1306,12 +1314,13 @@ class FSBot {
         const groupPower = defs.reduce((s, d) => s + B.unitPower(d), 0);
         const groupValue = defs.reduce((s, d) => s + B.unitValue(d), 0);
         const ground = defs.some(d => d && d.type !== 'ship');
-        const myToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && R.objectiveOwnerSeat(view, o) === seat);
-        const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && R.objectiveOwnerSeat(view, o) !== seat);
+        const teams = Teams.of(view);
+        const myToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && teams.sameTeam(R.objectiveOwnerSeat(view, o), seat));
+        const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && teams.isFoe(seat, R.objectiveOwnerSeat(view, o)));
         const objW = w.objective * (1 + (GamePhase.of(view).progress || 0));
         let score = 0;
         if (hostile) {
-            const foes = [...R.warSeatsAt(view, sys.id, area.pos)].filter(s => s !== seat);
+            const foes = [...R.warSeatsAt(view, sys.id, area.pos)].filter(s => teams.isFoe(seat, s));
             let theirPower = 0, theirValue = 0;
             for (const s of foes) {
                 theirPower += B.powerAt(view, s, sys.id, area.pos);
@@ -1353,7 +1362,7 @@ class FSBot {
                     const world = R.area(sys, a.pos);
                     if (!world || !world.world) continue;
                     const state = R.areaState(view, seat, sys.id, a.pos);
-                    if ((view.objectives || []).some(o => o.system === sys.id && o.area === a.pos && R.objectiveOwnerSeat(view, o) === seat) && state !== 'friendly') interest += 6 * objW;
+                    if ((view.objectives || []).some(o => o.system === sys.id && o.area === a.pos && teams.sameTeam(R.objectiveOwnerSeat(view, o), seat)) && state !== 'friendly') interest += 6 * objW;
                     else if (state === 'enemy') interest += 2;
                     else if (state !== 'friendly') interest += 1;
                 }
@@ -1377,12 +1386,12 @@ class FSBot {
             const from = R.area(R.system(view, u.system), u.area);
             if (from && from.world) {
                 score -= 1 + (from.world.materiel || 0) * 1.5 + (from.world.assets || []).length;
-                const theirs = (view.objectives || []).find(o => o.system === u.system && o.area === u.area && R.objectiveOwnerSeat(view, o) !== seat);
+                const theirs = (view.objectives || []).find(o => o.system === u.system && o.area === u.area && teams.isFoe(seat, R.objectiveOwnerSeat(view, o)));
                 if (theirs) {
-                    const threat = B.reach(view, R.objectiveOwnerSeat(view, theirs), u.system).near;
+                    const threat = B.threatOn(view, R.objectiveOwnerSeat(view, theirs), u.system).near;
                     score -= (threat > 0 ? 6 : 2) * w.turtle;
                 }
-                const mine = (view.objectives || []).some(o => o.system === u.system && o.area === u.area && R.objectiveOwnerSeat(view, o) === seat);
+                const mine = (view.objectives || []).some(o => o.system === u.system && o.area === u.area && teams.sameTeam(R.objectiveOwnerSeat(view, o), seat));
                 if (mine) score -= 18 * objW;  // my own token, held until the refresh collects it
             }
         }
@@ -1437,7 +1446,7 @@ class FSBot {
         // The big ones late, the small ones early: a greedy character waits for the titan.
         if ((def.kl || 0) >= 2) want += (GamePhase.of(view).progress || 0) * 2 * w.tech;
         // A world with their token: a guard; a world with my units already: a stack.
-        const theirToken = (view.objectives || []).some(o => o.system === sys.id && o.area === pos && R.objectiveOwnerSeat(view, o) !== seat);
+        const theirToken = (view.objectives || []).some(o => o.system === sys.id && o.area === pos && Teams.of(view).isFoe(seat, R.objectiveOwnerSeat(view, o)));
         if (ground && theirToken) want += 1.5 * w.turtle;
         return want;
     }
@@ -1497,7 +1506,7 @@ class FSBot {
                 for (const area of sys.areas) {
                     if (!area.world || !R.canPlaceStructure(view, seat, sys.id, area.pos).ok) continue;
                     let want = 0;
-                    const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && R.objectiveOwnerSeat(view, o) !== seat);
+                    const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && Teams.of(view).isFoe(seat, R.objectiveOwnerSeat(view, o)));
                     if (type === 'city') {
                         if (cities >= 3) want = -2;
                         else want = (4 + (3 - cities)) * w.tech * (1.3 - progress) * (cities >= (ch.build.cities || 2) ? 0.5 : 1);
@@ -1510,7 +1519,7 @@ class FSBot {
                         if (factories.length >= 4) want -= 3;
                     } else {
                         if (theirToken) {
-                            const threat = B.reach(view, R.objectiveOwnerSeat(view, theirToken), sys.id).near;
+                            const threat = B.threatOn(view, R.objectiveOwnerSeat(view, theirToken), sys.id).near;
                             want = 3 * w.turtle + (threat > 0 ? 2 : 0) + ((ch.build.bastions || 0) > 0 ? 1.5 : 0);
                         } else want = 0.5 * w.turtle;
                     }
@@ -1683,7 +1692,7 @@ class FSBot {
                 const theirs = B.powerAt(view, foeSeat, field.system, field.pos);
                 const odds = B.odds(mine, theirs, side === 'attacker');
                 const closeness = 1 - Math.min(1, Math.abs(odds - 0.5) * 2.2);
-                const myToken = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos && R.objectiveOwnerSeat(view, o) === seat);
+                const myToken = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos && Teams.of(view).sameTeam(R.objectiveOwnerSeat(view, o), seat));
                 const stake = 1 + (myToken ? 1 : 0) + (side === 'defender' ? 0.5 : 0);
                 const candidates = [];
                 for (let k = 0; k <= max; k++) candidates.push({ count: k, score: k * 1.4 * closeness * stake - k * (0.8 + 0.4 * w.turtle) * 0.6 });
@@ -1720,7 +1729,7 @@ class FSBot {
             const candidates = targets.map(t => {
                 const state = R.areaState(view, seat, t.system, t.pos);
                 let foes = 0;
-                for (const p of view.players) if (p.seat !== seat) foes += B.presence(view, p.seat, t.system).power;
+                for (const p of view.players) if (Teams.of(view).isFoe(seat, p.seat)) foes += B.presence(view, p.seat, t.system).power;
                 return { t, score: (state === 'friendly' ? 3 : 1) - foes * 0.3 + rnd() * 0.3 };
             });
             const pick = this.choose(rnd, candidates, 'retreat');

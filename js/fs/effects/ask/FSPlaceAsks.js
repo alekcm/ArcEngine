@@ -411,7 +411,7 @@ class PlaceAsks {
     static sabotage(effects, f) {
         const { state, seat } = f;
         // A sacrifice can only buy the effect in a system with a target.
-        const targets = new Set(state.structures.filter(s => s.seat !== seat).map(s => s.system));
+        const targets = new Set(state.structures.filter(s => Teams.of(state).isFoe(seat, s.seat)).map(s => s.system));
         /** @type {any[]} */
         const list = state.units.filter(u => u.seat === seat && !u.routed && targets.has(u.system)).map(u => u.id);
         if (!list.length) return null;

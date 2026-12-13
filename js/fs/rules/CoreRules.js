@@ -92,6 +92,25 @@ class CoreRules {
     }
 
     /**
+     * The player who may collect an objective token: the owner — and, in a team
+     * game, his teammate: the tokens of a team are common, whoever of the two
+     * holds the world alone takes the token. Null while nobody of the team does.
+     */
+    objectiveCollector(state, objective) {
+        const owner = this.objectiveOwnerSeat(state, objective);
+        if (owner < 0) return null;
+        for (const seat of Teams.of(state).members(owner)) {
+            if (this.control(state, seat, objective.system, objective.area) === 'friendly') return state.players[seat];
+        }
+        return null;
+    }
+
+    /** The teams of a party: who is a foe, who is a teammate (every player alone in a free-for-all). */
+    teams(state) {
+        return Teams.of(state);
+    }
+
+    /**
      * The seat whose decision the game waits for right now: the excess of an
      * area, the question of an effect, the hits of an orbital strike, the step
      * of a combat, the placement of a tile, the event of the refresh or the
@@ -202,15 +221,17 @@ class CoreRules {
                 && /культист/i.test((this.unitOf(state, u) || {}).name || '')).length;
         }
         if (kind === 'reinforcement') return this.engine.player(state, seat).assetCount('reinforcement');
+        // «Враг» — тот, кто не в команде: союзник в системе не делает её смешанной.
+        const teams = Teams.of(state);
         if (kind === 'mixedSystem') {
             return state.systems.filter(sys => {
                 const mine = state.units.some(u => u.system === sys.id && u.seat === seat);
-                const theirs = state.units.some(u => u.system === sys.id && u.seat !== seat);
+                const theirs = state.units.some(u => u.system === sys.id && teams.isFoe(seat, u.seat));
                 return mine && theirs;
             }).length;
         }
         if (kind === 'noFoeSystem') {
-            return state.systems.filter(sys => !state.units.some(u => u.system === sys.id && u.seat !== seat)).length;
+            return state.systems.filter(sys => !state.units.some(u => u.system === sys.id && teams.isFoe(seat, u.seat))).length;
         }
         return 0;
     }

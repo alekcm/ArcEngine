@@ -189,6 +189,43 @@ const TABLE = [
         replacement: 'if (addresses.length && isUp) {\n    if (isUp) {\n        const local = await get(\'127.0.0.1\');',
         expected: /правила брандмауэра читаются и при выключенном сервере/,
     },
+    // --- Командная игра 2×2: лобби хозяина, рассадка, отказы (docs/forbidden-stars/18-team-play.md) ---
+    {
+        name: "Команды 2×2: стол не пересаживается А, Б, А, Б",
+        old: "this.players = Teams.seatOrder(this.players.map(p => p.team)).map(index => this.players[index]);",
+        replacement: "this.players = this.players.slice();",
+        expected: /за столом команды чередуются/,
+    },
+    {
+        name: "Команды 2×2: три против одного запускается",
+        old: "if (!Teams.valid(this.players.map(p => p.team), this.players.length)) {",
+        replacement: "if (false) {",
+        expected: /три против одного/,
+    },
+    {
+        name: "Команды 2×2: партия начинается без команд",
+        old: "teams: this.teams ? Teams.tableTeams() : undefined });",
+        replacement: "teams: undefined });",
+        expected: /партия командная/,
+    },
+    {
+        name: "Команды 2×2: место без выбора садится всегда в А",
+        old: "p.team = sizes[1] < sizes[0] ? 1 : 0;",
+        replacement: "p.team = 0;",
+        expected: /игроки разошлись по командам/,
+    },
+    {
+        name: "Команды 2×2: партия запускается не вчетвером",
+        old: "if (this.players.length !== need) {",
+        replacement: "if (false) {",
+        expected: /причина названа словами/,
+    },
+    {
+        name: "Команды 2×2: отказанная длина партии всё же включает режим",
+        old: "        let rounds;\n        if (msg.rounds !== undefined) {",
+        replacement: "        let rounds;\n        if (msg.teams !== undefined) room.setTeams(msg.teams === true);\n        if (msg.rounds !== undefined) {",
+        expected: /режим включился от отказанной длины/,
+    },
 ];
 
 const args = process.argv.slice(2);

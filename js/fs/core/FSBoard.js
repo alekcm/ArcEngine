@@ -123,7 +123,12 @@ class Board {
         return theirs ? 'contested' : 'friendly';
     }
 
-    /** The state of an area: friendly, enemy, uncontrolled or contested. */
+    /**
+     * The state of an area: friendly, enemy, uncontrolled or contested — and, in
+     * a team game, allied: held by a teammate alone. An allied area is neither
+     * friendly (no income, no path to stop in, no retreat) nor an enemy one (no
+     * attack, no strike): it is closed to the units of the team.
+     */
     areaState(seat, systemId, pos) {
         if (this.warSeatsAt(systemId, pos).size > 1) return 'contested';
         const mine = this.unitsAt(systemId, pos).some(u => u.seat === seat)
@@ -131,7 +136,22 @@ class Board {
         if (mine) return 'friendly';
         const theirs = this.unitsAt(systemId, pos).some(u => u.seat !== seat)
             || this.structuresAt(systemId, pos).some(x => x.seat !== seat);
+        if (theirs && this.mateAt(seat, systemId, pos)) return 'allied';
         return theirs ? 'enemy' : 'uncontrolled';
+    }
+
+    /**
+     * Do pieces of a teammate of `seat` stand in the area? Always false in a
+     * free-for-all. A teammate's area is never entered, never attacked and never
+     * shared — the one question every «may my units go there» rule asks.
+     */
+    mateAt(seat, systemId, pos) {
+        const teams = Teams.of(this.state);
+        if (!teams.active) return false;
+        for (const other of this.warSeatsAt(systemId, pos)) {
+            if (other !== seat && teams.sameTeam(seat, other)) return true;
+        }
+        return false;
     }
 
     /** @param {number} seat @param {string} systemId */
@@ -343,7 +363,11 @@ class Board {
                 const byMarch = control !== 'friendly' && march > 0 && area && area.world
                     && !this.unitsAt(next.system, next.pos).length
                     && !this.structuresAt(next.system, next.pos).length;
-                if (control !== 'friendly' && !byMarch) {
+                // The team game: the way may lead through the world of a
+                // teammate (a world, never his fleet) — but never end in it.
+                const byMate = control !== 'friendly' && !!area && !!area.world
+                    && this.areaState(seat, next.system, next.pos) === 'allied';
+                if (control !== 'friendly' && !byMarch && !byMate) {
                     // The one empty void the card opens — once per path.
                     if (!pass || !area || area.world || voids >= 1
                         || (voidOnly && !voidOnly.includes(key))

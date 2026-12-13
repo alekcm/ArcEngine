@@ -99,8 +99,10 @@ The audit is grouped by the sections of the Rules Reference: planning, advance, 
 strategize and dominate, combat, retreats, capacity/refresh/victory, orbital strike,
 structures and command level, movement corners, and the card texts (every printed combat,
 event and order card must parse into steps the engine has a handler for, and every card must
-run on a prepared board without an error). A new rule in the engine means a new check with the
-sentence it comes from — quoting the rule is what makes the check readable later.
+run on a prepared board without an error), plus the 2×2 team game (`team-1…19`; they quote
+`docs/forbidden-stars/18-team-play.md` — the variant is not in the Rules Reference). A new rule
+in the engine means a new check with the sentence it comes from — quoting the rule is what makes
+the check readable later.
 
 Adding a check: `rule('id', '«quoted sentence»', () => { … })` with `eq(actual, expected, what)`;
 helpers `empty()`, `game(seed)`, `guard`/`olk`, `worldOf`/`voidOf`, `advance`, `battleFor`,

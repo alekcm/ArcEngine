@@ -5,7 +5,7 @@ JS + Babylon.js 9.26 (`libs/babylon.js`, локально), ноль npm-зав�
 сборки — классические `<script>` и глобалы. Игра при запуске показывает локацию:
 земля с холмами, небо, свет, тени, toon-шейдер, камера, объекты из `Objects.js` (модели FBX и
 GLB из `assets/models/`; GLB — со скелетом и клипами анимации), HUD из `UILayout.js` и пример
-игры `Game.js`. Игра в наборе — **Forbidden Stars** (настольная игра по локальной сети, 2–4 игрока):
+игры `Game.js`. Игра в наборе — **Forbidden Stars** (настольная игра по локальной сети, 2–4 игрока или командами 2×2):
 `js/fs/` (данные, правила, сеть, доска, интерфейс) и сервер `tools/fs-server.mjs`; пример
 игры `Game.js` — на странице `/?demo=1`. Рядом — веб-редактор (интерфейс EN/RU): тот же мир, камеры
 «свободная/игровая» с ползунком скорости полёта, toon вкл/выкл, вкладка Global Settings (все глобальные настройки,
@@ -138,6 +138,9 @@ js/               код игры — классические скрипты:
                         место по стороне, чужая сторона, сторона шага боя (damage-attacker)
       FSPlayers.js      PlayerEntity.of(state, seat): ресурсы и их предел, материя, командный
                         уровень, доход, жетоны приказов, запас моделей и постройки
+      FSTeams.js        Teams.of(state): команды 2×2 (state.teams = [0,1,0,1]; в обычной партии поля нет и
+                        каждый игрок — команда из одного): противник ли это (isFoe), союзники, рассадка
+                        А-Б-А-Б, победитель-команда; правило и бот спрашивают здесь, а не сравнивают места
     rules/        правила по ответственности, по классу на файл: CoreRules (общий слой), SetupRules,
                   PlanningRules, OperationsRules, AdvanceRules, DeployRules, StrategizeRules,
                   DominateRules, RefreshRules, StormsRules, CombatRules. Класс — служба правил:
@@ -170,9 +173,11 @@ tools/            dev-server.mjs, build.mjs, asset-scan.mjs, zip.mjs, check.mjs 
                   fs-engine.mjs (список скриптов движка из index.html: один для сервера и проверок),
                   fs-smoke.mjs (все скрипты грузятся, раунд играется на 2 и 4 игроках, все имена клиента есть в правилах),
                   fs-audit.mjs (сверка движка Forbidden Stars с текстом правил),
-                  fs-play.mjs (партии ботов: все 12 фракций играют целиком — бои, удары, покупки, события; шаг --play),
+                  fs-play.mjs (партии ботов: все 12 фракций играют целиком — бои, удары, покупки, события; шаг --play;
+                  в расписании есть столы 2×2), fs-bot-arena.mjs (уровень против уровня; --teams — командами 2×2),
                   make-character.mjs, make-sounds.mjs, export-unity.mjs (перенос в Unity),
-                  fs-import.mjs (импорт данных Forbidden Stars из docs/), fs-server.mjs (сервер игры в локальной сети)
+                  fs-import.mjs (импорт данных Forbidden Stars из docs/), fs-server.mjs (сервер игры в локальной сети: лобби,
+                  боты, командный режим 2×2)
 docs/forbidden-stars/  транскрипция правил и карт Forbidden Stars — источник данных (не читать сканы)
 tsconfig.json     проверка типов игры; globals.d.ts — window.app, material.arcToon, записи объектов
 unity/            com.arcengine.runtime — пакет Unity (C#-двойник API набора и импорт сцены; в билд игры

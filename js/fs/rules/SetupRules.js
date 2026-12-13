@@ -113,6 +113,11 @@ class SetupRules {
             state.players[seat].eventDeckInitialized = false;
         });
 
+        // The team game seats four players as two teams of two. A split that is
+        // not two and two leaves the party a free-for-all.
+        const teams = Teams.of(state);
+        if (opts.teams) teams.assign(opts.teams);
+
         // --- the tiles: every player gets their home tile and two base tiles
         // A and B are the two faces of one physical tile, not separate tiles.
         const base = this.engine.shuffle(state, FS_CATALOG.tiles.filter(t => !t.home && /A$/.test(t.id)));
@@ -135,11 +140,17 @@ class SetupRules {
         for (const seat of GamePhase.of(state).circle()) seatOrder.push(seat);
         // «Each player gives two of his objective tokens to each other player»:
         // the pool holds the SEATS of the owners — two players of one faction
-        // each hand out their own tokens.
+        // each hand out their own tokens. In the team game a player hands out
+        // three tokens of each FOE and none of his teammate: every faction still
+        // has six tokens on the board, and the tokens of a team are common.
         for (const p of state.players) {
             p.objectivePool = [];
             for (const opponent of state.players) {
-                if (opponent.seat !== p.seat) p.objectivePool.push(opponent.seat, opponent.seat);
+                if (opponent.seat === p.seat) continue;
+                if (!teams.active) p.objectivePool.push(opponent.seat, opponent.seat);
+                else if (teams.isFoe(p.seat, opponent.seat)) {
+                    for (let i = 0; i < this.engine.TEAM_OBJECTIVES_PER_FOE; i++) p.objectivePool.push(opponent.seat);
+                }
             }
         }
 

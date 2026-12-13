@@ -6,13 +6,15 @@
 //   node tools/fs-bot-arena.mjs --a=veteran --b=normal --games=40
 //   node tools/fs-bot-arena.mjs --vs=орки,некроны --games=10 --rounds=6
 //   node tools/fs-bot-arena.mjs --personas=orks-waaagh,necrons-harvest --vs=орки,некроны
+//   node tools/fs-bot-arena.mjs --teams --games=16   # 2×2: the preset A plays one team, B the other
 //   node tools/fs-bot-arena.mjs --expect=0.6          # exit 1 when A wins less than 60 % of the decided parties
 //   node tools/fs-bot-arena.mjs --trace=0 --labels=placeOrder,moveUnits --games=1  # watch seat 0 think
 //
 // A party is decided by the game itself (GameOutcome); a shared victory
 // counts to nobody. The factions rotate with the seed unless --vs fixes them;
 // the preset A sits at seat 0 in the even parties and at seat 1 in the odd
-// ones, so the first player's advantage cancels out.
+// ones, so the first player's advantage cancels out. With --teams the table is
+// the team game: the two seats of A (0 and 2, or 1 and 3) against the other two.
 
 import { createEngineContext } from './fs-engine.mjs';
 
@@ -23,7 +25,8 @@ const args = Object.fromEntries(process.argv.slice(2).filter(a => a.startsWith('
 const GAMES = Number(args.games) || 24;
 const ROUNDS = Number(args.rounds) || 8;
 const A = args.a || 'normal', B = args.b || 'novice';
-const PLAYERS = Math.min(4, Math.max(2, Number(args.players) || 2));
+const TEAMS = !!args.teams;
+const PLAYERS = TEAMS ? 4 : Math.min(4, Math.max(2, Number(args.players) || 2));
 const EXPECT = args.expect === undefined ? null : Number(args.expect);
 const VS = args.vs ? String(args.vs).split(',').map(x => x.trim()).filter(Boolean) : null;
 const PERSONAS = args.personas ? String(args.personas).split(',') : [];
@@ -32,7 +35,7 @@ const LABELS = args.labels ? String(args.labels).split(',') : ['placeOrder', 'mo
 const QUIET = !!args.quiet;
 
 const ctx = createEngineContext();
-const { FS_RULES: R, FS_BOT, GameOutcome, GameLog, GamePhase, FS_CATALOG } = ctx;
+const { FS_RULES: R, FS_BOT, GameOutcome, GameLog, GamePhase, FS_CATALOG, Teams } = ctx;
 const FACTIONS = FS_CATALOG.factions.map(f => f.id);
 
 function rotation(seed) {
@@ -57,7 +60,8 @@ function rotation(seed) {
 function play(seed, levelsBySeat, personasBySeat, trace) {
     const factions = rotation(seed);
     const players = factions.map((faction, i) => ({ faction, name: 'P' + i }));
-    let st = R.newGame({ seed, rounds: ROUNDS, players, interactiveSetup: seed % 2 === 1 });
+    let st = R.newGame({ seed, rounds: ROUNDS, players, interactiveSetup: seed % 2 === 1, teams: TEAMS ? Teams.tableTeams() : undefined });
+    if (TEAMS && !Teams.of(st).active) throw new Error('партия не стала командной (сид ' + seed + ')');
     const bots = st.players.map(p => FS_BOT.create({ seat: p.seat, seed: 'arena|' + seed, level: levelsBySeat[p.seat], persona: personasBySeat[p.seat] || null }));
     const counters = { steps: 0, battles: 0, refusals: 0, lines: 0, marches: 0 };
     let view = null;
@@ -106,8 +110,10 @@ const rows = [];
 for (let i = 0; i < GAMES; i++) {
     const seed = i + 1;
     const aSeat = i % PLAYERS;
+    // A team game: A holds the seats of one team (the parity of aSeat), B the other.
+    const isA = s => (TEAMS ? s % 2 === aSeat % 2 : s === aSeat);
     const levels = [], personas = [];
-    for (let s = 0; s < PLAYERS; s++) { levels.push(s === aSeat ? A : B); personas.push(PERSONAS[s] || null); }
+    for (let s = 0; s < PLAYERS; s++) { levels.push(isA(s) ? A : B); personas.push(PERSONAS[s] || null); }
     const t0 = Date.now();
     const game = play(seed, levels, personas, TRACE);
     const ms = Date.now() - t0;
@@ -116,14 +122,14 @@ for (let i = 0; i < GAMES; i++) {
     const winner = game.out.winner;
     let result;
     if (game.out.tied) { totals.shared++; result = 'ничья'; }
-    else if (winner === aSeat) { totals.a++; result = 'A'; }
+    else if (game.out.isWinner(aSeat)) { totals.a++; result = 'A'; }
     else if (winner === null || winner === undefined) { totals.none++; result = '—'; }
     else { totals.b++; result = 'B'; }
-    for (const p of game.st.players) {
-        if (p.seat === aSeat) objectives.a += p.objectives || 0;
-        else objectives.b += (p.objectives || 0) / (PLAYERS - 1);
-    }
-    const line = game.st.players.map(p => (p.seat === aSeat ? 'A ' : 'B ') + p.faction + ' [' + game.bots[p.seat].resolved.id + '] ' + (p.objectives || 0) + '★ ' + game.st.units.filter(u => u.seat === p.seat).length + 'ю').join(' · ');
+    // The tokens of a team are summed: «per side», so the two columns compare.
+    const sideA = game.st.players.filter(p => isA(p.seat)), sideB = game.st.players.filter(p => !isA(p.seat));
+    objectives.a += sideA.reduce((n, p) => n + (p.objectives || 0), 0) / sideA.length;
+    objectives.b += sideB.reduce((n, p) => n + (p.objectives || 0), 0) / sideB.length;
+    const line = game.st.players.map(p => (isA(p.seat) ? 'A ' : 'B ') + p.faction + ' [' + game.bots[p.seat].resolved.id + '] ' + (p.objectives || 0) + '★ ' + game.st.units.filter(u => u.seat === p.seat).length + 'ю').join(' · ');
     rows.push('  сид ' + String(seed).padStart(3) + ' · ' + result.padEnd(5) + ' · раунд ' + String(Math.min(ROUNDS, GamePhase.of(game.st).round)).padStart(2)
         + ' · боёв ' + String(game.counters.battles).padStart(2) + ' · ' + line + ' · ' + ms + ' мс');
 }

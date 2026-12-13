@@ -447,9 +447,15 @@ const FSUI = {
             ? 'КАРТА · ' + gal.placedTotal + '/' + gal.totalTiles
             : 'ИГРОКИ · ' + state.players.length;
         ph.append(this.el('span', 'fs-eyebrow', 'Участники'), this.el('span', 'fs-round-chip', boardProgress)); playersCard.append(ph);
+        // «2×2»: the common tokens of the two teams, the first to eight wins.
+        if (Teams.of(state).active) playersCard.append(this.renderTeamScore(state));
         const list = this.el('div', 'fs-player-list');
         state.players.forEach(p => {
-            const row = this.el('div', 'fs-player' + (Seat.of(state).isMe(p.seat) ? ' is-me' : '') + ' is-clickable');
+            // «2×2»: the team of the seat, and whether he is the viewer's teammate.
+            const team = Teams.of(state).teamOf(p.seat);
+            const mate = !Seat.of(state).isMe(p.seat) && Seat.of(state).any && Teams.of(state).sameTeam(Seat.of(state).me, p.seat);
+            const row = this.el('div', 'fs-player' + (Seat.of(state).isMe(p.seat) ? ' is-me' : '') + ' is-clickable'
+                + (team === null ? '' : ' is-team-' + (team === 0 ? 'a' : 'b')) + (mate ? ' is-mate' : ''));
             row.title = 'Информация о фракции';
             row.tabIndex = 0;
             row.setAttribute('role', 'button');
@@ -459,7 +465,11 @@ const FSUI = {
             });
             row.style.setProperty('--player-color', p.color || this.factionColor(p.faction));
             row.append(this.el('i', 'fs-player-dot'));
-            const name = this.el('div', 'fs-player-name', p.name); name.append(this.el('span', 'fs-player-faction', this.factionName(p.faction) + (Seat.of(state).isMe(p.seat) ? ' · вы' : '')));
+            const name = this.el('div', 'fs-player-name', p.name);
+            // The team badge after the name; a teammate of the viewer is named in the faction line.
+            if (team !== null) name.append(this.teamTag(team, false));
+            name.append(this.el('span', 'fs-player-faction', this.factionName(p.faction)
+                + (Seat.of(state).isMe(p.seat) ? ' · вы' : mate ? ' · союзник' : '')));
             row.append(name);
             // How much materiel this player takes at the end of the round: the
             // income of the worlds he controls (the same count the refresh step uses).
@@ -1644,7 +1654,7 @@ const FSUI = {
         // rows stays visible and orbitable beside it.
         const card = this.el('section', 'fs-lobby' + (info.mode === 'models' ? ' is-tuner' : ''));
         const hero = this.el('div', 'fs-lobby-hero');
-        hero.append(this.el('div', 'fs-lobby-kicker', 'Стратегическая игра · 2–4 игрока'));
+        hero.append(this.el('div', 'fs-lobby-kicker', 'Стратегическая игра · 2–4 игрока · можно командами 2×2'));
         hero.append(this.el('h1', 'fs-lobby-title', 'Forbidden Stars'));
         hero.append(this.el('div', 'fs-lobby-subtitle', 'Выберите фракцию и вступите в борьбу за сектора галактики.'));
         const meta = this.el('div', 'fs-lobby-meta'); meta.append(this.el('span', 'fs-room-code', info.code || '…'));
@@ -1696,6 +1706,8 @@ const FSUI = {
             else if (p.faction) parts.push(p.ready ? 'готов' : 'не готов');
             if (offline(p)) parts.push('не в сети');
             chip.append(this.el('i', 'fs-player-dot'), this.el('span', '', parts.join(' · ')));
+            // «2×2»: the team of the seat, in the colour of the team.
+            if (info.teams && (p.team === 0 || p.team === 1)) chip.append(this.teamTag(p.team));
             if (p.palette && p.palette.primary) { const sw = this.el('span', 'fs-pal-swatches'); for (const c of [p.palette.primary, p.palette.secondary1, p.palette.secondary2]) { const s = this.el('i'); s.style.background = c || '#888'; sw.append(s); } chip.append(sw); }
             // A fixed, explicitly chosen persona shows its tactical hint. A
             // random persona is masked in the lobby and stays masked in-game;
@@ -2034,7 +2046,44 @@ const FSUI = {
                 { id: '__fs_random_persona__', name: '🎲 Случайная личность', resolve: false }));
         }
         if (bots.levels && bots.levels.length) menu.append(select('Сложность бота', bots.levels, p.level, 'level'));
+        // «2×2»: the host seats the bot in a team; the value goes to the server as 0 or 1.
+        if (info.teams) {
+            const team = this.el('select', 'fs-bot-select');
+            team.title = 'Команда бота';
+            [0, 1].forEach(t => {
+                const opt = this.el('option', '', Teams.label(t));
+                opt.value = String(t);
+                if (p.team === t) opt.selected = true;
+                team.append(opt);
+            });
+            if (p.team === 0 || p.team === 1) team.value = String(p.team);
+            team.addEventListener('change', () => { if (info.onBot) info.onBot(p.id, { team: Number(team.value) }); });
+            menu.append(team);
+        }
         return menu;
+    },
+
+    /** «2×2»: the tokens of each team, summed over its two players, against the number that wins. */
+    renderTeamScore(state) {
+        const row = this.el('div', 'fs-team-score');
+        const needed = FS_RULES_CONFIG.TEAM_OBJECTIVES_NEEDED;
+        const teams = Teams.of(state);
+        teams.sides().forEach(seats => {
+            const team = teams.teamOf(seats[0]);
+            const total = FS_RULES.teamRank(state, seats).objectives;
+            const cell = this.el('div', 'fs-team-score-cell is-team-' + (team === 0 ? 'a' : 'b'));
+            cell.title = Teams.label(team) + ': собрано жетонов целей — ' + total + ' из ' + needed + '. Жетоны у команды общие.';
+            cell.append(this.teamTag(team, true), this.iconEl('mark.objective'), this.el('b', '', total + ' / ' + needed));
+            row.append(cell);
+        });
+        return row;
+    },
+
+    /** The mark of a team in the lobby and in the panel of the players: «А» or «Б». */
+    teamTag(team, long = true) {
+        const tag = this.el('span', 'fs-team-tag is-team-' + (team === 0 ? 'a' : 'b'), long ? Teams.label(team) : Teams.letter(team));
+        tag.title = Teams.label(team);
+        return tag;
     },
 
     // The length of the party: «8 — классика», «5 — блиц» and the rest of the
@@ -2072,11 +2121,57 @@ const FSUI = {
         return row;
     },
 
+    /**
+     * «2×2»: the host switches the team game on; then every player picks his team
+     * (the host picks the teams of the bots in their menus). The server seats the
+     * table А, Б, А, Б and starts only with two and two.
+     */
+    renderLobbyTeams(info) {
+        const wrap = this.el('div', 'fs-teams');
+        const row = this.el('div', 'fs-rounds-row');
+        row.append(this.el('span', 'fs-palette-title', 'Режим'));
+        if (info.isHost) {
+            [[false, '2–4', 'каждый за себя'], [true, '2×2', 'командами']].forEach(([on, big, small]) => {
+                const button = this.el('button', 'fs-mode-choice' + (!!info.teams === on ? ' is-selected' : ''));
+                button.type = 'button';
+                button.append(this.el('b', '', big), this.el('span', '', small));
+                button.title = on ? 'Две команды по два игрока: цели общие, друг на друга не нападают'
+                    : 'Каждый сам за себя: от двух до четырёх игроков';
+                button.addEventListener('click', () => info.onTeams && info.onTeams(on));
+                row.append(button);
+            });
+        } else {
+            row.append(this.el('span', 'fs-rounds-value', info.teams ? 'Командная игра 2×2 — выбирает хозяин комнаты'
+                : 'Каждый сам за себя — режим выбирает хозяин комнаты'));
+        }
+        wrap.append(row);
+        if (!info.teams) return wrap;
+        const sizes = [0, 0];
+        for (const p of info.players || []) if (p.team === 0 || p.team === 1) sizes[p.team]++;
+        const me = (info.players || []).find(p => !p.bot && p.id === info.me) || null;
+        const pick = this.el('div', 'fs-rounds-row fs-team-pick');
+        pick.append(this.el('span', 'fs-palette-title', 'Ваша команда'));
+        [0, 1].forEach(team => {
+            const button = this.el('button', 'fs-mode-choice fs-team-choice is-team-' + (team === 0 ? 'a' : 'b')
+                + (me && me.team === team ? ' is-selected' : ''));
+            button.type = 'button';
+            const names = (info.players || []).filter(p => p.team === team).map(p => p.name);
+            button.append(this.el('b', '', Teams.letter(team)), this.el('span', '', sizes[team] + ' из 2'));
+            button.title = Teams.label(team) + (names.length ? ': ' + names.join(', ') : ': пока никого');
+            button.addEventListener('click', () => info.onTeam && info.onTeam(team));
+            pick.append(button);
+        });
+        pick.append(this.el('span', 'fs-rounds-value', 'Цели у команды общие; нужно ровно четыре места — по два в каждой команде.'));
+        wrap.append(pick);
+        return wrap;
+    },
+
     renderLobbyStart(info) {
         const wrap = this.el('div', 'fs-lobby-go');
         const start = info.start || { ok: false, msg: '' };
         const hostSeat = (info.players || []).find(p => p.id === info.host);
         const hostName = hostSeat ? hostSeat.name : 'хозяин комнаты';
+        wrap.append(this.renderLobbyTeams(info));
         wrap.append(this.renderLobbyRounds(info));
         if (info.isHost) {
             const button = this.el('button', 'fs-start-test fs-start-game');
@@ -2256,6 +2351,7 @@ const FSUI = {
             + (GamePhase.of(state).is(GamePhase.REFRESH) ? '' : ' · ход: ' + who));
         const lines = state.players.map(p => {
             const marks = [];
+            if (Teams.of(state).active) marks.push(Teams.label(Teams.of(state).teamOf(p.seat), true));
             if (p.eliminated) marks.push('выбыл');
             if (Seat.of(state).isMe(p.seat)) marks.push('вы');
             if (GamePhase.of(state).isFirst(p.seat)) marks.push('первый');

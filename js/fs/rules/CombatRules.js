@@ -2117,7 +2117,7 @@ class CombatRules {
                 if (!!area.world !== ground) continue;
                 if (field.is(sid, area.pos)) continue;
                 const where = this.engine.areaState(state, seat, sid, area.pos);
-                if (where === 'contested' || where === 'enemy') continue;
+                if (where === 'contested' || where === 'enemy' || where === 'allied') continue;
                 if (side === 'defender') {
                     // «The area the retreating units move to must either be in
                     // the active system or in a system adjacent to the active

@@ -3810,7 +3810,7 @@ const FS_EFFECTS = {
                 : this.areasFor(R, state, seat, 'structure'));
         return (raw || []).filter(a => {
             if (step && step.noOwnObjective && (state.objectives || []).some(o =>
-                R.objectiveOwnerSeat(state, o) === seat && o.system === a.system && o.area === a.pos)) return false;
+                Teams.of(state).sameTeam(R.objectiveOwnerSeat(state, o), seat) && o.system === a.system && o.area === a.pos)) return false;
             // «если там ещё нет построек» — no structure of anybody stands there.
             if (step && step.noStructures) {
                 return !R.hasStructure(state, a.system, a.pos);
@@ -4399,7 +4399,7 @@ const FS_EFFECTS = {
                 if (!!area.world !== ground) continue;
                 if (sid === unit.system && area.pos === unit.area) continue;
                 const where = R.areaState(state, unit.seat, sid, area.pos);
-                if (where === 'contested' || where === 'enemy') continue;
+                if (where === 'contested' || where === 'enemy' || where === 'allied') continue;
                 if (ground && typeof R.pathExists === 'function'
                     && !R.pathExists(state, unit.seat, unit.system, unit.area, sid, area.pos)) continue;
                 out.push({ system: sid, pos: area.pos, state: where });
@@ -4414,6 +4414,8 @@ const FS_EFFECTS = {
         const out = [];
         for (const sys of state.systems) {
             for (const area of sys.areas) {
+                // The team game: a piece is never placed in the area of a teammate.
+                if (R.board(state).mateAt(seat, sys.id, area.pos)) continue;
                 if (what === 'structure' || what === 'structureAny') {
                     if (!area.world) continue;
                     if (R.control(state, seat, sys.id, area.pos) !== 'friendly') continue;
@@ -4484,7 +4486,10 @@ const FS_EFFECTS = {
     // Who stands in the area, from the point of view of one player: 'friendly'
     // (only this player), 'enemy' (only the opponent), 'contested' (both),
     // 'uncontrolled' (nobody). Control cannot say it: an area with the foe
-    // alone and a neutral empty world are both 'none' to control().
+    // alone and a neutral empty world are both 'none' to control(). In a team
+    // game an area held by a teammate alone is 'allied': not an enemy to attack,
+    // not a friendly area to stand in — the filters that ask for friendly or
+    // uncontrolled areas close it by themselves.
     areaStanding(state, seat, systemId, pos) {
         const mine = state.units.some(u => u.seat === seat && u.system === systemId && u.area === pos)
             || state.structures.some(st => st.seat === seat && st.system === systemId && st.area === pos);
@@ -4492,7 +4497,7 @@ const FS_EFFECTS = {
             || state.structures.some(st => st.seat !== seat && st.system === systemId && st.area === pos);
         if (mine && foe) return 'contested';
         if (mine) return 'friendly';
-        if (foe) return 'enemy';
+        if (foe) return Board.of(state).areaState(seat, systemId, pos) === 'allied' ? 'allied' : 'enemy';
         return 'uncontrolled';
     },
 

@@ -961,6 +961,10 @@ When a player has collected a number of his objective tokens equal to or exceedi
 
 *Related Topics: Areas, Objective Tokens, Player Elimination, Refresh Phase*
 
+> Примечание переноса (не текст правил): этот раздел описывает партию «каждый сам за себя» — и только её.
+> Вариант 2 на 2 с общими жетонами целей, победой команды и запретом нападать на союзника — в
+> `18-team-play.md`.
+
 
 ### Worlds
 

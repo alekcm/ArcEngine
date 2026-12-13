@@ -747,6 +747,172 @@ screen('panel-3', 'панель партии рисуется на настоя�
 });
 
 // ============================================================================
+head('Командная игра 2×2: лобби и панель участников');
+
+/** Четверо за столом: двое людей и двое ботов; команды назначены хозяином и игроками. */
+const TEAM_SEATS = [
+    { id: 'p1', name: 'Хозяин', faction: 'эльдары', seat: 0, ready: false, online: true, bot: false, team: 0 },
+    { id: 'p2', name: 'Гость', faction: 'некроны', seat: 1, ready: true, online: true, bot: false, team: 1 },
+    { id: 'bot1', name: 'Варбосс', faction: 'орки', seat: 2, ready: true, online: true, bot: true, persona: 'orks-waaagh', level: 'normal', team: 0 },
+    { id: 'bot2', name: 'Фаэрон', faction: 'некроны', seat: 3, ready: true, online: true, bot: true, persona: 'necrons-phalanx', level: 'normal', team: 1 },
+];
+
+screen('team-lobby-1', 'лобби: хозяин включает «2×2», каждый выбирает команду, ботам команду назначает хозяин, «Начать» серая, пока команды не два на два', () => {
+    const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
+    const switched = [], picked = [], botPatches = [];
+    const base = {
+        name: 'Хозяин', faction: 'эльдары', me: 'p1', host: 'p1', isHost: true, ready: false, bots, factions: LOBBY_FACTIONS,
+        onTeams: on => switched.push(on), onTeam: team => picked.push(team), onBot: (id, patch) => botPatches.push([id, patch]),
+    };
+    // Режим выключен: две кнопки режима, выбора команды нет.
+    drawLobby(Object.assign({}, base, { teams: false, start: { ok: true, msg: '' }, players: LOBBY_SEATS.slice(0, 2) }));
+    let buttons = buttonsOf(FSUI.modernRoot);
+    const mode = label => buttons.find(b => /fs-mode-choice/.test(b.className) && textsOf(b).some(t => t === label));
+    const teamsOn = mode('2×2');
+    if (!teamsOn || !mode('2–4')) return 'у хозяина нет двух кнопок режима: «2–4» и «2×2»';
+    if (!/is-selected/.test(mode('2–4').className) || /is-selected/.test(teamsOn.className)) return 'выбран не тот режим: каждый за себя';
+    if (nodesWithClass(FSUI.modernRoot, 'fs-team-pick').length) return 'выбор команды показан без командного режима';
+    teamsOn.click();
+    if (switched.join() !== 'true') return 'кнопка «2×2» не включила режим: ' + switched.join();
+    // Режим включён, команды неполные: выбор команды, метки у мест, «Начать» серая и причина.
+    const why = 'В каждой команде должно быть по два игрока: сейчас в «А» — 3, в «Б» — 1.';
+    drawLobby(Object.assign({}, base, { teams: true, start: { ok: false, msg: why }, players: TEAM_SEATS.map(p => p.id === 'bot2' ? Object.assign({}, p, { team: 0 }) : p) }));
+    buttons = buttonsOf(FSUI.modernRoot);
+    const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
+    if (!pick) return 'при включённом режиме нет строки «Ваша команда»';
+    const choices = buttonsOf(pick);
+    if (choices.length !== 2) return 'в выборе команды должно быть две кнопки, найдено ' + choices.length;
+    if (!/is-selected/.test(choices[0].className) || /is-selected/.test(choices[1].className)) return 'выбранной подсвечена не команда хозяина (А)';
+    if (!textsOf(choices[0]).includes('3 из 2')) return 'кнопка А не показывает, сколько мест занято: ' + textsOf(choices[0]).join('|');
+    choices[1].click();
+    if (picked.join() !== '1') return 'кнопка «Б» не передала команду 1: ' + picked.join();
+    const tags = nodesWithClass(FSUI.modernRoot, 'fs-team-tag');
+    if (tags.length !== 4) return 'у каждого из четырёх мест должна быть метка команды, найдено ' + tags.length;
+    const start = buttons.find(b => textsOf(b).some(t => /^Начать игру$/.test(t)));
+    if (!start || !start.disabled) return '«Начать игру» должна быть серой, пока команды не два на два';
+    if (!textsOf(FSUI.modernRoot).some(t => t === why)) return 'под кнопкой нет причины: ' + why;
+    // Бот: четвёртое меню — его команда; смена уходит хозяину сервера как { team }.
+    const selects = [];
+    (function walk(n) { if (!n) return; if (n.tagName === 'SELECT') selects.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
+    const menus = selects.filter(x => /fs-bot-select/.test(x.className));
+    if (menus.length !== 8) return 'у двух ботов должно быть по четыре меню (фракция, характер, уровень, команда), найдено ' + menus.length;
+    const botTeam = menus[3];
+    if (botTeam.value !== '0') return 'меню команды бота не показывает его команду: ' + botTeam.value;
+    botTeam.value = '1';
+    for (const fn of botTeam.listeners.change || []) fn({ target: botTeam });
+    if (JSON.stringify(botPatches[botPatches.length - 1]) !== JSON.stringify(['bot1', { team: 1 }])) return 'смена команды бота не ушла серверу: ' + JSON.stringify(botPatches);
+    // Два на два: кнопка «Начать игру» живая.
+    drawLobby(Object.assign({}, base, { teams: true, start: { ok: true, msg: '' }, players: TEAM_SEATS }));
+    const go = buttonsOf(FSUI.modernRoot).find(b => textsOf(b).some(t => /^Начать игру$/.test(t)));
+    if (!go || go.disabled) return 'при двух и двух «Начать игру» должна работать';
+    // Гость: режим не его, команду выбирает сам.
+    drawLobby(Object.assign({}, base, { teams: true, isHost: false, me: 'p2', name: 'Гость', faction: 'некроны', start: { ok: true, msg: '' }, players: TEAM_SEATS }));
+    const guestTexts = textsOf(FSUI.modernRoot);
+    if (!guestTexts.some(t => /Командная игра 2×2 — выбирает хозяин комнаты/.test(t))) return 'гость не видит, что режим выбирает хозяин';
+    if (buttonsOf(FSUI.modernRoot).some(b => textsOf(b).some(t => t === '2–4'))) return 'гость видит кнопки режима хозяина';
+    const guestPick = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
+    if (guestPick.length !== 2 || !/is-selected/.test(guestPick[1].className)) return 'у гостя выбрана не его команда (Б)';
+    return true;
+});
+
+screen('team-lobby-2', 'клиент: настоящие FSNet и FSGame — список комнаты с командами включает выбор команды, а «2×2», «Б» и команда бота уходят на сервер своими сообщениями', () => {
+    // The network is the real FSNet.js over a recorder socket: the shapes of the
+    // messages are the client's own, the server's list is what drives the lobby.
+    const sockets = [];
+    class Socket {
+        static OPEN = 1;
+        constructor() { this.readyState = Socket.OPEN; this.sent = []; sockets.push(this); }
+        send(text) { this.sent.push(JSON.parse(text)); }
+        close() { if (this.onclose) this.onclose(); }
+    }
+    const sandbox = vm.createContext({ location: { protocol: 'http:', host: 'localhost:8080' }, WebSocket: Socket, setTimeout: () => 0 });
+    const network = vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fs/FSNet.js'), 'utf8') + '\nFSNet', sandbox);
+    const savedNet = ctx.FSNet;
+    ctx.FSNet = network;
+    const game = Object.create(FS_GAME.prototype);
+    Object.assign(game, {
+        room: 'ABCD', name: 'Хозяин', id: '', faction: '', ready: false, publicId: '', status: '', state: null,
+        lobby: { code: '', players: [], factions: [], started: false, host: '', start: { ok: false, msg: '' } },
+        invites: [], palette: null, testMode: 'game', battle: { kind: 'ground', units: {}, cards: [] },
+        refresh: nothing, onState: nothing,
+        shareLink: () => 'http://localhost/?room=ABCD',
+    });
+    try {
+        game.connect();
+        const socket = sockets[0];
+        socket.onopen();
+        const hear = msg => socket.onmessage({ data: JSON.stringify(msg) });
+        const factions = LOBBY_FACTIONS.map(f => Object.assign({}, f));
+        const seats = TEAM_SEATS.map(p => Object.assign({}, p));
+        // What the server sends with the list: the menus of the bots come from it.
+        const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
+        const room = extra => Object.assign({ t: 'room', code: 'ABCD', host: 'p1', rounds: 8, teams: true, bots,
+            start: { ok: false, msg: 'В каждой команде должно быть по два игрока: сейчас в «А» — 3, в «Б» — 1.' }, players: seats }, extra || {});
+        hear({ t: 'joined', id: 'secret', publicId: 'p1', room: 'ABCD', seat: 0, palette: null, started: false, factions, invites: [] });
+        hear(room({ players: seats.map(p => p.id === 'bot2' ? Object.assign({}, p, { team: 0 }) : p) }));
+        const buttons = () => buttonsOf(FSUI.modernRoot);
+        const modeButton = label => buttons().find(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice/.test(b.className) && textsOf(b).some(t => t === label));
+        if (!modeButton('2×2') || !/is-selected/.test(modeButton('2×2').className)) return 'список комнаты с командами не выбрал режим «2×2»';
+        // The lengths of the party stay the lengths: the mode buttons are not among them.
+        if (buttons().filter(b => /fs-rounds-choice/.test(b.className)).length !== 2) return 'кнопки режима попали в длины партии';
+        const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
+        if (!pick) return 'список комнаты с командами не показал выбор команды';
+        const choices = buttonsOf(pick);
+        if (!/is-selected/.test(choices[0].className)) return 'выбрана не команда хозяина (А)';
+        // The clicks reach the server as the messages of the protocol, with real numbers.
+        const lastOf = type => socket.sent.filter(m => m.t === type).pop();
+        modeButton('2–4').click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', teams: false })) return 'кнопка «2–4» отправила ' + JSON.stringify(lastOf('options'));
+        modeButton('2×2').click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', teams: true })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
+        choices[1].click();
+        if (JSON.stringify(lastOf('team')) !== JSON.stringify({ t: 'team', team: 1 })) return 'кнопка «Б» отправила ' + JSON.stringify(lastOf('team'));
+        const menus = [];
+        (function walk(n) { if (!n) return; if (n.tagName === 'SELECT' && /fs-bot-select/.test(n.className)) menus.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
+        if (menus.length !== 8) return 'у двух ботов должно быть по четыре меню, найдено ' + menus.length;
+        menus[3].value = '1';
+        for (const fn of menus[3].listeners.change || []) fn({ target: menus[3] });
+        const botMsg = lastOf('bot');
+        if (!botMsg || botMsg.id !== 'bot1' || botMsg.team !== 1) return 'меню команды бота отправило ' + JSON.stringify(botMsg) + ' (ждали число 1)';
+        // Every player picks his own team; the guest has no mode buttons.
+        hear({ t: 'joined', id: 'secret2', publicId: 'p2', room: 'ABCD', seat: 1, palette: null, started: false, factions, invites: [] });
+        hear(room({ start: { ok: true, msg: '' } }));
+        if (buttons().some(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice/.test(b.className))) return 'гостю показаны кнопки режима — режим выбирает хозяин';
+        const guestPick = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
+        if (guestPick.length !== 2 || !/is-selected/.test(guestPick[1].className)) return 'у гостя выбрана не его команда (Б)';
+        guestPick[0].click();
+        if (JSON.stringify(lastOf('team')) !== JSON.stringify({ t: 'team', team: 0 })) return 'кнопка «А» гостя отправила ' + JSON.stringify(lastOf('team'));
+        // The host switches the mode off: the next list is a free-for-all and the pick is gone.
+        hear(room({ teams: false, players: seats.map(p => { const q = Object.assign({}, p); delete q.team; return q; }) }));
+        if (nodesWithClass(FSUI.modernRoot, 'fs-team-pick').length) return 'после выключения режима выбор команды остался на экране';
+        if (!textsOf(FSUI.modernRoot).some(t => /Каждый сам за себя — режим выбирает хозяин комнаты/.test(t))) return 'гость не видит, что режим «каждый за себя»';
+        return true;
+    } finally {
+        ctx.FSNet = savedNet;
+    }
+});
+
+screen('team-hud-1', 'панель участников: метка команды у каждого, союзник назван, счёт жетонов команд общий; в обычной партии ничего этого нет', () => {
+    const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st = FS_RULES.newReadyGame({ seed: 'team-hud', players: four, teams: [0, 1, 0, 1] });
+    st.players[0].objectives = 3; st.players[2].objectives = 2; st.players[1].objectives = 1;
+    FSUI.update(FS_RULES.view(st, 0), SCREEN_CTX);
+    const rows = nodesWithClass(FSUI.modernRoot, 'fs-player');
+    if (rows.length !== 4) return 'строк участников ' + rows.length + ', ждали 4';
+    const classes = rows.map(r => ['is-team-a', 'is-team-b', 'is-mate'].filter(c => r.className.split(/\s+/).includes(c)).join('+'));
+    if (classes.join(' ') !== 'is-team-a is-team-b is-team-a+is-mate is-team-b') return 'метки команд и союзника у строк: ' + classes.join(' ');
+    if (!textsOf(rows[2]).some(t => /союзник/.test(t))) return 'союзник не назван в строке';
+    if (textsOf(rows[3]).some(t => /союзник/.test(t))) return 'противник назван союзником';
+    const score = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
+    if (score.length !== 2) return 'в счёте команд ' + score.length + ' ячейки, ждали 2';
+    if (!textsOf(score[0]).includes('5 / 8') || !textsOf(score[1]).includes('1 / 8')) return 'счёт команд не сумма двух игроков: ' + score.map(c => textsOf(c).join('|')).join(' ; ');
+    // Обычная партия: ни меток, ни счёта команд.
+    FSUI.update(party('team-hud-ffa'), SCREEN_CTX);
+    if (nodesWithClass(FSUI.modernRoot, 'fs-team-tag').length || nodesWithClass(FSUI.modernRoot, 'fs-team-score').length) return 'в обычной партии нарисованы команды';
+    return true;
+});
+
+// ============================================================================
 head('Камера: правая кнопка и высота');
 
 /**

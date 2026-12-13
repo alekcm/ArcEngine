@@ -48,7 +48,7 @@ class StepContext {
         this.target = step.who === 'foe'
             ? (inCombat
                 ? CombatSides.foeSeat(combat, owner)
-                : (other !== null ? other : (state.players.find(x => x.seat !== owner) || {}).seat))
+                : (other !== null ? other : (state.players.find(x => Teams.of(state).isFoe(owner, x.seat)) || {}).seat))
             : owner;
         this.units = ids => (this.answer.units || ids || [])
             .map(id => state.units.find(u => u.id === id)).filter(Boolean);

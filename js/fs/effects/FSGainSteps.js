@@ -81,7 +81,7 @@ class GainSteps {
     static takeFoeAsset(effects, f) {
         const { R, state, seat, step, answer, ctx } = f;
         const foe = step.foe !== undefined && step.foe !== null && state.players[step.foe] ? step.foe
-            : (state.players[1 - seat] ? 1 - seat : null);
+            : Teams.of(state).opponentOf(seat);
         if (foe === null) return null;
         const foePlayer = R.player(state, foe);
         const kind = answer.asset || answer.assetType;

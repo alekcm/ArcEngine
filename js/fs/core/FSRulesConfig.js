@@ -39,6 +39,14 @@ const FS_RULES_CONFIG = {
         strategize: 'стратегия',
         dominate: 'доминирование',
     },
+    // The team game, 2 against 2 (docs/forbidden-stars/18-team-play.md): exactly
+    // four players; every player hands out three tokens of each foe (instead of
+    // two of everybody), so each faction still has six tokens on the board; the
+    // tokens of both teammates are common, and a team wins with eight of them
+    // (a free-for-all of four needs four of its six).
+    TEAM_PLAYERS: 4,
+    TEAM_OBJECTIVES_PER_FOE: 3,
+    TEAM_OBJECTIVES_NEEDED: 8,
 };
 
 /** The printed name of an order; `cap` starts it with a capital letter (a panel title). */

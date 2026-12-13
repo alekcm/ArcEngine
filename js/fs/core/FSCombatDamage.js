@@ -108,12 +108,13 @@ class CombatDamage {
      * The health of a piece as the cards of the round shape it. `owner` is the
      * seat of the piece; the bonus of that seat's card raises it, the ceiling of
      * the OTHER seat's card lowers it. No `actor`: whose hand deals the damage
-     * has nothing to do with whose card raised the health.
+     * has nothing to do with whose card raised the health. The other seat is the
+     * other side of THIS battle — at a table of four it is not `1 - owner`.
      */
     health(owner, base) {
         let health = Number(base) || 0;
         health += this.healthBonusFor(owner);
-        const ceiling = this.enemyCeilingFor(1 - owner);
+        const ceiling = this.enemyCeilingFor(CombatSides.foeSeat(this.combat, owner));
         if (ceiling) health = Math.min(health, ceiling);
         return Math.max(1, health);
     }

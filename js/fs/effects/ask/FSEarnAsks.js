@@ -29,14 +29,16 @@ class EarnAsks {
     // the tokens of that faction that stand in the friendly worlds of the
     // active system; without one there is nothing to collect. The card names
     // the player's own faction — with two players of that faction only his
-    // own tokens are meant (a token belongs to a seat, not to a faction).
+    // own tokens are meant (a token belongs to a seat, not to a faction). In a
+    // team game the tokens of the team are common, so a teammate's token counts
+    // as his own.
     static collectObjective(effects, f) {
         const { R, state, seat, step } = f;
         const active = state.order ? OrderContext.of(state.order).system : null;
         const own = state.players[seat] ? state.players[seat].faction : '';
         const list = (state.objectives || []).filter(o => {
             if (step.faction && o.faction !== step.faction) return false;
-            if (step.faction === own && R.objectiveOwnerSeat(state, o) !== seat) return false;
+            if (step.faction === own && !Teams.of(state).sameTeam(R.objectiveOwnerSeat(state, o), seat)) return false;
             if (active && o.system !== active) return false;
             return R.control(state, seat, o.system, o.area) === 'friendly';
         });
@@ -72,7 +74,7 @@ class EarnAsks {
         // The strike names the struck player («Воруй!»); otherwise the only
         // other player of the table.
         const foe = step.foe !== undefined && step.foe !== null && state.players[step.foe] ? step.foe
-            : (state.players[1 - seat] ? 1 - seat : null);
+            : Teams.of(state).opponentOf(seat);
         if (foe === null) return null;
         const foePlayer = R.player(state, foe);
         const have = ['forge', 'cache', 'reinforcement'].filter(k => foePlayer.assetCount(k) > 0);
@@ -95,7 +97,8 @@ class EarnAsks {
                 const sys = Board.of(state).system(active);
                 for (const area of (sys ? sys.areas : [])) {
                     if (!area.world) continue;
-                    if (effects.areaStanding(state, seat, active, area.pos) !== 'friendly') count++;
+                    const standing = effects.areaStanding(state, seat, active, area.pos);
+                    if (standing !== 'friendly' && standing !== 'allied') count++;
                 }
             }
             if (count > 0) {

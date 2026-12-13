@@ -178,17 +178,20 @@ const FSBotBrain = {
     targets(view, seat) {
         const R = FS_RULES;
         const out = [];
+        const teams = Teams.of(view);
         for (const obj of view.objectives || []) {
-            if (R.objectiveOwnerSeat(view, obj) !== seat) continue;
+            // The tokens of the team are common: a token of a teammate is a target too.
+            if (!teams.sameTeam(R.objectiveOwnerSeat(view, obj), seat)) continue;
             const sys = R.system(view, obj.system);
             if (!sys) continue;
             const area = R.area(sys, obj.area);
             const holders = [...R.warSeatsAt(view, obj.system, obj.area)];
-            const enemy = holders.filter(s => s !== seat);
+            const enemy = holders.filter(s => teams.isFoe(seat, s));
             let defence = 0;
             for (const s of enemy) defence += this.powerAt(view, s, obj.system, obj.area);
             const mine = this.powerAt(view, seat, obj.system, obj.area);
-            const control = R.control(view, seat, obj.system, obj.area);
+            // Held by me — or by my teammate: the refresh collects it for the team either way.
+            const control = R.objectiveCollector(view, obj) ? 'friendly' : R.control(view, seat, obj.system, obj.area);
             const reach = this.reach(view, seat, obj.system);
             out.push({
                 id: obj.id, system: obj.system, pos: obj.area, world: area && area.world ? area.world.name : '',
@@ -202,15 +205,54 @@ const FSBotBrain = {
     exposed(view, seat) {
         const R = FS_RULES;
         const out = [];
+        const teams = Teams.of(view);
         for (const obj of view.objectives || []) {
             const owner = R.objectiveOwnerSeat(view, obj);
-            if (owner === seat) continue;
+            // Only the tokens of a foe are exposed to a threat: the tokens of the team are mine to collect.
+            if (!teams.isFoe(seat, owner)) continue;
             const control = R.control(view, seat, obj.system, obj.area);
-            const theirs = R.control(view, owner, obj.system, obj.area);
+            const theirs = R.objectiveCollector(view, obj) ? 'friendly' : 'none';
             out.push({ id: obj.id, owner, system: obj.system, pos: obj.area, mine: control === 'friendly', theirs: theirs === 'friendly',
-                defence: this.powerAt(view, seat, obj.system, obj.area), threat: this.reach(view, owner, obj.system) });
+                defence: this.powerAt(view, seat, obj.system, obj.area), threat: this.threatOn(view, owner, obj.system) });
         }
         return out;
+    },
+
+    /**
+     * The army that may take a token of `owner` from a system: his own and, in a
+     * team game, his teammate's — the tokens of a team are collected by both.
+     */
+    threatOn(view, owner, system) {
+        const sum = { steps: Infinity, near: 0, power: 0 };
+        for (const seat of Teams.of(view).members(owner)) {
+            const reach = this.reach(view, seat, system);
+            sum.steps = Math.min(sum.steps, reach.steps);
+            sum.near += reach.near;
+            sum.power += reach.power;
+        }
+        return sum;
+    },
+
+    /**
+     * The seats that lead the party: the leader of a free-for-all, or both
+     * players of the team that collected the most tokens (the team game counts
+     * the tokens of a team together). Empty while nobody leads alone.
+     */
+    leaders(view) {
+        const teams = Teams.of(view);
+        if (!teams.active) {
+            const one = this.leader(view);
+            return one === null ? [] : [one];
+        }
+        let best = null, tie = false;
+        for (const seats of teams.sides()) {
+            const alive = seats.some(seat => !view.players[seat].eliminated);
+            if (!alive) continue;
+            const sum = seats.reduce((total, seat) => total + (view.players[seat].objectives || 0), 0);
+            if (!best || sum > best.sum) { best = { seats, sum }; tie = false; }
+            else if (sum === best.sum) tie = true;
+        }
+        return best && !tie && best.sum > 0 ? best.seats.slice() : [];
     },
 
     /** The seat with the most collected objectives, and whether he leads alone. */

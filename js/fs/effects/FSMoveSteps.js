@@ -50,7 +50,9 @@ class MoveSteps {
             })) return false;
             if (area.system !== list[0].system && R.board(state).stormOn(list[0].system, area.system)) return false;
             const owners = [...R.board(state).warSeatsAt(area.system, area.pos)];
-            const enemies = owners.filter(owner => owner !== seat);
+            // A teammate's area is closed: no attack and no shared area.
+            if (R.board(state).mateAt(seat, area.system, area.pos)) return false;
+            const enemies = owners.filter(owner => Teams.of(state).isFoe(seat, owner));
             if (!enemies.length) return true;
             if (enemies.length !== 1) return false;
             if (prior && (prior.system !== area.system || prior.pos !== area.pos)) return false;
@@ -140,7 +142,9 @@ class MoveSteps {
             // «Затмевающий спуск»): the units may enter an area of ONE other
             // player — a battle of two others is not theirs to join.
             if (step.dest === 'adjacentArea' || step.dest === 'otherVoidActive') {
-                areas = areas.filter(a => [...R.board(state).warSeatsAt(a.system, a.pos)].filter(o => o !== seat).length <= 1);
+                // …and never into the area of a teammate: no attack on him, no shared area.
+                areas = areas.filter(a => [...R.board(state).warSeatsAt(a.system, a.pos)].filter(o => Teams.of(state).isFoe(seat, o)).length <= 1
+                    && !R.board(state).mateAt(seat, a.system, a.pos));
             }
             // Keep the unit question open if this force has no legal target:
             // the player can choose fewer models rather than silently losing it.
@@ -156,7 +160,7 @@ class MoveSteps {
             if (!this.waveDestinations(effects, f, list).some(a => a.system === area.system && a.pos === area.pos)) {
                 return { ok: false, error: 'Эта область больше недоступна для перемещения.' };
             }
-            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(owner => owner !== seat);
+            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(owner => Teams.of(state).isFoe(seat, owner));
             if (enemies.length) {
                 defender = enemies[0];
                 arrivals = list.map(u => ({ id: u.id, from: { system: u.system, pos: u.area } }));
@@ -168,7 +172,7 @@ class MoveSteps {
             // орбитального удара» («Затмевающий спуск»): the area of another
             // player is entered now, the battle for it waits for the end of
             // the current one.
-            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(owner => owner !== seat);
+            const enemies = [...R.board(state).warSeatsAt(area.system, area.pos)].filter(owner => Teams.of(state).isFoe(seat, owner));
             if (enemies.length === 1) {
                 defender = enemies[0];
                 arrivals = list.map(u => ({ id: u.id, from: { system: u.system, pos: u.area } }));

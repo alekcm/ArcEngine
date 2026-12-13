@@ -38,11 +38,60 @@ class RefreshRules {
     }
 
     objectiveWinners(state) {
+        if (Teams.of(state).active) return this.teamObjectiveWinners(state);
         const needed = state.players.length;
         const alive = state.players.filter(p => !p.eliminated && p.objectives >= needed);
         if (!alive.length) return null;
         const { best, shared } = this.standings(state, alive);
         return { winner: best.seat, shared: shared.length > 1 ? shared.map(p => p.seat) : null };
+    }
+
+    // --- the team game: the same tie-breaks, summed over the two players -------
+
+    /** The tie-breaks of a team: the tokens its players collected, their worlds and their units. */
+    teamRank(state, seats) {
+        const rank = { objectives: 0, worlds: 0, units: 0 };
+        for (const seat of seats) {
+            const mine = this.rank(state, state.players[seat]);
+            rank.objectives += mine.objectives;
+            rank.worlds += mine.worlds;
+            rank.units += mine.units;
+        }
+        return rank;
+    }
+
+    /**
+     * The teams that are still in the game (a player of the team has a world),
+     * best first: `{ seats, rank }`. The collected tokens of an eliminated
+     * player stay with the team — the tokens are common.
+     */
+    teamStandings(state, wanted) {
+        const sides = Teams.of(state).sides()
+            .filter(seats => seats.some(seat => !state.players[seat].eliminated));
+        return sides.map(seats => ({ seats, rank: this.teamRank(state, seats) }))
+            .filter(side => !wanted || wanted(side))
+            .sort((a, b) => this.byRank(a.rank, b.rank));
+    }
+
+    /**
+     * What a ranked list of teams decides: one team wins, or — when the
+     * leaders tie on every break — the teams share the victory (a draw).
+     * @returns {any} the `declare` argument; null for an empty list
+     */
+    teamResult(state, ranked) {
+        if (!ranked.length) return null;
+        const leaders = ranked.filter(side => this.sameRank(side.rank, ranked[0].rank));
+        if (leaders.length > 1) {
+            const seats = [].concat(...leaders.map(side => side.seats)).sort((a, b) => a - b);
+            return { winner: seats[0], shared: seats, draw: true };
+        }
+        return { winner: ranked[0].seats[0], team: Teams.of(state).teamOf(ranked[0].seats[0]) };
+    }
+
+    /** «Eight tokens»: the team that collected enough of the common tokens wins at once. */
+    teamObjectiveWinners(state) {
+        const needed = this.engine.TEAM_OBJECTIVES_NEEDED;
+        return this.teamResult(state, this.teamStandings(state, side => side.rank.objectives >= needed));
     }
 
     /**
@@ -56,6 +105,10 @@ class RefreshRules {
         const outcome = GameOutcome.of(state).declare(won);
         const why = byObjectives ? 'цели собраны' : '';
         const nameOf = seat => (state.players[seat] ? state.players[seat].name : '—');
+        if (Teams.of(state).active) {
+            this.engine.log(state, -1, outcome.note(why, nameOf));
+            return;
+        }
         this.engine.log(state, -1, outcome.tied
             ? 'Игра закончена вничью' + (why ? ': ' + why : '') + '.'
             : 'Игра закончена. Побеждает ' + nameOf(outcome.winner) + (why ? ': ' + why : '') + '.');
@@ -93,11 +146,14 @@ class RefreshRules {
         // faction's objective tokens that are on worlds he controls").
         const left = [];
         for (const obj of state.objectives) {
-            const p = this.engine.objectiveOwner(state, obj);
-            const mine = p && this.engine.control(state, p.seat, obj.system, obj.area) === 'friendly';
-            if (!mine) { left.push(obj); continue; }
+            // The owner takes his token on a world he holds alone; in a team
+            // game his teammate does too — the tokens of a team are common.
+            const p = this.engine.objectiveCollector(state, obj);
+            if (!p) { left.push(obj); continue; }
             p.objectives += 1;
-            this.engine.log(state, p.seat, p.name + ' забрал цель с мира ' + (this.engine.area(this.engine.system(state, obj.system), obj.area).world || {}).name + '.');
+            const owner = this.engine.objectiveOwnerSeat(state, obj);
+            this.engine.log(state, p.seat, p.name + ' забрал цель' + (owner !== p.seat ? ' союзника ' + state.players[owner].name : '')
+                + ' с мира ' + (this.engine.area(this.engine.system(state, obj.system), obj.area).world || {}).name + '.');
         }
         state.objectives = left;
         // «When a player has collected a number of his objective tokens equal to
@@ -347,7 +403,17 @@ class RefreshRules {
             }
         }
         const alive = state.players.filter(p => !p.eliminated);
-        if (alive.length <= 1) {
+        // The team game: the party is over when one team is left, whatever
+        // number of its players are still in.
+        if (Teams.of(state).active) {
+            const sides = this.teamStandings(state);
+            if (sides.length <= 1) {
+                const won = this.teamResult(state, sides);
+                const outcome = GameOutcome.of(state).declare(won || { winner: null });
+                this.engine.log(state, -1, outcome.note('', seat => (state.players[seat] ? state.players[seat].name : '—')));
+                return;
+            }
+        } else if (alive.length <= 1) {
             const outcome = GameOutcome.of(state).byElimination(alive.length ? alive[0].seat : null);
             const name = outcome.winner === null ? '—' : state.players[outcome.winner].name;
             this.engine.log(state, -1, 'Игра закончена. Побеждает ' + name + '.');
@@ -366,6 +432,12 @@ class RefreshRules {
             // The tie-breaks of the rules: objectives, friendly worlds, units, and
             // only then a shared victory. The last round is the one the lobby
             // chose — eight in the printed game, fewer in a short party.
+            if (Teams.of(state).active) {
+                const outcome = GameOutcome.of(state).declare(this.teamResult(state, this.teamStandings(state)));
+                this.engine.log(state, -1, 'Раунд ' + length + ' закончен. '
+                    + outcome.headline(seat => (state.players[seat] ? state.players[seat].name : '—')) + '.');
+                return;
+            }
             const { best, shared } = this.standings(state, alive);
             GameOutcome.of(state).byRound(best.seat, shared.map(p => p.seat));
             if (shared.length > 1) {

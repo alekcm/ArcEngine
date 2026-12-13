@@ -188,6 +188,7 @@ function clientFor(state) {
 
 // --- классы видов, нужные развилке ------------------------------------------
 const GAME_OUTCOME = vm.runInContext('GameOutcome', ctx);
+const TEAMS = vm.runInContext('Teams', ctx);
 const BATTLE_TEST = vm.runInContext('BattleTest', ctx);
 const BOARD = vm.runInContext('Board', ctx);
 const STRIKE_DAMAGE = vm.runInContext('StrikeDamage', ctx);
@@ -649,12 +650,17 @@ function walkGame(st, tag, maxSteps = 700) {
 const PARTIES = [
     { name: 'ИГ против некронов', players: [{ faction: 'имперская-гвардия', name: 'P0', id: 'p0' }, { faction: 'некроны', name: 'P1', id: 'p1' }] },
     { name: 'орки против эльдаров', players: [{ faction: 'орки', name: 'P0', id: 'p0' }, { faction: 'эльдары', name: 'P1', id: 'p1' }] },
+    // Командная партия 2×2: места 0 и 2 против 1 и 3 — панели участников, жетонов и боя на четверых.
+    { name: 'команды 2×2: ИГ и некроны против орков и эльдаров', teams: [0, 1, 0, 1],
+        players: [{ faction: 'имперская-гвардия', name: 'P0', id: 'p0' }, { faction: 'орки', name: 'P1', id: 'p1' },
+            { faction: 'некроны', name: 'P2', id: 'p2' }, { faction: 'эльдары', name: 'P3', id: 'p3' }] },
 ];
 
 for (const party of PARTIES) {
     for (const seed of seeds) {
         check(party.name + ', сид ' + seed + ': партия со сборки карты до конца второго раунда', () => {
-            const st = FS_RULES.newGame({ seed: party.name + seed, players: party.players, interactiveSetup: true });
+            const st = FS_RULES.newGame({ seed: party.name + seed, players: party.players, interactiveSetup: true, teams: party.teams });
+            if (party.teams && !TEAMS.of(st).active) return 'newGame не принял команды';
             return walkGame(st, party.name + '/' + seed);
         });
     }

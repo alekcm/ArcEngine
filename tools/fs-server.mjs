@@ -68,6 +68,7 @@ const FS_RULES = context.FS_RULES;
 const FS_BOT = context.FS_BOT;
 const GameOutcome = context.GameOutcome;
 const GameLog = context.GameLog;
+const Teams = context.Teams;
 
 // The tempo of the bots, in milliseconds: a human has to see what happened.
 // FS_BOT_DELAY=0 (the checks) makes the bots answer at once.
@@ -124,6 +125,39 @@ class Room {
         // Grows with every change of the state: a bot's move planned for an
         // older state is dropped instead of being applied to the new one.
         this.version = 0;
+        // «2×2»: the host switched the team game on. Every seat then carries the
+        // team its player picked (`team`: 0 — А, 1 — Б); the table is seated by
+        // the picks at the start (FSTeams.js: А, Б, А, Б).
+        this.teams = false;
+    }
+
+    // --- the teams of the lobby ------------------------------------------------
+
+    /** How many seats picked each team: [А, Б]. */
+    teamSizes() {
+        const sizes = [0, 0];
+        for (const p of this.players) if (p.team === 0 || p.team === 1) sizes[p.team]++;
+        return sizes;
+    }
+
+    /** The host turns the team game on or off. The picks are kept for the next time. */
+    setTeams(on) {
+        this.teams = !!on;
+        this.seedTeams();
+    }
+
+    /**
+     * A seat without a pick takes the team that is short of players (А when
+     * the teams are equal): four friends who do not care get two and two
+     * at once, and every player can still change his team.
+     */
+    seedTeams() {
+        if (!this.teams) return;
+        for (const p of this.players) {
+            if (p.team === 0 || p.team === 1) continue;
+            const sizes = this.teamSizes();
+            p.team = sizes[1] < sizes[0] ? 1 : 0;
+        }
     }
 
     // «Добавить бота»: a seat with a faction, a character and a level; the host
@@ -155,6 +189,7 @@ class Room {
             bot: true,
         };
         this.players.push(bot);
+        this.seedTeams();
         return bot;
     }
 
@@ -199,6 +234,11 @@ class Room {
             if (!FS_BOT.LEVELS.some(l => l.id === patch.level)) return 'Нет такого уровня.';
             bot.level = patch.level;
         }
+        if (patch.team !== undefined) {
+            if (!this.teams) return 'Командная игра не включена.';
+            if (patch.team !== 0 && patch.team !== 1) return 'Команды две: А и Б.';
+            bot.team = patch.team;
+        }
         return '';
     }
 
@@ -225,6 +265,7 @@ class Room {
             ws: null,
         };
         this.players.push(player);
+        this.seedTeams();
         return player;
     }
 
@@ -250,6 +291,18 @@ class Room {
         if (this.started) return { ok: false, msg: 'Игра уже идёт.' };
         if (this.players.length < 2) return { ok: false, msg: 'Нужен хотя бы ещё один игрок — отправьте друзьям ссылку.' };
         if (this.players.length > 4) return { ok: false, msg: 'В партии не больше четырёх игроков.' };
+        // 2×2: exactly four seats, two in each team — the host cannot start
+        // a party that the rules of the team game do not know.
+        if (this.teams) {
+            const need = FS_RULES.TEAM_PLAYERS;
+            if (this.players.length !== need) {
+                return { ok: false, msg: 'Командная игра 2×2: нужно ровно ' + need + ' игрока — не хватает ' + (need - this.players.length) + '. Добавьте ботов или выключите «2×2».' };
+            }
+            if (!Teams.valid(this.players.map(p => p.team), this.players.length)) {
+                const sizes = this.teamSizes();
+                return { ok: false, msg: 'В каждой команде должно быть по два игрока: сейчас в «А» — ' + sizes[0] + ', в «Б» — ' + sizes[1] + '.' };
+            }
+        }
         const host = this.host();
         const noFaction = this.players.filter(p => !p.faction);
         if (noFaction.length) return { ok: false, msg: 'Ждём выбор фракции: ' + noFaction.map(p => p.name).join(', ') + '.' };
@@ -268,12 +321,19 @@ class Room {
         // is chosen by the server only when the game starts, and its identity
         // remains private for the entire game.
         const seed = (Date.now() % 100000) + 1;
+        // The team game seats the table А, Б, А, Б: the turn passes from one
+        // team to the other. Everything below counts the seats from here.
+        if (this.teams) {
+            this.players = Teams.seatOrder(this.players.map(p => p.team)).map(index => this.players[index]);
+            for (let place = 0; place < this.players.length; place++) this.players[place].seat = place;
+        }
         const gamePlayers = this.players.map(p => ({
             name: p.bot && p.randomFaction ? FS_BOT.defaults(p.faction).name : p.name,
             faction: p.faction,
             palette: p.palette,
         }));
-        this.state = FS_RULES.newGame({ seed, rounds: this.rounds, players: gamePlayers, interactiveSetup: true });
+        this.state = FS_RULES.newGame({ seed, rounds: this.rounds, players: gamePlayers, interactiveSetup: true,
+            teams: this.teams ? Teams.tableTeams() : undefined });
         for (const p of this.players) if (p.bot) {
             if (p.randomFaction) {
                 p.name = FS_BOT.defaults(p.faction).name;
@@ -654,6 +714,8 @@ function sendRoomInfo(room) {
         host: host ? host.publicId : '',
         start: room.started ? { ok: false, msg: '' } : room.startStatus(),
         rounds: room.rounds,
+        // «2×2»: the team game is on; each player carries his team (0 — А, 1 — Б).
+        teams: room.teams,
         players: room.players.map(p => {
             const concealRandomFaction = !!(p.bot && p.randomFaction && !room.started);
             const concealRandomPersona = !!(p.bot && p.randomPersona);
@@ -662,6 +724,7 @@ function sendRoomInfo(room) {
                 id: p.publicId || 'bot', name: concealRandomFaction ? 'Бот' : p.name,
                 faction: concealRandomFaction ? '' : p.faction, palette: p.palette || null, seat: p.seat,
                 ready: !!p.ready, online: !!(p.ws && p.ws.open), bot: !!p.bot,
+                team: room.teams && (p.team === 0 || p.team === 1) ? p.team : undefined,
                 randomFaction: concealRandomFaction || undefined,
                 randomPersona: concealRandomPersona || undefined,
                 persona: p.bot && !concealCharacter ? p.persona : undefined,
@@ -787,6 +850,18 @@ function handle(ws, msg) {
         sendRoomInfo(room);
         return;
     }
+    if (msg.t === 'team') {
+        // «2×2»: a player picks his own team; the host sets the teams of the bots
+        // with the `bot` message. A pick is free to change until the start.
+        const room = ws.room, player = ws.player;
+        if (!room || !player) return;
+        if (room.started) { ws.send({ t: 'err', msg: 'Игра уже идёт.' }); return; }
+        if (!room.teams) { ws.send({ t: 'err', msg: 'Командная игра не включена.' }); return; }
+        if (msg.team !== 0 && msg.team !== 1) { ws.send({ t: 'err', msg: 'Команды две: А и Б.' }); return; }
+        player.team = msg.team;
+        sendRoomInfo(room);
+        return;
+    }
     if (msg.t === 'ready') {
         const room = ws.room, player = ws.player;
         if (!room || !player) return;
@@ -827,7 +902,7 @@ function handle(ws, msg) {
         if (room.host() !== player) { ws.send({ t: 'err', msg: 'Настраивать ботов может только хозяин комнаты.' }); return; }
         const bot = room.players.find(p => p.bot && p.publicId === msg.id);
         if (!bot) { ws.send({ t: 'err', msg: 'Такого бота в комнате нет.' }); return; }
-        const error = room.setBot(bot, { faction: msg.faction, persona: msg.persona, level: msg.level });
+        const error = room.setBot(bot, { faction: msg.faction, persona: msg.persona, level: msg.level, team: msg.team });
         if (error) { ws.send({ t: 'err', msg: error }); return; }
         sendRoomInfo(room);
         return;
@@ -838,7 +913,10 @@ function handle(ws, msg) {
         const room = ws.room, player = ws.player;
         if (!room || !player) return;
         if (room.started) { ws.send({ t: 'err', msg: 'Игра уже идёт.' }); return; }
-        if (room.host() !== player) { ws.send({ t: 'err', msg: 'Длину партии выбирает хозяин комнаты.' }); return; }
+        if (room.host() !== player) { ws.send({ t: 'err', msg: 'Длину партии и режим выбирает хозяин комнаты.' }); return; }
+        // Both settings are checked before either is applied: a refused length
+        // must not leave the mode switched without telling the room.
+        let rounds;
         if (msg.rounds !== undefined) {
             const n = Number(msg.rounds);
             const choices = FS_RULES.ROUND_CHOICES;
@@ -846,8 +924,10 @@ function handle(ws, msg) {
                 ws.send({ t: 'err', msg: 'Доступны только 8 раундов (классика) или 5 (блиц).' });
                 return;
             }
-            room.rounds = n;
+            rounds = n;
         }
+        if (msg.teams !== undefined) room.setTeams(msg.teams === true);
+        if (rounds !== undefined) room.rounds = rounds;
         sendRoomInfo(room);
         return;
     }

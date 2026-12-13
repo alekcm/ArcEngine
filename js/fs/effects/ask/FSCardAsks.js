@@ -371,7 +371,8 @@ class CardAsks {
 
     static chooseFoe(effects, f) {
         const { state, seat, p } = f;
-        const foes = state.players.filter(p => p.seat !== seat).map(p => p.seat);
+        // The foes are the players of the other team; a teammate is never one.
+        const foes = state.players.filter(p => Teams.of(state).isFoe(seat, p.seat)).map(p => p.seat);
         if (!foes.length) return null;
         return { question: { kind: 'foes', who: seat, op: 'chooseFoe', options: foes, text: 'Выберите противника.' } };
     }

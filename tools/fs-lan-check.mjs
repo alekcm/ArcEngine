@@ -902,6 +902,85 @@ try {
     bBack.send({ t: 'undo' });
     await bBack.take(message => message.t === 'state' && message.view.undo === 0, 'вернувшийся участник отменяет ход');
 
+    // The team game 2×2: the host switches it on, every player (a bot too) is
+    // in a team, the start waits for two and two, and the server seats the table
+    // A, B, A, B — whatever the order the lobby was filled in.
+    {
+        const code = 'TEAM' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        const host = await connect();
+        const guest = await connect();
+        host.send({ t: 'hello', room: code, name: 'Хозяин' });
+        await host.take(t('joined'), 'хозяин командной комнаты');
+        guest.send({ t: 'hello', room: code, name: 'Гость' });
+        await guest.take(t('joined'), 'гость командной комнаты');
+        const roomOf = (client, pred, what) => client.take(message => message.t === 'room' && pred(message), what);
+        const picks = room => room.players.map(p => p.team);
+        const plain = await roomOf(host, m => m.players.length === 2, 'двое в комнате');
+        assert.equal(plain.teams, false, 'командная игра по умолчанию выключена');
+        assert.deepEqual(picks(plain), [undefined, undefined], 'без командной игры у игроков нет команд');
+        // Off: a pick means nothing; and only the host switches the mode.
+        guest.send({ t: 'team', team: 0 });
+        assert.match((await guest.take(t('err'), 'выбор команды без режима')).msg, /Командная игра не включена/);
+        guest.send({ t: 'options', teams: true });
+        assert.match((await guest.take(t('err'), 'режим включает гость')).msg, /выбирает хозяин/);
+        // A refused length leaves the mode as it was: nothing is applied by halves.
+        host.send({ t: 'options', teams: true, rounds: 7 });
+        assert.match((await host.take(t('err'), 'неверная длина вместе с режимом')).msg, /Доступны только 8 раундов/);
+        guest.send({ t: 'team', team: 0 });
+        assert.match((await guest.take(t('err'), 'режим включился от отказанной длины')).msg, /Командная игра не включена/);
+        // On: everybody is put into the shorter team, and two players are not a party.
+        host.send({ t: 'options', teams: true });
+        const on = await roomOf(host, m => m.teams === true, 'режим 2×2 включён');
+        assert.deepEqual(picks(on), [0, 1], 'игроки разошлись по командам: хозяин в А, гость в Б');
+        assert.equal(on.start.ok, false, 'вдвоём командную партию не начать');
+        assert.match(on.start.msg, /нужно ровно 4 игрока — не хватает 2/, 'причина названа словами');
+        host.send({ t: 'faction', faction: 'орки' });
+        guest.send({ t: 'faction', faction: 'эльдары' });
+        guest.send({ t: 'ready', ready: true });
+        // Both humans want А; the bots then fill the shorter team first.
+        host.send({ t: 'team', team: 0 });
+        guest.send({ t: 'team', team: 0 });
+        await roomOf(host, m => m.players.length === 2 && picks(m).every(team => team === 0) && m.players.every(p => p.faction), 'оба игрока выбрали команду А');
+        host.send({ t: 'addBot', faction: 'некроны', level: 'novice' });
+        const oneBot = await roomOf(host, m => m.players.length === 3 && m.players[2].bot, 'первый бот');
+        assert.equal(oneBot.players[2].team, 1, 'бот садится в короткую команду');
+        assert.match(oneBot.start.msg, /не хватает 1/, 'до четырёх не хватает одного');
+        host.send({ t: 'addBot', faction: 'тираниды', level: 'novice' });
+        const four = await roomOf(host, m => m.players.length === 4 && m.players[3].bot && m.start.ok, 'четверо за столом: два и два');
+        assert.deepEqual(picks(four), [0, 0, 1, 1], 'команды в порядке входа: А, А, Б, Б');
+        const [bot1, bot2] = [four.players[2], four.players[3]];
+        // Three against one: refused, in words, and the start button does nothing.
+        host.send({ t: 'bot', id: bot2.id, team: 0 });
+        const uneven = await roomOf(host, m => m.players.length === 4 && picks(m).join() === '0,0,1,0' && !m.start.ok, 'три против одного');
+        assert.match(uneven.start.msg, /по два игрока: сейчас в «А» — 3, в «Б» — 1/, 'причина названа словами');
+        host.send({ t: 'start' });
+        assert.match((await host.take(t('err'), 'старт трое против одного')).msg, /по два игрока/);
+        // Only the host moves a bot; a team is А or Б, nothing else.
+        guest.send({ t: 'bot', id: bot2.id, team: 1 });
+        assert.match((await guest.take(t('err'), 'бота переставляет гость')).msg, /только хозяин/i);
+        host.send({ t: 'bot', id: bot2.id, team: 'Б' });
+        assert.match((await host.take(t('err'), 'команда не числом')).msg, /Команды две: А и Б/);
+        host.send({ t: 'team', team: 5 });
+        assert.match((await host.take(t('err'), 'несуществующая команда')).msg, /Команды две: А и Б/);
+        host.send({ t: 'bot', id: bot2.id, team: 1 });
+        const even = await roomOf(host, m => m.players.length === 4 && picks(m).join() === '0,0,1,1' && m.start.ok, 'снова два и два');
+        assert.equal(even.start.msg || '', '', 'у готового к старту стола нет причины отказа');
+        // The party: the server reorders the lobby into the table — А, Б, А, Б.
+        host.send({ t: 'start' });
+        const started = await roomOf(host, m => m.started, 'командная партия началась');
+        assert.deepEqual(started.players.map(p => p.seat), [0, 1, 2, 3], 'места по порядку');
+        assert.deepEqual(started.players.map(p => p.name), ['Хозяин', bot1.name, 'Гость', bot2.name], 'за столом команды чередуются: А, Б, А, Б');
+        assert.deepEqual(picks(started), [0, 1, 0, 1], 'команды мест: А, Б, А, Б');
+        const hostState = await host.take(message => message.t === 'state', 'состояние хозяина');
+        const guestState = await guest.take(message => message.t === 'state', 'состояние гостя');
+        assert.deepEqual([hostState.view.seat, guestState.view.seat], [0, 2], 'хозяин сел на место 0, гость — на место 2');
+        assert.deepEqual(hostState.view.teams, [0, 1, 0, 1], 'партия командная');
+        assert.deepEqual(hostState.view.players.map(p => p.faction), ['орки', 'некроны', 'эльдары', 'тираниды'], 'фракции по местам стола');
+        assert.equal(hostState.view.players.length, 4, 'за столом четверо');
+        await host.close();
+        await guest.close();
+    }
+
     // --- the invite addresses -------------------------------------------------
     // A friend can only connect to an address that exists in his network. Two
     // ways this silently broke: `family` is the number 4 on Node 18.0–18.3 (not
@@ -1130,7 +1209,7 @@ try {
 
     await delay(25);
     for (const join of joins) assert.ok(!server.output().includes(join.id), 'диагностический журнал не раскрывает секрет');
-    console.log('  LAN: закрытые id, отказ подмене места и бота, соло-тесты, лобби («Готов»/«Начать игру», смена фракции, одинаковые фракции, длина партии, уборка молчащего места), бот за столом (добавить, настроить, сборка и приказы ботом, отмена хода), выход, три приватных состояния и переподключение — без ошибок.');
+    console.log('  LAN: закрытые id, отказ подмене места и бота, соло-тесты, лобби («Готов»/«Начать игру», смена фракции, одинаковые фракции, длина партии, уборка молчащего места), бот за столом (добавить, настроить, сборка и приказы ботом, отмена хода), командное лобби 2×2 (режим, команды, два и два, рассадка А-Б-А-Б), выход, три приватных состояния и переподключение — без ошибок.');
 } catch (error) {
     console.error('  LAN: FAIL — ' + (error && error.stack || error));
     process.exitCode = 1;

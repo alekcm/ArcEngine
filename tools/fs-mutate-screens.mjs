@@ -1288,6 +1288,109 @@ const TABLE = [
         new: "        document.addEventListener('visibilitychange', () => {});",
         why: 'на скрытой вкладке состояние Alt не сбрасывается',
     },
+    // --- Командная игра 2×2 (docs/forbidden-stars/18-team-play.md): лобби и панель участников ---
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "button.addEventListener('click', () => info.onTeams && info.onTeams(on));",
+        new: "button.addEventListener('click', () => info.onTeams && info.onTeams(!on));",
+        why: "кнопка «2×2» включает не тот режим",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "button.addEventListener('click', () => info.onTeam && info.onTeam(team));",
+        new: "button.addEventListener('click', () => info.onTeam && info.onTeam(0));",
+        why: "кнопка «Б» выбирает команду А",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "info.onBot(p.id, { team: Number(team.value) })",
+        new: "info.onBot(p.id, { team: team.value })",
+        why: "команда бота уходит серверу строкой вместо числа",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "        if (info.isHost) {\n            [[false, '2–4', 'каждый за себя'], [true, '2×2', 'командами']]",
+        new: "        if (true) {\n            [[false, '2–4', 'каждый за себя'], [true, '2×2', 'командами']]",
+        why: "гость видит кнопки режима, который выбирает хозяин",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "+ (me && me.team === team ? ' is-selected' : ''));",
+        new: "+ '');",
+        why: "выбранная команда игрока не подсвечена",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "this.el('span', '', sizes[team] + ' из 2')",
+        new: "this.el('span', '', '2 из 2')",
+        why: "кнопка команды всегда пишет «2 из 2»: игрок не видит, что команда переполнена",
+    },
+    {
+        check: 'team-lobby-1', file: 'js/fs/FSUI.js',
+        old: "if (info.teams && (p.team === 0 || p.team === 1)) chip.append(this.teamTag(p.team));",
+        new: "if (false) chip.append(this.teamTag(p.team));",
+        why: "у мест лобби нет меток команд",
+    },
+    {
+        check: 'team-hud-1', file: 'js/fs/FSUI.js',
+        old: "if (Teams.of(state).active) playersCard.append(this.renderTeamScore(state));",
+        new: "if (false) playersCard.append(this.renderTeamScore(state));",
+        why: "в панели нет общего счёта жетонов команд",
+    },
+    {
+        check: 'team-hud-1', file: 'js/fs/FSUI.js',
+        old: "const total = FS_RULES.teamRank(state, seats).objectives;",
+        new: "const total = state.players[seats[0]].objectives;",
+        why: "счёт команды — жетоны одного игрока, а не двоих",
+    },
+    {
+        check: 'team-hud-1', file: 'js/fs/FSUI.js',
+        old: " + (mate ? ' is-mate' : ''));",
+        new: " + '');",
+        why: "союзник не подсвечен в панели",
+    },
+    {
+        check: 'team-hud-1', file: 'js/fs/FSUI.js',
+        old: "(Seat.of(state).isMe(p.seat) ? ' · вы' : mate ? ' · союзник' : '')",
+        new: "(Seat.of(state).isMe(p.seat) ? ' · вы' : '')",
+        why: "союзник в панели не назван",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSGame.js',
+        old: "this.lobby.teams = !!msg.teams;",
+        new: "this.lobby.teams = false;",
+        why: "клиент не знает, что комната играет командами",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSGame.js',
+        old: "teams: !!this.lobby.teams,\n            bots:",
+        new: "bots:",
+        why: "экран лобби не получает режим комнаты",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSGame.js',
+        old: "this.net.options({ teams: !!on });",
+        new: "this.net.options({ teams: true });",
+        why: "хозяин не может выключить командный режим",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSGame.js',
+        old: "this.net.team(team);",
+        new: "this.net.team(1);",
+        why: "любая кнопка команды выбирает Б",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSNet.js',
+        old: "return net.send({ t: 'team', team });",
+        new: "return net.send({ t: 'team', team: String(team) });",
+        why: "выбор команды уходит серверу строкой: сервер его откажет",
+    },
+    {
+        check: 'team-lobby-2', file: 'js/fs/FSNet.js',
+        old: "return net.send({ t: 'team', team });",
+        new: "return net.send({ t: 'teams', team });",
+        why: "сообщение выбора команды названо не так, как его ждёт сервер",
+    },
 ];
 
 const args = process.argv.slice(2);

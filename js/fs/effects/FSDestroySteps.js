@@ -152,7 +152,7 @@ class DestroySteps {
             step.unitSystem = u.system;
             /** @type {any[]} */
             const foeStructs = state.structures
-                .filter(x => x.seat !== seat && x.system === u.system).map(x => x.id);
+                .filter(x => Teams.of(state).isFoe(seat, x.seat) && x.system === u.system).map(x => x.id);
             if (!foeStructs.length) {
                 R.log(state, seat, 'В этой системе нет вражеской постройки: «Саботаж» не выполняется.');
                 return null;
@@ -164,7 +164,7 @@ class DestroySteps {
             } };
         }
         const st = state.structures.find(x => x.id === answer.structure
-            && x.seat !== seat && x.system === step.unitSystem);
+            && Teams.of(state).isFoe(seat, x.seat) && x.system === step.unitSystem);
         const u = state.units.find(x => x.id === step.unitId && x.seat === seat
             && !x.routed && x.system === step.unitSystem);
         // Never destroy the building if the previously selected price is gone.

@@ -211,6 +211,7 @@ class FSGame {
             this.lobby.host = msg.host || '';
             this.lobby.start = msg.start || { ok: false, msg: '' };
             this.lobby.rounds = Number(msg.rounds) || this.lobby.rounds || FS_RULES_CONFIG.ROUNDS;
+            this.lobby.teams = !!msg.teams;
             if (msg.bots) this.lobby.bots = msg.bots;
             // The server's record of this seat is the truth: after a page reload
             // the faction and the readiness come back from the list, and a
@@ -293,6 +294,7 @@ class FSGame {
             ready,
             start: this.lobby.start || { ok: false, msg: '' },
             rounds: this.lobby.rounds || FS_RULES_CONFIG.ROUNDS,
+            teams: !!this.lobby.teams,
             bots: this.lobby.bots || null,
             players: this.lobby.players,
             factions: this.lobby.factions,
@@ -326,6 +328,17 @@ class FSGame {
                 if (!this.net) return;
                 this.status = '';
                 this.net.options({ rounds: n });
+            },
+            // «2×2»: the host switches the team game; each player picks his team.
+            onTeams: on => {
+                if (!this.net) return;
+                this.status = '';
+                this.net.options({ teams: !!on });
+            },
+            onTeam: team => {
+                if (!this.net) return;
+                this.status = '';
+                this.net.team(team);
             },
             // «Добавить бота» and the menu of a bot: the server owns the seat,
             // the room list that comes back shows the result.

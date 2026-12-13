@@ -63,9 +63,14 @@ const FSNet = {
             kick(id) {
                 return net.send({ t: 'kick', id });
             },
-            // The settings of the party the host chooses in the lobby: { rounds }.
+            // The settings of the party the host chooses in the lobby: { rounds, teams }.
             options(opts) {
                 return net.send(Object.assign({ t: 'options' }, opts || {}));
+            },
+            // «2×2»: this player picks his team (0 — А, 1 — Б). The host sets the
+            // teams of the bots with bot(id, { team }).
+            team(team) {
+                return net.send({ t: 'team', team });
             },
             // «Добавить бота» and the settings of a bot (the host only).
             addBot(opts) {

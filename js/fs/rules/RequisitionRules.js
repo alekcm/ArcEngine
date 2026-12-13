@@ -171,8 +171,9 @@ class RequisitionRules {
         // `system.owner` is only the seat that laid the tile during setup; it
         // does not represent control. A hostile system is one with an enemy
         // piece currently on its board.
-        return (state.units || []).some(unit => unit.system === system.id && unit.seat !== seat)
-            || (state.structures || []).some(structure => structure.system === system.id && structure.seat !== seat);
+        const teams = Teams.of(state);
+        return (state.units || []).some(unit => unit.system === system.id && teams.isFoe(seat, unit.seat))
+            || (state.structures || []).some(structure => structure.system === system.id && teams.isFoe(seat, structure.seat));
     }
 
     unitFits(state, system, pos, count) {

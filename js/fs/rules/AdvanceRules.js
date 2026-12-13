@@ -79,6 +79,11 @@ class AdvanceRules {
         const sys = this.engine.system(state, target.system);
         const area = this.engine.area(sys, target.pos);
         if (!area) return { ok: false, error: 'Нет такой области.' };
+        // The team game: no attack on a teammate, and the two of a team never
+        // share an area — the area he holds is closed to the march.
+        if (this.engine.board(state).mateAt(seat, target.system, target.pos)) {
+            return { ok: false, error: 'В область союзника входить нельзя.' };
+        }
         // The destination must be in the active system.
         if (target.system !== OrderContext.of(order).system) return { ok: false, error: 'Отряд может двигаться только в активную систему.' };
         // Ships stay in the voids, ground units stand on the worlds.
@@ -544,8 +549,9 @@ class AdvanceRules {
         if (contested.length > 1) return { ok: false, error: 'Спорной может стать только одна область.' };
         if (contested.length === 1) {
             const area = contested[0];
-            const their = state.units.find(u => u.seat !== seat && u.system === area.system && u.area === area.pos);
-            const structure = state.structures.find(s => s.seat !== seat && s.system === area.system && s.area === area.pos);
+            const teams = Teams.of(state);
+            const their = state.units.find(u => teams.isFoe(seat, u.seat) && u.system === area.system && u.area === area.pos);
+            const structure = state.structures.find(s => teams.isFoe(seat, s.seat) && s.system === area.system && s.area === area.pos);
             const defender = their ? their.seat : structure && structure.seat;
             if (defender === null || defender === undefined) return { ok: false, error: 'Нет защитника спорной области.' };
             PhasePlan.of(order).set('combat');
@@ -681,12 +687,13 @@ class AdvanceRules {
         // The damage is assigned by the player who suffers it — his units are the
         // ones that go back to the supply, and the damage that does not destroy a
         // unit is ignored (no routing during a strike).
-        const defender = state.players.findIndex(p => p.seat !== seat
+        const teams = Teams.of(state);
+        const defender = state.players.findIndex(p => teams.isFoe(seat, p.seat)
             && (state.units.some(u => u.seat === p.seat && u.system === target.system && u.area === target.pos)
                 || state.structures.some(s => s.seat === p.seat && s.system === target.system && s.area === target.pos)));
-        const victims = state.units.filter(u => u.system === target.system && u.area === target.pos && u.seat !== seat)
+        const victims = state.units.filter(u => u.system === target.system && u.area === target.pos && teams.isFoe(seat, u.seat))
             .concat(state.structures.filter(s => s.system === target.system && s.area === target.pos
-                && s.seat !== seat && s.type === 'bastion'));
+                && teams.isFoe(seat, s.seat) && s.type === 'bastion'));
         // Keep the roll and its target across the optional post-roll scheme.
         // Pre-roll schemes such as «Экстерминатус» were already offered above.
         const planned = {
@@ -794,8 +801,9 @@ class AdvanceRules {
     }
 
     canTakeStructuresOf(state, seat, systemId, pos) {
-        const enemies = state.units.some(u => u.seat !== seat && u.system === systemId && u.area === pos);
-        const list = this.engine.structuresAt(state, systemId, pos).filter(s => s.seat !== seat);
+        const teams = Teams.of(state);
+        const enemies = state.units.some(u => teams.isFoe(seat, u.seat) && u.system === systemId && u.area === pos);
+        const list = this.engine.structuresAt(state, systemId, pos).filter(s => teams.isFoe(seat, s.seat));
         return !enemies && list.length > 0 && !list.some(s => s.type === 'bastion');
     }
 
@@ -804,7 +812,7 @@ class AdvanceRules {
             this.engine.log(state, seat, 'Постройки мира нельзя взять под контроль: в нём есть вражеские отряды или бастион.');
             return false;
         }
-        const list = this.engine.structuresAt(state, systemId, pos).filter(s => s.seat !== seat);
+        const list = this.engine.structuresAt(state, systemId, pos).filter(s => Teams.of(state).isFoe(seat, s.seat));
         for (const s of list) {
             // Like capture after combat, a structure without a control token
             // of its new owner is destroyed rather than exceeding the supply.
