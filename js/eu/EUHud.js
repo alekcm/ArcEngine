@@ -10,6 +10,7 @@ const EUHud = {
     _onLobby: null,
     _onCard: null,
     _onEvent: null,
+    _onViewAction: null,
     _lobbyVisible: false,
 
     init() {
@@ -25,12 +26,20 @@ const EUHud = {
                         <div class="ryear" data-year>1444</div>
                     </div>
                 </div>
+                <div id="eu-turn" class="panel">
+                    <div class="turn-caption"><span data-turn-year>1444</span><span class="turn-separator">·</span><span data-turn-round>Раунд 1</span></div>
+                    <div class="turn-active" data-turn-active>Ожидание партии</div>
+                    <div class="phase-track" data-phase-track>
+                        <span data-phase="draw">Добор</span><i></i><span data-phase="action">Действия</span><i></i>
+                        <span data-phase="peace">Мир</span><i></i><span data-phase="income">Доход</span><i></i><span data-phase="cleanup">Раунд</span>
+                    </div>
+                </div>
                 <div id="eu-stats" class="panel">
                     <div class="stat"><div class="v" data-s="ducats">0</div><div class="l">Дукаты</div></div>
-                    <div class="stat"><div class="v" data-s="manpower">0</div><div class="l">Люди</div></div>
-                    <div class="stat"><div class="v" data-s="stability">0</div><div class="l">Стабильн.</div></div>
+                    <div class="stat"><div class="v" data-s="manpower">0</div><div class="l">Резерв</div></div>
+                    <div class="stat"><div class="v" data-s="stability">0</div><div class="l">Стабильность</div></div>
                     <div class="stat"><div class="v" data-s="prestige">0</div><div class="l">Престиж</div></div>
-                    <div class="stat"><div class="v" data-s="army">0</div><div class="l">Армия</div></div>
+                    <div class="stat"><div class="v" data-s="army">0</div><div class="l">Войска</div></div>
                     <div class="stat"><div class="v" data-s="provinces">0</div><div class="l">Провинции</div></div>
                 </div>
             </div>
@@ -50,17 +59,27 @@ const EUHud = {
             </div>
 
             <div id="eu-actions" class="panel">
-                <button data-act="draw">Взять карты</button>
-                <button data-act="collect">Собрать доход</button>
-                <button data-act="phase">Следующая фаза</button>
-                <button data-act="pass">Пас</button>
-                <button data-act="fight">Сражаться</button>
-                <button data-act="retreat">Отступить</button>
-                <button data-act="siege">Осада</button>
-                <button data-act="end" class="primary">Завершить ход</button>
-                <button data-act="build">Набрать полк</button>
-                <button data-act="move">Марш</button>
-                <button data-act="center">Столица</button>
+                <div class="action-group phase-actions"><span class="action-label">Фаза</span>
+                    <button data-act="draw">Взять карты</button>
+                    <button data-act="collect">Собрать доход</button>
+                    <button data-act="pass">Пас</button>
+                    <button data-act="phase">Дальше</button>
+                    <button data-act="end" class="primary">Завершить ход</button>
+                </div>
+                <div class="action-group army-actions"><span class="action-label">Войска</span>
+                    <button data-act="move">Марш</button>
+                    <button data-act="build">Набрать пехоту</button>
+                    <button data-act="siege">Осада</button>
+                    <button data-act="fight">Бой</button>
+                    <button data-act="retreat">Отступить</button>
+                </div>
+            </div>
+
+            <div id="eu-view-tools" class="panel" aria-label="Камера карты">
+                <button data-view-act="zoom-in" aria-label="Приблизить">+</button>
+                <button data-view-act="zoom-out" aria-label="Отдалить">−</button>
+                <button data-view-act="home" aria-label="Вернуть общий вид">Обзор</button>
+                <button data-view-act="center" aria-label="К своей державе">Моя держава</button>
             </div>
 
             <div id="eu-lobby" class="panel">
@@ -77,9 +96,9 @@ const EUHud = {
             </div>
 
             <div id="eu-legend" class="panel">
-                <b>ЛКМ</b> — поворот · <b>ПКМ</b> — панорама · <b>колесо</b> — зум<br>
-                <b>Клик по провинции</b> — выбрать<br>
-                <b>Переместить</b>, затем клик по соседу — марш армии
+                <b>Колесо</b> — масштаб · <b>ПКМ</b> — панорама<br>
+                <b>Клик по карте</b> — провинция и сведения<br>
+                <b>Марш</b> → выбрать войско → подсвеченную область
             </div>
 
             <div id="eu-toast" class="panel"></div>
@@ -90,6 +109,8 @@ const EUHud = {
         this._els = {
             swatch: q('[data-swatch]'), realm: q('[data-realm]'), year: q('[data-year]'),
             stats: hud.querySelectorAll('[data-s]'),
+            turnYear: q('[data-turn-year]'), turnRound: q('[data-turn-round]'), turnActive: q('[data-turn-active]'),
+            phaseItems: hud.querySelectorAll('[data-phase]'),
             info: q('#eu-info'), infoTitle: q('[data-info-title]'), infoBody: q('[data-info-body]'),
             hand: q('#eu-hand'), handCards: q('[data-hand-cards]'),
             events: q('#eu-events'), eventCards: q('[data-event-cards]'),
@@ -101,6 +122,9 @@ const EUHud = {
         hud.querySelectorAll('[data-act]').forEach(b => {
             this._actions[b.dataset.act] = b;
             b.addEventListener('click', () => { if (this._onAct) this._onAct(b.dataset.act); });
+        });
+        hud.querySelectorAll('[data-view-act]').forEach(b => {
+            b.addEventListener('click', () => { if (this._onViewAction) this._onViewAction(b.dataset.viewAct); });
         });
         const lobby = (action, payload = {}) => { if (this._onLobby) this._onLobby(action, payload); };
         q('[data-lobby-create]').addEventListener('click', () => lobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок' }));
@@ -135,6 +159,29 @@ const EUHud = {
     onLobby(cb) { this._onLobby = cb; },
     onCard(cb) { this._onCard = cb; },
     onEvent(cb) { this._onEvent = cb; },
+    onViewAction(cb) { this._onViewAction = cb; },
+
+    setTurn(view) {
+        if (!view) return;
+        const turn = view.turn || {};
+        if (this._els.turnYear) this._els.turnYear.textContent = String((view.opts && view.opts.startYear) || turn.year || 1444);
+        if (this._els.turnRound) this._els.turnRound.textContent = view.phase === 'lobby'
+            ? 'До начала' : `Раунд ${turn.round || 1}`;
+        const current = (view.seats || []).find(s => Number(s.seat) === Number(turn.seat));
+        if (this._els.turnActive) this._els.turnActive.textContent = view.phase === 'lobby'
+            ? 'Выберите державу и начните кампанию'
+            : current ? `${current.you ? 'Ваш ход' : 'Ход державы'} · ${current.realm || current.name || '—'}`
+                : `Фаза: ${turn.phase || '—'}`;
+        const order = ['draw', 'action', 'peace', 'income', 'cleanup'];
+        const idx = order.indexOf(turn.phase);
+        this._els.phaseItems.forEach(el => {
+            const at = order.indexOf(el.dataset.phase);
+            el.classList.toggle('current', at === idx);
+            el.classList.toggle('done', idx >= 0 && at < idx);
+        });
+        const track = this.root.querySelector('[data-phase-track]');
+        if (track) track.classList.toggle('inactive', idx < 0);
+    },
 
     setEvents(cards, available) {
         const list = Array.isArray(cards) ? cards : [];
@@ -215,19 +262,43 @@ const EUHud = {
             : 'Пока нет игроков за столом.';
     },
 
-    setControls({ canAct = false, phase = '', isHost = false, canDraw = false, canCollect = false, canPass = false, canFight = false, canRetreat = false, canSiege = false, incomeCollected = false }) {
+    _refreshActionDock() {
+        if (!this.root) return;
+        const hasAction = [...this.root.querySelectorAll('.action-group')]
+            .some(group => [...group.querySelectorAll('button')].some(button => !button.hidden));
+        this.root.classList.toggle('has-actions', hasAction);
+    },
+
+    setControls({ canAct = false, phase = '', isHost = false, canDraw = false, canCollect = false, canPass = false, canFight = false, canRetreat = false, canSiege = false, canMove = false, canBuild = false, incomeCollected = false }) {
         const enabled = (name, on) => { if (this._actions[name]) this._actions[name].disabled = !on; };
-        enabled('end', canAct); enabled('build', canAct); enabled('pass', canPass);
+        const visible = (name, on) => { if (this._actions[name]) this._actions[name].hidden = !on; };
+        enabled('end', canAct && phase === 'action'); enabled('build', canBuild); enabled('pass', canPass);
         enabled('fight', canFight); enabled('retreat', canRetreat); enabled('siege', canSiege);
         enabled('draw', canDraw); enabled('collect', canCollect); enabled('phase', isHost && !!phase && phase !== 'lobby');
-        enabled('move', !!this._actions.move);
+        enabled('move', canMove);
+        visible('end', phase === 'action' && canAct);
+        visible('build', canBuild); visible('pass', phase === 'action' && canPass);
+        visible('fight', canFight); visible('retreat', canRetreat); visible('siege', canSiege);
+        visible('move', canMove); visible('draw', phase === 'draw'); visible('collect', phase === 'income');
+        visible('phase', isHost && !!phase && phase !== 'lobby');
         if (this._actions.collect) this._actions.collect.textContent = incomeCollected ? 'Доход собран' : 'Собрать доход';
-        if (this._actions.end) this._actions.end.textContent = phase === 'action' ? 'Завершить ход' : `Ход · ${phase || '—'}`;
+        if (this._actions.end) this._actions.end.textContent = 'Завершить ход';
+        if (this._actions.build) this._actions.build.textContent = 'Набрать пехоту';
+        this.root.querySelectorAll('.action-group').forEach(group => {
+            group.classList.toggle('empty', ![...group.querySelectorAll('button')].some(button => !button.hidden));
+        });
         this.root.classList.toggle('in-lobby', this._lobbyVisible);
+        this._refreshActionDock();
     },
 
     setActionEnabled(action, enabled) {
-        if (this._actions[action]) this._actions[action].disabled = !enabled;
+        const button = this._actions[action];
+        if (!button) return;
+        button.disabled = !enabled;
+        button.hidden = !enabled;
+        const group = button.closest('.action-group');
+        if (group) group.classList.toggle('empty', ![...group.querySelectorAll('button')].some(item => !item.hidden));
+        this._refreshActionDock();
     },
 
     setDrawTaken(done) {
@@ -271,7 +342,9 @@ const EUHud = {
 
     setModeButton(act, on) {
         const b = this._actions[act];
-        if (b) b.classList.toggle('on', !!on);
+        if (!b) return;
+        b.classList.toggle('on', !!on);
+        if (act === 'move') b.textContent = on ? 'Отмена марша' : 'Марш';
     },
 };
 

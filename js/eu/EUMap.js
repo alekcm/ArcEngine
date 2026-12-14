@@ -125,49 +125,69 @@ const EUMap = {
             }
         }
 
-        // --- area positions via relaxed graph layout -----------------------
+        // --- geographic display layout ------------------------------------
+        // The printed scan has no machine-readable province coordinates. The
+        // old all-world force layout let adjacency springs drag Scandinavia,
+        // India and North Africa away from their measured map regions. Keep each
+        // regional cluster centred on its measured anchor and relax only within
+        // that region; cross-region edges are deliberately too weak to move a
+        // continent. Province-level scatter remains a display hit target, not a
+        // claim that we know its printed polygon.
         const anchorOf = a => EUMap.REGION_ANCHORS[a.region] || { x: 0, y: 0 };
-        const pos = {};           // areaName -> {x,y} normalized
+        const pos = {};
+        const regionOf = {};
+        const areasByRegion = new Map();
         for (const a of areas) {
-            const an = anchorOf(a);
-            pos[a.name] = { x: an.x + (rng() - 0.5) * 0.04, y: an.y + (rng() - 0.5) * 0.04 };
+            regionOf[a.name] = a.region;
+            if (!areasByRegion.has(a.region)) areasByRegion.set(a.region, []);
+            areasByRegion.get(a.region).push(a);
         }
-        const REPULSE = 0.16, SPRING = 0.085, ANCHOR = 0.018, ITER = 280;
+        for (const [region, list] of areasByRegion) {
+            const anchor = EUMap.REGION_ANCHORS[region] || { x: 0, y: 0 };
+            list.forEach((a, i) => {
+                const angle = i * 2.399963229728653;
+                const radius = 0.018 + 0.021 * Math.sqrt(i);
+                pos[a.name] = { x: anchor.x + Math.cos(angle) * radius,
+                    y: anchor.y + Math.sin(angle) * radius * 0.82 };
+            });
+        }
+        const REPULSE = 0.045, SPRING = 0.025, ANCHOR = 0.12, ITER = 180;
         for (let it = 0; it < ITER; it++) {
-            // repulsion between every pair of areas
-            for (let i = 0; i < areas.length; i++) {
-                const pi = pos[areas[i].name];
-                for (let j = i + 1; j < areas.length; j++) {
-                    const pj = pos[areas[j].name];
-                    let dx = pi.x - pj.x, dy = pi.y - pj.y;
-                    let d2 = dx * dx + dy * dy;
-                    if (d2 < 1e-6) { dx = (rng() - 0.5) * 0.01; dy = (rng() - 0.5) * 0.01; d2 = dx * dx + dy * dy; }
-                    const d = Math.sqrt(d2);
-                    if (d < REPULSE) {
-                        const f = (REPULSE - d) / d * 0.5;
-                        pi.x += dx * f; pi.y += dy * f;
-                        pj.x -= dx * f; pj.y -= dy * f;
+            for (const list of areasByRegion.values()) {
+                for (let i = 0; i < list.length; i++) {
+                    const pi = pos[list[i].name];
+                    for (let j = i + 1; j < list.length; j++) {
+                        const pj = pos[list[j].name];
+                        let dx = pi.x - pj.x, dy = pi.y - pj.y;
+                        let d2 = dx * dx + dy * dy;
+                        if (d2 < 1e-6) { dx = 0.001; dy = -0.001; d2 = dx * dx + dy * dy; }
+                        const d = Math.sqrt(d2);
+                        if (d < REPULSE) {
+                            const f = (REPULSE - d) / d * 0.22;
+                            pi.x += dx * f; pi.y += dy * f;
+                            pj.x -= dx * f; pj.y -= dy * f;
+                        }
                     }
                 }
             }
-            // adjacency springs (keep connected areas near each other)
             for (const e of edges) {
                 const pa = pos[e.from], pb = pos[e.to];
                 if (!pa || !pb) continue;
+                const sameRegion = regionOf[e.from] === regionOf[e.to];
+                const spring = sameRegion ? SPRING : SPRING * 0.16;
                 const dx = pb.x - pa.x, dy = pb.y - pa.y;
                 const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
-                const f = (d - SPRING) * 0.5;
+                const f = (d - spring) * (sameRegion ? 0.08 : 0.015);
                 const ux = dx / d, uy = dy / d;
                 pa.x += ux * f; pa.y += uy * f;
                 pb.x -= ux * f; pb.y -= uy * f;
             }
-            // gentle pull toward the region anchor + bounds
             for (const a of areas) {
                 const an = anchorOf(a), p = pos[a.name];
                 p.x += (an.x - p.x) * ANCHOR;
                 p.y += (an.y - p.y) * ANCHOR;
-                p.x = Math.max(-0.97, Math.min(0.97, p.x));
-                p.y = Math.max(-0.94, Math.min(0.94, p.y));
+                p.x = Math.max(-0.98, Math.min(0.98, p.x));
+                p.y = Math.max(-0.95, Math.min(0.95, p.y));
             }
         }
 
@@ -224,6 +244,12 @@ const EUMap = {
             out.delete(name);
             return [...out];
         };
+        const areaPositionByName = {};
+        for (const area of areas) {
+            const ap = pos[area.name];
+            const point = toWorld(ap.x, ap.y);
+            areaPositionByName[area.name] = point;
+        }
         const seaPositionOf = name => {
             const key = String(name || '').toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
             const anchor = EUMap.SEA_ANCHORS[key];
@@ -256,11 +282,13 @@ const EUMap = {
             year: 1444,
             provinces: provinceList,
             provinceByName,
+            areaPositionByName,
             neighborsOf,
             seaPositionOf,
             realms,
             ownerOf,
             tokens,
+            regionAnchors: EUMap.REGION_ANCHORS,
             bounds: { x: EUMap.WORLD_X, z: EUMap.WORLD_Z },
         };
     },

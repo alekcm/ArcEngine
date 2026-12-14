@@ -13,7 +13,7 @@ globalThis.EUNet = { seat: 0, code: 'TEST' };
 const EUGame3D = require('../js/eu/EUGame3D.js');
 
 function setup() {
-    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [] };
+    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [], moveTargets: [] };
     const map = {
         year: 1444,
         realms: { england: { id: 'england', name: 'England', colorHex: '#123456' } },
@@ -27,12 +27,12 @@ function setup() {
     map.provinces.forEach(p => { map.provinceByName[p.name] = p; });
     const world = {
         applyView: view => calls.views.push(view),
-        onSelect() {}, select() {}, focus() {},
+        onSelect() {}, select() {}, focus() {}, showMoveTargets: names => calls.moveTargets.push(names),
     };
     const hud = {
         onAction() {}, onLobby() {}, onCard() {}, onEvent() {}, showLobby() {}, setControls: x => calls.controls.push(x),
         setStats: x => calls.stats.push(x), setHand() {}, setEvents() {}, setDrawTaken() {}, setYear() {},
-        setRealm() {}, showInfo() {}, setModeButton() {}, toast: x => calls.toasts.push(x),
+        setRealm() {}, showInfo() {}, setModeButton() {}, setActionEnabled() {}, toast: x => calls.toasts.push(x),
     };
     const client = {
         connected: true,
@@ -86,4 +86,26 @@ test('3D renderer consumes server views and sends recruit/move/end-turn intents 
     assert.deepEqual(c.sent.map(x => x.t), ['endTurn', 'recruit', 'move']);
     assert.deepEqual(c.sent[1].lines, [{ type: 'infantry', where: 'South England', count: 1 }]);
     assert.deepEqual({ from: c.sent[2].from, to: c.sent[2].to }, { from: 'South England', to: 'Ile de France' });
+});
+
+test('march mode never silently picks the first of several armies', () => {
+    const c = setup();
+    EUNet.seat = 0;
+    EUGame3D.player = 'england';
+    EUGame3D.playerSeat = 0;
+    EUGame3D.selectedArmy = null;
+    EUGame3D.moveMode = false;
+    EUGame3D.view = {
+        turn: { phase: 'action', seat: 0 },
+        sieges: { armies: [
+            { mine: true, where: 'South England', realm: 'england' },
+            { mine: true, where: 'Ile de France', realm: 'england' },
+        ] },
+    };
+    EUGame3D.action('move');
+    assert.equal(EUGame3D.moveMode, true);
+    assert.equal(EUGame3D.selectedArmy, null);
+    assert.match(c.calls.toasts.at(-1), /Щёлкните по своему войску/);
+    assert.deepEqual(c.sent, []);
+    assert.deepEqual(c.calls.moveTargets.at(-1), []);
 });

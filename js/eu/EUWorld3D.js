@@ -21,6 +21,16 @@ const EUWorld3D = {
     _selectRing: null,
     _selectCb: null,
     _hoverMat: null,
+    _hoverRing: null,
+    _moveMarks: [],
+    _ownerMarks: new Map(),
+    _modelTemplates: {},
+    _modelLoads: {},
+    _tokenMaterials: {},
+    _occupationMat: null,
+    _moveMat: null,
+    _focusTween: null,
+    _homeView: null,
 
     /** Bring up the engine on the canvas. false — no Babylon / WebGL. */
     init(canvas) {
@@ -38,10 +48,10 @@ const EUWorld3D = {
         const scene = new BABYLON.Scene(this.engine);
         // A tabletop scene rather than the washed-out sky-blue demo background.
         scene.clearColor = new BABYLON.Color4(0.075, 0.047, 0.032, 1);
-        scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-        scene.fogColor = BABYLON.Color3.FromHexString('#24160f');
-        scene.fogDensity = 0.000035;
-        scene.ambientColor = new BABYLON.Color3(0.45, 0.40, 0.34);
+        // Keep the scanned board crisp: exponential distance fog was tinting the
+        // paper itself and flattening the map's contrast at the default camera range.
+        scene.fogMode = BABYLON.Scene.FOGMODE_NONE;
+        scene.ambientColor = new BABYLON.Color3(0.62, 0.57, 0.50);
         this.scene = scene;
 
         // One sun for the whole world (matches the kit's WORLD3D_SUN_* constants).
@@ -63,22 +73,42 @@ const EUWorld3D = {
         this.shadow = shadow;
 
         // Camera: orbit (LMB), pan (RMB), zoom (wheel) — a grand-strategy view.
-        const cam = new BABYLON.ArcRotateCamera('cam', -Math.PI / 2, 0.62,
-            5900, new BABYLON.Vector3(0, 56, 0), scene);
+        const cam = new BABYLON.ArcRotateCamera('cam', -Math.PI / 2, 0.42,
+            5350, new BABYLON.Vector3(0, 56, 0), scene);
         cam.attachControl(canvas, true);
-        cam.lowerRadiusLimit = 1900;
-        cam.upperRadiusLimit = 10500;
-        cam.wheelPrecision = 24;
-        cam.panningSensibility = 48;
+        cam.lowerRadiusLimit = 1350;
+        cam.upperRadiusLimit = 9300;
+        cam.wheelPrecision = 32;
+        cam.panningSensibility = 58;
         cam.panningInertia = 0.84;
-        cam.angularSensibilityX = 2600;
-        cam.angularSensibilityY = 4200;
+        cam.lowerBetaLimit = 0.25;
+        cam.upperBetaLimit = 1.15;
+        cam.angularSensibilityX = 4200;
+        cam.angularSensibilityY = 6200;
+        cam.inertia = 0.78;
         cam.minZ = 1;
         cam.maxZ = 14000;
         this.camera = cam;
+        this._homeView = { alpha: cam.alpha, beta: cam.beta, radius: cam.radius,
+            target: cam.target.clone() };
 
         // Picking: left click selects a province / token.
         scene.onPointerObservable.add(info => {
+            if (info.type === BABYLON.PointerEventTypes.POINTERMOVE) {
+                const hit = scene.pick(scene.pointerX, scene.pointerY,
+                    mesh => !!(mesh && mesh.metadata && mesh.metadata.kind === 'province'));
+                const mesh = hit && hit.hit ? hit.pickedMesh : null;
+                if (mesh && this._hoverRing && mesh !== this._lastHover) {
+                    this._lastHover = mesh;
+                    this._hoverRing.position.x = mesh.position.x;
+                    this._hoverRing.position.z = mesh.position.z;
+                    this._hoverRing.isVisible = true;
+                } else if (!mesh && this._hoverRing) {
+                    this._lastHover = null;
+                    this._hoverRing.isVisible = false;
+                }
+                return;
+            }
             if (info.type !== BABYLON.PointerEventTypes.POINTERPICK) return;
             const m = info.pickInfo && info.pickInfo.pickedMesh;
             if (!m || !m.metadata) return;
@@ -100,31 +130,10 @@ const EUWorld3D = {
         // ownership coins and unit miniatures sit just above its ink.
         const table = BABYLON.MeshBuilder.CreateBox('table', { width: 8600, depth: 5700, height: 90 }, scene);
         table.position.y = -40;
-        const woodTexture = new BABYLON.DynamicTexture('walnutGrain', { width: 1024, height: 1024 }, scene, false);
-        const woodCtx = woodTexture.getContext();
-        woodCtx.fillStyle = '#342116'; woodCtx.fillRect(0, 0, 1024, 1024);
-        for (let i = 0; i < 190; i++) {
-            const y = (i / 190) * 1024;
-            const shade = 28 + ((i * 37) % 20);
-            woodCtx.strokeStyle = `rgba(${shade + 20},${shade + 5},${shade - 5},${0.10 + (i % 4) * 0.025})`;
-            woodCtx.lineWidth = 1 + (i % 3);
-            woodCtx.beginPath(); woodCtx.moveTo(0, y);
-            woodCtx.bezierCurveTo(300, y + (i % 9) - 4, 700, y - (i % 7) + 3, 1024, y + (i % 5) - 2);
-            woodCtx.stroke();
-        }
-        for (const [x, y, rx, ry] of [[180,250,52,12],[720,730,68,15],[530,420,34,10]]) {
-            woodCtx.strokeStyle = 'rgba(15,8,5,.22)'; woodCtx.lineWidth = 3;
-            for (let k = 0; k < 4; k++) {
-                woodCtx.beginPath(); woodCtx.ellipse(x, y, rx - k * 9, ry - k * 2, 0, 0, Math.PI * 2); woodCtx.stroke();
-            }
-        }
-        woodTexture.update(false);
-        woodTexture.uScale = 5; woodTexture.vScale = 3;
         const woodMat = new BABYLON.StandardMaterial('walnut', scene);
-        woodMat.diffuseTexture = woodTexture;
-        woodMat.diffuseColor = new BABYLON.Color3(0.72, 0.62, 0.52);
-        woodMat.specularColor = new BABYLON.Color3(0.12, 0.09, 0.06);
-        woodMat.specularPower = 20;
+        woodMat.diffuseColor = BABYLON.Color3.FromHexString('#35251a');
+        woodMat.specularColor = BABYLON.Color3.FromHexString('#403020');
+        woodMat.specularPower = 18;
         table.material = woodMat; table.receiveShadows = true;
 
         const boardWidth = EUMap.WORLD_X * 2, boardDepth = EUMap.WORLD_Z * 2;
@@ -167,53 +176,136 @@ const EUWorld3D = {
             rail.position.set(...pos); rail.material = trimMat;
         });
 
-        // Low, rounded enamel counters replace the oversized floating square blocks.
+        // The scan already contains the printed province artwork. Province
+        // picking stays invisible instead of laying 754 extra coins over it.
+        const hitMat = new BABYLON.StandardMaterial('provinceHitMaterial', scene);
+        hitMat.diffuseColor = BABYLON.Color3.White();
+        hitMat.alpha = 0.001;
+        hitMat.disableLighting = true;
+        hitMat.disableDepthWrite = true;
+        hitMat.backFaceCulling = false;
         for (const p of map.provinces) {
-            const d = p.size ? 45 : 34;
-            const base = BABYLON.MeshBuilder.CreateCylinder('coinEdge_' + p.name,
-                { diameter: d + 5, height: 6, tessellation: 12 }, scene);
-            base.position.set(p.x, 59, p.z);
-            const baseMat = new BABYLON.StandardMaterial('coinEdgeMat_' + p.name, scene);
-            baseMat.diffuseColor = BABYLON.Color3.FromHexString('#30251d');
-            baseMat.specularColor = BABYLON.Color3.FromHexString('#887456');
-            baseMat.specularPower = 24;
-            base.material = baseMat; base.receiveShadows = true;
-
-            const tile = BABYLON.MeshBuilder.CreateCylinder('p_' + p.name,
-                { diameter: d, height: 4, tessellation: 12 }, scene);
-            tile.position.set(p.x, 64, p.z);
-            const mat = new BABYLON.StandardMaterial('m_' + p.name, scene);
-            mat.diffuseColor = BABYLON.Color3.FromHexString('#8e8779');
-            mat.specularColor = BABYLON.Color3.FromHexString('#b5a68e');
-            mat.specularPower = 28;
-            tile.material = mat;
-            tile.receiveShadows = true;
-            tile.enableEdgesRendering();
-            tile.edgesWidth = 1.0;
-            tile.edgesColor = new BABYLON.Color4(0.13, 0.09, 0.055, 1);
-            tile.metadata = { kind: 'province', name: p.name };
-            this._tiles[p.name] = tile;
+            const hit = BABYLON.MeshBuilder.CreateDisc('hit_' + p.name,
+                { radius: p.size ? 62 : 48, tessellation: 8 }, scene);
+            hit.rotation.x = -Math.PI / 2;
+            hit.position.set(p.x, 58, p.z);
+            hit.material = hitMat;
+            hit.isPickable = true;
+            hit.metadata = { kind: 'province', name: p.name };
+            this._tiles[p.name] = hit;
         }
 
-        // Selection ring follows the board surface and reads like a brass marker.
-        const ring = BABYLON.MeshBuilder.CreateTorus('selRing',
-            { diameter: 68, thickness: 3.5, tessellation: 32 }, scene);
-        const rm = new BABYLON.StandardMaterial('selRingMat', scene);
-        rm.diffuseColor = BABYLON.Color3.FromHexString('#e4ba6b');
-        rm.emissiveColor = BABYLON.Color3.FromHexString('#d9ad5d').scale(0.18);
-        ring.material = rm;
-        ring.isVisible = false;
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 67;
-        this._selectRing = ring;
+        const ringMat = new BABYLON.StandardMaterial('selectionInkMat', scene);
+        ringMat.diffuseColor = BABYLON.Color3.FromHexString('#f0c768');
+        ringMat.emissiveColor = BABYLON.Color3.FromHexString('#d7a643').scale(0.16);
+        const makeRing = (name, diameter, thickness, material) => {
+            const ring = BABYLON.MeshBuilder.CreateTorus(name, { diameter, thickness, tessellation: 32 }, scene);
+            ring.material = material;
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = 60;
+            ring.isPickable = false;
+            ring.isVisible = false;
+            return ring;
+        };
+        this._selectRing = makeRing('selectedProvince', 84, 4, ringMat);
+        const hoverMat = new BABYLON.StandardMaterial('hoverInkMat', scene);
+        hoverMat.diffuseColor = BABYLON.Color3.FromHexString('#f7ead1');
+        hoverMat.emissiveColor = BABYLON.Color3.FromHexString('#f7ead1').scale(0.18);
+        this._hoverRing = makeRing('hoverProvince', 72, 2, hoverMat);
+    },
+
+    _modelSpec(type) {
+        const dir = 'EU4/Токены, жетоны и модели/';
+        if (type === 'army') return [dir, 'BF07EC300893CBFAA1192DFAD7834F2C3E5D971F_soldier_low-poly.obj'];
+        if (type === 'navy') return [dir, 'FB63C915DB2529E0210C26EEDFD717929BB7E7A6_ship_low-poly.obj'];
+        return null;
+    },
+
+    _loadModelTemplate(type) {
+        if (this._modelTemplates[type]) return Promise.resolve(this._modelTemplates[type]);
+        if (this._modelLoads[type]) return this._modelLoads[type];
+        const spec = this._modelSpec(type);
+        if (!spec || !BABYLON.SceneLoader || !BABYLON.SceneLoader.ImportMeshAsync) return Promise.resolve(null);
+        this._modelLoads[type] = BABYLON.SceneLoader.ImportMeshAsync('', spec[0], spec[1], this.scene)
+            .then(result => {
+                const meshes = (result.meshes || []).filter(mesh => mesh && mesh.getTotalVertices && mesh.getTotalVertices() > 0);
+                if (!meshes.length) return null;
+                let minX = Infinity, minY = Infinity, minZ = Infinity;
+                let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
+                for (const mesh of meshes) {
+                    mesh.computeWorldMatrix(true);
+                    const box = mesh.getBoundingInfo().boundingBox;
+                    minX = Math.min(minX, box.minimumWorld.x); minY = Math.min(minY, box.minimumWorld.y); minZ = Math.min(minZ, box.minimumWorld.z);
+                    maxX = Math.max(maxX, box.maximumWorld.x); maxY = Math.max(maxY, box.maximumWorld.y); maxZ = Math.max(maxZ, box.maximumWorld.z);
+                    mesh.isPickable = false;
+                    mesh.setEnabled(false);
+                }
+                const template = { meshes, bounds: { minX, minY, minZ, maxX, maxY, maxZ } };
+                this._modelTemplates[type] = template;
+                return template;
+            })
+            .catch(error => {
+                console.warn('EUWorld3D: модель не загрузилась, оставляю жетон-запаску', spec[1], error);
+                return null;
+            });
+        return this._modelLoads[type];
+    },
+
+    _attachModel(rec, type) {
+        if (!rec || rec.modelRoot || rec.root.isDisposed()) return;
+        this._loadModelTemplate(type).then(template => {
+            if (!template || rec.root.isDisposed() || rec.modelRoot) return;
+            const b = template.bounds;
+            const maxExtent = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ) || 1;
+            const targetExtent = type === 'navy' ? 58 : 46;
+            const scale = targetExtent / maxExtent;
+            const holder = new BABYLON.TransformNode('asset_' + type + '_' + rec.meta.realm, this.scene);
+            holder.parent = rec.root;
+            holder.scaling.setAll(scale);
+            holder.position.set(-(b.minX + b.maxX) * 0.5 * scale,
+                4 - b.minY * scale, -(b.minZ + b.maxZ) * 0.5 * scale);
+            for (const source of template.meshes) {
+                const clone = source.clone('assetPart_' + type + '_' + rec.meta.realm, holder, true);
+                if (!clone) continue;
+                clone.setEnabled(true);
+                clone.isVisible = true;
+                clone.isPickable = true;
+                clone.metadata = { kind: 'token', token: rec.meta };
+                const key = type + ':' + rec.meta.realm;
+                if (!this._tokenMaterials[key]) {
+                    const mat = new BABYLON.StandardMaterial('miniature_' + key, this.scene);
+                    const faction = BABYLON.Color3.FromHexString(this.colorForRealm(rec.meta.realm));
+                    mat.diffuseColor = faction.scale(0.88);
+                    mat.specularColor = BABYLON.Color3.FromHexString('#d7c7a4').scale(0.3);
+                    mat.specularPower = 42;
+                    this._tokenMaterials[key] = mat;
+                }
+                clone.material = this._tokenMaterials[key];
+                clone.receiveShadows = true;
+                this.shadow.addShadowCaster(clone);
+            }
+            rec.modelRoot = holder;
+            if (rec.fallback) rec.fallback.setEnabled(false);
+        });
+    },
+
+    _tokenOffset(t) {
+        const id = String(t.realm || 'neutral');
+        let hash = 0;
+        for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+        const angle = (hash % 12) * Math.PI / 6;
+        const ring = 23;
+        const roleX = t.type === 'capital' ? -22 : t.type === 'navy' ? 22 : 0;
+        const roleZ = t.type === 'capital' ? -15 : t.type === 'navy' ? 15 : 0;
+        return { x: roleX + Math.cos(angle) * ring, z: roleZ + Math.sin(angle) * ring };
     },
 
     _spawnToken(t) {
         const scene = this.scene;
         const root = new BABYLON.TransformNode('tok_' + t.type + '_' + t.realm, scene);
-        root.position.set(t.x, 66, t.z);
-        const realmHex = this.colorForRealm(t.realm);
-        const realmColor = BABYLON.Color3.FromHexString(realmHex);
+        const offset = this._tokenOffset(t);
+        root.position.set(t.x + offset.x, 55.5, t.z + offset.z);
+        const realmColor = BABYLON.Color3.FromHexString(this.colorForRealm(t.realm));
         const material = (name, color, metallic = 0.05) => {
             const mat = new BABYLON.StandardMaterial(name, scene);
             mat.diffuseColor = color;
@@ -224,7 +316,9 @@ const EUWorld3D = {
         const enamel = material('enamel_' + t.type + '_' + t.realm, realmColor, 0.12);
         const dark = material('edge_' + t.type + '_' + t.realm, BABYLON.Color3.FromHexString('#30241b'), 0.08);
         const ivory = material('ivory_' + t.type + '_' + t.realm, BABYLON.Color3.FromHexString('#e8d9bd'), 0.03);
-        const add = (mesh, y, mat) => { mesh.position.y = y; mesh.material = mat; mesh.parent = root; return mesh; };
+        const fallback = new BABYLON.TransformNode('fallback_' + t.type + '_' + t.realm, scene);
+        fallback.parent = root;
+        const add = (mesh, y, mat) => { mesh.position.y = y; mesh.material = mat; mesh.parent = fallback; return mesh; };
 
         if (t.type === 'capital') {
             add(BABYLON.MeshBuilder.CreateCylinder('capitalBase', { diameter: 30, height: 7, tessellation: 16 }, scene), 4, dark);
@@ -232,34 +326,37 @@ const EUWorld3D = {
             add(BABYLON.MeshBuilder.CreateCylinder('capitalCrown', { diameterTop: 11, diameterBottom: 22, height: 8, tessellation: 8 }, scene), 27, ivory);
             const jewel = add(BABYLON.MeshBuilder.CreateSphere('capitalJewel', { diameter: 8, segments: 8 }, scene), 34, enamel);
             jewel.scaling.y = 0.8;
-        } else if (t.type === 'army') {
-            add(BABYLON.MeshBuilder.CreateCylinder('armyBase', { diameter: 36, height: 7, tessellation: 16 }, scene), 4, dark);
-            add(BABYLON.MeshBuilder.CreateCylinder('armyRim', { diameter: 31, height: 4, tessellation: 16 }, scene), 8, enamel);
-            const body = add(BABYLON.MeshBuilder.CreateSphere('armyFigure', { diameter: 19, segments: 10 }, scene), 19, enamel);
-            body.scaling.set(0.72, 1.08, 0.72);
-            add(BABYLON.MeshBuilder.CreateSphere('armyHead', { diameter: 11, segments: 10 }, scene), 32, ivory);
-            add(BABYLON.MeshBuilder.CreateSphere('armyHelmet', { diameter: 13, segments: 8 }, scene), 37, enamel);
-            const pole = add(BABYLON.MeshBuilder.CreateCylinder('armyStandardPole', { diameter: 2.2, height: 24, tessellation: 6 }, scene), 34, dark);
-            pole.position.x = 15;
-            const flag = add(BABYLON.MeshBuilder.CreateBox('armyStandard', { width: 13, height: 9, depth: 2 }, scene), 39, enamel);
-            flag.position.x = 21;
-            flag.rotation.z = -0.08;
-        } else { // navy: a low, enamelled ship counter with a visible sail
-            add(BABYLON.MeshBuilder.CreateCylinder('navyBase', { diameter: 38, height: 7, tessellation: 16 }, scene), 4, dark);
-            add(BABYLON.MeshBuilder.CreateBox('navyHull', { width: 33, depth: 13, height: 8 }, scene), 11, enamel);
-            add(BABYLON.MeshBuilder.CreateCylinder('navyMast', { diameter: 2.5, height: 24, tessellation: 6 }, scene), 26, dark);
-            const sail = add(BABYLON.MeshBuilder.CreatePlane('navySail', { width: 13, height: 17 }, scene), 29, ivory);
-            sail.position.x = 3; sail.rotation.y = Math.PI / 2;
+        } else {
+            // A proper low-profile faction base remains under the imported OBJ.
+            const base = BABYLON.MeshBuilder.CreateCylinder('miniBase_' + t.type, { diameter: 36, height: 5, tessellation: 24 }, scene);
+            base.position.y = 2.5; base.material = dark; base.parent = root;
+            const top = BABYLON.MeshBuilder.CreateCylinder('miniBaseTop_' + t.type, { diameter: 31, height: 2, tessellation: 24 }, scene);
+            top.position.y = 5; top.material = enamel; top.parent = root;
+            if (t.type === 'army') {
+                const body = add(BABYLON.MeshBuilder.CreateSphere('armyFigureFallback', { diameter: 18, segments: 10 }, scene), 17, enamel);
+                body.scaling.set(0.72, 1.1, 0.72);
+                add(BABYLON.MeshBuilder.CreateSphere('armyHeadFallback', { diameter: 10, segments: 10 }, scene), 30, ivory);
+                const pole = add(BABYLON.MeshBuilder.CreateCylinder('armyPoleFallback', { diameter: 2, height: 20, tessellation: 6 }, scene), 34, dark);
+                pole.position.x = 14;
+                const flag = add(BABYLON.MeshBuilder.CreateBox('armyFlagFallback', { width: 12, height: 8, depth: 2 }, scene), 38, enamel);
+                flag.position.x = 20;
+            } else {
+                add(BABYLON.MeshBuilder.CreateBox('shipHullFallback', { width: 32, depth: 12, height: 7 }, scene), 10, enamel);
+                add(BABYLON.MeshBuilder.CreateCylinder('shipMastFallback', { diameter: 2, height: 22, tessellation: 6 }, scene), 25, dark);
+                const sail = add(BABYLON.MeshBuilder.CreatePlane('shipSailFallback', { width: 12, height: 15 }, scene), 28, ivory);
+                sail.position.x = 3; sail.rotation.y = Math.PI / 2;
+            }
         }
         root.getChildMeshes().forEach(mesh => {
             mesh.metadata = { kind: 'token', token: t };
             mesh.receiveShadows = true;
-            this.shadow.addShadowCaster(mesh);
+            if (mesh !== fallback) this.shadow.addShadowCaster(mesh);
         });
         root.metadata = { kind: 'token', token: t };
-        const rec = { root, meta: t };
+        const rec = { root, fallback, meta: t, modelRoot: null };
         this._tokens.push(rec);
         t._rec = rec;
+        if (t.type !== 'capital') this._attachModel(rec, t.type);
         return rec;
     },
 
@@ -277,20 +374,97 @@ const EUWorld3D = {
         this._moving = [];
     },
 
+    _updateOwnershipMarks(rows) {
+        const live = new Set();
+        for (const row of rows) {
+            const province = this._map.provinceByName[row.name];
+            if (!province) continue;
+            const changed = row.owner && row.owner !== this._map.ownerOf[row.name];
+            const occupied = !!row.occupiedBy;
+            if (!changed && !occupied) continue;
+            live.add(row.name);
+            let rec = this._ownerMarks.get(row.name);
+            if (!rec) {
+                const base = BABYLON.MeshBuilder.CreateCylinder('ownerMark_' + row.name,
+                    { diameter: 28, height: 2, tessellation: 6 }, this.scene);
+                base.position.set(province.x, 56.5, province.z);
+                base.isPickable = false;
+                const occupancy = BABYLON.MeshBuilder.CreateTorus('occupationMark_' + row.name,
+                    { diameter: 34, thickness: 3, tessellation: 16 }, this.scene);
+                occupancy.rotation.x = Math.PI / 2;
+                occupancy.position.set(province.x + 20, 59, province.z);
+                occupancy.isPickable = false;
+                const dark = new BABYLON.StandardMaterial('ownerEdge_' + row.name, this.scene);
+                dark.diffuseColor = BABYLON.Color3.FromHexString('#30251d');
+                base.material = dark;
+                rec = { base, mark: null, occupancy };
+                this._ownerMarks.set(row.name, rec);
+            }
+            if (changed) {
+                const key = 'owner-marker:' + row.owner;
+                if (!this._tokenMaterials[key]) {
+                    const mat = new BABYLON.StandardMaterial(key, this.scene);
+                    const color = BABYLON.Color3.FromHexString(this.colorForRealm(row.owner));
+                    mat.diffuseColor = color;
+                    mat.emissiveColor = color.scale(0.12);
+                    mat.specularColor = BABYLON.Color3.FromHexString('#e7d4a8').scale(0.22);
+                    this._tokenMaterials[key] = mat;
+                }
+                rec.base.material = this._tokenMaterials[key];
+            } else {
+                rec.base.material = this.scene.getMaterialByName('ownerEdge_' + row.name);
+            }
+            rec.occupancy.isVisible = occupied;
+            if (occupied) rec.occupancy.material = this._occupationMaterial();
+        }
+        for (const [name, rec] of this._ownerMarks) {
+            if (live.has(name)) continue;
+            if (rec.base && !rec.base.isDisposed()) rec.base.dispose();
+            if (rec.occupancy && !rec.occupancy.isDisposed()) rec.occupancy.dispose();
+            this._ownerMarks.delete(name);
+        }
+    },
+
+    _occupationMaterial() {
+        if (!this._occupationMat) {
+            this._occupationMat = new BABYLON.StandardMaterial('occupationRed', this.scene);
+            this._occupationMat.diffuseColor = BABYLON.Color3.FromHexString('#a94732');
+            this._occupationMat.emissiveColor = BABYLON.Color3.FromHexString('#7e3022').scale(0.16);
+        }
+        return this._occupationMat;
+    },
+
+    showMoveTargets(names) {
+        for (const mark of this._moveMarks) mark.dispose();
+        this._moveMarks = [];
+        for (const name of names || []) {
+            const tile = this._tiles[name];
+            if (!tile) continue;
+            const mark = BABYLON.MeshBuilder.CreateTorus('moveTarget_' + name,
+                { diameter: 66, thickness: 3, tessellation: 24 }, this.scene);
+            mark.rotation.x = Math.PI / 2;
+            mark.position.set(tile.position.x, 60, tile.position.z);
+            mark.material = this._moveTargetMaterial();
+            mark.isPickable = false;
+            this._moveMarks.push(mark);
+        }
+    },
+
+    _moveTargetMaterial() {
+        if (!this._moveMat) {
+            this._moveMat = new BABYLON.StandardMaterial('moveTargetMat', this.scene);
+            this._moveMat.diffuseColor = BABYLON.Color3.FromHexString('#88b27a');
+            this._moveMat.emissiveColor = BABYLON.Color3.FromHexString('#55784c').scale(0.22);
+        }
+        return this._moveMat;
+    },
+
     /** Apply authoritative province ownership and army locations from EUView. */
     applyView(view) {
         if (!view) return;
         const rows = view.sieges && view.sieges.provinces || [];
         const byName = new Map(rows.map(p => [p.name, p]));
-        for (const name of Object.keys(this._tiles)) {
-            const row = byName.get(name);
-            const owner = row && row.owner;
-            const hex = owner ? this.colorForRealm(owner) : '#938977';
-            const color = BABYLON.Color3.FromHexString(hex);
-            const material = this._tiles[name].material;
-            material.diffuseColor = color.scale(0.86);
-            material.emissiveColor = color.scale(0.035);
-        }
+        this._updateOwnershipMarks(rows);
         const previous = this._tokens.slice();
         const previousMoves = this._moving.slice();
         this._tokens = [];
@@ -330,10 +504,14 @@ const EUWorld3D = {
         const armies = view.sieges && view.sieges.armies || [];
         for (const army of armies) {
             const area = String(army.where || '').toLocaleLowerCase('ru');
-            const province = this._map.provinces.find(p => String(p.area || '').toLocaleLowerCase('ru') === area);
-            if (!province) continue;
+            const areaProvinces = this._map.provinces.filter(p => String(p.area || '').toLocaleLowerCase('ru') === area);
+            if (!areaProvinces.length) continue;
+            const point = this._map.areaPositionByName && this._map.areaPositionByName[areaProvinces[0].area]
+                || { x: areaProvinces[0].x, z: areaProvinces[0].z };
+            const province = areaProvinces.reduce((best, p) =>
+                Math.hypot(p.x - point.x, p.z - point.z) < Math.hypot(best.x - point.x, best.z - point.z) ? p : best);
             upsert({ type: 'army', realm: army.realm, province: province.name,
-                area: army.where, x: province.x, z: province.z, strength: army.strength });
+                area: army.where, x: point.x, z: point.z, strength: army.strength });
         }
         // The public mats also describe fleets, while the siege sheet deliberately
         // lists land forces only. Put each fleet counter in its printed sea zone or port.
@@ -370,7 +548,7 @@ const EUWorld3D = {
         if (this._selectRing) this._selectRing.isVisible = false;
         if (!name || !this._tiles[name]) return;
         const t = this._tiles[name];
-        this._selectRing.position.set(t.position.x, 68, t.position.z);
+        this._selectRing.position.set(t.position.x, 60, t.position.z);
         this._selectRing.isVisible = true;
     },
 
@@ -387,7 +565,9 @@ const EUWorld3D = {
     /** Smoothly move a token to a world position (a province or a sea zone). */
     moveTokenTo(rec, x, z) {
         if (!rec) return;
-        this._moving.push({ rec, from: rec.root.position.clone(), to: new BABYLON.Vector3(x, 66, z), t: 0 });
+        const offset = this._tokenOffset(rec.meta);
+        this._moving.push({ rec, from: rec.root.position.clone(),
+            to: new BABYLON.Vector3(x + offset.x, 55.5, z + offset.z), t: 0 });
     },
 
     moveToken(token, toProvinceName) {
@@ -397,18 +577,40 @@ const EUWorld3D = {
     },
 
     focus(x, z) {
-        if (this.camera) this.camera.setTarget(new BABYLON.Vector3(x, 56, z));
+        if (!this.camera) return;
+        this._focusTween = { from: this.camera.target.clone(), to: new BABYLON.Vector3(x, 56, z), t: 0 };
     },
 
-    /** Per-frame: advance token tweens. */
+    zoomBy(factor) {
+        if (!this.camera) return;
+        this.camera.radius = Math.max(this.camera.lowerRadiusLimit,
+            Math.min(this.camera.upperRadiusLimit, this.camera.radius * factor));
+    },
+
+    resetView() {
+        if (!this.camera || !this._homeView) return;
+        this.camera.alpha = this._homeView.alpha;
+        this.camera.beta = this._homeView.beta;
+        this.camera.radius = this._homeView.radius;
+        this.focus(this._homeView.target.x, this._homeView.target.z);
+    },
+
+    /** Per-frame: advance short, quiet movement and camera tweens. */
     update(dt) {
+        if (this._focusTween) {
+            const tween = this._focusTween;
+            tween.t = Math.min(1, tween.t + dt * 2.5);
+            const e = 1 - Math.pow(1 - tween.t, 3);
+            this.camera.setTarget(BABYLON.Vector3.Lerp(tween.from, tween.to, e));
+            if (tween.t >= 1) this._focusTween = null;
+        }
         for (let i = this._moving.length - 1; i >= 0; i--) {
             const mv = this._moving[i];
-            mv.t = Math.min(1, mv.t + dt * 1.4);
-            const e = mv.t < 0.5 ? 2 * mv.t * mv.t : 1 - Math.pow(-2 * mv.t + 2, 2) / 2; // easeInOut
+            mv.t = Math.min(1, mv.t + dt * 2.2);
+            const e = 1 - Math.pow(1 - mv.t, 3);
             mv.rec.root.position.x = mv.from.x + (mv.to.x - mv.from.x) * e;
             mv.rec.root.position.z = mv.from.z + (mv.to.z - mv.from.z) * e;
-            mv.rec.root.position.y = 66 + Math.sin(mv.t * Math.PI) * 26; // a small tabletop hop
+            mv.rec.root.position.y = mv.to.y + Math.sin(mv.t * Math.PI) * 2;
             if (mv.t >= 1) this._moving.splice(i, 1);
         }
     },

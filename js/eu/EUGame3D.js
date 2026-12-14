@@ -11,6 +11,12 @@ const EUGame3D = {
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
         hud.onAction(action => this.action(action));
+        if (hud.onViewAction) hud.onViewAction(action => {
+            if (action === 'zoom-in') world.zoomBy(0.82);
+            else if (action === 'zoom-out') world.zoomBy(1.22);
+            else if (action === 'home') world.resetView();
+            else if (action === 'center') this._center();
+        });
         hud.onLobby((action, payload) => this.lobbyAction(action, payload));
         hud.onCard(card => this.client.send({ t: 'keepCard', instance: card.instance, keep: card.keep }));
         hud.onEvent(event => this.client.send({ t: 'takeEvent', event: event.event, option: event.option || undefined }));
@@ -80,6 +86,7 @@ const EUGame3D = {
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
         this.player = seat && seat.realm || null;
         this.hud.showLobby(view, this.client.connected);
+        if (this.hud.setTurn) this.hud.setTurn(view);
         if (this.player && this.map.realms[this.player]) this.hud.setRealm(this.map.realms[this.player]);
 
         if (view.phase === 'lobby' || !this.player) {
@@ -104,15 +111,24 @@ const EUGame3D = {
         this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
         const active = turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat);
+        if (!active && this.moveMode) {
+            this.moveMode = false;
+            this.selectedArmy = null;
+            this._showMoveTargets([]);
+            this.hud.setModeButton('move', false);
+        }
         const mark = `${view.turn && view.turn.age}.${view.turn && view.turn.round}`;
         const drawTaken = mat.drawnFor === mark;
         const isHost = !!(seat && seat.host);
         const battles = view.battles || [];
         const ownBattle = battles.find(b => b.open && (Number(b.attacker) === Number(this.playerSeat) || Number(b.defender) === Number(this.playerSeat)));
         const attackBattle = battles.find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
+        const ownArmies = (view.sieges && view.sieges.armies || []).filter(a => a.mine);
         const selectedArea = this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
         const ownArmyInSelectedArea = selectedArea && (view.sieges && view.sieges.armies || []).some(a =>
             a.mine && String(a.where).toLocaleLowerCase('ru') === String(selectedArea).toLocaleLowerCase('ru'));
+        const selectedRow = this.selected && provinces.find(p => p.name === this.selected);
+        const canBuildHere = !!active && !!selectedRow && selectedRow.owner === this.player;
         const eventsNeeded = view.events && Number(view.events.perRound) || 1;
         const eventsTaken = view.action && view.action.events && Number(view.action.events[this.playerSeat]) || 0;
         this.hud.setHand(view.hand || []);
@@ -127,39 +143,85 @@ const EUGame3D = {
             canFight: !!active && !!attackBattle,
             canRetreat: !!ownBattle,
             canSiege: !!active && !!ownArmyInSelectedArea,
+            canMove: !!active && ownArmies.length > 0,
+            canBuild: canBuildHere,
         });
         if (this.selected) this._showProvince(this.selected);
     },
 
+    _showMoveTargets(names) {
+        if (this.world && typeof this.world.showMoveTargets === 'function') this.world.showMoveTargets(names);
+    },
+
+    _moveTargetsFor(army) {
+        if (!army || !army.province) return [];
+        const sourceArea = String(army.area || '').toLocaleLowerCase('ru');
+        const byArea = new Map();
+        for (const name of this.map.neighborsOf(army.province)) {
+            const province = this.map.provinceByName[name];
+            if (!province || String(province.area || '').toLocaleLowerCase('ru') === sourceArea) continue;
+            const key = String(province.area || '').toLocaleLowerCase('ru');
+            if (!byArea.has(key)) byArea.set(key, province.name);
+        }
+        return [...byArea.values()];
+    },
+
     select(meta) {
         if (!meta) return;
-        let name = meta.kind === 'province' ? meta.name : meta.kind === 'token' ? meta.token.province : null;
-        if (!name) return;
-        const province = this.map.provinceByName[name];
-        if (!province) return;
-        if (meta.kind === 'token' && meta.token.type === 'army' && meta.token.realm === this.player) {
-            this.selectedArmy = meta.token;
+        const token = meta.kind === 'token' ? meta.token : null;
+        if (token && token.type === 'navy' && !token.province) {
+            this.selected = null;
+            this.world.select(null);
+            this.world.focus(token.x, token.z);
+            this.hud.showInfo(token.area || 'Флот', [
+                ['Тип', 'Морская зона'],
+                ['Держава', this.map.realms[token.realm] && this.map.realms[token.realm].name || token.realm],
+                ['Корабли', token.count || 0],
+            ], []);
+            return;
         }
-        if (this.moveMode && this.selectedArmy && province.area !== this.selectedArmy.area) {
+        const name = meta.kind === 'province' ? meta.name : token && token.province;
+        const province = name && this.map.provinceByName[name];
+        if (!province) return;
+
+        if (token && token.type === 'army' && token.realm === this.player) {
+            this.selectedArmy = token;
+            if (this.moveMode) {
+                this._showMoveTargets(this._moveTargetsFor(token));
+                this.hud.toast('Выбрано войско · подсвечены доступные области');
+            }
+        } else if (this.moveMode) {
+            if (!this.selectedArmy) {
+                this.hud.toast('Сначала выберите своё войско на карте');
+                return;
+            }
             const sourceArea = this.selectedArmy.area;
             const isNeighbor = this.map.neighborsOf(this.selectedArmy.province).some(n => {
                 const p = this.map.provinceByName[n]; return p && p.area === province.area;
             });
-            if (isNeighbor) {
+            if (isNeighbor && province.area !== sourceArea) {
                 this.client.send({ t: 'move', from: sourceArea, to: province.area });
-                this.hud.toast('Марш отправлен серверу');
-                this.moveMode = false; this.hud.setModeButton('move', false);
+                this.hud.toast('Марш отправлен · войско следует к цели');
+                this.moveMode = false;
+                this.selectedArmy = null;
+                this._showMoveTargets([]);
+                this.hud.setModeButton('move', false);
+            } else {
+                this.hud.toast('Цель вне досягаемости · выберите подсвеченную область');
                 return;
             }
-            this.hud.toast('Выберите соседнюю область');
         }
+
         this.selected = name;
         this.world.select(name);
         const active = this.view && this.view.turn && this.view.turn.phase === 'action'
             && Number(this.view.turn.seat) === Number(this.playerSeat);
         const hasArmy = active && (this.view.sieges && this.view.sieges.armies || []).some(a =>
             a.mine && String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru'));
+        const ownerRow = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
         this.hud.setActionEnabled('siege', !!hasArmy);
+        this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
+        if (this.moveMode && this.selectedArmy) this._showMoveTargets(this._moveTargetsFor(this.selectedArmy));
         this._showProvince(name);
     },
 
@@ -173,16 +235,18 @@ const EUGame3D = {
             ['Владелец', realm ? realm.name : owner || 'нейтральная'],
             ['Область', province.area || '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
+            ['Налог', province.tax || 0],
             ['Религия', province.religion || '—'],
-            ['Порт', province.port ? 'да' : 'нет'],
+            ['Порт', province.port ? 'есть' : 'нет'],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
-        const army = this.view && this.view.sieges && this.view.sieges.armies.find(a =>
-            String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru'));
+        const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>
+            String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
-        if (province.hre) tags.push('HRE');
-        if (row && row.occupiedBy) tags.push('Занята: ' + row.occupiedBy);
-        if (army) tags.push('Войско: ' + army.realm + (army.strength ? ' · сила ' + army.strength : ''));
+        if (province.hre) tags.push('Священная Римская империя');
+        if (row && row.occupiedBy) tags.push('Оккупация: ' + row.occupiedBy);
+        for (const army of armies) tags.push((army.mine ? 'Ваше войско' : army.realm) + ' · сила ' + army.strength);
+        if (!armies.length) tags.push('Войск в области нет');
         this.hud.showInfo(province.name, rows, tags);
     },
 
@@ -207,25 +271,38 @@ const EUGame3D = {
             if (area) return this.client.send({ t: 'siege', where: area });
         }
         if (action === 'move') {
+            if (!active) return this.hud.toast('Марш доступен только в вашу фазу действий');
             this.moveMode = !this.moveMode;
-            if (this.moveMode && !this.selectedArmy) {
-                const armies = this.view.sieges && this.view.sieges.armies || [];
-                const own = armies.find(a => a.mine);
-                const p = own && this.map.provinces.find(x => String(x.area).toLocaleLowerCase('ru') === String(own.where).toLocaleLowerCase('ru'));
-                if (own && p) this.selectedArmy = { type: 'army', realm: this.player, area: own.where, province: p.name };
-            }
             this.hud.setModeButton('move', this.moveMode);
-            this.hud.toast(this.moveMode ? 'Выберите соседнюю область' : 'Режим марша выключен');
+            if (!this.moveMode) {
+                this._showMoveTargets([]);
+                this.hud.toast('Режим марша выключен');
+                return;
+            }
+            const armies = (this.view.sieges && this.view.sieges.armies || []).filter(a => a.mine);
+            if (!this.selectedArmy && armies.length === 1) {
+                const own = armies[0];
+                const p = this.map.provinces.find(x => String(x.area).toLocaleLowerCase('ru') === String(own.where).toLocaleLowerCase('ru'));
+                if (p) this.selectedArmy = { type: 'army', realm: this.player, area: own.where, province: p.name };
+            }
+            if (this.selectedArmy) {
+                this._showMoveTargets(this._moveTargetsFor(this.selectedArmy));
+                this.hud.toast('Выберите подсвеченную соседнюю область');
+            } else {
+                this._showMoveTargets([]);
+                this.hud.toast('Щёлкните по своему войску, затем по подсвеченной области');
+            }
             return;
         }
         if (!active) return this.hud.toast('Сейчас действие недоступно: ход не ваш');
         if (action === 'end') this.client.send({ t: 'endTurn' });
         if (action === 'build') {
-            const area = this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
-            const fallback = this.view.sieges && this.view.sieges.armies.find(a => a.mine);
-            const where = area || (fallback && fallback.where);
-            if (!where) return this.hud.toast('Выберите область для набора');
-            this.client.send({ t: 'recruit', lines: [{ type: 'infantry', where, count: 1 }] });
+            const province = this.selected && this.map.provinceByName[this.selected];
+            const row = province && (this.view.sieges && this.view.sieges.provinces || []).find(p => p.name === province.name);
+            if (!province) return this.hud.toast('Выберите свою провинцию для набора');
+            if (!row || row.owner !== this.player) return this.hud.toast('Набор возможен только в вашей провинции');
+            this.client.send({ t: 'recruit', lines: [{ type: 'infantry', where: province.area, count: 1 }] });
+            this.hud.toast('Запрошен набор 1 пехотного отряда');
         }
     },
 
@@ -235,7 +312,8 @@ const EUGame3D = {
         if (!realm) return;
         const owned = new Set((this.view && this.view.sieges && this.view.sieges.provinces || [])
             .filter(p => p.owner === this.player).map(p => p.name));
-        const province = this.map.provinces.find(p => owned.has(p.name));
+        const province = this.map.provinces.find(p => owned.has(p.name) && p.capital)
+            || this.map.provinces.find(p => owned.has(p.name));
         if (province) this.world.focus(province.x, province.z);
     },
 };
