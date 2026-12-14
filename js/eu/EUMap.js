@@ -15,29 +15,50 @@
 
 const EUMap = {
     // Half-extents of the world in Babylon units (x = east, z = south, y = up).
-    WORLD_X: 1500,
-    WORLD_Z: 1000,
+    // The scanned Deluxe 1444 board is 4096 × 2471. These half-extents preserve
+    // its aspect ratio so game coordinates sit directly on the printed board.
+    WORLD_X: 3400,
+    WORLD_Z: 2052,
 
     // Region name (Russian, as printed in the book) -> normalized world anchor
     // in roughly [-1.7 .. 1.5] x, [-1 .. 1] y. Hand-placed to read as a world map.
+    SEA_ANCHORS: {
+        'northeastern atlantic': [-0.67, -0.30], 'north sea': [-0.23, -0.71],
+        'doggerbank': [-0.31, -0.61], 'norwegian sea': [-0.16, -0.79],
+        'skagerrak': [-0.04, -0.65], 'baltic sea': [0.37, -0.54],
+        'gulf of bothnia': [0.32, -0.81], 'english channel': [-0.18, -0.02],
+        'bay of biscay': [-0.33, 0.22], 'eastern atlantic': [-0.46, 0.60],
+        'central atlantic': [-0.39, 0.35], 'western mediterranean': [-0.10, 0.59],
+        'gulf of lion': [0.04, 0.54], 'central mediterranean': [0.24, 0.48],
+        'adriatic sea': [0.34, 0.32], 'eastern mediterranean': [0.55, 0.63],
+        'aegean sea': [0.47, 0.43], 'black sea': [0.47, 0.26],
+        'northwestern atlantic': [-0.77, -0.62], 'caribbean sea': [-0.77, -0.15],
+        'eastern pacific': [-0.78, 0.16], 'southeastern pacific': [-0.76, 0.55],
+        'southwestern atlantic': [-0.65, 0.36], 'southeastern atlantic': [-0.38, 0.79],
+        'east african coast': [0.18, 0.81], 'indian ocean': [0.60, 0.80],
+        'sea of japan': [0.78, 0.17], 'east indies': [0.80, 0.62],
+        'great australian bight': [0.70, 0.83], 'sea of okhotsk': [0.83, -0.48],
+    },
+
     REGION_ANCHORS: {
-        'Британия и Ирландия':          { x: -0.55, y: -0.35 },
-        'Скандинавия и Финляндия':      { x: -0.12, y: -0.85 },
-        'Франция и Нидерланды':         { x: -0.30, y: -0.18 },
-        'Иберия и Атлантические острова': { x: -0.62, y: 0.06 },
-        'Германия и Альпы':             { x: 0.04, y: -0.30 },
-        'Италия и острова':             { x: 0.10, y: 0.18 },
-        'Польша, Литва и Прибалтика':   { x: 0.26, y: -0.42 },
-        'Венгрия и Балканы':            { x: 0.30, y: 0.06 },
-        'Восточная Европа и Поволжье':  { x: 0.56, y: -0.34 },
-        'Кавказ':                       { x: 0.52, y: 0.12 },
-        'Анатолия, Левант и Египет':    { x: 0.64, y: 0.30 },
-        'Северная Африка':              { x: -0.22, y: 0.52 },
-        'Америка':                      { x: -1.60, y: 0.02 },
-        'Африка — дальняя карта':       { x: -0.10, y: 0.82 },
-        'Индия и Аравия':               { x: 0.86, y: 0.56 },
-        'Дальний Восток и Австралия':   { x: 1.30, y: 0.42 },
-        'Северная и Центральная Азия':  { x: 0.92, y: -0.08 },
+        // Approximate centroids measured on the real 1444 board scan.
+        'Британия и Ирландия':            { x: -0.52, y: -0.23 },
+        'Скандинавия и Финляндия':        { x:  0.06, y: -0.78 },
+        'Франция и Нидерланды':           { x: -0.12, y: -0.10 },
+        'Иберия и Атлантические острова': { x: -0.35, y:  0.42 },
+        'Германия и Альпы':               { x:  0.15, y: -0.10 },
+        'Италия и острова':               { x:  0.24, y:  0.24 },
+        'Польша, Литва и Прибалтика':      { x:  0.41, y: -0.15 },
+        'Венгрия и Балканы':               { x:  0.41, y:  0.12 },
+        'Восточная Европа и Поволжье':     { x:  0.69, y: -0.27 },
+        'Кавказ':                          { x:  0.72, y:  0.19 },
+        'Анатолия, Левант и Египет':       { x:  0.56, y:  0.41 },
+        'Северная Африка':                 { x:  0.20, y:  0.66 },
+        'Америка':                         { x: -0.77, y: -0.34 },
+        'Африка — дальняя карта':          { x:  0.12, y:  0.85 },
+        'Индия и Аравия':                  { x:  0.63, y:  0.63 },
+        'Дальний Восток и Австралия':      { x:  0.87, y: -0.42 },
+        'Северная и Центральная Азия':     { x:  0.66, y: -0.59 },
     },
 
     // Deterministic small PRNG so the map is the same every load.
@@ -145,8 +166,8 @@ const EUMap = {
                 const an = anchorOf(a), p = pos[a.name];
                 p.x += (an.x - p.x) * ANCHOR;
                 p.y += (an.y - p.y) * ANCHOR;
-                p.x = Math.max(-1.75, Math.min(1.6, p.x));
-                p.y = Math.max(-1.05, Math.min(1.05, p.y));
+                p.x = Math.max(-0.97, Math.min(0.97, p.x));
+                p.y = Math.max(-0.94, Math.min(0.94, p.y));
             }
         }
 
@@ -203,6 +224,13 @@ const EUMap = {
             out.delete(name);
             return [...out];
         };
+        const seaPositionOf = name => {
+            const key = String(name || '').toLowerCase().replace(/[.]/g, '').replace(/\s+/g, ' ').trim();
+            const anchor = EUMap.SEA_ANCHORS[key];
+            if (!anchor) return null;
+            const point = toWorld(anchor[0], anchor[1]);
+            return { x: point.x, z: point.z };
+        };
 
         // --- unit & capital tokens -----------------------------------------
         const tokens = [];   // {type:'army'|'navy'|'capital', realm, province, x, z}
@@ -229,6 +257,7 @@ const EUMap = {
             provinces: provinceList,
             provinceByName,
             neighborsOf,
+            seaPositionOf,
             realms,
             ownerOf,
             tokens,
