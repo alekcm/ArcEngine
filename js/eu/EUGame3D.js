@@ -6,12 +6,12 @@
 const EUGame3D = {
     map: null, world: null, hud: null, client: null,
     view: null, player: null, playerSeat: null,
-    selected: null, selectedArmy: null, moveMode: false,
+    selected: null, selectedArea: null, selectedArmy: null, moveMode: false,
     _pendingStart: null, _entered: false,
 
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
-        this.selected = null; this.selectedArmy = null; this.moveMode = false;
+        this.selected = null; this.selectedArea = null; this.selectedArmy = null; this.moveMode = false;
         this._pendingStart = null; this._entered = false;
         hud.onAction(action => this.action(action));
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
@@ -28,7 +28,7 @@ const EUGame3D = {
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'cancel') {
                 if (this.moveMode) this.action('move');
-                this.selected = null; this.selectedArmy = null; world.select(null); hud.hideInfo();
+                this.selected = null; this.selectedArea = null; this.selectedArmy = null; world.select(null); hud.hideInfo();
                 if (this.view) this.applyView(this.view);
             }
         });
@@ -43,70 +43,115 @@ const EUGame3D = {
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
             onView: view => this.applyView(view),
-            onReject: reject => hud.toast(reject.message || 'Команда отклонена сервером'),
+            onReject: reject => { this._cancelStart(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.toast(reject.message || 'Команда отклонена сервером'); },
             onConnect: () => { hud.showLobby(this.view, client.connected); if (hud.setConnection) hud.setConnection(true); },
-            onDisconnect: () => { hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast('Соединение с сервером потеряно'); },
+            onDisconnect: () => { this._cancelStart(); if (hud.clearLobbyPending) hud.clearLobbyPending(); hud.showLobby(this.view, false); if (hud.setConnection) hud.setConnection(false); hud.toast('Соединение с сервером потеряно'); },
         });
     },
 
-    lobbyAction(action, payload) {
-        if (action === 'create') {
-            this.client.createRoom(payload.name);
-            this.hud.toast('Создаём комнату…');
+    lobbyAction(action, payload = {}) {
+        const scenario = payload.scenario || this.client.scenario || 'S2-01';
+        const mine = this.view && (this.view.seats || []).find(s => s.you);
+        if (action === 'create' || action === 'start' && !this.client.connected) {
+            if (this._pendingStart) return;
+            if (scenario !== 'S2-01') return this.hud.toast('В этом атласе пока доступен только S2-01');
+            this._pendingStart = { realm: payload.realm || 'england', scenario, start: action === 'start', waiting: { t: 'room' } };
+            if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
+            if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
+            this.hud.toast('Готовим S2-01 · Большая кампания…');
         } else if (action === 'join') {
             if (!payload.code) return this.hud.toast('Введите код комнаты');
+            this._cancelStart();
             EUNet.join(payload.code, payload.name);
             this.hud.toast('Подключаемся к комнате…');
+        } else if (action === 'scenario') {
+            if (scenario !== 'S2-01') return;
+            this.client.scenario = scenario;
+            if (this.client.connected) this._startCampaign(payload.realm, scenario, false);
         } else if (action === 'pick') {
-            this.client.send({ t: 'pickRealm', realm: payload.realm });
+            if (!this.client.connected || this._pendingStart) return;
+            if (this.view?.opts?.scenario !== scenario) {
+                if (mine && mine.host) this._startCampaign(payload.realm, scenario, false);
+                else this.hud.toast('Ведущий должен выбрать S2-01');
+            } else this.client.send({ t: 'pickRealm', realm: payload.realm });
+        } else if (action === 'missions') {
+            if (this._pendingStart || !mine) return;
+            if (mine.ready) this.client.send({ t: 'setReady', ready: false });
+            this.client.send({ t: 'pickMissions', ids: payload.ids });
         } else if (action === 'ready') {
-            const mine = this.view && (this.view.seats || []).find(s => s.you);
-            this.client.send({ t: 'setReady', ready: !(mine && mine.ready) });
-        } else if (action === 'start') {
-            if (!this.client.connected) {
-                this._pendingStart = payload.realm || 'england';
-                this.client.createRoom(payload.name || 'Игрок');
-                this.hud.toast('Разворачиваем поле…');
-            } else this._startCampaign(payload.realm);
-        }
+            const choice = this.view && this.view.missionChoice;
+            if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
+            if (!mine.ready && (!choice || choice.chosen.length !== choice.picks)) return this.hud.toast('Сначала выберите стартовые миссии');
+            this.client.send({ t: 'setReady', ready: !mine.ready });
+        } else if (action === 'start') this._startCampaign(payload.realm, scenario);
     },
 
-    _startCampaign(realm) {
-        const v = this.view;
-        if (!v || v.phase !== 'lobby') return this.hud.toast('Сначала создайте или подключитесь к комнате');
-        const own = (v.seats || []).find(s => s.you);
+    _cancelStart(message) {
+        this._pendingStart = null;
+        if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(false);
+        if (message) this.hud.toast(message);
+    },
+    _startCampaign(realm, scenario = 'S2-01', start = true) {
+        if (this._pendingStart) return;
+        if (scenario !== 'S2-01') return this.hud.toast('В этом атласе пока доступен только S2-01');
+        const own = this.view && (this.view.seats || []).find(s => s.you);
+        if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
-        const chosen = realm || own.realm || 'england';
-        const maxSeats = Number(v.opts && v.opts.maxSeats) || 4;
-        if (maxSeats < 2) return this.hud.toast('Для кампании нужно минимум два места');
-        const roster = v.scenarioLobby && v.scenarioLobby.roster || [];
-        const bots = [];
-        if (roster.length) {
-            for (const row of roster) if (row.realm !== chosen && row.realm) bots.push(row.realm);
-        } else {
-            const playable = (EU_DATA.realms.realms || []).filter(r => r.setup && r.setup.provinces && r.setup.provinces.length);
-            const ids = playable.map(r => r.id).filter(id => id !== chosen);
-            const preferred = ['france', 'castile', 'austria', 'ottomans', 'poland', 'venice', 'england'];
-            for (const id of preferred.concat(ids)) {
-                if (id !== chosen && !bots.includes(id) && bots.length < maxSeats - 1) bots.push(id);
-            }
+        this._pendingStart = { realm: realm || own.realm || 'england', scenario, start, waiting: null };
+        if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
+        this._advanceStart();
+    },
+    _advanceStart() {
+        const pending = this._pendingStart, v = this.view;
+        if (!pending || !v || !this.client.connected) return;
+        if (v.phase !== 'lobby') return this._cancelStart();
+        const own = (v.seats || []).find(s => s.you);
+        if (!own) return;
+        if (!own.host) return this._cancelStart('Кампанию начинает создатель комнаты');
+        const sc = v.scenarioLobby, wait = pending.waiting;
+        // Each step waits for its authoritative result; duplicate broadcasts,
+        // double clicks and other players' views cannot seat a bot twice.
+        if (wait) {
+            if (wait.t === 'setScenario' && (v.opts?.scenario !== pending.scenario || sc?.id !== pending.scenario)) return;
+            if (wait.t === 'pickRealm' && own.realm !== pending.realm) return;
+            if (wait.t === 'botSeat' && !(v.seats || []).some(s => s.seat === wait.seat && s.realm === wait.realm)) return;
+            if (wait.t === 'setReady' && !own.ready) return;
+            if (wait.t === 'start') return;
+            pending.waiting = null;
         }
-        this.client.send({ t: 'pickRealm', realm: chosen });
-        // Leave every human seat intact when starting a network table.
-        const occupied = new Set((v.seats || []).map(s => Number(s.seat)));
-        const takenRealms = new Set((v.seats || []).map(s => s.realm));
-        const vacancies = Array.from({ length: maxSeats }, (_, i) => i).filter(i => !occupied.has(i));
-        bots.filter(id => !takenRealms.has(id)).slice(0, vacancies.length).forEach((id, i) => this.client.send({
-            t: 'botSeat', seat: vacancies[i], realm: id, level: 'easy',
-        }));
-        this.client.send({ t: 'setReady', ready: true });
-        this.client.send({ t: 'start' });
-        this.hud.toast('Отправлен запрос на запуск партии');
+        const send = cmd => {
+            pending.waiting = cmd;
+            if (this.client.send(cmd) === false) this._cancelStart('Соединение потеряно. Попробуйте снова после подключения.');
+        };
+        if (v.opts?.scenario !== pending.scenario) return send({ t: 'setScenario', id: pending.scenario });
+        if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав S2-01');
+        if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
+        if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
+        const choice = v.missionChoice;
+        if (!pending.start || !choice || choice.chosen.length !== choice.picks) {
+            this._cancelStart('Выберите две стартовые миссии, затем начните кампанию.');
+            if (this.hud.focusMissions) this.hud.focusMissions();
+            return;
+        }
+        // Never redeal a human seat, including a person who has not chosen yet.
+        const humans = (v.seats || []).filter(s => !s.you && !sc.roster.some(r => r.seat === s.seat && r.bot));
+        const waiting = humans.filter(s => !s.realm || !s.ready);
+        if (waiting.length) return this._cancelStart('Ожидаем выбор державы, миссий и готовность: ' + waiting.map(s => s.name || 'Игрок').join(', '));
+        const missing = sc.roster.find(row => !(v.seats || []).some(s => s.realm === row.realm));
+        if (missing) {
+            const seat = Array.from({ length: Number(sc.maxSeats || v.opts.maxSeats) }, (_, i) => i)
+                .find(i => !(v.seats || []).some(s => Number(s.seat) === i));
+            if (seat === undefined) return this._cancelStart('Нет свободного места для ' + missing.realm);
+            return send({ t: 'botSeat', seat, realm: missing.realm, level: 'easy' });
+        }
+        if (!own.ready) return send({ t: 'setReady', ready: true });
+        send({ t: 'start' });
     },
 
     applyView(view) {
         if (!view || view.rooms) return;
         this.view = view;
+        if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
         this.world.applyView(view);
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
@@ -121,9 +166,7 @@ const EUGame3D = {
             this.hud.setEvents([], false);
             this.hud.setControls({ phase: view.phase });
             this._entered = false;
-            if (this._pendingStart && seat && seat.host && view.phase === 'lobby') {
-                const chosen = this._pendingStart; this._pendingStart = null; this._startCampaign(chosen);
-            }
+            if (this._pendingStart) this._advanceStart();
             return;
         }
         const mat = view.mats && view.mats[String(this.playerSeat)] || {};
@@ -154,7 +197,7 @@ const EUGame3D = {
         const ownBattle = battles.find(b => b.open && (Number(b.attacker) === Number(this.playerSeat) || Number(b.defender) === Number(this.playerSeat)));
         const attackBattle = battles.find(b => b.open && Number(b.attacker) === Number(this.playerSeat));
         const ownArmies = (view.sieges && view.sieges.armies || []).filter(a => a.mine);
-        const selectedArea = this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
+        const selectedArea = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
         const ownArmyInSelectedArea = selectedArea && (view.sieges && view.sieges.armies || []).some(a =>
             a.mine && String(a.where).toLocaleLowerCase('ru') === String(selectedArea).toLocaleLowerCase('ru'));
         const selectedRow = this.selected && provinces.find(p => p.name === this.selected);
@@ -178,6 +221,7 @@ const EUGame3D = {
             canBot: !!isHost && !!(view.bots && view.bots.canStep),
         });
         if (this.selected) this._showProvince(this.selected, false);
+        else if (this.selectedArea) this._showArea(this.selectedArea, false);
         if (!this._entered) { this._entered = true; if (this.world.resetView) this.world.resetView(); }
         if (this.hud.setConnection) this.hud.setConnection(this.client.connected);
     },
@@ -196,6 +240,7 @@ const EUGame3D = {
         for (const name of this.map.neighborsOf(army.province)) {
             const province = this.map.provinceByName[name];
             if (!province || String(province.area || '').toLocaleLowerCase('ru') === sourceArea) continue;
+            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) continue;
             const key = String(province.area || '').toLocaleLowerCase('ru');
             if (!byArea.has(key)) byArea.set(key, province.name);
         }
@@ -206,7 +251,7 @@ const EUGame3D = {
         if (!meta) return;
         const token = meta.kind === 'token' ? meta.token : null;
         if (token && token.type === 'navy' && !token.province) {
-            this.selected = null;
+            this.selected = null; this.selectedArea = null;
             this.world.select(null);
             this.world.focus(token.x, token.z);
             this.hud.showInfo(token.area || 'Флот', [
@@ -216,8 +261,9 @@ const EUGame3D = {
             ], []);
             return;
         }
+        const areaOnly = meta.kind === 'area';
         const name = meta.kind === 'province' ? meta.name : token && token.province;
-        const province = name && this.map.provinceByName[name];
+        const province = areaOnly ? this.map.provinces.find(p => p.area === meta.name) : name && this.map.provinceByName[name];
         if (!province) return;
 
         if (token && token.type === 'army' && token.realm === this.player) {
@@ -235,6 +281,7 @@ const EUGame3D = {
             const isNeighbor = this.map.neighborsOf(this.selectedArmy.province).some(n => {
                 const p = this.map.provinceByName[n]; return p && p.area === province.area;
             });
+            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по сценарию S2-01');
             if (isNeighbor && province.area !== sourceArea) {
                 this.client.send({ t: 'move', from: sourceArea, to: province.area });
                 this.hud.toast('Марш отправлен · войско следует к цели');
@@ -248,8 +295,10 @@ const EUGame3D = {
             }
         }
 
-        this.selected = name;
-        this.world.select(name);
+        this.selected = areaOnly ? null : name;
+        this.selectedArea = province.area;
+        if (areaOnly) this.world.selectArea(province.area);
+        else this.world.select(name);
         const active = this.view && this.view.turn && this.view.turn.phase === 'action'
             && Number(this.view.turn.seat) === Number(this.playerSeat)
             && !(this.view.mats && this.view.mats[this.playerSeat]?.hasPassed);
@@ -259,14 +308,26 @@ const EUGame3D = {
         this.hud.setActionEnabled('siege', !!hasArmy);
         this.hud.setActionEnabled('build', !!active && !!ownerRow && ownerRow.owner === this.player);
         if (this.moveMode && this.selectedArmy) this._showMoveTargets(this._moveTargetsFor(this.selectedArmy));
-        this._showProvince(name);
+        if (areaOnly) this._showArea(province.area);
+        else this._showProvince(name);
+    },
+
+    _showArea(area, open = true) {
+        const rows = this.view?.sieges?.provinces || [];
+        const cities = this.map.provinces.filter(p => p.area === area).map(p => {
+            const row = rows.find(r => r.name === p.name);
+            return { ...p, owner: row ? (row.owner === 'npr' ? row.npr : row.owner) : p.owner };
+        });
+        const armies = (this.view?.sieges?.armies || []).filter(a => String(a.where).toLowerCase() === area.toLowerCase());
+        if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
+            offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area) });
     },
 
     _showProvince(name, open = true) {
         const province = this.map.provinceByName[name];
         if (!province) return;
         const row = this.view && this.view.sieges && this.view.sieges.provinces.find(p => p.name === name);
-        const owner = row && (row.owner === 'npr' ? row.npr : row.owner);
+        const owner = row ? (row.owner === 'npr' ? row.npr : row.owner) : province.owner;
         const realm = owner && this.map.realms[owner];
         const rows = [
             ['Владелец', realm ? realm.name : owner || 'нейтральная'],
@@ -280,6 +341,7 @@ const EUGame3D = {
         const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>
             String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
+        if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) tags.push('Вне игры по сценарию S2-01');
         if (province.hre) tags.push('Священная Римская империя');
         if (row && row.occupiedBy) tags.push('Оккупация: ' + (this.map.realms[row.occupiedBy]?.name || row.occupiedBy));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : army.realm) + ' · сила ' + army.strength);
@@ -307,7 +369,7 @@ const EUGame3D = {
             if (battle) return this.client.send({ t: 'retreat', where: battle.where });
         }
         if (action === 'siege') {
-            const area = this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
+            const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;
             if (area) return this.client.send({ t: 'siege', where: area });
         }
         if (action === 'move') {

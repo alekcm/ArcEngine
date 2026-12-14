@@ -1,6 +1,6 @@
 // EUClient.js — the thin EUNet bridge for the 3D view. The server stays the only
 // owner of the state and the rules (EURules.js); this object just opens the socket,
-// builds a playable party (you + bot realms) and forwards the `view` the server
+// selects a named Scenario and forwards the `view` the server
 // broadcasts back to the game. It never computes a number locally.
 //
 // When there is no server (e.g. the page is opened from a plain static host), the
@@ -10,9 +10,8 @@
 const EUClient = {
     view: null,
     live: false,
-    scenario: '',
+    scenario: 'S2-01',
     _onView: null, _onReject: null, _onConnect: null, _onDisconnect: null,
-    _lobbyStarted: false,
 
     init({ onView, onReject, onConnect, onDisconnect }) {
         this._onView = onView; this._onReject = onReject;
@@ -34,19 +33,13 @@ const EUClient = {
 
     get connected() { return EUNet.state === 'on' && !!EUNet.code; },
 
-    /** Create a room as host and, once the lobby view arrives, auto-seat bots. */
-    createRoom(name) {
-        this._lobbyStarted = false;
-        EUNet.create(name || 'Игрок', this.scenario);
-    },
-
-    /** Host-only: take a Realm, seat bot Realms and start the game. */
-    setupGame(humanRealm, botRealms) {
-        if (!EUNet.code) return;
-        EUNet.send({ t: 'pickRealm', realm: humanRealm });
-        (botRealms || []).forEach((r, i) => EUNet.send({ t: 'botSeat', seat: i + 1, realm: r, level: 'easy' }));
-        EUNet.send({ t: 'setReady', ready: true });
-        EUNet.send({ t: 'start' });
+    /** Only the shipped campaign is offered by this 3D client. No generic fallback. */
+    createRoom(name, scenario) {
+        if (scenario === undefined) scenario = this.scenario;
+        if (scenario !== 'S2-01') return false;
+        this.scenario = scenario;
+        EUNet.create(name || 'Игрок', scenario);
+        return true;
     },
 
     /** Send a game command to the server (the only writer of state). */

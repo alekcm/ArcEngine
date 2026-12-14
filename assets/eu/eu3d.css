@@ -156,8 +156,13 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .sea-label { color: #b0beb18c; font: 600 11px var(--serif); letter-spacing: .16em; }
 .inset-label { color: #b9bfa8; font: 600 9px var(--sans); letter-spacing: .13em; }
 .compass-label { color: #bdb28c; font: 600 14px var(--serif); }
-.city-label { color: #f0e6c8; background: #18302fc9; padding: 2px 5px; font: 400 10px var(--sans); border-radius: 1px; text-shadow: 0 1px 2px #0006; }
-.city-label.capital-label { color: #eee1b8; font-weight: 600; font-size: 10px; }
+.city-label { color: #f0e6c8; background: #18302fe6; padding: 3px 6px; border: 1px solid #c6c5a64d; font: 400 10px var(--sans); border-radius: 2px; text-shadow: 0 1px 2px #0006; pointer-events: auto; }
+.city-label::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; background: var(--city-owner); border: 1px solid #ede1b9; border-radius: 50%; }
+.city-label:hover { border-color: #ead49a; color: #fff3ce; }
+.area-label { max-width: 180px; white-space: normal; text-align: center; color: #253c32; font: 600 11px/1.2 var(--serif); letter-spacing: .13em; text-shadow: 0 1px 2px #eee5bbce, 0 -1px 2px #eee5bb99; }
+.area-label.selected { color: #2a3421; text-shadow: 0 0 3px #ffedaf, 0 1px 1px #ffedaf; }
+.atlas-label.off-limits { opacity: .55; }
+.city-label.capital-label { color: #eee1b8; font-weight: 600; font-size: 10px; text-decoration: underline; text-underline-offset: 3px; }
 .city-label.selected { color: #172a2a; background: #efcf83; text-shadow: none; z-index: 2; }
 .army-standard { position: absolute; left: 0; top: 0; height: 25px; padding: 1px 7px; min-width: 46px; display: flex; align-items: center; gap: 6px; border: 1px solid #d6c18d; border-left: 4px solid var(--faction); background: #14282df5; color: #f8ebcb; border-radius: 2px; box-shadow: 0 2px 5px #071a2499; pointer-events: auto; }
 .army-standard::after { content: ''; position: absolute; width: 1px; height: 9px; background: #d6c18d; left: 50%; bottom: -10px; }
@@ -167,10 +172,11 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .army-standard:hover { transform-origin: bottom; background: #52604a; box-shadow: 0 0 0 2px #f0d48d55; }
 #eu-hover { position: absolute; left: 0; top: 0; max-width: 255px; padding: 11px 14px; color: #e8e7cc; background: #0f2229f5; border: 1px solid #bfa76b80; box-shadow: 0 6px 14px #0004; pointer-events: none; z-index: 50; }
 #eu-hover b { font: 600 22px var(--serif); display: block; }
+#eu-hover > small { color: #c9b77f; font-size: 8px; letter-spacing: .13em; }
 #eu-hover span { display: block; color: #b4c0ad; font-size: 9px; margin-top: 5px; }
 
 /* A small camera instrument, anchored away from cards and the map's centre. */
-#eu-view-tools { position: absolute; bottom: 126px; left: 22px; width: 194px; pointer-events: auto; }
+#eu-view-tools { position: absolute; bottom: 146px; left: 22px; width: 194px; pointer-events: auto; }
 .camera-buttons { display: flex; align-items: center; background: #12272de8; border: 1px solid #b0ad7a42; padding: 3px; }
 .camera-buttons button { display: grid; place-items: center; width: 30px; height: 31px; padding: 0; background: none; border: 1px solid transparent; color: #d3d1b5; font-size: 11px; font-weight: 600; }
 .camera-buttons button:hover, .camera-buttons button.on { background: #a6b18a21; border-color: #b3ba8940; }
@@ -180,6 +186,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .map-modes button { flex: 1; padding: 6px; background: #132930d6; border: 1px solid #96a88730; color: #aebca9; font-size: 9px; }
 .map-modes button[aria-pressed="true"] { border-color: #c2ac7070; color: #e2d2a2; background: #344239e6; }
 #eu-legend { position: absolute; left: 22px; bottom: 89px; display: flex; gap: 5px; max-width: 198px; flex-wrap: wrap; font-size: 8px; line-height: 1.6; color: #aab4a6; opacity: .9; }
+.map-key { flex: 1 0 100%; display: flex; gap: 9px; color: #d5cbaa; font-size: 8px; font-weight: 400; }
 #eu-legend i { font-style: normal; color: #a59e7d; }
 
 /* Cards have fronts, suits, original paintings and paid/unpaid states. */
@@ -291,7 +298,38 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .lobby-table { display: grid; gap: 5px; margin-top: 8px; }
 .lobby-table > div { display: flex; align-items: center; gap: 8px; font-size: 10px; padding: 5px 0; }
 .lobby-table > div .realm-shield, .lobby-table > div .eu-icon { width: 20px; height: 22px; }
-.lobby-table small { margin-left: auto; color: #b8c89d; }
+.lobby-table small { display: block; margin-top: 3px; color: #9faf9e; font-size: 9px; }
+.lobby-table em { margin-left: auto; color: #b8c89d; font-size: 9px; font-style: normal; }
+.scenario-facts { padding: 11px 0 14px; border-bottom: 1px solid #8b9b7838; font-size: 10px; line-height: 1.7; color: #aebdab; }
+.scenario-facts b { color: #d7c694; font-weight: 600; font-size: 10px; }
+.scenario-facts i { margin: 0 3px; font-style: normal; color: #6c806b; }
+.scenario-facts p { margin: 5px 0; }
+.scenario-facts small { display: block; color: #82968c; font-size: 9px; }
+.scenario-apply, .lobby-ready { width: 100%; padding: 11px; margin-top: 12px; background: #2b4439; color: #e1d4ab; border: 1px solid #9fba8580; border-radius: 2px; }
+.lobby-missions { margin-top: 20px; padding-top: 15px; border-top: 1px solid #8b9b784d; }
+.lobby-missions > p { color: #a5b6a6; font-size: 9px; line-height: 1.6; margin: 8px 0 11px; }
+.lobby-missions .section-heading b { color: #dac48a; font-size: 10px; letter-spacing: 0; }
+.mission-choices { display: grid; gap: 7px; }
+.mission-choices button { display: flex; align-items: flex-start; gap: 9px; width: 100%; text-align: left; padding: 10px 9px; border: 1px solid #8c9f764d; background: #1a302f; color: #d6dfc6; border-radius: 2px; }
+.mission-choices button[aria-pressed="true"] { border-color: #cfbd86; background: #34443a; }
+.mission-choices button:disabled:not([aria-pressed="true"]) { opacity: .5; }
+.mission-check { display: grid; place-items: center; margin-top: 2px; flex: 0 0 15px; height: 15px; border: 1px solid #a7b4868c; color: #f3d99d; }
+.mission-check svg { width: 13px; height: 13px; }
+.mission-choices button > span:nth-child(2) { flex: 1; min-width: 0; }
+.mission-choices b { display: block; font: 600 18px/1 var(--serif); color: #e1ddbe; }
+.mission-choices small { display: block; margin-top: 6px; color: #acbca9; font-size: 9px; line-height: 1.5; }
+.mission-choices em { display: flex; align-items: center; gap: 3px; color: #c4b577; font-size: 10px; font-style: normal; }
+.mission-choices em svg { width: 13px; height: 13px; }
+.area-title { font-size: 27px !important; letter-spacing: .025em; }
+.area-closed { padding: 10px; border: 1px solid #b6aa6f5c; color: #cab37b; font-size: 10px; }
+.area-city-list { margin-top: 12px; }
+.area-city-list button { display: flex; align-items: center; gap: 9px; width: 100%; text-align: left; padding: 10px 0; border: 0; border-bottom: 1px solid var(--line); background: none; }
+.area-city-list .realm-shield { width: 24px; height: 29px; }
+.area-city-list button > span { flex: 1; min-width: 0; }
+.area-city-list b { display: block; font-size: 11px; font-weight: 600; }
+.area-city-list .is-capital { text-decoration: underline; text-underline-offset: 3px; }
+.area-city-list small { display: block; margin-top: 4px; color: #a3b19c; font-size: 9px; }
+.area-city-list .eu-icon { width: 13px; height: 13px; color: #baa570; }
 .lobby-caption { position: absolute; left: 6.5vw; bottom: 6vh; border-left: 1px solid #b4a06b80; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
 .lobby-caption > span { color: #b7a275; letter-spacing: .15em; font-size: 7px; }
 .lobby-caption b { font: 600 19px var(--serif); font-weight: 600; color: #c4ceba; }

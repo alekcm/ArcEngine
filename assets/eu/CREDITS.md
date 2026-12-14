@@ -26,9 +26,17 @@ The atlas coastline is derived from Natural Earth's public-domain 1:50m land dat
 `tools/eu-atlas-coastline.json` is the simplified, offline source. City display
 anchors and inset positions are in `tools/eu-atlas-coordinates.json`.
 
-**The coloured province cells are a presentation layout, not historical borders.**
-They are land-clipped Voronoi regions around curated city anchors. Movement,
-ownership and Area adjacency still come from the game's existing rule data;
+**The Area outlines are a stylized presentation layout, not historical borders or
+pixel-exact tracings of the board.** City sites and the generated Area guides were
+reviewed against `EU4/Карты/Делюкс 1444.jpg`, `EU4/Карты/S2-01.PNG`,
+`EU4/review/areas.md` and the transcribed map-board conventions. Land-clipped cells
+are dissolved into complete Areas; their internal city edges are not rendered.
+The 47 mountain borders come from `EUGeography.book().edges`, not decorative
+latitude/longitude ranges. See `docs/eu-atlas.md` for the specific corrections.
+
+City medallions show their individual owners. The uniform Area wash blends the
+colours of its cities and must not be read as exclusive ownership of the Area.
+Movement, ownership and adjacency still come from the existing rules/server;
 no game rule reads these visual meshes.
 
 ## Fonts

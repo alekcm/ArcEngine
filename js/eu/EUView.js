@@ -333,6 +333,9 @@ const EUView = {
                 return {
                     id: sc.id,
                     title: sc.title,
+                    offLimitsAreas: (sc.offLimitsAreas || []).slice(),
+                    firstPlayer: sc.firstPlayer || null,
+                    startYear: sc.startYear || EUGeography.year(state),
                     canChoose: state.phase === 'lobby',
                     // "we suggest using ›Denmark (pink), ›Portugal (green), and
                     // ›Mamluks (orange)" — the suggested set, and the chosen one.

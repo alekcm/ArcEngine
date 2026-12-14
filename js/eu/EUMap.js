@@ -27,7 +27,10 @@ const EUMap = {
         return { hex: typeof EUPresentation !== 'undefined' ? EUPresentation.color(id) : '#9ca18b' };
     },
     project(lon, lat) {
-        return { x: -2350 + (lon + 14) / 67 * 5560, z: -1932 + (lat - 29) / 42 * 3864 };
+        const [west, east, south, north] = EU_ATLAS.projection.bounds;
+        const [left, bottom, right, top] = EU_ATLAS.projection.frame;
+        return { x: left + (lon - west) / (east - west) * (right - left),
+            z: bottom + (lat - south) / (north - south) * (top - bottom) };
     },
     build() {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
@@ -49,8 +52,9 @@ const EUMap = {
                 provinces: Object.keys(ownerOf).filter(name => ownerOf[name] === r.id),
             };
         }
-        const provinceList = [], provinceByName = {}, areaPositionByName = {}, regionAnchors = {};
+        const provinceList = [], provinceByName = {}, areaByName = {}, areaPositionByName = {}, regionAnchors = {};
         for (const a of areas) {
+            areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region };
             const list = [];
             for (const name of a.provinces || []) {
                 const p = provs[name], anchor = EU_ATLAS.provinces[name];
@@ -96,7 +100,7 @@ const EUMap = {
             const [w, e, s, n] = inset.bounds, [l, b, r, t] = inset.frame;
             return { x: l + (Number(other[1]) - w) / (e - w) * (r - l), z: b + (Number(other[2]) - s) / (n - s) * (t - b) };
         };
-        return { year: 1444, provinces: provinceList, provinceByName, areaPositionByName, neighborsOf, seaPositionOf,
+        return { year: 1444, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
     },
 };

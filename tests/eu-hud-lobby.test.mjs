@@ -1,0 +1,97 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { loadScripts } from './browser-scripts.mjs';
+
+function lobby() {
+    const registry = new Map(), sent = [];
+    class El {
+        constructor() { this.children = []; this.value = ''; this.dataset = {}; this.style = {}; this.innerHTML = ''; this.textContent = ''; this.hidden = false; this.disabled = false; this.classList = { toggle() {}, add() {}, remove() {} }; }
+        get options() { return this.children; }
+        appendChild(el) { this.children.push(el); return el; }
+        querySelector(sel) { if (!registry.has(sel)) registry.set(sel, new El()); return registry.get(sel); }
+        querySelectorAll() { return []; }
+        addEventListener() {} setAttribute() {} focus() {} scrollIntoView() {}
+    }
+    const document = { body: new El(), activeElement: null, createElement: () => new El(), addEventListener() {} };
+    const net = { code: 'TEST', state: 'on' };
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document, EUNet: net });
+    const hud = env.get('EUHud'); hud.init(); hud.onLobby((action, payload) => sent.push({ action, ...payload }));
+    const view = { phase: 'lobby', opts: { scenario: 'S2-01' }, seats: [{ seat: 0, you: true, host: true, realm: 'england', ready: false }],
+        missionChoice: { picks: 2, chosen: [], options: [
+            { id: 'a', title: 'Mission A', prestige: 1, requirement: '<printed text>' },
+            { id: 'b', title: 'Mission B', prestige: 2, requirement: 'B' },
+            { id: 'c', title: 'Mission C', prestige: 3, requirement: 'C' },
+        ] } };
+    hud.showLobby(view, true);
+    return { hud, view, sent, net, el: sel => registry.get(sel) };
+}
+
+test('lobby exposes only S2-01 and its six printed realms, not every setup card in the catalogue', () => {
+    const { hud, el } = lobby();
+    assert.match(hud.root.innerHTML, /<option value="S2-01">S2-01 · Большая кампания<\/option>/);
+    assert.doesNotMatch(hud.root.innerHTML, /<option value="S[1345]-/);
+    assert.deepEqual(el('[data-lobby-realm]').options.map(o => o.value), ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
+    assert.match(hud.root.innerHTML, /6 держав/);
+    assert.doesNotMatch(hud.root.innerHTML, /2–4/);
+});
+
+test('host start and guest readiness stay locked until two server-confirmed missions are chosen', () => {
+    const { hud, view, el } = lobby();
+    assert.equal(el('[data-lobby-start]').disabled, true);
+    assert.equal(el('[data-lobby-missions]').hidden, false);
+    assert.match(el('[data-lobby-missions]').innerHTML, /&lt;printed text&gt;/);
+    view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-start]').disabled, true);
+    view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-start]').disabled, false);
+    view.seats[0].host = false; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-start]').disabled, true);
+    assert.equal(el('[data-lobby-scenario]').disabled, true);
+    assert.equal(el('[data-lobby-ready]').hidden, false);
+    assert.equal(el('[data-lobby-ready]').disabled, false);
+    view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-ready]').disabled, true);
+});
+
+test('mission selection waits for its own snapshot and cannot drop a previous pick on a double click', () => {
+    const { hud, view, el, sent } = lobby();
+    hud._chooseMission('a'); hud._chooseMission('b');
+    assert.equal(sent.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(sent[0])), { action: 'missions', ids: ['a'] });
+    assert.equal(el('[data-lobby-start]').disabled, true);
+    hud.showLobby({ ...view }, true); // another player's update, not our acknowledgement
+    assert.ok(hud._missionPending);
+    view.missionChoice.chosen = ['a']; hud.showLobby(view, true);
+    assert.equal(hud._missionPending, null);
+    hud._chooseMission('c');
+    assert.deepEqual(JSON.parse(JSON.stringify(sent[1])), { action: 'missions', ids: ['a', 'c'] });
+    view.missionChoice.chosen = ['a', 'c']; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-start]').disabled, false);
+    hud._chooseMission('b'); assert.equal(sent.length, 2, 'cannot choose a third mission');
+    hud._chooseMission('a'); assert.equal(el('[data-lobby-start]').disabled, true, 'unselect is pending');
+    hud.clearLobbyPending(); assert.equal(hud._missionPending, null);
+});
+
+test('occupied realms are unavailable and changing realms clears a stale secret mission draft', () => {
+    const { hud, view, el } = lobby();
+    view.seats.push({ seat: 1, realm: 'france', ready: true }); hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-realm]').options.find(o => o.value === 'france').disabled, true);
+    hud._chooseMission('a');
+    view.seats[0].realm = 'castile'; hud.showLobby(view, true);
+    assert.equal(hud._missionPending, null);
+    assert.equal(hud._realmChoice, 'castile');
+    hud.showLobby(view, false);
+    assert.equal(el('[data-lobby-missions]').hidden, true);
+});
+
+test('an unconfigured room cannot masquerade as S2-01, and only the host sees apply-scenario', () => {
+    const { hud, view, el } = lobby();
+    view.opts.scenario = ''; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-scenario-apply]').hidden, false);
+    assert.equal(el('[data-lobby-missions]').hidden, true);
+    assert.match(el('[data-lobby-status]').innerHTML, /сценарий ещё не выбран/);
+    view.seats[0].host = false; hud.showLobby(view, true);
+    assert.equal(el('[data-lobby-scenario-apply]').hidden, true);
+    assert.equal(el('[data-lobby-scenario]').disabled, true);
+    assert.equal(el('[data-lobby-ready]').disabled, true);
+});

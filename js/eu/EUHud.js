@@ -8,10 +8,13 @@ const EUHud = {
     _handKey: '', _eventsKey: '', _tab: 'events', _drawTaken: false, _keepCost: 0,
     _dialogCard: null, _dialogKind: null, _lastFocus: null, _realmChoice: 'england',
     _eventAvailable: false, _handOpen: true,
+    _scenarioChoice: 'S2-01', _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
+    _missionPending: null, _missionKey: '',
 
     init() {
         if (this.root) return;
         const P = EUPresentation, icon = name => P.icon(name), esc = value => P.esc(value);
+        const campaign = EU_DATA.scenarios.scenarios.find(s => s.id === 'S2-01');
         const hud = document.createElement('div'); hud.id = 'eu-hud'; hud.className = 'in-lobby';
         hud.innerHTML = `
             <header id="eu-top">
@@ -38,7 +41,7 @@ const EUHud = {
             <aside id="eu-drawer">
                 <div class="drawer-tabs" role="tablist" aria-label="Сведения партии">
                     <button role="tab" id="eu-tab-events" data-tab="events" aria-controls="eu-events" aria-selected="true">События <b data-event-count>0</b></button>
-                    <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false">Провинция</button>
+                    <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false">На карте</button>
                     <button role="tab" id="eu-tab-log" data-tab="log" aria-controls="eu-log" aria-selected="false" title="Журнал партии" aria-label="Журнал партии">${icon('book')}</button>
                 </div>
                 <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span>СОБЫТИЯ РАУНДА</span><small data-events-note>Выберите в фазе действий</small></div><div data-event-cards></div></div>
@@ -77,7 +80,7 @@ const EUHud = {
                     <button data-act="end" class="primary">Завершить ход ${icon('arrow')}</button>
                 </div>
             </footer>
-            <div id="eu-legend"><span>Перетащить — перемещение</span><i>·</i><span>ПКМ — поворот</span><i>·</i><span>Колесо — масштаб</span></div>
+            <div id="eu-legend"><strong class="map-key"><span>○ Город</span><span>━ Область</span><span>▲ Граница гор</span></strong><span>Перетащить — перемещение</span><i>·</i><span>ПКМ — поворот</span><i>·</i><span>Колесо — масштаб</span></div>
             <div id="eu-hover" hidden></div>
             <div id="eu-toast" role="status" aria-live="polite"></div>
             <div id="eu-connection" hidden role="status">Связь с сервером потеряна. Переподключаемся…</div>
@@ -86,20 +89,26 @@ const EUHud = {
                 <div class="realm-introduction"><div data-lobby-shield>${P.shield('england')}</div><div><span class="eyebrow">ВАША ДЕРЖАВА</span><h2 data-lobby-title>Англия</h2><p data-lobby-dynasty>Ланкастеры · Лондон</p></div></div>
                 <div class="lobby-panel">
                     <div class="section-heading"><span>НОВАЯ КАМПАНИЯ</span><span class="edition-label">1444</span></div>
-                    <h2>Выберите державу</h2><p class="lobby-intro">Возглавьте королевство в эпоху перемен.</p>
-                    <div class="realm-choices" role="group" aria-label="Быстрый выбор державы">${['england','france','castile','austria','ottomans','poland'].map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
-                    <label class="field-label" for="eu-lobby-realm">Все державы</label><select id="eu-lobby-realm" data-lobby-realm></select>
+                    <label class="field-label" for="eu-lobby-scenario">Сценарий</label>
+                    <select id="eu-lobby-scenario" data-lobby-scenario aria-describedby="eu-scenario-note"><option value="S2-01">S2-01 · Большая кампания</option></select>
+                    <div class="scenario-facts" id="eu-scenario-note"><b>1444–1821 <i>·</i> Эпохи I–IV <i>·</i> ${campaign.realms.length} держав</b><p>Первый ход — Османы. Стартовые владения, войска и колоды — по сценарию.</p><small>Россия и Северная Азия вне игры; торговые узлы остаются доступны.</small></div>
+                    <button data-lobby-scenario-apply class="scenario-apply" hidden>Применить S2-01 к комнате</button>
+                    <h2>Выберите державу</h2><p class="lobby-intro">Состав стола в порядке хода.</p>
+                    <div class="realm-choices" role="group" aria-label="Державы сценария S2-01">${campaign.realms.map(id => `<button data-realm-pick="${id}" aria-pressed="${id === 'england'}">${P.shield(id)}<span>${esc(P.realm(id))}</span></button>`).join('')}</div>
+                    <label class="field-label" for="eu-lobby-realm">Держава сценария</label><select id="eu-lobby-realm" data-lobby-realm></select>
                     <label class="field-label" for="eu-player-name">Ваше имя</label><input id="eu-player-name" data-lobby-name value="Игрок" maxlength="24" autocomplete="nickname">
+                    <section class="lobby-missions" data-lobby-missions hidden aria-label="Стартовые миссии"></section>
                     <div class="lobby-table" data-lobby-seats></div>
+                    <button data-lobby-ready class="lobby-ready" hidden>Готов</button>
                     <button data-lobby-start class="primary lobby-start">Начать кампанию ${icon('arrow')}</button>
                     <p class="solo-note" data-solo-note>Свободные места займут боты.</p>
                     <details class="network-options"><summary>Сетевая партия <span>+</span></summary>
                         <div class="network-row"><input data-lobby-code placeholder="Код комнаты" aria-label="Код комнаты" maxlength="8"><button data-lobby-join>Войти</button></div>
-                        <div class="network-row"><button data-lobby-create>Создать комнату</button><button data-lobby-ready>Готов</button></div>
+                        <div class="network-row"><button data-lobby-create>Создать комнату</button></div>
                     </details>
                     <div class="lobby-status" data-lobby-status><i></i><span>Соединение с сервером…</span></div>
                 </div>
-                <div class="lobby-caption"><span>ПОЛИТИЧЕСКИЙ АТЛАС</span><b>Начало эпохи открытий</b><small>Настольная кампания · 2–4 державы</small></div>
+                <div class="lobby-caption"><span>ПОЛИТИЧЕСКИЙ АТЛАС</span><b>Начало эпохи открытий</b><small>S2-01 · Большая кампания · 6 держав</small></div>
             </section>
             <dialog id="eu-card-dialog" aria-labelledby="eu-dialog-title"><button class="dialog-close icon-button" data-dialog-close aria-label="Закрыть">${icon('close')}</button><div data-dialog-body></div></dialog>
         `;
@@ -110,13 +119,13 @@ const EUHud = {
             turnRound: q('[data-turn-round]'), turnActive: q('[data-turn-active]'), phaseItems: hud.querySelectorAll('[data-phase]'),
             info: q('#eu-info'), hand: q('#eu-hand'), handCards: q('[data-hand-cards]'), events: q('#eu-events'), eventCards: q('[data-event-cards]'),
             lobby: q('#eu-lobby'), lobbyStatus: q('[data-lobby-status]'), lobbySeats: q('[data-lobby-seats]'),
-            lobbyRealm: q('[data-lobby-realm]'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
+            lobbyScenario: q('[data-lobby-scenario]'), lobbyScenarioApply: q('[data-lobby-scenario-apply]'),
+            lobbyMissions: q('[data-lobby-missions]'), lobbyRealm: q('[data-lobby-realm]'), lobbyName: q('[data-lobby-name]'), lobbyCode: q('[data-lobby-code]'),
             lobbyStart: q('[data-lobby-start]'), lobbyReady: q('[data-lobby-ready]'), lobbyCreate: q('[data-lobby-create]'),
             toast: q('#eu-toast'), roster: q('[data-roster]'), search: q('[data-search]'), results: q('[data-search-results]'),
             dialog: q('#eu-card-dialog'), dialogBody: q('[data-dialog-body]'), hover: q('#eu-hover'),
         };
-        const realms = EU_DATA.realms.realms.filter(r => r.setup && r.setup.provinces && r.setup.provinces.length)
-            .sort((a, b) => P.realm(a.id).localeCompare(P.realm(b.id), 'ru'));
+        const realms = campaign.realms.map(id => EU_DATA.realms.realms.find(r => r.id === id)).filter(Boolean);
         for (const realm of realms) {
             const option = document.createElement('option'); option.value = realm.id; option.textContent = P.realm(realm.id);
             this._els.lobbyRealm.appendChild(option);
@@ -124,6 +133,10 @@ const EUHud = {
         this._els.lobbyRealm.value = 'england';
         hud.querySelectorAll('[data-act]').forEach(el => { const button = /** @type {HTMLButtonElement} */ (el); this._actions[button.dataset.act] = button; });
         hud.addEventListener('click', event => this._click(event));
+        this._els.lobbyScenario.addEventListener('change', () => {
+            this._scenarioChoice = this._els.lobbyScenario.value;
+            if (this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
+        });
         this._els.lobbyRealm.addEventListener('change', () => this._chooseRealm(this._els.lobbyRealm.value));
         this._els.search.addEventListener('input', () => this._search());
         this._els.search.addEventListener('keydown', event => {
@@ -167,9 +180,11 @@ const EUHud = {
         }
         if (d.tab) this.setTab(d.tab);
         if (d.realmPick) this._chooseRealm(d.realmPick);
-        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок' });
+        if ('lobbyCreate' in d && this._onLobby) this._onLobby('create', { name: this._els.lobbyName.value.trim() || 'Игрок', realm: this._realmChoice, scenario: this._scenarioChoice });
         if ('lobbyJoin' in d && this._onLobby) this._onLobby('join', { name: this._els.lobbyName.value.trim() || 'Игрок', code: this._els.lobbyCode.value.trim().toUpperCase() });
-        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок' });
+        if ('lobbyStart' in d && this._onLobby) this._onLobby('start', { scenario: this._scenarioChoice, realm: this._realmChoice, name: this._els.lobbyName.value.trim() || 'Игрок' });
+        if ('lobbyScenarioApply' in d && this._onLobby) this._onLobby('scenario', { scenario: this._scenarioChoice, realm: this._realmChoice });
+        if (d.missionPick) this._chooseMission(d.missionPick);
         if ('lobbyReady' in d && this._onLobby) this._onLobby('ready', {});
         if ('handToggle' in d) this._toggleHand();
         if (d.cardOpen) this.openCard(d.cardOpen, 'hand');
@@ -198,7 +213,7 @@ const EUHud = {
         this.root.querySelector('[data-lobby-title]').textContent = EUPresentation.realm(id);
         const meta = EUPresentation.realms[id];
         this.root.querySelector('[data-lobby-dynasty]').textContent = meta ? [meta[2], meta[3]].filter(Boolean).join(' · ') : 'Кампания 1444 года';
-        if (notify && this._onLobby) this._onLobby('pick', { realm: id });
+        if (notify && this._onLobby) this._onLobby('pick', { realm: id, scenario: this._scenarioChoice });
     },
     _search() {
         const query = this._els.search.value.trim().toLocaleLowerCase('ru');
@@ -226,7 +241,9 @@ const EUHud = {
             const index = order.indexOf(el.dataset.phase); el.classList.toggle('current', index === at); el.classList.toggle('done', index < at);
             if (index === at) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
         });
-        this._els.roster.innerHTML = seats.filter(s => s.realm).map(s => {
+        const seating = turn.seating || seats.map(s => s.seat);
+        const ordered = seats.filter(s => s.realm).sort((a, b) => seating.indexOf(a.seat) - seating.indexOf(b.seat));
+        this._els.roster.innerHTML = ordered.map(s => {
             const mat = view.mats && view.mats[s.seat] || {};
             const active = turn.phase === 'action' && Number(s.seat) === Number(turn.seat);
             return `<button class="realm-row ${active ? 'current' : ''}" data-realm-go="${P.esc(s.realm)}">${P.shield(s.realm)}<span><b>${P.esc(P.realm(s.realm))}</b><small>${s.you ? 'Вы' : mat.bot ? 'Бот' : P.esc(s.name)}${mat.hasPassed ? ' · пас' : ''}</small></span><strong title="Престиж">${mat.prestige == null ? '—' : mat.prestige}</strong>${active ? '<i class="turn-dot"></i>' : ''}</button>`;
@@ -252,21 +269,85 @@ const EUHud = {
 
     showLobby(view, connected) {
         if (!this._els.lobby) return;
+        this._lobbyView = view; this._lobbyConnected = connected;
         const lobby = !view || view.phase === 'lobby'; this._lobbyVisible = lobby;
         this._els.lobby.hidden = !lobby; this.root.classList.toggle('in-lobby', lobby);
         if (!lobby) return;
-        const seats = view && view.seats || [], mine = seats.find(s => s.you), host = mine && mine.host;
+        const P = EUPresentation, seats = view && view.seats || [], mine = seats.find(s => s.you), host = mine && mine.host;
         const online = typeof EUNet !== 'undefined' && EUNet.state === 'on';
-        const hasRoom = connected && !!mine;
-        this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? 'Комната ' + EUPresentation.esc(EUNet.code) + ' · можно пригласить друзей' : online ? 'Сервер на связи · готов к игре' : 'Соединение с сервером…'}</span>`;
-        this._els.lobbyStart.disabled = !online || (hasRoom && !host);
-        this._els.lobbyStart.title = hasRoom && !host ? 'Кампанию начинает создатель комнаты' : '';
-        this._els.lobbyStart.innerHTML = (hasRoom && !host ? 'Ожидание ведущего' : 'Начать кампанию') + EUPresentation.icon('arrow');
-        this._els.lobbyReady.disabled = !hasRoom;
-        this._els.lobbyReady.textContent = mine && mine.ready ? 'Не готов' : 'Готов';
-        this._els.lobbyCreate.disabled = !online;
+        const hasRoom = connected && !!mine, supported = view?.opts?.scenario === this._scenarioChoice;
+        const choice = hasRoom && supported && view.missionChoice;
+        if (this._missionPending && (!hasRoom || this._missionPending.realm !== mine.realm
+            || JSON.stringify(this._missionPending.ids) === JSON.stringify(choice && choice.chosen))) this._missionPending = null;
+        const busy = this._lobbyBusy || !!this._missionPending;
+        const needMissions = !!(choice && choice.chosen.length !== choice.picks);
+        this._els.lobbyStatus.innerHTML = `<i class="${online ? 'online' : ''}"></i><span>${hasRoom ? 'Комната ' + P.esc(EUNet.code) + ' · ' + (supported ? 'S2-01 · 6 мест' : 'сценарий ещё не выбран') : online ? 'Сервер на связи · готов к игре' : 'Соединение с сервером…'}</span>`;
+        this._els.lobbyScenario.value = this._scenarioChoice;
+        this._els.lobbyScenario.disabled = busy || !!(hasRoom && !host);
+        this._els.lobbyScenarioApply.hidden = !hasRoom || supported || !host;
+        this._els.lobbyScenarioApply.disabled = busy;
+        this._els.lobbyStart.disabled = !online || busy || needMissions || !!(hasRoom && !host);
+        this._els.lobbyStart.title = hasRoom && !host ? 'Кампанию начинает создатель комнаты' : needMissions ? 'Выберите две стартовые миссии' : '';
+        const caption = busy ? 'Подготовка…' : hasRoom && !host ? 'Ожидание ведущего'
+            : needMissions ? 'Выберите две миссии' : hasRoom && supported && mine.realm ? 'Начать S2-01' : 'Подготовить S2-01';
+        this._els.lobbyStart.innerHTML = caption + P.icon('arrow');
+        this._els.lobbyReady.hidden = !hasRoom || !!host;
+        this._els.lobbyReady.disabled = busy || !hasRoom || !mine?.realm || !supported || (!mine.ready && (!choice || needMissions));
+        this._els.lobbyReady.textContent = mine && mine.ready ? 'Отменить готовность' : 'Я готов к кампании';
+        this._els.lobbyCreate.disabled = !online || busy || hasRoom;
+        this._els.lobbyRealm.disabled = busy || !!(hasRoom && !supported && !host);
+        const taken = new Set(seats.filter(s => !s.you && s.realm).map(s => s.realm));
+        for (const option of this._els.lobbyRealm.options) {
+            option.disabled = taken.has(option.value);
+            option.textContent = P.realm(option.value) + (option.disabled ? ' · занято' : '');
+        }
+        this.root.querySelectorAll('[data-realm-pick]').forEach(b => {
+            b.disabled = this._els.lobbyRealm.disabled || taken.has(b.dataset.realmPick);
+            b.title = taken.has(b.dataset.realmPick) ? 'Держава уже занята' : P.realm(b.dataset.realmPick);
+        });
         if (mine && mine.realm && mine.realm !== this._realmChoice) this._chooseRealm(mine.realm, false);
-        this._els.lobbySeats.innerHTML = hasRoom ? seats.map(s => `<div>${s.realm ? EUPresentation.shield(s.realm) : EUPresentation.icon('reserve')}<span>${EUPresentation.esc(s.name || 'Игрок')}</span><small>${s.you ? 'Вы' : ''}${s.ready ? ' · готов' : ''}</small></div>`).join('') : '';
+        else if (!mine?.realm && taken.has(this._realmChoice)) {
+            const available = [...this._els.lobbyRealm.options].find(o => !o.disabled);
+            if (available) this._chooseRealm(available.value, false);
+        }
+        this._renderMissions(choice, mine, busy);
+        this._els.lobbySeats.innerHTML = hasRoom ? seats.map(s => `<div>${s.realm ? P.shield(s.realm) : P.icon('reserve')}<span>${P.esc(s.name || 'Игрок')}<small>${s.realm ? P.esc(P.realm(s.realm)) : 'Выбирает державу'}</small></span><em>${s.you ? 'Вы' : ''}${s.ready ? ' · готов' : ''}</em></div>`).join('') : '';
+        this.root.querySelector('[data-solo-note]').textContent = hasRoom && !host
+            ? 'Выберите две миссии и подтвердите готовность.' : 'Шесть держав по сценарию. Свободные места займут боты.';
+    },
+    setLobbyBusy(busy) {
+        this._lobbyBusy = busy;
+        this.showLobby(this._lobbyView, this._lobbyConnected);
+    },
+    clearLobbyPending() {
+        this._missionPending = null; this._lobbyBusy = false;
+        this.showLobby(this._lobbyView, this._lobbyConnected);
+    },
+    focusMissions() {
+        if (!this._els.lobbyMissions.hidden) this._els.lobbyMissions.scrollIntoView({ block: 'nearest' });
+    },
+    _renderMissions(choice, mine, busy) {
+        const el = this._els.lobbyMissions;
+        el.hidden = !choice;
+        const key = JSON.stringify([choice || null, mine?.realm, busy]);
+        if (key === this._missionKey) return; this._missionKey = key;
+        if (!choice) { el.innerHTML = ''; return; }
+        const P = EUPresentation, focused = /** @type {HTMLElement} */ (document.activeElement)?.dataset?.missionPick;
+        el.innerHTML = `<div class="section-heading"><span>СТАРТОВЫЕ МИССИИ</span><b>${choice.chosen.length} / ${choice.picks}</b></div><p>Выберите ${choice.picks} миссии. Ваш выбор скрыт от других игроков.</p><div class="mission-choices">${choice.options.map(m => {
+            const chosen = choice.chosen.includes(m.id);
+            return `<button data-mission-pick="${P.esc(m.id)}" aria-pressed="${chosen}" ${busy || !chosen && choice.chosen.length >= choice.picks ? 'disabled' : ''}><span class="mission-check">${chosen ? P.icon('check') : ''}</span><span><b>${P.esc(m.title)}</b><small>${P.esc(P.plain(m.requirement))}</small></span><em>${P.esc(m.prestige)} ${P.icon('laurel')}</em></button>`;
+        }).join('')}</div>`;
+        if (focused) [...el.querySelectorAll('[data-mission-pick]')].find(b => b.dataset.missionPick === focused)?.focus({ preventScroll: true });
+    },
+    _chooseMission(id) {
+        if (this._lobbyBusy || this._missionPending || !this._lobbyConnected) return;
+        const choice = this._lobbyView?.missionChoice, mine = this._lobbyView?.seats.find(s => s.you);
+        if (!choice || !mine || !choice.options.some(m => m.id === id)) return;
+        const ids = choice.chosen.includes(id) ? choice.chosen.filter(x => x !== id) : [...choice.chosen, id];
+        if (ids.length > choice.picks) return;
+        this._missionPending = { realm: mine.realm, ids };
+        this.showLobby(this._lobbyView, this._lobbyConnected);
+        if (this._onLobby) this._onLobby('missions', { ids });
     },
 
     setConnection(online) {
@@ -364,13 +445,13 @@ const EUHud = {
     closeDialog() { if (this._els.dialog.open) this._els.dialog.close(); },
     showHelp() {
         this._lastFocus = document.activeElement; this._dialogCard = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">КАК УПРАВЛЯТЬ</span><h2 id="eu-dialog-title">Ваш стол. Ваш ход.</h2><dl><dt>Левая кнопка мыши</dt><dd>Переместить карту. Короткий клик — выбрать провинцию или войско.</dd><dt>Правая кнопка мыши</dt><dd>Повернуть поле. «Обзор» возвращает север наверх.</dd><dt>Колесо / жест двумя пальцами</dt><dd>Приблизить или отдалить карту.</dd><dt>Клавиша M</dt><dd>Марш: выберите своё войско, затем подсвеченную область.</dd><dt>Клавиша H / клавиша /</dt><dd>Свернуть руку / найти провинцию.</dd><dt>Карты и события</dt><dd>Нажмите на карту, чтобы прочитать полный текст. Неоплаченные карты нужно оставить за дукаты или сбросить.</dd><dt>Завершить ход / Пас</dt><dd>Завершить ход — передать очередь. Пас — закончить участие в фазе действий этого раунда.</dd><dt>Escape</dt><dd>Закрыть карту, отменить марш или снять выбор.</dd></dl><button class="primary" data-dialog-close>К карте ${EUPresentation.icon('arrow')}</button></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">КАК УПРАВЛЯТЬ</span><h2 id="eu-dialog-title">Ваш стол. Ваш ход.</h2><dl><dt>Левая кнопка мыши</dt><dd>Переместить карту. Клик по земле выбирает область, по городскому жетону — отдельный город.</dd><dt>Области и города</dt><dd>Линии разделяют только области. Город — круглый жетон с цветом владельца; столичные названия подчёркнуты. Надписи областей — прописными. Маленькие горы отмечают горные границы.</dd><dt>Правая кнопка мыши</dt><dd>Повернуть поле. «Обзор» возвращает север наверх.</dd><dt>Колесо / жест двумя пальцами</dt><dd>Приблизить или отдалить карту.</dd><dt>Клавиша M</dt><dd>Марш: выберите своё войско, затем подсвеченную область.</dd><dt>Клавиша H / клавиша /</dt><dd>Свернуть руку / найти провинцию.</dd><dt>Карты и события</dt><dd>Нажмите на карту, чтобы прочитать полный текст. Неоплаченные карты нужно оставить за дукаты или сбросить.</dd><dt>Завершить ход / Пас</dt><dd>Завершить ход — передать очередь. Пас — закончить участие в фазе действий этого раунда.</dd><dt>Escape</dt><dd>Закрыть карту, отменить марш или снять выбор.</dd></dl><button class="primary" data-dialog-close>К карте ${EUPresentation.icon('arrow')}</button></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
     showInfo(title, rows, tags, meta = {}) {
         const P = EUPresentation;
-        this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${meta.area ? P.esc(meta.area) : 'ПРОВИНЦИЯ'}</span><h3>${P.esc(P.city(title))}</h3>${P.city(title) !== title ? `<small>${P.esc(title)}</small>` : ''}</div>
+        this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">${meta.area ? 'ГОРОД · ' + P.esc(meta.area) : 'НА КАРТЕ'}</span><h3>${P.esc(P.city(title))}</h3>${P.city(title) !== title ? `<small>${P.esc(title)}</small>` : ''}</div>
             ${meta.owner ? `<div class="province-owner">${P.shield(meta.owner)}<span><small>ПОД ВЛАСТЬЮ</small><b>${P.esc(P.realm(meta.owner))}</b></span></div>` : ''}
             <dl class="province-facts">${rows.map(([k,v]) => `<div><dt>${P.esc(k)}</dt><dd>${P.esc(v)}</dd></div>`).join('')}</dl>
             <div class="province-tags">${(tags || []).map(t => `<span>${P.icon('flag')}${P.esc(t)}</span>`).join('')}</div>
@@ -378,12 +459,24 @@ const EUHud = {
         // A server refresh must not yank the player away from the event/journal tab.
         if (meta.open !== false) this.setTab('info');
     },
+    showArea(name, cities, armies, meta = {}) {
+        const P = EUPresentation;
+        this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">ОБЛАСТЬ · ${cities.length} ГОРОДА</span><h3 class="area-title">${P.esc(name)}</h3></div>
+            <p class="inspector-note">Единая область для перемещения войск. Выберите конкретный город ниже или его круглый жетон на карте.</p>
+            ${meta.offLimits ? '<p class="area-closed">Вне игры по сценарию S2-01</p>' : ''}
+            <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.realm(p.owner))}${p.size ? ' · крупный город' : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
+            <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · сила ${P.esc(a.strength)}</span>`).join('')}</div>
+            <p class="inspector-note">Герб города показывает владельца; цвет всей области — общий оттенок её владений.</p>`;
+        if (meta.open !== false) this.setTab('info');
+    },
     hideInfo() { this.setTab('events'); },
     showHover(province, position, row) {
         const el = this._els.hover;
         if (!province || !position || this._lobbyVisible || this._els.dialog.open) { el.hidden = true; return; }
         const P = EUPresentation;
-        el.innerHTML = `<b>${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(row ? P.owner(row) : province.owner))} · ${P.esc(province.area)}</span>`;
+        el.innerHTML = province.kind === 'area'
+            ? `<small>ОБЛАСТЬ</small><b>${P.esc(province.name)}</b><span>${province.cities.length} города${province.offLimits ? ' · вне игры по S2-01' : ' · нажмите, чтобы увидеть города'}</span>`
+            : `<small>ГОРОД${province.capital ? ' · СТОЛИЦА' : ''}</small><b>${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(row ? P.owner(row) : province.owner))} · ${P.esc(province.area)}</span>`;
         el.hidden = false;
         const x = Math.min(window.innerWidth - 270, Math.max(8, position.x + 18));
         const y = Math.min(window.innerHeight - 130, Math.max(80, position.y + 18));

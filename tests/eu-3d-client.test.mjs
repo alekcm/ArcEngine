@@ -27,7 +27,7 @@ function setup() {
     map.provinces.forEach(p => { map.provinceByName[p.name] = p; });
     const world = {
         applyView: view => calls.views.push(view),
-        onSelect() {}, select() {}, focus() {}, showMoveTargets: names => calls.moveTargets.push(names),
+        onSelect() {}, select() {}, selectArea() {}, focus() {}, showMoveTargets: names => calls.moveTargets.push(names),
     };
     const hud = {
         onAction() {}, onLobby() {}, onCard(cb) { calls.cards = cb; }, onEvent() {}, showLobby() {}, setControls: x => calls.controls.push(x),
@@ -38,23 +38,36 @@ function setup() {
         connected: true,
         init: callbacks => { client.callbacks = callbacks; },
         send: cmd => { sent.push(cmd); return true; },
-        createRoom(name) { calls.rooms.push(name); },
+        createRoom(name, scenario) { calls.rooms.push({ name, scenario }); },
     };
     EUGame3D.init({ map, world, hud, client });
     return { map, world, hud, client, sent, calls };
 }
 
-test('3D host creates a real lobby with server-seated bot realms and starts through intents', () => {
+const S2_REALMS = ['ottomans', 'france', 'castile', 'england', 'austria', 'poland'];
+function lobbyView(seats = [{ seat: 0, you: true, host: true, realm: 'england', ready: false }], chosen = ['mission-a', 'mission-b']) {
+    return { phase: 'lobby', opts: { scenario: 'S2-01', maxSeats: 6 }, seats,
+        missionChoice: { picks: 2, chosen, options: [] },
+        scenarioLobby: { id: 'S2-01', maxSeats: 6, roster: S2_REALMS.map(realm => {
+            const seat = seats.find(s => s.realm === realm);
+            return { realm, seat: seat?.seat ?? null, bot: !!seat?.bot };
+        }) } };
+}
+
+test('a generic lobby must acknowledge S2-01 before any realms, bots or start can be sent', () => {
     const c = setup();
-    EUNet.seat = 0;
-    EUGame3D.view = {
-        phase: 'lobby', opts: { maxSeats: 3 }, seats: [{ seat: 0, you: true, host: true, realm: null }],
-        scenarioLobby: null,
-    };
+    EUGame3D.view = { phase: 'lobby', opts: { maxSeats: 4, scenario: '' },
+        seats: [{ seat: 0, you: true, host: true, realm: null }], scenarioLobby: null };
     EUGame3D._startCampaign('england');
-    assert.deepEqual(c.sent.map(x => x.t), ['pickRealm', 'botSeat', 'botSeat', 'setReady', 'start']);
-    assert.deepEqual(c.sent.slice(1, 3).map(x => x.realm), ['france', 'castile']);
-    assert.equal(c.sent.at(-1).t, 'start');
+    assert.deepEqual(c.sent, [{ t: 'setScenario', id: 'S2-01' }]);
+    EUGame3D.applyView(EUGame3D.view); // duplicate/old snapshot
+    assert.equal(c.sent.length, 1);
+    EUGame3D.applyView(lobbyView([{ seat: 0, you: true, host: true, realm: null }], []));
+    assert.deepEqual(c.sent.at(-1), { t: 'pickRealm', realm: 'england' });
+    EUGame3D.applyView(lobbyView(undefined, []));
+    assert.equal(c.sent.length, 2, 'no guessed missions or generic roster');
+    assert.equal(EUGame3D._pendingStart, null);
+    assert.match(c.calls.toasts.at(-1), /стартовые миссии/);
 });
 
 test('3D renderer consumes server views and sends recruit/move/end-turn intents only', () => {
@@ -111,29 +124,82 @@ test('march mode never silently picks the first of several armies', () => {
 });
 
 
-test('one-click campaign waits for the authoritative room before sending setup intents', () => {
+test('campaign preparation creates S2-01 explicitly and waits for server mission choices', () => {
     const c = setup(); c.client.connected = false;
     EUGame3D.view = null;
-    EUGame3D.lobbyAction('start', { realm: 'england', name: 'Alice' });
-    assert.deepEqual(c.calls.rooms, ['Alice']);
+    EUGame3D.lobbyAction('start', { realm: 'england', scenario: 'S2-01', name: 'Alice' });
+    EUGame3D.lobbyAction('start', { realm: 'england', scenario: 'S2-01', name: 'Alice' });
+    assert.deepEqual(c.calls.rooms, [{ name: 'Alice', scenario: 'S2-01' }]);
     assert.deepEqual(c.sent, []);
     c.client.connected = true;
-    EUGame3D.applyView({ phase: 'lobby', opts: { maxSeats: 3 },
-        seats: [{ seat: 0, you: true, host: true, realm: null }] });
-    assert.deepEqual(c.sent.map(x => x.t), ['pickRealm', 'botSeat', 'botSeat', 'setReady', 'start']);
+    EUGame3D.applyView(lobbyView([{ seat: 0, you: true, host: true, realm: null }], []));
+    assert.deepEqual(c.sent, [{ t: 'pickRealm', realm: 'england' }]);
+    EUGame3D.applyView(lobbyView(undefined, []));
+    assert.equal(c.sent.length, 1);
     assert.equal(EUGame3D._pendingStart, null);
 });
 
-test('starting a network table leaves human seats and their realms intact', () => {
+test('starting a network table preserves human realms and seats each missing bot only after confirmation', () => {
     const c = setup();
-    EUGame3D.view = { phase: 'lobby', opts: { maxSeats: 3 }, seats: [
-        { seat: 0, you: true, host: true, realm: 'england' },
-        { seat: 1, you: false, host: false, realm: 'france' },
-    ] };
+    const seats = [
+        { seat: 0, you: true, host: true, realm: 'england', ready: false },
+        { seat: 1, you: false, host: false, realm: 'france', ready: true, name: 'Guest' },
+    ];
+    EUGame3D.view = lobbyView(seats);
     EUGame3D._startCampaign('england');
-    assert.deepEqual(c.sent.filter(cmd => cmd.t === 'botSeat'), [
-        { t: 'botSeat', seat: 2, realm: 'castile', level: 'easy' },
-    ]);
+    assert.deepEqual(c.sent, [{ t: 'botSeat', seat: 2, realm: 'ottomans', level: 'easy' }]);
+    EUGame3D._startCampaign('england'); EUGame3D.applyView(lobbyView(seats));
+    assert.equal(c.sent.length, 1, 'do not race or duplicate the in-flight bot');
+    for (let i = 2; i < 6; i++) {
+        const cmd = c.sent.at(-1);
+        assert.equal(cmd.t, 'botSeat'); assert.equal(cmd.seat, i);
+        seats.push({ seat: i, realm: cmd.realm, bot: true, ready: true });
+        EUGame3D.applyView(lobbyView(seats));
+    }
+    assert.equal(c.sent.at(-1).t, 'setReady');
+    seats[0].ready = true;
+    EUGame3D.applyView(lobbyView(seats));
+    assert.equal(c.sent.at(-1).t, 'start');
+    EUGame3D.applyView(lobbyView(seats));
+    assert.equal(c.sent.filter(c => c.t === 'start').length, 1);
+    assert.equal(seats[1].realm, 'france'); assert.equal(seats[1].name, 'Guest');
+    assert.deepEqual(c.sent.filter(c => c.t === 'botSeat').map(c => c.realm), ['ottomans', 'castile', 'austria', 'poland']);
+});
+
+test('unclaimed or unready human places cannot be filled or bypassed by bots', () => {
+    for (const guest of [{ realm: null, ready: false }, { realm: 'france', ready: false }]) {
+        const c = setup();
+        EUGame3D.view = lobbyView([{ seat: 0, you: true, host: true, realm: 'england' },
+            { seat: 1, name: 'Guest', ...guest }]);
+        EUGame3D._startCampaign('england');
+        assert.deepEqual(c.sent, []);
+        assert.equal(EUGame3D._pendingStart, null);
+        assert.match(c.calls.toasts.at(-1), /Guest/);
+    }
+});
+
+test('rejected setup and disconnect cancel pending startup instead of replaying it on reconnect', () => {
+    const c = setup();
+    EUGame3D.view = lobbyView(); EUGame3D._startCampaign('england');
+    c.client.callbacks.onReject({ message: 'place taken' });
+    assert.equal(EUGame3D._pendingStart, null);
+    assert.equal(c.calls.toasts.at(-1), 'place taken');
+    EUGame3D._startCampaign('england');
+    c.client.connected = false; c.client.callbacks.onDisconnect();
+    assert.equal(EUGame3D._pendingStart, null);
+    const before = c.sent.length;
+    c.client.connected = true; c.client.callbacks.onConnect(); EUGame3D.applyView(lobbyView());
+    assert.equal(c.sent.length, before);
+});
+
+test('guests and unsupported scenarios cannot initiate a campaign', () => {
+    const c = setup();
+    EUGame3D.view = lobbyView([{ seat: 0, you: true, host: false, realm: 'england' }]);
+    EUGame3D._startCampaign('england');
+    assert.deepEqual(c.sent, []);
+    c.client.connected = false;
+    EUGame3D.lobbyAction('create', { scenario: 'S1-01', name: 'Wrong' });
+    assert.deepEqual(c.calls.rooms, []);
 });
 
 test('host exposes the bot tick and closes orders after passing, even on a province click', () => {
@@ -164,4 +230,32 @@ test('card purchase and cleanup discard are distinct server intents', () => {
         { t: 'keepCard', instance: 'card-2', keep: false },
         { t: 'discardCard', instance: 'card-1' },
     ]);
+});
+
+
+test('area inspection is distinct from a city selection and can send area-level march intents', () => {
+    const c = setup(), inspected = [];
+    c.hud.showArea = (...args) => inspected.push(args);
+    EUGame3D.view = { phase: 'play', turn: { phase: 'action', seat: 0 }, mats: {},
+        sieges: { provinces: [], armies: [] } };
+    EUGame3D.select({ kind: 'area', name: 'Ile de France' });
+    assert.equal(EUGame3D.selected, null);
+    assert.equal(EUGame3D.selectedArea, 'Ile de France');
+    assert.equal(inspected[0][0], 'Ile de France');
+    assert.deepEqual(inspected[0][1].map(p => p.name), ['Paris']);
+    EUGame3D.selectedArmy = { area: 'South England', province: 'London' };
+    EUGame3D.moveMode = true;
+    EUGame3D.select({ kind: 'area', name: 'Ile de France' });
+    assert.deepEqual(c.sent, [{ t: 'move', from: 'South England', to: 'Ile de France' }]);
+});
+
+test('closed scenario Areas are inspectable but never offered or sent as march destinations', () => {
+    const c = setup();
+    EUGame3D.view = { scenarioLobby: { offLimitsAreas: ['Ile de France'] } };
+    const army = { area: 'South England', province: 'London' };
+    assert.deepEqual(EUGame3D._moveTargetsFor(army), []);
+    EUGame3D.selectedArmy = army; EUGame3D.moveMode = true;
+    EUGame3D.select({ kind: 'area', name: 'Ile de France' });
+    assert.deepEqual(c.sent, []);
+    assert.match(c.calls.toasts.at(-1), /вне игры/);
 });

@@ -7,6 +7,7 @@ The checked-in coastline is simplified public-domain Natural Earth 1:50m land.
 City coordinates are curated display anchors; distant boards are explicit insets.
 """
 import json
+import math
 import re
 import subprocess
 from pathlib import Path
@@ -17,7 +18,7 @@ from PIL import Image
 from shapely import MultiPoint, Point, box, voronoi_polygons
 from shapely.geometry import mapping, shape
 from shapely.geometry.polygon import orient
-from shapely.ops import transform, unary_union, nearest_points
+from shapely.ops import transform, unary_union, nearest_points, linemerge
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'assets/eu'
@@ -60,7 +61,7 @@ def geometry_data(geometry):
 
 
 def read_game_data():
-    script = "const fs=require('fs'),vm=require('vm'); const c=vm.createContext({console}); for(const f of ['EUData.js','EUGeography.js']) vm.runInContext(fs.readFileSync('js/eu/'+f,'utf8'),c); console.log(vm.runInContext('JSON.stringify({geo:EUGeography.snapshot(1444),cards:EU_DATA.cards.cards,events:EU_DATA.events.cards})',c));"
+    script = "const fs=require('fs'),vm=require('vm'); const c=vm.createContext({console}); for(const f of ['EUData.js','EUGeography.js']) vm.runInContext(fs.readFileSync('js/eu/'+f,'utf8'),c); console.log(vm.runInContext('JSON.stringify({geo:EUGeography.snapshot(1444),edges:EUGeography.book().edges,cards:EU_DATA.cards.cards,events:EU_DATA.events.cards})',c));"
     return json.loads(subprocess.check_output(['node', '-e', script], cwd=ROOT))
 
 
@@ -69,6 +70,57 @@ def project(lon, lat, spec):
     left, bottom, right, top = spec['frame']
     return (left + (lon - west) / (east - west) * (right - left),
             bottom + (lat - south) / (north - south) * (top - bottom))
+
+
+def lines(geometry):
+    if geometry.geom_type in ('LineString', 'LinearRing'):
+        return [geometry]
+    if hasattr(geometry, 'geoms'):
+        return [line for part in geometry.geoms for line in lines(part)]
+    return []
+
+
+def area_label(geometry, cities):
+    main = max(polygons(geometry), key=lambda p: p.area)
+    west, south, east, north = main.bounds
+    candidates = [main.representative_point()]
+    candidates.extend(Point(x, z) for x in np.linspace(west, east, 14)
+                      for z in np.linspace(south, north, 14) if main.contains(Point(x, z)))
+    return max(candidates, key=lambda p: min(main.boundary.distance(p) * 1.7,
+                                           min(p.distance(city) for city in cities)))
+
+
+def mountain_borders(areas, cities, land, edges):
+    ridges = []
+    for edge in edges:
+        if edge['kind'] != 'mountain' or edge['from'] not in areas or edge['to'] not in areas:
+            continue
+        border = areas[edge['from']].boundary.intersection(areas[edge['to']].boundary)
+        pieces = lines(border)
+        if not pieces:
+            raise ValueError(f"Printed mountain border has no atlas contact: {edge['from']} / {edge['to']}")
+        merged = linemerge(pieces)
+        paths, peaks = [], []
+        for line in lines(merged):
+            if line.length < 8:
+                continue
+            paths.append([[round(x, 1), round(z, 1)] for x, z in line.coords])
+            count = max(1, int(line.length / 42))
+            for i in range(count):
+                at = (i + .5) * line.length / count
+                p = line.interpolate(at)
+                radius = 10 + i % 4
+                # Keep the whole footprint away from city markers and in land.
+                if min(p.distance(city) for city in cities) < radius + 34 or not land.covers(p.buffer(radius)):
+                    continue
+                before, after = line.interpolate(max(0, at - 2)), line.interpolate(min(line.length, at + 2))
+                peaks.append({'x': round(p.x, 1), 'z': round(p.y, 1), 'r': radius,
+                              'h': 13 + i % 7, 'rot': round(math.atan2(after.y - before.y, after.x - before.x), 3)})
+        if not paths:
+            raise ValueError(f'Empty ridge: {edge}')
+        ridges.append({'from': edge['from'], 'to': edge['to'], 'paths': paths, 'peaks': peaks})
+    print(f'Mountains: {len(ridges)} printed borders, {sum(len(r["peaks"]) for r in ridges)} low-relief peaks.')
+    return ridges
 
 
 def main():
@@ -87,9 +139,13 @@ def main():
     missing = sorted(set(province_meta) - set(COORDS['provinces']))
     if missing:
         raise SystemExit('Missing anchors: ' + ', '.join(missing))
-    data = {'version': 1, 'source': 'Natural Earth 1:50m, public domain; curated city anchors',
-            'provinces': {}, 'land': [], 'coast': [], 'areas': {}, 'insets': COORDS['insets']}
-    europe = {'id': 'europe', 'bounds': [-14, 53, 29, 71], 'frame': [-2350, -1932, 3210, 1932]}
+    projection = COORDS['projection']
+    europe = {'id': 'europe', 'bounds': [projection[k] for k in ['west', 'east', 'south', 'north']],
+              'frame': [projection[k] for k in ['left', 'bottom', 'right', 'top']]}
+    data = {'version': 2, 'source': 'Natural Earth coast; city anchors and area guides reviewed against the supplied 1444 board',
+            'reviewSources': COORDS['reviewSources'], 'projection': europe,
+            'provinces': {}, 'land': [], 'coast': [], 'areas': {}, 'areaTiles': {}, 'areaLabels': {},
+            'mountains': [], 'insets': COORDS['insets']}
     distant = {s['region'] for s in COORDS['insets']}
     for spec in [europe, *COORDS['insets']]:
         west, east, south, north = spec['bounds']
@@ -112,15 +168,41 @@ def main():
                     world = unary_union([world, point.buffer(16 if spec['id'] == 'europe' else 8, quad_segs=6)])
             points.append(point)
             data['provinces'][name] = {'x': round(point.x, 1), 'z': round(point.y, 1), 'board': spec['id']}
+        # Printed Areas, not independent city cells, are the visible divisions.
+        # Extra guide sites preserve the narrow board corridors (Cantabria,
+        # Royal Hungary, Taurus and Vologda) without moving actual city anchors.
+        owners = names[:]
+        for area, guides in COORDS.get('areaGuides', {}).items():
+            members = [n for n in names if province_meta[n]['area'] == area]
+            if not members:
+                continue
+            for lon, lat in guides:
+                point = Point(*project(lon, lat, spec))
+                if not world.covers(point):
+                    raise ValueError(f'Area guide is not on land: {area} {lon}, {lat}')
+                nearest = min(members, key=lambda n: point.distance(Point(data['provinces'][n]['x'], data['provinces'][n]['z'])))
+                points.append(point)
+                owners.append(nearest)
         cells = voronoi_polygons(MultiPoint(points), extend_to=world.envelope, ordered=True)
-        area_shapes = {}
-        for name, cell in zip(names, cells.geoms):
-            tile = cell.intersection(world).simplify(1.5, preserve_topology=True)
+        province_shapes, area_parts = {}, {}
+        for name, cell in zip(owners, cells.geoms):
+            # Simplifying each cell separately introduces cracks that look like
+            # borders between cities. Dissolve at full precision before export.
+            province_shapes.setdefault(name, []).append(cell.intersection(world))
+        for name, shapes in province_shapes.items():
+            tile = unary_union(shapes)
             data['provinces'][name].update(geometry_data(tile))
-            area = province_meta[name]['area']
-            area_shapes.setdefault(area, []).append(tile)
-        for area, shapes in area_shapes.items():
-            data['areas'][area] = geometry_data(unary_union(shapes))['rings']
+            area_parts.setdefault(province_meta[name]['area'], []).append(tile)
+        area_shapes = {area: unary_union(shapes) for area, shapes in area_parts.items()}
+        for area, geometry in area_shapes.items():
+            tile = geometry_data(geometry)
+            data['areaTiles'][area] = tile
+            data['areas'][area] = tile['rings']
+            members = [Point(data['provinces'][n]['x'], data['provinces'][n]['z']) for n in names if province_meta[n]['area'] == area]
+            label = area_label(geometry, members)
+            data['areaLabels'][area] = {'x': round(label.x, 1), 'z': round(label.y, 1), 'board': spec['id']}
+        if spec['id'] == 'europe':
+            data['mountains'] = mountain_borders(area_shapes, points[:len(names)], world, game['edges'])
         data['land'].append(geometry_data(world))
         # A single coastal shelf and side wall, not a shadow caster per tile.
         data['coast'].append(geometry_data(world.buffer(12).simplify(2)))
