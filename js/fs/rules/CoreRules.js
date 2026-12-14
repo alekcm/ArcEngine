@@ -60,6 +60,16 @@ class CoreRules {
         return context.order;
     }
 
+    /**
+     * The order the seat works under, of the named kind: his own, and in the coalition the
+     * order of his teammate too — an order acts on the whole team. Null otherwise.
+     */
+    orderFor(state, seat, kind) {
+        const context = OrderContext.of(state.order);
+        if (!context || !context.works(seat, kind)) return null;
+        return context.order;
+    }
+
     faction(state, seat) {
         const p = state.players[seat];
         return FS_CATALOG.factionOfPlayer(p);
@@ -129,6 +139,12 @@ class CoreRules {
         const c = state.combat;
         if (c) {
             const turn = CombatTurn.of(c);
+            // The allies of a side name the fighter: the first player of a coalition
+            // team, in a 2×2 party the first of them (the others may answer as well).
+            if (turn.is('pick-fighter') && c.pick && c.pick.length) {
+                const pick = c.pick[0];
+                return pick.decider !== null ? pick.decider : pick.seats[0];
+            }
             if (turn.is('retreat')) {
                 const loser = CombatOutcome.of(c).loserSeat;
                 return loser !== null ? loser : CombatSides.seatOf(c, 'defender');
@@ -149,18 +165,44 @@ class CoreRules {
     /**
      * May this seat act right now? The active seat may; so may the side of a battle that
      * still owes its card while the cards are chosen: both players lay their card down at
-     * the same time, in either order. Works on a view as well (a view keeps the flag that a
-     * card lies on the table, and the hand of the viewer himself).
+     * the same time, in either order — and every player who may choose the units over the
+     * capacity of an area (the allies who share it settle it between themselves). Works on
+     * a view as well (a view keeps the flag that a card lies on the table, and the hand of
+     * the viewer himself).
      * @param {any} state
      * @param {number} seat
      * @returns {boolean}
      */
     canAct(state, seat) {
         if (this.activeSeat(state) === seat) return true;
+        if (this.trimQueue(state).blocked(seat)) return true;
         const c = state && state.combat;
+        // A coalition order acts on the whole team: while nothing else is being decided, the
+        // teammate of its owner moves, buys and chooses under it as well (the owner ends it).
+        if (!c && state && state.order && !Question.of(state).waiting && this.teammateWorks(state, seat)) return true;
+        if (c && CombatTurn.of(c).is('pick-fighter') && c.pick) {
+            return c.pick.some(pick => this.engine.pickDeciders(pick).includes(seat));
+        }
         if (!c || Question.of(state).waiting || !CombatTurn.of(c).choosing) return false;
-        const side = CombatSides.sideOf(c, seat);
+        // Only the fighter lays the cards: his allies on the side watch.
+        const side = CombatSides.isFighter(c, seat) ? CombatSides.sideOf(c, seat) : null;
         return !!side && this.engine.cardOwed(state, side);
+    }
+
+    /**
+     * Does this seat work under the order of his teammate right now? Only in the coalition
+     * and only in the steps both players of a team take part in: the march of the ships and
+     * the armies, the purchases of a deploy order and of a strategize order.
+     * @param {any} state @param {number} seat
+     */
+    teammateWorks(state, seat) {
+        const context = OrderContext.of(state.order);
+        if (!context || context.isSeat(seat) || !context.acts(seat)) return false;
+        const plan = PhasePlan.of(state.order);
+        if (context.isKind('advance')) return plan.is('move');
+        if (context.isKind('deploy')) return !plan.is('guardDeploy', 'done');
+        if (context.isKind('strategize')) return !plan.is('done');
+        return false;
     }
 
     /**
@@ -175,6 +217,35 @@ class CoreRules {
             if (!out.includes(p.seat) && this.canAct(state, p.seat)) out.push(p.seat);
         }
         return out;
+    }
+
+    /**
+     * The seats a bot may move for right now, in the order they are asked: an acting seat played
+     * by a bot that is allowed to decide. Two allies on one side of a battle agree on the
+     * fighter, and the allies of an over-full area on the units that go, between themselves: a
+     * bot decides for them only when no human stands among them. A bot that only works under
+     * the order of its teammate comes first: the owner of the token ends the order, so the
+     * helper must have had its say before. It answers `null` when it has nothing more to do.
+     * @param {any} state
+     * @param {(seat: number) => boolean} isBot is this seat played by a bot
+     * @returns {number[]} empty: no bot has a move
+     */
+    botSeats(state, isBot) {
+        const seats = this.actingSeats(state).filter(seat => isBot(seat)
+            && this.engine.botMayPick(state, seat, isBot) && this.engine.botMayTrim(state, seat, isBot));
+        const helpers = seats.filter(seat => this.teammateWorks(state, seat));
+        return helpers.concat(seats.filter(seat => !helpers.includes(seat)));
+    }
+
+    /**
+     * The seat a bot decides for right now: the first of `botSeats` that is not just a helper
+     * working under the order of its teammate.
+     * @param {any} state
+     * @param {(seat: number) => boolean} isBot is this seat played by a bot
+     * @returns {number | undefined} undefined: no bot has a move
+     */
+    botSeat(state, isBot) {
+        return this.botSeats(state, isBot).find(seat => !this.teammateWorks(state, seat));
     }
 
     unitDef(state, seat, unitId) {
@@ -239,12 +310,14 @@ class CoreRules {
         if (kind === 'friendlyBastion') {
             return state.systems.reduce((sum, sys) => sum + sys.areas.filter(a => {
                 if (this.control(state, seat, sys.id, a.pos) !== 'friendly') return false;
-                return this.structuresAt(state, sys.id, a.pos).some(s => s.seat === seat && s.type === 'bastion');
+                // The bastions of a coalition are common: the one of the teammate counts too.
+                return this.structuresAt(state, sys.id, a.pos).some(s => Teams.of(state).shares(seat, s) && s.type === 'bastion');
             }).length, 0);
         }
         if (kind === 'yourCity') {
+            // The shared city of a coalition is the city of both players.
             return state.systems.reduce((sum, sys) => sum + sys.areas.filter(a =>
-                this.structuresAt(state, sys.id, a.pos).some(s => s.seat === seat && s.type === 'city')).length, 0);
+                this.structuresAt(state, sys.id, a.pos).some(s => Teams.of(state).shares(seat, s) && s.type === 'city')).length, 0);
         }
         if (kind === 'cultist') {
             const sys = OrderContext.of(state.order) ? OrderContext.of(state.order).system : null;
@@ -365,10 +438,13 @@ class CoreRules {
         FS_WARP_STORMS.normalize(copy);
         // Only a player's own top order may be inspected. Other facedown
         // orders, even his own below the top, have no face in the LAN view.
+        // The two players of a coalition team lay their orders together: they see the faces of
+        // each other's tokens that lie on top.
+        const partners = Teams.of(state).partners(seat);
         for (const sys of copy.systems || []) {
             const tokens = sys.tokens || [];
             tokens.forEach((token, index) => {
-                if (!token.faceUp && !(token.seat === seat && index === tokens.length - 1)) delete token.order;
+                if (!token.faceUp && !(partners.includes(token.seat) && index === tokens.length - 1)) delete token.order;
             });
         }
         // Older saved logs included the hidden type when placing an order.
@@ -380,7 +456,7 @@ class CoreRules {
         for (const p of copy.players) {
             // Totals by kind are useful for one's own hand, but would disclose
             // the other player's facedown orders.
-            if (p.seat !== seat) delete p.placedOf;
+            if (!partners.includes(p.seat)) delete p.placedOf;
             // Event cards and unrevealed Blitz requisitions are hands, not
             // public state. Keep only their counts for observers; the owner
             // still receives the exact cards needed to make a choice.
@@ -436,7 +512,8 @@ class CoreRules {
                 copy.pending.question.options = [];
         }
         if (copy.setup) {
-            copy.setup.hand = ((copy.setup.hands && copy.setup.hands[seat]) || copy.setup.hand || []).slice();
+            const holder = Teams.of(state).holder(seat);
+            copy.setup.hand = ((copy.setup.hands && copy.setup.hands[holder]) || copy.setup.hand || []).slice();
             delete copy.setup.hands;
             copy.setup.legalCells = copy.setup.stage === BoardSetup.TILES ? this.engine.setupLegalCells(copy) : [];
             copy.setup.objectiveOptions = [];
@@ -472,7 +549,9 @@ class CoreRules {
     }
 
 
-    structureName(type) {
+    /** @param {string} type @param {boolean} [shared] a shared city of the coalition */
+    structureName(type, shared) {
+        if (shared && type === 'city') return 'общий город';
         return { city: 'город', factory: 'фабрика', bastion: 'бастион' }[type] || type;
     }
 }

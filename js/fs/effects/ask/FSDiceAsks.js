@@ -71,7 +71,7 @@ class DiceAsks {
             // «Во время этого орбитального удара получите 1 `any cube`»
             // («Набег жнецов»): the cube of the strike is rolled, and only
             // its `att` face adds a hit to the strike.
-            if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).isSeat(seat)) {
+            if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).acts(seat)) {
                 let bonus = 0;
                 const faces = [];
                 const strike = StrikePlan.of(state.order);
@@ -306,7 +306,7 @@ class DiceAsks {
             // бомбардировка»): the cube of the strike is a hit. The turn is
             // paid by a cube of the named kind — a strike without one has
             // nothing to turn, and the sentence gives nothing.
-            if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).isSeat(seat)) {
+            if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).acts(seat)) {
                 const plan = StrikePlan.of(state.order);
                 const kind = step.kind === 'any' ? null : step.kind;
                 const at = plan.dice.findIndex(f => !kind || f === kind);

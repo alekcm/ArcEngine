@@ -84,9 +84,7 @@ class RequisitionRules {
             draft.complete = true;
             draft.availableSuits = [];
             draft.suitChooser = null;
-            board.record.turnIndex = 0;
-            board.record.turn = board.turnOrder[0];
-            board.setStage(BoardSetup.TILES);
+            board.openTiles();
             this.engine.log(state, -1, 'Драфт завершён: реквизиции открыты, начинается расстановка системных тайлов.');
         } else {
             draft.suitRound++;
@@ -136,7 +134,7 @@ class RequisitionRules {
     requisitionCanResolve(state, seat, card) {
         const player = PlayerEntity.of(state, seat);
         if (!player || !card) return false;
-        if (card.effect === 'materiel') return player.materiel < FS_RULES_CONFIG.MATERIEL_MAX;
+        if (card.effect === 'materiel') return player.materiel < player.materielMax;
         if (card.effect === 'asset') return player.hasRoomFor(card.asset);
         if (card.effect === 'holdfields') return true;
         return this.requisitionOptions(state, seat, card.id).length > 0;

@@ -35,6 +35,15 @@ const FS_BOT = {
     /** The default difficulty for a newly added bot. */
     DEFAULT_LEVEL: 'veteran',
 
+    /** The moves a bot makes under the order of its teammate; the endings of the order are the owner's. */
+    HELP_LABELS: ['moveUnits', 'buyUnit', 'buyStructure', 'buyUpgrade', 'useUpgrade'],
+
+    /**
+     * The steps of a bot that close a step or the whole order of its owner. While a human teammate can still
+     * work under the order they are `hold`: the server gives him the time (`BOT_DELAYS.mate`).
+     */
+    HOLD_LABELS: ['endAdvance', 'deployStructures', 'finishDeploy', 'finishStrategize'],
+
     /** The levels: presets of temperature, top-p and search depth for one bot. */
     LEVELS: [
         { id: 'novice', name: 'Новичок', temperature: 1.0, topP: 0.97, depth: 0 },
@@ -96,6 +105,65 @@ const FS_BOT = {
         return new FSBot(opts || {});
     },
 
+    /**
+     * The next move of the bots at the table (the arena, the tools and the server play whole parties with it).
+     * The seats that may act are asked in turn — a bot that works under the order of its teammate first — and
+     * the first one with something to do moves.
+     * @param {any} state
+     * @param {(seat: number) => boolean} isBot is this seat played by a bot
+     * @param {(seat: number) => any} botOf the bot of a seat
+     * @param {(seat: number, error: any) => void} [onError] a bot that throws: told here, and the seat
+     *   counts as having found nothing to do; without it the error goes up
+     * @param {number} [first] a seat to ask before the others when it may act (a tool plays both orders
+     *   of the two cards of a battle with it)
+     * @returns {{ seat: number, step: any, hold?: boolean } | null} null: no bot has a move to make; `step: null`: the
+     *   bot that has to move found nothing to do — a bug of the bot; `hold`: the step closes the order of a
+     *   bot while a human teammate can still work under it — whoever plays the table gives him the time
+     */
+    turn(state, isBot, botOf, onError, first) {
+        let stuck = null;
+        const seats = FS_RULES.botSeats(state, isBot);
+        if (first !== undefined && seats.includes(first)) seats.splice(0, seats.length, first, ...seats.filter(s => s !== first));
+        // The owner of an order plays its upgrades before his teammate acts: a card pays out of the common pool
+        // at once, the purchases of a deploy order only when it ends — what the teammate bought first could
+        // not be paid after it.
+        const owner = state.order ? OrderContext.of(state.order).seat : null;
+        if (owner !== null && seats.includes(owner) && seats.some(s => FS_RULES.teammateWorks(state, s))) {
+            let opened = null;
+            try {
+                opened = botOf(owner).opening(FS_RULES.view(state, owner));
+            } catch (e) {
+                if (!onError) throw e;
+                onError(owner, e);
+            }
+            if (opened) return { seat: owner, step: opened };
+        }
+        for (const seat of seats) {
+            let step = null;
+            try {
+                step = botOf(seat).next(FS_RULES.view(state, seat));
+            } catch (e) {
+                if (!onError) throw e;
+                onError(seat, e);
+            }
+            if (step) return { seat, step, hold: FS_BOT.holds(state, isBot, seat, step) };
+            if (stuck === null && !FS_RULES.teammateWorks(state, seat)) stuck = seat;
+        }
+        return stuck === null ? null : { seat: stuck, step: null };
+    },
+
+    /**
+     * Must this step of the bot wait? The owner of a coalition order closes a step or the order, and a human teammate
+     * still has his turn under it: the bot gives him the time (the server waits `BOT_DELAYS.mate`, every command of
+     * the human starts it again). Only the closing steps wait, and only while a human works under the order of the
+     * bot (`teammateWorks` is true for a teammate of the owner only).
+     * @param {any} state @param {(seat: number) => boolean} isBot @param {number} seat the bot @param {any} step
+     */
+    holds(state, isBot, seat, step) {
+        if (!step || !FS_BOT.HOLD_LABELS.includes(step.label) || !state.order) return false;
+        return Teams.of(state).mates(seat).some(mate => !isBot(mate) && FS_RULES.teammateWorks(state, mate));
+    },
+
     // --- the randomness of the bot ------------------------------------------------
     // A small generator seeded by a string: the same seed, the same decisions.
     rngOf(seed) {
@@ -121,15 +189,21 @@ const botChance = (rnd, p) => rnd() < p;
 
 class FSBot {
     /**
-     * @param {{seat:number, seed?:any, level?:string, persona?:string}} opts
+     * @param {{seat:number, seed?:any, level?:string, persona?:string, teamwork?:boolean}} opts
      *   seat — the chair the bot plays; seed — the randomness of its decisions
      *   (the seed of the party and the seat together repeat a game exactly);
      *   level — the preset of the roulette; persona — one of the faction's
-     *   exclusive doctrines (a mismatched choice falls back to that faction's default).
+     *   exclusive doctrines (a mismatched choice falls back to that faction's default);
+     *   teamwork — false: the bot does not play together — it never works under the order of its teammate,
+     *   buys no shared city, names the first ability, does not spare the pieces of its teammate and keeps its
+     *   tiles close to its own only. What the rules decide stays: an ally is never a foe, the dice of the team
+     *   add up (the odds and the march count them), the tokens of a foe team are laid far from all of its tiles.
+     *   The arena measures the gain of the teamwork with it.
      */
     constructor(opts) {
         this.seat = opts.seat | 0;
         this.seed = opts.seed === undefined ? 1 : opts.seed;
+        this.teamwork = opts.teamwork !== false;
         this.level = FS_BOT.level(opts.level);
         this.levelId = this.level.id;
         this.persona = opts.persona || null;
@@ -199,7 +273,24 @@ class FSBot {
     next(view) {
         if (!this.acts(view)) return null;
         this.character(view);
-        const step = this.decide(view);
+        return this.withLine(view, this.decide(view));
+    }
+
+    /**
+     * The step of an owner of an order that opens it: the upgrade of the order he plays before anybody buys (the
+     * coalition: his teammate works under the same order); null when there is none. The turn asks it before the
+     * helper is asked, see `FS_BOT.turn`.
+     */
+    opening(view) {
+        const order = view.order;
+        if (!order || !this.acts(view) || !OrderContext.of(order).isSeat(this.seat)) return null;
+        if (PhasePlan.of(order).is('guardDeploy') || Question.of(view).waiting || view.combat) return null;
+        this.character(view);
+        return this.withLine(view, this.useUpgrade(view, this.rng(view), OrderContext.of(order).kind));
+    }
+
+    /** The step with the line of the character that goes with it (a chronicle of the game). */
+    withLine(view, step) {
         if (step && !step.advance) {
             // The line reads like the chronicle of the game: «Варбосс идёт за
             // блестяшкой.» — the name of the seat is the subject of a predicate;
@@ -215,8 +306,10 @@ class FSBot {
         const R = this.R, seat = this.seat, rnd = this.rng(view);
         const trim = R.trimQueue(view);
         if (trim.blocked(seat)) {
-            const entry = trim.entries().find(e => e.seat === seat);
-            const units = entry ? view.units.filter(u => u.seat === seat && u.system === entry.system && u.area === entry.pos) : [];
+            // The allies of an over-full area share its capacity: any unit of the team there may go.
+            const entry = trim.entryOf(seat);
+            const teams = Teams.of(view);
+            const units = entry ? view.units.filter(u => teams.sameTeam(u.seat, seat) && u.system === entry.system && u.area === entry.pos) : [];
             if (!units.length) return null;
             // The cheapest piece leaves; the routed ones first.
             const unit = units.map(u => ({ u, score: -this.brain.unitValue(R.unitOf(view, u)) + (u.routed ? 3 : 0) })).sort((a, b) => b.score - a.score)[0].u;
@@ -281,7 +374,7 @@ class FSBot {
         const out = [];
         // Grab: the cheapest of my tokens that are not mine yet — the steps to
         // it and the army on it, against my own army.
-        const myPower = B.powerOf(view, view.units.filter(u => u.seat === seat));
+        const myPower = B.sidePower(view, seat);
         const cost = t => (Number.isFinite(t.steps) ? t.steps : 6) * 1.5 + (t.defence > 0 ? 2 + t.defence / Math.max(1, myPower) * 6 : 0);
         const open = targets.filter(t => t.control !== 'friendly').sort((a, b) => cost(a) - cost(b));
         const nearest = open[0] || null;
@@ -303,10 +396,10 @@ class FSBot {
             if (grudge > 0.4) { s += grudge * 3 * (trig.grudge || 1); trigger = 'grudge'; }
             if (leaders.includes(p.seat)) { s += 4 * (trig.leader || 1) * (1 + progress); trigger = 'leader'; }
             let steps = Infinity;
-            for (const sys of B.systemsOf(view, p.seat)) steps = Math.min(steps, B.reach(view, seat, sys).steps);
+            for (const sys of B.systemsOf(view, p.seat)) steps = Math.min(steps, B.partnersReach(view, seat, sys).steps);
             if (Number.isFinite(steps)) s += Math.max(0, 3 - steps);
             else s -= 4;
-            const theirPower = B.powerOf(view, view.units.filter(u => u.seat === p.seat));
+            const theirPower = B.sidePower(view, p.seat);
             s += (myPower - theirPower) * 0.3 * w.risk;
             out.push({ kind: 'attack', foe: p.seat, target, score: s, trigger });
         }
@@ -372,6 +465,11 @@ class FSBot {
                 out.push(botChance(rnd, 0.7) ? { choice: Math.floor(rnd() * Math.max(1, opts.length)) } : { no: true }, { choice: 0 }, { no: true }, {});
                 break;
             case 'choice': {
+                // «Чью способность фракции играем?»: the team of the coalition names the better of its two abilities.
+                if (q.op === 'dominateAbility') {
+                    out.push({ choice: this.abilityChoice(view) }, { choice: 0 }, { choice: 1 }, { no: true }, {});
+                    break;
+                }
                 // «либо перебросить…, либо отступить»: the option that leaves the battle is taken in a lost one only.
                 const kind = view.combat ? this.sideKind(view) : null;
                 const stay = opts.map((o, i) => i).filter(i => !this.brain.leavesBattle(opts[i], kind));
@@ -425,6 +523,24 @@ class FSBot {
                 out.push({ choice: 0 }, { yes: true }, {}, { no: true }, { units: opts.slice(0, n) }, { dice: opts.slice(0, n) });
         }
         return out;
+    }
+
+    /**
+     * Whose ability of the faction the team plays at the domination (the coalition: the first player of the team
+     * names it): the index of the best one among the players of the team that have one, in the order of the question.
+     */
+    abilityChoice(view) {
+        if (!this.teamwork) return 0;
+        const R = this.R, B = this.brain;
+        const owner = OrderContext.of(view.order).seat;
+        const able = Teams.of(view).members(owner).filter(s => R.abilitySteps(view, s).length);
+        let best = 0, bestWorth = -Infinity;
+        able.forEach((s, index) => {
+            const worth = this.guardProductionUseless(view, s) ? 0
+                : B.abilityWorth(R.abilitySteps(view, s).map(step => step.op), (view.players[s] || {}).materiel || 0);
+            if (worth > bestWorth) { best = index; bestWorth = worth; }
+        });
+        return best;
     }
 
     /** The ability of the faction: yes, unless the character has a reason to save. */
@@ -491,9 +607,10 @@ class FSBot {
         return Math.min(area.world ? area.world.capacity || R.AREA_CAP : R.AREA_CAP, R.AREA_MAX_UNITS);
     }
 
-    /** How many more units of the bot an area holds before its capacity is exceeded: the check counts every piece standing there. */
+    /** How many more units of the bot's team an area holds before its capacity is exceeded: the check counts every piece standing there, the allies' too. */
     roomAt(view, system, pos) {
-        const mine = this.R.unitsAt(view, system, pos).filter(u => u.seat === this.seat);
+        const teams = Teams.of(view);
+        const mine = this.R.unitsAt(view, system, pos).filter(u => teams.sameTeam(u.seat, this.seat));
         return this.printedCapacity(view, system, pos) - mine.length;
     }
 
@@ -503,8 +620,8 @@ class FSBot {
      * `loss` their worth.
      */
     spill(view, system, pos, arriving) {
-        const R = this.R, B = this.brain;
-        const there = R.unitsAt(view, system, pos).filter(u => u.seat === this.seat);
+        const R = this.R, B = this.brain, teams = Teams.of(view);
+        const there = R.unitsAt(view, system, pos).filter(u => teams.sameTeam(u.seat, this.seat));
         const all = there.map(u => R.unitOf(view, u)).concat(arriving);
         const over = Math.max(0, all.length - this.printedCapacity(view, system, pos));
         const loss = all.map(def => B.unitValue(def)).sort((x, y) => x - y).slice(0, over).reduce((sum, v) => sum + v, 0);
@@ -516,8 +633,8 @@ class FSBot {
      * factory world that holds two more units the production would only fill the world above its
      * capacity: the order is better left alone.
      */
-    guardProductionUseless(view) {
-        const R = this.R, seat = this.seat;
+    guardProductionUseless(view, seat = this.seat) {
+        const R = this.R;
         if (!FS_EFFECTS.abilityFor(R.faction(view, seat)).some(step => step.op === 'guardDeploy')) return false;
         const active = OrderContext.of(view.order).system;
         return !view.structures.some(st => st.seat === seat && st.type === 'factory' && st.system === active
@@ -526,13 +643,20 @@ class FSBot {
 
     /** The units a card asks for: ours — the dearest; theirs — also the dearest. */
     unitsAnswer(view, q, rnd, n) {
-        const R = this.R;
+        const R = this.R, B = this.brain, seat = this.seat, teams = Teams.of(view);
         const opts = Array.isArray(q.options) ? q.options : [];
+        // A card that destroys or hurts the units it names is aimed at the foes. If the list holds the units
+        // of the team as well (a card that names no owner), they come last: the bot's own pieces, the cheapest
+        // first, before the pieces of the teammate. Any other card takes the dearest piece.
+        const harm = B.HARM_UNIT_OPS.includes(q.op);
         const scored = opts.map(id => {
             const u = view.units.find(x => x.id === id);
             const def = u ? R.unitOf(view, u) : null;
-            return { id, score: (def ? this.brain.unitValue(def) : 1) + rnd() * 0.5 };
-        }).sort((a, b) => b.score - a.score);
+            const value = (def ? B.unitValue(def) : 1) + rnd() * 0.5;
+            const team = harm && u && !teams.isFoe(seat, u.seat);
+            const tier = !team ? 0 : u.seat === seat || !this.teamwork ? 1 : 2;
+            return { id, tier, score: team ? -value : value };
+        }).sort((a, b) => a.tier - b.tier || b.score - a.score);
         return scored.slice(0, Math.min(n, scored.length)).map(x => x.id);
     }
 
@@ -595,8 +719,10 @@ class FSBot {
         const R = this.R, seat = this.seat;
         const damage = StrikeDamage.of(view);
         const sys = damage.system, pos = damage.pos;
-        const units = view.units.filter(u => u.seat === seat && u.system === sys && u.area === pos);
-        const bastions = view.structures.filter(s => s.seat === seat && s.type === 'bastion' && s.system === sys && s.area === pos);
+        // The allies on the struck world are one side: the hits fall on the pieces of both.
+        const teams = Teams.of(view);
+        const units = view.units.filter(u => teams.sameTeam(u.seat, seat) && u.system === sys && u.area === pos);
+        const bastions = view.structures.filter(s => teams.sameTeam(s.seat, seat) && s.type === 'bastion' && s.system === sys && s.area === pos);
         const order = [];
         const first = damage.first ? units.find(u => u.id === damage.first) : null;
         if (first) order.push(first);
@@ -839,10 +965,14 @@ class FSBot {
         if (!cells.length || !hand.length) return null;
         const me = view.players[seat];
         const faction = me.faction;
-        const mine = view.systems.filter(s => s.owner === seat);
+        // The tiles of the team lie together: the allies serve each other for movement, and a teammate's tile
+        // is a neighbour to keep close to. The bot that does not play as a team counts only its own.
+        const group = this.teamwork ? Teams.of(view).members(seat) : [seat];
+        const mine = view.systems.filter(s => group.includes(s.owner));
         // The tiles of the foes: a teammate's tile is no neighbour to keep away from.
         const theirs = view.systems.filter(s => s.owner !== seat && s.owner !== undefined && s.owner !== null
             && Teams.of(view).isFoe(seat, s.owner));
+        // The home of my faction, whoever laid it: the hand of a coalition team is one for both.
         const homeSystem = mine.find(s => {
             const placed = FS_CATALOG.tile(s.tile);
             return placed && placed.home === faction;
@@ -977,13 +1107,16 @@ class FSBot {
         const sys = R.system(view, board.currentSystem);
         const dist = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.col - b.col);
         const candidates = [];
+        const teams = Teams.of(view);
         for (const opt of options) {
-            const theirs = view.systems.filter(s => s.owner === opt.seat);
+            // The token of a team goes far from every tile of that team.
+            const theirs = view.systems.filter(s => s.owner !== undefined && s.owner !== null && teams.sameTeam(s.owner, opt.seat));
             const far = sys && theirs.length ? Math.min(...theirs.map(s => dist(s, sys))) : 2;
             for (const pos of opt.areas) {
                 const area = sys ? R.area(sys, pos) : null;
-                const held = sys && view.units.some(u => u.seat === seat && u.system === sys.id && u.area === pos);
-                const guarded = sys && view.structures.some(s => s.seat === seat && s.system === sys.id && s.area === pos);
+                // What my team holds in the area is the guard of the token.
+                const held = sys && view.units.some(u => teams.sameTeam(u.seat, seat) && u.system === sys.id && u.area === pos);
+                const guarded = sys && view.structures.some(s => teams.sameTeam(s.seat, seat) && s.system === sys.id && s.area === pos);
                 let score = far * 1.5 + (held ? 2 : 0) + (guarded ? 1 : 0) - (area && area.world ? (area.world.materiel || 0) * 0.3 : 0);
                 candidates.push({ opt, pos, score: score + rnd() * 0.3 });
             }
@@ -1009,20 +1142,20 @@ class FSBot {
             for (const p of foes) foePower += B.presence(view, p.seat, from).power;
             const myStake = this.stakeAt(view, to);
             worth += Math.min(6, foePower * 0.4) * Math.min(3, myStake) * 0.3;
-            const myPower = B.presence(view, seat, from).power;
+            const myPower = Teams.of(view).members(seat).reduce((sum, member) => sum + B.presence(view, member, from).power, 0);
             const interest = this.interestAt(view, to);
             worth -= Math.min(6, myPower * 0.4) * Math.min(3, interest) * 0.35;
         }
         return worth;
     }
 
-    /** What I hold in a system: structures, units, tokens of the others on my worlds. */
+    /** What my team holds in a system: structures, units, tokens of the foes on our worlds. */
     stakeAt(view, systemId) {
-        const R = this.R, seat = this.seat;
+        const R = this.R, seat = this.seat, teams = Teams.of(view);
         let stake = 0;
-        for (const s of view.structures) if (s.seat === seat && s.system === systemId) stake += s.type === 'city' ? 1.5 : 1;
-        for (const u of view.units) if (u.seat === seat && u.system === systemId) stake += 0.3;
-        for (const o of view.objectives || []) if (o.system === systemId && R.objectiveOwnerSeat(view, o) !== seat && R.control(view, seat, o.system, o.area) === 'friendly') stake += 2;
+        for (const s of view.structures) if (teams.sameTeam(s.seat, seat) && s.system === systemId) stake += s.type === 'city' ? 1.5 : 1;
+        for (const u of view.units) if (teams.sameTeam(u.seat, seat) && u.system === systemId) stake += 0.3;
+        for (const o of view.objectives || []) if (o.system === systemId && teams.isFoe(seat, R.objectiveOwnerSeat(view, o)) && R.control(view, seat, o.system, o.area) === 'friendly') stake += 2;
         return stake;
     }
 
@@ -1048,9 +1181,12 @@ class FSBot {
         const placed = this.memory.placed[round] || [];
         // The budget of the round: what the orders already laid will spend.
         const me = view.players[seat];
-        const budget = { left: (me.materiel || 0) - placed.reduce((s, x) => s + (x.spend || 0), 0),
-            deploys: placed.filter(x => x.kind === 'deploy').length, strategizes: placed.filter(x => x.kind === 'strategize').length,
-            factories: view.structures.some(s => s.seat === seat && s.type === 'factory') };
+        // The pool of the coalition is common: the orders the teammate has laid draw on it as well (the
+        // number of them is told by his sheet), and his factories are the bot's own.
+        const mate = this.teammatesPlaced(view);
+        const budget = { left: (me.materiel || 0) - placed.reduce((s, x) => s + (x.spend || 0), 0) - mate.spend,
+            deploys: placed.filter(x => x.kind === 'deploy').length + mate.deploys, strategizes: placed.filter(x => x.kind === 'strategize').length + mate.strategizes,
+            factories: view.structures.some(s => Teams.of(view).shares(seat, s) && s.type === 'factory') };
         const candidates = [];
         const facts = new Map();
         for (const sys of systems) {
@@ -1073,6 +1209,22 @@ class FSBot {
         placed.push({ system: pick.system, kind: pick.kind, spend });
         this.memory.placed[round] = placed;
         return { cmd: { type: 'placeOrder', system: pick.system, order: pick.kind }, must: true, label: 'placeOrder' };
+    }
+
+    /**
+     * The orders the teammates have already laid this round, from what a partner may see of their sheet,
+     * and what they are expected to spend from the common pool: `{ deploys, strategizes, spend }`.
+     */
+    teammatesPlaced(view) {
+        const B = this.brain, out = { deploys: 0, strategizes: 0, spend: 0 };
+        if (!this.teamwork || !Teams.of(view).coalition) return out;
+        for (const mate of Teams.of(view).mates(this.seat)) {
+            const placed = (view.players[mate] || {}).placedOf || {};
+            out.deploys += placed.deploy || 0;
+            out.strategizes += placed.strategize || 0;
+        }
+        out.spend = out.deploys * B.MATE_DEPLOY_SPEND + out.strategizes * B.MATE_STRATEGIZE_SPEND;
+        return out;
     }
 
     /** The facts of a system the orders are weighed by. */
@@ -1100,15 +1252,19 @@ class FSBot {
         }
         // Who of mine may arrive by an advance here: the ships from the system
         // and its neighbours, the ground units only along a friendly path.
+        // In the coalition both players of a team march under one order: the teammate's pieces come too.
+        const marchers = teams.partners(seat);
         const arrive = { ground: 0, ships: 0, groundUnits: 0 };
         for (const u of view.units) {
-            if (u.seat !== seat || u.routed) continue;
+            if (!marchers.includes(u.seat) || u.routed) continue;
             if (u.system !== systemId && !neighbours.includes(u.system)) continue;
             const def = R.unitOf(view, u);
             if (!def) continue;
             if (def.type === 'ship') { if (voids.length) arrive.ships += B.unitPower(def); }
-            else if (worlds.some(a => R.pathExists(view, seat, u.system, u.area, systemId, a.pos))) { arrive.ground += B.unitPower(def); arrive.groundUnits++; }
+            else if (worlds.some(a => R.pathExists(view, u.seat, u.system, u.area, systemId, a.pos))) { arrive.ground += B.unitPower(def); arrive.groundUnits++; }
         }
+        // The power of the whole team that stands here: the allies fight on one side, in the coalition and in 2×2.
+        const side = { power: teams.members(seat).reduce((sum, s) => sum + B.presence(view, s, systemId).power, 0) };
         const myTargets = [], theirTokens = [];
         for (const o of view.objectives || []) {
             if (o.system !== systemId) continue;
@@ -1128,7 +1284,7 @@ class FSBot {
         const factory = R.hasFactory(view, seat, systemId);
         const deployLimit = factory ? R.deployLimit(view, seat, systemId) : 0;
         const top = sys.tokens.length ? sys.tokens[sys.tokens.length - 1] : null;
-        return { sys, mine, foePower: foeGround + foeShips, foeGround, foeShips, foeValueGround, foeValueShips, foeStructures, foeNear, foeSeats, arrive,
+        return { sys, mine, side, foePower: foeGround + foeShips, foeGround, foeShips, foeValueGround, foeValueShips, foeStructures, foeNear, foeSeats, arrive,
             myTargets, theirTokens, income, assets, worldsFree, worldsMine, factory, deployLimit, neighbours, topFoe: top && teams.isFoe(seat, top.seat) ? top.seat : null };
     }
 
@@ -1178,7 +1334,7 @@ class FSBot {
             // Ships here and enemy worlds next to the void: an orbital strike comes free.
             if (fleet > 0 && f.foeStructures) score += 1.5 + (ch.persona.strikes ? 1.5 : 0);
             // A defence: my world with their token, their army next door.
-            if (f.theirTokens.some(t => t.mine) && f.foeNear > f.mine.power) score += 3 * w.turtle + (plan.kind === 'defend' ? 3 : 0);
+            if (f.theirTokens.some(t => t.mine) && f.foeNear > f.side.power) score += 3 * w.turtle + (plan.kind === 'defend' ? 3 : 0);
             // Covering a token of another player delays his order: the cunning like it.
             if (f.topFoe !== null && ch.persona.cover) score += 2;
             return score + 1;
@@ -1241,7 +1397,7 @@ class FSBot {
                 const top = s.tokens[s.tokens.length - 1];
                 const f = this.systemFacts(view, s.id);
                 let score = (rank[top.order] === undefined ? 1 : rank[top.order]) * 2;
-                if (top.order === 'advance' && f.foeNear > f.mine.power) score += 2; // strike before they come
+                if (top.order === 'advance' && f.foeNear > f.side.power) score += 2; // strike before they come
                 return { system: s.id, score };
             });
             const pick = this.choose(rnd, candidates, 'resolveOrder');
@@ -1249,7 +1405,8 @@ class FSBot {
         }
         const order = view.order;
         const context = OrderContext.of(order);
-        if (!context.isSeat(seat)) return null;
+        // The teammate of the owner works under his order (the coalition): the same moves, never the end.
+        if (!context.isSeat(seat)) return this.teamwork && R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;
         const kind = context.kind;
         const plan = PhasePlan.of(order);
         if (plan.is('guardDeploy')) return this.guardDeploy(view, rnd);
@@ -1269,23 +1426,34 @@ class FSBot {
         return (p.upgrades || []).filter(u => !u.used).map(u => ({ name: u.name, card: FS_CATALOG.card('orders', p.faction, u.name) }));
     }
 
-    useUpgrade(view, rnd, kind) {
+    /**
+     * The upgrades of the order that this bot has not tried yet in this order and that may be played now.
+     * A card takes its price out of the pool at once, while the purchases of a deploy order are paid when it
+     * ends: a card goes before the first purchase of the order or the order could not close — but for the one
+     * that is bought after a purchase.
+     * @returns {{ fresh: any[], key: string, strike: boolean }}
+     */
+    cardsToPlay(view, kind) {
         const R = this.R;
         const phasePlan = PhasePlan.of(view.order);
-        const upgradeOrder = UpgradeOrder.of(view.order);
+        const upgradeOrder = UpgradeOrder.of(view.order, this.seat);
         const strike = kind === 'advance' && phasePlan.is('strike');
         const wanted = kind === 'advance' ? (strike ? ['orbital'] : ['advance']) : [kind];
+        const bought = !Purchases.of(view.order).empty;
         const cards = this.unusedUpgrades(view).filter(u => u.card && wanted.includes(u.card.order))
-            // «Миры-гробницы» come after a purchase of the order.
-            .filter(u => !/миры-гробницы/i.test(u.name) || !Purchases.of(view.order).empty)
+            // «Миры-гробницы» come after a purchase of the order; the others — before it.
+            .filter(u => /миры-гробницы/i.test(u.name) ? bought : !(kind === 'deploy' && bought))
             // These cards have narrower windows than their printed order icon.
             .filter(u => u.name !== 'Рейд корсаров' || phasePlan.is('corsair'))
             .filter(u => u.name !== 'Святой трубопровод' || R.pipelineReady(view, this.seat))
             .filter(u => u.name !== 'Зеленая волна' || !(upgradeOrder.combat || upgradeOrder.orderCard));
-        if (!cards.length) return null;
         // One attempt per step: a refusal of the rules is not a failure.
         const key = 'upgrade:' + GamePhase.of(view).round + ':' + kind + ':' + OrderContext.of(view.order).system;
-        const fresh = cards.filter(u => !this.tried.has(key + ':' + u.name));
+        return { fresh: cards.filter(u => !this.tried.has(key + ':' + u.name)), key, strike };
+    }
+
+    useUpgrade(view, rnd, kind) {
+        const { fresh, key, strike } = this.cardsToPlay(view, kind);
         if (!fresh.length) return null;
         // An upgrade is a card bought to be used: the only reason to keep it is
         // an order where it does nothing (an advance without an enemy in reach).
@@ -1308,25 +1476,7 @@ class FSBot {
         const plan = PhasePlan.of(order);
         const march = MarchPlan.of(order);
         const active = OrderContext.of(order).system;
-        if (plan.is('move')) {
-            const key = 'move:' + GamePhase.of(view).round + ':' + active + ':' + march.step + ':' + march.moved.length;
-            this.attempts[key] = (this.attempts[key] || 0) + 1;
-            if (this.attempts[key] <= 3) {
-                const pick = this.marchChoice(view, rnd, order);
-                if (pick) {
-                    // A card may limit a GROUP in ways one unit never meets («Орочьи
-                    // корабли»: two units through the void): a refused march falls
-                    // back to a smaller group, and at last to the end of the order.
-                    const n = pick.moves.length;
-                    const sizes = [...new Set([n, Math.ceil(n / 2), 1])];
-                    /** @type {Array<{ type: string, moves?: any }>} */
-                    const tries = sizes.map(k => ({ type: 'moveUnits', moves: pick.moves.slice(0, k) }));
-                    tries.push({ type: 'endAdvance' });
-                    return { tries, must: false, label: 'moveUnits', hostile: pick.hostile };
-                }
-            }
-            return { cmd: { type: 'endAdvance' }, must: true, label: 'endAdvance' };
-        }
+        if (plan.is('move')) return this.marchStep(view, rnd, order, true);
         if (plan.is('strike')) {
             const targets = R.orbitalStrikeTargets(view, seat);
             if (targets.length) {
@@ -1338,6 +1488,49 @@ class FSBot {
         }
         if (plan.is('corsair')) return { cmd: { type: 'finishAdvance' }, must: true, label: 'finishAdvance' };
         return { tries: [{ type: 'finishAdvance' }, { type: 'endAdvance' }], must: true, label: 'finishAdvance' };
+    }
+
+    /**
+     * One step of the march: a group of the units that go; for the owner of the order — its end,
+     * when nobody else is worth sending; the teammate who works under the order has no end to give.
+     * @param {boolean} owner is the bot the owner of the order
+     */
+    marchStep(view, rnd, order, owner) {
+        const march = MarchPlan.of(order);
+        const key = 'move:' + GamePhase.of(view).round + ':' + OrderContext.of(order).system + ':' + march.step + ':' + march.moved.length;
+        this.attempts[key] = (this.attempts[key] || 0) + 1;
+        if (this.attempts[key] <= 3) {
+            const pick = this.marchChoice(view, rnd, order);
+            if (pick) {
+                // A card may limit a GROUP in ways one unit never meets («Орочьи
+                // корабли»: two units through the void): a refused march falls
+                // back to a smaller group, and at last to the end of the order.
+                const n = pick.moves.length;
+                const sizes = [...new Set([n, Math.ceil(n / 2), 1])];
+                /** @type {Array<{ type: string, moves?: any }>} */
+                const tries = sizes.map(k => ({ type: 'moveUnits', moves: pick.moves.slice(0, k) }));
+                if (owner) tries.push({ type: 'endAdvance' });
+                return { tries, must: false, label: 'moveUnits', hostile: pick.hostile };
+            }
+        }
+        return owner ? { cmd: { type: 'endAdvance' }, must: true, label: 'endAdvance' } : null;
+    }
+
+    /**
+     * What the bot does under the order of its teammate (the coalition): the moves of the order for
+     * its own pieces and purses — the ships and the armies, the purchases, the upgrades — and never
+     * the end of it, which the owner of the token alone gives. `null`: nothing more to do just now.
+     */
+    helpOrder(view, rnd, order) {
+        const kind = OrderContext.of(order).kind;
+        // The helper plays the upgrades he has of this kind of order himself: a card works for the whole team.
+        const burn = this.useUpgrade(view, rnd, kind);
+        if (burn) return burn;
+        let step = null;
+        if (kind === 'advance') step = PhasePlan.of(order).is('move') ? this.marchStep(view, rnd, order, false) : null;
+        else if (kind === 'deploy') step = this.deploy(view, rnd, order);
+        else if (kind === 'strategize') step = this.strategize(view, rnd, order);
+        return step && FS_BOT.HELP_LABELS.includes(step.label) ? step : null;
     }
 
     /** The worth of an orbital strike on a world: the pieces of the others standing there. */
@@ -1390,7 +1583,8 @@ class FSBot {
             const can = units.filter(u => R.canMove(view, seat, u, { system: sys.id, pos: area.pos }).ok && this.wayOpen(order, active, u));
             if (!can.length) continue;
             const capacity = R.capacity(view, sys.id, area.pos);
-            const already = R.unitsAt(view, sys.id, area.pos).filter(u => u.seat === seat);
+            const teams = Teams.of(view);
+            const already = R.unitsAt(view, sys.id, area.pos).filter(u => teams.sameTeam(u.seat, seat));
             // What stands above the capacity of the area after the battle is
             // destroyed: the bot brings no more units than the area holds — only
             // a battle over the token of its own faction may be fed a couple
@@ -1540,8 +1734,9 @@ class FSBot {
         const sources = new Map();
         for (const u of group) sources.set(u.system + ':' + u.area, u);
         for (const u of sources.values()) {
-            const left = view.units.some(x => x.seat === seat && x.system === u.system && x.area === u.area && !group.includes(x));
-            const structures = view.structures.some(s => s.seat === seat && s.system === u.system && s.area === u.area);
+            // A world that the teammate holds stays friendly, whoever leaves it.
+            const left = view.units.some(x => teams.sameTeam(x.seat, seat) && x.system === u.system && x.area === u.area && !group.includes(x));
+            const structures = view.structures.some(s => teams.sameTeam(s.seat, seat) && s.system === u.system && s.area === u.area);
             if (left || structures) continue;
             const from = R.area(R.system(view, u.system), u.area);
             if (from && from.world) {
@@ -1573,21 +1768,57 @@ class FSBot {
         if (step === 'units') {
             const key = 'buy:' + GamePhase.of(view).round + ':' + active + ':' + bought;
             this.attempts[key] = (this.attempts[key] || 0) + 1;
-            const limitLeft = R.deployLimit(view, seat, sys.id) - R.unitsBought(order);
+            const limit = R.deployLimit(view, seat, sys.id);
+            const limitLeft = Math.min(limit - R.unitsBought(order), this.shareOf(view, order, limit) - this.ownPurchases(order, 'unit').length);
             if (this.attempts[key] <= 4 && R.hasFactory(view, seat, sys.id) && limitLeft > 0) {
                 const pick = this.purchaseChoice(view, rnd, order, sys);
                 if (pick && pick.unit) return { cmd: { type: 'buyUnit', unit: pick.unit, system: sys.id, pos: pick.pos, cache: pick.cache }, must: false, label: 'buyUnit' };
-                if (pick && pick.structure) return { cmd: { type: 'buyStructure', kind: pick.structure, system: sys.id, pos: pick.pos, cache: pick.cache }, must: false, label: 'buyStructure' };
+                if (pick && pick.structure) return { cmd: this.buyStructureCmd(sys, pick), must: false, label: 'buyStructure' };
             }
             return { cmd: { type: 'deployStructures' }, must: true, label: 'deployStructures' };
         }
         const key = 'struct:' + GamePhase.of(view).round + ':' + active + ':' + bought;
         this.attempts[key] = (this.attempts[key] || 0) + 1;
         if (this.attempts[key] <= 3 && !Purchases.of(order).hasStructure) {
-            const pick = this.structureChoice(view, rnd, sys, p.materiel - R.spentOf(order));
-            if (pick) return { cmd: { type: 'buyStructure', kind: pick.structure, system: sys.id, pos: pick.pos, cache: pick.cache }, must: false, label: 'buyStructure' };
+            const pick = this.structureChoice(view, rnd, sys, this.budgetLeft(view, order));
+            if (pick) return { cmd: this.buyStructureCmd(sys, pick), must: false, label: 'buyStructure' };
         }
         return { cmd: { type: 'finishDeploy' }, must: true, label: 'finishDeploy' };
+    }
+
+    /**
+     * What this bot may spend from the pool of the order: all that is left of it. A bot that only works under
+     * the order of its teammate (the coalition) spends no more than its share of the pool, the owner of the
+     * token has the rest.
+     */
+    budgetLeft(view, order) {
+        const p = view.players[this.seat];
+        const left = p.materiel - this.R.spentOf(order);
+        if (!this.helping(order)) return left;
+        const spent = this.ownPurchases(order).reduce((sum, x) => sum + (x.cost || 0), 0);
+        return Math.min(left, this.shareOf(view, order, p.materiel) - spent);
+    }
+
+    /** The purchases of this bot under the order (of the kind, when named). */
+    ownPurchases(order, kind) {
+        return Purchases.of(order).of(kind).filter(x => x.seat === undefined || x.seat === this.seat);
+    }
+
+    /** The share of `whole` that this bot may take: the whole of it for the owner of the order, `MATE_SHARE` of it (rounded up) for a helper. */
+    shareOf(view, order, whole) {
+        return this.helping(order) ? Math.ceil(whole * this.brain.MATE_SHARE) : whole;
+    }
+
+    /** Does this bot only help under the order of its teammate? */
+    helping(order) {
+        return !OrderContext.of(order).isSeat(this.seat);
+    }
+
+    /** The command that buys the structure of a candidate; a shared city says so. */
+    buyStructureCmd(sys, pick) {
+        const cmd = { type: 'buyStructure', kind: pick.structure, system: sys.id, pos: pick.pos, cache: pick.cache };
+        if (pick.shared) cmd.shared = true;
+        return cmd;
     }
 
     /** The worth of one more unit of this kind to the character, before its price. */
@@ -1598,7 +1829,7 @@ class FSBot {
         const like = ch.likes.units[def.id] === undefined ? 1 : ch.likes.units[def.id];
         let want = B.unitValue(def) * like;
         const ground = def.type !== 'ship';
-        const ships = view.units.filter(u => u.seat === seat && (R.unitOf(view, u) || {}).type === 'ship').length;
+        const ships = view.units.filter(u => Teams.of(view).sameTeam(u.seat, seat) && (R.unitOf(view, u) || {}).type === 'ship').length;
         if (!ground && ships < 2) want += ships ? 1.5 : 3;   // the fleet is the bridge of the ground troops across the void
         if (!ground && ch.persona.strikes) want += 1;
         if (ground && (plan.kind === 'grab' || plan.kind === 'defend')) want += 1;
@@ -1616,7 +1847,7 @@ class FSBot {
         const R = this.R, seat = this.seat;
         const ch = this.character(view), w = ch.w;
         const p = view.players[seat];
-        const left = p.materiel - R.spentOf(order);
+        const left = this.budgetLeft(view, order);
         const cl = R.commandLevel(view, seat);
         const player = R.player(view, seat);
         const caches = player.assetCount('cache');
@@ -1662,7 +1893,7 @@ class FSBot {
     deployForbids(view, order, sys, area, def) {
         const only = DeployLimits.of(order).factoryOnly;
         if (!only || FS_EFFECTS.sameName(def.name, only)) return false;
-        return !view.structures.some(st => st.seat === this.seat && st.system === sys.id && st.area === area.pos && st.type === 'factory');
+        return !view.structures.some(st => Teams.of(view).shares(this.seat, st) && st.system === sys.id && st.area === area.pos && st.type === 'factory');
     }
 
     /** The structures worth buying in this system now, each with its place. */
@@ -1671,21 +1902,28 @@ class FSBot {
         const ch = this.character(view), w = ch.w;
         const progress = GamePhase.of(view).progress || 0;
         const cities = R.player(view, seat).cities();
-        const factories = view.structures.filter(s => s.seat === seat && s.type === 'factory');
+        // The factories of the team are the bot's own as well (the coalition shares them).
+        const factories = view.structures.filter(s => Teams.of(view).shares(seat, s) && s.type === 'factory');
         const caches = R.player(view, seat).assetCount('cache');
+        // A shared city: the team pays double and both of its players get the command level of it.
+        const mates = this.teamwork && R.canShareCity(view, 'city').ok ? Teams.of(view).mates(seat) : [];
         const out = [];
-        for (const type of ['city', 'factory', 'bastion']) {
+        for (const kind of ['city', 'shared', 'factory', 'bastion']) {
+            const type = kind === 'shared' ? 'city' : kind;
+            if (kind === 'shared' && !mates.length) continue;
+            // The box may have no such structure left, and the control tokens may be spent.
+            if (!R.canTakeStructure(view, seat, type).ok) continue;
             for (const cache of caches > 0 ? [false, true] : [false]) {
-                const cost = R.structurePrice(view, seat, type, { cache });
+                const cost = R.structurePrice(view, seat, type, { cache, shared: kind === 'shared' });
                 if (cost > left) continue;
                 for (const area of sys.areas) {
                     if (!area.world || !R.canPlaceStructure(view, seat, sys.id, area.pos).ok) continue;
                     let want = 0;
                     const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && Teams.of(view).isFoe(seat, R.objectiveOwnerSeat(view, o)));
                     if (type === 'city') {
-                        if (cities >= 3) want = -2;
-                        else want = (4 + (3 - cities)) * w.tech * (1.3 - progress) * (cities >= (ch.build.cities || 2) ? 0.5 : 1);
-                        if (!cities) want += 3;  // the first city is the first command level
+                        want = this.cityWant(view, cities);
+                        // The level of a shared city goes to the teammate as well, and it counts for him by his own cities.
+                        if (kind === 'shared') for (const mate of mates) want += B.MATE_CITY_WEIGHT * Math.max(0, this.cityWant(view, R.player(view, mate).cities()));
                     } else if (type === 'factory') {
                         // A factory on a new world adds its capacity to the deploy limit; a second one on the same world doubles it.
                         const onWorld = factories.some(f => f.system === sys.id && f.area === area.pos);
@@ -1700,11 +1938,20 @@ class FSBot {
                     }
                     let score = want - cost * (0.45 + 0.25 * w.greed);
                     if (cache) score -= 2.2;
-                    out.push({ structure: type, pos: area.pos, cache, score });
+                    out.push(kind === 'shared' ? { structure: type, shared: true, pos: area.pos, cache, score } : { structure: type, pos: area.pos, cache, score });
                 }
             }
         }
         return out;
+    }
+
+    /** The worth of one more city to a player who has `cities` of them: the command level it brings, in materiel. */
+    cityWant(view, cities) {
+        const ch = this.character(view), w = ch.w;
+        const progress = GamePhase.of(view).progress || 0;
+        if (cities >= 3) return -2;
+        const want = (4 + (3 - cities)) * w.tech * (1.3 - progress) * (cities >= (ch.build.cities || 2) ? 0.5 : 1);
+        return cities ? want : want + 3;  // the first city is the first command level
     }
 
     structureChoice(view, rnd, sys, left) {
@@ -1790,10 +2037,12 @@ class FSBot {
         const key = 'strat:' + GamePhase.of(view).round + ':' + OrderContext.of(order).system;
         this.attempts[key] = (this.attempts[key] || 0) + 1;
         const present = R.board(view).hasUnitsOrStructures(seat, OrderContext.of(order).system);
-        const upgrades = UpgradeOrder.of(order);
-        if (present && this.attempts[key] <= 4 && !upgrades.full) {
+        const upgrades = UpgradeOrder.of(order, seat);
+        // A helper under the order of his teammate buys one card of it at most: the pool is the owner's too.
+        const spare = !(this.helping(order) && (upgrades.combat || upgrades.orderCard));
+        if (present && spare && this.attempts[key] <= 4 && !upgrades.full) {
             const cl = R.commandLevel(view, seat);
-            const wanted = this.wantedUpgrades(view, cl).filter(u => u.price <= p.materiel && !this.tried.has(key + ':' + u.kind + ':' + u.name)
+            const wanted = this.wantedUpgrades(view, cl).filter(u => u.price <= this.shareOf(view, order, p.materiel) && !this.tried.has(key + ':' + u.kind + ':' + u.name)
                 && (u.kind === 'combat' ? !upgrades.combat : !upgrades.orderCard));
             const candidates = wanted.map(u => ({ u, score: u.score }));
             // Keeping the materiel for the troops is a move too.
@@ -1815,7 +2064,18 @@ class FSBot {
             const kinds = ['forge', 'cache', 'reinforcement'].filter(k => player.hasRoomFor(k));
             if (kinds.length) return { cmd: { type: 'takeProsperity', asset: this.assetAnswer(view, kinds, rnd) }, must: false, label: 'takeProsperity' };
         }
-        return { cmd: { type: 'finishDominate', skip: this.guardProductionUseless(view) }, must: true, label: 'finishDominate' };
+        return { cmd: { type: 'finishDominate', skip: this.leaveAbility(view) }, must: true, label: 'finishDominate' };
+    }
+
+    /**
+     * Is the ability of the faction better left alone? The production of the Guard that finds no room is. In the
+     * coalition the team has two abilities and the first player names one of them, so it is left alone only when
+     * every ability the team has is such.
+     */
+    leaveAbility(view) {
+        const teams = Teams.of(view);
+        const players = teams.coalition && this.teamwork ? teams.members(this.seat) : [this.seat];
+        return players.every(s => !this.R.abilitySteps(view, s).length || this.guardProductionUseless(view, s));
     }
 
     // --- the refresh: the storms and the events -----------------------------------------
@@ -1854,6 +2114,16 @@ class FSBot {
         const step = turn.step;
         const sideOf = s => (s.endsWith('attacker') ? 'attacker' : 'defender');
         const ch = this.character(view), w = ch.w;
+        if (step === 'pick-fighter') {
+            // The allies of a side name who lays the cards: the one with the stronger
+            // force in the area, the one who may decide on a tie.
+            const pick = (c.pick || []).find(p => R.pickDeciders(p).includes(seat));
+            if (!pick) return null;
+            const field = BattleField.of(c);
+            const power = s => B.powerAt(view, s, field.system, field.pos);
+            const best = pick.seats.slice().sort((a, b) => power(b) - power(a) || (a === seat ? -1 : b === seat ? 1 : 0))[0];
+            return { cmd: { type: 'combat', action: 'fighter', side: pick.side, seat: best }, must: true, label: 'fighter' };
+        }
         if (step === 'reinforce-attacker' || step === 'reinforce-defender') {
             const side = sideOf(step);
             if (CombatSides.seatOf(c, side) !== seat) return null;
@@ -1867,8 +2137,8 @@ class FSBot {
             if (max > 0) {
                 const field = BattleField.of(c);
                 const foeSeat = CombatSides.seatOf(c, CombatSides.foe(side));
-                const mine = B.powerAt(view, seat, field.system, field.pos);
-                const theirs = B.powerAt(view, foeSeat, field.system, field.pos);
+                const mine = B.sidePowerAt(view, seat, field.system, field.pos);
+                const theirs = B.sidePowerAt(view, foeSeat, field.system, field.pos);
                 const odds = B.odds(mine, theirs, side === 'attacker');
                 const closeness = 1 - Math.min(1, Math.abs(odds - 0.5) * 2.2);
                 const myToken = (view.objectives || []).some(o => o.system === field.system && o.area === field.pos && Teams.of(view).sameTeam(R.objectiveOwnerSeat(view, o), seat));
@@ -1904,7 +2174,7 @@ class FSBot {
             const candidates = R.damageCandidates(view, side);
             const all = candidates.map(x => x.id);
             const damage = R.combatDamageFor(view, side);
-            const ordered = B.damageOrder(view, seat, side, candidates, damage).map(x => x.id);
+            const ordered = B.damageOrder(view, seat, side, candidates, damage, this.teamwork).map(x => x.id);
             return { tries: [{ type: 'combat', action: 'damage', targets: ordered }, { type: 'combat', action: 'damage', targets: all },
                 { type: 'combat', action: 'damage', targets: botShuffled(rnd, all) }], must: true, label: 'damage' };
         }

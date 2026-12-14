@@ -1690,7 +1690,7 @@ const FSView = {
         const model = def ? this.factionModel(view, u.faction, def.type, u.unit, q.palette) : null;
         const place = [q.x, q.y, q.z, q.routed ? 1 : 0, q.mScale, yaw, q.sysId, q.pos].join(',');
         const look = [u.id, u.unit, u.faction, def ? def.type : '', q.color, this.paletteKey(q.palette),
-            q.reinforcement ? 1 : 0].join('|');
+            q.reinforcement ? 1 : 0, view.matte ? 'matte' : ''].join('|');
         const spot = { x: q.x, y: q.y, z: q.z }, area = { system: q.sysId, pos: q.pos };
         this.piece(view, 'unit:' + u.id, model ? look + '|M' + model.uid : look + '|F|' + place, rec => {
             const holder = def && this.addFactionUnit(view, u, q.base, q.off, q.color, def.type, q.onWorld, q.palette);
@@ -1703,7 +1703,7 @@ const FSView = {
             // identical flat counters: ships read as long hulls, ground units as raised pieces.
             const ship = def && def.type === 'ship';
             const unitMeta = { fs: 'unit', unit: u.id, system: q.sysId, pos: q.pos };
-            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: true });
+            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: !view.matte });
             if (ship) {
                 // Distinct fallback silhouette: a tapered hull, broad swept wings and a lit cockpit.
                 const craft = new BABYLON.TransformNode('fs-u' + u.id, view.scene);
@@ -1720,7 +1720,7 @@ const FSView = {
                 const engine = BABYLON.MeshBuilder.CreateBox('fs-ship-engine-' + u.id,
                     { width: 7, depth: 4, height: 3 }, view.scene);
                 engine.parent = craft; engine.position.set(-10, 0, 0);
-                engine.material = view.material(q.reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, q.color, { emissive: true });
+                engine.material = view.material(q.reinforcement ? 'unit-engine-reinforcement' : 'unit-engine-' + u.seat, q.color, { emissive: !view.matte });
                 const cockpit = BABYLON.MeshBuilder.CreateSphere('fs-ship-cockpit-' + u.id,
                     { diameter: 4, segments: 8 }, view.scene);
                 cockpit.parent = craft; cockpit.position.set(4, 2, 0);
@@ -1829,7 +1829,7 @@ const FSView = {
         const root = new BABYLON.TransformNode('fs-objective-' + o.id, view.scene);
         root.position.set(p.x + 40, h(p.x, p.y) + 6.5, p.y + 40);
         const gold = view.material('objective-bronze', '#b88a43');
-        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: true });
+        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: !view.matte });
         const plinth = BABYLON.MeshBuilder.CreateCylinder('fs-objective-plinth-' + o.id, { diameter: 17, height: 3, tessellation: 12 }, view.scene);
         plinth.parent = root; plinth.position.y = 1.5; plinth.material = gold;
         const medallion = BABYLON.MeshBuilder.CreateCylinder('fs-objective-face-' + o.id, { diameter: 13, height: 1.5, tessellation: 12 }, view.scene);
@@ -1848,7 +1848,7 @@ const FSView = {
         const cloth = BABYLON.MeshBuilder.CreateBox('fs-objective-flagcloth-' + o.id,
             { width: 10, height: 5.6, depth: .5 }, view.scene);
         cloth.parent = flag; cloth.position.set(5.1, 10.4, 0);
-        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: true });
+        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: !view.matte });
         pole.isPickable = false; cloth.isPickable = false;
         const meta = { fs: 'area', system: o.system, pos: o.area };
         root.metadata = meta; plinth.metadata = meta; medallion.metadata = meta; crest.metadata = meta;
@@ -1871,7 +1871,7 @@ const FSView = {
                 diameter: 30, height: 6, tessellation: 6,
             }, view.scene);
             body.parent = root;
-            body.material = view.material('tok-body-' + color, color, { emissive: true });
+            body.material = view.material('tok-body-' + color, color, { emissive: !view.matte });
             // The face of the token: while the order is closed the whole table
             // sees the faction of the owner and nothing else. The sign of the
             // order appears only when the player turns the token over.
@@ -1965,6 +1965,9 @@ const FSView = {
 
     // The whole board from the state.
     update(app, view, state) {
+        // A team game is drawn matte: the pieces painted with the colours of a team (the flags,
+        // the order tokens) do not glow, like the miniatures and the structures.
+        view.matte = Teams.of(state).active;
         this.measure(app, view, state);
         // Reconcile before enabling slots: a rolled-back tile must not cover one.
         this.syncTiles(view, state);
@@ -2035,14 +2038,15 @@ const FSView = {
             const co = state.combat;
             if (co && co.system === sysId && co.pos === pos) {
                 for (const side of ['attacker', 'defender']) {
-                    const seat = CombatSides.seatOf(co, side);
-                    const foeSeat = side === 'attacker' ? co.defender : co.attacker;
-                    const foes = placed.filter(q => q.seat === foeSeat);
+                    // The whole side faces the foe: the allies of a team stand together.
+                    const mine = CombatSides.seatsOf(co, side);
+                    const foeSeats = CombatSides.seatsOf(co, CombatSides.foe(side));
+                    const foes = placed.filter(q => foeSeats.includes(q.seat));
                     if (!foes.length) continue;
                     const fx = foes.reduce((a, q) => a + q.x, 0) / foes.length;
                     const fz = foes.reduce((a, q) => a + q.z, 0) / foes.length;
                     for (const q of placed) {
-                        if (q.seat !== seat || q.routed) continue;
+                        if (!mine.includes(q.seat) || q.routed) continue;
                         // The manual correction of the model's front rides on
                         // top of the facing turn: a wrong-side OBJ is fixed in
                         // the lobby tuner, and the fix shows up exactly here.
@@ -2073,7 +2077,7 @@ const FSView = {
             // The flag stands in the colour of the player who needs to take the token.
             const owner = FS_RULES.objectiveOwner(state, o);
             const ownerColor = (owner && owner.color) || this.factionColor(o.faction) || '#e3b64f';
-            this.piece(view, 'objective:' + o.id, [o.id, o.system, o.area, o.faction, ownerColor, view.metricsKey].join('|'),
+            this.piece(view, 'objective:' + o.id, [o.id, o.system, o.area, o.faction, ownerColor, view.metricsKey, view.matte ? 'matte' : ''].join('|'),
                 () => this.drawObjective(app, view, o, sys, ownerColor, h));
         }
         // The order tokens in the hexes of the tiles: a hex of the colour of the
@@ -2085,7 +2089,7 @@ const FSView = {
                 const owner = state.players.find(p2 => p2.seat === tok.seat);
                 return [tok.seat, tok.order, !!tok.faceUp, owner ? owner.faction : '', (owner && owner.color) || ''];
             });
-            this.piece(view, 'tokens:' + sys.id, JSON.stringify([view.metricsKey, marks]),
+            this.piece(view, 'tokens:' + sys.id, JSON.stringify([view.metricsKey, view.matte ? 'matte' : '', marks]),
                 () => this.drawOrderTokens(app, view, state, sys, h));
         }
         // Warp storms are barriers on the canonical edge BETWEEN two tiles.

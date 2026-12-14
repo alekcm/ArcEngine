@@ -475,7 +475,7 @@ class CardAsks {
             // effect, and the stop of the effect would close them — the game
             // then stands on a turn nobody can take.
             if (tally && tally.finishesAfterEffect) return { stop: true };
-            if (state.order && OrderContext.of(state.order).isSeat(seat)) R.finishOrder(state, seat);
+            if (state.order && OrderContext.of(state.order).acts(seat)) R.finishOrder(state, seat);
         }
         return { stop: true };
     }

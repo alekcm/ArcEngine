@@ -86,11 +86,12 @@ class BoardSetup {
         return this;
     }
 
-    /** The tiles in the hand of a seat. */
+    /** The tiles in the hand of a seat — in the coalition the hand of his team. */
     hand(seat) {
         const setup = this.record;
         if (!setup || !setup.hands) return [];
-        return setup.hands[seat] || (setup.hands[seat] = []);
+        const holder = Teams.of(this.state).holder(seat);
+        return setup.hands[holder] || (setup.hands[holder] = []);
     }
 
     /** How many tiles are still to be laid, both hands together. */
@@ -114,7 +115,40 @@ class BoardSetup {
         setup.placedTotal = (setup.placedTotal || 0) + 1;
         setup.currentSystem = systemId === undefined ? null : systemId;
         setup.stage = BoardSetup.FORCES;
+        // The forces of a system are placed by the player who laid it and, in the coalition,
+        // then by his teammate: the system belongs to both.
+        const mates = Teams.of(this.state).partners(seat).filter(s => s !== seat);
+        setup.forcesBy = [seat].concat(mates);
+        setup.forcesIndex = 0;
         return tile;
+    }
+
+    /** Who places the forces on the system: the one who laid it, then his teammate. */
+    get forcesBy() {
+        const setup = this.record;
+        return (setup && setup.forcesBy) || [];
+    }
+
+    /** Is the player who is placing the forces now the last of those who may? */
+    get lastForces() {
+        const setup = this.record;
+        return !setup || !setup.forcesBy || (setup.forcesIndex || 0) + 1 >= setup.forcesBy.length;
+    }
+
+    /** The teammate of the player who laid the system places his forces next. */
+    passForces() {
+        const setup = this.record;
+        if (!setup || this.lastForces) return null;
+        setup.forcesIndex = (setup.forcesIndex || 0) + 1;
+        setup.turn = setup.forcesBy[setup.forcesIndex];
+        return setup.turn;
+    }
+
+    /** The forces are placed: the one who laid the system places the objective tokens. */
+    backToLayer() {
+        const setup = this.record;
+        if (setup && setup.forcesBy) setup.turn = setup.forcesBy[0];
+        return this;
     }
 
     // --- the order of the players --------------------------------------------
@@ -130,10 +164,21 @@ class BoardSetup {
         return this.placedTotal >= this.totalTiles;
     }
 
-    /** The next player whose hand still has a tile. */
+    /** The next player whose hand still has a tile — in the coalition the next one of its order of laying. */
     nextPlayer() {
         const setup = this.record;
         if (!setup) return null;
+        if (Array.isArray(setup.pickSeq)) {
+            setup.pickIndex = (setup.pickIndex || 0) + 1;
+            if (setup.pickIndex >= setup.pickSeq.length) {
+                this.startStorms();
+                return null;
+            }
+            setup.turn = setup.pickSeq[setup.pickIndex];
+            setup.stage = BoardSetup.TILES;
+            setup.currentSystem = null;
+            return setup.turn;
+        }
         const order = this.turnOrder;
         if (!order.length) return null;
         let index = setup.turnIndex || 0;
@@ -147,10 +192,30 @@ class BoardSetup {
             setup.currentSystem = null;
             return next;
         }
+        this.startStorms();
+        return null;
+    }
+
+    /** The drafting is over (or there was none): the first player lays the first system. */
+    openTiles() {
+        const setup = this.record;
+        if (!setup) return null;
+        setup.turnIndex = 0;
+        setup.pickIndex = 0;
+        setup.turn = Array.isArray(setup.pickSeq) && setup.pickSeq.length ? setup.pickSeq[0] : this.turnOrder[0];
+        setup.stage = BoardSetup.TILES;
+        return setup.turn;
+    }
+
+    /** Every system is laid: the storms come next; the coalition names who places them. */
+    startStorms() {
+        const setup = this.record;
+        if (!setup) return this;
         setup.stage = BoardSetup.STORMS;
         setup.currentSystem = null;
         setup.stormsPlaced = 0;
-        return null;
+        if (Array.isArray(setup.stormSeq) && setup.stormSeq.length) setup.turn = setup.stormSeq[0];
+        return this;
     }
 
     /**
@@ -162,7 +227,11 @@ class BoardSetup {
         const setup = this.record;
         if (!setup) return null;
         setup.stormsPlaced = (setup.stormsPlaced || 0) + 1;
-        if (setup.stormsPlaced >= (this.state.players || []).length) return null;
+        if (setup.stormsPlaced >= Teams.of(this.state).stormCount()) return null;
+        if (Array.isArray(setup.stormSeq) && setup.stormSeq.length) {
+            setup.turn = setup.stormSeq[setup.stormsPlaced % setup.stormSeq.length];
+            return setup.turn;
+        }
         const order = this.turnOrder;
         if (!order.length) return null;
         const index = ((setup.turnIndex || 0) - 1 + order.length) % order.length;

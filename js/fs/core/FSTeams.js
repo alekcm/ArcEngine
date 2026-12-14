@@ -1,7 +1,8 @@
 // FSTeams.js — the teams of a party, as one object.
 //
 // The printed game is a free-for-all: every other player is a foe and a player
-// wins alone. The team game (2 against 2, docs/forbidden-stars/18-team-play.md)
+// wins alone. The team game (2 against 2, docs/forbidden-stars/18-team-play.md; the
+// coalition on top of it, docs/forbidden-stars/19-coalition.md)
 // seats four players as two teams of two, and only a few questions change:
 // «is that player my foe?», «whose objective tokens may I collect?», «who has
 // won?» and «who is still in the game?». Each of them is asked here, so a state
@@ -12,6 +13,13 @@
 // a table, so the turn passes from one team to the other. A free-for-all state
 // has no such field; the lobby of the LAN server writes it when the host starts
 // a team party.
+//
+// The coalition (docs/forbidden-stars/19-coalition.md) is the same table with
+// more teams: two to four teams of two players, `state.teams[seat] = seat mod N`,
+// and one more field, `state.coalition = { map }`, that makes the two players of
+// a team share their stock. The allies of both modes stand in one area and fight
+// as one side, so "is this piece on my side?" is a question of the team, never of
+// the seat — `sameTeam` and `key` answer it.
 
 class Teams {
     /** @param {any} state the game state (or a view of it); the field lives on it */
@@ -38,41 +46,53 @@ class Teams {
     // --- the lobby: picks and the table ---------------------------------------
 
     /**
-     * Is this a legal split of `count` players into two teams of two?
-     * @param {any} teams the team of every player: an array of 0 and 1
+     * Is this a legal split of `count` players into teams? The 2×2 party seats
+     * four players as two teams of two; the coalition seats 2·N players (N = 2…4)
+     * as N teams of two, the teams numbered from 0 without a gap.
+     * @param {any} teams the team of every player: an array of team numbers
      * @param {number} count how many players sit at the table
+     * @param {boolean} [coalition] the coalition rules instead of the 2×2 ones
      */
-    static valid(teams, count) {
-        if (!Array.isArray(teams) || count !== FS_RULES_CONFIG.TEAM_PLAYERS || teams.length !== count) return false;
-        const sizes = [0, 0];
+    static valid(teams, count, coalition = false) {
+        if (!Array.isArray(teams) || teams.length !== count) return false;
+        const cfg = FS_RULES_CONFIG;
+        const sides = coalition ? count / cfg.COALITION_TEAM_SIZE : 2;
+        if (coalition) {
+            if (!Number.isInteger(sides) || sides < cfg.COALITION_TEAMS_MIN || sides > cfg.COALITION_TEAMS_MAX) return false;
+        } else if (count !== cfg.TEAM_PLAYERS) return false;
+        const sizes = new Array(sides).fill(0);
         for (const team of teams) {
-            if (team !== 0 && team !== 1) return false;
+            if (!Number.isInteger(team) || team < 0 || team >= sides) return false;
             sizes[team]++;
         }
-        return sizes[0] === count / 2 && sizes[1] === count / 2;
+        return sizes.every(n => n === count / sides);
     }
 
     /**
-     * The table order of a lobby: the teams take turns (A, B, A, B), each team in
-     * the order its players joined. The result is the lobby index of the player
-     * who takes each seat; null when the picks are not two and two.
-     * @param {number[]} picks the team (0 or 1) each lobby player chose, in lobby order
+     * The table order of a lobby: the teams take turns (A, B, A, B — or A, B, C,
+     * A, B, C), each team in the order its players joined. The result is the
+     * lobby index of the player who takes each seat; null when the picks are
+     * not a legal split.
+     * @param {number[]} picks the team each lobby player chose, in lobby order
+     * @param {boolean} [coalition] the coalition split instead of the 2×2 one
      * @returns {number[] | null}
      */
-    static seatOrder(picks) {
-        if (!Teams.valid(picks, picks ? picks.length : 0)) return null;
+    static seatOrder(picks, coalition = false) {
+        if (!Teams.valid(picks, picks ? picks.length : 0, coalition)) return null;
         /** @type {number[][]} */
-        const sides = [[], []];
-        picks.forEach((team, index) => sides[team].push(index));
+        const sides = [];
+        picks.forEach((team, index) => { (sides[team] = sides[team] || []).push(index); });
         const order = [];
-        for (let i = 0; i < sides[0].length; i++) order.push(sides[0][i], sides[1][i]);
+        const size = sides[0].length;
+        for (let i = 0; i < size; i++) for (const side of sides) order.push(side[i]);
         return order;
     }
 
-    /** The team of every seat once the lobby is seated by `seatOrder`: [0, 1, 0, 1]. */
-    static tableTeams() {
+    /** The team of every seat once the lobby is seated by `seatOrder`: [0, 1, 0, 1] — seat mod the number of teams. */
+    static tableTeams(count = FS_RULES_CONFIG.TEAM_PLAYERS, coalition = false) {
+        const sides = coalition ? count / FS_RULES_CONFIG.COALITION_TEAM_SIZE : 2;
         const out = [];
-        for (let seat = 0; seat < FS_RULES_CONFIG.TEAM_PLAYERS; seat++) out.push(seat % 2);
+        for (let seat = 0; seat < count; seat++) out.push(seat % sides);
         return out;
     }
 
@@ -93,14 +113,18 @@ class Teams {
     // --- the party ------------------------------------------------------------
 
     /**
-     * Seat the teams of a new party. The only writer of `state.teams`: a split
-     * that is not two and two leaves the party a free-for-all.
-     * @param {any} teams the team (0 or 1) of every seat
+     * Seat the teams of a new party. The only writer of `state.teams` and
+     * `state.coalition`: a split that is not legal leaves the party a
+     * free-for-all.
+     * @param {any} teams the team of every seat
+     * @param {any} [coalition] `{ map: 1 | 2 }` for the coalition party
      * @returns {boolean} was the party made a team party
      */
-    assign(teams) {
+    assign(teams, coalition) {
         const count = Array.isArray(this.state.players) ? this.state.players.length : 0;
-        if (!Teams.valid(teams, count)) return false;
+        const mode = !!coalition;
+        if (!Teams.valid(teams, count, mode)) return false;
+        if (mode) this.state.coalition = { map: coalition.map === 2 ? 2 : 1 };
         this.state.teams = teams.slice();
         return true;
     }
@@ -116,7 +140,111 @@ class Teams {
         return !!this.list;
     }
 
-    /** The team (0 or 1) of a seat; null in a free-for-all. */
+    /** Is this the coalition: the two players of a team share their stock and their orders? */
+    get coalition() {
+        return this.active && !!this.state.coalition;
+    }
+
+    /** The map of the coalition: 1 — three systems a team, 2 — four systems a team; null outside it. */
+    get map() {
+        return this.coalition ? (this.state.coalition.map === 2 ? 2 : 1) : null;
+    }
+
+    /** How many systems each team lays: three on map 1, four on map 2 (the two homes and the random ones). */
+    get tilesPerTeam() {
+        return FS_RULES_CONFIG.COALITION_TILES[this.map || 1];
+    }
+
+    /** Neutral tiles in the middle of the board: one on map 2 with two teams, none anywhere else. */
+    get neutralTiles() {
+        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_NEUTRAL_TILES : 0;
+    }
+
+    /**
+     * The room of the board, in systems: `[short, long]`. A free-for-all and the 2×2 party
+     * build it as wide as the party is big; map 1 of the coalition is `teams × 3`, map 2 is
+     * 3×3, 3×4 or 4×4 by the number of teams.
+     * @returns {number[]}
+     */
+    boardBox() {
+        const players = Array.isArray(this.state.players) ? this.state.players.length : 0;
+        if (!this.coalition) return [players, 3];
+        if (this.map === 2) return FS_RULES_CONFIG.COALITION_BOX[this.count].slice();
+        return [this.count, 3];
+    }
+
+    /**
+     * How many tokens a team needs to win. The 2×2 party: eight of the common twelve.
+     * Map 1: as many as there are teams. Map 2: three of four with two teams, else as many
+     * as there are teams. A free-for-all keeps its own rule (as many as there are players).
+     */
+    objectivesNeeded() {
+        if (!this.active) return this.seats().length;
+        if (!this.coalition) return FS_RULES_CONFIG.TEAM_OBJECTIVES_NEEDED;
+        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_CENTRE_NEEDED : this.count;
+    }
+
+    /**
+     * The rows of the board that is built without a choice (the audit and the simulations):
+     * how many systems lie in each. A free-for-all and the 2×2 party build it as wide as the
+     * party is big; the coalition by its teams; map 2 is the whole box.
+     * @returns {number[]}
+     */
+    layoutRows() {
+        const cfg = FS_RULES_CONFIG;
+        const players = Array.isArray(this.state.players) ? this.state.players.length : 0;
+        if (this.coalition && this.map === 2) {
+            const [rows, columns] = cfg.COALITION_BOX[this.count];
+            return new Array(rows).fill(columns);
+        }
+        return (cfg.LAYOUTS[this.coalition ? this.count : players] || cfg.LAYOUTS[2]).slice();
+    }
+
+    /**
+     * How many objective tokens each player of a team hands out to every other team: one of
+     * his faction for a team of two to give two (map 1), two with the four tokens of map 2
+     * for two teams.
+     */
+    tokensPerMember() {
+        if (!this.coalition) return 0;
+        const cfg = FS_RULES_CONFIG;
+        const total = this.map === 2 && this.count === 2 ? cfg.COALITION_CENTRE_TOKENS : cfg.COALITION_TOKENS_PER_FOE;
+        return total / cfg.COALITION_TEAM_SIZE;
+    }
+
+    /**
+     * Which tokens may share a tile: no two of one faction (the printed rule), and on map 2
+     * with its four tokens each no two of one TEAM. The key of the owner that the rule compares.
+     * @param {number} owner the seat whose token it is
+     */
+    tokenSlot(owner) {
+        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;
+    }
+
+    /** How many warp storms the setup places: one for a player, in the coalition one for a team. */
+    stormCount() {
+        const players = Array.isArray(this.state.players) ? this.state.players.length : 0;
+        return this.coalition ? this.count : players;
+    }
+
+    /** How many teams sit at the table: 0 in a free-for-all. */
+    get count() {
+        const list = this.list;
+        return list ? Math.max(...list) + 1 : 0;
+    }
+
+    /**
+     * Who stands on the same side: the key of a seat. Two pieces are allies when
+     * their keys are equal — the team in a team party, the seat itself in a
+     * free-for-all.
+     * @param {number} seat
+     */
+    key(seat) {
+        const list = this.list;
+        return list && list[seat] !== undefined ? 't' + list[seat] : 's' + seat;
+    }
+
+    /** The team (0 or 1…) of a seat; null in a free-for-all. */
     teamOf(seat) {
         const list = this.list;
         return list && list[seat] !== undefined ? list[seat] : null;
@@ -152,6 +280,27 @@ class Teams {
         return this.members(seat).filter(s => s !== seat);
     }
 
+    /**
+     * The seats that work together with this one: the two players of a coalition team, who
+     * act under one another's orders and spend one stock; the seat alone anywhere else.
+     * @param {number} seat
+     */
+    partners(seat) {
+        return this.coalition ? this.members(seat) : [seat];
+    }
+
+    /**
+     * Do the structures of the owner work for the seat? His own always; in the coalition
+     * also the bastions and the factories of his teammate and the cities that belong to the
+     * team (a shared city); an ordinary city stays personal.
+     * @param {number} seat @param {{ seat: number, type: string, shared?: boolean }} structure
+     */
+    shares(seat, structure) {
+        if (structure.seat === seat) return true;
+        if (!this.coalition || !this.sameTeam(seat, structure.seat)) return false;
+        return structure.type !== 'city' || !!structure.shared;
+    }
+
     /** The seats the seat may fight: everybody who is not on his team. */
     foes(seat) {
         return this.seats().filter(s => this.isFoe(seat, s));
@@ -173,11 +322,92 @@ class Teams {
         return Array.isArray(players) && players[1 - seat] ? 1 - seat : null;
     }
 
-    /** The two teams as lists of seats (every player alone in a free-for-all). */
+    /** The teams as lists of seats (every player alone in a free-for-all). */
     sides() {
         const list = this.list;
         if (!list) return this.seats().map(s => [s]);
-        return [0, 1].map(team => this.seats().filter(s => list[s] === team));
+        return Array.from({ length: this.count }, (_, team) => this.seats().filter(s => list[s] === team));
+    }
+
+    /**
+     * The first player of the seat's team: the member who is first in the circle
+     * of the round, counted from the first-player token («первый в команде»).
+     * The first player of a team changes every round with the token.
+     * @param {number} seat
+     */
+    firstOf(seat) {
+        const members = this.members(seat);
+        if (members.length < 2) return seat;
+        const circle = GamePhase.of(this.state).circle();
+        for (const s of circle) if (members.includes(s)) return s;
+        return members[0];
+    }
+
+    /**
+     * The seat whose record keeps what a team holds in common: the tiles it still has to lay
+     * in the setup and the objective tokens it has to place. The seat itself outside the
+     * coalition.
+     * @param {number} seat
+     */
+    holder(seat) {
+        return this.coalition ? this.keeper(seat) : seat;
+    }
+
+    /**
+     * The first players of the teams in the order of the table, counted from the first-player
+     * token: who lays a system first, who places a storm.
+     * @returns {number[]}
+     */
+    firstPlayers() {
+        const out = [];
+        const seen = new Set();
+        for (const seat of GamePhase.of(this.state).circle()) {
+            const team = this.teamOf(seat);
+            if (team === null || seen.has(team)) continue;
+            seen.add(team);
+            out.push(this.firstOf(seat));
+        }
+        return out;
+    }
+
+    /**
+     * The coalition lays its systems like the players of the printed game, a team at a time:
+     * the first player of the first team, the first player of the second, …, then the second
+     * players, and so on, so a team's first system is laid by its first player, the second by
+     * its second player, the third by the first again. One seat per system of every team.
+     * @returns {number[]}
+     */
+    pickOrder() {
+        if (!this.coalition) return [];
+        const pairs = this.firstPlayers().map(first => [first, this.members(first).find(s => s !== first)]);
+        const out = [];
+        for (let i = 0; i < this.tilesPerTeam; i++) for (const pair of pairs) out.push(pair[i % 2]);
+        return out;
+    }
+
+    /** The coalition places its storms by the first players of the teams, the last team first. */
+    stormOrder() {
+        return this.firstPlayers().reverse();
+    }
+
+    /**
+     * The player whose event deck takes the order token the seat has put aside — the token of a
+     * strategize order, or one laid there instead of being resolved. A coalition lays it on the
+     * deck of the first player of the team; everybody else on his own.
+     * @param {number} seat
+     */
+    deckOf(seat) {
+        return this.coalition ? this.firstOf(seat) : seat;
+    }
+
+    /**
+     * The seat that keeps the stock of the seat's team in the coalition: the
+     * lowest seat of the team. The other player's record mirrors it, so any
+     * reader of `players[seat].materiel` sees the common number.
+     * @param {number} seat
+     */
+    keeper(seat) {
+        return Math.min(...this.members(seat));
     }
 
     /** «Команда А» for a seat of a team party; an empty line otherwise. */
@@ -187,8 +417,10 @@ class Teams {
     }
 }
 
-/** The letters of the two teams. */
-Teams.LETTERS = ['А', 'Б'];
+/** The letters of the teams. */
+Teams.LETTERS = ['А', 'Б', 'В', 'Г'];
+/** The same four teams as the suffix of a style class: is-team-a … is-team-d. */
+Teams.LETTERS_LATIN = ['a', 'b', 'c', 'd'];
 
 /**
  * One Teams per state, like one board and one outcome.

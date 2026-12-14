@@ -9,6 +9,8 @@
 //  after its replacement has joined. The game engine remains authoritative.
 //  The lobby itself is checked too: nothing starts by itself — the guests press
 //  «Готов», the host presses «Начать игру», and a faction may be changed until then.
+//  So are the team modes: 2x2 (docs/forbidden-stars/18-team-play.md) and the coalition with up to eight
+//  seats (19-coalition.md) — the teams, the seating order, the map and the refusals of the server.
 // ============================================================================
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -1030,6 +1032,115 @@ try {
         assert.equal(hostState.view.players.length, 4, 'за столом четверо');
         await host.close();
         await guest.close();
+    }
+
+    // The coalition (docs/forbidden-stars/19-coalition.md): ONE mode per party chosen by the host,
+    // a map, up to four teams of two and up to eight seats. The refusals are named in words.
+    {
+        const code = 'COAL' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        const host = await connect();
+        const guest = await connect();
+        host.send({ t: 'hello', room: code, name: 'Хозяин' });
+        await host.take(t('joined'), 'хозяин «Коалиции»');
+        guest.send({ t: 'hello', room: code, name: 'Гость' });
+        await guest.take(t('joined'), 'гость «Коалиции»');
+        const roomOf = (client, pred, what) => client.take(message => message.t === 'room' && pred(message), what);
+        const picks = room => room.players.map(p => p.team);
+        const plain = await roomOf(host, m => m.players.length === 2, 'двое в комнате');
+        assert.deepEqual([plain.party, plain.coalition, plain.map, plain.maxSeats], ['ffa', false, 1, 4], 'по умолчанию — каждый за себя, первая карта, четыре места');
+        // Only the host chooses; a mode the server does not know is refused in words.
+        guest.send({ t: 'options', mode: 'coalition' });
+        assert.match((await guest.take(t('err'), 'режим выбирает гость')).msg, /выбирает хозяин/);
+        host.send({ t: 'options', mode: 'клуб' });
+        assert.match((await host.take(t('err'), 'неизвестный режим')).msg, /Режимов три/);
+        host.send({ t: 'options', map: 3 });
+        assert.match((await host.take(t('err'), 'неизвестная карта')).msg, /Карт две/);
+        // Off: «Коалиции» nothing to pick, and the 2×2 pick means nothing.
+        guest.send({ t: 'team', team: 2 });
+        assert.match((await guest.take(t('err'), 'команда без режима')).msg, /Командная игра не включена/);
+        // On: ONE mode — the coalition replaces 2×2, and the map is the host's too.
+        host.send({ t: 'options', mode: 'teams' });
+        await roomOf(host, m => m.party === 'teams' && m.teams === true && m.coalition === false, 'режим 2×2');
+        host.send({ t: 'options', mode: 'coalition', map: 2 });
+        const on = await roomOf(host, m => m.party === 'coalition', 'режим «Коалиция»');
+        assert.deepEqual([on.teams, on.coalition, on.map, on.maxSeats], [true, true, 2, 8], 'режим один: «Коалиция» — и командная игра, вторая карта, восемь мест');
+        assert.deepEqual(picks(on), [0, 1], 'игроки разошлись по командам: хозяин в А, гость в Б');
+        assert.match(on.start.msg, /Коалиция: нужно от 4 до 8 игроков, по двое в команде — сейчас 2\./, 'причина названа словами');
+        // The coalition has up to four teams; a fifth is refused in words.
+        guest.send({ t: 'team', team: 3 });
+        await roomOf(host, m => picks(m).join() === '0,3', 'гость выбрал команду Г');
+        guest.send({ t: 'team', team: 4 });
+        assert.match((await guest.take(t('err'), 'пятая команда')).msg, /не больше четырёх: А, Б, В и Г/);
+        guest.send({ t: 'team', team: 1 });
+        host.send({ t: 'faction', faction: 'орки' });
+        guest.send({ t: 'faction', faction: 'эльдары' });
+        guest.send({ t: 'ready', ready: true });
+        // Bots fill the table: up to six they sit three teams of two; five seats are not a party.
+        const names = ['некроны', 'тираниды', 'космодесант', 'империя-тау', 'инквизиция', 'сестры-битвы'];
+        for (let i = 0; i < 3; i++) host.send({ t: 'addBot', faction: names[i], level: 'novice' });
+        const five = await roomOf(host, m => m.players.length === 5, 'пятый за столом');
+        assert.equal(five.start.ok, false, 'пятеро — не команды по двое');
+        assert.match(five.start.msg, /нужно от 4 до 8 игроков, по двое в команде — сейчас 5/, 'пять мест — причина названа');
+        host.send({ t: 'addBot', faction: names[3], level: 'novice' });
+        const six = await roomOf(host, m => m.players.length === 6 && m.start.ok, 'шестеро: три команды по двое');
+        assert.deepEqual(picks(six).slice().sort(), [0, 0, 1, 1, 2, 2], 'бот садится в самую короткую из нужных команд: три команды по двое');
+        // Three and one and the others: refused in words, and the start does nothing.
+        const bot = six.players.find(p => p.bot && p.team === 2);
+        host.send({ t: 'bot', id: bot.id, team: 0 });
+        const uneven = await roomOf(host, m => m.players.length === 6 && !m.start.ok, 'трое в одной команде');
+        assert.match(uneven.start.msg, /по два игрока: сейчас в «А» — 3, в «Б» — 2, в «В» — 1/, 'причина названа словами, по всем командам');
+        host.send({ t: 'start' });
+        assert.match((await host.take(t('err'), 'старт с неровными командами')).msg, /по два игрока/);
+        host.send({ t: 'bot', id: bot.id, team: 2 });
+        await roomOf(host, m => m.start.ok, 'снова три команды по двое');
+        // Up to eight seats: two bots more, the ninth is refused, and so is a guest at the door.
+        host.send({ t: 'addBot', faction: names[4], level: 'novice' });
+        host.send({ t: 'addBot', faction: names[5], level: 'novice' });
+        const eight = await roomOf(host, m => m.players.length === 8 && m.start.ok, 'восемь мест: четыре команды по двое');
+        assert.deepEqual(picks(eight).slice().sort(), [0, 0, 1, 1, 2, 2, 3, 3], 'четыре команды по двое');
+        host.send({ t: 'addBot' });
+        assert.match((await host.take(t('err'), 'девятый бот')).msg, /не больше восьми мест/);
+        const ninth = await connect();
+        ninth.send({ t: 'hello', room: code, name: 'Девятый' });
+        assert.equal((await ninth.take(t('joined'), 'девятый при ботах')).id, '', 'девятому места нет');
+        assert.match((await ninth.take(t('err'), 'причина отказа')).msg, /восемь мест заняты/);
+        await ninth.close();
+        // 2×2 holds four seats: back to it the party of eight is too big, in words.
+        host.send({ t: 'options', mode: 'teams' });
+        const tooMany = await roomOf(host, m => m.party === 'teams' && m.players.length === 8, 'обратно в 2×2 с восемью местами');
+        assert.match(tooMany.start.msg, /не больше четырёх игроков.*«Коалицию»/, 'в 2×2 восемь мест не начать: причина названа');
+        host.send({ t: 'options', mode: 'coalition' });
+        await roomOf(host, m => m.party === 'coalition' && m.start.ok, 'снова «Коалиция» — всё готово');
+        // The party: the table is seated team by team — А, Б, В, Г, А, Б, В, Г — and the state knows it.
+        host.send({ t: 'start' });
+        const started = await roomOf(host, m => m.started, 'партия «Коалиции» началась');
+        assert.deepEqual(started.players.map(p => p.seat), [0, 1, 2, 3, 4, 5, 6, 7], 'места по порядку');
+        assert.deepEqual(picks(started), [0, 1, 2, 3, 0, 1, 2, 3], 'команды мест: А, Б, В, Г, А, Б, В, Г');
+        const hostState = await host.take(message => message.t === 'state', 'состояние хозяина');
+        assert.deepEqual(hostState.view.teams, [0, 1, 2, 3, 0, 1, 2, 3], 'партия командная');
+        assert.deepEqual(hostState.view.coalition, { map: 2 }, 'признак «Коалиции» и карта — в состоянии');
+        assert.equal(hostState.view.players.length, 8, 'за столом восемь');
+        await host.close();
+        await guest.close();
+    }
+    // The coalition seats up to eight: five people at the door of a coalition room all get a seat.
+    {
+        const code = 'COAF' + crypto.randomBytes(4).toString('hex').toUpperCase();
+        const people = [];
+        for (let i = 0; i < 5; i++) {
+            const client = await connect();
+            client.send({ t: 'hello', room: code, name: 'Игрок ' + (i + 1) });
+            const joined = await client.take(t('joined'), 'человек ' + (i + 1) + ' в комнате «Коалиции»');
+            assert.notEqual(joined.id, '', 'человек ' + (i + 1) + ' получил место');
+            if (i === 0) {
+                client.send({ t: 'options', mode: 'coalition' });
+                await client.take(message => message.t === 'room' && message.party === 'coalition', 'хозяин включил «Коалицию»');
+            }
+            people.push(client);
+        }
+        const full = await people[0].take(message => message.t === 'room' && message.players.length === 5, 'пятеро в комнате «Коалиции»');
+        assert.equal(full.players.length, 5, 'пятеро людей в комнате «Коалиции»: места хватает всем');
+        for (const client of people) await client.close();
     }
 
     // --- the invite addresses -------------------------------------------------

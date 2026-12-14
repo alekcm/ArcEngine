@@ -28,7 +28,7 @@ class OrderAsks {
     // дополнительной соседней с ней системы» («Генератор теневого поля»).
     static extraMoveWays(effects, f) {
         const { R, state, seat, step, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         OrderMove.of(state.order).addExtraWays(step.n || 1);
         R.log(state, seat, p.name + ': отряды могут прийти ещё из ' + (step.n || 1) + ' соседней системы.');
         return null;
@@ -115,7 +115,7 @@ class OrderAsks {
         // юнита в оспариваемой области» («Сервочерепа-стражи»): the
         // combat asks for the reroll once the hands are dealt.
         const fight = OrderFight.of(state.order);
-        if (fight && OrderContext.of(state.order).isSeat(seat)) fight.setPrepReroll(step);
+        if (fight && OrderContext.of(state.order).acts(seat)) fight.setPrepReroll(step);
         return null;
     }
 
@@ -138,7 +138,7 @@ class OrderAsks {
         if (combat) CombatDamage.of(combat).setEnemyHealth(seat, step.n || 3);
         // «Во время этого орбитального удара здоровье отрядов вашего
         // противника уменьшается до 3» («Вирусные бомбы»).
-        else if (state.order && OrderContext.of(state.order).isSeat(seat)) StrikePlan.of(state.order).setEnemyHealth(step.n || 3);
+        else if (state.order && OrderContext.of(state.order).acts(seat)) StrikePlan.of(state.order).setEnemyHealth(step.n || 3);
         return null;
     }
 
@@ -182,9 +182,8 @@ class OrderAsks {
         const { R, state, seat, step, p } = f;
         const order = state.order;
         const context = OrderContext.of(order);
-        if (!context || !context.isSeat(seat) || !context.isKind('strategize')) return null;
-        const upgrades = UpgradeOrder.of(order);
-        if (upgrades && (upgrades.combat || upgrades.orderCard)) {
+        if (!context || !context.acts(seat) || !context.isKind('strategize')) return null;
+        if (UpgradeOrder.anyBought(order)) {
             R.log(state, seat, p.name + ': улучшение уже куплено этим приказом — приказ остаётся планированием.');
             return null;
         }
@@ -358,7 +357,7 @@ class OrderAsks {
     // for the battle it starts.
     static battleAsset(effects, f) {
         const { R, state, seat, step, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         const reward = { kind: step.kind || 'reinforcement', n: step.n || 1, noFriendlyWorlds: !!step.noFriendlyWorlds };
         const combat = state.combat;
         const active = OrderContext.of(state.order).system;
@@ -404,16 +403,17 @@ class OrderAsks {
         const free = typeof R.usedOrderTokens === 'function'
             ? R.usedOrderTokens(state, seat) : 0;
         const got = Math.min(step.n || 1, Math.max(0, free));
-        p.eventTokens = (p.eventTokens || 0) + got;
+        const deck = state.players[Teams.of(state).deckOf(seat)] || p;
+        deck.eventTokens = (deck.eventTokens || 0) + got;
         R.log(state, seat, p.name + ' кладёт ' + got
-            + ' жетон(ов) приказа на колоду событий.');
+            + ' жетон(ов) приказа на колоду событий' + (deck === p ? '' : ' игрока ' + deck.name) + '.');
         step.done = !!got;
         return null;
     }
 
     static strategizeDeckBonus(effects, f) {
         const { state, seat, step } = f;
-        if (state.order && OrderContext.of(state.order).isSeat(seat)) {
+        if (state.order && OrderContext.of(state.order).acts(seat)) {
             OrderTally.of(state.order).addChaosDeckBonus(step.n || 1);
         }
         return null;
@@ -422,7 +422,7 @@ class OrderAsks {
     static unitsThroughStorms(effects, f) {
         const { R, state, seat } = f;
         const move = OrderMove.of(state.order);
-        if (move && OrderContext.of(state.order).isSeat(seat)) {
+        if (move && OrderContext.of(state.order).acts(seat)) {
             move.setUnitsThroughStorms();
             R.refreshAdvanceRoutes(state, seat);
         }

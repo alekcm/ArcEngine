@@ -99,7 +99,7 @@ class Board {
         return (this.state.structures || []).filter(s => s.system === systemId);
     }
 
-    /** Every faction with units or structures here can make the area contested. */
+    /** Every player with units or structures here — allies included. */
     warSeatsAt(systemId, pos) {
         const seats = new Set();
         for (const u of this.unitsAt(systemId, pos)) seats.add(u.seat);
@@ -107,66 +107,67 @@ class Board {
         return seats;
     }
 
+    /**
+     * The sides that stand here: a team of allies is ONE side, so two allies
+     * make an area full, never contested. Keys are `Teams.key` values.
+     * @returns {Set<string>}
+     */
+    sidesAt(systemId, pos) {
+        const teams = Teams.of(this.state);
+        const out = new Set();
+        for (const seat of this.warSeatsAt(systemId, pos)) out.add(teams.key(seat));
+        return out;
+    }
+
     // --- control --------------------------------------------------------------
 
     /**
-     * Friendly / contested / none, from the point of view of one seat.
-     * «none» also covers an area held only by somebody else — callers that need
-     * to tell an enemy area from an empty one ask `areaState`.
+     * Friendly / contested / none, from the point of view of one seat. The
+     * allies of a team stand in one area: a foe makes it contested, an ally never
+     * does. «none» also covers an area held only by somebody else — callers that
+     * need to tell an enemy area from an empty one ask `areaState`.
      */
     control(seat, systemId, pos) {
-        const mine = this.unitsAt(systemId, pos).some(u => u.seat === seat)
-            || this.structuresAt(systemId, pos).some(s => s.seat === seat);
+        const units = this.unitsAt(systemId, pos), structures = this.structuresAt(systemId, pos);
+        const mine = units.some(u => u.seat === seat) || structures.some(s => s.seat === seat);
         if (!mine) return 'none';
-        const theirs = this.unitsAt(systemId, pos).some(u => u.seat !== seat)
-            || this.structuresAt(systemId, pos).some(s => s.seat !== seat);
+        const teams = Teams.of(this.state);
+        const theirs = units.some(u => teams.isFoe(seat, u.seat)) || structures.some(s => teams.isFoe(seat, s.seat));
         return theirs ? 'contested' : 'friendly';
     }
 
     /**
      * The state of an area: friendly, enemy, uncontrolled or contested — and, in
-     * a team game, allied: held by a teammate alone. An allied area is neither
-     * friendly (no income, no path to stop in, no retreat) nor an enemy one (no
-     * attack, no strike): it is closed to the units of the team.
+     * a team game, allied: held by the allies of the seat without a piece of his
+     * own. An allied area is not a foe's (no attack, no strike) and not yet his
+     * (no income, no factory): the seat may walk through it, enter it and stand
+     * in it beside his ally, and it becomes friendly to him when he does.
      */
     areaState(seat, systemId, pos) {
-        if (this.warSeatsAt(systemId, pos).size > 1) return 'contested';
+        const sides = this.sidesAt(systemId, pos);
+        if (sides.size > 1) return 'contested';
+        if (!sides.size) return 'uncontrolled';
         const mine = this.unitsAt(systemId, pos).some(u => u.seat === seat)
             || this.structuresAt(systemId, pos).some(x => x.seat === seat);
         if (mine) return 'friendly';
-        const theirs = this.unitsAt(systemId, pos).some(u => u.seat !== seat)
-            || this.structuresAt(systemId, pos).some(x => x.seat !== seat);
-        if (theirs && this.mateAt(seat, systemId, pos)) return 'allied';
-        return theirs ? 'enemy' : 'uncontrolled';
-    }
-
-    /**
-     * Do pieces of a teammate of `seat` stand in the area? Always false in a
-     * free-for-all. A teammate's area is never entered, never attacked and never
-     * shared — the one question every «may my units go there» rule asks.
-     */
-    mateAt(seat, systemId, pos) {
-        const teams = Teams.of(this.state);
-        if (!teams.active) return false;
-        for (const other of this.warSeatsAt(systemId, pos)) {
-            if (other !== seat && teams.sameTeam(seat, other)) return true;
-        }
-        return false;
+        return sides.has(Teams.of(this.state).key(seat)) ? 'allied' : 'enemy';
     }
 
     /** @param {number} seat @param {string} systemId */
     hasUnitsOrStructures(seat, systemId) {
-        return this.unitsIn(systemId).some(u => u.seat === seat)
-            || this.structuresIn(systemId).some(s => s.seat === seat);
+        // The coalition lays one order for the team: a piece of the teammate counts.
+        const seats = Teams.of(this.state).partners(seat);
+        return this.unitsIn(systemId).some(u => seats.includes(u.seat))
+            || this.structuresIn(systemId).some(s => seats.includes(s.seat));
     }
 
 
-    /** Every area containing pieces of at least two factions. */
+    /** Every area containing pieces of at least two sides (allies are one side). */
     contestedAreas() {
         const out = [];
         for (const sys of this.systems) {
             for (const area of sys.areas) {
-                if (this.warSeatsAt(sys.id, area.pos).size > 1) out.push({ system: sys.id, pos: area.pos });
+                if (this.sidesAt(sys.id, area.pos).size > 1) out.push({ system: sys.id, pos: area.pos });
             }
         }
         return out;
@@ -222,16 +223,18 @@ class Board {
     // --- capacity -------------------------------------------------------------
 
     /**
-     * How many more units of ONE player can finish an Advance movement here.
-     * The five-unit movement limit is distinct from the printed area capacity;
-     * it does not prohibit deploying or placing free units above five.
-     * @param {string} systemId @param {string} pos @param {number} [seat] whose units
+     * How many more units of ONE side can finish an Advance movement here: the
+     * five-unit limit is common to the allies of a team. The movement limit is
+     * distinct from the printed area capacity; it does not prohibit deploying or
+     * placing free units above five.
+     * @param {string} systemId @param {string} pos @param {number} [seat] whose side
      */
     unitLimit(systemId, pos, seat) {
         const area = this.area(systemId, pos);
         if (!area) return 0;
         if (seat === undefined || seat === null) return FS_RULES_CONFIG.AREA_MAX_UNITS;
-        const mine = this.unitsAt(systemId, pos).filter(u => u.seat === seat).length;
+        const teams = Teams.of(this.state);
+        const mine = this.unitsAt(systemId, pos).filter(u => teams.sameTeam(seat, u.seat)).length;
         return Math.max(0, FS_RULES_CONFIG.AREA_MAX_UNITS - mine);
     }
 
@@ -241,12 +244,13 @@ class Board {
     }
 
     /**
-     * The units of a player that will still stand here when the current combat
+     * The units of a side that will still stand here when the current combat
      * is cleaned up: the temporary pieces of its reinforcement tokens go back
      * to the supply before any battle that follows.
      */
     lastingUnitsAt(systemId, pos, seat) {
-        return this.unitsAt(systemId, pos).filter(u => u.seat === seat && !u.reinforcementCombat);
+        const teams = Teams.of(this.state);
+        return this.unitsAt(systemId, pos).filter(u => teams.sameTeam(seat, u.seat) && !u.reinforcementCombat);
     }
 
     /** Will `n` more lasting units of `seat` fit under the five-unit limit once the combat is cleaned up? */
@@ -268,7 +272,8 @@ class Board {
         const order = this.state.order;
         const limits = DeployLimits.of(order);
         if (limits && limits.capacityBonus) {
-            const city = this.structuresAt(systemId, pos).some(s => s.type === 'city' && s.seat === OrderContext.of(order).seat);
+            const owner = OrderContext.of(order).seat;
+            const city = this.structuresAt(systemId, pos).some(s => s.type === 'city' && Teams.of(this.state).sameTeam(s.seat, owner));
             if (city && limits.capacityFits(def)) {
                 cap += limits.capacityBonus;
                 if (limits.capacityMax) cap = Math.min(cap, limits.capacityMax);
@@ -363,9 +368,9 @@ class Board {
                 const byMarch = control !== 'friendly' && march > 0 && area && area.world
                     && !this.unitsAt(next.system, next.pos).length
                     && !this.structuresAt(next.system, next.pos).length;
-                // The team game: the way may lead through the world of a
-                // teammate (a world, never his fleet) — but never end in it.
-                const byMate = control !== 'friendly' && !!area && !!area.world
+                // The team game: an ally is a bridge — the way leads through the
+                // world he holds and through the void where his fleet stands.
+                const byMate = control !== 'friendly' && !!area
                     && this.areaState(seat, next.system, next.pos) === 'allied';
                 if (control !== 'friendly' && !byMarch && !byMate) {
                     // The one empty void the card opens — once per path.
@@ -385,17 +390,57 @@ class Board {
 
     // --- economy helpers ------------------------------------------------------
 
-    /** The materiel a player gains in the refresh phase from his friendly worlds. */
+    /**
+     * The materiel a player gains in the refresh phase from his friendly worlds.
+     * A world where both allies stand is shared: each gets half, and the odd
+     * point goes to the one who is earlier in the turn circle.
+     */
     materielIncome(seat) {
         let sum = 0;
         for (const sys of this.systems) {
             for (const area of sys.areas) {
                 if (!area.world) continue;
                 if (this.control(seat, sys.id, area.pos) !== 'friendly') continue;
-                sum += area.world.materiel || 0;
+                sum += this.shareOf(seat, sys.id, area.pos, area.world.materiel || 0);
             }
         }
         return sum;
+    }
+
+    /**
+     * The part of a world's value that one of the players standing in it takes:
+     * all of it for a lone holder, an equal part for each of the allies who share
+     * the world, the odd point for the first of them in the turn circle.
+     * @param {number} seat @param {string} systemId @param {string} pos @param {number} value
+     */
+    shareOf(seat, systemId, pos, value) {
+        const holders = [...this.warSeatsAt(systemId, pos)];
+        if (holders.length < 2) return value;
+        const circle = GamePhase.of(this.state).circle();
+        const rank = s => { const at = circle.indexOf(s); return at < 0 ? s + circle.length : at; };
+        holders.sort((a, b) => rank(a) - rank(b));
+        const part = Math.floor(value / holders.length);
+        const extra = value - part * holders.length;
+        return part + (holders.indexOf(seat) < extra ? 1 : 0);
+    }
+
+    /**
+     * The worlds a team holds: friendly to at least one of its players, each world once. A
+     * coalition gathers the assets of all of them with one dominate order; anywhere else the
+     * team is the seat alone, and these are his own friendly worlds.
+     * @param {number} seat
+     */
+    teamWorlds(seat) {
+        const seats = Teams.of(this.state).partners(seat);
+        const out = [];
+        for (const sys of this.systems) {
+            for (const area of sys.areas) {
+                if (!area.world) continue;
+                if (!seats.some(s => this.control(s, sys.id, area.pos) === 'friendly')) continue;
+                out.push({ system: sys.id, pos: area.pos, world: area.world });
+            }
+        }
+        return out;
     }
 
     /** The worlds a player holds alone, with their printed values. */

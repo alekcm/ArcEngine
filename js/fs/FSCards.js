@@ -139,13 +139,15 @@ class FSCombatDeck {
      * before, during and after the battle: the pile alone is smaller by the
      * hand, and a list that shrinks in a battle shows what the hand holds.
      * A card borrowed from the opponent («Мек бойз») is his, not a card of
-     * this deck.
+     * this deck. The table of a side is the deck of its FIGHTER: an ally who
+     * stands on the side and lays nothing keeps his own deck whole.
      * @returns {string[]}
      */
     whole() {
         const names = this.cards().slice();
         const combat = this.state.combat;
-        const side = combat ? CombatSides.sideOf(combat, this.player.seat) : null;
+        const side = combat && CombatSides.isFighter(combat, this.player.seat)
+            ? CombatSides.sideOf(combat, this.player.seat) : null;
         if (!side) return names;
         const table = CombatCards.of(combat);
         names.push(...table.hand(side));

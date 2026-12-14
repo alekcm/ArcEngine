@@ -7,6 +7,8 @@
 //  This temporarily edits the server file and starts a fresh server per case.
 //  Do not run it in parallel with other checks. The original file is restored
 //  after every mutation; both unmutated baselines must pass.
+//  The rows named "Команды 2×2: …" and "Коалиция: …" cover the team lobby of
+//  docs/forbidden-stars/18-team-play.md and 19-coalition.md.
 // ============================================================================
 import fs from 'node:fs';
 import path from 'node:path';
@@ -192,8 +194,8 @@ const TABLE = [
     // --- Командная игра 2×2: лобби хозяина, рассадка, отказы (docs/forbidden-stars/18-team-play.md) ---
     {
         name: "Команды 2×2: стол не пересаживается А, Б, А, Б",
-        old: "this.players = Teams.seatOrder(this.players.map(p => p.team)).map(index => this.players[index]);",
-        replacement: "this.players = this.players.slice();",
+        old: "        if (this.teams) {\n            this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);",
+        replacement: "        if (this.teams && this.coalition) {\n            this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);",
         expected: /за столом команды чередуются/,
     },
     {
@@ -204,14 +206,14 @@ const TABLE = [
     },
     {
         name: "Команды 2×2: партия начинается без команд",
-        old: "teams: this.teams ? Teams.tableTeams() : undefined });",
-        replacement: "teams: undefined });",
+        old: "            teams: this.teams ? Teams.tableTeams(this.players.length, this.coalition) : undefined,",
+        replacement: "            teams: this.teams && this.coalition ? Teams.tableTeams(this.players.length, this.coalition) : undefined,",
         expected: /партия командная/,
     },
     {
         name: "Команды 2×2: место без выбора садится всегда в А",
-        old: "p.team = sizes[1] < sizes[0] ? 1 : 0;",
-        replacement: "p.team = 0;",
+        old: "            p.team = sizes.indexOf(Math.min(...sizes));",
+        replacement: "            p.team = this.coalition ? sizes.indexOf(Math.min(...sizes)) : 0;",
         expected: /игроки разошлись по командам/,
     },
     {
@@ -228,9 +230,94 @@ const TABLE = [
     },
     {
         name: "Одновременный выбор карты: бот ждёт, пока шаг назовёт его сторону",
-        old: "const seat = FS_RULES.actingSeats(state).find(s => room.bots.has(s));",
-        replacement: "const seat = FS_RULES.actingSeats(state).slice(0, 1).find(s => room.bots.has(s));",
+        old: "const turn = FS_BOT.turn(state, s => room.bots.has(s), s => room.bots.get(s), (seat, e) => {",
+        replacement: "const turn = FS_BOT.turn(state, s => room.bots.has(s) && s === FS_RULES.activeSeat(state), s => room.bots.get(s), (seat, e) => {",
         expected: /бот-защитник сам кладёт карту/,
+    },
+    // --- Коалиция (docs/forbidden-stars/19-coalition.md): лобби хозяина, места, команды, партия ---
+    {
+        name: "Коалиция: мест за столом четыре, а не восемь",
+        old: "        return this.coalition ? FS_RULES.COALITION_TEAMS_MAX * FS_RULES.COALITION_TEAM_SIZE : 4;",
+        replacement: "        return 4;",
+        expected: /режим один: «Коалиция»|человек 5/,
+    },
+    {
+        name: "Коалиция: команд две, В и Г выбрать нельзя",
+        old: "        return this.coalition ? FS_RULES.COALITION_TEAMS_MAX : 2;",
+        replacement: "        return 2;",
+        expected: /гость выбрал команду Г/,
+    },
+    {
+        name: "Коалиция: нужных команд всегда две",
+        old: "        return this.coalition ? Math.max(FS_RULES.COALITION_TEAMS_MIN, Math.ceil(this.players.length / FS_RULES.COALITION_TEAM_SIZE)) : 2;",
+        replacement: "        return 2;",
+        expected: /три команды по двое/,
+    },
+    {
+        name: "Коалиция: нечётное число мест — партия",
+        old: "            if (n < FS_RULES.COALITION_TEAMS_MIN * FS_RULES.COALITION_TEAM_SIZE || n % FS_RULES.COALITION_TEAM_SIZE) {",
+        replacement: "            if (n < FS_RULES.COALITION_TEAMS_MIN * FS_RULES.COALITION_TEAM_SIZE) {",
+        expected: /пять мест — причина названа/,
+    },
+    {
+        name: "Коалиция: неровные команды запускаются",
+        old: "            if (!Teams.valid(picks, n, true)) {",
+        replacement: "            if (false) {",
+        expected: /трое в одной команде/,
+    },
+    {
+        name: "Коалиция: неизвестный режим принимается",
+        old: "            if (!['ffa', 'teams', 'coalition'].includes(msg.mode)) {",
+        replacement: "            if (false) {",
+        expected: /неизвестный режим/,
+    },
+    {
+        name: "Коалиция: любая карта принимается",
+        old: "            if (msg.map !== 1 && msg.map !== 2) {",
+        replacement: "            if (false) {",
+        expected: /неизвестная карта/,
+    },
+    {
+        name: "Коалиция: партия начинается без признака «Коалиции»",
+        old: "            coalition: this.coalition ? { map: this.map } : undefined });",
+        replacement: "            coalition: undefined });",
+        expected: /партия командная/,
+    },
+    {
+        name: "Коалиция: партия всегда на первой карте",
+        old: "            coalition: this.coalition ? { map: this.map } : undefined });",
+        replacement: "            coalition: this.coalition ? { map: 1 } : undefined });",
+        expected: /признак «Коалиции» и карта/,
+    },
+    {
+        name: "Коалиция: стол не рассажен по командам А, Б, В, Г, А, Б, В, Г",
+        old: "        if (this.teams) {\n            this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);",
+        replacement: "        if (this.teams && !this.coalition) {\n            this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);",
+        expected: /места по порядку|команды мест: А, Б, В, Г|партия командная/,
+    },
+    {
+        name: "Коалиция: команды мест в партии считаются на две",
+        old: "            teams: this.teams ? Teams.tableTeams(this.players.length, this.coalition) : undefined,",
+        replacement: "            teams: this.teams ? Teams.tableTeams(this.players.length) : undefined,",
+        expected: /партия командная/,
+    },
+    {
+        name: "Коалиция: пятого человека в комнату не пускают",
+        old: "        if (!known && room.players.length >= room.maxSeats()) {",
+        replacement: "        if (!known && room.players.length >= 4) {",
+        expected: /человек 5|получил место/,
+    },
+    {
+        name: "Коалиция: девятый бот принимается",
+        old: "        if (room.players.length >= room.maxSeats()) {\n            ws.send({ t: 'err', msg: room.coalition ? 'В Коалиции",
+        replacement: "        if (room.players.length >= room.maxSeats() + (room.coalition ? 1 : 0)) {\n            ws.send({ t: 'err', msg: room.coalition ? 'В Коалиции",
+        expected: /девятый бот/,
+    },
+    {
+        name: "Коалиция: место без выбора садится не в самую короткую команду",
+        old: "            p.team = sizes.indexOf(Math.min(...sizes));",
+        replacement: "            p.team = 0;",
+        expected: /игроки разошлись по командам|бот садится в самую короткую/,
     },
 ];
 

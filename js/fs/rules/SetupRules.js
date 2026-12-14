@@ -47,7 +47,9 @@ class SetupRules {
         // the colour of a player is his primary paint — the flags, the order
         // tokens and the panels tell the two apart.
         const factionOf = (p, seat) => this.engine.factionById(p.faction) || FS_CATALOG.factions[seat];
-        const primaries = FS_CATALOG.autoPrimaries(players.map((p, seat) => ({ seat, faction: factionOf(p, seat).id, palette: p.palette })));
+        // A team game paints the table by teams (two close muted shades each, see TEAM_PAINTS).
+        const teamPaint = Teams.valid(opts.teams, count, !!opts.coalition) ? opts.teams : undefined;
+        const primaries = FS_CATALOG.autoPrimaries(players.map((p, seat) => ({ seat, faction: factionOf(p, seat).id, palette: p.palette })), teamPaint);
         players.forEach((p, seat) => {
             const faction = factionOf(p, seat);
             const palette = this.engine.normalizePalette(p.palette, primaries.get(seat) || faction.color);
@@ -113,27 +115,48 @@ class SetupRules {
             state.players[seat].eventDeckInitialized = false;
         });
 
-        // The team game seats four players as two teams of two. A split that is
-        // not two and two leaves the party a free-for-all.
+        // The team game seats four players as two teams of two, the coalition two to four teams
+        // of two. A split that is not legal leaves the party a free-for-all.
         const teams = Teams.of(state);
-        if (opts.teams) teams.assign(opts.teams);
+        if (opts.teams) teams.assign(opts.teams, opts.coalition);
+        if (teams.coalition) this.pourStocks(state);
 
         // --- the tiles: every player gets their home tile and two base tiles
         // A and B are the two faces of one physical tile, not separate tiles.
         const base = this.engine.shuffle(state, FS_CATALOG.tiles.filter(t => !t.home && /A$/.test(t.id)));
         const tiles = [];
-        for (let seat = 0; seat < count; seat++) {
-            const home = FS_CATALOG.tiles.find(t => t.home === state.players[seat].faction);
-            const mine = [];
-            if (home) mine.push(home);
-            mine.push(base[seat * 2], base[seat * 2 + 1]);
-            for (const t of mine) if (t) tiles.push({ tile: t, seat });
+        let neutral = null;
+        if (teams.coalition) {
+            // The coalition lays the tiles of a TEAM: the home tiles of both players and the
+            // random ones (one on map 1, two on map 2); the neutral tile of two teams on
+            // map 2 lies apart. The owner of a tile is the player whose turn of laying it is.
+            let drawn = 0;
+            for (const side of teams.sides()) {
+                const list = [];
+                for (const seat of side) {
+                    const home = FS_CATALOG.tiles.find(t => t.home === state.players[seat].faction);
+                    if (home) list.push(home);
+                }
+                for (let i = 0; i < teams.tilesPerTeam - 2; i++) if (base[drawn]) list.push(base[drawn++]);
+                const first = teams.firstOf(side[0]);
+                const pair = [first, side.find(s => s !== first)];
+                list.forEach((tile, i) => tiles.push({ tile, seat: pair[i % 2] }));
+            }
+            if (teams.neutralTiles) neutral = base[drawn++] || null;
+        } else {
+            for (let seat = 0; seat < count; seat++) {
+                const home = FS_CATALOG.tiles.find(t => t.home === state.players[seat].faction);
+                const mine = [];
+                if (home) mine.push(home);
+                mine.push(base[seat * 2], base[seat * 2 + 1]);
+                for (const t of mine) if (t) tiles.push({ tile: t, seat });
+            }
         }
 
         // --- the board. Online games use the actual placement phase: players take turns,
         // choosing one of their three tiles and an adjacent empty cell. The old automatic
         // composition remains available to deterministic simulations and the rules audit.
-        const rows = this.engine.LAYOUTS[count] || this.engine.LAYOUTS[2];
+        const rows = teams.layoutRows();
         const cells = [];
         rows.forEach((n, r) => { for (let c = 0; c < n; c++) cells.push({ row: r, col: c }); });
         const seatOrder = [];
@@ -145,6 +168,7 @@ class SetupRules {
         // has six tokens on the board, and the tokens of a team are common.
         for (const p of state.players) {
             p.objectivePool = [];
+            if (teams.coalition) continue;
             for (const opponent of state.players) {
                 if (opponent.seat === p.seat) continue;
                 if (!teams.active) p.objectivePool.push(opponent.seat, opponent.seat);
@@ -153,10 +177,23 @@ class SetupRules {
                 }
             }
         }
+        if (teams.coalition) {
+            // A coalition team places the tokens of the OTHER teams, as one pool kept by its
+            // holder: each player of a foe team gives it his tokens — one (map 1) or two (the
+            // four tokens a team has on map 2).
+            const sides = teams.sides();
+            for (const side of sides) {
+                const pool = state.players[teams.holder(side[0])].objectivePool;
+                for (const foe of sides) {
+                    if (foe === side) continue;
+                    for (const owner of foe) for (let i = 0; i < teams.tokensPerMember(); i++) pool.push(owner);
+                }
+            }
+        }
 
         if (opts.interactiveSetup) {
             const hands = Array.from({ length: count }, () => []);
-            for (const entry of tiles) hands[entry.seat].push(entry.tile.id);
+            for (const entry of tiles) hands[teams.holder(entry.seat)].push(entry.tile.id);
             const center = { row: 0, col: 0 };
             state.setup = {
                 hands,
@@ -170,6 +207,19 @@ class SetupRules {
                 turn: seatOrder[0],
                 center,
             };
+            if (teams.coalition) {
+                // The coalition lays its systems in its own order, and the neutral tile of
+                // map 2 with two teams already lies in the middle of the galaxy.
+                state.setup.pickSeq = teams.pickOrder();
+                state.setup.pickIndex = 0;
+                state.setup.turn = state.setup.pickSeq[0];
+                state.setup.stormSeq = teams.stormOrder();
+                if (neutral) {
+                    const middle = { row: rows.length >> 1, col: rows[0] >> 1 };
+                    state.systems.push(this.createSystemFromTile(state, neutral, null, middle.row, middle.col));
+                    state.setup.centre = middle;
+                }
+            }
             if (variant === 'blitz') {
                 state.setup.blitzDraft = {
                     availableSuits: FS_REQUISITIONS.suits.map(suit => suit.id),
@@ -187,12 +237,19 @@ class SetupRules {
             }
         } else {
             let ti = 0;
+            const middle = neutral ? { row: rows.length >> 1, col: rows[0] >> 1 } : null;
             for (const cell of cells) {
+                // The neutral tile of map 2 lies in the middle and has no forces and no tokens.
+                if (middle && cell.row === middle.row && cell.col === middle.col) {
+                    state.systems.push(this.createSystemFromTile(state, neutral, null, cell.row, cell.col));
+                    continue;
+                }
                 const entry = tiles[ti++];
                 if (!entry) continue;
                 const sys = this.createSystemFromTile(state, entry.tile, entry.seat, cell.row, cell.col);
                 state.systems.push(sys);
-                this.placeInitialForces(state, entry.seat, sys);
+                // Both players of a coalition team place their forces on every system of the team.
+                for (const seat of [entry.seat].concat(teams.mates(entry.seat))) this.placeInitialForces(state, seat, sys);
                 state.players[entry.seat].placed++;
                 this.placeSetupObjectives(state, sys);
             }
@@ -333,11 +390,12 @@ class SetupRules {
 
     placeSetupObjectives(state, sys) {
         const owner = sys.owner, used = new Set();
+        const teams = Teams.of(state);
         for (const area of sys.areas) {
             if (!area.world || !area.world.objective) continue;
             const tokenSeat = this.pickObjectiveToken(state, owner, used);
             if (tokenSeat == null) continue;
-            used.add(tokenSeat);
+            used.add(teams.tokenSlot(tokenSeat));
             state.objectives.push(this.objectiveToken(state, tokenSeat, sys.id, area.pos));
         }
     }
@@ -362,7 +420,11 @@ class SetupRules {
                 const all = state.systems.concat([cell]);
                 const height = Math.max(...all.map(s => s.row)) - Math.min(...all.map(s => s.row)) + 1;
                 const width = Math.max(...all.map(s => s.col)) - Math.min(...all.map(s => s.col)) + 1;
-                const short = state.players.length, long = 3;
+                const [short, long] = Teams.of(state).boardBox();
+                // The coalition with two teams on map 2 builds around the neutral tile: the
+                // galaxy is the three by three squares of it.
+                const centre = state.setup && state.setup.centre;
+                if (centre && (Math.abs(cell.row - centre.row) > 1 || Math.abs(cell.col - centre.col) > 1)) continue;
                 if ((height <= short && width <= long) || (height <= long && width <= short)) candidates.set(key, cell);
             }
         }
@@ -444,21 +506,29 @@ class SetupRules {
         return { ok: true };
     }
 
-    setupForcesFit(state, seat, chosenTile = null, chosenIndex = -1, handIds = null) {
-        const initial = state.players[seat].initialForces;
+    setupForcesFit(state, seat, chosenTile = null, chosenIndex = -1, handIds = null, scope = null) {
+        // The two players of a coalition team place their forces on the same systems and
+        // their capacity is common: what is left of both must fit on the tiles that remain.
+        // `scope.alone` counts the player's own leftovers only; `scope.here` adds the room left
+        // on the system being filled (his teammate will still place his forces on it).
+        const mates = scope && scope.alone ? [seat] : Teams.of(state).partners(seat);
         // The bot sees the same physical hand under `view.setup.hand`, while
         // the server state stores it as `setup.hands[seat]`. Accept that view
         // explicitly so bot scoring uses the very same fit rule as the command.
         const hand = Array.isArray(handIds) ? handIds : BoardSetup.of(state).hand(seat);
         const future = hand.filter((_, i) => i !== chosenIndex).map(id => this.engine.tileFaces(id));
         if (chosenTile) future.push([chosenTile]);
-        let needGround = 0, needShips = 0;
-        for (const [id, n] of Object.entries(initial.units)) {
-            const def = this.engine.unitDef(state, seat, id);
-            if (def && def.type === 'ship') needShips += n;
-            else needGround += n;
+        if (scope && scope.here) future.push([this.roomOf(state, scope.here)]);
+        let needGround = 0, needShips = 0, structures = 0;
+        for (const mate of mates) {
+            const initial = state.players[mate].initialForces;
+            for (const [id, n] of Object.entries(initial.units)) {
+                const def = this.engine.unitDef(state, mate, id);
+                if (def && def.type === 'ship') needShips += n;
+                else needGround += n;
+            }
+            structures += Object.values(initial.structures).reduce((sum, n) => sum + n, 0);
         }
-        const structures = Object.values(initial.structures).reduce((sum, n) => sum + n, 0);
         // A face is one indivisible choice: do not combine the best capacity of
         // one side with the best ship/structure capacity of the other side.
         const fits = (index, ground, ships, worlds) => {
@@ -481,9 +551,38 @@ class SetupRules {
         return fits(0, 0, 0, 0);
     }
 
+    /**
+     * What is left of a system being filled, as a one-sided tile: the free capacity of each of
+     * its areas and the worlds that carry no structure yet.
+     * @param {any} state @param {string} systemId
+     */
+    roomOf(state, systemId) {
+        const sys = this.engine.system(state, systemId);
+        const areas = (sys ? sys.areas : []).map(area => {
+            const free = Math.max(0, this.engine.capacity(state, systemId, area.pos) - this.engine.unitsAt(state, systemId, area.pos).length);
+            if (!area.world) return { world: null, capacity: free };
+            return { world: { capacity: free }, structureAvailable: !this.engine.hasStructure(state, systemId, area.pos) };
+        });
+        return { areas };
+    }
+
     cmdFinishSetupForces(state, seat) {
         const error = this.setupGuard(state, seat, 'forces');
         if (error) return error;
+        const board0 = BoardSetup.of(state);
+        // The coalition: the teammate of the player who laid the system places his forces on it
+        // next; the rest of the forces is checked when both are done.
+        if (!board0.lastForces) {
+            // What the layer leaves must fit on the tiles still to come (he will not place again),
+            // and what the two of them leave on those and on the rest of this system.
+            if (!this.setupForcesFit(state, seat, null, -1, null, { alone: true })
+                || !this.setupForcesFit(state, seat, null, -1, null, { here: board0.currentSystem })) {
+                return { ok: false, error: 'Оставшиеся начальные силы команды не поместятся на этом и следующих тайлах. Разместите больше фигур здесь или уберите и переставьте их.' };
+            }
+            board0.passForces();
+            return { ok: true };
+        }
+        board0.backToLayer();
         if (!this.setupForcesFit(state, seat)) return { ok: false, error: 'Оставшиеся начальные силы не поместятся на следующих тайлах. Разместите больше фигур здесь или уберите и переставьте их.' };
         BoardSetup.of(state).setStage(BoardSetup.OBJECTIVES);
         if (!this.setupObjectiveOptions(state).length) this.advanceSetupTurn(state);
@@ -501,16 +600,17 @@ class SetupRules {
         const board = BoardSetup.of(state);
         if (!board.is(BoardSetup.OBJECTIVES)) return [];
         const sys = this.engine.system(state, board.currentSystem);
-        const pool = state.players[board.turn].objectivePool;
+        const teams = Teams.of(state);
+        const pool = state.players[teams.holder(board.turn)].objectivePool;
         const here = state.objectives.filter(o => o.system === sys.id);
-        const used = new Set(here.map(o => this.engine.objectiveOwnerSeat(state, o)));
+        const used = new Set(here.map(o => teams.tokenSlot(this.engine.objectiveOwnerSeat(state, o))));
         const occupied = new Set(here.map(o => o.area));
         const areas = sys.areas.filter(a => a.world && a.world.objective && !occupied.has(a.pos)).map(a => a.pos);
         if (!areas.length || !pool.length) return [];
         const counts = new Map();
         for (const owner of pool) counts.set(owner, (counts.get(owner) || 0) + 1);
         const max = Math.max(...counts.values());
-        return [...counts.keys()].filter(owner => counts.get(owner) === max && !used.has(owner))
+        return [...counts.keys()].filter(owner => counts.get(owner) === max && !used.has(teams.tokenSlot(owner)))
             .sort((a, b) => a - b)
             .map(owner => ({ seat: owner, faction: state.players[owner].faction, name: state.players[owner].name, areas }));
     }
@@ -531,7 +631,7 @@ class SetupRules {
         const found = this.setupObjectiveOptionFor(state, cmd);
         const option = found.option && found.option.areas.includes(cmd.pos) ? found.option : null;
         if (!option) return { ok: false, error: found.error || 'Выберите допустимый жетон и свободное место цели на текущем тайле.' };
-        const pool = state.players[seat].objectivePool;
+        const pool = state.players[Teams.of(state).holder(seat)].objectivePool;
         pool.splice(pool.indexOf(option.seat), 1);
         state.objectives.push(this.objectiveToken(state, option.seat, BoardSetup.of(state).currentSystem, cmd.pos));
         if (!this.setupObjectiveOptions(state).length) this.advanceSetupTurn(state);
@@ -541,8 +641,7 @@ class SetupRules {
     advanceSetupTurn(state) {
         const board = BoardSetup.of(state);
         if (board.tilesDone) {
-            board.setStage(BoardSetup.STORMS).setCurrentSystem(null);
-            if (board.record) board.record.stormsPlaced = 0;
+            board.startStorms();
             this.engine.log(state, -1, 'Расстановка варп-штормов: начиная с последнего игрока против часовой стрелки.');
             return;
         }
@@ -617,8 +716,27 @@ class SetupRules {
         return { ok: true };
     }
 
+    /**
+     * The two players of a coalition team start with one stock: the materiel and the tokens
+     * each was dealt, added up (a token over the limit of a kind is lost). Called once, as the
+     * teams are seated.
+     * @param {any} state
+     */
+    pourStocks(state) {
+        const teams = Teams.of(state);
+        for (const side of teams.sides()) {
+            const records = side.map(seat => state.players[seat]);
+            const sum = pick => records.reduce((n, r) => n + (pick(r) || 0), 0);
+            const materiel = sum(r => r.materiel);
+            const tokens = FS_ASSET_KINDS.map(kind => [kind, sum(r => (r.assets || {})[kind])]);
+            const keeper = this.engine.player(state, teams.holder(side[0]));
+            keeper.setMateriel(materiel);
+            for (const [kind, n] of tokens) keeper.setAsset(kind, Math.min(n, keeper.assetLimit(kind)));
+        }
+    }
+
     finishBoardSetup(state, automatic = true) {
-        const count = state.players.length;
+        const count = Teams.of(state).stormCount();
         const shuffled = automatic ? this.engine.shuffle(state, this.engine.allEdges(state)) : [];
         for (let i = 0; automatic && i < count && i < shuffled.length; i++) {
             const storm = FS_WARP_STORMS.create(state, this.engine.uid(state, 'storm'), shuffled[i]);
@@ -659,10 +777,11 @@ class SetupRules {
     // The owner (seat) whose token the automatic composition puts next; null
     // when nothing fits. `used` — the owners already present on this tile.
     pickObjectiveToken(state, seat, used) {
-        const p = state.players[seat];
+        const teams = Teams.of(state);
+        const p = state.players[teams.holder(seat)];
         const counts = new Map();
         for (const owner of p.objectivePool) counts.set(owner, (counts.get(owner) || 0) + 1);
-        const candidates = [...counts.keys()].filter(owner => !used.has(owner) && counts.get(owner) > 0);
+        const candidates = [...counts.keys()].filter(owner => !used.has(teams.tokenSlot(owner)) && counts.get(owner) > 0);
         if (!candidates.length) return null;
         // The owner with the most tokens first; the lower seat on a tie.
         candidates.sort((a, b) => (counts.get(b) - counts.get(a)) || (a - b));

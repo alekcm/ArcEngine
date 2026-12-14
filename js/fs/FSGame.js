@@ -228,6 +228,9 @@ class FSGame {
             this.lobby.start = msg.start || { ok: false, msg: '' };
             this.lobby.rounds = Number(msg.rounds) || this.lobby.rounds || FS_RULES_CONFIG.ROUNDS;
             this.lobby.teams = !!msg.teams;
+            this.lobby.party = msg.party === 'coalition' || msg.party === 'teams' ? msg.party : msg.teams ? 'teams' : 'ffa';
+            this.lobby.map = msg.map === 2 ? 2 : 1;
+            this.lobby.maxSeats = Number(msg.maxSeats) || 4;
             if (msg.bots) this.lobby.bots = msg.bots;
             // The server's record of this seat is the truth: after a page reload
             // the faction and the readiness come back from the list, and a
@@ -311,6 +314,10 @@ class FSGame {
             start: this.lobby.start || { ok: false, msg: '' },
             rounds: this.lobby.rounds || FS_RULES_CONFIG.ROUNDS,
             teams: !!this.lobby.teams,
+            // ONE mode of the party: 'ffa', 'teams' (2×2) or 'coalition'; the map of the coalition.
+            party: this.lobby.party || (this.lobby.teams ? 'teams' : 'ffa'),
+            map: this.lobby.map === 2 ? 2 : 1,
+            maxSeats: this.lobby.maxSeats || 4,
             bots: this.lobby.bots || null,
             players: this.lobby.players,
             factions: this.lobby.factions,
@@ -345,11 +352,17 @@ class FSGame {
                 this.status = '';
                 this.net.options({ rounds: n });
             },
-            // «2×2»: the host switches the team game; each player picks his team.
-            onTeams: on => {
+            // «2×2» and «Коалиция»: the host chooses the mode of the party (one of three) and
+            // the map of the coalition; each player picks his team.
+            onParty: party => {
                 if (!this.net) return;
                 this.status = '';
-                this.net.options({ teams: !!on });
+                this.net.options({ mode: party });
+            },
+            onMap: map => {
+                if (!this.net) return;
+                this.status = '';
+                this.net.options({ map });
             },
             onTeam: team => {
                 if (!this.net) return;
@@ -742,11 +755,9 @@ class FSGame {
         }
         if (s.orderTrimPending || s.eventTrimPending || s.quickResponseTrimPending
             || s.effectCombatTrimOwner !== undefined) {
-            const entry = FS_RULES.trimQueue(s).entries()[0];
-            const player = entry && s.players[entry.seat];
             ctx.panelClass = 'is-trim';
             ctx.title = 'Сверх вместимости';
-            ctx.text = 'Ожидаем, пока ' + (player ? player.name : 'игрок') + ' выберет лишние отряды.';
+            ctx.text = this.trimWaitText(s);
             this.mode = 'idle';
             this.trimPick = [];
             ctx.mode = this.mode;
@@ -796,7 +807,11 @@ class FSGame {
         }
         // The order that is being resolved. A test battle has no order of its own:
         // its whole interface is the combat below.
-        if (s.order && OrderContext.of(s.order).isSeat(me) && !BattleTest.of(s).active) {
+        // In the coalition the teammate of the owner works under the order as well, in the steps
+        // both players take part in (the owner alone ends the order).
+        const orderContext = s.order ? OrderContext.of(s.order) : null;
+        const worksHere = !!orderContext && (orderContext.isSeat(me) || (orderContext.acts(me) && FS_RULES.teammateWorks(s, me)));
+        if (worksHere && !BattleTest.of(s).active) {
             if (OrderContext.of(s.order).isKind('advance')) this.panelAdvance(s, ctx);
             if (PhasePlan.of(s.order).is('guardDeploy')) this.panelGuardDeploy(s, ctx);
             else if (OrderContext.of(s.order).isKind('deploy')) this.panelDeploy(s, ctx);
@@ -812,7 +827,7 @@ class FSGame {
                 const kind = u.order || (c && c.order);
                 // An orbital upgrade is played during the strike of an advance,
                 // any other one during the order printed on the card.
-                const right = !kind || (s.order && OrderContext.of(s.order).isSeat(me)
+                const right = !kind || (s.order && OrderContext.of(s.order).acts(me)
                     && (kind === 'orbital' ? PhasePlan.of(s.order).is('strike') : OrderContext.of(s.order).isKind(kind)));
                 if (!right || u.name === 'Рейд корсаров'
                     || (u.name === 'Святой трубопровод' && !FS_RULES.pipelineReady(s, me))) continue;
@@ -1149,7 +1164,7 @@ class FSGame {
             const me = Seat.of(s).me;
             if (!s) return;
             // Отмена работает и в начале боя: пока в нём ничего не сделано.
-            const mine = s.order && OrderContext.of(s.order).isSeat(me) && OrderContext.of(s.order).isKind('advance')
+            const mine = s.order && OrderContext.of(s.order).acts(me) && OrderContext.of(s.order).isKind('advance')
                 && !(s.combat && s.combat.effectInitiated)
                 && (PhasePlan.of(s.order).is('move') || PhasePlan.of(s.order).is('combat'));
             if (mine && MarchPlan.of(s.order).steps.length) {
@@ -1413,11 +1428,16 @@ class FSGame {
                     onClick: () => { this.clearSelection(); this.refresh(); },
                 });
             }
-            ctx.actions.push({
-                kind: 'primary', icon: 'ui.next',
-                label: step === 'ships' ? 'Закончить движение кораблей' : 'Закончить движение',
-                onClick: () => this.net.cmd({ type: 'endAdvance' }),
-            });
+            // The owner of the token alone ends the movement; his teammate moves his own pieces.
+            if (OrderContext.of(order).isSeat(me)) {
+                ctx.actions.push({
+                    kind: 'primary', icon: 'ui.next',
+                    label: step === 'ships' ? 'Закончить движение кораблей' : 'Закончить движение',
+                    onClick: () => this.net.cmd({ type: 'endAdvance' }),
+                });
+            } else {
+                ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': шаги и конец движения решает он, вы двигаете свои отряды.';
+            }
             if (march.steps.length) {
                 // Отмена возвращает и шаг приказа: марш кораблей — снова шаг 1.
                 const steps = march.steps;
@@ -1526,9 +1546,22 @@ class FSGame {
     //
     // The rule never takes the troops of a player away behind his back: he chooses
     // which models go back to the supply. The choice is made on the board — the
-    // over-full area is ringed and a click on a model sends it away.
+    // over-full area is ringed and a click on a model sends it away. The allies of a
+    // team share the capacity and settle the excess between themselves: any of them
+    // may send any unit of the team away, and the others see who is asked.
+
+    /** What the others read while the excess is settled: who is asked. */
+    trimWaitText(s) {
+        const queue = FS_RULES.trimQueue(s);
+        const entry = queue.entries()[0];
+        const names = (entry ? queue.seatsOf(entry) : []).map(seat => s.players[seat] && s.players[seat].name).filter(Boolean);
+        return 'Ожидаем, пока ' + (names.length ? names.join(' или ') : 'игрок') + ' выберет лишние отряды.';
+    }
+
+    /** The panel of a player who may settle the excess of an area. */
     panelTrim(s, ctx) {
         const me = Seat.of(s).me;
+        const teams = Teams.of(s);
         const entry = FS_RULES.trimQueue(s).entryOf(me);
         this.mode = 'trim';
         ctx.panelClass = 'is-trim';
@@ -1536,7 +1569,9 @@ class FSGame {
         ctx.text = 'Щёлкните по своему отряду на доске — он вернётся в запас.';
         const sys = entry ? Board.of(s).system(entry.system) : null;
         const area = sys && entry ? sys.areas.find(a => a.pos === entry.pos) : null;
-        const mine = entry ? s.units.filter(u => u.seat === me && u.system === entry.system && u.area === entry.pos) : [];
+        // The allies share the capacity of the area and settle the excess between themselves:
+        // the units of the whole team count, and any of them may go.
+        const mine = entry ? s.units.filter(u => teams.sameTeam(u.seat, me) && u.system === entry.system && u.area === entry.pos) : [];
         ctx.status = entry
             ? (area && area.world ? area.world.name : (sys ? sys.tile : 'область'))
                 + ' · отрядов ' + mine.length + ' · вместимость ' + entry.cap
@@ -1546,17 +1581,19 @@ class FSGame {
         // only marks them, nothing leaves the board until the player agrees.
         const excess = entry ? Math.max(0, mine.length - entry.cap) : 0;
         this.trimPick = (this.trimPick || []).filter(id => mine.some(u => u.id === id)).slice(0, excess);
+        const crew = teams.active;
         ctx.text = this.trimPick.length
             ? 'Отмечено ' + this.trimPick.length + ' из ' + excess + '. Подтвердите — и они вернутся в запас.'
             : (excess > 0
                 ? 'В области больше отрядов, чем она вмещает: лишние ' + excess
                     + ' погибнут. Отметьте мышью, кого отправить в запас, и подтвердите.'
-                : 'Отметьте мышью своих отрядов, кого отправить в запас, и подтвердите.');
-        // One chip per kind of model: a click marks one model of that kind.
+                : 'Отметьте мышью отряды, которые уйдут в запас, и подтвердите.')
+                + (crew ? ' Вместимость общая на команду: уйти может любой отряд союзников, свой или чужой, — выбирайте вместе.' : '');
+        // One chip per kind of model and owner: a click marks one model of that kind.
         const kinds = new Map();
         for (const u of mine) {
             const def = FS_RULES.unitOf(s, u);
-            const name = def ? def.name : u.id;
+            const name = (def ? def.name : u.id) + (u.seat === me ? '' : ' · ' + (s.players[u.seat] ? s.players[u.seat].name : 'союзник'));
             if (!kinds.has(name)) kinds.set(name, []);
             kinds.get(name).push(u);
         }
@@ -1602,11 +1639,12 @@ class FSGame {
         const st = StrikeDamage.of(s);
         this.mode = 'strike-damage';
         ctx.title = 'Урон с орбиты';
-        ctx.text = 'Щёлкните по своему отряду или бастиону — он принимает удар.';
+        ctx.text = 'Щёлкните по своему отряду или бастиону — он принимает удар. Союзники на этом мире — одна сторона: удар принимают и их отряды.';
         const sys = Board.of(s).system(st.system);
         const area = sys ? sys.areas.find(a => a.pos === st.pos) : null;
-        const mine = s.units.filter(u => u.seat === me && st.aimedAt(u.system, u.area));
-        const bastions = s.structures.filter(x => x.seat === me && x.type === 'bastion' && st.aimedAt(x.system, x.area));
+        const teams = Teams.of(s);
+        const mine = s.units.filter(u => teams.sameTeam(u.seat, me) && st.aimedAt(u.system, u.area));
+        const bastions = s.structures.filter(x => teams.sameTeam(x.seat, me) && x.type === 'bastion' && st.aimedAt(x.system, x.area));
         const first = st.untouched && mine.some(u => u.id === st.first) ? st.first : null;
         ctx.status = 'Ударов осталось: ' + st.left
             + (area && area.world ? ' · ' + area.world.name : '');
@@ -1672,9 +1710,12 @@ class FSGame {
         const deal = OrderDeal.of(order);
         const canStructureFirst = deal.structureFirst && step === 'units';
         ctx.title = 'Развёртывание';
+        const coalition = Teams.of(s).coalition;
         ctx.text = step === 'units'
             ? 'Сначала отряды: ставьте сколько нужно, материя спишется в конце приказа.'
-            : 'Теперь постройка — одна на приказ.';
+            : (coalition
+                ? 'Теперь постройка — одна на всю команду. Город личный или общий: общий стоит вдвое дороже, принадлежит команде, и его уровень командования идёт обоим.'
+                : 'Теперь постройка — одна на приказ.');
         ctx.status = this.status || ('Материя: ' + p.materiel
             + (spent ? ' · в приказе: ' + spent : '')
             + (step === 'units' ? ' · лимит развёртывания: ' + limit : ''));
@@ -1737,19 +1778,24 @@ class FSGame {
         // The structure: the second step of the order (or the first one with the
         // card of the Orks "Строй быстрее!").
         if (step === 'structures' || canStructureFirst) {
-            for (const type of ['city', 'factory', 'bastion']) {
+            // The coalition builds one structure a team, and a city comes in two kinds: the
+            // personal one and the shared one that costs twice as much and belongs to the team.
+            const kinds = [{ type: 'city', shared: false }];
+            if (FS_RULES.canShareCity(s, 'city').ok) kinds.push({ type: 'city', shared: true });
+            kinds.push({ type: 'factory', shared: false }, { type: 'bastion', shared: false });
+            for (const { type, shared } of kinds) {
                 const can = FS_RULES.canTakeStructure(s, me, type);
                 const free = deal.isFree(type);
-                const price = free ? 0 : FS_RULES.structurePrice(s, me, type, { cache: opts.cache });
-                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !free);
+                const price = FS_RULES.structureCost(s, me, type, { cache: opts.cache, shared, free });
+                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));
                 ctx.actions.push({
-                    kind: 'pick', icon: 'mark.city', label: FS_RULES.structureName(type),
-                    hint: free ? 'бесплатно' : price + ' материи' + (can.ok ? '' : ' · ' + can.error),
+                    kind: 'pick', icon: 'mark.city', label: FS_RULES.structureName(type, shared),
+                    hint: (free && !price ? 'бесплатно' : price + ' материи') + (shared ? ' · на всю команду' : '') + (can.ok ? '' : ' · ' + can.error),
                     enabled: !blocked,
-                    selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type,
+                    selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type && !!this.pending.shared === shared,
                     onClick: () => {
                         this.mode = 'placeStructure';
-                        this.pending = { structure: type, cache: opts.cache };
+                        this.pending = { structure: type, shared, cache: opts.cache };
                         this.highlightPlace(null);
                         this.refresh();
                     },
@@ -1763,7 +1809,10 @@ class FSGame {
                 onClick: () => this.net.cmd({ type: 'undoPurchase' }),
             });
         }
-        if (step === 'units') {
+        // The owner of the token alone moves the order on and ends it.
+        if (!OrderContext.of(order).isSeat(me)) {
+            ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': вы покупаете из общей материи, закончит приказ он.';
+        } else if (step === 'units') {
             ctx.actions.push({
                 kind: 'primary', icon: 'ui.next', label: 'Закончить размещение отрядов',
                 onClick: () => this.net.cmd({ type: 'deployStructures' }),
@@ -1982,7 +2031,7 @@ class FSGame {
         const mkRow = (c, kind) => {
             const cost = costOf(c);
             const owned = kind === 'order' ? ownedOrder.has(c.name) : (deckCounts[c.name] || 0) >= 2;
-            const purchases = UpgradeOrder.of(order);
+            const purchases = UpgradeOrder.of(order, me);
         const bought = kind === 'order' ? !!(purchases && purchases.orderCard) : !!(purchases && purchases.combat);
             let locked = null;
             let reason = '';
@@ -2033,7 +2082,7 @@ class FSGame {
         } : null;
         // The status line above says exactly what to do next — buy order.
         // The buttons of the bottom-left corner — always finishable.
-        const boughtNow = UpgradeOrder.of(order);
+        const boughtNow = UpgradeOrder.of(order, me);
         const combatBought = !!(boughtNow && boughtNow.combat);
         const orderBought = !!(boughtNow && boughtNow.orderCard);
         const combatName = combatBought && boughtNow.combatBuy ? boughtNow.combatBuy.card : null;
@@ -2058,7 +2107,8 @@ class FSGame {
                 icon: 'ui.next',
                 kind: 'primary',
                 label: 'Закончить приказ Улучшение',
-                enabled: true,
+                // The owner of the token ends the order; his teammate only buys.
+                enabled: OrderContext.of(order).isSeat(me),
                 onClick: () => this.net.cmd({ type: 'finishStrategize' }),
             },
         ];
@@ -2082,9 +2132,9 @@ class FSGame {
     confirmUpgrade(kind) {
         const s = this.state;
         const me = Seat.of(s).me;
-        if (!s || !s.order || !OrderContext.of(s.order).isKind('strategize') || !OrderContext.of(s.order).isSeat(me)) return;
+        if (!s || !s.order || !OrderContext.of(s.order).isKind('strategize') || !OrderContext.of(s.order).acts(me)) return;
         const p = s.players[me];
-        const bought = UpgradeOrder.of(s.order);
+        const bought = UpgradeOrder.of(s.order, me);
         if (kind === 'combat') {
             if (bought && bought.combat) {
                 const card = bought.combatBuy ? bought.combatBuy.card : null;
@@ -2352,6 +2402,8 @@ class FSGame {
             const seat = CombatSides.seatOf(c, id);
             const p = s.players[seat] || {};
             const values = FS_RULES.combatValues(s, id);
+            // The allies of a side are one name on the score: the fighter and his mate.
+            const crew = CombatSides.seatsOf(c, id).map(x => (s.players[x] || {}).name || '?').join(' + ');
             /** @type {{att: number, def: number, morale: number}} */
             const none = { att: 0, def: 0, morale: 0 };
             // Played cards are public. Keep their whole printed face in the
@@ -2364,7 +2416,7 @@ class FSGame {
             }));
             return {
                 side: id, seat,
-                name: p.name || '?',
+                name: crew || p.name || '?',
                 color: p.color || FSView.factionColor(p.faction),
                 faction: p.faction,
                 dice: turn.dice(id).slice(),
@@ -2407,6 +2459,18 @@ class FSGame {
             return;
         }
         ctx.status = '';
+        // The allies of a side name the fighter first; then only he plays.
+        if (turn.step === 'pick-fighter') {
+            this.fillHand(s, side, false);
+            this.panelPickFighter(s, ctx, me);
+            return;
+        }
+        if (!CombatSides.isFighter(c, me)) {
+            this.fillHand(s, side, false);
+            ctx.text = 'Бой ведёт ' + nameOf(side) + ' — ваш союзник. Вы воюете вместе с ним: ваши отряды в бою.';
+            if (turn.is('retreat') && CombatOutcome.of(c).loserSeat === c[side]) ctx.text = 'Отступает ваша сторона: решает ' + nameOf(side) + '.';
+            return;
+        }
         // The hand is always at the bottom of the screen during the fight; a
         // card is playable only in the step of its side.
         this.fillHand(s, side, this.canPlayCard(s));
@@ -2597,6 +2661,36 @@ class FSGame {
         }
     }
 
+    /**
+     * Two allies stand on one side of the battle: one of them lays the cards. The
+     * players of a 2×2 party agree between themselves — whoever clicks first leads;
+     * in a coalition the first player of the team names the fighter.
+     */
+    panelPickFighter(s, ctx, me) {
+        const c = s.combat;
+        const pick = (c.pick || []).find(p => p.seats.includes(me));
+        const nameOf = seat => (s.players[seat] || {}).name || '?';
+        if (!pick) { ctx.text = 'Союзники на другой стороне выбирают, кто из них ведёт бой.'; return; }
+        const mates = pick.seats.filter(x => x !== me);
+        if (!FS_RULES.pickDeciders(pick).includes(me)) {
+            ctx.text = 'Кто ведёт бой, решает ' + nameOf(pick.decider) + ' — первый игрок вашей команды.';
+            return;
+        }
+        ctx.text = 'Вы и ' + mates.map(nameOf).join(', ') + ' стоите в области боя одной стороной. '
+            + 'Кто кладёт боевые карты и назначает урон?';
+        ctx.status = pick.decider === null ? 'Решает тот, кто нажмёт первым.' : '';
+        ctx.actions.push({
+            kind: 'primary', icon: 'ui.next', label: 'Вести бой самому',
+            onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: me }),
+        });
+        for (const mate of mates) {
+            ctx.actions.push({
+                kind: 'secondary', label: 'Пусть ведёт ' + nameOf(mate),
+                onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: mate }),
+            });
+        }
+    }
+
     // The token that is on top of the pile of a system: only this one resolves.
     topOrderOf(s, systemId) {
         return s && s.systems ? Board.of(s).topOrder(systemId) : null;
@@ -2608,7 +2702,7 @@ class FSGame {
         const c = s && s.combat;
         if (!c) return false;
         const mine = CombatSides.sideOf(c, me);
-        if (!mine) return false;
+        if (!mine || !CombatSides.isFighter(c, me)) return false;
         // Both players choose at the same time: a card may be laid down while none of this
         // side lies on the table and the hand is not empty — whichever side the step names.
         return CombatTurn.of(c).choosing && FS_RULES.cardOwed(s, mine);
@@ -2956,7 +3050,7 @@ class FSGame {
                         ? (target.questionFallen ? 'Уничтожено подкрепление: ' : 'Подкрепление: ')
                             + (def ? def.name : 'отряд') + ' №' + (target.index + 1)
                         : (target.questionFallen ? 'Уничтожен: ' + (def ? def.name : target.id)
-                            : (structure ? FS_RULES.structureName(structure.type) : (def ? def.name : target.id)));
+                            : (structure ? FS_RULES.structureName(structure.type, structure.shared) : (def ? def.name : target.id)));
                     ctx.actions.push({
                         kind: 'pick', icon: structure ? 'mark.damage' : (def && def.type === 'ship' ? 'mark.ship' : 'mark.ground'),
                         label,
@@ -3086,7 +3180,7 @@ class FSGame {
                     const st = s.structures.find(x => x.id === id);
                     ctx.actions.push({
                         kind: 'pick',
-                        label: st ? FS_RULES.structureName(st.type) : id,
+                        label: st ? FS_RULES.structureName(st.type, st.shared) : id,
                         onClick: () => send({ structure: id }),
                     });
                 }
@@ -3634,8 +3728,10 @@ class FSGame {
             return;
         }
         const unit = s.units.find(u => u.id === meta.unit);
-        if (!unit || unit.seat !== me) {
-            this.status = 'Свои отряды уходят в запас: чужой отряд не выбрать.';
+        const teams = Teams.of(s);
+        if (!unit || !teams.sameTeam(unit.seat, me)) {
+            this.status = teams.active ? 'В запас уходят отряды вашей команды: чужой отряд не выбрать.'
+                : 'Свои отряды уходят в запас: чужой отряд не выбрать.';
             this.refresh();
             return;
         }
@@ -3648,7 +3744,7 @@ class FSGame {
         // The click marks the model: the removal itself waits for the confirmation.
         const picked = this.trimPick || (this.trimPick = []);
         const at = picked.indexOf(unit.id);
-        const count = s.units.filter(u => u.seat === me && u.system === entry.system && u.area === entry.pos).length;
+        const count = s.units.filter(u => teams.sameTeam(u.seat, me) && u.system === entry.system && u.area === entry.pos).length;
         const excess = Math.max(0, count - entry.cap);
         if (at >= 0) picked.splice(at, 1);
         else if (picked.length < excess) picked.push(unit.id);
@@ -3666,8 +3762,8 @@ class FSGame {
         const bastion = meta && meta.fs === 'structure'
             ? s.structures.find(x => x.id === meta.structure && x.type === 'bastion') : null;
         const victim = unit || bastion;
-        if (!victim || victim.seat !== me || !st.aimedAt(victim.system, victim.area)) {
-            this.status = 'Удар принимают только свои отряды и бастион в этом мире.';
+        if (!victim || !Teams.of(s).sameTeam(victim.seat, me) || !st.aimedAt(victim.system, victim.area)) {
+            this.status = 'Удар принимают только свои отряды и бастион в этом мире — и союзников, что стоят там же.';
             this.refresh();
             return;
         }
@@ -4055,7 +4151,7 @@ class FSGame {
         }
         if (this.mode === 'placeStructure') {
             if (!target) return;
-            this.net.cmd({ type: 'buyStructure', structure: this.pending.structure, system: target.system, pos: target.pos, cache: !!this.pending.cache });
+            this.net.cmd({ type: 'buyStructure', structure: this.pending.structure, system: target.system, pos: target.pos, cache: !!this.pending.cache, shared: !!this.pending.shared });
             if (this.pending.cache) this.deployOpts = { cache: false, forgeKl: false };
             this.mode = 'idle';
             this.pending = null;

@@ -57,6 +57,27 @@ class OrderContext {
         return !kind || this.isKind(kind);
     }
 
+    /**
+     * Everybody who works under the order: its owner and, in the coalition, his teammate
+     * (the revealing of the token writes the list). Any other order has the owner alone.
+     * @returns {number[]}
+     */
+    get seats() {
+        const list = this.order.seats;
+        return Array.isArray(list) && list.length ? list : [this.order.seat];
+    }
+
+    /** Does this player act in the order — the owner, or the teammate of a coalition order? */
+    acts(seat) {
+        return this.seats.includes(seat);
+    }
+
+    /** The question of a command that both players of a coalition team may give. */
+    works(seat, kind) {
+        if (!this.acts(seat)) return false;
+        return !kind || this.isKind(kind);
+    }
+
     setKind(kind) {
         this.order.order = kind;
         return this;

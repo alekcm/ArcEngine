@@ -348,17 +348,21 @@ class CombatPlans {
 
     // --- the facts of the round the promises are judged by --------------------
 
-    /** The seat retreated in this round: its promises of the round are void. */
+    /**
+     * The seat retreated in this round: its promises of the round are void. The
+     * allies of a side are «ваши отряды» together, so the fact is written down
+     * under the fighter of the side, whoever's unit it was.
+     */
     markRetreat(seat, round) {
         if (!this.combat.retreated) this.combat.retreated = {};
-        this.combat.retreated[seat] = round === undefined ? this.turn.round : round;
+        this.combat.retreated[CombatSides.fighterOf(this.combat, seat)] = round === undefined ? this.turn.round : round;
         return this;
     }
 
     /** «если ни один из ваших отрядов не отступил во время этого раунда». */
     retreatedThisRound(seat, round) {
         const at = round === undefined ? this.turn.round : round;
-        return !!(this.combat.retreated && this.combat.retreated[seat] === at);
+        return !!(this.combat.retreated && this.combat.retreated[CombatSides.fighterOf(this.combat, seat)] === at);
     }
 
     /** «за каждый уничтоженный отряд»: the count of the step. */

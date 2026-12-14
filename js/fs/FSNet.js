@@ -68,11 +68,12 @@ const FSNet = {
             kick(id) {
                 return net.send({ t: 'kick', id });
             },
-            // The settings of the party the host chooses in the lobby: { rounds, teams }.
+            // The settings of the party the host chooses in the lobby: { rounds, mode, map }
+            // — `mode` is 'ffa', 'teams' (2×2) or 'coalition'.
             options(opts) {
                 return net.send(Object.assign({ t: 'options' }, opts || {}));
             },
-            // «2×2»: this player picks his team (0 — А, 1 — Б). The host sets the
+            // «2×2» and «Коалиция»: this player picks his team (0 — А, 1 — Б, 2 — В, 3 — Г). The host sets the
             // teams of the bots with bot(id, { team }).
             team(team) {
                 return net.send({ t: 'team', team });

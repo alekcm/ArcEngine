@@ -10,6 +10,9 @@
 //  миры съезжали к центру тайла и наезжали друг на друга. Обе поломки были в
 //  коде, который ни одна проверка правил не трогает.
 //
+//  The team screens (team-*, coal-*) are described in docs/forbidden-stars/18-team-play.md and
+//  19-coalition.md: the lobby, the panels, the fighter pick, the matte pieces and the paints.
+//
 //  Правило таблицы то же: ломать смысл, а не форматирование. Мутация обязана
 //  быть такой, какою её мог бы сделать человек: «взять функцию вместо её
 //  значения», «взять половину вместо целого», «спросить .is() у ничего».
@@ -426,8 +429,8 @@ const TABLE = [
     {
         check: 'setup-undo-4',
         file: 'js/fs/FSGame.js',
-        old: '                const option = (view.setup.objectiveOptions || []).find(o => o.faction === this.pending.faction);',
-        new: '                const option = (view.setup.objectiveOptions || []).find(o => o.faction === this.pending.faction) || { faction: this.pending.faction, areas: [this.pending.pos] };',
+        old: '                const option = this.objectiveOption(view.setup.objectiveOptions, this.pending);\n                if (!option) {',
+        new: '                const option = this.objectiveOption(view.setup.objectiveOptions, this.pending) || { faction: this.pending.faction, areas: [this.pending.pos] };\n                if (!option) {',
         why: 'после отката выбранный жетон остаётся даже когда стал недопустим',
     },
     {
@@ -489,8 +492,8 @@ const TABLE = [
     {
         check: 'setup-undo-7',
         file: 'js/fs/FSGame.js',
-        old: '                        this.pending = { faction: option.faction, pos: null };\n                        FSView.clearGhost(this.view);',
-        new: '                        this.pending = { faction: option.faction, pos: null };',
+        old: '                        this.pending = { seat: option.seat, faction: option.faction, pos: null };\n                        FSView.clearGhost(this.view);',
+        new: '                        this.pending = { seat: option.seat, faction: option.faction, pos: null };',
         why: 'при смене или повторном выборе жетона остаётся старый призрак',
     },
     {
@@ -982,8 +985,8 @@ const TABLE = [
     {
         check: 'unit-model-1',
         file: 'js/fs/FSView.js',
-        old: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: true });",
-        new: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, u.routed ? { alpha: 0.55 } : { emissive: true });",
+        old: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: !view.matte });",
+        new: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, u.routed ? { alpha: 0.55 } : { emissive: !view.matte });",
         why: 'пока OBJ не загрузился, лежащая фигура отличается цветом от обычной',
     },
     {
@@ -1017,22 +1020,22 @@ const TABLE = [
     {
         check: 'unit-model-1',
         file: 'js/fs/FSView.js',
-        old: '            holder.position.x = pos.x + (-model.root.position.y + model.size.y / 2) * k;',
-        new: '            holder.position.x = pos.x + model.root.position.x * k;',
+        old: '                pos.x + (-model.root.position.y + model.size.y / 2) * k,',
+        new: '                pos.x + model.root.position.x * k,',
         why: 'начало OBJ не повёрнуто: лежащая фигурка отъезжает от своего места',
     },
     {
         check: 'unit-model-1',
         file: 'js/fs/FSView.js',
-        old: '            holder.position.y = pos.y + (model.root.position.x + model.size.x / 2) * k;',
-        new: '            holder.position.y = pos.y + model.root.position.y * k;',
+        old: '                pos.y + (model.root.position.x + model.size.x / 2) * k,',
+        new: '                pos.y + model.root.position.y * k,',
         why: 'не учтена ширина повёрнутой модели: она проваливается под поверхность',
     },
     {
         check: 'unit-model-1',
         file: 'js/fs/FSView.js',
-        old: '        holder.scaling.scaleInPlace(k);',
-        new: '        holder.scaling.scaleInPlace(routed ? 1 : k);',
+        old: '            holder.scaling.scaleInPlace(k);\n            holder.rotation.z = Math.PI / 2;',
+        new: '            holder.scaling.scaleInPlace(1);\n            holder.rotation.z = Math.PI / 2;',
         why: 'на планете лежащая модель оказывается больше обычной',
     },
     {
@@ -1059,8 +1062,8 @@ const TABLE = [
     {
         check: 'unit-model-1',
         file: 'js/fs/FSView.js',
-        old: '                    this.placeFactionModel(node, reinModel, { x: pt.x, y: groundY(pt.x, pt.z), z: pt.z }, k, isRouted);',
-        new: '                    this.placeFactionModel(node, reinModel, { x: pt.x, y: groundY(pt.x, pt.z), z: pt.z }, k, false);',
+        old: '                        this.placeHolder(node, reinModel, spot, reinScale, isRouted, reinYaw);',
+        new: '                        this.placeHolder(node, reinModel, spot, reinScale, false, reinYaw);',
         why: 'деморализованное подкрепление остаётся стоять',
     },
     {
@@ -1291,8 +1294,8 @@ const TABLE = [
     // --- Командная игра 2×2 (docs/forbidden-stars/18-team-play.md): лобби и панель участников ---
     {
         check: 'team-lobby-1', file: 'js/fs/FSUI.js',
-        old: "button.addEventListener('click', () => info.onTeams && info.onTeams(on));",
-        new: "button.addEventListener('click', () => info.onTeams && info.onTeams(!on));",
+        old: "button.addEventListener('click', () => info.onParty && info.onParty(id));",
+        new: "button.addEventListener('click', () => info.onParty && info.onParty('ffa'));",
         why: "кнопка «2×2» включает не тот режим",
     },
     {
@@ -1309,8 +1312,8 @@ const TABLE = [
     },
     {
         check: 'team-lobby-1', file: 'js/fs/FSUI.js',
-        old: "        if (info.isHost) {\n            [[false, '2–4', 'каждый за себя'], [true, '2×2', 'командами']]",
-        new: "        if (true) {\n            [[false, '2–4', 'каждый за себя'], [true, '2×2', 'командами']]",
+        old: "        if (info.isHost) {\n            [\n                ['ffa', '2–4'",
+        new: "        if (true) {\n            [\n                ['ffa', '2–4'",
         why: "гость видит кнопки режима, который выбирает хозяин",
     },
     {
@@ -1327,7 +1330,7 @@ const TABLE = [
     },
     {
         check: 'team-lobby-1', file: 'js/fs/FSUI.js',
-        old: "if (info.teams && (p.team === 0 || p.team === 1)) chip.append(this.teamTag(p.team));",
+        old: "if (info.teams && Number.isInteger(p.team) && p.team >= 0 && p.team < Teams.LETTERS.length) chip.append(this.teamTag(p.team));",
         new: "if (false) chip.append(this.teamTag(p.team));",
         why: "у мест лобби нет меток команд",
     },
@@ -1363,14 +1366,14 @@ const TABLE = [
     },
     {
         check: 'team-lobby-2', file: 'js/fs/FSGame.js',
-        old: "teams: !!this.lobby.teams,\n            bots:",
-        new: "bots:",
+        old: "            teams: !!this.lobby.teams,\n",
+        new: "            teams: false,\n",
         why: "экран лобби не получает режим комнаты",
     },
     {
         check: 'team-lobby-2', file: 'js/fs/FSGame.js',
-        old: "this.net.options({ teams: !!on });",
-        new: "this.net.options({ teams: true });",
+        old: "this.net.options({ mode: party });",
+        new: "this.net.options({ mode: 'teams' });",
         why: "хозяин не может выключить командный режим",
     },
     {
@@ -1390,6 +1393,72 @@ const TABLE = [
         old: "return net.send({ t: 'team', team });",
         new: "return net.send({ t: 'teams', team });",
         why: "сообщение выбора команды названо не так, как его ждёт сервер",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "label: 'Вести бой самому',\n            onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: me }),",
+        new: "label: 'Вести бой самому',\n            onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: mates[0] }),",
+        why: "кнопка «Вести бой самому» называет бойцом союзника",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "label: 'Пусть ведёт ' + nameOf(mate),\n                onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: mate }),",
+        new: "label: 'Пусть ведёт ' + nameOf(mate),\n                onClick: () => this.net.cmd({ type: 'combat', action: 'fighter', side: pick.side, seat: me }),",
+        why: "кнопка «Пусть ведёт …» называет бойцом самого нажавшего",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "        if (!CombatSides.isFighter(c, me)) {\n            this.fillHand(s, side, false);",
+        new: "        if (false) {\n            this.fillHand(s, side, false);",
+        why: "союзнику бойца рука доступна: он видит кнопки карт",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "        if (!mine || !CombatSides.isFighter(c, me)) return false;",
+        new: "        if (!mine) return false;",
+        why: "canPlayCard разрешает карту любому из союзников стороны",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "(s.players[x] || {}).name || '?').join(' + ');",
+        new: "(s.players[x] || {}).name || '?').join(' / ');",
+        why: "сторона в счёте боя названа не двумя именами через «+»",
+    },
+    {
+        check: "team-fight-1", file: "js/fs/FSGame.js",
+        old: "        if (turn.step === 'pick-fighter') {\n            this.fillHand(s, side, false);",
+        new: "        if (false) {\n            this.fillHand(s, side, false);",
+        why: "на шаге выбора бойца панель не показывает выбор",
+    },
+    {
+        check: "team-trim-1", file: "js/fs/FSGame.js",
+        old: "        if (!unit || !teams.sameTeam(unit.seat, me)) {",
+        new: "        if (!unit || unit.seat !== me) {",
+        why: "клик по отряду союзника не отмечает его: убрать можно только свой",
+    },
+    {
+        check: "team-trim-1", file: "js/fs/FSGame.js",
+        old: "        const mine = entry ? s.units.filter(u => teams.sameTeam(u.seat, me) && u.system === entry.system && u.area === entry.pos) : [];",
+        new: "        const mine = entry ? s.units.filter(u => u.seat === me && u.system === entry.system && u.area === entry.pos) : [];",
+        why: "в панели только свои отряды: отряды союзника, делящего вместимость, не видны",
+    },
+    {
+        check: "team-trim-1", file: "js/fs/FSGame.js",
+        old: "(names.length ? names.join(' или ') : 'игрок')",
+        new: "(names.length ? names[0] : 'игрок')",
+        why: "ожидающему назван один из двоих, кто выбирает лишнее",
+    },
+    {
+        check: "team-trim-1", file: "js/fs/FSGame.js",
+        old: "        const crew = teams.active;",
+        new: "        const crew = false;",
+        why: "панель не говорит, что вместимость общая на команду",
+    },
+    {
+        check: "team-trim-1", file: "js/fs/FSGame.js",
+        old: "(u.seat === me ? '' : ' · ' + (s.players[u.seat] ? s.players[u.seat].name : 'союзник'))",
+        new: "''",
+        why: "отряды союзника в панели не названы по имени: их не отличить от своих",
     },
     {
         check: "drawer-deck-1", file: "js/fs/rules/CoreRules.js",
@@ -1762,6 +1831,259 @@ const TABLE = [
         old: "const low = view.material('tok-under-' + faceName + '-' + faction + '-' + tok.order + '-face', color);",
         new: "const low = view.material('tok-under-' + faceName + '-' + faction + '-face', color);",
         why: "жетоны разных приказов одной фракции делят нижний материал и показывают знак последнего",
+    },
+    // --- Коалиция: лобби, матовые фигуры, краска меток
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: !view.matte });",
+        new: "            const unitMaterial = view.material(q.reinforcement ? 'unit-reinforcement' : 'unit' + u.seat, q.color, { emissive: true });",
+        why: "запасные фигурки командной партии светятся",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "'unit-engine-' + u.seat, q.color, { emissive: !view.matte });",
+        new: "'unit-engine-' + u.seat, q.color, { emissive: true });",
+        why: "двигатели запасных кораблей командной партии светятся",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: !view.matte });",
+        new: "        const gem = view.material('objective-' + o.faction, this.factionColor(o.faction), { emissive: true });",
+        why: "камни жетонов целей командной партии светятся",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: !view.matte });",
+        new: "        cloth.material = view.material('flag-cloth-' + ownerColor, ownerColor, { emissive: true });",
+        why: "флаги командной партии светятся",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "            body.material = view.material('tok-body-' + color, color, { emissive: !view.matte });",
+        new: "            body.material = view.material('tok-body-' + color, color, { emissive: true });",
+        why: "жетоны приказов командной партии светятся",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "        view.matte = Teams.of(state).active;",
+        new: "        view.matte = false;",
+        why: "командная партия не помечена матовой: всё светится",
+    },
+    {
+        check: "coal-matte-1", file: "js/fs/FSView.js",
+        old: "        view.matte = Teams.of(state).active;",
+        new: "        view.matte = true;",
+        why: "обычная партия тоже матовая: фигуры перестали светиться",
+    },
+    {
+        check: "team-paint-1", file: "js/fs/FSUI.css",
+        old: ".fs-shell{--team-a:#d4a034;",
+        new: ".fs-shell{--team-a:#e0a94f;",
+        why: "метка команды А — прежний жёлтый, а не оттенок краски партии",
+    },
+    {
+        check: "team-paint-1", file: "js/fs/FSUI.css",
+        old: ".fs-team-tag.is-team-b{color:var(--team-b);background:#6ba5d61c}",
+        new: ".fs-team-tag.is-team-b{color:var(--team-b);background:#5aa6d81c}",
+        why: "фон метки команды Б — другого цвета, чем сама метка",
+    },
+    {
+        check: "coal-lobby-3", file: "js/fs/FSUI.js",
+        old: "        const primaries = FS_CATALOG.autoPrimaries(lobbyPlayers, info.teams ? lobbyTeams : undefined);",
+        new: "        const primaries = FS_CATALOG.autoPrimaries(lobbyPlayers, undefined);",
+        why: "лобби красит места по фракциям, а партия — по командам: игрок видит одно, а получает другое",
+    },
+    {
+        check: "coal-lobby-3", file: "js/fs/core/FSCatalog.js",
+        old: "            if (chosen) { out.set(p.seat, chosen); continue; }\n            const paints",
+        new: "            if (false) { out.set(p.seat, chosen); continue; }\n            const paints",
+        why: "краска, выбранная игроком, перекрыта краской команды",
+    },
+    {
+        check: "coal-lobby-3", file: "js/fs/core/FSCatalog.js",
+        old: "            const paints = Array.isArray(teams) && Number.isInteger(teams[p.seat]) ? FS_RULES_CONFIG.TEAM_PAINTS[teams[p.seat]] : null;",
+        new: "            const paints = null;",
+        why: "краска команд пропала: все по цветам фракций",
+    },
+    {
+        check: "coal-lobby-3", file: "js/fs/rules/SetupRules.js",
+        old: "        const teamPaint = Teams.valid(opts.teams, count, !!opts.coalition) ? opts.teams : undefined;",
+        new: "        const teamPaint = undefined;",
+        why: "партия красит по фракциям, а лобби показало оттенки команд",
+    },
+    {
+        check: "coal-lobby-1", file: "js/fs/FSUI.js",
+        old: "        return (info.party || (info.teams ? 'teams' : 'ffa')) === 'coalition' ? FS_RULES_CONFIG.COALITION_TEAMS_MAX : 2;",
+        new: "        return 2;",
+        why: "в «Коалиции» только две команды: В и Г недоступны",
+    },
+    {
+        check: "coal-lobby-1", file: "js/fs/FSUI.js",
+        old: "        if (party === 'coalition') wrap.append(this.renderLobbyMap(info));",
+        new: "        if (false) wrap.append(this.renderLobbyMap(info));",
+        why: "в лобби «Коалиции» нет выбора карты",
+    },
+    {
+        check: "coal-lobby-1", file: "js/fs/FSUI.js",
+        old: "        const current = info.map === 2 ? 2 : 1;",
+        new: "        const current = 1;",
+        why: "подсвечена всегда первая карта",
+    },
+    {
+        check: "coal-lobby-1", file: "js/fs/FSUI.js",
+        old: "button.addEventListener('click', () => info.onMap && info.onMap(id));",
+        new: "button.addEventListener('click', () => info.onMap && info.onMap(2));",
+        why: "любая кнопка карты выбирает вторую",
+    },
+    {
+        check: "coal-lobby-1", file: "js/fs/FSUI.js",
+        old: "        if (info.isHost && info.mode === 'game' && lobbyPlayers.length < (info.maxSeats || 4)) {",
+        new: "        if (info.isHost && info.mode === 'game' && lobbyPlayers.length < 4) {",
+        why: "«Добавить бота» исчезает на пятом месте: в «Коалиции» мест восемь",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "            this.lobby.party = msg.party === 'coalition' || msg.party === 'teams' ? msg.party : msg.teams ? 'teams' : 'ffa';",
+        new: "            this.lobby.party = msg.teams ? 'teams' : 'ffa';",
+        why: "клиент не узнаёт «Коалицию» в списке комнаты: показывает «2×2»",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "            this.lobby.map = msg.map === 2 ? 2 : 1;",
+        new: "            this.lobby.map = 1;",
+        why: "клиент не видит выбранную карту комнаты",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "            map: this.lobby.map === 2 ? 2 : 1,",
+        new: "            map: 1,",
+        why: "экран лобби не получает карту комнаты",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "                this.net.options({ map });",
+        new: "                this.net.options({ map: 1 });",
+        why: "любая кнопка карты шлёт серверу первую",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "                this.net.options({ mode: party });",
+        new: "                this.net.options({ mode: 'coalition' });",
+        why: "любая кнопка режима шлёт серверу «Коалицию»",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "            this.lobby.maxSeats = Number(msg.maxSeats) || 4;",
+        new: "            this.lobby.maxSeats = 4;",
+        why: "клиент не знает число мест комнаты: в «Коалиции» бота дальше четвёртого места не добавить",
+    },
+    {
+        check: "coal-lobby-2", file: "js/fs/FSGame.js",
+        old: "            maxSeats: this.lobby.maxSeats || 4,",
+        new: "            maxSeats: 4,",
+        why: "экран лобби не получает число мест комнаты",
+    },
+    {
+        check: "coal-hud-1", file: "js/fs/FSUI.js",
+        old: "        const needed = teams.objectivesNeeded();\n        teams.sides().forEach(seats => {",
+        new: "        const needed = 3;\n        teams.sides().forEach(seats => {",
+        why: "в счёте всегда «из трёх»: при четырёх командах нужно четыре жетона",
+    },
+    {
+        check: "coal-hud-1", file: "js/fs/FSUI.js",
+        old: "        teams.sides().forEach(seats => {\n            const team = teams.teamOf(seats[0]);\n            const total",
+        new: "        teams.sides().slice(0, 2).forEach(seats => {\n            const team = teams.teamOf(seats[0]);\n            const total",
+        why: "в счёте только две команды: третья и четвёртая не показаны",
+    },
+    {
+        check: "coal-hud-1", file: "js/fs/FSUI.js",
+        old: "        return 'is-team-' + (Teams.LETTERS_LATIN[team] || 'a');",
+        new: "        return 'is-team-' + (Teams.LETTERS_LATIN[team % 2] || 'a');",
+        why: "у команд В и Г цвета команд А и Б",
+    },
+    {
+        check: "team-strike-1", file: "js/fs/FSGame.js",
+        old: "        const mine = s.units.filter(u => teams.sameTeam(u.seat, me) && st.aimedAt(u.system, u.area));",
+        new: "        const mine = s.units.filter(u => u.seat === me && st.aimedAt(u.system, u.area));",
+        why: "панель удара не показывает отряды союзника по стороне",
+    },
+    {
+        check: "team-strike-1", file: "js/fs/FSGame.js",
+        old: "        const bastions = s.structures.filter(x => teams.sameTeam(x.seat, me) && x.type === 'bastion' && st.aimedAt(x.system, x.area));",
+        new: "        const bastions = s.structures.filter(x => x.seat === me && x.type === 'bastion' && st.aimedAt(x.system, x.area));",
+        why: "панель удара не показывает бастион союзника",
+    },
+    {
+        check: "team-strike-1", file: "js/fs/FSGame.js",
+        old: "        if (!victim || !Teams.of(s).sameTeam(victim.seat, me) || !st.aimedAt(victim.system, victim.area)) {",
+        new: "        if (!victim || victim.seat !== me || !st.aimedAt(victim.system, victim.area)) {",
+        why: "клик по отряду союзника отвергается как чужой",
+    },
+    {
+        check: "team-strike-1", file: "js/fs/FSGame.js",
+        old: "        if (!victim || !Teams.of(s).sameTeam(victim.seat, me) || !st.aimedAt(victim.system, victim.area)) {",
+        new: "        if (!victim || !st.aimedAt(victim.system, victim.area)) {",
+        why: "под удар можно отдать отряд противника",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "            if (FS_RULES.canShareCity(s, 'city').ok) kinds.push({ type: 'city', shared: true });",
+        new: "            kinds.push({ type: 'city', shared: true });",
+        why: "общий город предлагают и в «2×2»",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "            if (FS_RULES.canShareCity(s, 'city').ok) kinds.push({ type: 'city', shared: true });",
+        new: "            if (false) kinds.push({ type: 'city', shared: true });",
+        why: "в «Коалиции» нет кнопки общего города",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "                const price = FS_RULES.structureCost(s, me, type, { cache: opts.cache, shared, free });",
+        new: "                const price = FS_RULES.structureCost(s, me, type, { cache: opts.cache, shared: false, free });",
+        why: "на кнопке общего города цена обычного города: 3 вместо 6",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));",
+        new: "                const blocked = !can.ok || (p.materiel - spent < price && !(free && !price));",
+        why: "кнопки построек открыты после того, как постройку команды уже купили",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));",
+        new: "                const blocked = !can.ok || FS_RULES.structureBought(order) || false;",
+        why: "кнопка общего города открыта, когда на неё не хватает материи",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "                        this.pending = { structure: type, shared, cache: opts.cache };",
+        new: "                        this.pending = { structure: type, shared: false, cache: opts.cache };",
+        why: "выбор общего города не запоминается: мир покупается личным городом",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "cache: !!this.pending.cache, shared: !!this.pending.shared });",
+        new: "cache: !!this.pending.cache, shared: false });",
+        why: "клик по миру не передаёт общий город: команда уходит без признака",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "cache: !!this.pending.cache, shared: !!this.pending.shared });",
+        new: "cache: !!this.pending.cache, shared: true });",
+        why: "каждый город уходит общим, даже выбранный личным",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "                    selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type && !!this.pending.shared === shared,",
+        new: "                    selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type,",
+        why: "подсвечены обе кнопки города: выбранную не отличить",
+    },
+    {
+        check: "coal-deploy-1", file: "js/fs/FSGame.js",
+        old: "        const coalition = Teams.of(s).coalition;\n        ctx.text = step === 'units'",
+        new: "        const coalition = false;\n        ctx.text = step === 'units'",
+        why: "панель «Коалиции» не говорит, что постройка одна на всю команду",
     },
 ];
 

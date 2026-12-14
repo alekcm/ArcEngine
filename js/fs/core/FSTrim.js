@@ -7,7 +7,11 @@
 // capacity.»
 //
 // The engine therefore keeps a queue: one record per over-full area,
-// `{ seat, system, pos, cap, count }`. It is a plain JSON field of the state
+// `{ seat, seats, system, pos, cap, count }`. `seats` are the players who may
+// choose the units that go — the owner alone in a free-for-all, every ally who
+// stands in the area of a team (the allies share the capacity and settle the
+// excess between themselves: whoever of them acts first); `seat` is the first
+// of them, the one the panels name. It is a plain JSON field of the state
 // (`state.trim`) because the server sends it to the client, but the queue
 // itself was written and read by hand in the rules, the panel and the server —
 // each reader guarding against a missing list with `state.trim || []`, and the
@@ -42,14 +46,19 @@ class TrimQueue {
         return (this.state && this.state.trim) || [];
     }
 
-    /** The areas of one player. */
+    /** The players who may choose the units that go from a record. */
+    seatsOf(entry) {
+        return entry.seats || [entry.seat];
+    }
+
+    /** The areas a player may settle: his own, and those he shares with his allies. */
     forSeat(seat) {
-        return this.entries().filter(t => t.seat === seat);
+        return this.entries().filter(t => this.seatsOf(t).includes(seat));
     }
 
     /** The area of one player that waits for the choice, or null. */
     entryOf(seat) {
-        return this.entries().find(t => t.seat === seat) || null;
+        return this.forSeat(seat)[0] || null;
     }
 
     /** «A player whose area is over capacity may do nothing but trim it.» */
@@ -63,15 +72,18 @@ class TrimQueue {
     }
 
     /**
-     * One area of one player is over its capacity: it joins the queue. The area
+     * One area of one side is over its capacity: it joins the queue. The area
      * is named once — a later order that overfills the same area again updates
      * its record instead of adding a second one.
-     * @param {number} seat @param {string} systemId @param {string} pos
+     * @param {number | number[]} who the player, or the allies who may choose
+     * @param {string} systemId @param {string} pos
      * @param {number} cap the capacity of the area @param {number} count the units there
      */
-    ask(seat, systemId, pos, cap, count) {
-        const list = this.entries().filter(t => !(t.seat === seat && t.system === systemId && t.pos === pos));
-        list.push({ seat, system: systemId, pos, cap, count });
+    ask(who, systemId, pos, cap, count) {
+        const seats = Array.isArray(who) ? who.slice() : [who];
+        const list = this.entries().filter(t => !(t.system === systemId && t.pos === pos
+            && this.seatsOf(t).some(s => seats.includes(s))));
+        list.push({ seat: seats[0], seats, system: systemId, pos, cap, count });
         this.write(list);
         return list[list.length - 1];
     }
@@ -84,7 +96,7 @@ class TrimQueue {
      */
     settle(seat, systemId, pos, left, cap) {
         const list = this.entries();
-        const entry = list.find(t => t.seat === seat && t.system === systemId && t.pos === pos);
+        const entry = list.find(t => this.seatsOf(t).includes(seat) && t.system === systemId && t.pos === pos);
         if (!entry || left > cap) return false;
         this.write(list.filter(t => t !== entry));
         return true;

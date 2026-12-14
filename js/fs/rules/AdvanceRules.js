@@ -68,9 +68,10 @@ class AdvanceRules {
             // `control` is read from the mover's point of view: an area held
             // only by another player looks like «none» to him. Such an area is
             // enemy-controlled, not uncontrolled — check the other seats too.
-            const foreign = state.units.some(u => u.seat !== seat
+            const teams = Teams.of(state);
+            const foreign = state.units.some(u => teams.isFoe(seat, u.seat)
                 && u.system === target.system && u.area === target.pos)
-                || state.structures.some(s2 => s2.seat !== seat
+                || state.structures.some(s2 => teams.isFoe(seat, s2.seat)
                     && s2.system === target.system && s2.area === target.pos);
             if (foreign || (ctrl !== 'friendly' && ctrl !== 'none')) {
                 return { ok: false, error: 'Продвижение только в дружественные или никем не контролируемые области.' };
@@ -79,11 +80,6 @@ class AdvanceRules {
         const sys = this.engine.system(state, target.system);
         const area = this.engine.area(sys, target.pos);
         if (!area) return { ok: false, error: 'Нет такой области.' };
-        // The team game: no attack on a teammate, and the two of a team never
-        // share an area — the area he holds is closed to the march.
-        if (this.engine.board(state).mateAt(seat, target.system, target.pos)) {
-            return { ok: false, error: 'В область союзника входить нельзя.' };
-        }
         // The destination must be in the active system.
         if (target.system !== OrderContext.of(order).system) return { ok: false, error: 'Отряд может двигаться только в активную систему.' };
         // Ships stay in the voids, ground units stand on the worlds.
@@ -156,8 +152,10 @@ class AdvanceRules {
     advanceRoutes(state, seat, kind) {
         const order = state.order;
         const out = {};
+        // The march of a coalition order is the march of the team: both players move.
+        const movers = Teams.of(state).partners(seat);
         for (const unit of state.units) {
-            if (unit.seat !== seat || unit.routed) continue;
+            if (!movers.includes(unit.seat) || unit.routed) continue;
             const def = this.engine.unitOf(state, unit);
             if (!def) continue;
             if (kind && def.type !== kind) continue;
@@ -165,7 +163,7 @@ class AdvanceRules {
             if (!(from === OrderContext.of(order).system || this.engine.neighbors(state, OrderContext.of(order).system).includes(from))) continue;
             const list = [];
             for (const area of this.engine.system(state, OrderContext.of(order).system).areas) {
-                if (this.moveAllowed(state, seat, unit, { system: OrderContext.of(order).system, pos: area.pos }).ok) {
+                if (this.moveAllowed(state, unit.seat, unit, { system: OrderContext.of(order).system, pos: area.pos }).ok) {
                     list.push({ system: OrderContext.of(order).system, pos: area.pos });
                 }
             }
@@ -180,7 +178,7 @@ class AdvanceRules {
     refreshAdvanceRoutes(state, seat) {
         const order = state.order;
         if (!order || !OrderContext.of(order).isKind('advance')
-            || !OrderContext.of(order).isSeat(seat) || !PhasePlan.of(order).is('move')) return;
+            || !OrderContext.of(order).acts(seat) || !PhasePlan.of(order).is('move')) return;
         const march = MarchPlan.of(order);
         march.setRoute(this.advanceRoutes(this.stepStartState(state, march), seat, march.kind));
     }
@@ -261,7 +259,8 @@ class AdvanceRules {
     cmdMoveUnits(state, seat, cmd) {
         const order = state.order;
         if (!order || !OrderContext.of(order).isKind('advance')) return { ok: false, error: 'Это не приказ наступления.' };
-        if (!OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
+        // In the coalition both players of the team march, each with his own units.
+        if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
         const march = MarchPlan.of(order);
         const moves = cmd.moves || [];
         // The order may limit the number of the units that move.
@@ -329,8 +328,10 @@ class AdvanceRules {
         // A plan entry names its target; a unit that stays put names its own
         // system and area (the board's field is «area», not «pos»).
         const totals = new Map();
+        const allies = Teams.of(state);
         for (const u of state.units) {
-            if (u.seat !== seat) continue;
+            // The five-unit limit is common to the allies of a team.
+            if (!allies.sameTeam(seat, u.seat)) continue;
             const p2 = plan.find(m => m.id === u.id);
             const key = p2 ? p2.system + ':' + p2.pos : u.system + ':' + u.area;
             totals.set(key, (totals.get(key) || 0) + 1);
@@ -448,16 +449,20 @@ class AdvanceRules {
     }
 
     cmdUndoMove(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'advance');
+        const order = this.engine.orderFor(state, seat, 'advance');
         if (!order) return { ok: false, error: 'Нечего отменять.' };
+        const owner = OrderContext.of(order).isSeat(seat);
+        let battleTaken = false;
         // The last march may be taken back while the movement runs — and also
         // right after the combat has started: nothing has happened in the battle
         // yet (no reinforcements, no cards, no dice).
         if (PhasePlan.of(order).is('combat')) {
+            // The battle is the owner's: his teammate cannot take it back.
+            if (!owner) return { ok: false, error: 'Бой начал владелец приказа: отменить его может только он.' };
             const c = state.combat;
             const turn = CombatTurn.of(c);
             const fresh = turn && !c.effectInitiated && turn.round === 1
-                && turn.is('reinforce-attacker', 'reinforce-defender', 'choose-attacker')
+                && turn.is('pick-fighter', 'reinforce-attacker', 'reinforce-defender', 'choose-attacker')
                 && !CombatHooks.of(c).startUsed && !CombatHooks.of(c).decisionMade
                 && !CombatTokens.of(c).any
                 && !CombatCards.of(c).staged('attacker') && !CombatCards.of(c).staged('defender')
@@ -475,11 +480,22 @@ class AdvanceRules {
                 player.combatDeck.shuffle();
             }
             state.combat = null;
+            battleTaken = true;
             PhasePlan.of(order).set('move');
             MarchPlan.of(order).setStep('ground');
         }
         if (!PhasePlan.of(order).is('move')) return { ok: false, error: 'Движение уже закончено.' };
         const march = MarchPlan.of(order);
+        // Each player takes back his own step: the last march of the teammate is his to undo.
+        const next = march.steps[march.steps.length - 1];
+        if (next && next.some(m => (state.units.find(u => u.id === m.id) || { seat }).seat !== seat)) {
+            // The owner takes the start of the battle back; the step of his teammate stays where it is.
+            if (battleTaken) {
+                this.engine.log(state, seat, state.players[seat].name + ' отменил начало боя: шаг союзника остаётся.');
+                return { ok: true, undone: 0, step: 'ground' };
+            }
+            return { ok: false, error: 'Последний шаг сделал ваш союзник: отменить его может только он.' };
+        }
         const last = march.popStep();
         if (!last) return { ok: false, error: 'Отменять нечего.' };
         for (const m of last.slice().reverse()) {
@@ -537,7 +553,8 @@ class AdvanceRules {
         }
         // The troops stay as they are: a world of one place may hold a whole army,
         // and a battle is fought by every unit that stands there.
-        let contested = this.contestedAreas(state).filter(a => state.units.some(u => u.seat === seat
+        const side = Teams.of(state);
+        let contested = this.contestedAreas(state).filter(a => state.units.some(u => side.sameTeam(u.seat, seat)
             && u.system === a.system && u.area === a.pos));
         // The area that became contested during this order is the one to fight for.
         const march = MarchPlan.of(order);
@@ -723,12 +740,10 @@ class AdvanceRules {
         // ones that go back to the supply, and the damage that does not destroy a
         // unit is ignored (no routing during a strike).
         const teams = Teams.of(state);
-        const defender = state.players.findIndex(p => teams.isFoe(seat, p.seat)
-            && (state.units.some(u => u.seat === p.seat && u.system === target.system && u.area === target.pos)
-                || state.structures.some(s => s.seat === p.seat && s.system === target.system && s.area === target.pos)));
         const victims = state.units.filter(u => u.system === target.system && u.area === target.pos && teams.isFoe(seat, u.seat))
             .concat(state.structures.filter(s => s.system === target.system && s.area === target.pos
                 && teams.isFoe(seat, s.seat) && s.type === 'bastion'));
+        const defender = this.strikeDefender(state, seat, target, victims);
         // Keep the roll and its target across the optional post-roll scheme.
         // Pre-roll schemes such as «Экстерминатус» were already offered above.
         const planned = {
@@ -857,6 +872,7 @@ class AdvanceRules {
                 continue;
             }
             s.seat = seat;
+            delete s.shared;
             this.engine.log(state, seat, state.players[seat].name + ' берёт под контроль постройку мира: '
                 + (this.engine.structureName ? this.engine.structureName(s.type) : s.type) + '.');
         }
@@ -894,19 +910,44 @@ class AdvanceRules {
             planned.hits, victims, planned.defender);
     }
 
+    /**
+     * The player of the struck world who assigns the hits. The allies who stand on the world
+     * take the hits as one side — the first of them in the turn circle chooses among the
+     * units and bastions of both — so it is a player who has a piece to lose, never the
+     * owner of a city whose ally holds the units. A world with nothing but a city or a
+     * factory has no pieces to hit: its first owner stays the defender of the strike
+     * (the card texts about «your opponent» name him). -1 when the world has no foe at all.
+     * @param {any} state @param {number} seat the player who strikes
+     * @param {{ system: string, pos: string }} target
+     * @param {any[]} victims the units and the bastions that can take a hit
+     */
+    strikeDefender(state, seat, target, victims) {
+        const teams = Teams.of(state);
+        const circle = GamePhase.of(state).circle();
+        const rank = s => { const at = circle.indexOf(s); return at < 0 ? s + circle.length : at; };
+        const holders = [...new Set(victims.map(v => v.seat))].sort((a, b) => rank(a) - rank(b));
+        if (holders.length) return holders[0];
+        return state.players.findIndex(p => teams.isFoe(seat, p.seat)
+            && state.structures.some(s => s.seat === p.seat && s.system === target.system && s.area === target.pos));
+    }
+
     cmdStrikeDamage(state, seat, cmd) {
         const damage = StrikeDamage.of(state);
         if (!damage.pending) return { ok: false, error: 'Сейчас нет орбитального удара.' };
         if (!damage.waiting(seat)) return { ok: false, error: 'Урон распределяет защитник.' };
-        const unit = state.units.find(u => u.id === cmd.unit && u.seat === seat
+        // The hits fall on the pieces of the whole struck side: the allies on the world are
+        // one side, and the player who assigns them chooses among all of them.
+        const teams = Teams.of(state);
+        const side = x => teams.sameTeam(x.seat, seat);
+        const unit = state.units.find(u => u.id === cmd.unit && side(u)
             && damage.aimedAt(u.system, u.area));
         const bastion = state.structures.find(s => s.id === (cmd.structure || cmd.unit)
-            && s.seat === seat && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
+            && side(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
         const victim = unit || bastion;
         if (!victim) return { ok: false, error: 'Нет такого отряда или бастиона.' };
-        const otherReady = state.units.some(u => u.seat === seat && !u.routed
+        const otherReady = state.units.some(u => side(u) && !u.routed
             && damage.aimedAt(u.system, u.area));
-        const hasBastion = state.structures.some(s => s.seat === seat && s.type === 'bastion'
+        const hasBastion = state.structures.some(s => side(s) && s.type === 'bastion'
             && damage.aimedAt(s.system, s.area));
         // A card that explicitly names the first victim overrides the normal
         // restriction on routed units; otherwise it could make the strike hang.
@@ -936,14 +977,14 @@ class AdvanceRules {
             damage.take(victim.id, health);
             if (unit) this.engine.destroyUnit(state, unit);
             else this.engine.destroyStructure(state, bastion);
-            this.engine.log(state, seat, state.players[seat].name
+            this.engine.log(state, victim.seat, state.players[victim.seat].name
                 + (unit ? ' теряет отряд' : ' теряет бастион') + ' под ударом с орбиты.');
         } else {
             // Not enough damage: it is ignored, the unit is not routed.
             damage.take(victim.id, damage.left);
         }
-        const left = state.units.some(u => u.seat === seat && damage.aimedAt(u.system, u.area))
-            || state.structures.some(s => s.seat === seat && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
+        const left = state.units.some(u => side(u) && damage.aimedAt(u.system, u.area))
+            || state.structures.some(s => side(s) && s.type === 'bastion' && damage.aimedAt(s.system, s.area));
         if (damage.spent || !left) this.endStrike(state);
         return { ok: true };
     }
@@ -997,6 +1038,9 @@ class AdvanceRules {
             seat, order: 'advance', system: main.system, maxKl: 1, combatRounds: 1,
         };
         state.order = pre;
+        // The extra advance is his who played the card: in the coalition that may be the teammate of
+        // the owner, and then the turn is his until the main order comes back.
+        GamePhase.of(state).turn = seat;
         PhasePlan.of(pre).set('move');
         OrderMove.of(pre).setPreAdvance();
         const march = MarchPlan.of(pre);
@@ -1049,6 +1093,7 @@ class AdvanceRules {
             MarchPlan.of(main).exclude(pre ? MarchPlan.of(pre).preAdvanceUnit : null);
             PreAdvance.of(state).done(main);
             state.order = main;
+            GamePhase.of(state).turn = OrderContext.of(main).seat;
             this.engine.log(state, seat, state.players[seat].name
                 + ' возвращается к основному приказу продвижения.');
         }

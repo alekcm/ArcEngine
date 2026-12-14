@@ -67,13 +67,15 @@ const FS_DATA = context.FS_DATA;
 const FS_RULES = context.FS_RULES;
 const FS_BOT = context.FS_BOT;
 const GameOutcome = context.GameOutcome;
+const CombatSides = context.CombatSides;
 const GameLog = context.GameLog;
 const Teams = context.Teams;
 
 // The tempo of the bots, in milliseconds: a human has to see what happened.
 // FS_BOT_DELAY=0 (the checks) makes the bots answer at once.
 const BOT_TEMPO = process.env.FS_BOT_DELAY === undefined ? 1 : Math.max(0, Number(process.env.FS_BOT_DELAY) || 0);
-const BOT_DELAYS = { setup: 250, placeOrder: 900, moveUnits: 500, playCard: 900, effect: 400, combat: 600, other: 350, botsOnly: 120 };
+// `mate`: a bot that owns an order of the coalition waits this long after the last move of its human teammate before it closes a step.
+const BOT_DELAYS = { setup: 250, placeOrder: 900, moveUnits: 500, playCard: 900, effect: 400, combat: 600, other: 350, botsOnly: 120, mate: 10000 };
 const RANDOM_FACTION_ID = '__fs_random_faction__';
 const RANDOM_PERSONA_ID = '__fs_random_persona__';
 
@@ -125,38 +127,87 @@ class Room {
         // Grows with every change of the state: a bot's move planned for an
         // older state is dropped instead of being applied to the new one.
         this.version = 0;
-        // «2×2»: the host switched the team game on. Every seat then carries the
-        // team its player picked (`team`: 0 — А, 1 — Б); the table is seated by
-        // the picks at the start (FSTeams.js: А, Б, А, Б).
+        // «2×2» and «Коалиция»: the host switched a team game on — ONE mode per party:
+        // free-for-all, 2×2 or the coalition. Every seat then carries the team its player
+        // picked (`team`: 0 — А, 1 — Б, and in the coalition 2 — В, 3 — Г); the table is
+        // seated by the picks at the start (FSTeams.js: А, Б, А, Б — or А, Б, В, А, Б, В).
         this.teams = false;
+        // The coalition (docs/forbidden-stars/19-coalition.md): two to four teams of two,
+        // and the map the host chose: 1 — three systems a team, 2 — four systems a team.
+        this.coalition = false;
+        this.map = 1;
     }
 
     // --- the teams of the lobby ------------------------------------------------
 
-    /** How many seats picked each team: [А, Б]. */
+    /** The mode of the party: 'ffa', 'teams' (2×2) or 'coalition'. */
+    get modeName() {
+        return this.coalition ? 'coalition' : this.teams ? 'teams' : 'ffa';
+    }
+
+    /** How many seats the table has in this mode: four, and eight in the coalition. */
+    maxSeats() {
+        return this.coalition ? FS_RULES.COALITION_TEAMS_MAX * FS_RULES.COALITION_TEAM_SIZE : 4;
+    }
+
+    /** How many teams the lobby offers: two in 2×2, up to four in the coalition. */
+    teamLimit() {
+        return this.coalition ? FS_RULES.COALITION_TEAMS_MAX : 2;
+    }
+
+    /** How many teams the party at the table needs: two, and in the coalition one for every two players. */
+    teamsNeeded() {
+        return this.coalition ? Math.max(FS_RULES.COALITION_TEAMS_MIN, Math.ceil(this.players.length / FS_RULES.COALITION_TEAM_SIZE)) : 2;
+    }
+
+    /** How many seats picked each team: [А, Б] — [А, Б, В, Г] in the coalition. */
     teamSizes() {
-        const sizes = [0, 0];
-        for (const p of this.players) if (p.team === 0 || p.team === 1) sizes[p.team]++;
+        const sizes = new Array(this.teamLimit()).fill(0);
+        for (const p of this.players) if (Number.isInteger(p.team) && p.team >= 0 && p.team < sizes.length) sizes[p.team]++;
         return sizes;
     }
 
-    /** The host turns the team game on or off. The picks are kept for the next time. */
-    setTeams(on) {
-        this.teams = !!on;
+    /**
+     * The host chooses the mode of the party. What a player (or the host, for a bot) chose
+     * himself is kept for the next time: `pick` remembers it, `team` is what holds in the
+     * mode that is on — a pick the mode has no team for waits, and the seat is seated anew.
+     * @param {'ffa' | 'teams' | 'coalition'} mode
+     */
+    setMode(mode) {
+        this.teams = mode === 'teams' || mode === 'coalition';
+        this.coalition = mode === 'coalition';
+        for (const p of this.players) p.team = this.validTeam(p.pick) ? p.pick : undefined;
         this.seedTeams();
+    }
+
+    /** Is this a team the mode that is on has? */
+    validTeam(team) {
+        return Number.isInteger(team) && team >= 0 && team < this.teamLimit();
+    }
+
+    /** A player (or the host, for a bot) chooses the team of a seat: the choice is kept across the modes. */
+    pickTeam(player, team) {
+        player.pick = team;
+        player.team = team;
+    }
+
+    /** The host turns the team game on or off. */
+    setTeams(on) {
+        this.setMode(on ? (this.coalition ? 'coalition' : 'teams') : 'ffa');
     }
 
     /**
      * A seat without a pick takes the team that is short of players (А when
      * the teams are equal): four friends who do not care get two and two
-     * at once, and every player can still change his team.
+     * at once, and every player can still change his team. The coalition seeds
+     * the teams the party needs (two to four), the shortest first.
      */
     seedTeams() {
         if (!this.teams) return;
         for (const p of this.players) {
-            if (p.team === 0 || p.team === 1) continue;
-            const sizes = this.teamSizes();
-            p.team = sizes[1] < sizes[0] ? 1 : 0;
+            if (this.validTeam(p.team)) continue;
+            const sizes = this.teamSizes().slice(0, this.teamsNeeded());
+            p.team = sizes.indexOf(Math.min(...sizes));
         }
     }
 
@@ -236,8 +287,10 @@ class Room {
         }
         if (patch.team !== undefined) {
             if (!this.teams) return 'Командная игра не включена.';
-            if (patch.team !== 0 && patch.team !== 1) return 'Команды две: А и Б.';
-            bot.team = patch.team;
+            if (!Number.isInteger(patch.team) || patch.team < 0 || patch.team >= this.teamLimit()) {
+                return this.coalition ? 'Команд не больше четырёх: А, Б, В и Г.' : 'Команды две: А и Б.';
+            }
+            this.pickTeam(bot, patch.team);
         }
         return '';
     }
@@ -290,10 +343,26 @@ class Room {
     startStatus() {
         if (this.started) return { ok: false, msg: 'Игра уже идёт.' };
         if (this.players.length < 2) return { ok: false, msg: 'Нужен хотя бы ещё один игрок — отправьте друзьям ссылку.' };
-        if (this.players.length > 4) return { ok: false, msg: 'В партии не больше четырёх игроков.' };
+        if (this.players.length > this.maxSeats()) {
+            return { ok: false, msg: this.coalition ? 'В Коалиции не больше восьми игроков.' : 'В партии не больше четырёх игроков. Уберите лишних или включите «Коалицию».' };
+        }
+        // The coalition: two to four teams of two — the host cannot start a party
+        // whose teams are not complete.
+        if (this.coalition) {
+            const n = this.players.length;
+            if (n < FS_RULES.COALITION_TEAMS_MIN * FS_RULES.COALITION_TEAM_SIZE || n % FS_RULES.COALITION_TEAM_SIZE) {
+                return { ok: false, msg: 'Коалиция: нужно от 4 до 8 игроков, по двое в команде — сейчас ' + n + '.' };
+            }
+            const picks = this.players.map(p => p.team);
+            if (!Teams.valid(picks, n, true)) {
+                const sizes = this.teamSizes();
+                const shown = sizes.map((size, team) => ({ size, team })).filter(x => x.size || x.team < n / FS_RULES.COALITION_TEAM_SIZE);
+                return { ok: false, msg: 'В каждой команде должно быть по два игрока: сейчас ' + shown.map(x => 'в «' + Teams.letter(x.team) + '» — ' + x.size).join(', ') + '.' };
+            }
+        }
         // 2×2: exactly four seats, two in each team — the host cannot start
         // a party that the rules of the team game do not know.
-        if (this.teams) {
+        else if (this.teams) {
             const need = FS_RULES.TEAM_PLAYERS;
             if (this.players.length !== need) {
                 return { ok: false, msg: 'Командная игра 2×2: нужно ровно ' + need + ' игрока — не хватает ' + (need - this.players.length) + '. Добавьте ботов или выключите «2×2».' };
@@ -324,7 +393,7 @@ class Room {
         // The team game seats the table А, Б, А, Б: the turn passes from one
         // team to the other. Everything below counts the seats from here.
         if (this.teams) {
-            this.players = Teams.seatOrder(this.players.map(p => p.team)).map(index => this.players[index]);
+            this.players = Teams.seatOrder(this.players.map(p => p.team), this.coalition).map(index => this.players[index]);
             for (let place = 0; place < this.players.length; place++) this.players[place].seat = place;
         }
         const gamePlayers = this.players.map(p => ({
@@ -333,7 +402,8 @@ class Room {
             palette: p.palette,
         }));
         this.state = FS_RULES.newGame({ seed, rounds: this.rounds, players: gamePlayers, interactiveSetup: true,
-            teams: this.teams ? Teams.tableTeams() : undefined });
+            teams: this.teams ? Teams.tableTeams(this.players.length, this.coalition) : undefined,
+            coalition: this.coalition ? { map: this.map } : undefined });
         for (const p of this.players) if (p.bot) {
             if (p.randomFaction) {
                 p.name = FS_BOT.defaults(p.faction).name;
@@ -364,10 +434,14 @@ class Room {
 //  (a human has to see what happened). The move is applied by the same
 //  FS_RULES.apply as a human's command, with the same checks.
 // ---------------------------------------------------------------------------
-function botDelay(room, step, state) {
+function botDelay(room, step, state, hold) {
     if (!BOT_TEMPO) return 0;
+    // A human teammate works under the order of this bot: the step is not closed over his head.
+    if (hold) return BOT_DELAYS.mate * BOT_TEMPO;
     // Bots among themselves wait for nobody: a war of two bots goes fast.
-    const humansIn = state.combat && [state.combat.attacker, state.combat.defender].some(seat => !room.bots.has(seat));
+    // Every seat of both sides counts: a human ally stands in the battle too.
+    const humansIn = state.combat && ['attacker', 'defender']
+        .some(side => CombatSides.seatsOf(state.combat, side).some(seat => !room.bots.has(seat)));
     if (state.combat && !humansIn) return BOT_DELAYS.botsOnly * BOT_TEMPO;
     const label = step && step.label || 'other';
     const ms = state.phase === 'setup' ? BOT_DELAYS.setup
@@ -382,17 +456,17 @@ function driveBots(room) {
     if (state.over || GameOutcome.of(state).over) return;
     // While the cards are chosen both players act at once: a bot lays its card down even
     // when a human is still choosing his.
-    const seat = FS_RULES.actingSeats(state).find(s => room.bots.has(s));
-    if (seat === undefined) return;
-    const bot = room.bots.get(seat);
-    const version = room.version;
-    let step = null;
-    try {
-        step = bot.next(FS_RULES.view(state, seat));
-    } catch (e) {
+    // Two allies on one side of a battle agree who fights between themselves: a
+    // bot takes the choice only when no human stands on that side.
+    // A bot that works under the order of its human teammate (the coalition) moves too: it is asked first.
+    const turn = FS_BOT.turn(state, s => room.bots.has(s), s => room.bots.get(s), (seat, e) => {
         console.error(C.red + '  [бот] ' + room.players[seat].name + ' упал: ' + (e && e.stack || e) + C.r);
         botFailure(room, seat, e);
-    }
+    });
+    if (!turn) return;
+    const seat = turn.seat;
+    const version = room.version;
+    let step = turn.step;
     if (!step) {
         // Nothing to do at its own turn is a bug of the bot, not of the party:
         // the mandatory ending commands of the phase are tried instead.
@@ -404,7 +478,7 @@ function driveBots(room) {
         // was thinking: the move belongs to the old state — think again.
         if (room.version !== version || room.state !== state) { driveBots(room); return; }
         botApply(room, seat, step);
-    }, botDelay(room, step, state));
+    }, botDelay(room, step, state, turn.hold));
 }
 
 function botApply(room, seat, step) {
@@ -716,8 +790,13 @@ function sendRoomInfo(room) {
         host: host ? host.publicId : '',
         start: room.started ? { ok: false, msg: '' } : room.startStatus(),
         rounds: room.rounds,
-        // «2×2»: the team game is on; each player carries his team (0 — А, 1 — Б).
+        // «2×2» and «Коалиция»: the team game is on; each player carries his team (0 — А, 1 — Б,
+        // in the coalition also 2 — В, 3 — Г). One mode per party: `party` names it.
         teams: room.teams,
+        coalition: room.coalition,
+        party: room.modeName,
+        map: room.map,
+        maxSeats: room.maxSeats(),
         players: room.players.map(p => {
             const concealRandomFaction = !!(p.bot && p.randomFaction && !room.started);
             const concealRandomPersona = !!(p.bot && p.randomPersona);
@@ -726,7 +805,7 @@ function sendRoomInfo(room) {
                 id: p.publicId || 'bot', name: concealRandomFaction ? 'Бот' : p.name,
                 faction: concealRandomFaction ? '' : p.faction, palette: p.palette || null, seat: p.seat,
                 ready: !!p.ready, online: !!(p.ws && p.ws.open), bot: !!p.bot,
-                team: room.teams && (p.team === 0 || p.team === 1) ? p.team : undefined,
+                team: room.teams && room.validTeam(p.team) ? p.team : undefined,
                 randomFaction: concealRandomFaction || undefined,
                 randomPersona: concealRandomPersona || undefined,
                 persona: p.bot && !concealCharacter ? p.persona : undefined,
@@ -778,11 +857,13 @@ function handle(ws, msg) {
         }
         // The party is for two to four: a fifth guest is told so at the door
         // instead of being given a seat that would only block the start.
-        if (!known && room.players.length >= 4) {
+        if (!known && room.players.length >= room.maxSeats()) {
             ws.send({ t: 'joined', id: '', room: room.code, seat: 0, palette: null, started: false, factions: FS_DATA.factions.map(f => ({ id: f.id, name: f.name, color: f.color })), invites: [] });
             ws.send({ t: 'err', msg: room.players.some(p => p.bot)
-                ? 'В комнате уже четыре места заняты (есть боты) — хозяин может убрать бота. Или откройте другую комнату: ?room=КОД.'
-                : 'В комнате уже четыре игрока — это предел партии. Откройте другую комнату: ?room=КОД.' });
+                ? 'В комнате уже ' + (room.coalition ? 'восемь мест' : 'четыре места') + ' заняты (есть боты) — хозяин может убрать бота. Или откройте другую комнату: ?room=КОД.'
+                : 'В комнате уже ' + (room.coalition ? 'восемь игроков' : 'четыре игрока') + ' — это предел партии'
+                    + (room.coalition ? '' : ' (хозяин может включить «Коалицию»: в ней до восьми)')
+                    + '. Откройте другую комнату: ?room=КОД.' });
             return;
         }
         const player = room.add(msg.name, msg.faction, requestedId, cleanPalette(msg.palette));
@@ -858,9 +939,12 @@ function handle(ws, msg) {
         const room = ws.room, player = ws.player;
         if (!room || !player) return;
         if (room.started) { ws.send({ t: 'err', msg: 'Игра уже идёт.' }); return; }
-        if (!room.teams) { ws.send({ t: 'err', msg: 'Командная игра не включена.' }); return; }
-        if (msg.team !== 0 && msg.team !== 1) { ws.send({ t: 'err', msg: 'Команды две: А и Б.' }); return; }
-        player.team = msg.team;
+        if (!room.teams) { ws.send({ t: 'err', msg: room.coalition ? 'Коалиция не включена.' : 'Командная игра не включена.' }); return; }
+        if (!Number.isInteger(msg.team) || msg.team < 0 || msg.team >= room.teamLimit()) {
+            ws.send({ t: 'err', msg: room.coalition ? 'Команд не больше четырёх: А, Б, В и Г.' : 'Команды две: А и Б.' });
+            return;
+        }
+        room.pickTeam(player, msg.team);
         sendRoomInfo(room);
         return;
     }
@@ -891,7 +975,10 @@ function handle(ws, msg) {
         if (!room || !player) return;
         if (room.started) { ws.send({ t: 'err', msg: 'Игра уже идёт.' }); return; }
         if (room.host() !== player) { ws.send({ t: 'err', msg: 'Добавить бота может только хозяин комнаты.' }); return; }
-        if (room.players.length >= 4) { ws.send({ t: 'err', msg: 'В партии не больше четырёх мест — все заняты.' }); return; }
+        if (room.players.length >= room.maxSeats()) {
+            ws.send({ t: 'err', msg: room.coalition ? 'В Коалиции не больше восьми мест — все заняты.' : 'В партии не больше четырёх мест — все заняты.' });
+            return;
+        }
         room.addBot({ faction: msg.faction, persona: msg.persona, level: msg.level });
         sendRoomInfo(room);
         return;
@@ -928,7 +1015,27 @@ function handle(ws, msg) {
             }
             rounds = n;
         }
-        if (msg.teams !== undefined) room.setTeams(msg.teams === true);
+        // ONE mode per party: free-for-all, 2×2 or the coalition (`mode`); the older form of
+        // the message names the team game by the flags `teams` and `coalition`.
+        let mode;
+        if (msg.mode !== undefined) {
+            if (!['ffa', 'teams', 'coalition'].includes(msg.mode)) {
+                ws.send({ t: 'err', msg: 'Режимов три: каждый сам за себя, 2×2 и «Коалиция».' });
+                return;
+            }
+            mode = msg.mode;
+        } else if (msg.coalition === true) mode = 'coalition';
+        else if (msg.teams !== undefined) mode = msg.teams === true ? 'teams' : 'ffa';
+        let map;
+        if (msg.map !== undefined) {
+            if (msg.map !== 1 && msg.map !== 2) {
+                ws.send({ t: 'err', msg: 'Карт две: «Три системы на команду» и «Коалиция (4 тайла на команду)».' });
+                return;
+            }
+            map = msg.map;
+        }
+        if (mode !== undefined) room.setMode(mode);
+        if (map !== undefined) room.map = map;
         if (rounds !== undefined) room.rounds = rounds;
         sendRoomInfo(room);
         return;

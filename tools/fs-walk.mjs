@@ -248,11 +248,9 @@ function renderFork(state, seat, label) {
         if (FS_RULES.trimQueue(s).blocked(me)) {
             call('panelTrim');
         } else if (s.orderTrimPending || s.eventTrimPending || s.quickResponseTrimPending) {
-            const entry = FS_RULES.trimQueue(s).entries()[0];
-            const player = entry && s.players[entry.seat];
             ctxPanel.panelClass = 'is-trim';
             ctxPanel.title = 'Сверх вместимости';
-            ctxPanel.text = 'Ожидаем, пока ' + (player ? player.name : 'игрок') + ' выберет лишние отряды.';
+            ctxPanel.text = game.trimWaitText(s);
         } else if (s.pending) {
             // Match refresh(): only the HUD is live beneath a card question.
             game.mode = 'idle';

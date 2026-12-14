@@ -70,6 +70,20 @@ class OrderTally {
         return this;
     }
 
+    /**
+     * The player who plays the ability of his faction under a coalition dominate order: the
+     * first player of the team names him. Null until he is named.
+     * @returns {number | null}
+     */
+    get abilitySeat() {
+        return Number.isInteger(this.order.abilitySeat) ? this.order.abilitySeat : null;
+    }
+
+    setAbilitySeat(seat) {
+        this.order.abilitySeat = seat;
+        return this;
+    }
+
     /** The Mechanicus factory moved by this order, for its follow-up upgrade. */
     get movedFactory() {
         return this.order.movedFactory || null;

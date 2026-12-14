@@ -184,27 +184,37 @@
 .fs-rounds-choice.is-selected span,.fs-mode-choice.is-selected span{color:var(--gold)}
 .fs-rounds-value{font-size:10px;color:#c9d2d0}
 /* Team game 2×2: the lobby pick, the team tag and the badge of the players card. */
-.fs-shell{--team-a:#e0a94f;--team-b:#5aa6d8}
+.fs-shell{--team-a:#d4a034;--team-b:#6ba5d6;--team-c:#d8d2c4;--team-d:#88b774}
 .fs-teams{display:flex;flex-direction:column}
 .fs-team-pick{margin-top:-4px}
 .fs-team-choice.is-team-a b{color:var(--team-a)}
 .fs-team-choice.is-team-b b{color:var(--team-b)}
+.fs-team-choice.is-team-c b{color:var(--team-c)}
+.fs-team-choice.is-team-d b{color:var(--team-d)}
 .fs-team-choice.is-team-a.is-selected{border-color:var(--team-a)}
 .fs-team-choice.is-team-b.is-selected{border-color:var(--team-b)}
+.fs-team-choice.is-team-c.is-selected{border-color:var(--team-c)}
+.fs-team-choice.is-team-d.is-selected{border-color:var(--team-d)}
 .fs-team-tag{display:inline-block;margin-left:6px;padding:1px 7px;border:1px solid currentColor;border-radius:99px;font-size:8px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle}
-.fs-team-tag.is-team-a{color:var(--team-a);background:#e0a94f1c}
-.fs-team-tag.is-team-b{color:var(--team-b);background:#5aa6d81c}
+.fs-team-tag.is-team-a{color:var(--team-a);background:#d4a0341c}
+.fs-team-tag.is-team-b{color:var(--team-b);background:#6ba5d61c}
+.fs-team-tag.is-team-c{color:var(--team-c);background:#d8d2c41c}
+.fs-team-tag.is-team-d{color:var(--team-d);background:#88b7741c}
 .fs-lobby-player .fs-team-tag{margin-left:0}
 .fs-player-name .fs-team-tag{margin-left:6px;padding:0 6px;font-size:9px}
 .fs-player.is-team-a{box-shadow:inset 2px 0 0 var(--team-a)}
 .fs-player.is-team-b{box-shadow:inset 2px 0 0 var(--team-b)}
+.fs-player.is-team-c{box-shadow:inset 2px 0 0 var(--team-c)}
+.fs-player.is-team-d{box-shadow:inset 2px 0 0 var(--team-d)}
 .fs-player.is-mate .fs-player-faction{color:#e8d9b0}
 .fs-team-score{display:flex;gap:8px;padding:7px 9px 2px}
 .fs-team-score-cell{flex:1;display:flex;align-items:center;gap:6px;padding:4px 8px;border:1px solid #ffffff16;border-radius:8px;background:#ffffff08;font-size:10px;white-space:nowrap}
 .fs-team-score-cell .fs-team-tag{margin-left:0}
 .fs-team-score-cell b{margin-left:auto;color:var(--gold-hi)}
-.fs-team-score-cell.is-team-a{border-color:#e0a94f55}
-.fs-team-score-cell.is-team-b{border-color:#5aa6d855}
+.fs-team-score-cell.is-team-a{border-color:#d4a03455}
+.fs-team-score-cell.is-team-b{border-color:#6ba5d655}
+.fs-team-score-cell.is-team-c{border-color:#d8d2c455}
+.fs-team-score-cell.is-team-d{border-color:#88b77455}
 .fs-lobby-wait{margin-top:7px;text-align:center;font-size:10px;color:#9faaa8}
 .fs-start-test:disabled{opacity:.45;cursor:default}
 .fs-start-test:disabled:hover{transform:none;border-color:#e3c780aa;background:linear-gradient(120deg,#d8b87336,#d8b87314)}

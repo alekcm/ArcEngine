@@ -61,23 +61,31 @@ class BattleField {
         return this.is(piece.system, piece.area !== undefined ? piece.area : piece.pos);
     }
 
-    /** The units of a seat that stand here. */
+    /** The units of the side of a seat that stand here: the allies of a team fight as one side. */
     units(state, seat) {
-        return (state.units || []).filter(u => u.seat === seat && this.holds(u));
+        const teams = Teams.of(state);
+        return (state.units || []).filter(u => teams.sameTeam(seat, u.seat) && this.holds(u));
     }
 
-    /** The bastions of a seat that stand here. */
+    /** The bastions of the side of a seat that stand here. */
     bastions(state, seat) {
+        const teams = Teams.of(state);
         return (state.structures || [])
-            .filter(s => s.seat === seat && s.type === 'bastion' && this.holds(s));
+            .filter(s => teams.sameTeam(seat, s.seat) && s.type === 'bastion' && this.holds(s));
     }
 
-    /** Every unit that stands here, both seats. */
+    /** The units here that are foes of a seat: everybody who is not on his team. */
+    foes(state, seat) {
+        const teams = Teams.of(state);
+        return (state.units || []).filter(u => teams.isFoe(seat, u.seat) && this.holds(u));
+    }
+
+    /** Every unit that stands here, all sides. */
     unitsHere(state) {
         return (state.units || []).filter(u => this.holds(u));
     }
 
-    /** The routed units of a seat that stand here. */
+    /** The routed units of the side of a seat that stand here. */
     routed(state, seat) {
         return this.units(state, seat).filter(u => u.routed);
     }

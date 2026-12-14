@@ -23,7 +23,7 @@
 // yardsticks they share: the worth of a unit, the odds of a battle, the
 // distances of the map, the state of the tokens, the worth of a combat card.
 
-/* global FS_RULES, FS_CATALOG, FS_EFFECTS, CombatSides, CombatTurn, CombatCards */
+/* global FS_RULES, FS_CATALOG, FS_EFFECTS, CombatSides, CombatTurn, CombatCards, Teams */
 
 const FSBotBrain = {
     // --- the roulette --------------------------------------------------------
@@ -104,6 +104,22 @@ const FSBotBrain = {
         return power;
     },
 
+    /**
+     * The battle weight of the team of a seat in one area: the allies fight on one side, their dice
+     * add up. A free-for-all seat stands alone, so for it this is `powerAt`.
+     */
+    sidePowerAt(view, seat, system, pos, opts) {
+        let power = 0;
+        for (const member of Teams.of(view).members(seat)) power += this.powerAt(view, member, system, pos, opts);
+        return power;
+    },
+
+    /** The battle weight of all the standing units of the team of a seat, wherever they are. */
+    sidePower(view, seat) {
+        const members = Teams.of(view).members(seat);
+        return this.powerOf(view, view.units.filter(u => members.includes(u.seat)));
+    },
+
     /** The armies of a seat in a system: units, structures, power, by area. */
     presence(view, seat, system) {
         const units = view.units.filter(u => u.seat === seat && u.system === system);
@@ -169,6 +185,21 @@ const FSBotBrain = {
         return { steps, near, power };
     },
 
+    /**
+     * The nearest army of the pieces that march under one order to a system: the seat's own and, in
+     * the coalition, its teammate's (`reach` summed over the partners). A seat alone: `reach`.
+     */
+    partnersReach(view, seat, system) {
+        const sum = { steps: Infinity, near: 0, power: 0 };
+        for (const member of Teams.of(view).partners(seat)) {
+            const reach = this.reach(view, member, system);
+            sum.steps = Math.min(sum.steps, reach.steps);
+            sum.near += reach.near;
+            sum.power += reach.power;
+        }
+        return sum;
+    },
+
     // --- the starting forces -------------------------------------------------
 
     /** The starting forces of a faction together count for this many conditional units. */
@@ -211,10 +242,10 @@ const FSBotBrain = {
             const enemy = holders.filter(s => teams.isFoe(seat, s));
             let defence = 0;
             for (const s of enemy) defence += this.powerAt(view, s, obj.system, obj.area);
-            const mine = this.powerAt(view, seat, obj.system, obj.area);
+            const mine = this.sidePowerAt(view, seat, obj.system, obj.area);
             // Held by me — or by my teammate: the refresh collects it for the team either way.
             const control = R.objectiveCollector(view, obj) ? 'friendly' : R.control(view, seat, obj.system, obj.area);
-            const reach = this.reach(view, seat, obj.system);
+            const reach = this.partnersReach(view, seat, obj.system);
             out.push({
                 id: obj.id, system: obj.system, pos: obj.area, world: area && area.world ? area.world.name : '',
                 defence, mine, enemy, control, steps: reach.steps, near: reach.near,
@@ -235,7 +266,7 @@ const FSBotBrain = {
             const control = R.control(view, seat, obj.system, obj.area);
             const theirs = R.objectiveCollector(view, obj) ? 'friendly' : 'none';
             out.push({ id: obj.id, owner, system: obj.system, pos: obj.area, mine: control === 'friendly', theirs: theirs === 'friendly',
-                defence: this.powerAt(view, seat, obj.system, obj.area), threat: this.threatOn(view, owner, obj.system) });
+                defence: this.sidePowerAt(view, seat, obj.system, obj.area), threat: this.threatOn(view, owner, obj.system) });
         }
         return out;
     },
@@ -286,6 +317,47 @@ const FSBotBrain = {
             else if ((p.objectives || 0) === (best.objectives || 0)) tie = true;
         }
         return best && !tie && (best.objectives || 0) > 0 ? best.seat : null;
+    },
+
+    // --- the team ------------------------------------------------------------
+
+    /**
+     * The coalition: a bot that works under the order of its teammate takes at most this share of the deploy
+     * limit and of the common pool; the owner of the token has the rest.
+     */
+    MATE_SHARE: 0.5,
+
+    /** What a face-down deploy or strategize order of a teammate is expected to spend from the common pool, in materiel: the budget of the round counts it. */
+    MATE_DEPLOY_SPEND: 4,
+    MATE_STRATEGIZE_SPEND: 3,
+
+    /** A command level that a shared city gives to the teammate is worth this share of one given to the bot itself. */
+    MATE_CITY_WEIGHT: 0.7,
+
+    /** A unit of the teammate weighs this much more than an equal unit of the bot when the damage is dealt: the hits fall on its own pieces first. */
+    ALLY_HIT_WEIGHT: 1.25,
+
+    /** The questions of the cards that destroy or hurt the units they name: the answer is aimed at the foes. */
+    HARM_UNIT_OPS: ['destroy', 'destroyDamagedFoe', 'damageFirst'],
+
+    /** The worth of a faction ability by its step: a sure gain beats a purchase, a purchase beats a move. */
+    ABILITY_WORTH: { gainAsset: 3, placeUnit: 2.5, placeStructure: 2.5, guardDeploy: 2.5, drawEvents: 1.5, moveStructure: 1, moveUnits: 1 },
+    ABILITY_WORTH_OTHER: 1,
+
+    /** An ability that buys needs this much materiel in the pool; without it, it is worth nothing. */
+    ABILITY_BUY_MATERIEL: 2,
+    ABILITY_BUYS: ['placeUnit', 'placeStructure', 'guardDeploy', 'payMateriel'],
+
+    /**
+     * What the ability of a faction is worth now, as the sum of the worth of its steps (the steps
+     * are `FS_EFFECTS.abilityFor(faction)`); an ability that buys is worth nothing without the materiel for it.
+     * @param {string[]} ops the names of the steps @param {number} materiel what the pool holds
+     */
+    abilityWorth(ops, materiel) {
+        let worth = 0;
+        for (const op of ops) worth += this.ABILITY_WORTH[op] === undefined ? this.ABILITY_WORTH_OTHER : this.ABILITY_WORTH[op];
+        const buys = ops.some(op => this.ABILITY_BUYS.includes(op));
+        return buys && materiel < this.ABILITY_BUY_MATERIEL ? 0 : worth;
     },
 
     // --- the battle ---------------------------------------------------------
@@ -484,16 +556,20 @@ const FSBotBrain = {
     /**
      * The order in which the hits fall on my pieces: a piece that can swallow
      * the whole damage and only rout is taken first (the cheapest of those),
-     * otherwise the cheapest piece dies and the rest goes on.
+     * otherwise the cheapest piece dies and the rest goes on. With `spareAllies` a piece of the
+     * teammate weighs `ALLY_HIT_WEIGHT` times more: the allies stand in one area and take
+     * the hits together, and the one who assigns them spares the pieces that are not his.
+     * @param {boolean} [spareAllies]
      */
-    damageOrder(view, seat, side, candidates, damage) {
+    damageOrder(view, seat, side, candidates, damage, spareAllies) {
         const R = FS_RULES;
         const worth = x => {
             if (x.kind === 'token') return 1;
             if (x.kind === 'structure') return 2.5;
             const unit = view.units.find(u => u.id === x.id);
             const def = unit ? R.unitOf(view, unit) : null;
-            return def ? this.unitValue(def) : 2;
+            const ally = spareAllies && unit && unit.seat !== seat && Teams.of(view).sameTeam(unit.seat, seat);
+            return def ? this.unitValue(def) * (ally ? this.ALLY_HIT_WEIGHT : 1) : 2;
         };
         const standing = candidates.filter(x => !x.routed);
         const routed = candidates.filter(x => x.routed);

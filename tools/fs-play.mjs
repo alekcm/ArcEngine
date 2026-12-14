@@ -5,6 +5,7 @@
 //                                              дуэли, стол на четверых и стол 2×2
 //  node tools/fs-play.mjs --faction=орки       только партии с этой фракцией
 //  node tools/fs-play.mjs --seed=7             один сид для всех партий
+//  node tools/fs-play.mjs --match=коалиция     только партии, в названии которых есть эта строка
 //  node tools/fs-play.mjs --rounds=3           длина партии по правилам (по умолчанию 8; зеркальные дуэли гейта — блиц на 5)
 //  node tools/fs-play.mjs --games=2            столько сидов на каждую пару
 //  node tools/fs-play.mjs --verbose            журнал каждой партии
@@ -43,9 +44,10 @@ const SEED = argOf('seed', '');
 const ROUNDS = Number(argOf('rounds', '8')) || 8;
 const GAMES = Number(argOf('games', '1')) || 1;
 const VS = argOf('vs', '');  // --vs=орки,эльдары[,…] — одна конкретная партия (с --seed)
+const MATCH = argOf('match', '');  // --match=коалиция — только партии, в названии которых есть эта строка
 
 const ctx = createEngineContext();
-const { FS_RULES: R, FS_CATALOG, FS_BOT, PhasePlan, CombatTurn, GameOutcome, Teams } = ctx;
+const { FS_RULES: R, FS_CATALOG, FS_BOT, PhasePlan, CombatTurn, CombatSides, GameOutcome, Teams } = ctx;
 
 const FACTIONS = FS_CATALOG.factions.map(f => f.id);
 
@@ -152,25 +154,43 @@ function invariants(st) {
     if (!st.combat) {
         for (const u of st.units) if (u.reinforcementCombat) problems.push('жетон подкрепления ' + u.id + ' остался на доске после боя');
     }
-    // The team game: the two players of a team never share an area, and a battle is
-    // always between foes — the one rule every piece of the team game protects.
-    const teams = Teams.of(st);
-    if (teams.active) {
-        /** @type {Record<string, number[]>} */
-        const where = {};
-        for (const piece of st.units.concat(st.structures)) {
-            const key = piece.system + '/' + piece.area;
-            (where[key] = where[key] || []).push(piece.seat);
+    // «Unit Capacity»: an order may overfill an area, but it is not over until the excess is
+    // destroyed, and the Event Phase trims too. Between orders every side fits: in a team game
+    // the allies share the capacity of the area, so the whole team counts as one side.
+    if (!st.order && !st.combat && !(st.trim && st.trim.length) && (st.phase === 'planning' || st.phase === 'operations')) {
+        const teamsNow = Teams.of(st), seen = new Map();
+        for (const u of st.units) {
+            if (u.reinforcementCombat) continue;
+            // «Адептус Астрономика»: the Guardsmen over capacity may retreat — the engine leaves them standing.
+            const def = R.unitOf(st, u);
+            if (def && /Гвардеец/.test(def.name)) continue;
+            const key = u.system + '/' + u.area + '/' + teamsNow.key(u.seat);
+            seen.set(key, (seen.get(key) || 0) + 1);
         }
-        for (const key of Object.keys(where)) {
-            const seats = [...new Set(where[key])];
-            for (const a of seats) for (const b of seats) {
-                if (a < b && teams.sameTeam(a, b)) problems.push('союзники ' + st.players[a].name + ' и ' + st.players[b].name + ' в одной области ' + key);
+        for (const [key, count] of seen) {
+            const [system, pos] = key.split('/');
+            const cap = R.board(st).capacity(system, pos);
+            if (count > cap) problems.push('область ' + system + '/' + pos + ': ' + count + ' отрядов стороны при вместимости ' + cap + ' между приказами');
+        }
+    }
+    // The team game: allies stand in one area and fight on ONE side, but a battle is
+    // always between foes, every seat of a side is of the fighter's team, and a side
+    // that has two players names the one who lays the cards before any card is laid.
+    const teams = Teams.of(st);
+    if (teams.active && st.combat) {
+        const c = st.combat;
+        if (teams.sameTeam(c.attacker, c.defender)) {
+            problems.push('бой между союзниками: места ' + c.attacker + ' и ' + c.defender);
+        }
+        for (const side of ['attacker', 'defender']) {
+            for (const seat of CombatSides.seatsOf(c, side)) {
+                if (!teams.sameTeam(seat, CombatSides.seatOf(c, side))) {
+                    problems.push('на одной стороне боя стоят не союзники: места ' + CombatSides.seatOf(c, side) + ' и ' + seat);
+                }
             }
         }
-        if (st.combat && teams.sameTeam(st.combat.attacker, st.combat.defender)) {
-            problems.push('бой между союзниками: места ' + st.combat.attacker + ' и ' + st.combat.defender);
-        }
+        if (c.step === 'pick-fighter' && !(c.pick && c.pick.length)) problems.push('бой ждёт выбора бойца, а выбирать некому');
+        if (c.step !== 'pick-fighter' && c.pick) problems.push('выбор бойца не закрыт, бой идёт дальше: ' + c.step);
     }
     const ids = new Set();
     for (const u of st.units) { if (ids.has(u.id)) problems.push('два отряда с id ' + u.id); ids.add(u.id); }
@@ -197,15 +217,16 @@ function newStats() {
         upgradesUsed: 0, prosperity: 0, events: 0, storms: 0, trims: 0, eventTokens: 0, refusals: 0, schemes: 0, defenderFirst: 0 };
 }
 
-function playGame(players, seed, rounds, run, teams) {
+function playGame(players, seed, rounds, run, teams, coalition) {
     const botSeed = seed + '|' + players.map(p => p.faction).join('+');
     const stats = newStats();
     const interactive = ((Number(seed) | 0) % 2) === 1;
     // The length is the real length of the party (state.rounds): the game ends
     // by its own rule, and the loop below only guards against a party that
     // would not end by itself.
-    let st = R.newGame({ seed: (Number(seed) | 0) || 1, rounds, players, interactiveSetup: interactive, teams });
+    let st = R.newGame({ seed: (Number(seed) | 0) || 1, rounds, players, interactiveSetup: interactive, teams, coalition });
     if (teams && !Teams.of(st).active) throw new Error('newGame не принял команды ' + JSON.stringify(teams));
+    if (coalition && !Teams.of(st).coalition) throw new Error('newGame не принял Коалицию ' + JSON.stringify(coalition));
     if (st.rounds !== rounds) throw new Error('newGame не принял длину партии ' + rounds + ': в состоянии ' + st.rounds);
     const bots = st.players.map(p => FS_BOT.create({ seat: p.seat, seed: botSeed, level: 'novice' }));
     const refusals = {};
@@ -255,12 +276,17 @@ function playGame(players, seed, rounds, run, teams) {
         // in about every second round, so both orders are played in every party.
         const acting = R.actingSeats(st);
         const defenderFirst = acting.length > 1 && st.combat && ((Number(seed) | 0) + st.round + (CombatTurn.of(st.combat).round || 1)) % 2 === 0;
-        const seat = defenderFirst ? acting[acting.length - 1] : acting[0];
         if (defenderFirst) stats.defenderFirst++;
-        const bot = bots[seat];
-        if (!bot) fail('нет бота для места ' + seat, { phase: st.phase, pending: st.pending });
-        // Бот получает только вид своего места — то же, что уходит клиенту.
-        const step = bot.next(R.view(st, seat));
+        // Тот же выбор хода, что и на сервере: союзник, который работает под приказом, ходит первым
+        // (в «Коалиции»), а в бою первым может быть и защитник. Бот получает только вид своего места —
+        // то же, что уходит клиенту.
+        const turn = FS_BOT.turn(st, () => true, s => bots[s], null, defenderFirst ? acting[acting.length - 1] : undefined);
+        if (!turn) {
+            if (st.over || GameOutcome.of(st).over) break;
+            fail('ни один бот не может ходить', { phase: st.phase, pending: st.pending, acting, combat: st.combat && CombatTurn.of(st.combat).step });
+        }
+        const seat = turn.seat;
+        const step = turn.step;
         if (!step) {
             if (st.over || GameOutcome.of(st).over) break;
             fail('боту ' + seat + ' нечего делать', { phase: st.phase, pending: st.pending, combat: st.combat && CombatTurn.of(st.combat).step });
@@ -307,10 +333,10 @@ function playGame(players, seed, rounds, run, teams) {
 }
 
 /** Партия с журналом при любом падении — и бота, и движка. */
-function playGameLogged(players, seed, rounds, teams) {
+function playGameLogged(players, seed, rounds, teams, coalition) {
     const run = { st: null };
     try {
-        return playGame(players, seed, rounds, run, teams);
+        return playGame(players, seed, rounds, run, teams, coalition);
     } catch (e) {
         if (e && !e.log && run.st) {
             e.log = (run.st.log || []).slice(-30).map(l => (l.seat >= 0 ? l.seat + ': ' : '') + l.text);
@@ -351,6 +377,14 @@ function schedule() {
         // Командный стол 2×2: места 0 и 2 против мест 1 и 3.
         const pairs = [0, 1, 2, 3].map(j => turned[(5 + j * step + 3 * si) % n]);
         if (new Set(pairs).size === 4) games.push({ name: 'команды 2×2: ' + pairs[0] + ' и ' + pairs[2] + ' против ' + pairs[1] + ' и ' + pairs[3], factions: pairs, seed, teams: [0, 1, 0, 1] });
+        // «Коалиция» (docs/forbidden-stars/19-coalition.md): две, три и четыре команды по двое;
+        // карта 1 и карта 2 чередуются от сида к сиду. Места идут по кругу команд: А, Б, В, А, Б, В.
+        for (const teamsN of [2, 3, 4]) {
+            const seatsN = teamsN * 2, map = ((si + teamsN) % 2) + 1;
+            const names = Array.from({ length: seatsN }, (_, j) => turned[(3 * teamsN + j * step + si) % n]);
+            games.push({ name: 'коалиция ' + teamsN + ' команды, карта ' + map + ': ' + names.join(', '), factions: names, seed,
+                teams: Array.from({ length: seatsN }, (_, j) => j % teamsN), coalition: { map } });
+        }
         // Одна фракция у нескольких игроков: зеркальная дуэль и стол, где одну
         // расу играют двое, — жетоны целей и цвета различают игроков по местам.
         const mirror = turned[0];
@@ -361,8 +395,8 @@ function schedule() {
         games.push({ name: 'команды 2×2 с двойником: ' + turned[1] + ' + ' + turned[1] + ' против ' + turned[2] + ' и ' + turned[3], factions: twins, seed, teams: [0, 1, 0, 1] });
     });
     const seen = new Set();
-    const unique = games.filter(g => { const key = g.factions.join('+') + '|' + g.seed + (g.teams ? '|2x2' : ''); if (seen.has(key)) return false; seen.add(key); return true; });
-    return ONLY ? unique.filter(g => g.factions.includes(ONLY)) : unique;
+    const unique = games.filter(g => { const key = g.factions.join('+') + '|' + g.seed + (g.coalition ? '|coal' + g.coalition.map + g.teams.length : g.teams ? '|2x2' : ''); if (seen.has(key)) return false; seen.add(key); return true; });
+    return unique.filter(g => (!ONLY || g.factions.includes(ONLY)) && (!MATCH || g.name.includes(MATCH)));
 }
 
 const started = Date.now();
@@ -376,7 +410,7 @@ for (const game of schedule()) {
     const players = game.factions.map((faction, i) => ({ faction, name: 'P' + i + ' ' + (FS_CATALOG.faction(faction) || {}).name, id: 'p' + i }));
     const tag = game.name + ', сид ' + game.seed;
     try {
-        const { st, stats, refusals, interactive } = playGameLogged(players, game.seed, game.rounds || ROUNDS, game.teams);
+        const { st, stats, refusals, interactive } = playGameLogged(players, game.seed, game.rounds || ROUNDS, game.teams, game.coalition);
         played++;
         for (const k of Object.keys(total)) total[k] += stats[k] || 0;
         for (const f of game.factions) {

@@ -30,9 +30,10 @@ for (const faction of FS_DATA.factions) {
             }));
             let steps = 0;
             while (steps++ < 40000 && !GameOutcome.of(state).over) {
-                const seat = R.activeSeat(state);
-                const view = R.view(state, seat);
-                const step = bots[seat].next(view);
+                // The same loop as in the game: whoever may act is asked (a bot that works under the order of its teammate first).
+                const turn = FS_BOT.turn(state, () => true, s => bots[s]);
+                const seat = turn ? turn.seat : R.activeSeat(state);
+                const step = turn && turn.step;
                 if (!step) throw new Error(`${persona.id}, seed ${seed}: бот ${seat} не выбрал действие`);
                 if (step.advance) {
                     R.advanceCombatSteps(state);

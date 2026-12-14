@@ -9,7 +9,7 @@ class StrikeAsks {
 
     static strikeBonus(effects, f) {
         const { R, state, seat, step } = f;
-        if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).isSeat(seat)) {
+        if (state.order && PhasePlan.of(state.order).is('strike') && OrderContext.of(state.order).acts(seat)) {
             StrikePlan.of(state.order).addBonus(step.n || 0);
             R.log(state, seat, state.players[seat].name + ' добавляет ' + (step.n || 0) + ' к урону удара.');
             return null;
@@ -40,7 +40,7 @@ class StrikeAsks {
     // рабами»): the roll of the strike decides; the steps wait for it.
     static strikeIfRolled(effects, f) {
         const { R, state, seat, step, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         StrikePlan.of(state.order).setRolledReward({
             kind: step.kind || 'att', atLeast: step.atLeast || 1,
             steps: (step.steps || []).map(one => Object.assign({ noAbilityQuestion: true }, one)),
@@ -56,7 +56,7 @@ class StrikeAsks {
     // wait for the roll, when the fleet and the world are both known.
     static strikeIfMorale(effects, f) {
         const { R, state, seat, step, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         StrikePlan.of(state.order).setMoraleReward({
             steps: (step.steps || []).map(one => Object.assign({ noAbilityQuestion: true }, one)),
         });
@@ -88,7 +88,7 @@ class StrikeAsks {
         // «Изъяны плоти»: the upgrade is burned before the strike, the
         // cubes it pays with are the ones the strike rolls — the order
         // remembers the price and the world answers for it later.
-        if (state.order && OrderContext.of(state.order).isSeat(seat)) {
+        if (state.order && OrderContext.of(state.order).acts(seat)) {
             StrikePlan.of(state.order).setTake({ n: step.n || 1, kind: step.kind || 'def' });
             R.log(state, seat, state.players[seat].name
                 + ': постройки мира удара будут взяты под контроль за '
@@ -131,7 +131,7 @@ class StrikeAsks {
         // «временно убавить здоровье всех юнитов в атакуемом мире на 1»
         // («Заряд радиации»): the strike that follows is deadlier — the
         // health of the units of the world is lower while it lasts.
-        if (state.order && OrderContext.of(state.order).isSeat(seat)) {
+        if (state.order && OrderContext.of(state.order).acts(seat)) {
             const strike = StrikePlan.of(state.order).addHealthDown(step.n || 1);
             R.log(state, seat, state.players[seat].name
                 + ': здоровье отрядов в мире удара ниже на ' + strike.healthDown + '.');
@@ -165,9 +165,10 @@ class StrikeAsks {
 
     static strikeDestroyOne(effects, f) {
         const { state, seat, step } = f;
-        const list = state.units.filter(u => u.seat !== seat
+        const teams = Teams.of(state);
+        const list = state.units.filter(u => teams.isFoe(seat, u.seat)
             && u.system === step.system && u.area === step.pos).map(u => u.id)
-            .concat(state.structures.filter(st => st.seat !== seat
+            .concat(state.structures.filter(st => teams.isFoe(seat, st.seat)
                 && st.system === step.system && st.area === step.pos).map(st => st.id));
         if (!list.length) return null;
         return { question: { kind: 'units', who: step.defender >= 0 ? step.defender : seat,
@@ -213,13 +214,13 @@ class StrikeAsks {
         if (!inCombat) return null;
         const foeSeat = foe;
         const list = state.units.filter(u => {
-            if (u.seat !== foeSeat || !BattleField.of(combat).holds(u)) return false;
+            if (!Teams.of(state).sameTeam(u.seat, foeSeat) || !BattleField.of(combat).holds(u)) return false;
             if (step.anyFoe) return !u.routed;
             const def = R.unitOf(state, u);
             return !!def && [2, 3].includes(def.kl || 0);
         }).map(u => u.id);
         for (const st of state.structures) {
-            if (st.seat !== foeSeat || st.type !== 'bastion') continue;
+            if (!Teams.of(state).sameTeam(st.seat, foeSeat) || st.type !== 'bastion') continue;
             if (!BattleField.of(combat).holds(st)) continue;
             list.push(st.id);
         }
@@ -284,7 +285,7 @@ class StrikeAsks {
 
     static combatStartMorale(effects, f) {
         const { state, seat, step } = f;
-        if (state.order && OrderContext.of(state.order).isSeat(seat)) {
+        if (state.order && OrderContext.of(state.order).acts(seat)) {
             OrderTally.of(state.order).addChaosCombatMorale(step.n || 1);
         }
         return null;
@@ -297,7 +298,7 @@ class StrikeAsks {
     // reinforcement step is over.
     static combatStartDice(effects, f) {
         const { R, state, seat, step, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         OrderTally.of(state.order).addCombatStartDice({
             kind: step.kind || 'any', n: step.n || 1, per: step.per || null,
             filter: step.filter || null, max: step.max || 0, worldOnly: !!step.worldOnly,
@@ -328,7 +329,7 @@ class StrikeAsks {
     // до отступления» («Страшный приговор»): the order remembers, the battle pays.
     static winnerDestroysRouted(effects, f) {
         const { R, state, seat, p } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         OrderFight.of(state.order).setWinnerDestroysRouted(true);
         R.log(state, seat, p.name + ': победа в бою этого приказа будет стоить противнику деморализованного отряда.');
         return null;

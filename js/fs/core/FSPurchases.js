@@ -70,13 +70,18 @@ class Purchases {
         return entry;
     }
 
-    /** The purchase of a named unit or structure; the last one by default. */
-    find(cmd) {
+    /**
+     * The purchase of a named unit or structure; by default the last one — of the buyer when
+     * the seat is named (the two players of a coalition team buy under one order).
+     * @param {any} cmd @param {number} [seat]
+     */
+    find(cmd, seat) {
         const list = this.list;
         const c = cmd || {};
         if (c.unit) return list.find(x => x.kind === 'unit' && x.id === c.unit) || null;
         if (c.structure) return list.find(x => x.kind === 'structure' && x.id === c.structure) || null;
-        return list.length ? list[list.length - 1] : null;
+        const own = seat === undefined ? list : list.filter(x => x.seat === undefined || x.seat === seat);
+        return own.length ? own[own.length - 1] : null;
     }
 
     /** The undo takes the record away; the count follows the list. */

@@ -24,14 +24,15 @@ class StrategizeRules {
     }
 
     cmdBuyUpgrade(state, seat, cmd) {
-        const order = this.engine.orderOf(state, seat, 'strategize');
+        // Both players of a coalition team buy, each for his own decks.
+        const order = this.engine.orderFor(state, seat, 'strategize');
         if (!order) return { ok: false, error: 'Сейчас нельзя покупать улучшения.' };
         const p = state.players[seat];
         if (!OrderDeal.of(order).emptyStrategize
             && !this.engine.hasUnitsOrStructures(state, seat, OrderContext.of(order).system)) {
             return { ok: false, error: 'В активной системе нет ваших отрядов и построек.' };
         }
-        const upgrades = UpgradeOrder.of(order);
+        const upgrades = UpgradeOrder.of(order, seat);
         // The order may allow only one upgrade.
         if (upgrades.full) {
             return { ok: false, error: 'Можно купить только ' + upgrades.limit + ' улучшение(я).' };
@@ -109,10 +110,10 @@ class StrategizeRules {
     }
 
     cmdRefundUpgrade(state, seat, cmd) {
-        const order = this.engine.orderOf(state, seat, 'strategize');
+        const order = this.engine.orderFor(state, seat, 'strategize');
         if (!order) return { ok: false, error: 'Отменить можно только улучшения приказа стратегии.' };
         const p = state.players[seat];
-        const upgrades = UpgradeOrder.of(order);
+        const upgrades = UpgradeOrder.of(order, seat);
         if (cmd.kind === 'combat') {
             const buy = upgrades.combatBuy;
             if (!buy || buy.card !== cmd.card) return { ok: false, error: 'Это улучшение сейчас не куплено.' };
@@ -169,15 +170,18 @@ class StrategizeRules {
             return { ok: true, nested: true };
         }
         const p2 = state.players[seat];
-        p2.eventTokens++;
-        this.engine.log(state, seat, p2.name + ' кладёт приказ на колоду событий.');
+        // The token lies on the event deck of the first player of the team — his own deck
+        // everywhere but in the coalition.
+        const deck = state.players[Teams.of(state).deckOf(seat)] || p2;
+        deck.eventTokens++;
+        this.engine.log(state, seat, p2.name + ' кладёт приказ на колоду событий' + (deck === p2 ? '' : ' игрока ' + deck.name) + '.');
         // «помимо этого приказа … еще 2 жетона приказов из своей игровой зоны»:
         // they are USED tokens, not the strategize token just put on the deck.
         const tally = OrderTally.of(state.order);
         const bonus = tally ? tally.chaosDeckBonus : 0;
         if (bonus > 0) {
             const free = Math.min(bonus, this.engine.usedOrderTokens(state, seat));
-            p2.eventTokens += free;
+            deck.eventTokens += free;
             if (free) this.engine.log(state, seat, p2.name + ' кладёт ещё ' + free + ' жетон(ов) приказов на колоду событий.');
         }
         this.engine.finishOrder(state, seat);

@@ -10,20 +10,58 @@
 // The object is a read/write VIEW of those fields: the state stays serialisable.
 
 class UpgradeOrder {
-    /** @param {any} order the strategize order (the fields live on it) */
-    constructor(order) {
+    /**
+     * @param {any} order the strategize order (the limit lives on it)
+     * @param {any} [record] where the purchases are written: the order itself, or the sheet of a
+     *   coalition teammate who buys under the same order
+     */
+    constructor(order, record) {
         this.order = order || {};
+        this.rec = record || this.order;
     }
 
-    /** The purchases of an order; null when there is no order at all. */
-    static of(order) {
+    /**
+     * The purchases of an order; null when there is no order at all. The two players of a
+     * coalition team each buy their own upgrades under one order: name the seat and the
+     * teammate of the owner gets his own receipts.
+     * @param {any} order @param {number} [seat]
+     */
+    static of(order, seat) {
         if (!order) return null;
-        let plan = UpgradeOrder.cache.get(order);
-        if (!plan) {
-            plan = new UpgradeOrder(order);
-            UpgradeOrder.cache.set(order, plan);
+        const context = OrderContext.of(order);
+        const own = seat === undefined || context.isSeat(seat) || !context.acts(seat);
+        const key = own ? 'owner' : String(seat);
+        let byKey = UpgradeOrder.cache.get(order);
+        if (!byKey) {
+            byKey = new Map();
+            UpgradeOrder.cache.set(order, byKey);
         }
+        let plan = byKey.get(key);
+        // The sheet of a teammate is looked up every time: a new order of the same record may
+        // have wiped it.
+        let record = order;
+        if (!own) {
+            order.mateUpgrades = order.mateUpgrades || {};
+            record = order.mateUpgrades[seat] = order.mateUpgrades[seat] || {};
+        }
+        if (!plan) {
+            plan = new UpgradeOrder(order, record);
+            byKey.set(key, plan);
+        }
+        plan.rec = record;
         return plan;
+    }
+
+    /**
+     * Was anything bought with this order — by its owner or, in the coalition, by his teammate?
+     * «Once something was bought with the strategize order, it is a strategize order.»
+     * @param {any} order
+     */
+    static anyBought(order) {
+        const own = UpgradeOrder.of(order);
+        if (!own) return false;
+        if (own.combat || own.orderCard) return true;
+        return Object.values(order.mateUpgrades || {}).some(r => !!(r && (r.combatUpgrade || r.orderUpgrade)));
     }
 
     // --- how many upgrades the order allows ----------------------------------
@@ -39,11 +77,11 @@ class UpgradeOrder {
     }
 
     get bought() {
-        return this.order.upgradesBought || 0;
+        return this.rec.upgradesBought || 0;
     }
 
     setBought(n) {
-        this.order.upgradesBought = Math.max(0, n || 0);
+        this.rec.upgradesBought = Math.max(0, n || 0);
         return this;
     }
 
@@ -64,25 +102,25 @@ class UpgradeOrder {
     // --- the combat upgrade --------------------------------------------------
 
     get combat() {
-        return !!this.order.combatUpgrade;
+        return !!this.rec.combatUpgrade;
     }
 
     /** The receipt of the combat purchase: card, the pair that left, price. */
     get combatBuy() {
-        return this.order.combatBuy || null;
+        return this.rec.combatBuy || null;
     }
 
     buyCombat(cardName, removed, price) {
-        this.order.combatUpgrade = true;
-        this.order.combatBuy = { card: cardName, removed: [removed, removed], price: price || 0 };
+        this.rec.combatUpgrade = true;
+        this.rec.combatBuy = { card: cardName, removed: [removed, removed], price: price || 0 };
         this.sold();
         return this.combatBuy;
     }
 
     refundCombat() {
         const buy = this.combatBuy;
-        this.order.combatUpgrade = false;
-        this.order.combatBuy = null;
+        this.rec.combatUpgrade = false;
+        this.rec.combatBuy = null;
         this.refunded();
         return buy;
     }
@@ -90,21 +128,21 @@ class UpgradeOrder {
     // --- the order upgrade ---------------------------------------------------
 
     get orderCard() {
-        return !!this.order.orderUpgrade;
+        return !!this.rec.orderUpgrade;
     }
 
     get orderName() {
-        return this.order.orderUpgradeName || null;
+        return this.rec.orderUpgradeName || null;
     }
 
     get orderBuy() {
-        return this.order.orderBuy || null;
+        return this.rec.orderBuy || null;
     }
 
     buyOrder(cardName, price) {
-        this.order.orderUpgrade = true;
-        this.order.orderUpgradeName = cardName;
-        this.order.orderBuy = { name: cardName, price: price || 0 };
+        this.rec.orderUpgrade = true;
+        this.rec.orderUpgradeName = cardName;
+        this.rec.orderBuy = { name: cardName, price: price || 0 };
         this.sold();
         return this.orderBuy;
     }
@@ -112,24 +150,28 @@ class UpgradeOrder {
     refundOrder() {
         const name = this.orderName;
         const buy = this.orderBuy;
-        this.order.orderUpgrade = false;
-        this.order.orderUpgradeName = null;
-        this.order.orderBuy = null;
+        this.rec.orderUpgrade = false;
+        this.rec.orderUpgradeName = null;
+        this.rec.orderBuy = null;
         this.refunded();
         return { name, price: buy && buy.price };
     }
 
     /** A new order starts with no purchases. */
     reset() {
-        this.order.upgradesBought = 0;
-        this.order.combatUpgrade = false;
-        this.order.combatBuy = null;
-        this.order.orderUpgrade = false;
-        this.order.orderUpgradeName = null;
-        this.order.orderBuy = null;
+        if (this.rec === this.order) this.order.mateUpgrades = null;
+        this.rec.upgradesBought = 0;
+        this.rec.combatUpgrade = false;
+        this.rec.combatBuy = null;
+        this.rec.orderUpgrade = false;
+        this.rec.orderUpgradeName = null;
+        this.rec.orderBuy = null;
         return this;
     }
 }
 
-/** One set of purchases per order, like one board per state. */
+/**
+ * One set of purchases per order and buyer, like one board per state.
+ * @type {WeakMap<any, Map<string, UpgradeOrder>>}
+ */
 UpgradeOrder.cache = new WeakMap();

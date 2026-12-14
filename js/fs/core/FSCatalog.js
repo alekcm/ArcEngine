@@ -299,14 +299,26 @@ class FactionCatalog {
      * pale/grey faction colours do not yield near-identical pastel twins. The
      * lobby and newGame call the same function, so the player sees the paint
      * they will use. `players` — anything with `seat`, `faction` and `palette`.
+     * In a team game (`teams`: the team of every seat, by seat) a player without a paint
+     * of his own takes the paint of his team: the first of the two the first shade, the
+     * second one the second — the factions do not matter then.
+     * @param {any[]} players
+     * @param {any[]} [teams]
      */
-    autoPrimaries(players) {
+    autoPrimaries(players, teams) {
         const hex = c => /^#[0-9a-fA-F]{6}$/.test(String(c || '')) ? String(c).toLowerCase() : null;
-        const list = (players || []).filter(p => p && p.faction).slice().sort((a, b) => Number(a.seat) - Number(b.seat));
+        const everyone = (players || []).filter(p => p).slice().sort((a, b) => Number(a.seat) - Number(b.seat));
+        const list = everyone.filter(p => p.faction);
         const out = new Map();
         for (const p of list) {
             const chosen = p.palette && hex(p.palette.primary);
             if (chosen) { out.set(p.seat, chosen); continue; }
+            const paints = Array.isArray(teams) && Number.isInteger(teams[p.seat]) ? FS_RULES_CONFIG.TEAM_PAINTS[teams[p.seat]] : null;
+            if (paints) {
+                const member = everyone.filter(q => Number(q.seat) < Number(p.seat) && teams[q.seat] === teams[p.seat]).length;
+                out.set(p.seat, paints[Math.min(member, paints.length - 1)]);
+                continue;
+            }
             const base = this.factionColor(p.faction);
             const twin = list.some(q => q.faction === p.faction && Number(q.seat) < Number(p.seat));
             if (!twin) { out.set(p.seat, base); continue; }
@@ -332,8 +344,8 @@ class FactionCatalog {
     }
 
     /** The paint of one seat of the table (see autoPrimaries) as a full palette. */
-    autoPalette(players, seat, factionId) {
-        const primaries = this.autoPrimaries(players);
+    autoPalette(players, seat, factionId, teams) {
+        const primaries = this.autoPrimaries(players, teams);
         return this.palette(null, primaries.get(seat) || this.factionColor(factionId));
     }
 

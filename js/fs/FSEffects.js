@@ -3745,7 +3745,7 @@ const FS_EFFECTS = {
             if (!inCombat) return false;
             const sysId = BattleField.of(combat).system;
             return state.units.some(u => {
-                if (u.seat !== seat || u.routed || u.system !== sysId) return false;
+                if (!Teams.of(state).sameTeam(seat, u.seat) || u.routed || u.system !== sysId) return false;
                 const def = R.unitOf(state, u);
                 return !!def && def.type === 'ship';
             });
@@ -3758,7 +3758,7 @@ const FS_EFFECTS = {
             const tokens = CombatTokens.of(combat);
             const count = s => { const t = tokens.units(s); return t.alive + t.routed; };
             const mine = field.units(state, seat).length + count(side);
-            const theirs = field.unitsHere(state).filter(u => u.seat !== seat).length + count(CombatSides.foe(side));
+            const theirs = field.foes(state, seat).length + count(CombatSides.foe(side));
             return mine < theirs;
         }
         if (cond.noRetreat) {
@@ -3791,7 +3791,7 @@ const FS_EFFECTS = {
             const foeSide = inCombat ? CombatSides.foeSeat(combat, seat) : null;
             const list = inCombat
                 ? BattleField.of(combat).routed(state, foeSide)
-                : state.units.filter(u => u.routed && u.seat !== seat);
+                : state.units.filter(u => u.routed && Teams.of(state).isFoe(seat, u.seat));
             const tokenSide = inCombat ? CombatSides.sideOf(combat, foeSide) : null;
             const tokens = tokenSide ? CombatTokens.of(combat).units(tokenSide).routed : 0;
             return list.length + tokens >= n;
@@ -3807,7 +3807,7 @@ const FS_EFFECTS = {
             const includeTokens = kl === null || kl === 0;
             const mine = field.units(state, seat).filter(u => !u.routed && fit(u)).length
                 + (includeTokens ? tokens.units(side).alive : 0);
-            const theirs = field.unitsHere(state).filter(u => u.seat !== seat && !u.routed && fit(u)).length
+            const theirs = field.foes(state, seat).filter(u => !u.routed && fit(u)).length
                 + (includeTokens ? tokens.units(CombatSides.foe(side)).alive : 0);
             return mine > theirs;
         }
@@ -4067,16 +4067,9 @@ const FS_EFFECTS = {
         // «за каждый дружественный мир, где есть бастион», «за каждую систему,
         // которая содержит как ваши отряды, так и отряды противника, но не
         // более чем на 3»: the common count of the «for each» cards.
-        if (['friendlyBastion', 'mixedSystem', 'noFoeSystem', 'reinforcement', 'cultist'].includes(step.per) && R.countFor) {
+        if (['friendlyBastion', 'mixedSystem', 'noFoeSystem', 'reinforcement', 'cultist', 'yourCity'].includes(step.per) && R.countFor) {
             const got = R.countFor(state, seat, step.per) * (Number(step.discount) || 1);
             return step.maxDiscount ? Math.min(step.maxDiscount, got) : got;
-        }
-        if (step.per === 'yourCity') {
-            const worlds = new Set((state.structures || [])
-                .filter(st => st.seat === seat && st.type === 'city'
-                    && this.areaWorld(state, st.system, st.area))
-                .map(st => st.system + ':' + st.area));
-            return worlds.size * (Number(step.discount) || 1);
         }
         const friendlyFactory = step.discount === 'factories';
         const ownFactory = step.per === 'yourFactory';
@@ -4172,7 +4165,7 @@ const FS_EFFECTS = {
             const field = BattleField.of(combat), side = CombatSides.sideOf(combat, seat);
             const tokens = CombatTokens.of(combat);
             const mine = field.units(state, seat).filter(u => !u.routed).length + tokens.units(side).alive;
-            const his = field.unitsHere(state).filter(u => u.seat !== seat && !u.routed).length
+            const his = field.foes(state, seat).filter(u => !u.routed).length
                 + tokens.units(CombatSides.foe(side)).alive;
             n = (step.n || 1) * Math.max(0, mine - his);
             if (step.max) n = Math.min(n, step.max);
@@ -4201,7 +4194,7 @@ const FS_EFFECTS = {
             const field = BattleField.of(combat);
             const foeSide = CombatSides.foe(CombatSides.sideOf(combat, seat));
             const t = CombatTokens.of(combat).units(foeSide);
-            n = (step.n || 1) * (field.unitsHere(state).filter(u => u.seat !== seat).length + t.alive + t.routed);
+            n = (step.n || 1) * (field.foes(state, seat).length + t.alive + t.routed);
             if (step.max) n = Math.min(n, step.max);
             return Math.max(0, n);
         }
@@ -4436,8 +4429,10 @@ const FS_EFFECTS = {
             // «Уничтожьте одного недеморализованного Пожирателя в этой системе»
             // («Дождь из спор»): the card names the system of the battle, so the
             // units of its other areas count too.
+            // The units of the whole side stand in the battle: the allies of a team
+            // fight as one side, and the card of the fighter reaches them all.
             const field = BattleField.of(combat);
-            units = state.units.filter(u => u.seat === seat && u.system === field.system
+            units = state.units.filter(u => Teams.of(state).sameTeam(seat, u.seat) && u.system === field.system
                 && (step.systemWide || u.area === field.pos));
         } else {
             units = state.units.filter(u => u.seat === seat);
@@ -4529,10 +4524,11 @@ const FS_EFFECTS = {
                 if (!!area.world !== ground) continue;
                 if (sid === unit.system && area.pos === unit.area) continue;
                 const where = R.areaState(state, unit.seat, sid, area.pos);
-                if (where === 'contested' || where === 'enemy' || where === 'allied') continue;
+                if (where === 'contested' || where === 'enemy') continue;
                 if (ground && typeof R.pathExists === 'function'
                     && !R.pathExists(state, unit.seat, unit.system, unit.area, sid, area.pos)) continue;
-                out.push({ system: sid, pos: area.pos, state: where });
+                // The area of an ally is a friendly one for the team.
+                out.push({ system: sid, pos: area.pos, state: where === 'allied' ? 'friendly' : where });
             }
         }
         const friendly = out.filter(t => t.state === 'friendly');
@@ -4544,8 +4540,6 @@ const FS_EFFECTS = {
         const out = [];
         for (const sys of state.systems) {
             for (const area of sys.areas) {
-                // The team game: a piece is never placed in the area of a teammate.
-                if (R.board(state).mateAt(seat, sys.id, area.pos)) continue;
                 if (what === 'structure' || what === 'structureAny') {
                     if (!area.world) continue;
                     if (R.control(state, seat, sys.id, area.pos) !== 'friendly') continue;
@@ -4558,7 +4552,7 @@ const FS_EFFECTS = {
                     if (area.world) continue;
                 } else {
                     if (!area.world) continue;
-                    const theirs = state.units.some(u => u.system === sys.id && u.area === area.pos && u.seat !== seat);
+                    const theirs = state.units.some(u => u.system === sys.id && u.area === area.pos && Teams.of(state).isFoe(seat, u.seat));
                     if (theirs) continue;
                 }
                 out.push({ system: sys.id, pos: area.pos });
@@ -4617,17 +4611,18 @@ const FS_EFFECTS = {
     // (only this player), 'enemy' (only the opponent), 'contested' (both),
     // 'uncontrolled' (nobody). Control cannot say it: an area with the foe
     // alone and a neutral empty world are both 'none' to control(). In a team
-    // game an area held by a teammate alone is 'allied': not an enemy to attack,
-    // not a friendly area to stand in — the filters that ask for friendly or
-    // uncontrolled areas close it by themselves.
+    // game an area held by a teammate alone is 'friendly' too: the allies of a
+    // team share their areas.
     areaStanding(state, seat, systemId, pos) {
-        const mine = state.units.some(u => u.seat === seat && u.system === systemId && u.area === pos)
-            || state.structures.some(st => st.seat === seat && st.system === systemId && st.area === pos);
-        const foe = state.units.some(u => u.seat !== seat && u.system === systemId && u.area === pos)
-            || state.structures.some(st => st.seat !== seat && st.system === systemId && st.area === pos);
+        const teams = Teams.of(state);
+        const pieces = state.units.filter(u => u.system === systemId && u.area === pos)
+            .concat(state.structures.filter(st => st.system === systemId && st.area === pos));
+        const mine = pieces.some(x => x.seat === seat);
+        const foe = pieces.some(x => teams.isFoe(seat, x.seat));
         if (mine && foe) return 'contested';
-        if (mine) return 'friendly';
-        if (foe) return Board.of(state).areaState(seat, systemId, pos) === 'allied' ? 'allied' : 'enemy';
+        // The area of an ally is a friendly one: the allies of a team share their areas.
+        if (mine || pieces.length && !foe) return 'friendly';
+        if (foe) return 'enemy';
         return 'uncontrolled';
     },
 

@@ -7,16 +7,18 @@ class CombatRules {
         this.engine = engine;
     }
 
+    /** The combat value of the side of a seat in an area: the allies of a team add up. */
     combatValue(state, seat, systemId, pos) {
+        const teams = Teams.of(state);
         let sum = 0;
         for (const u of this.engine.unitsAt(state, systemId, pos)) {
-            if (u.seat !== seat || u.routed) continue;
+            if (!teams.sameTeam(seat, u.seat) || u.routed) continue;
             const def = this.engine.unitOf(state, u);
             if (def) sum += def.combat;
         }
         // A bastion fights with its printed values, as if it were a unit.
         for (const st of this.engine.structuresAt(state, systemId, pos)) {
-            if (st.seat === seat && st.type === 'bastion') sum += this.engine.structureStats('bastion').combat;
+            if (teams.sameTeam(seat, st.seat) && st.type === 'bastion') sum += this.engine.structureStats('bastion').combat;
         }
         return sum;
     }
@@ -24,8 +26,10 @@ class CombatRules {
     captureStructures(state, systemId, pos, winner, loser) {
         const taken = [];
         const p = state.players[winner];
+        const teams = Teams.of(state);
         for (const st of this.engine.structuresAt(state, systemId, pos)) {
-            if (st.seat !== loser) continue;
+            // The structures of the whole losing side are taken: allies stood together.
+            if (!teams.sameTeam(st.seat, loser) || teams.sameTeam(st.seat, winner)) continue;
             // A structure without a free control token of the winner is destroyed
             // at once: the components are limited (the rules, "Component Limitations").
             if (this.engine.structureTokensLeft(state, winner) <= 0) {
@@ -34,6 +38,8 @@ class CombatRules {
                 continue;
             }
             st.seat = winner;
+            // A captured city is the winner's own, not shared with a team it never belonged to.
+            delete st.shared;
             taken.push(st);
         }
         return taken;
@@ -62,11 +68,12 @@ class CombatRules {
         while ((state.effectCombatQueue || []).length) {
             const entry = state.effectCombatQueue.shift();
             if (!state.effectCombatQueue.length) delete state.effectCombatQueue;
+            const teams = Teams.of(state);
             const attackers = state.units.filter(u => u.seat === entry.attacker
                 && u.system === entry.system && u.area === entry.pos);
-            const defenders = this.engine.board(state).warSeatsAt(entry.system, entry.pos);
+            const defenders = [...this.engine.board(state).warSeatsAt(entry.system, entry.pos)];
             const arrivals = (entry.arrivals || []).filter(a => attackers.some(u => u.id === a.id));
-            if (!arrivals.length || !defenders.has(entry.defender)) continue;
+            if (!arrivals.length || !defenders.some(seat => teams.sameTeam(seat, entry.defender))) continue;
             const origins = [];
             for (const a of arrivals) {
                 if (!a.from) continue;
@@ -91,17 +98,28 @@ class CombatRules {
             && OrderContext.of(state.order).isKind('advance') && origins.length);
         // The defender without a single unrouted unit or bastion loses at once:
         // the preparation and the execution are skipped (the rules, "Combat").
-        const ready = state.units.some(u => u.seat === defender && u.system === systemId && u.area === pos && !u.routed)
-            || state.structures.some(x => x.seat === defender && x.system === systemId && x.area === pos && x.type === 'bastion');
+        const teams = Teams.of(state);
+        const defending = u => teams.sameTeam(u.seat, defender);
+        const ready = state.units.some(u => defending(u) && u.system === systemId && u.area === pos && !u.routed)
+            || state.structures.some(x => defending(x) && x.system === systemId && x.area === pos && x.type === 'bastion');
+        // The allies of a team are one side: every seat of it who stands in the area is
+        // written down, the one who lays the cards is picked below when there are two.
+        const stands = seat => state.units.some(u => u.seat === seat && u.system === systemId && u.area === pos)
+            || state.structures.some(x => x.seat === seat && x.system === systemId && x.area === pos);
+        const allies = {
+            attacker: teams.members(attacker).filter(seat => seat === attacker || stands(seat)),
+            defender: teams.members(defender).filter(seat => seat === defender || stands(seat)),
+        };
         if (!ready) {
             this.engine.log(state, attacker, 'Защищать область некому: ' + state.players[attacker].name + ' побеждает сразу.');
             this.captureStructures(state, systemId, pos, attacker, defender);
-            const routed = state.units.some(u => u.seat === defender && u.system === systemId && u.area === pos);
+            const routedUnit = state.units.find(u => defending(u) && u.system === systemId && u.area === pos);
+            const routed = !!routedUnit;
             if (routed) {
                 // The loser still retreats routed units, even though no dice or
                 // combat cards were drawn. Keep the choice in the saved combat.
                 const combat = {
-                    system: systemId, pos, attacker, defender, round: 1, step: 'retreat',
+                    system: systemId, pos, attacker, defender: routedUnit.seat, allies, round: 1, step: 'retreat',
                     dice: { attacker: [], defender: [] },
                     tokens: { attacker: { att: 0, def: 0 }, defender: { att: 0, def: 0 } },
                     cards: { attacker: { hand: [], played: [] }, defender: { hand: [], played: [] } },
@@ -110,7 +128,8 @@ class CombatRules {
                 CombatApproach.of(combat).set(origins, viaAdvance);
                 CombatOutcome.of(combat).decide('attacker');
                 state.combat = combat;
-                if (!this.retreatTargets(state, defender).length) this.combatRetreat(state, defender, 'defender', {});
+                const loser = CombatSides.seatOf(combat, 'defender');
+                if (!this.retreatTargets(state, loser).length) this.combatRetreat(state, loser, 'defender', {});
                 return state.combat;
             }
             state.combat = null;
@@ -127,6 +146,7 @@ class CombatRules {
             pos,
             attacker,
             defender,
+            allies,
             round: 1,
             step: 'combat-start',
             dice: { attacker: [], defender: [] },
@@ -148,7 +168,91 @@ class CombatRules {
         CombatHooks.of(combat).beginStartWindow();
         this.engine.log(state, attacker, 'Бой в системе ' + this.engine.system(state, systemId).tile + ': '
             + state.players[attacker].name + ' против ' + state.players[defender].name + '.');
+        // Two allies on one side: one of them lays the cards, and the battle waits
+        // for that choice before anything is rolled or dealt.
+        if (this.openFighterPicks(state, combat)) return;
         this.continueCombatStart(state);
+    }
+
+    /**
+     * The seats of each side who stand in the battle: more than one on a side
+     * means the allies of a team share the area and must name who fights.
+     * @param {any} state @param {any} combat
+     * @returns {{ side: string, seats: number[], decider: number | null }[]}
+     */
+    fighterCandidates(state, combat) {
+        const teams = Teams.of(state);
+        const field = BattleField.of(combat);
+        const out = [];
+        for (const side of ['attacker', 'defender']) {
+            const fighter = CombatSides.seatOf(combat, side);
+            // Only a player with troops or a bastion in the area can fight: a lone
+            // city or factory of an ally does not make him a fighter.
+            const seats = teams.members(fighter).filter(seat => !state.players[seat].eliminated
+                && (state.units.some(u => u.seat === seat && field.holds(u))
+                    || state.structures.some(x => x.seat === seat && x.type === 'bastion' && field.holds(x))));
+            // A lone ally in the area fights for the side, whoever named the battle.
+            if (seats.length === 1) combat[side] = seats[0];
+            if (seats.length < 2) continue;
+            // The coalition: the first player of the team names the fighter. The
+            // 2×2 party: the allies on the side agree between themselves — whoever
+            // clicks first lays the cards.
+            out.push({ side, seats, decider: teams.coalition ? teams.firstOf(fighter) : null });
+        }
+        return out;
+    }
+
+    /** Open the choice of the fighters; false when no side needs one. */
+    openFighterPicks(state, combat) {
+        const picks = this.fighterCandidates(state, combat);
+        if (!picks.length) return false;
+        combat.pick = picks;
+        CombatTurn.of(combat).setStep('pick-fighter');
+        for (const pick of picks) {
+            const first = pick.decider !== null ? pick.decider : pick.seats[0];
+            this.engine.log(state, first, 'Союзники на одной стороне боя: нужно выбрать, кто кладёт боевые карты.');
+        }
+        return true;
+    }
+
+    /** The seats that may name the fighter of a pending pick. */
+    pickDeciders(pick) {
+        return pick.decider !== null ? [pick.decider] : pick.seats;
+    }
+
+    /**
+     * May a bot of this seat name the fighter now? The allies of a 2×2 side agree
+     * between themselves — whoever clicks first leads — so the bots decide only
+     * when no human stands among them. The first player of a coalition team names
+     * the fighter alone, bot or human.
+     * @param {any} state @param {number} seat @param {(seat: number) => boolean} isBot
+     */
+    botMayPick(state, seat, isBot) {
+        const c = state.combat;
+        if (!c || !c.pick) return true;
+        const pick = c.pick.find(x => x.seats.includes(seat));
+        if (!pick) return true;
+        return pick.decider !== null || pick.seats.every(isBot);
+    }
+
+    /** `{ type: 'combat', action: 'fighter', side?, seat }` — name who lays the cards of a side. */
+    combatFighter(state, seat, cmd) {
+        const c = state.combat;
+        if (!CombatTurn.of(c).is('pick-fighter') || !c.pick || !c.pick.length) {
+            return { ok: false, error: 'Сейчас не выбор бойца.' };
+        }
+        const pick = c.pick.find(x => this.pickDeciders(x).includes(seat) && (!cmd.side || cmd.side === x.side));
+        if (!pick) return { ok: false, error: 'Вы не выбираете бойца этой стороны.' };
+        const named = cmd.seat === undefined || cmd.seat === null ? seat : cmd.seat;
+        if (!pick.seats.includes(named)) return { ok: false, error: 'Боец стоит в области боя.' };
+        c[pick.side] = named;
+        c.pick = c.pick.filter(x => x !== pick);
+        this.engine.log(state, named, state.players[named].name + ' ведёт бой за свою сторону.');
+        if (c.pick.length) return { ok: true };
+        delete c.pick;
+        CombatTurn.of(c).setStep('combat-start');
+        this.continueCombatStart(state);
+        return { ok: true };
     }
 
     /** Offer both sides their start-of-combat plans before preparation. */
@@ -216,7 +320,7 @@ class CombatRules {
                 deck.shuffle();
             }
             // The order may give more cards for the combat.
-            const myOrder = combat.effectInitiated ? null : this.engine.orderOf(state, seat);
+            const myOrder = combat.effectInitiated ? null : this.engine.orderFor(state, seat);
             const extra = (myOrder && myOrder.extraCombatCards) || 0;
             // A short deck (a battle test with a few chosen cards) deals what it has.
             const hand = this.engine.player(state, seat).combatHand;
@@ -229,7 +333,7 @@ class CombatRules {
         // («Прикосновение варпа»): the advance belongs to the owner of the plan.
         const tally0 = OrderTally.of(state.order);
         if (!combat.effectInitiated && tally0 && tally0.chaosCombatMorale
-            && (OrderContext.of(state.order).isSeat(attacker) || OrderContext.of(state.order).isSeat(defender))) {
+            && (OrderContext.of(state.order).acts(attacker) || OrderContext.of(state.order).acts(defender))) {
             const side = CombatSides.sideOf(combat, OrderContext.of(state.order).seat);
             const dice = tally0.takeChaosCombatMorale();
             for (let i = 0; i < dice; i++) {
@@ -245,7 +349,7 @@ class CombatRules {
         // of the order goes to the battle that fits it — a battle in a void
         // leaves it for a later one of the same order.
         if (!combat.effectInitiated && tally0 && tally0.combatStartDice.length
-            && (OrderContext.of(state.order).isSeat(attacker) || OrderContext.of(state.order).isSeat(defender))) {
+            && (OrderContext.of(state.order).acts(attacker) || OrderContext.of(state.order).acts(defender))) {
             const area0 = this.engine.area(this.engine.system(state, field.system), field.pos);
             const inWorld = !!(area0 && area0.world);
             const list = tally0.takeCombatStartDice(e => !e.worldOnly || inWorld);
@@ -254,7 +358,7 @@ class CombatRules {
         // «Если происходит бой, разыграйте только ОДИН раунд» («Мобилизированные
         // охотники»): the limit belongs to the combat this order starts.
         const fight = OrderFight.of(state.order);
-        if (!combat.effectInitiated && fight && fight.combatRounds && OrderContext.of(state.order).isSeat(attacker)) {
+        if (!combat.effectInitiated && fight && fight.combatRounds && OrderContext.of(state.order).acts(attacker)) {
             turn.maxRounds = fight.combatRounds;
         }
         // The roster of the first round: the cards that pay for the losses of a
@@ -268,10 +372,10 @@ class CombatRules {
         // «Получите 1 жетон подкреплений, если используете этот приказ для
         // совершения битвы в системе, где у вас нет дружественных миров»
         // («Крестовый поход»): the token the order promised to its battle.
-        const battleAsset = !combat.effectInitiated && state.order && OrderContext.of(state.order).isSeat(attacker)
+        const battleAsset = !combat.effectInitiated && state.order && OrderContext.of(state.order).acts(attacker)
             && tally ? tally.takeBattleAsset() : null;
         if (battleAsset) this.grantBattleAsset(state, attacker, battleAsset);
-        const promised = !combat.effectInitiated && state.order && OrderContext.of(state.order).isSeat(attacker)
+        const promised = !combat.effectInitiated && state.order && OrderContext.of(state.order).acts(attacker)
             && tally ? tally.promisedReinforce : null;
         if (promised) {
             tally.takePromisedReinforce();
@@ -313,7 +417,7 @@ class CombatRules {
 
     prepEffects(state, seat) {
         const order = state.order;
-        if (!order || !OrderContext.of(order).isSeat(seat) || !state.combat) return false;
+        if (!order || !OrderContext.of(order).acts(seat) || !state.combat) return false;
         const fight = OrderFight.of(order);
         const prep = fight.prepReroll;
         const draw = fight.prepDrawCards;
@@ -356,6 +460,11 @@ class CombatRules {
         const side = CombatSides.sideOf(c, seat);
         if (!side) return { ok: false, error: 'Вы не участвуете в бою.' };
         const turn = CombatTurn.of(c);
+        if (cmd.action === 'fighter') return this.combatFighter(state, seat, cmd);
+        // The allies of a side fight as one: only the fighter lays the cards.
+        if (!CombatSides.isFighter(c, seat) && cmd.action !== 'damage') {
+            return { ok: false, error: 'Бой ведёт ваш союзник.' };
+        }
         switch (cmd.action) {
             case 'reinforce':
                 if (!turn.is('reinforce-' + side)) return { ok: false, error: 'Сейчас не ваш шаг подкрепления.' };
@@ -487,7 +596,7 @@ class CombatRules {
     routeUnit(state, unit, round) {
         if (!unit) return false;
         const plans = CombatPlans.of(state.combat);
-        if (!unit.routed && plans) plans.noteRoutedFoe(unit.seat, unit.id);
+        if (!unit.routed && plans) plans.noteRoutedFoe(CombatSides.fighterOf(state.combat, unit.seat), unit.id);
         unit.routed = true;
         const turn = CombatTurn.of(state.combat);
         const r = round !== undefined && round !== null
@@ -528,14 +637,17 @@ class CombatRules {
             if (!out.some(x => x.system === ref.system && x.pos === ref.pos)) out.push({ system: ref.system, pos: ref.pos });
         };
         const trail = MarchTrail.of(state);
-        const participants = state.units.filter(u => u.seat === seat && u.system === systemId && u.area === pos)
+        // The attackers of a coalition team are both players of it: every seat of
+        // the team keeps its own trail, and the retreat looks at all of them.
+        const seats = Teams.of(state).members(seat);
+        const participants = state.units.filter(u => seats.includes(u.seat) && u.system === systemId && u.area === pos)
             .map(u => u.id);
         const march = state.order ? MarchPlan.of(state.order) : null;
         for (const step of (march ? march.steps : [])) {
             for (const m of step) {
                 // Identified trail records contain later effect movements too;
                 // when present, the last one is the authoritative arrival.
-                if (!participants.includes(m.id) || trail.lastOf(seat, m.id)) continue;
+                if (!participants.includes(m.id) || seats.some(s => trail.lastOf(s, m.id))) continue;
                 // Old saves may lack both a piece on the trail and a destination
                 // on the march step; then the unit's current location is the best
                 // available evidence of where the step ended.
@@ -543,7 +655,7 @@ class CombatRules {
                 push({ system: m.fromSystem, pos: m.fromArea });
             }
         }
-        for (const from of trail.cameFrom(seat, systemId, pos, participants)) push(from);
+        for (const s of seats) for (const from of trail.cameFrom(s, systemId, pos, participants)) push(from);
         return out;
     }
 
@@ -973,7 +1085,7 @@ class CombatRules {
         const field = BattleField.of(c);
         let routed = 0;
         for (const u of this.engine.unitsAt(state, field.system, field.pos)) {
-            if (u.seat !== seat || !u.routed) continue;
+            if (!Teams.of(state).sameTeam(u.seat, seat) || !u.routed) continue;
             const def = this.engine.unitOf(state, u);
             if (def) routed += def.morale || 0;
         }
@@ -1029,7 +1141,7 @@ class CombatRules {
         const c = state.combat;
         if (!c) return false;
         const turn = CombatTurn.of(c);
-        return CombatDamage.of(c).forbidsRoute(unit.seat, def ? def.kl || 0 : 0, turn ? turn.round : 0);
+        return CombatDamage.of(c).forbidsRoute(CombatSides.fighterOf(c, unit.seat), def ? def.kl || 0 : 0, turn ? turn.round : 0);
     }
 
     /**
@@ -1050,7 +1162,7 @@ class CombatRules {
     retreatTarget(state, unit) {
         const c = state.combat;
         if (!c || !unit) return null;
-        const plan = CombatDamage.of(c).retreatPlan(unit.seat, CombatTurn.of(c).round);
+        const plan = CombatDamage.of(c).retreatPlan(CombatSides.fighterOf(c, unit.seat), CombatTurn.of(c).round);
         if (!plan) return null;
         const def = this.engine.unitOf(state, unit);
         if (!def) return null;
@@ -1075,18 +1187,20 @@ class CombatRules {
         const rules = CombatDamage.of(c);
         const out = [];
         const field = BattleField.of(c);
+        const teams = Teams.of(state);
         for (const u of state.units) {
-            if (u.seat !== owner || !field.holds(u)) continue;
+            // The fighter assigns the hits to the whole side: his allies' units too.
+            if (!teams.sameTeam(u.seat, owner) || !field.holds(u)) continue;
             const def = this.engine.unitOf(state, u);
             if (!def) continue;
             // The panel must show the health the damage step will really use,
             // cards of the round included — not the printed value.
-            out.push({ id: u.id, name: def.name, health: rules ? rules.health(u.seat, def.health) : def.health,
+            out.push({ id: u.id, name: def.name, health: rules ? rules.health(owner, def.health) : def.health,
                 morale: def.morale, routed: !!u.routed, type: def.type, kind: 'unit' });
         }
         // Only a bastion has a health value: a city or a factory takes no damage.
         for (const s of state.structures) {
-            if (s.seat !== owner || !field.holds(s) || s.type !== 'bastion') continue;
+            if (!teams.sameTeam(s.seat, owner) || !field.holds(s) || s.type !== 'bastion') continue;
             const st = this.engine.structureStats('bastion');
             out.push({ id: s.id, name: st.name || 'bastion', health: st.health, morale: st.morale || 0,
                 routed: false, type: 'structure', kind: 'structure' });
@@ -1201,7 +1315,7 @@ class CombatRules {
             const unit = state.units.find(u => u.id === id);
             if (unit) {
                 const def = this.engine.unitOf(state, unit);
-                const health = rules.health(unit.seat, def ? def.health : 1);
+                const health = rules.health(CombatSides.fighterOf(c, unit.seat), def ? def.health : 1);
                 const take = oneByOne ? 1 : Math.min(left, health);
                 const destroyed = oneByOne ? health <= 1 : left >= health;
                 left -= take;
@@ -1455,7 +1569,7 @@ class CombatRules {
             if (unit) {
                 const def = this.engine.unitOf(state, unit);
                 // The card may raise the health of the units or lower it.
-                const health = rules.health(unit.seat, def ? def.health : 1);
+                const health = rules.health(CombatSides.fighterOf(c, unit.seat), def ? def.health : 1);
                 // «во время этого раунда боя, когда 1 из ваших отрядов должен
                 // быть уничтожен, вместо этого он отступает»: the card saves a
                 // unit from DESTRUCTION only. The old order asked it before the
@@ -1824,7 +1938,8 @@ class CombatRules {
     }
 
     rosterOfRound(state, c) {
-        const one = seat => state.units.filter(u => u.seat === seat)
+        const teams = Teams.of(state);
+        const one = seat => state.units.filter(u => teams.sameTeam(u.seat, seat))
             .map(u => ({ id: u.id, routed: !!u.routed }));
         const attacker = CombatSides.seatOf(c, 'attacker');
         const defender = CombatSides.seatOf(c, 'defender');
@@ -1898,7 +2013,7 @@ class CombatRules {
 
     retreatInsteadOfDestroy(state, unit, to) {
         const c = state.combat;
-        const plan = c && CombatDamage.of(c).retreatPlan(unit.seat, CombatTurn.of(c).round);
+        const plan = c && CombatDamage.of(c).retreatPlan(CombatSides.fighterOf(c, unit.seat), CombatTurn.of(c).round);
         if (!plan) return false;
         const t = to || this.retreatTarget(state, unit);
         if (!t) return false;
@@ -1950,7 +2065,7 @@ class CombatRules {
         const damageTargets = (applied || []).map(entry => entry.unit || entry.token).filter(id => {
             if (!id) return false;
             const u = state.units.find(x => x.id === id);
-            if (u) return u.seat === victimSeat && field.holds(u);
+            if (u) return Teams.of(state).sameTeam(u.seat, victimSeat) && field.holds(u);
             return this.reinforceTokenIndex(state, side, id) >= 0;
         });
         if (!damageTargets.length || !p) return false;
@@ -2004,14 +2119,15 @@ class CombatRules {
     }
 
     moraleFromPieces(state, systemId, pos, seat) {
+        const teams = Teams.of(state);
         let units = 0;
         for (const u of this.engine.unitsAt(state, systemId, pos)) {
-            if (u.seat !== seat || u.routed) continue;
+            if (!teams.sameTeam(u.seat, seat) || u.routed) continue;
             const def = this.engine.unitOf(state, u);
             if (def) units += def.morale || 0;
         }
         for (const s of this.engine.structuresAt(state, systemId, pos)) {
-            if (s.seat !== seat) continue;
+            if (!teams.sameTeam(s.seat, seat)) continue;
             units += this.engine.structureStats(s.type).morale || 0;
         }
         return units;
@@ -2060,7 +2176,7 @@ class CombatRules {
         const fight0 = !c.effectInitiated && state.order ? OrderFight.of(state.order) : null;
         if (fight0 && fight0.winnerDestroysRouted) {
             fight0.takeWinnerDestroysRouted();
-            if (OrderContext.of(state.order).isSeat(winner) && !wiped) {
+            if (OrderContext.of(state.order).acts(winner) && !wiped) {
                 this.engine.runEffects(state, winner, [{
                     op: 'destroy', n: 1, pick: true, who: 'foe', routed: true, chooser: 'foe',
                     noAbilityQuestion: true, ability: 'Страшный приговор',
@@ -2139,7 +2255,7 @@ class CombatRules {
                 if (!!area.world !== ground) continue;
                 if (field.is(sid, area.pos)) continue;
                 const where = this.engine.areaState(state, seat, sid, area.pos);
-                if (where === 'contested' || where === 'enemy' || where === 'allied') continue;
+                if (where === 'contested' || where === 'enemy') continue;
                 if (side === 'defender') {
                     // «The area the retreating units move to must either be in
                     // the active system or in a system adjacent to the active
@@ -2158,7 +2274,8 @@ class CombatRules {
                 }
                 // A ground unit walks a legal path to the area it retreats to.
                 if (ground && !this.engine.pathExists(state, seat, field.system, field.pos, sid, area.pos)) continue;
-                out.push({ system: sid, pos: area.pos, state: where });
+                // The area of an ally is a friendly one for the team.
+                out.push({ system: sid, pos: area.pos, state: where === 'allied' ? 'friendly' : where });
             }
         }
         // The defender prefers a friendly area; uncontrolled is the last resort.

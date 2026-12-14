@@ -47,6 +47,41 @@ const FS_RULES_CONFIG = {
     TEAM_PLAYERS: 4,
     TEAM_OBJECTIVES_PER_FOE: 3,
     TEAM_OBJECTIVES_NEEDED: 8,
+    // The paint of a team game (both team modes): every team has two close, muted shades —
+    // the first player of the team takes the first, his teammate the second. No glow: the
+    // pieces of a team game are drawn matte (orange-red and orange-yellow, blue and light blue,
+    // white and grey, dark and light green).
+    TEAM_PAINTS: [
+        ['#c0572b', '#d4a034'],
+        ['#2a5fb0', '#6ba5d6'],
+        ['#d8d2c4', '#8a8e93'],
+        ['#2f5f3b', '#88b774'],
+    ],
+    // The coalition (docs/forbidden-stars/19-coalition.md): two to four teams of
+    // two. The pair shares one stock — twice the materiel dial, the printed asset
+    // limits — and each player lays two order tokens a round (four a team) from
+    // a supply of two tokens of each kind that belongs to the TEAM.
+    // Map 1 («Три системы на команду»): three systems a team; a team gives each
+    // foe team two tokens (one of each faction) and wins with as many tokens as
+    // there are teams. Map 2 («Коалиция (4 тайла на команду)»): four systems a
+    // team; two teams add a neutral centre tile on a three-by-three board, four
+    // tokens each, three win; three or four teams have no neutral tile — the board
+    // is three by four or four by four — and the tokens of map 1.
+    COALITION_TEAM_SIZE: 2,
+    COALITION_TEAMS_MIN: 2,
+    COALITION_TEAMS_MAX: 4,
+    COALITION_ORDER_TOKENS: 2,
+    COALITION_MATERIEL_MAX: 28,
+    COALITION_TOKENS_PER_FOE: 2,
+    COALITION_TILES: { 1: 3, 2: 4 },
+    COALITION_NEUTRAL_TILES: 1,
+    COALITION_CENTRE_TOKENS: 4,
+    COALITION_CENTRE_NEEDED: 3,
+    // A shared city (a city that belongs to the team and gives its command level to both
+    // players) costs this many times the price of a city: 6 materiel instead of 3.
+    COALITION_SHARED_CITY_FACTOR: 2,
+    // Map 2: the board [short side, long side] in systems, by the number of teams.
+    COALITION_BOX: { 2: [3, 3], 3: [3, 4], 4: [4, 4] },
 };
 
 /** The printed name of an order; `cap` starts it with a capital letter (a panel title). */

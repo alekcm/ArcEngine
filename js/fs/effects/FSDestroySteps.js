@@ -107,7 +107,7 @@ class DestroySteps {
         if (answer.no) return null;
         const id = (answer.units || [])[0];
         const u = units(answer.units)[0];
-        if (u && u.seat !== seat) {
+        if (u && Teams.of(state).isFoe(seat, u.seat)) {
             // A nonlethal hit may have already recorded this routed unit for a
             // later restoration. If the plan destroys it, retain that fact.
             const plans = combat && CombatPlans.of(combat);
@@ -225,8 +225,11 @@ class DestroySteps {
             return { ok: false, error: 'Такие постройки закончились в коробке.' };
         }
         const was = s.type;
+        const wasName = R.structureName(was, s.shared);
         s.type = type;
-        R.log(state, seat, state.players[seat].name + ' заменяет постройку: ' + R.structureName(was)
+        // Whatever the structure becomes, it is no longer the shared city of a coalition team.
+        delete s.shared;
+        R.log(state, seat, state.players[seat].name + ' заменяет постройку: ' + wasName
             + ' → ' + R.structureName(type) + '.');
         step.done = true;
         return null;

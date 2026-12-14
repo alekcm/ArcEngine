@@ -133,7 +133,7 @@ class PlaceAsks {
         // спорной области в начале шага призыва подкреплений»
         // («Бесчисленные»): the order is resolved before its combat
         // exists, so the token of the card waits for the combat.
-        if (step.here && !combat && state.order && OrderContext.of(state.order).isSeat(seat)) {
+        if (step.here && !combat && state.order && OrderContext.of(state.order).acts(seat)) {
             OrderTally.of(state.order).setPromisedReinforce(step.n || 1, step.free);
             return null;
         }
@@ -624,7 +624,7 @@ class PlaceAsks {
         /** @type {any[]} */
         let list = ids.filter(id => {
             const u = state.units.find(x => x.id === id);
-            if (u) return u.seat !== seat;
+            if (u) return Teams.of(state).isFoe(seat, u.seat);
             const foe = combat && CombatSides.foe(CombatSides.sideOf(combat, seat));
             return !!foe && CombatTokens.of(combat).indexOf(foe, id) >= 0;
         });
@@ -634,7 +634,7 @@ class PlaceAsks {
         if (!list.length && step.routed) {
             const field = combat ? BattleField.of(combat) : null;
             list = state.units
-                .filter(u => u.seat !== seat && u.routed && (!field || field.holds(u)))
+                .filter(u => Teams.of(state).isFoe(seat, u.seat) && u.routed && (!field || field.holds(u)))
                 .map(u => u.id);
         }
         if (!list.length) return null;

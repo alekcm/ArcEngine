@@ -90,7 +90,7 @@ class RefreshRules {
 
     /** «Eight tokens»: the team that collected enough of the common tokens wins at once. */
     teamObjectiveWinners(state) {
-        const needed = this.engine.TEAM_OBJECTIVES_NEEDED;
+        const needed = Teams.of(state).objectivesNeeded();
         return this.teamResult(state, this.teamStandings(state, side => side.rank.objectives >= needed));
     }
 

@@ -10,6 +10,13 @@
 // still serialisable, the server still sends it as JSON, and a command that
 // writes `p.assets.forge++` through this object is a command that writes the
 // state.
+//
+// In the coalition (docs/forbidden-stars/19-coalition.md) the two players of a
+// team share one stock: the materiel and the forge, cache and reinforcement
+// tokens. The stock lives in the record of the team's keeper (`Teams.keeper`);
+// every writer here changes it there and copies the number into the record of
+// the teammate, so any reader of `players[seat].materiel` — a panel, a bot, a
+// card — sees the common number. Nothing outside this class writes either field.
 
 /** The three kinds of asset tokens (prosperity is a choice, not a token). */
 const FS_ASSET_KINDS = ['forge', 'cache', 'reinforcement'];
@@ -74,6 +81,42 @@ class PlayerEntity {
         return Board.of(this.state);
     }
 
+    // --- the stock of a team ---------------------------------------------------
+
+    /** The record that holds the stock: his own, or the keeper's when the team shares it. */
+    get pool() {
+        const teams = Teams.of(this.state);
+        return teams.coalition ? this.state.players[teams.keeper(this.seat)] || this.data : this.data;
+    }
+
+    /**
+     * The tokens of one kind. The three kinds of tokens lie in one pile per team in the
+     * coalition; the prosperity tokens (a choice to be made, not a stock) stay personal.
+     * @param {string} kind
+     */
+    stock(kind) {
+        const record = FS_ASSET_KINDS.includes(kind) ? this.pool : this.data;
+        return record.assets || (record.assets = {});
+    }
+
+    /**
+     * Copy a number of the pool into the records of the teammates: the stock is common,
+     * and a reader of a mate's record sees it. A free-for-all and the 2×2 party have no
+     * pool, so nothing happens.
+     * @param {string} what 'materiel' or the kind of the tokens
+     */
+    mirror(what) {
+        const teams = Teams.of(this.state);
+        if (!teams.coalition) return;
+        const pool = this.pool;
+        for (const seat of teams.members(this.seat)) {
+            const record = this.state.players[seat];
+            if (!record || record === pool) continue;
+            if (what === 'materiel') record.materiel = pool.materiel || 0;
+            else (record.assets || (record.assets = {}))[what] = (pool.assets || {})[what] || 0;
+        }
+    }
+
     // --- assets ---------------------------------------------------------------
 
     get assets() {
@@ -84,20 +127,23 @@ class PlayerEntity {
      * How many tokens of a kind the player may hold: three, four for the
      * reinforcement tokens of the Tyranids (07-tokens.md), and more when a card
      * raises the limit for the whole game (`assetLimit` of the player record).
+     * A team that shares its stock holds as many as the greater limit of its two players.
      */
     assetLimit(kind) {
-        return FS_CATALOG.assetLimitFor(this.data, kind);
+        const teams = Teams.of(this.state);
+        const seats = teams.coalition ? teams.members(this.seat) : [this.seat];
+        return Math.max(...seats.map(s => FS_CATALOG.assetLimitFor(this.state.players[s] || this.data, kind)));
     }
 
     hasRoomFor(kind) {
-        return (this.assets[kind] || 0) < this.assetLimit(kind);
+        return (this.stock(kind)[kind] || 0) < this.assetLimit(kind);
     }
 
     /** The asset kinds with free room, cheapest first as the engine hands them out. */
     freeAssetKinds(kinds) {
         return (kinds || FS_ASSET_KINDS)
             .filter(k => this.hasRoomFor(k))
-            .sort((a, b) => (this.assets[a] || 0) - (this.assets[b] || 0));
+            .sort((a, b) => (this.stock(a)[a] || 0) - (this.stock(b)[b] || 0));
     }
 
     /**
@@ -107,16 +153,20 @@ class PlayerEntity {
     addAsset(kind, n = 1) {
         if (!kind) return 0;
         const limit = this.assetLimit(kind);
-        const have = this.assets[kind] || 0;
+        const have = this.stock(kind)[kind] || 0;
         const add = Math.max(0, Math.min(n, limit - have));
-        if (add) this.assets[kind] = have + add;
+        if (add) {
+            this.stock(kind)[kind] = have + add;
+            this.mirror(kind);
+        }
         return add;
     }
 
     /** Spend tokens; returns false (and changes nothing) when there are not enough. */
     payAsset(kind, n = 1) {
-        if ((this.assets[kind] || 0) < n) return false;
-        this.assets[kind] -= n;
+        if ((this.stock(kind)[kind] || 0) < n) return false;
+        this.stock(kind)[kind] -= n;
+        this.mirror(kind);
         return true;
     }
 
@@ -127,29 +177,34 @@ class PlayerEntity {
      */
     setAsset(kind, n) {
         if (!kind) return 0;
-        this.assets[kind] = Math.max(0, Number(n) || 0);
-        return this.assets[kind];
+        this.stock(kind)[kind] = Math.max(0, Number(n) || 0);
+        this.mirror(kind);
+        return this.stock(kind)[kind];
     }
 
     /** How many tokens of a kind the player holds. The only reader of the record. */
     assetCount(kind) {
-        return this.assets[kind] || 0;
+        return this.stock(kind)[kind] || 0;
     }
 
     /** Take tokens away down to zero; returns how many were taken. */
     takeAsset(kind, n = 1) {
         if (!kind) return 0;
-        const have = this.assets[kind] || 0;
+        const have = this.stock(kind)[kind] || 0;
         const take = Math.max(0, Math.min(n, have));
-        if (take) this.assets[kind] = have - take;
+        if (take) {
+            this.stock(kind)[kind] = have - take;
+            this.mirror(kind);
+        }
         return take;
     }
 
     /** Spend one asset of any kind the player chooses (an "asset of your choice"). */
     payAnyAsset(kinds) {
         for (const kind of (kinds || FS_ASSET_KINDS)) {
-            if ((this.assets[kind] || 0) > 0) {
-                this.assets[kind]--;
+            if ((this.stock(kind)[kind] || 0) > 0) {
+                this.stock(kind)[kind]--;
+                this.mirror(kind);
                 return kind;
             }
         }
@@ -179,25 +234,51 @@ class PlayerEntity {
 
     // --- materiel and command -------------------------------------------------
 
+    /** The materiel the player may spend: his own, or the common one of a coalition team. */
     get materiel() {
-        return this.data.materiel || 0;
+        return this.pool.materiel || 0;
+    }
+
+    /** The top of the materiel dial: 14, and twice that for a team that shares it. */
+    get materielMax() {
+        return this.shared ? FS_RULES_CONFIG.COALITION_MATERIEL_MAX : FS_RULES_CONFIG.MATERIEL_MAX;
+    }
+
+    /** Do the two players of this team spend one stock? */
+    get shared() {
+        return Teams.of(this.state).coalition;
     }
 
     /** Pay materiel; never below zero. Returns false when there is not enough. */
     payMateriel(n) {
         const cost = Math.max(0, Number(n) || 0);
         if (this.materiel < cost) return false;
-        this.data.materiel = this.materiel - cost;
+        this.pool.materiel = this.materiel - cost;
+        this.mirror('materiel');
         return true;
     }
 
     gainMateriel(n) {
-        this.data.materiel = Math.min(FS_RULES_CONFIG.MATERIEL_MAX, this.materiel + Math.max(0, Number(n) || 0));
+        this.pool.materiel = Math.min(this.materielMax, this.materiel + Math.max(0, Number(n) || 0));
+        this.mirror('materiel');
     }
 
-    /** The cities the player controls: one command level each. */
+    /**
+     * Put exactly this much materiel in place — for the setup and the tests. The top of
+     * the dial is NOT applied.
+     */
+    setMateriel(n) {
+        this.pool.materiel = Math.max(0, Number(n) || 0);
+        this.mirror('materiel');
+    }
+
+    /**
+     * The cities the player controls: one command level each. A shared city of the coalition
+     * belongs to the team: its level goes to both players, whichever of them paid for it.
+     */
     cities() {
-        return (this.state.structures || []).filter(s => s.seat === this.seat && s.type === 'city').length;
+        const teams = Teams.of(this.state);
+        return (this.state.structures || []).filter(s => s.type === 'city' && teams.shares(this.seat, s)).length;
     }
 
     /** Command level: the cities, plus whatever the active order adds («Сила воли»). */
@@ -215,9 +296,10 @@ class PlayerEntity {
 
     // --- order tokens ---------------------------------------------------------
 
-    /** The orders the player may still place this round. */
+    /** The orders the player may still place this round: four, and two in the coalition. */
     orderLimit() {
-        return FS_RULES_CONFIG.ORDER_TOKENS + (this.data.extraOrderTokens || 0);
+        const base = this.shared ? FS_RULES_CONFIG.COALITION_ORDER_TOKENS : FS_RULES_CONFIG.ORDER_TOKENS;
+        return base + (this.data.extraOrderTokens || 0);
     }
 
     /** Are there orders to place this round? (the planning panel asks this) */
@@ -225,17 +307,33 @@ class PlayerEntity {
         return Math.max(0, this.orderLimit() - (this.data.placedTokens || 0));
     }
 
-    /** How many tokens of one kind are still in hand (two of every kind, less the laid ones). */
+    /**
+     * How many tokens of one kind are still in hand (two of every kind, less the laid ones).
+     * The supply of a coalition belongs to the team: what the teammate laid is gone for both.
+     */
     orderKindLeft(kind) {
-        const used = this.data.placedOf ? (this.data.placedOf[kind] || 0) : 0;
+        let used = 0;
+        for (const seat of Teams.of(this.state).partners(this.seat)) {
+            const record = this.state.players[seat];
+            used += record && record.placedOf ? (record.placedOf[kind] || 0) : 0;
+        }
         return Math.max(0, FS_RULES_CONFIG.ORDER_SUPPLY - used);
     }
 
     /** The order tokens lying in the play area (placed, minus the board and the event deck). */
     usedOrderTokens() {
+        // A coalition counts the tokens of the team: a token may lie on the event deck of the
+        // teammate who is the first player.
+        const seats = Teams.of(this.state).partners(this.seat);
         const onBoard = (this.state.systems || []).reduce((n, sys) =>
-            n + (sys.tokens || []).filter((/** @type {any} */ t) => t.seat === this.seat).length, 0);
-        return Math.max(0, (this.data.placedTokens || 0) - onBoard - (this.data.eventTokens || 0));
+            n + (sys.tokens || []).filter((/** @type {any} */ t) => seats.includes(t.seat)).length, 0);
+        let placed = 0, onDeck = 0;
+        for (const seat of seats) {
+            const record = this.state.players[seat];
+            placed += (record && record.placedTokens) || 0;
+            onDeck += (record && record.eventTokens) || 0;
+        }
+        return Math.max(0, placed - onBoard - onDeck);
     }
 
     // --- supply of the models -------------------------------------------------

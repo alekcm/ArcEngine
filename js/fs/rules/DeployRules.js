@@ -21,7 +21,7 @@ class DeployRules {
         const sys = this.engine.system(state, systemId);
         if (!sys) return 0;
         // The cards of an order change the limit only while that order runs.
-        const order = this.engine.orderOf(state, seat);
+        const order = this.engine.orderFor(state, seat);
         // «Массовое Производство»: the ability is ONE factory working — the
         // capacity of its own world, doubled factories do not count.
         const scope = DeployScope.of(order);
@@ -29,8 +29,10 @@ class DeployRules {
             return Math.max(0, this.engine.capacity(state, scope.factory.system, scope.factory.pos));
         }
         let limit = 0;
+        const partners = Teams.of(state).partners(seat);
         for (const area of sys.areas) {
-            if (this.engine.control(state, seat, systemId, area.pos) !== 'friendly') continue;
+            // The limit of a coalition is the team's: a world the teammate holds counts too.
+            if (!partners.some(s => this.engine.control(state, s, systemId, area.pos) === 'friendly')) continue;
             if (!this.deployWorlds(state, seat, systemId, area.pos).length) continue;
             // Two factories on one world double the capacity of that world for the
             // deploy limit (the rules, "Factories").
@@ -50,10 +52,12 @@ class DeployRules {
      * @param {any} state @param {number} seat @param {string} systemId @param {string} pos
      */
     deployWorlds(state, seat, systemId, pos) {
-        const limits = DeployLimits.of(this.engine.orderOf(state, seat));
+        const limits = DeployLimits.of(this.engine.orderFor(state, seat));
         const asFactories = !!limits && limits.cities;
         const bastions = !!limits && limits.bastions;
-        return this.engine.structuresAt(state, systemId, pos).filter(s => s.seat === seat
+        // The factories and the bastions of the teammate work for a coalition team.
+        const teams = Teams.of(state);
+        return this.engine.structuresAt(state, systemId, pos).filter(s => teams.shares(seat, s)
             && (s.type === 'factory' || (asFactories && s.type === 'city') || (bastions && s.type === 'bastion')));
     }
 
@@ -64,7 +68,7 @@ class DeployRules {
      * @param {any} state @param {number} seat
      */
     deployTreatsAsFactories(state, seat) {
-        const limits = DeployLimits.of(this.engine.orderOf(state, seat));
+        const limits = DeployLimits.of(this.engine.orderFor(state, seat));
         return !!limits && limits.treatsAsFactories;
     }
 
@@ -98,9 +102,10 @@ class DeployRules {
         // The capacity of an area is checked after the order, not at placement:
         // the deploy may exceed capacity (01-rules-reference.md), the destroy
         // happens in the trim window once the order resolves.
-        // Only the friendly and the uncontrolled areas.
-        const theirs = state.units.some(u => u.system === systemId && u.area === pos && u.seat !== seat)
-            || state.structures.some(st => st.seat !== seat && st.system === systemId && st.area === pos);
+        // Only the friendly and the uncontrolled areas — and the ones an ally holds.
+        const teams = Teams.of(state);
+        const theirs = state.units.some(u => u.system === systemId && u.area === pos && teams.isFoe(seat, u.seat))
+            || state.structures.some(st => teams.isFoe(seat, st.seat) && st.system === systemId && st.area === pos);
         if (theirs) return { ok: false, error: 'Нельзя развёртывать в чужую область.' };
         // The five-unit restriction applies to Advance movement, not Deploy
         // or placement. Excess over the printed capacity is resolved afterwards.
@@ -122,7 +127,8 @@ class DeployRules {
         const sys = this.engine.system(state, systemId);
         const area = this.engine.area(sys, pos);
         if (!area || !area.world) return { ok: false, error: 'Постройка ставится только на мир.' };
-        if (!o.ignoreControl && this.engine.control(state, seat, systemId, pos) !== 'friendly') {
+        // A coalition builds on the worlds of the team: one the teammate holds is as good.
+        if (!o.ignoreControl && !Teams.of(state).partners(seat).some(s => this.engine.control(state, s, systemId, pos) === 'friendly')) {
             return { ok: false, error: 'Мир должен быть вашим.' };
         }
         const there = this.engine.structuresAt(state, systemId, pos) || [];
@@ -166,7 +172,12 @@ class DeployRules {
         return this.purchasesOf(order, 'unit').length;
     }
 
-    /** «A player cannot purchase more than one structure while resolving a single Deploy Order.» */
+    /**
+     * «A player cannot purchase more than one structure while resolving a single Deploy Order.»
+     * The two players of a coalition team buy under one order: it builds one structure for
+     * the whole team, whichever of them buys it.
+     * @param {any} order
+     */
     structureBought(order) {
         return this.purchasesOf(order, 'structure').length > 0;
     }
@@ -202,21 +213,53 @@ class DeployRules {
         return o.raw ? cost : deal.marginalPrice(cost);
     }
 
-    /** What one structure costs this order: the printed price less a cache token and the discounts. */
+    /**
+     * What one structure costs this order: the printed price less a cache token and the
+     * discounts. A shared city of the coalition costs the price of a city several times over.
+     * @param {any} state @param {number} seat @param {string} type
+     * @param {{ cache?: boolean, raw?: boolean, shared?: boolean }} [opts]
+     */
     structurePrice(state, seat, type, opts) {
         const order = state.order || {};
         const o = opts || {};
         const deal = OrderDeal.of(order);
         const stats = this.engine.structureStats(type);
-        const cost = Math.max(0, (stats.cost || 0) - (o.cache ? FS_RULES_CONFIG.CACHE_VALUE : 0));
+        const printed = (stats.cost || 0) * (o.shared ? FS_RULES_CONFIG.COALITION_SHARED_CITY_FACTOR : 1);
+        const cost = Math.max(0, printed - (o.cache ? FS_RULES_CONFIG.CACHE_VALUE : 0));
         return o.raw ? cost : deal.marginalPrice(cost);
+    }
+
+    /**
+     * What the purchase of a structure charges: nothing when the order gives that structure for
+     * free — a shared city still pays for the half that is more than a city — else its price.
+     * The panel and the command ask this one place.
+     * @param {any} state @param {number} seat @param {string} type
+     * @param {{ cache?: boolean, raw?: boolean, shared?: boolean, free?: boolean }} [opts]
+     */
+    structureCost(state, seat, type, opts) {
+        const o = opts || {};
+        if (!o.free) return this.structurePrice(state, seat, type, o);
+        const printed = this.engine.structureStats(type).cost || 0;
+        return o.shared ? printed * (FS_RULES_CONFIG.COALITION_SHARED_CITY_FACTOR - 1) : 0;
+    }
+
+    /**
+     * May this purchase be a shared city? Only a city can be, and only in the coalition.
+     * @param {any} state @param {string} type
+     * @returns {{ ok: boolean, error?: string }}
+     */
+    canShareCity(state, type) {
+        if (!Teams.of(state).coalition) return { ok: false, error: 'Общий город бывает только в «Коалиции».' };
+        if (type !== 'city') return { ok: false, error: 'Общим бывает только город.' };
+        return { ok: true };
     }
 
     cmdBuyUnit(state, seat, cmd) {
         const order = state.order;
         const scope = DeployScope.of(order);
         const isGuard = !!order && PhasePlan.of(order).is('guardDeploy') && !!scope.factory;
-        if (!order || (!OrderContext.of(order).isKind('deploy') && !isGuard) || !OrderContext.of(order).isSeat(seat)) {
+        // Both players of a coalition team buy under one order.
+        if (!order || (!OrderContext.of(order).isKind('deploy') && !isGuard) || !OrderContext.of(order).acts(seat)) {
             return { ok: false, error: 'Сейчас нельзя покупать отряды.' };
         }
         // The units are bought only in the first step of the order.
@@ -277,7 +320,7 @@ class DeployRules {
         // фабрики, на которых могут производиться только Гвардейцы»): a real
         // factory of the system keeps its whole list.
         const realFactory = this.engine.structuresAt(state, cmd.system, cmd.pos)
-            .some(st => st.seat === seat && st.type === 'factory');
+            .some(st => Teams.of(state).shares(seat, st) && st.type === 'factory');
         const limits = DeployLimits.of(order);
         if (limits.factoryOnly && !realFactory && !FS_EFFECTS.sameName(def.name, limits.factoryOnly)) {
             return { ok: false, error: 'Этим приказом можно производить только ' + limits.factoryOnly + '.' };
@@ -294,7 +337,7 @@ class DeployRules {
             if (scope.factory) {
                 // ground handled above; ships may stand in the void
             } else {
-                const factory = this.engine.structuresAt(state, cmd.system, cmd.pos).some(st => st.seat === seat && st.type === 'factory');
+                const factory = this.engine.structuresAt(state, cmd.system, cmd.pos).some(st => Teams.of(state).shares(seat, st) && st.type === 'factory');
                 if (!factory) return { ok: false, error: 'Отряд ставится в мир с вашей фабрикой.' };
             }
         }
@@ -343,7 +386,7 @@ class DeployRules {
         // JSON.stringify («Converting circular structure to JSON») при первой
         // же покупке пары, а с ней — на любой команде, включая «закончить».
         Purchases.of(order).add({
-            kind: 'unit', id: unit.id, def: def.id, name: def.name, cost: rawCost,
+            kind: 'unit', id: unit.id, seat, def: def.id, name: def.name, cost: rawCost,
             forge: !!def.forge, forgeKl, cache, deal: !!supplyDeal,
         });
         return { ok: true };
@@ -357,7 +400,7 @@ class DeployRules {
         const order = state.order;
         const scope = DeployScope.of(order);
         const cmd = scope && scope.takePendingBuy();
-        if (!cmd || !OrderContext.of(order).isSeat(seat)) return { ok: true };
+        if (!cmd || !OrderContext.of(order).acts(seat)) return { ok: true };
         const res = this.cmdBuyUnit(state, seat, Object.assign({}, cmd, { resumed: true }));
         if (res && res.ok === false) {
             this.engine.log(state, seat, 'Покупка отряда не состоялась: ' + (res.error || ''));
@@ -367,7 +410,7 @@ class DeployRules {
     }
 
     cmdBuyStructure(state, seat, cmd) {
-        const order = this.engine.orderOf(state, seat, 'deploy');
+        const order = this.engine.orderFor(state, seat, 'deploy');
         if (!order) return { ok: false, error: 'Сейчас нельзя покупать постройки.' };
         // The structure is bought after the units — the card of the Orks
         // ("Строй быстрее!") allows the other way round.
@@ -383,6 +426,12 @@ class DeployRules {
         const p = state.players[seat];
         const can = this.engine.canTakeStructure(state, seat, type);
         if (!can.ok) return can;
+        // «Общий город»: the team pays double and owns the city; the coalition only.
+        const shared = !!cmd.shared;
+        if (shared) {
+            const sharing = this.canShareCity(state, type);
+            if (!sharing.ok) return sharing;
+        }
         // The order may give a structure for free.
         const free = OrderDeal.of(order).isFree(type);
         // One cache token lowers the cost of one structure by two materiel.
@@ -390,8 +439,8 @@ class DeployRules {
         /** @type {any} */
         const builder = this.engine.player(state, seat);
         if (cache && builder.assetCount('cache') < 1) return { ok: false, error: 'Нет жетона тайника.' };
-        const cost = free ? 0 : this.structurePrice(state, seat, type, { cache });
-        const rawCost = free ? 0 : this.structurePrice(state, seat, type, { cache, raw: true });
+        const cost = this.structureCost(state, seat, type, { cache, shared, free });
+        const rawCost = this.structureCost(state, seat, type, { cache, shared, free, raw: true });
         if (this.spentOf(order) + cost > p.materiel) return { ok: false, error: 'Не хватает материи.' };
         const place = this.canPlaceStructure(state, seat, cmd.system, cmd.pos, {
             allowOccupied: OrderDeal.of(order).occupiedStructure ? 'otherType' : false,
@@ -400,8 +449,10 @@ class DeployRules {
         if (!place.ok) return place;
         if (cache) builder.payAsset('cache', 1);
         const structure = this.engine.addStructure(state, seat, type, cmd.system, cmd.pos);
-        this.engine.log(state, seat, p.name + ' построил: ' + this.engine.structureName(type) + '.');
-        Purchases.of(order).add({ kind: 'structure', id: structure.id, type, name: this.engine.structureName(type), cost: rawCost, cache });
+        if (shared) structure.shared = true;
+        const name = this.engine.structureName(type, shared);
+        this.engine.log(state, seat, p.name + ' построил: ' + name + '.');
+        Purchases.of(order).add({ kind: 'structure', id: structure.id, seat, type, name, cost: rawCost, cache });
         // «Вы можете купить постройку до того, как будете покупать отряды …
         // Один раз за раунд» («Строй быстрее!»): the structure bought before
         // the units spends the card for the round.
@@ -418,11 +469,11 @@ class DeployRules {
     cmdUndoPurchase(state, seat, cmd) {
         const order = state.order;
         const isGuard = !!order && PhasePlan.of(order).is('guardDeploy');
-        if (!order || (!OrderContext.of(order).isKind('deploy') && !isGuard) || !OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Нечего отменять.' };
+        if (!order || (!OrderContext.of(order).isKind('deploy') && !isGuard) || !OrderContext.of(order).acts(seat)) return { ok: false, error: 'Нечего отменять.' };
         const purchases = Purchases.of(order);
         const p = state.players[seat];
         const before = this.spentOf(order);
-        const entry = purchases.find(cmd);
+        const entry = purchases.find(cmd, seat);
         if (!entry) return { ok: false, error: 'В этом приказе ещё ничего не куплено.' };
         if (entry.kind === 'unit') {
             const unit = state.units.find(u => u.id === entry.id);
@@ -501,13 +552,15 @@ class DeployRules {
 
     trimArea(state, seat, systemId, pos) {
         // The capacity of the world for the units that stand in it: the bonus of
-        // an order may belong to one kind of unit only.
+        // an order may belong to one kind of unit only. The capacity is common to
+        // the allies of a team: the units of both stand against it.
+        const teams = Teams.of(state);
         let cap = this.engine.capacity(state, systemId, pos);
         for (const u of this.engine.unitsAt(state, systemId, pos)) {
-            if (u.seat !== seat) continue;
+            if (!teams.sameTeam(u.seat, seat)) continue;
             cap = Math.max(cap, this.engine.capacity(state, systemId, pos, this.engine.unitOf(state, u)));
         }
-        const mine = this.engine.unitsAt(state, systemId, pos).filter(u => u.seat === seat);
+        const mine = this.engine.unitsAt(state, systemId, pos).filter(u => teams.sameTeam(u.seat, seat));
         if (mine.length <= cap) return;
         // «После выполнения этого приказа можете отступить любым числом
         // Гвардейцев, превышающим вместимость этого мира» («Адептус Астрономика»):
@@ -526,7 +579,37 @@ class DeployRules {
                 return;
             }
         }
-        this.engine.trimQueue(state).ask(seat, systemId, pos, cap, mine.length);
+        this.engine.trimQueue(state).ask(this.trimmers(state, seat, systemId, pos), systemId, pos, cap, mine.length);
+    }
+
+    /**
+     * Who chooses the units that go from an over-full area: the owner of the units
+     * and, in a team game, every ally who stands there (units or structures). The
+     * allies share the capacity, so they settle the excess between themselves —
+     * whoever of them acts first. The player whose order is running is named first,
+     * then the others in the circle of the turn.
+     * @param {any} state @param {number} seat a seat of the team @param {string} systemId @param {string} pos
+     * @returns {number[]}
+     */
+    trimmers(state, seat, systemId, pos) {
+        const standing = this.engine.board(state).warSeatsAt(systemId, pos);
+        const here = Teams.of(state).members(seat).filter(s => standing.has(s));
+        if (!here.length) return [seat];
+        const mover = state.order ? OrderContext.of(state.order).seat : null;
+        const circle = GamePhase.of(state).circle();
+        const rank = s => (s === mover ? -1 : circle.indexOf(s) < 0 ? circle.length + s : circle.indexOf(s));
+        return here.sort((a, b) => rank(a) - rank(b));
+    }
+
+    /**
+     * May a bot of this seat remove the excess now? The allies who stand in the
+     * area choose between themselves, so the bots do it only when no human is
+     * among them: a human who stands there has the say.
+     * @param {any} state @param {number} seat @param {(seat: number) => boolean} isBot
+     */
+    botMayTrim(state, seat, isBot) {
+        const entry = this.engine.trimQueue(state).entryOf(seat);
+        return !entry || this.engine.trimQueue(state).seatsOf(entry).every(isBot);
     }
 
     trimPlayer(state, seat) {
@@ -540,11 +623,18 @@ class DeployRules {
         const entry = queue.forSeat(seat)
             .find(t => cmd.system === undefined || (t.system === cmd.system && t.pos === cmd.pos));
         if (!entry) return { ok: false, error: 'Сейчас ничего не надо убирать.' };
-        const unit = state.units.find(u => u.id === cmd.unit && u.seat === seat && u.system === entry.system && u.area === entry.pos);
+        const teams = Teams.of(state);
+        // Any unit of the team in the area may go, his own or an ally's: the allies who
+        // share the capacity choose between themselves, and whoever acts first decides.
+        const unit = state.units.find(u => u.id === cmd.unit && teams.sameTeam(u.seat, seat)
+            && u.system === entry.system && u.area === entry.pos);
         if (!unit) return { ok: false, error: 'Этот отряд стоит не в переполненной области.' };
+        const owner = unit.seat;
         this.engine.destroyUnit(state, unit);
-        this.engine.log(state, seat, state.players[seat].name + ' отводит отряд сверх вместимости области.');
-        const left = this.engine.unitsAt(state, entry.system, entry.pos).filter(u => u.seat === seat).length;
+        this.engine.log(state, seat, state.players[seat].name + (owner === seat
+            ? ' отводит отряд сверх вместимости области.'
+            : ' отводит отряд союзника (' + state.players[owner].name + ') сверх вместимости области.'));
+        const left = this.engine.unitsAt(state, entry.system, entry.pos).filter(u => teams.sameTeam(u.seat, seat)).length;
         const cap = this.engine.capacity(state, entry.system, entry.pos);
         queue.settle(seat, entry.system, entry.pos, left, cap);
         if (state.effectCombatTrimOwner !== undefined && !queue.any()) {

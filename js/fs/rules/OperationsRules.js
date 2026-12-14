@@ -123,8 +123,10 @@ class OperationsRules {
         if (cmd.toEventDeck) {
             sys.tokens.pop();
             const p = state.players[seat];
-            p.eventTokens++;
-            this.engine.log(state, seat, p.name + ' отложил приказ на колоду событий.');
+            // The coalition lays the token on the deck of the first player of the team.
+            const deck = state.players[Teams.of(state).deckOf(seat)] || p;
+            deck.eventTokens++;
+            this.engine.log(state, seat, p.name + ' отложил приказ на колоду событий' + (deck === p ? '' : ' игрока ' + deck.name) + '.');
             this.nextTurn(state);
             return { ok: true };
         }
@@ -136,6 +138,8 @@ class OperationsRules {
         // only while this order is being resolved.
         MarchTrail.of(state).reset();
         state.order = { seat, order: top.order, system: sys.id, phase: 'resolve' };
+        // The coalition: an order acts on the whole team, so the teammate works under it.
+        if (Teams.of(state).coalition) state.order.seats = Teams.of(state).members(seat);
         this.engine.log(state, seat, p.name + ' раскрыл приказ «' + this.engine.orderName(top.order) + '» в системе ' + sys.tile + '.');
         const res = this.resolveOrder(state, seat, top.order, sys.id);
         if (res && res.ok === false) return res;
@@ -208,6 +212,11 @@ class OperationsRules {
     }
 
     finishOrder(state, seat) {
+        // The order ends with its owner, whichever of the two players of a coalition team
+        // played the last effect.
+        if (state.order && !OrderContext.of(state.order).isSeat(seat) && OrderContext.of(state.order).acts(seat)) {
+            seat = OrderContext.of(state.order).seat;
+        }
         // A card may have made a different area contested during the battle.
         // Its battle comes before the original order (or extra advance) ends.
         if (!state.combat && (state.effectCombatQueue || []).length) {
@@ -339,7 +348,7 @@ class OperationsRules {
         const order = state.order;
         const tally = OrderTally.of(order);
         const moved = tally && tally.movedFactory;
-        return !!(p && order && OrderContext.of(order).isSeat(seat)
+        return !!(p && order && OrderContext.of(order).acts(seat)
             && OrderContext.of(order).isKind('dominate') && tally.abilityResolved && moved
             && p.upgrades.some(u => u.name === 'Главный по машинам')
             && state.structures.some(s => s.id === moved.id && s.seat === seat && s.type === 'factory'
@@ -359,7 +368,8 @@ class OperationsRules {
         const card0 = FS_CATALOG.card('orders', p.faction, up.name);
         const kind = up.order || (card0 && card0.order) || null;
         if (kind) {
-            if (!state.order || !OrderContext.of(state.order).isSeat(seat)) {
+            // Under an order of a coalition both players play the upgrades of their own.
+            if (!state.order || !OrderContext.of(state.order).acts(seat)) {
                 return { ok: false, error: 'Это улучшение применяется во время приказа.' };
             }
             // An orbital upgrade belongs to the orbital strike of an advance,
@@ -391,8 +401,7 @@ class OperationsRules {
         // was bought with the strategize order, it is a strategize order — the
         // card is not spent on nothing.
         if (p.faction === 'орки' && up.name === 'Зеленая волна' && state.order) {
-            const bought = UpgradeOrder.of(state.order);
-            if (bought && (bought.combat || bought.orderCard)) {
+            if (UpgradeOrder.anyBought(state.order)) {
                 return { ok: false, error: 'Улучшение уже куплено этим приказом: приказ остаётся планированием.' };
             }
         }
@@ -491,6 +500,19 @@ class OperationsRules {
             if (!gained) return { ok: false, error: 'Это не мир активной системы.' };
             Question.of(state).close();
             return { ok: true };
+        }
+        // «способность фракции играет тот из двоих, кого назовёт первый игрок команды»:
+        // the answer names the player; the order goes on with his ability.
+        if (pending && pending.ctx && pending.ctx.dominateAbility) {
+            if (!Question.of(state).answers(seat)) return { ok: false, error: 'Сейчас не ваш ход.' };
+            const named = pending.ctx.dominateAbility.seats[Number((cmd.answer || {}).choice)];
+            if (named === undefined) return { ok: false, error: 'Назовите игрока.' };
+            const order = state.order;
+            if (!order) return { ok: false, error: 'Приказа уже нет.' };
+            OrderTally.of(order).setAbilitySeat(named);
+            Question.of(state).close();
+            this.engine.log(state, seat, state.players[seat].name + ' называет ' + state.players[named].name + ': его способность фракции играется в этом приказе.');
+            return this.engine.cmdFinishDominate(state, OrderContext.of(order).seat, {});
         }
         if (pending && pending.ctx && pending.ctx.buyUpgrade) {
             if (!Question.of(state).answers(seat)) return { ok: false, error: 'Сейчас не ваш ход.' };

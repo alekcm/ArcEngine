@@ -16,7 +16,7 @@ class EarnAsks {
     // whose branch asks no question is never handed to its executor.
     static strikeAllAtt(effects, f) {
         const { R, state, seat, step } = f;
-        if (!state.order || !OrderContext.of(state.order).isSeat(seat)) return null;
+        if (!state.order || !OrderContext.of(state.order).acts(seat)) return null;
         if (!StrikePlan.of(state.order).allAtt) {
             StrikePlan.of(state.order).setAllAtt(true);
             R.log(state, seat, state.players[seat].name + ': все кубики удара будут атакой.');
@@ -134,7 +134,7 @@ class EarnAsks {
             R.log(state, seat, 'Способность не может быть применена: не хватает материи.');
             const tally = OrderTally.of(state.order);
             if (tally && tally.finishesAfterEffect) tally.finishAfterEffect();
-            if (state.order && OrderContext.of(state.order).isSeat(seat)) R.finishOrder(state, seat);
+            if (state.order && OrderContext.of(state.order).acts(seat)) R.finishOrder(state, seat);
             return { stop: true };
         }
         R.player(state, seat).payMateriel(n);

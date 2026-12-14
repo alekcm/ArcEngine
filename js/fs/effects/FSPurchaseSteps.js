@@ -126,7 +126,7 @@ class PurchaseSteps {
         const buyer = state.players[ctx && ctx.owner !== undefined ? ctx.owner : seat];
         // The purchases of the order are paid when it ends: they are counted
         // against the materiel first, or the order could not close.
-        const pending = state.order && OrderContext.of(state.order).isSeat(buyer.seat) ? R.spentOf(state.order) : 0;
+        const pending = state.order && OrderContext.of(state.order).acts(buyer.seat) ? R.spentOf(state.order) : 0;
         if ((buyer.materiel || 0) - pending < cost) return null;
         const can = R.canTakeStructure(state, buyer.seat, 'bastion');
         if (!can.ok) return null;

@@ -215,7 +215,7 @@ class ChooseSteps {
         const { R, state, seat, step, answer, p } = f;
         const order = state.order;
         const context = OrderContext.of(order);
-        if (!context || !context.isSeat(seat) || !context.isKind('strategize')) return null;
+        if (!context || !context.acts(seat) || !context.isKind('strategize')) return null;
         const kinds = (f.question && f.question.kinds) || step.kinds || ['deploy', 'dominate', 'advance'];
         const kind = kinds[Number(answer.choice)];
         if (!kind) return null;

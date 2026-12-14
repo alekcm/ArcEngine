@@ -127,7 +127,7 @@ function playRound(players, seed) {
     while (st.phase === 'operations' && n++ < 128) {
         if (R.trimQueue(st).any()) {
             const entry = R.trimQueue(st).entries()[0];
-            const unit = st.units.find(u => u.seat === entry.seat && u.system === entry.system && u.area === entry.pos);
+            const unit = st.units.find(u => R.teams(st).sameTeam(u.seat, entry.seat) && u.system === entry.system && u.area === entry.pos);
             if (!unit) throw new Error('переполнение без отряда');
             must(st, entry.seat, { type: 'trimUnit', unit: unit.id }, 'trimUnit');
             continue;

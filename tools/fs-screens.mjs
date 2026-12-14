@@ -830,18 +830,20 @@ screen('team-lobby-1', 'лобби: хозяин включает «2×2», ка
     const switched = [], picked = [], botPatches = [];
     const base = {
         name: 'Хозяин', faction: 'эльдары', me: 'p1', host: 'p1', isHost: true, ready: false, bots, factions: LOBBY_FACTIONS,
-        onTeams: on => switched.push(on), onTeam: team => picked.push(team), onBot: (id, patch) => botPatches.push([id, patch]),
+        onParty: mode => switched.push(mode), onTeam: team => picked.push(team), onBot: (id, patch) => botPatches.push([id, patch]),
     };
-    // Режим выключен: две кнопки режима, выбора команды нет.
+    // Режим выключен: три кнопки режима (один режим за раз), выбора команды нет.
     drawLobby(Object.assign({}, base, { teams: false, start: { ok: true, msg: '' }, players: LOBBY_SEATS.slice(0, 2) }));
     let buttons = buttonsOf(FSUI.modernRoot);
     const mode = label => buttons.find(b => /fs-mode-choice/.test(b.className) && textsOf(b).some(t => t === label));
     const teamsOn = mode('2×2');
-    if (!teamsOn || !mode('2–4')) return 'у хозяина нет двух кнопок режима: «2–4» и «2×2»';
+    if (!teamsOn || !mode('2–4') || !mode('4–8')) return 'у хозяина нет трёх кнопок режима: «2–4», «2×2» и «Коалиция»';
     if (!/is-selected/.test(mode('2–4').className) || /is-selected/.test(teamsOn.className)) return 'выбран не тот режим: каждый за себя';
     if (nodesWithClass(FSUI.modernRoot, 'fs-team-pick').length) return 'выбор команды показан без командного режима';
     teamsOn.click();
-    if (switched.join() !== 'true') return 'кнопка «2×2» не включила режим: ' + switched.join();
+    if (switched.join() !== 'teams') return 'кнопка «2×2» не включила режим: ' + switched.join();
+    mode('4–8').click();
+    if (switched.join() !== 'teams,coalition') return 'кнопка «Коалиция» не включила режим: ' + switched.join();
     // Режим включён, команды неполные: выбор команды, метки у мест, «Начать» серая и причина.
     const why = 'В каждой команде должно быть по два игрока: сейчас в «А» — 3, в «Б» — 1.';
     drawLobby(Object.assign({}, base, { teams: true, start: { ok: false, msg: why }, players: TEAM_SEATS.map(p => p.id === 'bot2' ? Object.assign({}, p, { team: 0 }) : p) }));
@@ -930,9 +932,11 @@ screen('team-lobby-2', 'клиент: настоящие FSNet и FSGame — с�
         // The clicks reach the server as the messages of the protocol, with real numbers.
         const lastOf = type => socket.sent.filter(m => m.t === type).pop();
         modeButton('2–4').click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', teams: false })) return 'кнопка «2–4» отправила ' + JSON.stringify(lastOf('options'));
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'ffa' })) return 'кнопка «2–4» отправила ' + JSON.stringify(lastOf('options'));
         modeButton('2×2').click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', teams: true })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'teams' })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
+        modeButton('4–8').click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'coalition' })) return 'кнопка «Коалиция» отправила ' + JSON.stringify(lastOf('options'));
         choices[1].click();
         if (JSON.stringify(lastOf('team')) !== JSON.stringify({ t: 'team', team: 1 })) return 'кнопка «Б» отправила ' + JSON.stringify(lastOf('team'));
         const menus = [];
@@ -958,6 +962,219 @@ screen('team-lobby-2', 'клиент: настоящие FSNet и FSGame — с�
     } finally {
         ctx.FSNet = savedNet;
     }
+});
+
+/** Шесть за столом «Коалиции»: три команды по двое, люди и боты вперемешку. */
+const COALITION_SEATS = [
+    { id: 'p1', name: 'Хозяин', faction: 'эльдары', seat: 0, ready: false, online: true, bot: false, team: 0 },
+    { id: 'p2', name: 'Гость', faction: 'некроны', seat: 1, ready: true, online: true, bot: false, team: 1 },
+    { id: 'bot1', name: 'Варбосс', faction: 'орки', seat: 2, ready: true, online: true, bot: true, persona: 'orks-waaagh', level: 'normal', team: 2 },
+    { id: 'bot2', name: 'Фаэрон', faction: 'некроны', seat: 3, ready: true, online: true, bot: true, persona: 'necrons-phalanx', level: 'normal', team: 0 },
+    { id: 'bot3', name: 'Варбосс', faction: 'орки', seat: 4, ready: true, online: true, bot: true, persona: 'orks-waaagh', level: 'normal', team: 1 },
+    { id: 'bot4', name: 'Фаэрон', faction: 'некроны', seat: 5, ready: true, online: true, bot: true, persona: 'necrons-phalanx', level: 'normal', team: 2 },
+];
+
+screen('coal-lobby-1', 'лобби «Коалиции»: один режим из трёх, карта на выбор хозяина, четыре команды, ботам команду назначает хозяин, до восьми мест; гость видит режим и карту, но не меняет', () => {
+    const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
+    const parties = [], maps = [], picked = [], botPatches = [];
+    const base = {
+        name: 'Хозяин', faction: 'эльдары', me: 'p1', host: 'p1', isHost: true, ready: false, bots, factions: LOBBY_FACTIONS,
+        onParty: mode => parties.push(mode), onMap: map => maps.push(map), onTeam: team => picked.push(team), onBot: (id, patch) => botPatches.push([id, patch]),
+        teams: true, party: 'coalition', map: 2, maxSeats: 8, start: { ok: true, msg: '' }, players: COALITION_SEATS,
+    };
+    drawLobby(base);
+    let buttons = buttonsOf(FSUI.modernRoot);
+    const modeButtons = buttons.filter(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice|fs-map-choice/.test(b.className));
+    if (modeButtons.length !== 3) return 'кнопок режима ' + modeButtons.length + ', ждали три: «2–4», «2×2», «Коалиция»';
+    const selected = modeButtons.filter(b => /is-selected/.test(b.className));
+    if (selected.length !== 1 || !textsOf(selected[0]).includes('Коалиция')) return 'выбран не один режим «Коалиция»: ' + selected.map(b => textsOf(b).join('|')).join(' ; ');
+    // Карта: две кнопки, выбрана вторая; кнопка первой карты уходит хозяину сервера.
+    const mapButtons = buttons.filter(b => /fs-map-choice/.test(b.className));
+    if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length + ', ждали две';
+    if (!textsOf(mapButtons[1]).includes('Коалиция (4 тайла на команду)') || !/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'выбрана не карта «Коалиция (4 тайла на команду)»';
+    mapButtons[0].click();
+    if (maps.join() !== '1') return 'кнопка первой карты передала ' + maps.join();
+    // Команды: четыре кнопки А…Г с числом занятых мест; у хозяина выбрана А.
+    const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
+    const choices = buttonsOf(pick);
+    if (choices.length !== 4) return 'в выборе команды ' + choices.length + ' кнопок, ждали четыре (А, Б, В, Г)';
+    if (choices.map(b => textsOf(b)[0]).join('') !== 'АБВГ') return 'буквы команд: ' + choices.map(b => textsOf(b)[0]).join('');
+    if (!textsOf(choices[0]).includes('2 из 2') || !textsOf(choices[2]).includes('2 из 2') || !textsOf(choices[3]).includes('0 из 2')) return 'числа занятых мест: ' + choices.map(b => textsOf(b).join('|')).join(' ; ');
+    if (!/is-selected/.test(choices[0].className)) return 'у хозяина выбрана не его команда (А)';
+    if (!/is-team-c/.test(choices[2].className) || !/is-team-d/.test(choices[3].className)) return 'у кнопок В и Г нет своих цветов команд';
+    choices[3].click();
+    if (picked.join() !== '3') return 'кнопка «Г» передала команду ' + picked.join();
+    // У каждого из шести мест метка своей команды.
+    const tags = nodesWithClass(FSUI.modernRoot, 'fs-team-tag');
+    if (tags.length !== 6) return 'меток команд ' + tags.length + ', ждали шесть';
+    // Бот: меню команды с четырьмя пунктами.
+    const selects = [];
+    (function walk(n) { if (!n) return; if (n.tagName === 'SELECT') selects.push(n); for (const c of n.children || []) walk(c); })(FSUI.modernRoot);
+    const teamMenus = selects.filter(x => /fs-bot-select/.test(x.className) && x.title === 'Команда бота');
+    if (teamMenus.length !== 4) return 'меню команд у четырёх ботов, найдено ' + teamMenus.length;
+    if ((teamMenus[0].children || []).length !== 4) return 'в меню команды бота ' + (teamMenus[0].children || []).length + ' пункта, ждали четыре';
+    teamMenus[0].value = '3';
+    for (const fn of teamMenus[0].listeners.change || []) fn({ target: teamMenus[0] });
+    if (JSON.stringify(botPatches[botPatches.length - 1]) !== JSON.stringify(['bot1', { team: 3 }])) return 'смена команды бота не ушла серверу: ' + JSON.stringify(botPatches);
+    // Свободные места: «Добавить бота» есть, пока нет восьми.
+    const addBot = () => buttonsOf(FSUI.modernRoot).some(b => /fs-add-bot/.test(b.className));
+    if (!addBot()) return 'при шести местах из восьми кнопки «Добавить бота» нет';
+    const eight = COALITION_SEATS.concat([
+        { id: 'bot5', name: 'Бот', faction: 'орки', seat: 6, ready: true, online: true, bot: true, level: 'normal', team: 2 },
+        { id: 'bot6', name: 'Бот', faction: 'орки', seat: 7, ready: true, online: true, bot: true, level: 'normal', team: 3 },
+    ]);
+    drawLobby(Object.assign({}, base, { players: eight }));
+    if (addBot()) return 'при восьми местах кнопка «Добавить бота» осталась';
+    // Две команды по двое — как в «2×2»: четыре кнопки команд остаются (хозяин вправе разбить стол).
+    // Гость: режим и карта названы, кнопок режима и карты нет, команду выбирает сам.
+    drawLobby(Object.assign({}, base, { isHost: false, me: 'p2', name: 'Гость', faction: 'некроны' }));
+    const guestTexts = textsOf(FSUI.modernRoot);
+    if (!guestTexts.some(t => /Коалиция — режим выбирает хозяин комнаты/.test(t))) return 'гость не видит, что режим выбирает хозяин';
+    if (!guestTexts.some(t => /Карта: Коалиция \(4 тайла на команду\) — выбирает хозяин комнаты/.test(t))) return 'гость не видит карту: ' + guestTexts.filter(t => /Карта/.test(t)).join(' ; ');
+    buttons = buttonsOf(FSUI.modernRoot);
+    if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'гостю показаны кнопки карты';
+    if (buttons.some(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice/.test(b.className))) return 'гостю показаны кнопки режима';
+    const guestPick = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
+    if (guestPick.length !== 4 || !/is-selected/.test(guestPick[1].className)) return 'у гостя выбрана не его команда (Б)';
+    return true;
+});
+
+screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — три кнопки режима шлют { mode }, кнопки карты — { map }, а список комнаты с «Коалицией» показывает режим, карту и до восьми мест', () => {
+    const sockets = [];
+    class Socket {
+        static OPEN = 1;
+        constructor() { this.readyState = Socket.OPEN; this.sent = []; sockets.push(this); }
+        send(text) { this.sent.push(JSON.parse(text)); }
+        close() { if (this.onclose) this.onclose(); }
+    }
+    const sandbox = vm.createContext({ location: { protocol: 'http:', host: 'localhost:8080' }, WebSocket: Socket, setTimeout: () => 0 });
+    const network = vm.runInContext(fs.readFileSync(path.join(ROOT, 'js/fs/FSNet.js'), 'utf8') + '\nFSNet', sandbox);
+    const savedNet = ctx.FSNet;
+    ctx.FSNet = network;
+    const game = Object.create(FS_GAME.prototype);
+    Object.assign(game, {
+        room: 'ABCD', name: 'Хозяин', id: '', faction: '', ready: false, publicId: '', status: '', state: null,
+        lobby: { code: '', players: [], factions: [], started: false, host: '', start: { ok: false, msg: '' } },
+        invites: [], palette: null, testMode: 'game', battle: { kind: 'ground', units: {}, cards: [] },
+        refresh: nothing, onState: nothing,
+        shareLink: () => 'http://localhost/?room=ABCD',
+    });
+    try {
+        game.connect();
+        const socket = sockets[0];
+        socket.onopen();
+        const hear = msg => socket.onmessage({ data: JSON.stringify(msg) });
+        const factions = LOBBY_FACTIONS.map(f => Object.assign({}, f));
+        const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
+        const room = extra => Object.assign({ t: 'room', code: 'ABCD', host: 'p1', rounds: 8, teams: true, coalition: true, party: 'coalition', map: 2, maxSeats: 8, bots,
+            start: { ok: true, msg: '' }, players: COALITION_SEATS }, extra || {});
+        hear({ t: 'joined', id: 'secret', publicId: 'p1', room: 'ABCD', seat: 0, palette: null, started: false, factions, invites: [] });
+        hear(room());
+        const lastOf = type => socket.sent.filter(m => m.t === type).pop();
+        const buttons = () => buttonsOf(FSUI.modernRoot);
+        const modeButton = label => buttons().find(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice|fs-map-choice/.test(b.className) && textsOf(b).some(t => t === label));
+        if (!modeButton('4–8') || !/is-selected/.test(modeButton('4–8').className)) return 'список комнаты с «Коалицией» не выбрал режим «Коалиция»';
+        modeButton('2×2').click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'teams' })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
+        modeButton('4–8').click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'coalition' })) return 'кнопка «Коалиция» отправила ' + JSON.stringify(lastOf('options'));
+        const mapButtons = buttons().filter(b => /fs-map-choice/.test(b.className));
+        if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length;
+        if (!/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'список комнаты (карта 2) не подсветил вторую карту';
+        mapButtons[0].click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 1 })) return 'кнопка первой карты отправила ' + JSON.stringify(lastOf('options'));
+        mapButtons[1].click();
+        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 2 })) return 'кнопка второй карты отправила ' + JSON.stringify(lastOf('options'));
+        // Мест в комнате восемь: при шести хозяин ещё может добавить бота.
+        if (!buttons().some(b => /fs-add-bot/.test(b.className))) return 'в комнате «Коалиции» на восемь мест при шести игроках нет «Добавить бота»';
+        const choices = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
+        if (choices.length !== 4) return 'кнопок команд ' + choices.length + ', ждали четыре';
+        choices[2].click();
+        if (JSON.stringify(lastOf('team')) !== JSON.stringify({ t: 'team', team: 2 })) return 'кнопка «В» отправила ' + JSON.stringify(lastOf('team'));
+        // Обычное лобби на двоих: ни выбора карты, ни четырёх команд.
+        hear(room({ teams: false, coalition: false, party: 'ffa', map: 1, maxSeats: 4, players: COALITION_SEATS.slice(0, 2).map(p => { const q = Object.assign({}, p); delete q.team; return q; }) }));
+        if (buttons().some(b => /fs-map-choice/.test(b.className)) || nodesWithClass(FSUI.modernRoot, 'fs-team-pick').length) return 'в обычном лобби остались карта или команды';
+        return true;
+    } finally {
+        ctx.FSNet = savedNet;
+    }
+});
+
+screen('coal-lobby-3', 'лобби красит места по командам теми же оттенками, что и партия: первому игроку команды — первый оттенок, второму — второй, своя раскраска игрока остаётся за ним; без командного режима — как раньше', () => {
+    const paints = ctx.FS_RULES_CONFIG.TEAM_PAINTS;
+    const catalog = FS_CATALOG_SCREENS, saved = catalog.autoPrimaries;
+    let drawn = null;
+    catalog.autoPrimaries = function (players, teams) { const out = saved.call(this, players, teams); drawn = { teams, out }; return out; };
+    const shown = (seats, extra) => {
+        drawn = null;
+        drawLobby(Object.assign({ name: 'Хозяин', faction: 'эльдары', me: 'p1', host: 'p1', isHost: true, ready: false, factions: LOBBY_FACTIONS,
+            start: { ok: true, msg: '' }, players: seats }, extra));
+        return drawn && seats.map(p => drawn.out.get(p.seat));
+    };
+    const played = (seats, teams, coalition) => FS_RULES.newGame({ seed: 5, players: seats.map(p => ({ faction: p.faction, name: p.name, palette: p.palette })), teams, coalition })
+        .players.map(p => p.color);
+    try {
+        // «2×2»: А — оранжево-красный и оранжево-жёлтый, Б — синий и голубой.
+        let lobby = shown(TEAM_SEATS, { teams: true, party: 'teams' });
+        if (lobby.join() !== [paints[0][0], paints[1][0], paints[0][1], paints[1][1]].join()) return '«2×2»: в лобби цвета ' + lobby.join();
+        if (lobby.join() !== played(TEAM_SEATS, [0, 1, 0, 1]).join()) return '«2×2»: партия красит иначе, чем показало лобби: ' + played(TEAM_SEATS, [0, 1, 0, 1]).join();
+        // «Коалиция»: три команды, у каждой две близкие краски; все шесть различны.
+        lobby = shown(COALITION_SEATS, { teams: true, party: 'coalition', map: 1, maxSeats: 8 });
+        const want = [paints[0][0], paints[1][0], paints[2][0], paints[0][1], paints[1][1], paints[2][1]];
+        if (lobby.join() !== want.join()) return '«Коалиция»: в лобби цвета ' + lobby.join() + ', ждали ' + want.join();
+        if (lobby.join() !== played(COALITION_SEATS, [0, 1, 2, 0, 1, 2], { map: 1 }).join()) return '«Коалиция»: партия красит иначе, чем показало лобби';
+        if (new Set(lobby).size !== 6) return 'у шести мест не шесть разных цветов';
+        // Раскраска, которую игрок выбрал сам, остаётся за ним — и в лобби, и в партии.
+        const own = COALITION_SEATS.map(p => p.seat === 2 ? Object.assign({}, p, { palette: { primary: '#123456', secondary1: '#234567', secondary2: '#345678' } }) : p);
+        lobby = shown(own, { teams: true, party: 'coalition', map: 1, maxSeats: 8 });
+        if (lobby[2] !== '#123456' || played(own, [0, 1, 2, 0, 1, 2], { map: 1 })[2] !== '#123456') return 'своя краска игрока не осталась за ним: ' + lobby[2];
+        // Без командного режима лобби красит как раньше: по фракции, повтор — сдвигом оттенка.
+        lobby = shown(TEAM_SEATS, { teams: false });
+        if (drawn.teams !== undefined) return 'вне командного режима лобби передало команды в раскраску';
+        if (lobby.some(c => paints.some(pair => pair.includes(c)))) return 'вне командного режима места получили командные оттенки';
+    } finally {
+        catalog.autoPrimaries = saved;
+    }
+    return true;
+});
+
+screen('team-paint-1', 'цвета меток команд в панелях — оттенки красок партии (TEAM_PAINTS): ни одной «своей» краски у интерфейса, а фон и рамки меток того же цвета', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'js/fs/FSUI.css'), 'utf8');
+    const paints = ctx.FS_RULES_CONFIG.TEAM_PAINTS;
+    const vars = css.match(/\.fs-shell\{(--team-a:[^}]*)\}/);
+    if (!vars) return 'в FSUI.css нет переменных --team-a…d у .fs-shell';
+    const letters = ['a', 'b', 'c', 'd'];
+    for (const [i, letter] of letters.entries()) {
+        const found = vars[1].match(new RegExp('--team-' + letter + ':(#[0-9a-fA-F]{6})'));
+        if (!found) return 'нет цвета --team-' + letter;
+        if (!paints[i].includes(found[1].toLowerCase())) return 'метка команды ' + letter + ' — ' + found[1] + ', а краски партии ' + paints[i].join(' и ');
+        // The tinted background and the frame of the tag and the score cell use the same colour.
+        const tinted = [...css.matchAll(new RegExp('\\.fs-(?:team-tag|team-score-cell)\\.is-team-' + letter + '\\{[^}]*?(#[0-9a-fA-F]{6})[0-9a-fA-F]{2}', 'g'))].map(m => m[1].toLowerCase());
+        if (!tinted.length || tinted.some(hex => hex !== found[1].toLowerCase())) return 'фон или рамка метки команды ' + letter + ' другого цвета: ' + tinted.join(', ');
+    }
+    return true;
+});
+
+screen('coal-hud-1', 'панель участников «Коалиции»: по метке команды у каждого из шести мест, три ячейки счёта, у каждой «жетонов / сколько нужно» по числу команд', () => {
+    const six = ['эльдары', 'орки', 'некроны', 'тираниды', 'космодесант', 'империя-тау'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st = FS_RULES.newReadyGame({ seed: 'coal-hud', players: six, teams: [0, 1, 2, 0, 1, 2], coalition: { map: 1 } });
+    st.players[0].objectives = 2; st.players[3].objectives = 1;
+    FSUI.update(FS_RULES.view(st, 0), SCREEN_CTX);
+    const rows = nodesWithClass(FSUI.modernRoot, 'fs-player');
+    if (rows.length !== 6) return 'строк участников ' + rows.length + ', ждали 6';
+    const teamOf = r => ['is-team-a', 'is-team-b', 'is-team-c', 'is-team-d'].find(c => r.className.split(/\s+/).includes(c));
+    if (rows.map(teamOf).join(' ') !== 'is-team-a is-team-b is-team-c is-team-a is-team-b is-team-c') return 'метки команд у строк: ' + rows.map(teamOf).join(' ');
+    const score = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
+    if (score.length !== 3) return 'в счёте команд ' + score.length + ' ячеек, ждали 3';
+    if (!textsOf(score[0]).includes('3 / 3') || !textsOf(score[1]).includes('0 / 3') || !textsOf(score[2]).includes('0 / 3')) return 'счёт команд: ' + score.map(c => textsOf(c).join('|')).join(' ; ');
+    // Четыре команды: четвёртая рисуется своим классом.
+    const eight = ['эльдары', 'орки', 'некроны', 'тираниды', 'космодесант', 'империя-тау', 'инквизиция', 'сестры-битвы'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st4 = FS_RULES.newReadyGame({ seed: 'coal-hud-4', players: eight, teams: [0, 1, 2, 3, 0, 1, 2, 3], coalition: { map: 2 } });
+    FSUI.update(FS_RULES.view(st4, 0), SCREEN_CTX);
+    const score4 = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
+    if (score4.length !== 4 || !/is-team-d/.test(score4[3].className)) return 'у четырёх команд ячеек ' + score4.length + ' и четвёртая без своего класса';
+    if (!textsOf(score4[0]).includes('0 / 4')) return 'нужно четыре жетона, показано: ' + textsOf(score4[0]).join('|');
+    return true;
 });
 
 screen('team-hud-1', 'панель участников: метка команды у каждого, союзник назван, счёт жетонов команд общий; в обычной партии ничего этого нет', () => {
@@ -3315,6 +3532,271 @@ screen('tau-reinforce-ban', 'запрещённая сторона видит п
     return true;
 });
 
+screen('team-trim-1', 'вместимость на команду (2×2): лишнее выбирают оба союзника — у обоих панель с отрядами команды, чужому — ожидание с двумя именами', () => {
+    const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st = FS_RULES.newReadyGame({ seed: 'team-trim', players: four, teams: [0, 1, 0, 1] });
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    for (const x of st.systems) x.tokens = [];
+    st.phase = 'operations'; st.turn = 0; st.order = null;
+    const sys = st.systems.find(x => x.areas.some(a => a.world));
+    const pos = sys.areas.find(a => a.world).pos;
+    const cap = FS_RULES.capacity(st, sys.id, pos);
+    const ground = seat => FS_RULES.addUnit(st, seat, FS_CATALOG_SCREENS.units(st.players[seat].faction).find(u => u.type === 'ground').id, sys.id, pos);
+    const mine = [];
+    for (let i = 0; i < cap; i++) mine.push(ground(0));
+    const mate = ground(2);
+    FS_RULES.trimArea(st, 0, sys.id, pos);
+    const entry = FS_RULES.trimQueue(st).entries()[0];
+    if (!entry || JSON.stringify(entry.seats) !== '[0,2]') return 'лишнее не отдано обоим союзникам: ' + JSON.stringify(entry);
+    const sent = [];
+    const client = seat => {
+        const game = Object.create(FS_GAME.prototype);
+        Object.assign(game, {
+            state: FS_RULES.view(st, seat), view: { highlights: [], selection: [], selectionRings: [] },
+            app: { camera: { azimuth: 0 } }, mode: 'idle', pending: null, orderKey: '',
+            hand: [], trimPick: [], effectPick: [], effectDie: null, pendingQuestionRef: null,
+            questionMarkersActive: false, reinforceStep: null, status: '', warn: '',
+            ringAreas: nothing, refreshPlaque: nothing, updateQuestionMarkers: nothing,
+            net: { cmd: cmd => { sent.push(cmd); return FS_RULES.apply(st, seat, cmd); } },
+        });
+        return game;
+    };
+    const oldUpdate = FSUI.update;
+    let panel = null;
+    FSUI.update = (state, next) => { panel = next; };
+    try {
+        // Союзник, который лишнего не делал, видит ту же панель: отряды команды, а не только свои.
+        const ally = client(2);
+        ally.refresh();
+        if (panel.title !== 'Сверх вместимости' || panel.panelClass !== 'is-trim') return 'у союзника нет панели переполнения: ' + panel.title;
+        const chips = panel.actions.filter(a => a.kind === 'chip').map(a => a.label);
+        if (!chips.some(l => /· И0$/.test(l))) return 'в панели нет отрядов союзника, названных по имени: ' + chips.join(' | ');
+        if (!chips.some(l => !/·/.test(l))) return 'в панели нет собственных отрядов: ' + chips.join(' | ');
+        if (!/общая на команду/.test(panel.text)) return 'панель не говорит, что вместимость общая: ' + panel.text;
+        // Клик по отряду союзника отмечает его: убрать можно любой отряд команды.
+        ally.clickTrim({ fs: 'unit', unit: mine[0].id });
+        if (ally.trimPick.length !== 1 || ally.trimPick[0] !== mine[0].id) return 'клик по отряду союзника не отметил его: ' + ally.status;
+        // Чужой отряд не выбрать.
+        const foeUnit = FS_RULES.addUnit(st, 1, FS_CATALOG_SCREENS.units(st.players[1].faction).find(u => u.type === 'ground').id, sys.id, pos);
+        ally.state = FS_RULES.view(st, 2);
+        ally.trimPick = [];
+        ally.clickTrim({ fs: 'unit', unit: foeUnit.id });
+        if (ally.trimPick.length) return 'клик по отряду противника отметил его';
+        st.units = st.units.filter(u => u.id !== foeUnit.id);
+        ally.state = FS_RULES.view(st, 2);
+        // Подтверждение уходит от имени союзника — и отряд хозяина приказа уходит в запас.
+        ally.trimPick = [mine[0].id];
+        ally.refresh();
+        panel.actions.find(a => a.kind === 'primary').onClick();
+        if (JSON.stringify(sent) !== JSON.stringify([{ type: 'trimUnit', system: sys.id, pos, unit: mine[0].id }])) return 'подтверждение отправило не то: ' + JSON.stringify(sent);
+        if (FS_RULES.trimQueue(st).any() || st.units.some(u => u.id === mine[0].id)) return 'отряд хозяина приказа не ушёл по выбору союзника';
+        // Противнику в ожидании названы оба, кто выбирает.
+        st.units.push(...[]);
+        for (let i = 0; i < 2; i++) ground(0);
+        FS_RULES.trimArea(st, 0, sys.id, pos);
+        st.orderTrimPending = true;
+        const foe = client(1);
+        foe.refresh();
+        delete st.orderTrimPending;
+        if (!/Ожидаем, пока И0 или И2 выберет/.test(panel.text) || panel.actions.length) return 'противнику не названы оба, кого ждёт игра: ' + panel.text;
+        return true;
+    } finally {
+        FSUI.update = oldUpdate;
+    }
+});
+
+screen('team-strike-1', 'орбитальный удар по союзникам-противникам (2×2): назначающий видит отряды и бастион обоих, клик по отряду союзника уходит командой, чужой отряд не берётся', () => {
+    const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st = FS_RULES.newReadyGame({ seed: 'team-strike', players: four, teams: [0, 1, 0, 1] });
+    st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+    for (const x of st.systems) x.tokens = [];
+    st.phase = 'operations'; st.turn = 0; st.firstPlayer = 0;
+    const sys = st.systems.find(x => x.areas.some(a => a.world));
+    const pos = sys.areas.find(a => a.world).pos;
+    const groundId = seat => FS_CATALOG_SCREENS.units(st.players[seat].faction).find(u => u.type === 'ground').id;
+    const own = FS_RULES.addUnit(st, 1, groundId(1), sys.id, pos);
+    const mate = FS_RULES.addUnit(st, 3, groundId(3), sys.id, pos);
+    FS_RULES.addStructure(st, 3, 'bastion', sys.id, pos);
+    const bastion = st.structures.find(x => x.type === 'bastion');
+    // The striker's own unit stands on the world too: it is not a victim and the panel must not take it.
+    const raider = FS_RULES.addUnit(st, 0, groundId(0), sys.id, pos);
+    st.order = { seat: 0, order: 'advance', system: sys.id, pos, phase: 'strike' };
+    const target = { system: sys.id, pos };
+    const victims = st.units.filter(u => u.seat !== 0 && u.area === pos).concat([bastion]);
+    const defender = FS_RULES.strikeDefender(st, 0, target, victims);
+    FS_RULES.finishStrike(st, 0, target, 3, victims, defender);
+    if (st.strike.seat !== 1) return 'удар не ждёт места 1: ' + JSON.stringify(st.strike);
+    const sent = [];
+    const look = (seat, dry = true) => {
+        const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, seat), mode: 'idle', hand: [], status: '', warn: '',
+            ringAreas: nothing, refresh: nothing, net: { cmd: cmd => { sent.push(cmd); return dry ? { ok: true } : FS_RULES.apply(st, seat, cmd); } } });
+        const panel = { actions: [], status: '', text: '' };
+        game.panelStrikeDamage(game.state, panel);
+        return { game, panel };
+    };
+    // Назначающий (место 1) видит и свой отряд, и отряд с бастионом союзника.
+    const v = look(1);
+    const labels = v.panel.actions.map(a => a.label);
+    const unitName = seat => FS_RULES.unitOf(st, st.units.find(u => u.seat === seat && u.area === pos)).name;
+    if (!labels.includes(unitName(1)) || !labels.includes(unitName(3))) return 'в панели удара нет отрядов обоих союзников: ' + labels.join(' | ');
+    if (!labels.includes('Бастион')) return 'в панели удара нет бастиона союзника: ' + labels.join(' | ');
+    if (!/Союзники на этом мире — одна сторона/.test(v.panel.text)) return 'панель не говорит, что союзники — одна сторона: ' + v.panel.text;
+    // Клик по отряду союзника уходит командой; по бастиону — тоже.
+    v.game.clickStrikeDamage({ fs: 'unit', unit: mate.id });
+    v.game.clickStrikeDamage({ fs: 'structure', structure: bastion.id });
+    if (JSON.stringify(sent) !== JSON.stringify([{ type: 'strikeDamage', unit: mate.id }, { type: 'strikeDamage', structure: bastion.id }])) return 'клики по союзнику отправили не то: ' + JSON.stringify(sent);
+    // Отряд противника в удар не берётся: команда не уходит, игроку сказано почему.
+    sent.length = 0;
+    v.game.clickStrikeDamage({ fs: 'unit', unit: raider.id });
+    if (sent.length || !/Удар принимают только свои/.test(v.game.status)) return 'клик по чужому отряду ушёл командой или без пояснения: ' + JSON.stringify(sent) + ' / ' + v.game.status;
+    // Панель удара открывается только назначающему: союзник по стороне ждёт, а противник — тем более.
+    const waiting = seat => vm.runInContext('StrikeDamage', ctx).of(FS_RULES.view(st, seat)).waiting(seat);
+    if (JSON.stringify([0, 1, 2, 3].map(waiting)) !== '[false,true,false,false]') return 'панель удара открыта не одному месту 1: ' + [0, 1, 2, 3].map(waiting);
+    return true;
+});
+
+screen('coal-deploy-1', 'панель развёртывания «Коалиции»: город личный за 3 и общий за 6 (на всю команду), одна постройка на команду — после покупки союзника кнопки постройки закрыты у обоих; в «2×2» общего города нет', () => {
+    const four = ['имперская-гвардия', 'орки', 'имперская-гвардия', 'эльдары'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const build = (coalition, seed) => {
+        const st = FS_RULES.newReadyGame({ seed, players: four, teams: [0, 1, 0, 1], coalition: coalition ? { map: 1 } : undefined });
+        st.units = []; st.structures = []; st.objectives = []; st.storms = [];
+        for (const x of st.systems) x.tokens = [];
+        const sys = st.systems[0];
+        const pos = sys.areas.find(a => a.world).pos;
+        FS_RULES.addUnit(st, 0, FS_CATALOG_SCREENS.units(st.players[0].faction).find(u => u.type === 'ground').id, sys.id, pos);
+        FS_RULES.player(st, 0).setMateriel(14);
+        st.phase = 'operations'; st.turn = 0; st.order = null;
+        sys.tokens.push({ seat: 0, order: 'deploy', faceUp: false });
+        const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys.id });
+        if (!res.ok) throw new Error('приказ не раскрыт: ' + res.error);
+        FS_RULES.apply(st, 0, { type: 'deployStructures' });
+        return { st, sys, pos };
+    };
+    const sent = [];
+    const look = (g, seat) => {
+        // The world under the pointer: the real click handler reads it from the scene.
+        const scene = { pointerX: 0, pointerY: 0, pick: () => ({ hit: true, pickedPoint: null, pickedMesh: { metadata: { fs: 'area', system: g.sys.id, pos: g.pos } } }) };
+        const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(g.st, seat), mode: 'idle', hand: [], status: '', warn: '',
+            deployOpts: null, deployOverflow: null, pending: null, highlightPlace: nothing, refresh: nothing,
+            view: { scene }, pickable: () => true,
+            net: { cmd: cmd => { sent.push(cmd); return FS_RULES.apply(g.st, seat, cmd); } } });
+        const panel = { actions: [], tokens: [], status: '', text: '' };
+        game.panelDeploy(game.state, panel);
+        const picks = panel.actions.filter(a => a.kind === 'pick');
+        return { game, panel, picks, byLabel: label => picks.find(a => a.label === label) };
+    };
+    const g = build(true, 'coal-deploy');
+    // Приказ раскрыл место 0: оба видят четыре постройки — город личный, общий город, фабрику, бастион.
+    for (const seat of [0, 2]) {
+        const v = look(g, seat);
+        const labels = v.picks.map(a => a.label);
+        if (labels.join('|') !== 'город|общий город|фабрика|бастион') return 'у места ' + seat + ' кнопки построек: ' + labels.join('|');
+        const city = v.byLabel('город'), shared = v.byLabel('общий город');
+        if (!/^3 материи/.test(city.hint) || /команду/.test(city.hint)) return 'подпись личного города: ' + city.hint;
+        if (!/^6 материи · на всю команду/.test(shared.hint)) return 'подпись общего города: ' + shared.hint;
+        if (!city.enabled || !shared.enabled) return 'у места ' + seat + ' кнопки города закрыты при 14 материи';
+        if (!/одна на всю команду/.test(v.panel.text)) return 'панель не говорит, что постройка одна на команду: ' + v.panel.text;
+    }
+    // Клик по «Общему городу» и по миру уходит командой с признаком общего города; по «Городу» — без него.
+    const mate = look(g, 2);
+    mate.byLabel('общий город').onClick();
+    if (!mate.game.pending || mate.game.pending.structure !== 'city' || mate.game.pending.shared !== true) return 'выбор общего города не запомнен: ' + JSON.stringify(mate.game.pending);
+    // Выбранная кнопка подсвечена — именно та, а не личный город рядом.
+    const marked = { panel: { actions: [], tokens: [] } };
+    mate.game.panelDeploy(mate.game.state, marked.panel);
+    const lit = marked.panel.actions.filter(a => a.kind === 'pick' && a.selected).map(a => a.label).join('|');
+    if (lit !== 'общий город') return 'подсвечены кнопки: ' + lit;
+    sent.length = 0;
+    mate.game.onClick();
+    if (!sent.length || sent[0].type !== 'buyStructure' || sent[0].shared !== true) return 'клик по миру не несёт признак общего города: ' + JSON.stringify(sent);
+    if (!g.st.structures.some(x => x.type === 'city' && x.shared === true && x.seat === 2)) return 'общий город не построен союзником владельца приказа';
+    // Постройка команды куплена: у обоих игроков все кнопки построек закрыты.
+    for (const seat of [0, 2]) {
+        const v = look(g, seat);
+        if (v.picks.some(a => a.enabled)) return 'после покупки у места ' + seat + ' открыты кнопки построек: ' + v.picks.filter(a => a.enabled).map(a => a.label).join('|');
+    }
+    // Личный город уходит командой без признака общего.
+    const solo = build(true, 'coal-deploy-solo');
+    const one = look(solo, 0);
+    one.byLabel('город').onClick();
+    sent.length = 0;
+    one.game.onClick();
+    if (!sent.length || sent[0].shared !== false) return 'личный город ушёл с признаком общего: ' + JSON.stringify(sent);
+    if (solo.st.structures.some(x => x.shared)) return 'личный город записан как общий';
+    // Не хватает на общий город — закрыта только его кнопка: личный город за 3 ещё доступен.
+    const poor = build(true, 'coal-deploy-poor');
+    FS_RULES.player(poor.st, 0).setMateriel(5);
+    const lean = look(poor, 0);
+    if (!lean.byLabel('город').enabled || lean.byLabel('общий город').enabled) return 'при 5 материи: город открыт ' + lean.byLabel('город').enabled + ', общий город открыт ' + lean.byLabel('общий город').enabled;
+    // «2×2»: общего города нет, остальное как было.
+    const plain = build(false, 'team-deploy');
+    const classic = look(plain, 0);
+    if (classic.picks.map(a => a.label).join('|') !== 'город|фабрика|бастион') return 'в «2×2» кнопки построек: ' + classic.picks.map(a => a.label).join('|');
+    if (/одна на всю команду/.test(classic.panel.text)) return 'в «2×2» панель говорит о постройке на команду: ' + classic.panel.text;
+    return true;
+});
+
+screen('team-fight-1', 'союзники на одной стороне боя (2×2): оба защитника видят выбор бойца, нажавший первым ведёт бой, его союзник смотрит и карт не кладёт', () => {
+    const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    const st = FS_RULES.newReadyGame({ seed: 'team-fight', players: four, teams: [0, 1, 0, 1] });
+    // Пустой мир: ставим туда нападающего (место 0) и двух защитников (места 1 и 3).
+    const sys = st.systems.find(x => x.areas.some(a => a.world && !st.units.some(u => u.system === x.id && u.area === a.pos)
+        && !st.structures.some(q => q.system === x.id && q.area === a.pos)));
+    const pos = sys.areas.find(a => a.world && !st.units.some(u => u.system === sys.id && u.area === a.pos)
+        && !st.structures.some(q => q.system === sys.id && q.area === a.pos)).pos;
+    const ground = seat => FS_RULES.addUnit(st, seat, FS_CATALOG_SCREENS.units(st.players[seat].faction).find(u => u.type === 'ground').id, sys.id, pos);
+    ground(0); ground(1); ground(3);
+    st.phase = 'operations'; st.turn = 0;
+    st.order = { seat: 0, order: 'advance', system: sys.id, pos, phase: 'combat' };
+    FS_RULES.startCombat(st, 0, 1, sys.id, pos);
+    if (st.combat.step !== 'pick-fighter') return 'бой не ждёт выбора бойца: ' + st.combat.step;
+    const sent = [];
+    // `dry`: the click is only recorded, the battle stays at the choice of the fighter.
+    const look = (seat, dry = false) => {
+        const game = Object.assign(Object.create(FS_GAME.prototype), { state: FS_RULES.view(st, seat), mode: 'idle', hand: [],
+            reinforcePick: 0, autoReinforced: null, net: { cmd: cmd => { sent.push(cmd); return dry ? { ok: true } : FS_RULES.apply(st, seat, cmd); } } });
+        const panel = { actions: [], status: '' };
+        game.panelCombat(game.state, panel);
+        return { panel, game };
+    };
+    // Оба защитника видят выбор: «самому» и «пусть ведёт союзник».
+    for (const seat of [1, 3]) {
+        const v = look(seat);
+        const labels = v.panel.actions.map(a => a.label);
+        if (!labels.some(l => /Вести бой самому/.test(l)) || !labels.some(l => /Пусть ведёт И[13]/.test(l))) return 'у места ' + seat + ' нет выбора бойца: ' + labels.join(' | ');
+        if (v.game.hand.some(card => card.playable)) return 'до выбора бойца карту положить можно (место ' + seat + ')';
+    }
+    // Нападающему выбирать нечего: у него один игрок.
+    const foe = look(0);
+    if (foe.panel.actions.length) return 'у нападающего есть кнопки выбора бойца: ' + foe.panel.actions.map(a => a.label).join(' | ');
+    if (!/другой стороне|ждём|выбирают/i.test(foe.panel.text || '')) return 'нападающему не сказано, чего ждёт бой: ' + foe.panel.text;
+    // «Пусть ведёт И1» отправляет выбор союзника, а не свой.
+    look(3, true).panel.actions.find(a => /Пусть ведёт И1/.test(a.label)).onClick();
+    if (JSON.stringify(sent) !== JSON.stringify([{ type: 'combat', action: 'fighter', side: 'defender', seat: 1 }])) return 'кнопка «Пусть ведёт» отправила не то: ' + JSON.stringify(sent);
+    sent.length = 0;
+    // Место 3 нажало первым: «Вести бой самому» отправляет его собственный выбор.
+    const first = look(3);
+    first.panel.actions.find(a => /Вести бой самому/.test(a.label)).onClick();
+    if (JSON.stringify(sent) !== JSON.stringify([{ type: 'combat', action: 'fighter', side: 'defender', seat: 3 }])) return 'кнопка отправила не то: ' + JSON.stringify(sent);
+    if (st.combat.defender !== 3 || st.combat.step === 'pick-fighter') return 'выбор бойца не принят';
+    // Дальше карты кладёт только боец; союзник смотрит и это видит.
+    for (const seat of [0, 3]) FS_RULES.apply(st, seat, { type: 'combat', action: 'reinforce', count: 0 });
+    FS_RULES.apply(st, 3, { type: 'combat', action: 'reinforce', count: 0 });
+    const fighter = look(3), mate = look(1);
+    if (!fighter.game.hand.some(card => card.playable)) return 'боец не может положить карту: ' + st.combat.step;
+    if (mate.game.hand.some(card => card.playable)) return 'союзник бойца может положить карту';
+    if (mate.game.canPlayCard(mate.game.state) || !fighter.game.canPlayCard(fighter.game.state)) return 'canPlayCard: карту может положить не только боец';
+    // Даже если бы рука стороны была видна союзнику, карту кладёт только боец: правило стоит в canPlayCard, а не в том, что рука скрыта.
+    const open = FS_RULES.view(st, 1);
+    open.combat.cards.defender.hand = st.combat.cards.defender.hand.slice();
+    if (!open.combat.cards.defender.hand.length) return 'в пробе рука стороны пуста';
+    if (mate.game.canPlayCard(open)) return 'canPlayCard: при видимой руке карту положит союзник бойца';
+    if (!/союзник/i.test(mate.panel.text || '')) return 'союзнику не сказано, что бой ведёт союзник: ' + mate.panel.text;
+    const names = fighter.panel.battle.sides.find(x => x.side === 'defender').name;
+    if (names !== 'И3 + И1' && names !== 'И1 + И3') return 'сторона защитников в счёте боя названа не двумя именами: ' + names;
+    return true;
+});
+
 screen('combat-simul-ui-1', 'выбор карты одновременный: защитнику карты доступны уже на шаге атакующего, положивший карту ждёт и видит это на панели', () => {
     const st = FS_RULES.newBattleTest({ seed: 21, players: [
         { faction: 'имперская-гвардия', name: 'Гвардия', id: 'p0' },
@@ -5011,6 +5493,35 @@ screen('view-keep-3', 'кубик летит в том же узле, пока �
         if (dice.length) return 'шаг чужого отряда тронул лежащие кубики: ' + dice.join(', ');
         return true;
     });
+});
+
+screen('coal-matte-1', 'фигуры командной партии матовые, без свечения: флаги, жетоны целей, жетоны приказов и запасные отряды не светятся; в обычной партии светятся, как прежде', () => {
+    const four = ['эльдары', 'орки', 'некроны', 'тираниды'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
+    // What the player would see of the pieces of a table: every material of the flags, the objective gems, the order
+    // tokens and the fallback unit meshes, and how many of them give light of their own.
+    const lights = state => boardScene(({ scene, view, app }) => {
+        const sys = state.systems.find(s => s.areas.some(a => a.world));
+        sys.tokens.push({ seat: 0, order: 'advance', faceUp: false }, { seat: 1, order: 'dominate', faceUp: true });
+        FS_VIEW.update(app, view, state);
+        const pieces = scene.materials.filter(m => /^fs-(flag-cloth|tok-body|objective|unit\d|unit-engine)/.test(m.name));
+        const kinds = new Set(pieces.map(m => m.name.replace(/^fs-/, '').replace(/[-\d].*$/, '')));
+        const glows = pieces.filter(m => m.emissiveColor && m.emissiveColor.r + m.emissiveColor.g + m.emissiveColor.b > 0.001);
+        return { kinds: [...kinds].sort(), glows: glows.map(m => m.name), matte: !!view.matte };
+    });
+    for (const [label, teams, coalition] of [['«2×2»', [0, 1, 0, 1], undefined], ['«Коалиция»', [0, 1, 0, 1], { map: 1 }]]) {
+        const st = FS_RULES.newReadyGame({ seed: 'coal-matte', players: four, teams, coalition });
+        const seen = lights(st);
+        if (!seen.matte) return label + ': стол не помечен матовым';
+        if (seen.glows.length) return label + ': светятся ' + seen.glows.join(', ');
+        if (!['flag', 'objective', 'tok', 'unit'].every(k => seen.kinds.some(x => x.startsWith(k)))) return label + ': не нарисованы все виды фигур: ' + seen.kinds.join(', ');
+    }
+    const ffa = lights(FS_RULES.newReadyGame({ seed: 'coal-matte', players: four }));
+    if (ffa.matte) return 'обычная партия помечена матовой';
+    if (!ffa.glows.some(n => /flag-cloth/.test(n)) || !ffa.glows.some(n => /tok-body/.test(n)) || !ffa.glows.some(n => /objective/.test(n))
+        || !ffa.glows.some(n => /unit\d/.test(n)) || !ffa.glows.some(n => /unit-engine/.test(n))) {
+        return 'в обычной партии фигуры перестали светиться: ' + ffa.glows.join(', ');
+    }
+    return true;
 });
 
 head('Бой: проекция плашек');
