@@ -91,3 +91,56 @@ test('reviewed anchors and one shared projection fix shifted western cities and 
     // Board guide sites preserve these narrow regions without moving towns.
     for (const area of ['ARAGON', 'ROYAL HUNGARY', 'TRANSYLVANIA', 'KARAMAN', 'VOLOGDA']) assert.ok(coords.areaGuides[area]?.length, area);
 });
+
+const insideImperial = p => Object.values(atlas.hre.areas).some(shape => inside(p, shape.rings));
+test('imperial footprint matches every printed province flag, including all six divided Areas', () => {
+    const snap = geography.years['1444'];
+    const expected = Object.entries(snap.provinces).filter(([, p]) => p.hre).map(([name]) => name).sort();
+    assert.equal(atlas.hre.year, 1444); assert.equal(atlas.hre.source, 'EU4/review/hre-boundary.md');
+    assert.equal(expected.length, 70); assert.deepEqual([...atlas.hre.provinces].sort(), expected);
+    const partials = {
+        JUTLAND: ['Holstein'], 'FLANDERS & WALLONIA': ['Gent', 'Antwerpen', 'Liège', 'Namur', 'Luxembourg'],
+        BURGUNDY: ['Franche-Comté', 'Savoie'], WIELKOPOLSKA: ['Silesia'], VENETIA: ['Krain'],
+        'CENTRAL ITALY': ['Ferrara', 'Firenze', 'Pisa', 'Siena'],
+    };
+    assert.deepEqual(snap.areas.filter(a => a.hre === 'partial').map(a => a.name).sort(), Object.keys(partials).sort());
+    assert.equal(snap.areas.filter(a => a.hre === 'inside').length, 13);
+    for (const [name, meta] of Object.entries(snap.provinces)) {
+        const p = atlas.provinces[name];
+        assert.equal(inside(p, atlas.hre.rings), !!meta.hre, name);
+        assert.equal(insideImperial(p), !!meta.hre, 'fill: ' + name);
+    }
+    for (const [area, cities] of Object.entries(partials)) {
+        const all = snap.areas.find(a => a.name === area).provinces;
+        assert.deepEqual(all.filter(n => inside(atlas.provinces[n], atlas.hre.areas[area].rings)).sort(), cities.sort());
+    }
+});
+
+test('dissolved imperial outline has no internal city or Area edges; ribbons follow its inside/outside', () => {
+    let tested = 0;
+    for (const ring of atlas.hre.rings) for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        if (len < 1) continue;
+        const mid = { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2 };
+        const normal = { x: (a[1] - b[1]) / len, z: (b[0] - a[0]) / len };
+        const left = { x: mid.x + normal.x * .2, z: mid.z + normal.z * .2 };
+        const right = { x: mid.x - normal.x * .2, z: mid.z - normal.z * .2 };
+        assert.notEqual(insideImperial(left), insideImperial(right), `internal edge: ${a} / ${b}`);
+        tested++;
+    }
+    assert.ok(tested > 100);
+    for (const part of ['innerBorder', 'outerBorder']) {
+        const mesh = atlas.hre[part];
+        assert.ok(mesh.i.length > 0 && mesh.i.length % 3 === 0);
+        assert.ok(mesh.i.every(n => Number.isInteger(n) && n >= 0 && n * 2 < mesh.v.length));
+        let samples = 0;
+        for (let i = 0; i < mesh.i.length; i += 3) {
+            const abc = mesh.i.slice(i, i + 3).map(n => [mesh.v[2 * n], mesh.v[2 * n + 1]]);
+            const mid = { x: abc.reduce((s, a) => s + a[0], 0) / 3, z: abc.reduce((s, a) => s + a[1], 0) / 3 };
+            if (boundaryDistance(mid, atlas.hre.rings) < .2) continue; // export rounds to .1 world unit
+            assert.equal(insideImperial(mid), part === 'innerBorder', `${part}: ${mid.x}, ${mid.z}`);
+            samples++;
+        }
+        assert.ok(samples > 100);
+    }
+});

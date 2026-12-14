@@ -10,7 +10,7 @@ const EUWorld3D = {
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(),
     _focusTween: null, _homeView: null, _labelRoot: null, _labels: [],
     _occupationMarks: new Map(), _landTexture: null,
-    _political: true, _labelsOn: true, _time: 0, _lastPose: '', _lobby: true,
+    _political: true, _layer: 'political', _view: null, _hreRoot: null, _hreFills: {}, _labelsOn: true, _time: 0, _lastPose: '', _lobby: true,
     _reducedMotion: false,
 
     init(canvas) {
@@ -196,6 +196,7 @@ const EUWorld3D = {
             this._lines('inset:' + inset.id, [[[l - 18, b - 18], [r + 18, b - 18], [r + 18, t + 60], [l - 18, t + 60]]], 6, '#a8b1a0', .5);
             this._label(inset.name, (l + r) / 2, t + 38, 'inset-label', { far: true });
         }
+        this._buildHreLayer();
         this._buildCities();
         this._buildMountains();
         this._addAtlasLabels();
@@ -214,10 +215,38 @@ const EUWorld3D = {
             const n = p.size ? 2 : 1;
             color.addInPlace(BABYLON.Color3.FromHexString(this.colorForRealm(owner)).scale(n)); weight += n;
         }
+        const printed = this._map.areaByName[area];
+        const faith = EUPresentation.areaFaith(area, this._view, printed && printed.religion);
         mat.diffuseColor = this._offLimits.has(area) ? BABYLON.Color3.FromHexString('#58665e')
-            : this._political && weight ? color.scale(1 / weight) : BABYLON.Color3.FromHexString('#a3a58c');
+            : this._layer === 'religion' ? BABYLON.Color3.FromHexString(EUPresentation.religion(faith).color)
+            : this._layer === 'hre' ? BABYLON.Color3.FromHexString(EUPresentation.empireColors.outside)
+            : this._layer === 'political' && weight ? color.scale(1 / weight) : BABYLON.Color3.FromHexString('#a3a58c');
         mat.diffuseTexture = this._landTexture;
         mesh.metadata.offLimits = this._offLimits.has(area);
+    },
+    _buildHreLayer() {
+        const data = EU_ATLAS.hre;
+        if (!data || data.year !== this._map.year) return;
+        const root = this._hreRoot = new BABYLON.TransformNode('imperialOverlay', this.scene);
+        for (const [area, shape] of Object.entries(data.areas)) {
+            const fill = this._surface('imperialLand:' + area, shape, 32.5, this._mat('imperial:inside', EUPresentation.empireColors.inside));
+            if (fill) { fill.parent = root; this._hreFills[area] = fill; }
+        }
+        for (const [part, color] of [['outerBorder', 'outerBorder'], ['innerBorder', 'border']]) {
+            const mesh = this._surface('imperial:' + part, data[part], 34.1,
+                this._mat('imperial:' + part, EUPresentation.empireColors[color], true));
+            if (mesh) mesh.parent = root;
+        }
+        this._refreshHre(); root.setEnabled(this._layer === 'hre');
+    },
+    _refreshHre() {
+        for (const [area, mesh] of Object.entries(this._hreFills)) {
+            const key = this._offLimits.has(area) ? 'closed' : EUPresentation.leftHre(area, this._view) ? 'left'
+                : this._map.areaByName[area]?.elector ? 'elector' : 'inside';
+            const mat = this._mat('imperial:' + key, EUPresentation.empireColors[key]);
+            mat.diffuseTexture = this._landTexture;
+            mesh.material = mat;
+        }
     },
     colorForRealm(id) { return EUPresentation.color(id); },
 
@@ -302,7 +331,7 @@ const EUWorld3D = {
             ['МОСКОВИЯ', 39, 57.8], ['ОСМАНЫ', 30.2, 39.2], ['ВЕНГРИЯ', 20.8, 47.6],
             ['ШВЕЦИЯ', 16.7, 61.4], ['НОРВЕГИЯ', 8, 63.5], ['МАРОККО', -6.8, 32.5], ['МАМЛЮКИ', 32.2, 31.4],
         ]) {
-            const p = EUMap.project(lon, lat); this._label(text, p.x, p.z, 'realm-label', { far: true });
+            const p = EUMap.project(lon, lat); this._label(text, p.x, p.z, 'realm-label', { far: true, realmLabel: true });
         }
         for (const [text, lon, lat] of [['АТЛАНТИЧЕСКИЙ ОКЕАН', -10, 48], ['СРЕДИЗЕМНОЕ МОРЕ', 11, 36], ['ЧЁРНОЕ МОРЕ', 34, 43.1], ['СЕВЕРНОЕ МОРЕ', 3.3, 57.2]]) {
             const p = EUMap.project(lon, lat); this._label(text, p.x, p.z, 'sea-label', { far: true });
@@ -329,8 +358,12 @@ const EUWorld3D = {
                 this._hoverRing = this._lines('hoverArea', EU_ATLAS.areas[area], 34.7, '#fff1c7', .9);
             }
         }
-        const info = city || (area && { kind: 'area', name: area,
-            cities: (this._map.areaByName[area] || {}).provinces || [], offLimits: this._offLimits.has(area) });
+        const printed = area && this._map.areaByName[area];
+        const info = city ? { ...city, layer: this._layer,
+            religion: EUPresentation.areaFaith(area, this._view, city.religion), hreLeft: EUPresentation.leftHre(area, this._view) }
+            : area && { kind: 'area', name: area, layer: this._layer, hre: printed?.hre,
+                religion: EUPresentation.areaFaith(area, this._view, printed?.religion), hreLeft: EUPresentation.leftHre(area, this._view),
+                cities: printed?.provinces || [], offLimits: this._offLimits.has(area) };
         if (this._hoverCb) this._hoverCb(info || null,
             event ? { x: event.clientX, y: event.clientY } : null, name && this._ownerRows.get(name));
     },
@@ -443,6 +476,7 @@ const EUWorld3D = {
 
     applyView(view) {
         if (!view) return;
+        this._view = view;
         this._lobby = view.phase === 'lobby';
         this._labelRoot.classList.toggle('in-lobby', this._lobby);
         this._ownerRows = new Map((view.sieges && view.sieges.provinces || []).map(p => [p.name, p]));
@@ -461,6 +495,7 @@ const EUWorld3D = {
             mark.dispose(); this._occupationMarks.delete(name);
         }
         for (const area of Object.keys(this._areaTiles)) this._refreshArea(area);
+        this._refreshHre();
         for (const label of this._labels) {
             label.el.classList.toggle('off-limits', this._offLimits.has(label.area));
             if (label.province) {
@@ -562,10 +597,16 @@ const EUWorld3D = {
         this.camera.alpha = this._homeView.alpha; this.camera.beta = this._homeView.beta;
         this.focus(this._homeView.target.x, this._homeView.target.z, this._homeView.radius);
     },
-    setPolitical(on) {
-        this._political = on;
+    setLayer(layer) {
+        if (!Object.hasOwn(EUPresentation.mapLayers, layer)) return false;
+        this._layer = layer; this._political = layer === 'political';
         for (const area of Object.keys(this._areaTiles)) this._refreshArea(area);
+        this._refreshHre();
+        if (this._hreRoot) this._hreRoot.setEnabled(layer === 'hre');
+        this._lastPose = '';
+        return true;
     },
+    setPolitical(on) { return this.setLayer(on ? 'political' : 'terrain'); },
     toggleTilt() { this.camera.beta = this.camera.beta < .2 ? .52 : .08; },
     setLabels(on) { this._labelsOn = on; this._lastPose = ''; },
     resize() { if (this.engine) { this.engine.resize(); this._lastPose = ''; } },
@@ -604,7 +645,7 @@ const EUWorld3D = {
             const important = !!(label.province && label.province === this._selection || this._moveNames.has(label.province)
                 || label.areaLabel && label.area === this._selectionArea);
             const lod = label.areaLabel ? cam.radius < 4600 : label.far ? cam.radius > 4300 : label.capital ? cam.radius < 6200 : cam.radius < 3100;
-            let show = this._labelsOn && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
+            let show = this._labelsOn && !(label.realmLabel && ['religion', 'hre'].includes(this._layer)) && p.visible && (lod || important) && p.x > 35 && p.x < width - 35 && p.y > 75 && p.y < height - 75;
             if (show) {
                 const w = Math.min(label.areaLabel ? 180 : 270, label.el.textContent.length * (label.far || label.areaLabel ? 6 : 6.2)) + 10;
                 const rect = [p.x - w / 2, p.y + 7, p.x + w / 2, p.y + (label.areaLabel ? 34 : 26)];

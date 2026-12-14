@@ -33,6 +33,32 @@ const EUPresentation = {
         naples: ['Неаполь', '#9c8f98', '', 'Неаполь'],
         byzantium: ['Византия', '#a77c97', 'Палеологи', 'Константинополь'],
     },
+    mapLayers: { political: 'Державы', terrain: 'Рельеф', religion: 'Религия', hre: 'СРИ' },
+    religions: {
+        catholic: { label: 'Католичество', color: '#d8c687' },
+        orthodox: { label: 'Православие', color: '#a39ac6' },
+        muslim: { label: 'Ислам', color: '#75aa91' },
+        protestant: { label: 'Протестантизм', color: '#6d9fbe' },
+        'counter-reformed': { label: 'Контрреформация', color: '#be7969' },
+        diverse: { label: 'Смешанная вера', color: '#c79d7f' },
+        unknown: { label: 'Не указана', color: '#929b95' },
+    },
+    empireColors: { inside: '#c3a163', elector: '#e1c77d', outside: '#7e8d83', left: '#ad796c',
+        border: '#f8d985', outerBorder: '#974d43', closed: '#58665e' },
+    religion(faith) {
+        const key = String(faith || '').toLowerCase();
+        return Object.hasOwn(this.religions, key) ? this.religions[key] : this.religions.unknown;
+    },
+    areaFaith(area, view, printed = null) {
+        const faiths = view && view.religion && view.religion.faiths;
+        // An explicit null is a fact too, not permission to guess from the owner.
+        return faiths && Object.hasOwn(faiths, area) ? faiths[area] : printed;
+    },
+    leftHre(area, view) { return !!(view && view.hre && view.hre.left && view.hre.left[String(area).toUpperCase()]); },
+    hreDescription(status, left = false) {
+        const printed = status === 'inside' ? 'Внутри границы СРИ' : status === 'partial' ? 'Частично внутри границы СРИ' : 'Вне границы СРИ';
+        return printed + (left ? ' · жетон «Вне СРИ»' : '');
+    },
     titles: {
         'Central Authority': 'Центральная власть', 'Development': 'Развитие',
         'Exceptional Year': 'Урожайный год', 'Commercial Growth': 'Рост торговли',

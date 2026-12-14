@@ -11,7 +11,7 @@ The EU client uses:
 
 - A north-up relief atlas with cities, mountain borders, coastlines and five
   distant-board insets. Land selects an **Area**; a city medallion selects a
-  **Province**. Political and terrain modes preserve this distinction.
+  **Province**. Political, terrain, religion and HRE modes preserve this distinction.
 - Original infantry/fleet models on faction bases, with screen-space strength
   standards. Selection and movement destinations remain readable when zooming.
 - A heraldic **S2-01** campaign lobby, resource rail, phase track, clockwise realm
@@ -55,7 +55,7 @@ land opens the Area's list of towns and owners; clicking a town opens its detail
 
 An Area can contain several owners. Its uniform wash blends its cities' colours;
 **the city medallion and inspector, not the whole Area wash, identify ownership**.
-Terrain mode keeps these owner markers. NPR ownership resolves the public `npr`
+All four map modes keep these owner markers. NPR ownership resolves the public `npr`
 sentinel to the actual realm.
 
 ### Placement corrections
@@ -87,6 +87,68 @@ boundaries or a pixel-exact tracing of the printed white lines.** The city/Area
 membership and mountain-edge pairs are checked against the existing board data.
 Ordinary movement adjacency still comes exclusively from `EUGeography.book().edges`,
 never from touching display polygons.
+
+## Religion and imperial layers
+
+The bottom-left instrument offers four exclusive, keyboard-accessible modes:
+**Державы**, **Рельеф**, **Религия** and **СРИ**. Switching a mode is local presentation,
+not a game intent. Incoming views, card draws and a network reconnect preserve the
+selected mode, city/Area selection and troop markers. Returning to the political
+mode restores the current ownership wash, not an old cached screenshot.
+
+### Religion
+
+The land colour represents **Area faith**, not the owning realm's state religion.
+It reads `view.religion.faiths`, including conversions and explicit `null` overrides;
+printed `EUGeography` metadata is only the fallback before a view arrives. There is
+no inference from city ownership or invented Sunni/Shia subdivision. For example,
+Ottoman Macedonia & Thrace remains Orthodox and Bohemia is Diverse at the start.
+
+The shared palette in `EUPresentation` covers the board's six identifiers:
+
+| Identifier | Russian legend | Colour |
+| --- | --- | --- |
+| `catholic` | Католичество | `#d8c687` |
+| `orthodox` | Православие | `#a39ac6` |
+| `muslim` | Ислам | `#75aa91` |
+| `protestant` | Протестантизм | `#6d9fbe` |
+| `counter-reformed` | Контрреформация | `#be7969` |
+| `diverse` | Смешанная вера | `#c79d7f` |
+| unknown / null | Не указана | `#929b95` |
+
+The legend lists the faiths actually present and updates on new snapshots. Hover
+and both inspectors use the same current faith and vocabulary. Off-limits Areas
+remain dimmed and have a separate legend swatch in both thematic modes.
+
+### Holy Roman Empire
+
+The **1444 printed boundary** follows the province flags imported from
+`EU4/review/hre-boundary.md`: **70 cities across 19 Areas**, including 13 wholly
+inside and six divided Areas (Jutland, Flanders & Wallonia, Burgundy, Wielkopolska,
+Venetia and Central Italy). It is not inferred from realm ownership, nor does it
+mistakenly include all cities in a partial Area.
+
+At build time `make-eu-atlas.py` dissolves the inside cells at full precision into
+one imperial footprint. The renderer uses its exterior/hole boundaries as two
+thin ribbons: **gold inside, red outside**. It does not outline every imperial city
+or add internal city borders. The displayed outline is an approximation in this
+stylized atlas, not a pixel trace of the printed board or historical borders.
+The 1618 board is not offered by this S2-01 client.
+
+Imperial land has a gold wash; the five printed elector Areas use a lighter shade.
+Public `view.hre.left` (Not HRE tokens) changes the affected land's colour, **not the
+printed line**. Both the legend and inspectors distinguish printed territory from
+current exclusion and the owner's membership. The current emperor, if exposed by
+the public view, appears in the key.
+
+Imperial fills/ribbons are unpickable and sit below town medallions and selection
+marks. Ordinary borders, hover and selection still separate only Areas. Towns keep
+their independent ownership colours and all armies/fleets remain visible.
+
+The thematic key sits below the phase clock and is absent in political/terrain
+mode. On a phone it yields to the opened information drawer and returns when the
+drawer closes; all four layer buttons remain accessible. Narrow/short layouts keep
+the key, tools and hand separate, with compact cards in landscape orientation.
 
 ## Starting S2-01
 
@@ -141,7 +203,43 @@ Controls: left drag pans; right drag orbits; the wheel zooms. M toggles march, H
 collapses the hand, `/` focuses province search, and Escape closes a dialog or
 cancels selection. The mobile drawer can be collapsed using “Сведения”.
 
-## Verification (2026-12-14 refinement)
+## Verification (2026-12-14 thematic layers)
+
+- **Focused regressions: 102/102 pass.** Includes 13 new layer regressions for the
+  shared faith vocabulary, real `EUView` conversions/nulls, legend/pressed states,
+  explicit controller dispatch, fixed HRE geometry/partial Areas and renderer
+  updates. Babylon NullEngine also checks winding, picking, off-limits tint,
+  selection preservation and absence of geometry churn.
+- **Real browser:** S2-01 with an Austrian browser host, French network test client
+  and four bots. All four modes switch through native buttons; land and town picks
+  still work over the imperial overlay. Authoritative card-draw snapshots and
+  reconnect keep the layer. A separate, explicitly injected view fixture verifies
+  conversion/Not HRE colour changes; these are not claimed as live game actions.
+- **Renderer:** zero scene-lint findings in all four modes. Eighty repeated mode
+  switches add zero meshes or materials. City instances and troop records remain
+  intact. The imperial overlay has 19 fill meshes and two dissolved ribbons.
+- **Responsive:** inspected 1600×1000, 1366×768, 780×700, and a fresh touch session
+  at 390×844, 390×667 and 667×390. Mobile independently prepared S2-01, selected its
+  missions, started and drew cards. Legends/controls clear the hand and other HUD
+  panels, drawer opening hides only the mobile key, no horizontal overflow.
+  Desktop and final mobile checks reported no browser/HTTP errors or rejected game
+  commands; the short-landscape layout was rechecked after its spacing correction.
+- **Build:** `node tools/build.mjs --no-zip` passes without `--force`.
+- **Full suite: 638/641 pass**, with the same three baseline rule-test failures
+  listed below. **115 existing game type diagnostics, no new ones; editor types
+  pass.** No game rules, state schemas or server semantics were changed.
+
+```sh
+node --test --test-concurrency=2 \
+  tests/eu-map-layers.test.mjs tests/eu-atlas-render.test.mjs \
+  tests/eu-atlas-geography.test.mjs tests/eu-map-layout.test.mjs \
+  tests/eu-3d-client.test.mjs tests/eu-3d-scenario.test.mjs \
+  tests/eu-hud-state.test.mjs tests/eu-hud-lobby.test.mjs \
+  tests/eu-scenario.test.mjs tests/asset-scan.test.mjs \
+  tests/debug3d.test.mjs tests/eu-guard.test.mjs tests/skills.test.mjs
+```
+
+## Previous verification (2026-12-14 Area/scenario refinement)
 
 - **Real-browser network game:** Ottoman host, French guest and four bots. Only
   S2-01 offered; both humans chose their own missions; starting while the guest

@@ -9,11 +9,12 @@ const EU_DATA = { realms: { realms: [
     { id: 'castile', setup: { provinces: [{ name: 'Toledo' }] } },
 ] } };
 globalThis.EU_DATA = EU_DATA;
+globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
 globalThis.EUNet = { seat: 0, code: 'TEST' };
 const EUGame3D = require('../js/eu/EUGame3D.js');
 
 function setup() {
-    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [], moveTargets: [], enabled: [], cards: null, rooms: [] };
+    const sent = [], calls = { views: [], stats: [], controls: [], toasts: [], moveTargets: [], enabled: [], cards: null, rooms: [], layers: [], viewAction: null };
     const map = {
         year: 1444,
         realms: { england: { id: 'england', name: 'England', colorHex: '#123456' } },
@@ -27,9 +28,11 @@ function setup() {
     map.provinces.forEach(p => { map.provinceByName[p.name] = p; });
     const world = {
         applyView: view => calls.views.push(view),
+        setLayer: layer => { calls.layers.push(layer); return true; },
         onSelect() {}, select() {}, selectArea() {}, focus() {}, showMoveTargets: names => calls.moveTargets.push(names),
     };
     const hud = {
+        onViewAction(cb) { calls.viewAction = cb; },
         onAction() {}, onLobby() {}, onCard(cb) { calls.cards = cb; }, onEvent() {}, showLobby() {}, setControls: x => calls.controls.push(x),
         setStats: x => calls.stats.push(x), setHand() {}, setEvents() {}, setDrawTaken() {}, setYear() {},
         setRealm() {}, showInfo() {}, setModeButton() {}, setActionEnabled: (action, enabled) => calls.enabled.push({ action, enabled }), toast: x => calls.toasts.push(x),
@@ -258,4 +261,12 @@ test('closed scenario Areas are inspectable but never offered or sent as march d
     EUGame3D.select({ kind: 'area', name: 'Ile de France' });
     assert.deepEqual(c.sent, []);
     assert.match(c.calls.toasts.at(-1), /вне игры/);
+});
+
+
+test('map layer controls route explicit modes to the renderer without sending game intents', () => {
+    const c = setup();
+    for (const mode of ['religion', 'hre', 'terrain', 'political']) c.calls.viewAction('layer', mode);
+    assert.deepEqual(c.calls.layers, ['religion', 'hre', 'terrain', 'political']);
+    assert.deepEqual(c.sent, []);
 });

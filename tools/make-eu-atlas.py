@@ -145,7 +145,7 @@ def main():
     data = {'version': 2, 'source': 'Natural Earth coast; city anchors and area guides reviewed against the supplied 1444 board',
             'reviewSources': COORDS['reviewSources'], 'projection': europe,
             'provinces': {}, 'land': [], 'coast': [], 'areas': {}, 'areaTiles': {}, 'areaLabels': {},
-            'mountains': [], 'insets': COORDS['insets']}
+            'mountains': [], 'insets': COORDS['insets'], 'hre': {}}
     distant = {s['region'] for s in COORDS['insets']}
     for spec in [europe, *COORDS['insets']]:
         west, east, south, north = spec['bounds']
@@ -203,6 +203,23 @@ def main():
             data['areaLabels'][area] = {'x': round(label.x, 1), 'z': round(label.y, 1), 'board': spec['id']}
         if spec['id'] == 'europe':
             data['mountains'] = mountain_borders(area_shapes, points[:len(names)], world, game['edges'])
+            # The printed HRE boundary bisects six Areas. Dissolve all inside
+            # provinces first: never draw one imperial outline per city.
+            imperial = [n for n in names if province_meta[n].get('hre') is True]
+            by_area = {}
+            for name in imperial:
+                by_area.setdefault(province_meta[name]['area'], []).extend(province_shapes[name])
+            shapes = {area: unary_union(parts) for area, parts in by_area.items()}
+            empire = unary_union(list(shapes.values()))
+            data['hre'] = {
+                'year': 1444, 'source': 'EU4/review/hre-boundary.md', 'provinces': imperial,
+                'areas': {area: geometry_data(geometry) for area, geometry in shapes.items()},
+                'rings': geometry_data(empire)['rings'],
+                # The board prints yellow inside, red outside. These ribbons are
+                # visual-only and remain fixed when a Not HRE token is placed.
+                'innerBorder': geometry_data(empire.difference(empire.buffer(-4))),
+                'outerBorder': geometry_data(empire.buffer(6, join_style=2).difference(empire)),
+            }
         data['land'].append(geometry_data(world))
         # A single coastal shelf and side wall, not a shadow caster per tile.
         data['coast'].append(geometry_data(world.buffer(12).simplify(2)))

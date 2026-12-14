@@ -54,7 +54,8 @@ const EUMap = {
         }
         const provinceList = [], provinceByName = {}, areaByName = {}, areaPositionByName = {}, regionAnchors = {};
         for (const a of areas) {
-            areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region };
+            areaByName[a.name] = { name: a.name, provinces: a.provinces.slice(), region: a.region,
+                religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
                 const p = provs[name], anchor = EU_ATLAS.provinces[name];

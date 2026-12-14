@@ -33,6 +33,8 @@ test('every atlas surface and extruded coast has outward normals and Babylon win
         check(reference);
         atlas.land.forEach((tile, i) => check(world._surface('relief:' + i, tile, 28, env.material, true)));
         atlas.coast.forEach((tile, i) => check(world._surface('shelf:' + i, tile, 3, env.material)));
+        for (const [name, tile] of Object.entries(atlas.hre.areas)) check(world._surface('HRE:' + name, tile, 32.5, env.material));
+        for (const part of ['innerBorder', 'outerBorder']) check(world._surface('HRE:' + part, atlas.hre[part], 34.1, env.material));
         for (const [name, tile] of Object.entries(atlas.provinces)) {
             check(world._surface(name, tile, 32, env.material));
         }
@@ -70,7 +72,10 @@ function prepareMap() {
     world._map = map; world._materials = {}; world._tiles = {}; world._areaTiles = {}; world._cityRadii = {}; world._cityTemplates = {};
     world._ownerRows = new Map(); world._offLimits = new Set(); world._landTexture = null;
     world._selectRing = null; world._hoverRing = null; world._hoverName = null; world._hoverCb = null;
-    world._selection = null; world._selectionArea = null; world._political = true;
+    world._selection = null; world._selectionArea = null; world._political = true; world._layer = 'political';
+    world._view = null; world._hreRoot = null; world._hreFills = {};
+    world._labelRoot = { classList: { toggle() {} } }; world._labels = []; world._tokens = []; world._moving = [];
+    world._occupationMarks = new Map(); world._moveNames = new Set(); world._moveMarks = [];
     return map;
 }
 
@@ -181,4 +186,112 @@ test('Area-only selection never toggles all city labels on alternating frames', 
         assert.ok(changes.filter(c => c.text === 'Paris').every(c => c.force === false));
         assert.ok(changes.filter(c => c.text === 'SEINE').every(c => c.force === true));
     } finally { Object.assign(world, original); }
+});
+
+function areaSurfaces(names) {
+    for (const area of names) {
+        const mesh = world._surface('area:' + area, atlas.areaTiles[area], 32, world._mat('area:' + area, '#a3a58c'));
+        mesh.isPickable = true; mesh.metadata = { kind: 'area', name: area }; world._areaTiles[area] = mesh;
+    }
+}
+function snapshot(extra = {}) {
+    return { phase: 'play', sieges: { provinces: [], armies: [] }, mats: {}, religion: { faiths: {} }, hre: { left: {} }, ...extra };
+}
+function hex(mesh) { return mesh.material.diffuseColor.toHexString().toLowerCase(); }
+
+test('religion surfaces repaint from snapshots, including all six faiths and explicit null, without touching towns', () => {
+    const env = scene(), map = prepareMap(), P = globalThis.EUPresentation;
+    try {
+        areaSurfaces(['SEINE', 'BOHEMIA', 'MACEDONIA & THRACE']); world._buildCities();
+        const town = world._tiles.Paris;
+        world.applyView(snapshot());
+        const political = hex(world._areaTiles.SEINE);
+        world.select('Paris'); const selected = world._selectRing;
+        assert.equal(world.setLayer('religion'), true);
+        assert.equal(hex(world._areaTiles.SEINE), P.religions.catholic.color);
+        assert.equal(hex(world._areaTiles.BOHEMIA), P.religions.diverse.color);
+        assert.equal(hex(world._areaTiles['MACEDONIA & THRACE']), P.religions.orthodox.color);
+        for (const faith of [...Object.keys(P.religions).filter(k => k !== 'unknown'), null]) {
+            const view = snapshot({ religion: { faiths: { SEINE: faith } } });
+            const before = JSON.stringify(view);
+            world.applyView(view);
+            assert.equal(hex(world._areaTiles.SEINE), P.religion(faith).color);
+            assert.equal(world._layer, 'religion');
+            assert.equal(world._tiles.Paris, town); assert.equal(town.isPickable, true);
+            assert.equal(world._selectRing, selected); assert.equal(world._selection, 'Paris');
+            assert.equal(JSON.stringify(view), before, 'rendering is read-only');
+        }
+        assert.equal(map.areaByName.SEINE.religion, 'catholic');
+        world.setLayer('political'); assert.equal(hex(world._areaTiles.SEINE), political);
+        world.setLayer('terrain'); assert.equal(hex(world._areaTiles.SEINE), '#a3a58c');
+        assert.equal(world.setLayer('invented'), false); assert.equal(world._layer, 'terrain');
+    } finally { env.engine.dispose(); }
+});
+
+test('imperial fills cover just printed provinces in partial Areas and never steal city or Area picks', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        areaSurfaces(Object.keys(atlas.hre.areas)); world._buildHreLayer(); world._buildCities();
+        const root = world._hreRoot;
+        assert.equal(root.isEnabled(), false);
+        assert.equal(Object.keys(world._hreFills).length, 19);
+        world.setLayer('hre'); assert.equal(root.isEnabled(), true);
+        assert.equal(root.getChildMeshes().length, 21, '19 fills and two dissolved border ribbons, never 70 city outlines');
+        assert.ok(root.getChildMeshes().every(m => !m.isPickable && !m.metadata?.kind));
+        env.scene.meshes.forEach(m => m.computeWorldMatrix(true));
+        const ray = p => new B.Ray(new B.Vector3(p.x, 200, p.z), new B.Vector3(0, -1, 0));
+        for (const p of map.provinces.filter(p => atlas.hre.areas[p.area])) {
+            const hit = env.scene.pickWithRay(ray(p), mesh => mesh === world._hreFills[p.area]);
+            assert.equal(hit.hit, p.hre, p.name);
+        }
+        assert.equal(env.scene.pickWithRay(ray(map.provinceByName.Holstein), m => !!m.metadata?.kind).pickedMesh.metadata.kind, 'province');
+        const at = atlas.areaLabels.BURGUNDY;
+        assert.equal(env.scene.pickWithRay(ray(at), m => !!m.metadata?.kind).pickedMesh.metadata.kind, 'area');
+        world.setLayer('religion'); assert.equal(root.isEnabled(), false);
+        world.setLayer('terrain'); assert.equal(root.isEnabled(), false);
+        world.setLayer('political'); assert.equal(root.isEnabled(), false);
+    } finally { env.engine.dispose(); }
+});
+
+test('Not HRE tokens update land colour, never the printed boundary or ownership; closed Areas stay dimmed', () => {
+    const env = scene(); prepareMap(); const P = globalThis.EUPresentation;
+    try {
+        areaSurfaces(['BOHEMIA', 'BURGUNDY', 'SEINE']); world._buildHreLayer(); world._buildCities();
+        world.setLayer('hre'); world.select('Praha');
+        const border = env.scene.getMeshByName('imperial:innerBorder'), vertices = Array.from(border.getVerticesData(B.VertexBuffer.PositionKind));
+        const town = world._tiles.Praha, selected = world._selectRing, count = env.scene.meshes.length;
+        assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.elector);
+        world.applyView(snapshot({ hre: { left: { BOHEMIA: true } } }));
+        assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.left);
+        assert.equal(hex(world._hreFills.BURGUNDY), P.empireColors.inside);
+        assert.equal(world._layer, 'hre'); assert.equal(world._tiles.Praha, town); assert.equal(world._selectRing, selected);
+        assert.equal(env.scene.getMeshByName('imperial:innerBorder'), border);
+        assert.deepEqual(Array.from(border.getVerticesData(B.VertexBuffer.PositionKind)), vertices);
+        assert.equal(env.scene.meshes.length, count, 'mode/snapshot changes do not rebuild geometry');
+        world.applyView(snapshot()); assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.elector);
+        world.applyView(snapshot({ scenarioLobby: { offLimitsAreas: ['BOHEMIA', 'SEINE'] } }));
+        for (const mode of ['hre', 'religion', 'terrain', 'political']) {
+            world.setLayer(mode);
+            assert.equal(hex(world._areaTiles.BOHEMIA), P.empireColors.closed);
+            assert.equal(hex(world._areaTiles.SEINE), P.empireColors.closed);
+        }
+        world.setLayer('hre'); assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.closed);
+        world.applyView(snapshot()); assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.elector);
+    } finally { env.engine.dispose(); }
+});
+
+test('thematic hover reports current Area faith and printed imperial position independently of ownership', () => {
+    const env = scene(); prepareMap(); const hovers = [];
+    try {
+        world.onHover(info => hovers.push(info));
+        world.applyView(snapshot({ religion: { faiths: { BURGUNDY: null } }, hre: { left: { BURGUNDY: true } } }));
+        world.setLayer('religion'); world._hover({ kind: 'province', name: 'Franche-Comté' });
+        assert.equal(hovers.at(-1).religion, null); assert.equal(hovers.at(-1).layer, 'religion');
+        world.setLayer('hre'); world._hover({ kind: 'area', name: 'BURGUNDY' });
+        assert.equal(hovers.at(-1).hre, 'partial'); assert.equal(hovers.at(-1).hreLeft, true);
+        world._hover({ kind: 'province', name: 'Bourgogne' });
+        assert.equal(hovers.at(-1).hre, false); assert.equal(hovers.at(-1).hreLeft, true);
+        world._hover({ kind: 'province', name: 'Franche-Comté' });
+        assert.equal(hovers.at(-1).hre, true);
+    } finally { env.engine.dispose(); }
 });

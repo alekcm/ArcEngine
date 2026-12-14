@@ -34,10 +34,18 @@ are dissolved into complete Areas; their internal city edges are not rendered.
 The 47 mountain borders come from `EUGeography.book().edges`, not decorative
 latitude/longitude ranges. See `docs/eu-atlas.md` for the specific corrections.
 
-City medallions show their individual owners. The uniform Area wash blends the
+City medallions show their individual owners. The political Area wash blends the
 colours of its cities and must not be read as exclusive ownership of the Area.
 Movement, ownership and adjacency still come from the existing rules/server;
 no game rule reads these visual meshes.
+
+The religion layer reads the public `EUView.religion.faiths` map, including current
+conversions and unprinted/null Areas. Its colours do not imply a realm's religion.
+The Holy Roman Empire overlay uses the 1444 province flags documented in
+`EU4/review/hre-boundary.md` (70 cities, 19 Areas, including six partial Areas).
+The generator dissolves this footprint before exporting the gold/red exterior
+ribbons. They remain stylized display geometry, not new rules data or an exact
+board tracing. Not HRE tokens change the land tint but not the printed boundary.
 
 ## Fonts
 

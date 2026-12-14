@@ -10,6 +10,7 @@ const EUHud = {
     _eventAvailable: false, _handOpen: true,
     _scenarioChoice: 'S2-01', _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
     _missionPending: null, _missionKey: '',
+    _mapLayer: 'political', _layerMap: null, _layerLegendKey: '',
 
     init() {
         if (this.root) return;
@@ -56,8 +57,9 @@ const EUHud = {
                     <button data-view-act="zoom-out" title="Отдалить" aria-label="Отдалить">${icon('minus')}</button>
                     <button data-view-act="tilt" title="Вид сверху / объём" aria-label="Переключить наклон карты">3D</button>
                 </div>
-                <div class="map-modes" role="group" aria-label="Слой карты"><button data-layer="political" aria-pressed="true">Державы</button><button data-layer="terrain" aria-pressed="false">Рельеф</button></div>
+                <div class="map-modes" role="group" aria-label="Слой карты">${Object.entries(P.mapLayers).map(([id, label]) => `<button data-layer="${id}" aria-pressed="${id === 'political'}" ${id === 'hre' ? 'title="Священная Римская империя"' : ''}>${esc(label)}</button>`).join('')}</div>
             </div>
+            <section id="eu-layer-legend" aria-label="Легенда слоя карты" aria-live="polite" hidden></section>
             <section id="eu-hand" aria-label="Карты в руке">
                 <button class="hand-heading" data-hand-toggle aria-expanded="true">${icon('cards')}<span>Карты державы</span><b data-hand-count>0</b><small data-hand-note></small>${icon('chevron')}</button>
                 <div data-hand-cards></div>
@@ -172,8 +174,7 @@ const EUHud = {
             if (this._onViewAction) this._onViewAction(d.viewAct);
         }
         if (d.layer) {
-            this.root.querySelectorAll('[data-layer]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layer === d.layer)));
-            if (this._onViewAction) this._onViewAction('layer', d.layer);
+            if (this.setMapLayer(d.layer) && this._onViewAction) this._onViewAction('layer', d.layer);
         }
         if ('drawerToggle' in d) {
             const open = this.root.classList.toggle('drawer-open'); b.setAttribute('aria-expanded', String(open));
@@ -230,6 +231,7 @@ const EUHud = {
         if (!view) return;
         if (this._view && this._els.dialog.open && (this._view.turn?.phase !== view.turn?.phase || this._view.turn?.seat !== view.turn?.seat)) this.closeDialog();
         this._view = view;
+        this._refreshLayerLegend();
         const P = EUPresentation, turn = view.turn || {}, seats = view.seats || [];
         this._keepCost = view.draw && view.draw.cost != null ? view.draw.cost : 0;
         this._els.turnYear.textContent = String(view.opts && view.opts.startYear || 1444);
@@ -350,6 +352,42 @@ const EUHud = {
         if (this._onLobby) this._onLobby('missions', { ids });
     },
 
+    setMapLayer(layer, map) {
+        if (!Object.hasOwn(EUPresentation.mapLayers, layer)) return false;
+        this._mapLayer = layer;
+        if (map) this._layerMap = map;
+        this.root.querySelectorAll('[data-layer]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.layer === layer)));
+        this._refreshLayerLegend();
+        return true;
+    },
+    _refreshLayerLegend() {
+        const el = this.root.querySelector('#eu-layer-legend');
+        if (!el) return;
+        const P = EUPresentation, view = this._view, layer = this._mapLayer;
+        el.hidden = !['religion', 'hre'].includes(layer);
+        if (el.hidden) return;
+        const entries = [], areas = Object.values(this._layerMap?.areaByName || {});
+        let title, note;
+        if (layer === 'religion') {
+            title = 'Религия областей';
+            const present = new Set(areas.map(a => P.religion(P.areaFaith(a.name, view, a.religion)).label));
+            for (const faith of Object.values(P.religions)) if (present.has(faith.label)) entries.push(faith);
+            note = 'Вера земель, а не государственная религия. Цвет городских жетонов — владелец.';
+        } else {
+            title = 'Священная Римская империя · ' + (this._layerMap?.year || 1444);
+            entries.push({ label: 'Имперские земли', color: P.empireColors.inside },
+                { label: 'Курфюршеские области', color: P.empireColors.elector },
+                { label: 'За границей', color: P.empireColors.outside });
+            if (Object.values(view?.hre?.left || {}).some(Boolean)) entries.push({ label: 'Жетон «Вне СРИ»', color: P.empireColors.left });
+            note = 'Золото внутри, красный снаружи — печатная граница. Она не равна членству владельца.';
+            if (view?.empire?.emperor?.realm) note += ' Император: ' + P.realm(view.empire.emperor.realm) + '.';
+        }
+        if (view?.scenarioLobby?.offLimitsAreas?.length) entries.push({ label: 'Вне сценария', color: P.empireColors.closed });
+        const key = JSON.stringify([layer, title, entries, note]);
+        if (key === this._layerLegendKey) return; this._layerLegendKey = key;
+        el.innerHTML = `<strong>${P.icon(layer === 'hre' ? 'crown' : 'map')}${P.esc(title)}</strong><ul>${entries.map(entry => `<li><i style="--swatch:${entry.color}"></i>${P.esc(entry.label)}</li>`).join('')}</ul><p>${P.esc(note)}</p>`;
+    },
+
     setConnection(online) {
         this.root.querySelector('#eu-connection').hidden = online || this._lobbyVisible;
         if (!online && !this._lobbyVisible) {
@@ -445,7 +483,7 @@ const EUHud = {
     closeDialog() { if (this._els.dialog.open) this._els.dialog.close(); },
     showHelp() {
         this._lastFocus = document.activeElement; this._dialogCard = null;
-        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">КАК УПРАВЛЯТЬ</span><h2 id="eu-dialog-title">Ваш стол. Ваш ход.</h2><dl><dt>Левая кнопка мыши</dt><dd>Переместить карту. Клик по земле выбирает область, по городскому жетону — отдельный город.</dd><dt>Области и города</dt><dd>Линии разделяют только области. Город — круглый жетон с цветом владельца; столичные названия подчёркнуты. Надписи областей — прописными. Маленькие горы отмечают горные границы.</dd><dt>Правая кнопка мыши</dt><dd>Повернуть поле. «Обзор» возвращает север наверх.</dd><dt>Колесо / жест двумя пальцами</dt><dd>Приблизить или отдалить карту.</dd><dt>Клавиша M</dt><dd>Марш: выберите своё войско, затем подсвеченную область.</dd><dt>Клавиша H / клавиша /</dt><dd>Свернуть руку / найти провинцию.</dd><dt>Карты и события</dt><dd>Нажмите на карту, чтобы прочитать полный текст. Неоплаченные карты нужно оставить за дукаты или сбросить.</dd><dt>Завершить ход / Пас</dt><dd>Завершить ход — передать очередь. Пас — закончить участие в фазе действий этого раунда.</dd><dt>Escape</dt><dd>Закрыть карту, отменить марш или снять выбор.</dd></dl><button class="primary" data-dialog-close>К карте ${EUPresentation.icon('arrow')}</button></div>`;
+        this._els.dialogBody.innerHTML = `<div class="help-content"><span class="eyebrow">КАК УПРАВЛЯТЬ</span><h2 id="eu-dialog-title">Ваш стол. Ваш ход.</h2><dl><dt>Левая кнопка мыши</dt><dd>Переместить карту. Клик по земле выбирает область, по городскому жетону — отдельный город.</dd><dt>Области и города</dt><dd>Линии разделяют только области. Город — круглый жетон с цветом владельца; столичные названия подчёркнуты. Надписи областей — прописными. Маленькие горы отмечают горные границы.</dd><dt>Слои карты</dt><dd>«Религия» показывает текущую веру областей. «СРИ» — печатную границу империи, курфюршеские земли и жетоны «Вне СРИ». Легенда появляется под шкалой фаз.</dd><dt>Правая кнопка мыши</dt><dd>Повернуть поле. «Обзор» возвращает север наверх.</dd><dt>Колесо / жест двумя пальцами</dt><dd>Приблизить или отдалить карту.</dd><dt>Клавиша M</dt><dd>Марш: выберите своё войско, затем подсвеченную область.</dd><dt>Клавиша H / клавиша /</dt><dd>Свернуть руку / найти провинцию.</dd><dt>Карты и события</dt><dd>Нажмите на карту, чтобы прочитать полный текст. Неоплаченные карты нужно оставить за дукаты или сбросить.</dd><dt>Завершить ход / Пас</dt><dd>Завершить ход — передать очередь. Пас — закончить участие в фазе действий этого раунда.</dd><dt>Escape</dt><dd>Закрыть карту, отменить марш или снять выбор.</dd></dl><button class="primary" data-dialog-close>К карте ${EUPresentation.icon('arrow')}</button></div>`;
         if (!this._els.dialog.open) this._els.dialog.showModal();
     },
 
@@ -463,10 +501,11 @@ const EUHud = {
         const P = EUPresentation;
         this._els.info.innerHTML = `<div class="province-heading"><span class="eyebrow">ОБЛАСТЬ · ${cities.length} ГОРОДА</span><h3 class="area-title">${P.esc(name)}</h3></div>
             <p class="inspector-note">Единая область для перемещения войск. Выберите конкретный город ниже или его круглый жетон на карте.</p>
+            <dl class="province-facts"><div><dt>Религия области</dt><dd>${P.esc(P.religion(meta.faith).label)}</dd></div><div><dt>СРИ</dt><dd>${P.esc(P.hreDescription(meta.hre, meta.hreLeft))}</dd></div></dl>
             ${meta.offLimits ? '<p class="area-closed">Вне игры по сценарию S2-01</p>' : ''}
-            <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.realm(p.owner))}${p.size ? ' · крупный город' : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
+            <div class="area-city-list">${cities.map(p => `<button data-province-go="${P.esc(p.name)}">${P.shield(p.owner)}<span><b class="${p.capital ? 'is-capital' : ''}">${P.esc(P.city(p.name))}</b><small>${P.esc(P.realm(p.owner))}${p.size ? ' · крупный город' : ''}${p.hre ? meta.hreLeft ? ' · вне СРИ' : ' · СРИ' : ''}</small></span>${P.icon('arrow')}</button>`).join('')}</div>
             <div class="province-tags">${armies.map(a => `<span>${P.icon('flag')}${P.esc(P.realm(a.realm))} · сила ${P.esc(a.strength)}</span>`).join('')}</div>
-            <p class="inspector-note">Герб города показывает владельца; цвет всей области — общий оттенок её владений.</p>`;
+            <p class="inspector-note">Герб и цвет городского жетона показывают владельца. Заливка земель зависит от выбранного слоя карты.</p>`;
         if (meta.open !== false) this.setTab('info');
     },
     hideInfo() { this.setTab('events'); },
@@ -477,6 +516,8 @@ const EUHud = {
         el.innerHTML = province.kind === 'area'
             ? `<small>ОБЛАСТЬ</small><b>${P.esc(province.name)}</b><span>${province.cities.length} города${province.offLimits ? ' · вне игры по S2-01' : ' · нажмите, чтобы увидеть города'}</span>`
             : `<small>ГОРОД${province.capital ? ' · СТОЛИЦА' : ''}</small><b>${P.esc(P.city(province.name))}</b><span>${P.esc(P.realm(row ? P.owner(row) : province.owner))} · ${P.esc(province.area)}</span>`;
+        if (province.layer === 'religion') el.innerHTML += `<span>${P.esc(P.religion(province.religion).label)}</span>`;
+        if (province.layer === 'hre') el.innerHTML += `<span>${P.esc(P.hreDescription(province.kind === 'area' ? province.hre : province.hre ? 'inside' : 'outside', province.hreLeft))}</span>`;
         el.hidden = false;
         const x = Math.min(window.innerWidth - 270, Math.max(8, position.x + 18));
         const y = Math.min(window.innerHeight - 130, Math.max(80, position.y + 18));

@@ -21,7 +21,7 @@ const EUGame3D = {
             else if (action === 'center') this._center();
             else if (action === 'colonies') world.focus(-2860, 200, 4200);
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
-            else if (action === 'layer' && world.setPolitical) world.setPolitical(payload === 'political');
+            else if (action === 'layer' && world.setLayer) world.setLayer(payload);
             else if (action === 'province') {
                 const p = map.provinceByName[payload];
                 if (p) { this.select({ kind: 'province', name: p.name }); world.focus(p.x, p.z, 2400); }
@@ -39,6 +39,7 @@ const EUGame3D = {
         hud.onEvent(event => this.client.send({ t: 'takeEvent', event: event.event, option: event.option || undefined }));
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
+        if (hud.setMapLayer) hud.setMapLayer('political', map);
         hud.showLobby(null, false);
         hud.setControls({ canAct: false, phase: 'подключение' });
         client.init({
@@ -319,8 +320,10 @@ const EUGame3D = {
             return { ...p, owner: row ? (row.owner === 'npr' ? row.npr : row.owner) : p.owner };
         });
         const armies = (this.view?.sieges?.armies || []).filter(a => String(a.where).toLowerCase() === area.toLowerCase());
+        const printed = this.map.areaByName && this.map.areaByName[area];
         if (this.hud.showArea) this.hud.showArea(area, cities, armies, { open,
-            offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area) });
+            faith: EUPresentation.areaFaith(area, this.view, printed?.religion), hre: printed?.hre,
+            hreLeft: EUPresentation.leftHre(area, this.view), offLimits: (this.view?.scenarioLobby?.offLimitsAreas || []).includes(area) });
     },
 
     _showProvince(name, open = true) {
@@ -334,7 +337,8 @@ const EUGame3D = {
             ['Область', province.area || '—'],
             ['Размер', province.size ? 'большая' : 'малая'],
             ['Налог', province.tax || 0],
-            ['Религия', ({ catholic: 'Католичество', orthodox: 'Православие', sunni: 'Суннизм', shia: 'Шиизм', protestant: 'Протестантизм', diverse: 'Смешанная', pagan: 'Язычество' })[province.religion] || province.religion || '—'],
+            ['Религия области', EUPresentation.religion(EUPresentation.areaFaith(province.area, this.view, province.religion)).label],
+            ['Граница СРИ', province.hre ? 'внутри' : 'снаружи'],
             ['Порт', province.port ? 'есть' : 'нет'],
             ['Столица', province.capital ? 'да' : 'нет'],
         ];
@@ -342,7 +346,8 @@ const EUGame3D = {
             String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
         if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) tags.push('Вне игры по сценарию S2-01');
-        if (province.hre) tags.push('Священная Римская империя');
+        if (EUPresentation.leftHre(province.area, this.view)) tags.push('Жетон «Вне СРИ»');
+        else if (province.hre) tags.push('Земли Священной Римской империи');
         if (row && row.occupiedBy) tags.push('Оккупация: ' + (this.map.realms[row.occupiedBy]?.name || row.occupiedBy));
         for (const army of armies) tags.push((army.mine ? 'Ваше войско' : army.realm) + ' · сила ' + army.strength);
         if (!armies.length) tags.push('Войск в области нет');
