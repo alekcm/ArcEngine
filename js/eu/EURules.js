@@ -3875,12 +3875,12 @@ EURules.add('research', {
             return { ok: false, reason: `нужно ${face.cost} власти (${power})` };
         }
         // §18.3 "PRs as Imperial Subjects": "They may not Research Government Ideas
-        // if Imperial Authority is +3 or higher."
+        // if Imperial Authority is three or higher."
         if (face.government && capitalInHre(state, mat) === true) {
             const emperor = emperorMat(state);
             if (emperor && mat.id !== emperor.id
-                && (Number(emperor.imperialAuthority) || 0) >= 3) {
-                return { ok: false, reason: 'подданный HRE: при имперской власти +3 и выше '
+                && (Number(emperor.imperialAuthority) || 0) >= EURulesData.HRE.SUBJECT_RESEARCH_LIMIT) {
+                return { ok: false, reason: 'подданный HRE: имперская власть достигла порога исследования '
                     + 'Government Idea не исследуют' };
             }
         }

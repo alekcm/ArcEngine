@@ -363,13 +363,19 @@ test('проверка целостности замечает поврежде�
     }
 });
 
-test('общие скрипты включены в браузер, сервер и архив сборки в одном порядке', () => {
+test('браузер запускает только 3D-клиент, а его скрипты включены в архив', () => {
     const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
     const browser = [...html.matchAll(/src="js\/eu\/([^"/]+\.js)"/g)].map(m => m[1]);
-    const server = fs.readFileSync(path.join(ROOT, 'tools/eu-server.mjs'), 'utf8');
-    const shared = [...server.match(/const files = (\[[\s\S]*?\]);/)[1].matchAll(/'([^']+\.js)'/g)].map(m => m[1]);
-    assert.deepEqual(shared, browser.filter(n => !['EUNet.js', 'EUApp.js'].includes(n)));
+    assert.ok(browser.includes('EUMap.js'));
+    assert.ok(browser.includes('EUWorld3D.js'));
+    assert.ok(browser.includes('EUNet.js'));
+    assert.ok(browser.includes('EUClient.js'));
+    assert.ok(browser.includes('EUGame3D.js'));
+    assert.ok(browser.includes('main_eu3d.js'));
+    assert.ok(!browser.includes('EUApp.js'), 'старое табличное приложение не загружается');
     for (const name of browser) assert.ok(CODE_FILES.includes('js/eu/' + name), name + ' missing from build');
+    const server = fs.readFileSync(path.join(ROOT, 'tools/eu-server.mjs'), 'utf8');
+    assert.match(server, /'EUView\.js'/, 'сервер сохраняет построитель авторитетного view');
 });
 
 test('сохранения: старая география и неизвестный год не загружаются под видом новых', () => {

@@ -19,7 +19,8 @@ const EUView = {
     ACTIONS: {
         // The Scenario's lobby, before any Command is a Turn: which DNPRs start,
         // whether the printed variant is played, and who sits in every seat.
-        host: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
+        host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
+            'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
             'setDnprs', 'setVariant', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn', 'activatePowerStruggle',
@@ -39,6 +40,7 @@ const EUView = {
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
             'replaceDeadPaper'],
         player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'say',
+            'leaveHre', 'rejoinHre',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
             'pass', 'takeEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'discardCard',
@@ -93,11 +95,16 @@ const EUView = {
             // §13: the Unrest the table has laid on the Towns of Realms without a mat
             // — `{ bohemia: ['Praha', …] }`, read from the same list the rules write.
             nprUnrest: state.nprUnrest,
+            hre: { left: state.hreLeft || {}, religion: state.hreReligion || null },
             pending: state.pending,
             round: state.round.slice(-3),
             // The Action Phase panel asks EUView, never EURules, for the turn clock.
             turn: state.turn,
             action: EURules.actionInfo(state),
+            // Income is a per-seat choice in phase 4. The HUD may show the button
+            // as spent only from the authoritative Round ledger, never locally.
+            income: { collected: state.round.some(r => r.age === state.turn.age
+                && r.round === state.turn.round && r.seat === seat) },
             // A hand is a private field: only its owner sees it — and what the
             // owner needs is the printed face plus whether it is paid, not the
             // instance id alone.
@@ -700,7 +707,7 @@ const EUView = {
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
         // the board, and the panel shows who suffers it.
-        'nprUnrest',
+        'nprUnrest', 'hreLeft', 'hreReligion',
         // §17.4: the face-up deck and the Battleground Areas are on the table.
         'powerStruggles', 'battleground',
         'curia', 'excommunicated', 'prestigeScoredRound',

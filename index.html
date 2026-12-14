@@ -3,56 +3,29 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Europa Universalis — The Grand Campaign</title>
-    <style>
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            background: #222;
-            -webkit-touch-callout: none;
-            -webkit-user-select: none;
-            user-select: none;
-        }
-    </style>
+    <title>Europa Universalis — 3D Кампания</title>
+    <link rel="stylesheet" href="assets/eu/eu3d.css">
+    <script src="libs/babylon.js"></script>
+    <script src="libs/babylonjs.loaders.min.js"></script>
 </head>
 <body>
-    <link rel="stylesheet" href="assets/eu/overlay.css">
-    <!-- EU4: data, drawings, rules/view (the server loads the same three),
-         then the single network layer, then the panel that draws the view.
-         The page IS the game — no 3D demo underneath, no flag to type. -->
+    <canvas id="world3d" aria-label="3D карта Европы"></canvas>
+    <div id="eu-loading">
+        <div class="title">EUROPA UNIVERSALIS</div>
+        <div class="sub">Загрузка 3D карты и соединение с сервером…</div>
+        <div class="bar"><div></div></div>
+    </div>
+
+    <!-- Immutable board geography and display layout; all campaign state comes from the server. -->
     <script src="js/eu/EUData.js"></script>
     <script src="js/eu/EUGeography.js"></script>
-    <script src="js/eu/EUIcons.js"></script>
-    <script src="js/eu/EURulesData.js"></script>
-    <script src="js/eu/EUPlayers.js"></script>
-    <script src="js/eu/EUBudget.js"></script>
-    <script src="js/eu/EUTrade.js"></script>
-    <script src="js/eu/EUEffects.js"></script>
-    <script src="js/eu/EURebels.js"></script>
-    <script src="js/eu/EUNpr.js"></script>
-    <script src="js/eu/EUSiege.js"></script>
-    <script src="js/eu/EUColonies.js"></script>
-    <script src="js/eu/EUState.js"></script>
-    <script src="js/eu/EUBotTarget.js"></script>
-    <script src="js/eu/EUBotDiplo.js"></script>
-    <script src="js/eu/EUBotCuria.js"></script>
-    <script src="js/eu/EUBotNaval.js"></script>
-    <script src="js/eu/EUBotAdmin.js"></script>
-    <script src="js/eu/EUBot.js"></script>
-    <script src="js/eu/EURules.js"></script>
-    <script src="js/eu/EUView.js"></script>
+    <script src="js/eu/EUMap.js"></script>
+    <script src="js/eu/EUWorld3D.js"></script>
+    <script src="js/eu/EUHud.js"></script>
     <script src="js/eu/EUNet.js"></script>
-    <script src="js/eu/EUApp.js"></script>
-    <script>
-        // The page opens the game itself: the table is what the browser shows.
-        addEventListener('DOMContentLoaded', () => EUApp.init().openPanel());
-    </script>
-    <script>
-        // A long tap and RMB must not open the browser menu.
-        document.addEventListener('contextmenu', e => e.preventDefault());
-    </script>
+    <script src="js/eu/EUClient.js"></script>
+    <script src="js/eu/EUGame3D.js"></script>
+    <script src="js/eu/main_eu3d.js"></script>
+    <script>document.addEventListener('contextmenu', e => e.preventDefault());</script>
 </body>
 </html>

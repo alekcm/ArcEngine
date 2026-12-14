@@ -773,6 +773,7 @@ const EURulesData = {
         MAX: 6,
         // §18.1: "In a 1444 setup, the Emperor starts with +3 Imperial Authority."
         SETUP_AUTHORITY: 3,
+        SUBJECT_RESEARCH_LIMIT: 3,
         // §18.1: "The Emperor can increase their Imperial Authority by 1 step as an
         // Action (by spending Administrative Power equal to 1 plus their current
         // Imperial Authority level)".

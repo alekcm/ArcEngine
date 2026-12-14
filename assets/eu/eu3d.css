@@ -1,0 +1,95 @@
+/* eu3d.css — the on-screen interface for the 3D Europa Universalis view.
+   A grand-strategy HUD: dark, translucent panels with gold and parchment
+   accents, a top resource bar, a side inspector and a bottom action bar.
+   This is a self-contained overlay (the EU port's documented exception to the
+   UILayout rule, as in the "waha" overlay). */
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #11151c; }
+#world3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+
+#eu-hud { position: fixed; inset: 0; pointer-events: none; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #f3ead6; user-select: none; }
+#eu-hud .panel { pointer-events: auto; background: linear-gradient(180deg, rgba(20,24,32,.92), rgba(14,17,23,.92)); border: 1px solid rgba(201,166,92,.45); border-radius: 10px; box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+
+/* top resource bar */
+#eu-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; }
+#eu-realm { display: flex; align-items: center; gap: 10px; padding: 8px 14px; }
+#eu-realm .swatch { width: 26px; height: 26px; border-radius: 5px; border: 2px solid rgba(255,255,255,.5); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); }
+#eu-realm .rname { font-size: 18px; font-weight: 700; letter-spacing: .3px; }
+#eu-realm .ryear { font-size: 13px; opacity: .75; margin-left: 6px; }
+#eu-stats { display: flex; gap: 8px; padding: 8px 12px; flex: 1; align-items: center; flex-wrap: wrap; }
+.stat { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 2px 8px; }
+.stat .v { font-size: 18px; font-weight: 700; color: #ffd66e; }
+.stat .l { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; opacity: .65; }
+.stat + .stat { border-left: 1px solid rgba(255,255,255,.08); }
+
+/* side inspector */
+#eu-info { position: absolute; top: 92px; right: 12px; width: 300px; max-height: calc(100% - 180px); overflow: auto; padding: 14px 16px; display: none; }
+#eu-info h3 { margin: 0 0 8px; font-size: 17px; color: #ffd66e; display: flex; align-items: center; gap: 8px; }
+#eu-info .row { display: flex; justify-content: space-between; font-size: 13px; padding: 3px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
+#eu-info .row span:last-child { font-weight: 600; }
+#eu-info .tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: rgba(201,166,92,.18); border: 1px solid rgba(201,166,92,.4); margin: 3px 3px 0 0; }
+
+/* bottom action bar */
+#eu-actions { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px 12px; align-items: center; }
+#eu-actions button, #eu-top button { pointer-events: auto; font-family: inherit; cursor: pointer; color: #f3ead6; background: linear-gradient(180deg, #2a3140, #1b212c); border: 1px solid rgba(201,166,92,.5); border-radius: 8px; padding: 9px 16px; font-size: 14px; font-weight: 600; letter-spacing: .3px; transition: filter .12s, transform .08s; }
+#eu-actions button:hover, #eu-top button:hover { filter: brightness(1.18); }
+#eu-actions button:active, #eu-top button:active { transform: translateY(1px); }
+#eu-actions button.primary { background: linear-gradient(180deg, #c79a3a, #9a7320); color: #1a1408; border-color: #ffd66e; }
+#eu-actions button.on { outline: 2px solid #ffd66e; }
+#eu-actions button:disabled, #eu-lobby button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Map-window lobby, drawn over the board rather than a separate HTML/table page. */
+#eu-lobby { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(460px, calc(100vw - 28px)); padding: 20px; display: block; }
+#eu-lobby h2 { margin: 0 0 14px; color: #ffd66e; font-size: 22px; }
+#eu-lobby .lobby-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+#eu-lobby input, #eu-lobby select { min-width: 0; flex: 1; color: #f3ead6; background: #151a23; border: 1px solid rgba(201,166,92,.45); border-radius: 7px; padding: 10px; font: inherit; }
+#eu-lobby select { width: 100%; }
+#eu-lobby label { width: 110px; font-size: 13px; opacity: .8; }
+#eu-lobby button { pointer-events: auto; cursor: pointer; color: #f3ead6; background: linear-gradient(180deg, #2a3140, #1b212c); border: 1px solid rgba(201,166,92,.5); border-radius: 8px; padding: 10px 12px; font-family: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; }
+#eu-lobby button.primary { width: 100%; margin-top: 12px; background: linear-gradient(180deg, #c79a3a, #9a7320); color: #1a1408; border-color: #ffd66e; }
+#eu-lobby .lobby-status, #eu-lobby .lobby-seats { margin-top: 12px; font-size: 12px; line-height: 1.45; opacity: .78; }
+#eu-lobby .lobby-seats { padding-top: 8px; border-top: 1px solid rgba(255,255,255,.1); }
+#eu-lobby button:hover { filter: brightness(1.15); }
+#eu-lobby .lobby-row button.primary { width: auto; flex: 1; margin-top: 0; }
+#eu-hand { position: absolute; left: 12px; bottom: 132px; width: min(310px, calc(100vw - 24px)); max-height: 38vh; overflow: auto; padding: 12px; }
+#eu-events { position: absolute; right: 12px; bottom: 132px; width: min(330px, calc(100vw - 24px)); max-height: 42vh; overflow: auto; padding: 12px; }
+#eu-events h3 { margin: 0 0 8px; color: #ffd66e; font-size: 15px; }
+.event-card { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; }
+.event-card small { opacity: .7; line-height: 1.35; }
+.event-card select { color: #f3ead6; background: #151a23; border: 1px solid rgba(201,166,92,.45); border-radius: 6px; padding: 6px; font: inherit; }
+.event-card button { pointer-events: auto; cursor: pointer; color: #f3ead6; background: #262d39; border: 1px solid rgba(201,166,92,.45); border-radius: 6px; padding: 6px 9px; font: inherit; }
+.event-card button:disabled { opacity: .45; cursor: not-allowed; }
+#eu-hand h3 { margin: 0 0 8px; color: #ffd66e; font-size: 15px; }
+.hand-card { padding: 9px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; }
+.hand-card strong { color: #f3ead6; }
+.hand-card small { display: block; margin-top: 4px; opacity: .7; line-height: 1.35; }
+.hand-card-actions { display: flex; gap: 6px; margin-top: 7px; }
+.hand-card-actions button { pointer-events: auto; cursor: pointer; color: #f3ead6; background: #262d39; border: 1px solid rgba(201,166,92,.45); border-radius: 6px; padding: 5px 9px; font-family: inherit; font-size: 12px; }
+#eu-actions { max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
+@media (max-width: 700px) {
+    #eu-top { top: 6px; left: 6px; right: 6px; gap: 6px; }
+    #eu-realm { padding: 6px 9px; }
+    #eu-stats { padding: 5px; gap: 2px; }
+    .stat { min-width: 54px; padding: 2px 4px; }
+    .stat .v { font-size: 15px; }
+    #eu-actions { bottom: 6px; gap: 5px; padding: 7px; }
+    #eu-actions button { padding: 7px 9px; font-size: 12px; }
+    #eu-legend { display: none; }
+    #eu-info { top: 90px; right: 6px; width: min(270px, calc(100vw - 12px)); }
+    #eu-hand { left: 6px; bottom: 116px; width: min(290px, calc(100vw - 12px)); }
+    #eu-events { right: 6px; bottom: 116px; width: min(290px, calc(100vw - 12px)); }
+}
+
+/* legend / help */
+#eu-legend { position: absolute; bottom: 14px; left: 12px; padding: 8px 12px; font-size: 11px; line-height: 1.5; opacity: .8; max-width: 220px; }
+#eu-legend b { color: #ffd66e; }
+#eu-toast { position: absolute; top: 84px; left: 50%; transform: translateX(-50%); padding: 9px 18px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; }
+#eu-toast.show { opacity: 1; }
+
+/* loading screen */
+#eu-loading { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; background: #11151c; z-index: 1000; color: #f3ead6; font-family: "Trebuchet MS", system-ui, sans-serif; }
+#eu-loading .title { font-size: 30px; font-weight: 800; letter-spacing: 1px; color: #ffd66e; }
+#eu-loading .sub { opacity: .7; font-size: 14px; }
+#eu-loading .bar { width: 240px; height: 10px; background: #2a3140; border-radius: 6px; overflow: hidden; border: 1px solid rgba(201,166,92,.4); }
+#eu-loading .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #c79a3a, #ffd66e); transition: width .3s; }

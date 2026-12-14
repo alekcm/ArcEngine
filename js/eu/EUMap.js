@@ -1,0 +1,242 @@
+// EUMap.js — turns the real EU4 board-book data into a 3D campaign-map layout.
+//
+// The board game (EU4: The Grand Campaign) has no pixel coordinates: it is played
+// on a printed map. To render it as a real-time 3D world we derive a layout from
+// the data we DO have — every Area knows its Region (a geographic cluster), every
+// Province knows its Area, and the Areas know their adjacency. We anchor each
+// Region to its place on a world map and relax the Area graph with a few hundred
+// iterations of repulsion + adjacency springs, then scatter each Area's Provinces
+// around its centre. The result is a recognizable Europa-Universalis world: Europe
+// in the middle, the Americas across the Atlantic, Africa and Asia to the south
+// and east.
+//
+// Everything here is pure data -> positions. No Babylon, no DOM. The renderer
+// (EUWorld3D.js) and the game (EUGame3D.js) read the object this returns.
+
+const EUMap = {
+    // Half-extents of the world in Babylon units (x = east, z = south, y = up).
+    WORLD_X: 1500,
+    WORLD_Z: 1000,
+
+    // Region name (Russian, as printed in the book) -> normalized world anchor
+    // in roughly [-1.7 .. 1.5] x, [-1 .. 1] y. Hand-placed to read as a world map.
+    REGION_ANCHORS: {
+        'Британия и Ирландия':          { x: -0.55, y: -0.35 },
+        'Скандинавия и Финляндия':      { x: -0.12, y: -0.85 },
+        'Франция и Нидерланды':         { x: -0.30, y: -0.18 },
+        'Иберия и Атлантические острова': { x: -0.62, y: 0.06 },
+        'Германия и Альпы':             { x: 0.04, y: -0.30 },
+        'Италия и острова':             { x: 0.10, y: 0.18 },
+        'Польша, Литва и Прибалтика':   { x: 0.26, y: -0.42 },
+        'Венгрия и Балканы':            { x: 0.30, y: 0.06 },
+        'Восточная Европа и Поволжье':  { x: 0.56, y: -0.34 },
+        'Кавказ':                       { x: 0.52, y: 0.12 },
+        'Анатолия, Левант и Египет':    { x: 0.64, y: 0.30 },
+        'Северная Африка':              { x: -0.22, y: 0.52 },
+        'Америка':                      { x: -1.60, y: 0.02 },
+        'Африка — дальняя карта':       { x: -0.10, y: 0.82 },
+        'Индия и Аравия':               { x: 0.86, y: 0.56 },
+        'Дальний Восток и Австралия':   { x: 1.30, y: 0.42 },
+        'Северная и Центральная Азия':  { x: 0.92, y: -0.08 },
+    },
+
+    // Deterministic small PRNG so the map is the same every load.
+    _rng(seed) {
+        let s = seed >>> 0;
+        return () => {
+            s = (s * 1664525 + 1013904223) >>> 0;
+            return s / 4294967296;
+        };
+    },
+
+    // Stable colour per realm: HSL from a hash of the id, pleasant saturation.
+    _colorFor(id) {
+        let h = 0;
+        for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+        const hue = h % 360;
+        const sat = 0.50 + (h % 17) / 100;
+        const lig = 0.46 + ((h >> 5) % 13) / 100;
+        return { hue, sat, lig, hex: EUMap._hslToHex(hue, sat, lig) };
+    },
+
+    _hslToHex(h, s, l) {
+        const c = (1 - Math.abs(2 * l - 1)) * s;
+        const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+        const m = l - c / 2;
+        let r = 0, g = 0, b = 0;
+        if (h < 60) { r = c; g = x; }
+        else if (h < 120) { r = x; g = c; }
+        else if (h < 180) { g = c; b = x; }
+        else if (h < 240) { g = x; b = c; }
+        else if (h < 300) { r = x; b = c; }
+        else { r = c; b = x; }
+        const to = v => ('0' + Math.round((v + m) * 255).toString(16)).slice(-2);
+        return '#' + to(r) + to(g) + to(b);
+    },
+
+    /** Build the full layout. Returns a plain object safe to read from the renderer. */
+    build() {
+        const snap = EUGeography.snapshot(1444);
+        const areas = snap.areas || [];
+        const provs = snap.provinces || {};
+        const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
+        const rng = EUMap._rng(1444);
+
+        // --- realm metadata + 1444 ownership -------------------------------
+        const realms = {};        // id -> {id,name,section,religion,color,capitalArea,provinces:[]}
+        const ownerOf = {};       // provinceName -> realmId
+        for (const r of (EU_DATA.realms.realms || [])) {
+            const meta = {
+                id: r.id,
+                name: (r.name || r.id).replace('*', ''),
+                section: r.section || '',
+                religion: r.religion1444 || '',
+                tax: Number(r.tax1444) || 0,
+                capitalArea: EUGeography.areaName(r.capitalArea1444 || '', 1444) || null,
+                colorHex: EUMap._colorFor(r.id).hex,
+                provinces: [],
+            };
+            realms[r.id] = meta;
+            if (r.setup && Array.isArray(r.setup.provinces)) {
+                for (const p of r.setup.provinces) {
+                    if (provs[p.name]) { ownerOf[p.name] = r.id; meta.provinces.push(p.name); }
+                }
+            }
+        }
+
+        // --- area positions via relaxed graph layout -----------------------
+        const anchorOf = a => EUMap.REGION_ANCHORS[a.region] || { x: 0, y: 0 };
+        const pos = {};           // areaName -> {x,y} normalized
+        for (const a of areas) {
+            const an = anchorOf(a);
+            pos[a.name] = { x: an.x + (rng() - 0.5) * 0.04, y: an.y + (rng() - 0.5) * 0.04 };
+        }
+        const REPULSE = 0.16, SPRING = 0.085, ANCHOR = 0.018, ITER = 280;
+        for (let it = 0; it < ITER; it++) {
+            // repulsion between every pair of areas
+            for (let i = 0; i < areas.length; i++) {
+                const pi = pos[areas[i].name];
+                for (let j = i + 1; j < areas.length; j++) {
+                    const pj = pos[areas[j].name];
+                    let dx = pi.x - pj.x, dy = pi.y - pj.y;
+                    let d2 = dx * dx + dy * dy;
+                    if (d2 < 1e-6) { dx = (rng() - 0.5) * 0.01; dy = (rng() - 0.5) * 0.01; d2 = dx * dx + dy * dy; }
+                    const d = Math.sqrt(d2);
+                    if (d < REPULSE) {
+                        const f = (REPULSE - d) / d * 0.5;
+                        pi.x += dx * f; pi.y += dy * f;
+                        pj.x -= dx * f; pj.y -= dy * f;
+                    }
+                }
+            }
+            // adjacency springs (keep connected areas near each other)
+            for (const e of edges) {
+                const pa = pos[e.from], pb = pos[e.to];
+                if (!pa || !pb) continue;
+                const dx = pb.x - pa.x, dy = pb.y - pa.y;
+                const d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
+                const f = (d - SPRING) * 0.5;
+                const ux = dx / d, uy = dy / d;
+                pa.x += ux * f; pa.y += uy * f;
+                pb.x -= ux * f; pb.y -= uy * f;
+            }
+            // gentle pull toward the region anchor + bounds
+            for (const a of areas) {
+                const an = anchorOf(a), p = pos[a.name];
+                p.x += (an.x - p.x) * ANCHOR;
+                p.y += (an.y - p.y) * ANCHOR;
+                p.x = Math.max(-1.75, Math.min(1.6, p.x));
+                p.y = Math.max(-1.05, Math.min(1.05, p.y));
+            }
+        }
+
+        // --- province positions (scattered inside their area) --------------
+        const toWorld = (nx, ny) => ({ x: nx * EUMap.WORLD_X, z: ny * EUMap.WORLD_Z });
+        const provinceList = [];
+        const provinceByName = {};
+        for (const a of areas) {
+            const ap = pos[a.name];
+            const list = a.provinces || [];
+            const ring = 0.022 + 0.010 * list.length;
+            list.forEach((pname, k) => {
+                const p = provs[pname];
+                if (!p) return;
+                const ang = (k / Math.max(1, list.length)) * Math.PI * 2 + rng() * 0.4;
+                const rad = list.length <= 1 ? 0 : ring * (0.5 + 0.5 * rng());
+                const nx = ap.x + Math.cos(ang) * rad;
+                const ny = ap.y + Math.sin(ang) * rad;
+                const w = toWorld(nx, ny);
+                const rec = {
+                    name: pname,
+                    area: p.area,
+                    region: a.region,
+                    x: w.x,
+                    z: w.z,
+                    owner: ownerOf[pname] || null,
+                    tax: Number(p.tax) || 0,
+                    size: p.size === 'large' ? 1 : 0,
+                    capital: !!p.capital,
+                    port: !!(p.ports && p.ports.length),
+                    religion: p.religion || a.religion || '',
+                    hre: !!p.hre,
+                };
+                provinceList.push(rec);
+                provinceByName[pname] = rec;
+            });
+        }
+
+        // --- province adjacency graph (same area or adjacent areas) ---------
+        const areaNeighbors = {};
+        for (const e of edges) {
+            (areaNeighbors[e.from] = areaNeighbors[e.from] || new Set()).add(e.to);
+            (areaNeighbors[e.to] = areaNeighbors[e.to] || new Set()).add(e.from);
+        }
+        const neighborsOf = name => {
+            const p = provinceByName[name];
+            if (!p) return [];
+            const out = new Set([name]);
+            for (const other of provinceList) {
+                if (other.name === name) continue;
+                if (other.area === p.area) out.add(other.name);
+                else if (areaNeighbors[p.area] && areaNeighbors[p.area].has(other.area)) out.add(other.name);
+            }
+            out.delete(name);
+            return [...out];
+        };
+
+        // --- unit & capital tokens -----------------------------------------
+        const tokens = [];   // {type:'army'|'navy'|'capital', realm, province, x, z}
+        for (const id in realms) {
+            const m = realms[id];
+            if (!m.provinces.length) continue;
+            // capital province: prefer one flagged capital, else a port, else first
+            let cap = m.provinces.find(n => provinceByName[n] && provinceByName[n].capital)
+                || m.provinces.find(n => provinceByName[n] && provinceByName[n].port)
+                || m.provinces[0];
+            const capProv = provinceByName[cap];
+            if (capProv) tokens.push({ type: 'capital', realm: id, province: cap, x: capProv.x, z: capProv.z });
+            // army at the capital, navy at the first owned port
+            const portP = m.provinces.find(n => provinceByName[n] && provinceByName[n].port);
+            if (capProv) tokens.push({ type: 'army', realm: id, province: cap, x: capProv.x, z: capProv.z });
+            if (portP && portP !== cap) {
+                const pp = provinceByName[portP];
+                tokens.push({ type: 'navy', realm: id, province: portP, x: pp.x, z: pp.z });
+            }
+        }
+
+        return {
+            year: 1444,
+            provinces: provinceList,
+            provinceByName,
+            neighborsOf,
+            realms,
+            ownerOf,
+            tokens,
+            bounds: { x: EUMap.WORLD_X, z: EUMap.WORLD_Z },
+        };
+    },
+};
+
+// Classic-script global (no modules): reachable as window.EUMap.
+if (typeof window !== 'undefined') window.EUMap = EUMap;
+if (typeof module !== 'undefined') module.exports = EUMap;
