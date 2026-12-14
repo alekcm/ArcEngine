@@ -3,7 +3,7 @@
 // the game, then runs the frame loop. Mirrors the kit's own main.js bootstrap.
 (function () {
     function setProgress(p) {
-        const b = document.querySelector('#eu-loading .bar > div');
+        const b = /** @type {HTMLElement} */ (document.querySelector('#eu-loading .bar > div'));
         if (b) b.style.width = p + '%';
     }
     function bootError(t) {

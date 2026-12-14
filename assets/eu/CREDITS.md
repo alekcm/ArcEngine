@@ -1,0 +1,56 @@
+# Europa Universalis presentation assets
+
+## Original game art and miniatures
+
+The illustrations in `art/` are crops of the original card sheets already supplied
+in this repository's `EU4/` directory. `js/eu/EUCardArt.js` matches illustrations by
+exact card title. A card without a matching illustration uses a neutral graphic,
+not another card's face. Card text, prices and game state are rendered from the
+existing data and authoritative server view.
+
+The two OBJ files in `models/` are copies of the supplied low-poly pieces:
+
+- Infantry: `EU4/Токены, жетоны и модели/BF07EC300893CBFAA1192DFAD7834F2C3E5D971F_soldier_low-poly.obj`
+- Fleet: `EU4/Токены, жетоны и модели/FB63C915DB2529E0210C26EEDFD717929BB7E7A6_ship_low-poly.obj`
+
+All rights in the original game artwork and models remain with their respective
+rights holders. These crops and copies do not grant a new license to that material.
+
+## Geographic outline
+
+The atlas coastline is derived from Natural Earth's public-domain 1:50m land data:
+
+- https://www.naturalearthdata.com/about/terms-of-use/
+- https://github.com/nvkelso/natural-earth-vector/blob/master/geojson/ne_50m_land.geojson
+
+`tools/eu-atlas-coastline.json` is the simplified, offline source. City display
+anchors and inset positions are in `tools/eu-atlas-coordinates.json`.
+
+**The coloured province cells are a presentation layout, not historical borders.**
+They are land-clipped Voronoi regions around curated city anchors. Movement,
+ownership and Area adjacency still come from the game's existing rule data;
+no game rule reads these visual meshes.
+
+## Fonts
+
+- Cormorant Garamond, semi-bold, Latin and Cyrillic; SIL Open Font License 1.1.
+  See `fonts/OFL-Cormorant.txt`.
+- Manrope, regular and semi-bold, Latin and Cyrillic; SIL Open Font License 1.1.
+  See `fonts/OFL-Manrope.txt`.
+
+Fonts are local WOFF2 files. No runtime CDN, remote font service or other external
+asset request is needed.
+
+## Rebuilding
+
+The browser and game server need no new dependencies. Regenerating the checked-in
+atlas and illustration crops is an optional development task requiring Python,
+Pillow, Shapely 2.1 or newer, NumPy, and mapbox-earcut:
+
+```sh
+python tools/make-eu-atlas.py
+```
+
+The generator uses the checked-in coastline, coordinates and original `EU4/`
+card sheets. It writes `js/eu/EUAtlasData.js`, `js/eu/EUCardArt.js` and `art/*.jpg`.
+There are no network requests during generation.

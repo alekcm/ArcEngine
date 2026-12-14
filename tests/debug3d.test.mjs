@@ -66,3 +66,14 @@ test('поза удержанного вида: глаз не ниже рель�
   const c = Debug3D.poseFrom({ eye: [0, 0, 100], yaw: Math.PI / 2, pitch: 0.5 }, null);
   assert.ok(Math.abs(c.target.x) < 1e-6 && c.target.y > 80 && c.target.h > 140, JSON.stringify(c.target));
 });
+
+
+test('left-handed views invert the effective side, not their vertex normals', () => {
+  const verdict = (against, side, mirrored = false) => Debug3D.sideVerdict(against, side, mirrored, false).verdict;
+  assert.equal(verdict(1, 1), 'ok', 'Babylon primitives in a left-handed scene');
+  assert.equal(verdict(0, 0), 'ok', 'oppositely wound imported mesh');
+  assert.equal(verdict(1, 0), 'inverted');
+  assert.equal(verdict(0, 1), 'inverted');
+  assert.equal(verdict(1, 0, true), 'ok');
+  assert.equal(verdict(0.5, 1), 'mixed');
+});

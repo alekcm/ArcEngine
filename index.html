@@ -3,22 +3,27 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-    <title>Europa Universalis — настольная 3D-кампания</title>
+    <meta name="theme-color" content="#10242b">
+    <title>Europa Universalis — The Price of Power</title>
     <link rel="stylesheet" href="assets/eu/eu3d.css">
     <script src="libs/babylon.js"></script>
     <script src="libs/babylonjs.loaders.min.js"></script>
 </head>
 <body>
-    <canvas id="world3d" aria-label="3D карта Европы"></canvas>
+    <canvas id="world3d" aria-label="Объёмный стратегический атлас Европы" tabindex="0"></canvas>
     <div id="eu-loading">
         <div class="title">EUROPA UNIVERSALIS</div>
-        <div class="sub">Подготовка настольного поля и соединение с сервером…</div>
+        <div class="sub">Разворачиваем атлас. Готовим место за столом…</div>
         <div class="bar"><div></div></div>
     </div>
 
     <!-- Immutable board geography and display layout; all campaign state comes from the server. -->
+    <script src="js/Constants.js"></script>
     <script src="js/eu/EUData.js"></script>
     <script src="js/eu/EUGeography.js"></script>
+    <script src="js/eu/EUAtlasData.js"></script>
+    <script src="js/eu/EUCardArt.js"></script>
+    <script src="js/eu/EUPresentation.js"></script>
     <script src="js/eu/EUMap.js"></script>
     <script src="js/eu/EUWorld3D.js"></script>
     <script src="js/eu/EUHud.js"></script>

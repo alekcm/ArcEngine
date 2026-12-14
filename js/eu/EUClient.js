@@ -27,7 +27,7 @@ const EUClient = {
         });
         N.on('rejected', r => { if (this._onReject) this._onReject(r); });
         N.on('open', () => { this.live = true; if (this._onConnect) this._onConnect(); });
-        N.on('closed', () => { if (!this.live && this._onDisconnect) this._onDisconnect(); });
+        N.on('closed', () => { this.live = false; if (this._onDisconnect) this._onDisconnect(); });
         N.open();
         return this;
     },
