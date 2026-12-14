@@ -151,6 +151,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 
 /* Map labels keep a constant readable size and collision-cull in the renderer. */
 #eu-map-labels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+/* Projection owns each frame's position. Never tween it like a HUD button. */
+#eu-map-labels button { transition: background .15s, border-color .15s, color .15s; }
 .atlas-label { position: absolute; top: 0; left: 0; white-space: nowrap; transform-origin: center; will-change: transform; user-select: none; }
 .realm-label { color: #263b3ad6; font: 600 12px var(--serif); letter-spacing: .12em; text-shadow: 0 1px 2px #f2e3af90; }
 .sea-label { color: #b0beb18c; font: 600 11px var(--serif); letter-spacing: .16em; }

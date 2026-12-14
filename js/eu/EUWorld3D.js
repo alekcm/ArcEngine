@@ -620,7 +620,10 @@ const EUWorld3D = {
 
     _updateLabels() {
         const cam = this.camera;
-        const pose = [cam.alpha, cam.beta, cam.radius, cam.target.x, cam.target.z, this.engine.getRenderWidth(), this.engine.getRenderHeight()].map(n => Math.round(n * 100) / 100).join(':');
+        // A .01-radian cache step is several screen pixels at atlas scale.
+        // Reuse labels only for an identical pose, never a rounded one.
+        const pose = [cam.alpha, cam.beta, cam.radius, cam.target.x, cam.target.y, cam.target.z,
+            cam.fov, this.engine.getRenderWidth(), this.engine.getRenderHeight()].join(':');
         if (pose === this._lastPose && !this._moving.length) return;
         this._lastPose = pose;
         const width = this._labelRoot.clientWidth, height = this._labelRoot.clientHeight;

@@ -203,6 +203,32 @@ Controls: left drag pans; right drag orbits; the wheel zooms. M toggles march, H
 collapses the hand, `/` focuses province search, and Escape closes a dialog or
 cancels selection. The mobile drawer can be collapsed using “Сведения”.
 
+## Label/camera synchronization (2026-12-14 follow-up)
+
+City names and army standards are DOM buttons projected from the rendered scene.
+They were accidentally inheriting the HUD's **150 ms transform transition**, so
+positions kept catching up with the camera. The label-pose cache also rounded
+angles to .01 radians, skipping visible changes during slow orbit/tilt.
+
+Map buttons now transition only their colours, never their projected positions.
+The pose cache uses full precision, includes target height and field of view, and
+still skips writes for an unchanged camera. Labels continue to update immediately
+**after** the scene render, using that frame's view/projection matrices.
+
+- Reproduced before the fix in a real S2-01 browser session: up to **13.8 CSS px**
+  city-label drift while panning at 1280×800, and 3.7 px during slow orbit.
+- Repeated the per-frame DOM-rectangle versus Babylon-projection checks after the
+  fix at 1280×800 and 390×844: **under .001 CSS px** discrepancy for cities, army
+  standards and other labels during pan, slow orbit, tilt and zoom. Panning was
+  also checked in all four map modes. Actual left drag, right drag and mouse wheel
+  input passed too.
+- **107/107 focused tests**, including five new label-sync regressions. The new
+  tests reproduced the CSS/angle-cache failures before the fix. Build passes;
+  browser warnings/errors are zero. Types remain at the same 115 baseline game
+  diagnostics, with no additions; editor types pass.
+- The complete rule suite was not rerun for this CSS/projection-only fix. Its last
+  full result belongs to the thematic-layer change documented below.
+
 ## Verification (2026-12-14 thematic layers)
 
 - **Focused regressions: 102/102 pass.** Includes 13 new layer regressions for the
