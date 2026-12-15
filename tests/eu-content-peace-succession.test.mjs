@@ -47,8 +47,17 @@ function ruler(P, id, seat = P.loser, more = {}) {
 }
 function view(P, seat = P.winner) { return P.get('EUView').build(P.s, seat); }
 function cmd(P, reward) { return { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward }; }
-function settle(P) { return P.run({ t: 'peace', realm: P.s.mats[P.loser].id, term: 'succession' }, P.winner); }
-function choose(P, id) { return answer(P, 'd:' + id, null, null, P.winner); }
+function settle(P) { const r = P.run({ t: 'peace', realm: P.s.mats[P.loser].id, term: 'succession' }, P.winner); if (r.ok) declineAlliance(P); return r; }
+function choose(P, id) { const r = answer(P, 'd:' + id, null, null, P.winner); if (r.ok) declineAlliance(P); return r; }
+// This file isolates the Ruler lifecycle by explicitly declining the NEW,
+// subsequent optional Alliance. Its offer/consent/retrieval is covered in
+// eu-content-peace-alliance; do not mistake it for a Loser death reaction.
+function declineAlliance(P) {
+    const q = P.s.contentEvent?.question;
+    if (!q?.choices?.some(c => c.steps?.[0]?.op === 'peaceAllianceOffer')) return;
+    assert.equal(q.seat, P.winner, 'post-Ruler optional Alliance belongs to the Victor');
+    success(answer(P, 'no', null, null, P.winner));
+}
 function detail(P) { return P.s.log.findLast(l => l.kind === 'peace').data; }
 function reload(P) { const saved = P.State.fromSave(P.State.toSave(P.s)); success(saved); return { ...P, s: saved.state, run: (c, seat = 0) => P.R.apply(saved.state, c, { seat }) }; }
 function elections(P) { return P.s.log.filter(l => l.kind === 'election'); }
@@ -87,7 +96,7 @@ test('the Victor is the decision owner even when not the host and already passed
     assert.deepEqual(plain(decision.variants.map(v => v.id)), ['no', 'd:DIP-01-2']);
     assert.equal(JSON.stringify(decision).includes('private-'), false); assert.equal(JSON.stringify(decision).includes('MIL-01-1'), false);
     const c = cmd(P, 'd:DIP-01-2'); for (const seat of [-1, 0, 2]) reject(P, c, seat);
-    success(P.run(c, 1)); assert.equal(P.s.mats[0].ruler.fromCard, 'DIP-01-2'); assert.equal(P.s.mats[1].hasPassed, true);
+    success(P.run(c, 1)); declineAlliance(P); assert.equal(P.s.mats[0].ruler.fromCard, 'DIP-01-2'); assert.equal(P.s.mats[1].hasPassed, true);
     assert.equal(P.s.hands[0][0].instance, 'private-loser'); assert.equal(P.s.hands[1][0].instance, 'private-winner');
 });
 test('ordinary Peace, nextPhase and appoint cannot bypass a pending Succession decision', () => {
@@ -104,7 +113,7 @@ test('declining replacement preserves both portraits, wounds, discards and any R
     const P = table(); ruler(P, 'ADM-08-1'); discard(P, 'DIP-01-2');
     P.s.mats[1].general = { ...P.s.mats[1].ruler, ruler: true, where: 'SEINE' };
     const before = plain({ ruler: P.s.mats[1].ruler, general: P.s.mats[1].general, decks: P.s.decks });
-    success(settle(P)); success(answer(P, 'no')); assert.equal(P.s.contentEvent, null); assert.equal(P.s.wars.length, 0);
+    success(settle(P)); success(answer(P, 'no')); declineAlliance(P); assert.equal(P.s.contentEvent, null); assert.equal(P.s.wars.length, 0);
     assert.deepEqual(plain({ ruler: P.s.mats[1].ruler, general: P.s.mats[1].general, decks: P.s.decks }), before);
     assert.equal(detail(P).ruler, undefined); assert.equal(P.s.mats[0].prestige, 5); assert.equal(elections(P).length, 0);
 });
@@ -128,18 +137,18 @@ test('invalid, extra, stale, Advisor, draw-pile, Event and hand answers are reje
     for (const reward of ['d:' + advisor.id, 'd:MIL-01-1', 'd:101-2', 'h:private-loser', 'forged']) reject(P, { ...c, reward });
     reject(P, { ...c, targets: { realm: ['castile'] } }); reject(P, { ...c, action: { t: 'appoint', as: 'ruler' } });
     reject(P, { ...c, decision: c.decision - 1 }); reject(P, { ...c, event: 'OTHER-PEACE' });
-    success(P.run(c)); assert.equal(P.s.mats[1].ruler.fromCard, 'DIP-01-2'); reject(P, c);
+    success(P.run(c)); declineAlliance(P); assert.equal(P.s.mats[1].ruler.fromCard, 'DIP-01-2'); reject(P, c);
 });
 test('a saved choice whose physical card disappeared is rejected rather than silently preserving or fabricating a Ruler', () => {
     const P = table(); discard(P, 'DIP-01-2'); success(settle(P));
     P.s.decks.DIP.discard = []; const before = plain(P.s.mats[1].ruler);
     assert.match(reject(P, cmd(P, 'd:DIP-01-2')).reason, /лидера больше нет/);
     assert.deepEqual(plain(P.s.mats[1].ruler), before); assert.equal(P.s.contentEvent.question.task.step.op, 'peaceRuler');
-    success(answer(P, 'no')); assert.equal(P.s.contentEvent, null);
+    success(answer(P, 'no')); declineAlliance(P); assert.equal(P.s.contentEvent, null);
 });
 test('save/reload during the Victor choice replays exactly and awards neither Prestige nor the replacement twice', () => {
     const P = table(); ruler(P, 'ADM-08-1'); discard(P, 'DIP-01-2'); success(settle(P));
-    const Q = reload(P), c = cmd(P, 'd:DIP-01-2'); success(P.run(c)); success(Q.run(c));
+    const Q = reload(P), c = cmd(P, 'd:DIP-01-2'); success(P.run(c)); success(Q.run(c)); declineAlliance(P); declineAlliance(Q);
     assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s)); assert.equal(P.s.mats[0].prestige, 5);
     assert.equal(P.s.decks.ADM.discard.filter(x => x === 'ADM-08-1').length, 1); assert.equal(P.s.decks.DIP.discard.includes('DIP-01-2'), false);
     assert.equal(P.s.log.filter(l => l.kind === 'peace').length, 1); reject(P, c); reject(Q, c);
@@ -208,7 +217,7 @@ test('the replaced Emperor, not the Victor, privately decides election ties; a s
 test('declining to replace an Emperor does not trigger elections or expose his private hand', () => {
     const P = table(); discard(P, 'DIP-01-2'); P.s.mats[1].emperor = true; P.s.mats[1].imperialAuthority = 4;
     P.s.hands[1] = [{ id: 'MIL-01-1', instance: 'hidden', paid: true }]; const old = plain(P.s.mats[1].ruler);
-    success(settle(P)); success(answer(P, 'no')); assert.equal(elections(P).length, 0); assert.deepEqual(plain(P.s.mats[1].ruler), old);
+    success(settle(P)); success(answer(P, 'no')); declineAlliance(P); assert.equal(elections(P).length, 0); assert.deepEqual(plain(P.s.mats[1].ruler), old);
     assert.equal(P.s.hands[1][0].instance, 'hidden');
 });
 test('disabled Imperial Elections stay disabled after the same replacement path', () => {

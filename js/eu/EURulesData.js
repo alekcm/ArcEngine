@@ -977,9 +977,10 @@ const EURulesData = {
         INFLUENCE_PER_TURN: 2,
         INFLUENCE_DUCATS: 3,
         INFLUENCE_POWER: 1,
-        // 11.2 / 11.3: three of each; the Cabinet Idea (V7) would add one.
+        // 11.2 / 11.3: three of each; Cabinet grants one extra token.
         MARRIAGES: 3,
         ALLIANCES: 3,
+        CABINET_EXTRA_RELATIONS: 1,
         // 05-basic-actions "Player-to-Player Diplomacy": 1 Diplomatic Power each.
         MARRIAGE_POWER: 1,
         ALLIANCE_POWER: 1,

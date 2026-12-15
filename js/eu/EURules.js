@@ -7547,6 +7547,50 @@ function scriptPeaceRuler(state, task) {
     p.peace.ruler = { realm: loser.id, card: picked.card, deck: picked.deck, previous, name: loser.ruler.name };
     p.steps.push({ op: 'peaceRuler', by: task.who, ...p.peace.ruler });
 }
+/** §11.3 / §16.3: a Gain is free, but its physical token is not invented.
+ * Retrieve only an ordinary, non-permanent Alliance; Cabinet adds one slot.
+ * These pure reads also validate saved Peace consent/retrieval decisions. */
+function peaceAllianceSupply(state, mat) {
+    const held = mat.alliances || [], fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
+    const limit = EURulesData.DIPLO.ALLIANCES + (hasContentIdea(mat, 'Cabinet') ? EURulesData.DIPLO.CABINET_EXTRA_RELATIONS : 0);
+    const active = new Set((mat.activeAllies || []).map(a => a.realm || a));
+    const retrieve = held.filter(id => !active.has(id) && !(fixed.includes(mat.id) && fixed.includes(id))).slice().sort();
+    return { limit, retrieve, needed: held.length >= limit,
+        available: held.length < limit || held.length === limit && retrieve.length > 0 };
+}
+function peaceAllianceEligible(state, from, target) {
+    const other = matOf(state, target);
+    if (!from || !scriptTokenEligible(state, { who: from.id }, target, 'alliance')) return false;
+    // Solo p.4: Opponent Alliances are an EVENT-only exception for Bots.
+    // A PR Loser's other Wars do not end in Succession (unlike an NPR's).
+    if (other && (from.bot || other.bot || !realmAtPeace(state, other) || (other.alliances || []).includes(from.id))) return false;
+    return [from, other].filter(Boolean).every(m => peaceAllianceSupply(state, m).available);
+}
+/** Recipient consent precedes retrieval. Collect BOTH owners' token choices
+ * without removing anything; declining either choice preserves every old
+ * Alliance. Commit via the shared token lifecycle only after revalidation. */
+function preparePeaceAlliance(state, task) {
+    const p = state.contentEvent, s = task.step, from = matOf(state, s.from), other = matOf(state, s.target);
+    if (p.peace?.terms !== 'succession' || p.peace.realm !== s.target || state.mats[p.peace.seat]?.id !== s.from
+        || s.type !== 'alliance' || ![s.from, s.target].includes(task.who)) throw new Error('нет права заключить союз по этому миру');
+    if (!peaceAllianceEligible(state, from, s.target)) throw new Error('союз после наследования больше недоступен');
+    const owners = [from, other].filter(Boolean), retrieve = s.retrieve || {};
+    if (Object.keys(retrieve).some(id => !owners.some(m => m.id === id))) throw new Error('лишний владелец жетона союза');
+    for (const owner of owners) {
+        const supply = peaceAllianceSupply(state, owner), selected = retrieve[owner.id];
+        if (selected && (!supply.needed || !supply.retrieve.includes(selected))) throw new Error('выбранный жетон союза больше нельзя вернуть');
+        if (!supply.needed || selected) continue;
+        scriptQuestion(state, { ...task, who: owner.id, step: { ...s,
+            label: 'Союз после наследования: верните обычный жетон союза без штрафа или откажитесь от нового союза.' } }, 'choice', [
+            { id: 'no', label: 'Не заключать новый союз', steps: [] },
+            ...supply.retrieve.map(id => ({ id, label: 'Вернуть жетон: ' + realmTitle(id),
+                steps: [{ ...s, retrieve: { ...retrieve, [owner.id]: id } }] })),
+        ]);
+        return false;
+    }
+    for (const owner of owners) if (retrieve[owner.id]) scriptEndAlliance(state, owner, retrieve[owner.id]);
+    return true;
+}
 function peaceClaims(state, mat, areas) {
     return [...new Set(areas)].filter(a => (mat.claims || []).includes(a)).map(area => peaceChoice('Сбросить претензию в ' + area + ' и убрать до 2 беспокойства?', [
         { op: 'removeClaim', selector: { kind: 'areas', names: [area] } },
@@ -7787,8 +7831,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             if (!other) steps.push(peaceChoice('Разместить 4 влияния в ' + capital.area + '?', [{ op: 'influence', amount: EURulesData.DIPLO.SUCCESSION_INFLUENCE, selector: { kind: 'areas', names: [capital.area] } }]));
             else if (!other.bot) steps.push({ op: 'peaceRuler', realm: enemy,
                 label: 'Наследование: выберите нового правителя для ' + realmTitle(enemy) + ' из сброса или откажитесь. Навыки: ADM/DIP/MIL.' });
-            // PR post-Succession Alliance is a separate remaining term (DEBT-ALLIED-001).
-            if (!other && !mat.alliances.includes(enemy)) steps.push({ op: 'peaceAlliance', realm: enemy });
+            if (!mat.alliances.includes(enemy)) steps.push({ op: 'peaceAlliance', realm: enemy });
         } else if (term === 'conversion') {
             for (const id of targetIds) {
                 const loser = matOf(state, id), cap = EUSiege.realmCapital(state, id, allRows);
@@ -14902,8 +14945,10 @@ function scriptExecuteSelection(state, task, selected) {
             // Some cards grant two Allies and refer to ALL of them in the next
             // instruction. A saved selection must not collapse to the last NPR.
             if (s.save) mem[s.save] = selected.slice();
-            const commit = { op: 'relationCommit', scope: task.scope, from: task.who, target: id, type: s.type, both: s.both, fromGain: s.fromGain, fromAction: s.fromAction };
-            if (matOf(state, id)) scriptQueue(state, [{ op: 'each', who: id, steps: [{ op: 'choice', choices: [
+            const commit = { op: 'relationCommit', scope: task.scope, from: task.who, target: id, type: s.type, both: s.both, fromGain: s.fromGain, fromAction: s.fromAction,
+                ...(s.fromPeace ? { fromPeace: true } : {}) };
+            if (matOf(state, id)) scriptQueue(state, [{ op: 'each', who: id, steps: [{ op: 'choice',
+                ...(s.fromPeace ? { label: 'Союз после наследования: принять бесплатное предложение ' + realmTitle(task.who) + '? Отказ не отменяет мир или нового правителя.' } : {}), choices: [
                 { id: 'yes', label: 'Принять: ' + realmTitle(task.who), steps: [commit] }, { id: 'no', label: 'Отказаться', steps: [] },
             ] }] }], task);
             else scriptQueue(state, [commit], task);
@@ -14986,10 +15031,17 @@ function scriptSimpleEffect(state, task) {
     if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task); return true; }
     if (s.op === 'botPeaceClaims') { if (mat?.bot) p.steps.push({ op: s.op, ...settleBotPeaceClaims(state, mat) }); return true; }
     if (s.op === 'returnAlliedUnits') { scriptAlliedReturn(state, task); return true; }
-    if (s.op === 'peaceAlliance') {
-        if (mat && scriptTokenEligible(state, task, s.realm, 'alliance', {})) scriptQueue(state, [peaceChoice('Заключить союз с ' + realmTitle(s.realm) + '?', [
-            { op: 'relation', type: 'alliance', selector: { kind: 'realms', ids: [s.realm] } },
-        ])], task);
+    if (s.op === 'peaceAlliance' || s.op === 'peaceAllianceOffer') {
+        if (p.peace?.terms !== 'succession' || p.peace.realm !== s.realm || state.mats[p.peace.seat]?.id !== task.who)
+            throw new Error('нет права предложить союз по этому миру');
+        if (!peaceAllianceEligible(state, mat, s.realm)) {
+            if (s.op === 'peaceAllianceOffer') throw new Error('союз после наследования больше недоступен');
+            return true;
+        }
+        if (s.op === 'peaceAlliance') scriptQueue(state, [peaceChoice(
+            (matOf(state, s.realm) ? 'Предложить бесплатный союз с ' : 'Заключить союз с ') + realmTitle(s.realm) + '?',
+            [{ op: 'peaceAllianceOffer', realm: s.realm }])], task);
+        else scriptQueue(state, [{ op: 'relation', type: 'alliance', selector: { kind: 'realms', ids: [s.realm] }, fromPeace: true }], task);
         return true;
     }
     if (s.op === 'finishAlliedTurn') { advanceTurn(state, s.seat); return true; }
@@ -15014,8 +15066,9 @@ function scriptSimpleEffect(state, task) {
     }
     if (s.op === 'relationCommit') {
         const from = matOf(state, s.from), other = matOf(state, s.target), list = s.type === 'alliance' ? 'alliances' : 'marriages';
+        if (s.fromPeace && !preparePeaceAlliance(state, task)) return true;
         if (!from) return true;
-        for (const player of [from, other].filter(Boolean)) {
+        for (const player of s.fromPeace ? [] : [from, other].filter(Boolean)) {
             const limit = s.type === 'alliance' ? EURulesData.DIPLO.ALLIANCES : EURulesData.DIPLO.MARRIAGES;
             if ((player[list] || []).length < limit) continue;
             const eligible = (player[list] || []).filter(token => s.type === 'marriage' ? !marriageDisputed(token)
@@ -15029,7 +15082,12 @@ function scriptSimpleEffect(state, task) {
         if (s.type === 'alliance') for (const m of Object.values(state.mats)) if (m !== from && !other && (m.alliances || []).includes(s.target)) {
             scriptEndAlliance(state, m, s.target);
         }
-        applyTokenStep(state, from, { field: s.type, realm: s.target, amount: 1 });
+        const placed = applyTokenStep(state, from, { field: s.type, realm: s.target, amount: 1 });
+        if (s.fromPeace) {
+            if (placed.refused) throw new Error(placed.refused);
+            p.peace.alliance = { from: s.from, realm: s.target, retrieved: Object.entries(s.retrieve || {}).map(([realm, ally]) => ({ realm, ally })) };
+            p.steps.push({ op: 'peaceAlliance', ...p.peace.alliance });
+        }
         const consent = scriptMemory(state, { ...task, scope: s.scope || task.scope }); consent.accepted = true; consent.acceptedRelations = (consent.acceptedRelations || []).concat({ from: s.from, target: s.target, type: s.type });
         if (s.fromGain) scriptQueue(state, [{ op: 'gain', values: s.fromGain }], task, s.from);
         if (s.both) for (const id of [s.from, s.target]) scriptQueue(state, [{ op: 'gain', values: s.both }], task, id);

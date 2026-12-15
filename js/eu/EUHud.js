@@ -278,6 +278,7 @@ const EUHud = {
             const detail = peace ? P.realm(d.realm)
                 + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
                 + (d.ruler ? ' · новый правитель: ' + d.ruler.name : '')
+                + (d.alliance ? ' · союз заключён' : '')
                 : d.title || d.where || d.to || d.phase || '';
             return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
         }).join('') || '<li class="muted">Хроника появится с началом кампании.</li>';
