@@ -51,6 +51,8 @@ const EURules = {
     relationSupply: null,
     diplomacyOptions: null,
     diplomaticTrades: null,
+    effectiveInfluence: null,
+    relationActions: null,
     marriageTargetEligible: null,
     nprAllianceInfo: null,
     actionCardPrice: null,
@@ -3375,14 +3377,14 @@ function removeInfluence(state, mat, count, from) {
     // `count | 0` truncated anything past 2^31 and turned "all of it" into 0; the
     // printed rules ask for "all Influence" in more than one place.
     let left = Math.max(0, Math.floor(Number(count) || 0));
-    const taken = [];
+    const taken = []; let removed = 0;
     // Only the Areas the caller names take the loss (the Areas of a faith being
     // abandoned); no list means any Area.
     // Older saves may contain signed Event deltas. Fold each Area before
     // spending so a removed cube cannot be spent a second time.
     const byArea = new Map();
     for (const token of mat.influence || []) {
-        const area = String(token.area).toUpperCase();
+        const area = EUGeography.areaName(token.area, state) || String(token.area).toUpperCase();
         byArea.set(area, (byArea.get(area) || 0) + (Number(token.value) || 0));
     }
     const actual = [...byArea].filter(([, value]) => value > 0).map(([area, value]) => ({ area, value }));
@@ -3391,14 +3393,14 @@ function removeInfluence(state, mat, count, from) {
     while (left > 0 && tokens.length) {
         const token = tokens.pop();
         const took = Math.min(left, token.value);
-        token.value -= took;
+        token.value -= took; removed += took;
         left -= took;
         taken.push(token.area);
         if (token.value > 0) tokens.push(token);
     }
     mat.influence = keep.concat(tokens.filter(t => t.value > 0));
     void state;
-    return { removed: count - left, areas: taken };
+    return { removed, areas: taken };
 }
 
 /** Add Unrest to the first `count` Provinces of one Area of a Realm that can take it. */
@@ -4306,7 +4308,7 @@ function scenarioEmperorEligible(state) {
     if (!mat || mat.bot || mat.emperor || EUSiege.province(state, 'Wien')?.occupiedBy?.realm !== mat.id) return false;
     const electors = EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a)
         && EUSiege.nprRows(state).some(p => p.area === a));
-    const cubes = m => electors.reduce((n, a) => n + influenceIn(m, a), 0);
+    const cubes = m => electors.reduce((n, a) => n + effectiveInfluence(state, m, a), 0);
     return cubes(mat) > Object.values(state.mats).filter(m => m.bot).reduce((n, m) => n + cubes(m), 0);
 }
 function scenarioCommandReason(state, cmd, seat) {
@@ -4345,10 +4347,10 @@ function scenarioConversion(state, mat, area) {
     if (scenarioOf(state)?.id !== 'S2-05' || !['papal-states', 'brandenburg'].includes(mat.id)) return null;
     const rival = mat.id === 'papal-states' ? 'brandenburg' : 'papal-states';
     const theirFaith = missionRealmFaith(state, rival), from = EURules.faithOf(area, state);
-    if (!scriptFaithMatches(from, theirFaith) || influenceIn(mat, area) < 1) return null;
+    if (!scriptFaithMatches(from, theirFaith) || effectiveInfluence(state, mat, area) < 1) return null;
     const provinces = EUSiege.provinces(state).filter(p => p.area === area);
     const hostiles = provinces.filter(p => scriptFaithMatches(missionRealmFaith(state, p.owner === 'npr' ? p.npr : p.owner), theirFaith));
-    const influence = Math.ceil(hostiles.reduce((n, p) => n + EUSiege.taxValue(p), 0) / 2);
+    const influence = influenceCost(state, mat, Math.ceil(hostiles.reduce((n, p) => n + EUSiege.taxValue(p), 0) / 2), [area]).price;
     const otherFaiths = provinces.filter(p => p.owner !== mat.id && !hostiles.includes(p) && !scriptFaithMatches(missionRealmFaith(state, p.owner === 'npr' ? p.npr : p.owner), missionRealmFaith(state, mat.id)));
     if (otherFaiths.length || influenceIn(mat, area) < influence) return { ok: false, reason: 'нужно влияние: 1 за каждые 2 налога провинций религиозного соперника' };
     return { ok: true, from, influence };
@@ -5219,7 +5221,7 @@ function contentTargets(state, mat, step) {
         return EUNpr.realms().filter(r => rewardNprEligible(state, mat, r.id, step.op)
             && !(state.retired || []).some(x => x.realm === r.id)
             && EUNpr.provinces(state, r.id).some(p => (!list || list.includes(p.area))
-                && (!s.influence || influenceIn(mat, p.area) >= s.influence)
+                && (!s.influence || effectiveInfluence(state, mat, p.area) >= s.influence)
                 && (!s.distant || (EUGeography.area(p.area, state) || {}).distant)
                 && (!s.adjacent || adjacentMissionAreas(state, mat).includes(p.area))
                 && !EURules.isOffLimits(state, p.area)))
@@ -5267,7 +5269,7 @@ function contentTargets(state, mat, step) {
         .filter(a => !s.distant || (EUGeography.area(a, state) || {}).distant)
         .filter(a => !s.safe || !Object.values(state.mats || {}).some(o => o && o.id !== mat.id
             && warBetween(state, mat.id, o.id) && landUnitsIn(o, a) > 0))
-        .filter(a => !s.influence || influenceIn(mat, a) > 0)
+        .filter(a => !s.influence || (step.op === 'influence' && step.amount < 0 ? influenceIn(mat, a) : effectiveInfluence(state, mat, a)) > 0)
         .filter(a => !s.faith || EURules.faithOf(a, state) === s.faith)
         .filter(a => !(s.hre || s.kind === 'hre' || s.kind === 'electors') || !areaLeftHre(state, a))
         .filter(a => !s.hre || EUGeography.area(a, state).hre !== 'outside')
@@ -5840,23 +5842,19 @@ EURules.add('influence', {
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
         const mat = gate.mat;
-        const area = cmd.area;
-        if (!area) return { ok: false, reason: 'не указана область' };
+        const area = EUGeography.areaName(cmd.area, state);
+        if (!area) return { ok: false, reason: 'нет такой области' };
         if (EURules.isOffLimits(state, area)) return { ok: false, reason: 'область вне игры по сценарию' };
         const count = Math.max(1, Math.min(cmd.count | 0 || EURulesData.DIPLO.INFLUENCE_PER_TURN, EURulesData.DIPLO.INFLUENCE_PER_TURN));
-        if (influenceIn(mat, area) + count > EURulesData.DIPLO.INFLUENCE_MAX) {
-            return { ok: false, reason: `в области уже ${influenceIn(mat, area)} из ${EURulesData.DIPLO.INFLUENCE_MAX} влияния` };
-        }
-        // Reach: the Area must be adjacent to one that already holds a token.
-        // Areas are spelled differently on the map and on the mat, so the search
-        // is done in one case; the Area itself counts as reached.
-        const holds = new Set((mat.influence || []).map(i => String(i.area).toLowerCase())
-            .concat((mat.towns || []).map(t => String(t.name).toLowerCase())));
-        const near = ((state.adjacency && state.adjacency[area]) || []).map(a => String(a).toLowerCase());
-        const here = String(area).toLowerCase();
-        if (![...holds].some(h => near.includes(h) || h === here)) {
-            return { ok: false, reason: 'область вне досягаемости: рядом нет ваших городов или влияния' };
-        }
+        const holds = new Set([...scriptAreas(state, mat.id), ...(mat.influence || []).filter(i => influenceIn(mat, i.area) > 0).map(i => i.area),
+            ...(mat.alliances || []).map(id => electionCapitalArea(state, id)), ...(mat.marriages || []).map(t => electionCapitalArea(state, marriageRealmOf(t)))]
+            .map(a => EUGeography.areaName(a, state)).filter(Boolean));
+        const near = Object.entries(state.adjacency || {}).filter(([key]) => EUGeography.areaName(key, state) === area)
+            .flatMap(([, list]) => list.map(a => EUGeography.areaName(a, state)));
+        if (![...holds].some(h => near.includes(h) || h === area)) return { ok: false, reason: 'область вне досягаемости: рядом нет ваших городов, вассалов, влияния или отношений' };
+        if (EUGeography.area(area, state)?.distant || !EUSiege.provinces(state).some(p => p.area === area && (p.owner === 'npr' || p.kind === 'vassal'))) return { ok: false, reason: 'влияние нельзя размещать в дальней области или области только PR' };
+        const occupied = Object.values(state.mats).reduce((n, m) => n + Math.max(0, influenceIn(m, area)), 0);
+        if (occupied + count > EURulesData.DIPLO.INFLUENCE_MAX) return { ok: false, reason: `в области уже ${occupied} из ${EURulesData.DIPLO.INFLUENCE_MAX} кубиков влияния` };
         // The first Influence of the Turn is always paid in Diplomacy.
         const firstFree = !(mat.influencePaidTurn === state.turn.round + ':' + state.turn.age);
         const power = firstFree ? 1 : 0;
@@ -6008,76 +6006,98 @@ EURules.add('changeFocus', {
  * the Influence from their Areas, and an Active Ally's Units leave with it.
  *   { t: 'cutTies', influence?: [area…], claims?: [area…], alliances?: [realm…] }
  */
+/** Plan all voluntary returns and Alliance penalties before any mutation.
+ * Saved questions pick actual cubes, never a Marriage/Core/third-party token. */
+function cutTiesPlan(state, mat, cmd) {
+    const bad = reason => ({ error: reason });
+    if (Object.keys(cmd).some(k => !['t', 'influence', 'claims', 'alliances', 'payments'].includes(k))) return bad('лишние параметры разрыва связей');
+    const arrays = ['influence', 'claims', 'alliances'];
+    if (arrays.some(k => cmd[k] !== undefined && !Array.isArray(cmd[k]))) return bad('нужны списки собственных жетонов');
+    const payments = cmd.payments || {};
+    if (typeof payments !== 'object' || Array.isArray(payments) || Object.keys(payments).some(k => !(cmd.alliances || []).includes(k))) return bad('неизвестная оплата союза');
+    const draft = JSON.parse(JSON.stringify(mat)), returned = { influence: [], claims: [] }, ended = [], seen = new Set();
+    const ownKey = raw => typeof raw === 'string' ? EUGeography.areaName(raw, state) || raw.toUpperCase() : null;
+    for (const raw of cmd.influence || []) {
+        const area = ownKey(typeof raw === 'string' ? raw : raw?.area);
+        const count = typeof raw === 'string' ? Math.max(0, influenceIn(draft, area)) : raw?.count;
+        if (!area || seen.has(area) || !Number.isInteger(count) || count <= 0 || count > influenceIn(draft, area)
+            || typeof raw === 'object' && Object.keys(raw).some(k => !['area', 'count'].includes(k))) return bad('выберите действительные собственные кубики влияния');
+        seen.add(area); removeInfluence(state, draft, count, new Set([area])); returned.influence.push({ area, value: count });
+    }
+    for (const raw of cmd.claims || []) {
+        const area = ownKey(raw);
+        const index = (draft.claims || []).findIndex(c => ownKey(c) === area);
+        if (!area || index < 0) return bad('нет щита Claim: ' + raw);
+        draft.claims.splice(index, 1); returned.claims.push(area);
+    }
+    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
+    for (const id of cmd.alliances || []) {
+        if (typeof id !== 'string' || !(mat.alliances || []).includes(id) || ended.some(r => r.realm === id)) return bad('недопустимый или повторный союз');
+        if (fixed.includes(mat.id) && fixed.includes(id)) return bad('постоянный союз сценария нельзя добровольно расторгнуть');
+        const atWar = missionRealmAtWar(state, id) || !realmAtPeace(state, { id }), areas = scriptAreas(state, id);
+        const plan = influenceCost(state, draft, atWar ? Infinity : EURulesData.CUT_TIES.INFLUENCE, areas);
+        const count = Math.min(plan.price, plan.available);
+        let picks = payments[id];
+        const rows = plan.areas.map(area => ({ id: area, label: area, limit: Math.max(0, influenceIn(draft, area)) })).filter(r => r.limit);
+        if (picks === undefined && count && rows.length > 1 && count < plan.available) {
+            // Validate every later target before opening the first picker.
+            const rest = cmd.alliances || [];
+            if (new Set(rest).size !== rest.length || rest.some(r => typeof r !== 'string' || !(mat.alliances || []).includes(r)
+                || fixed.includes(mat.id) && fixed.includes(r))) return bad('недопустимый или защищённый союз');
+            return { question: { realm: id, rows, count, discount: plan.discount } };
+        }
+        if (picks === undefined) picks = rows.flatMap(r => Array(r.limit).fill(r.id)).slice(0, count);
+        const paid = influenceSelection(state, draft, plan, picks, true); if (!paid) return bad('недопустимое списание влияния за ' + id);
+        for (const r of paid) applyTokenStep(state, draft, { field: 'influence', area: r.area, amount: -r.value });
+        ended.push({ realm: id, atWar, influence: count, discount: plan.discount, paid, stability: atWar ? -EURulesData.CUT_TIES.STABILITY_AT_WAR : 0, truce: true });
+    }
+    if (!returned.influence.length && !returned.claims.length && !ended.length) return bad('не выбраны связи для разрыва');
+    return { returned, ended };
+}
 EURules.add('cutTies', {
-    hint: 'разорвать связи: вернуть влияние и щиты, расторгнуть союзы (малое действие)',
+    hint: 'малое действие: вернуть свои кубики/Claims и расторгнуть непринудительные союзы, с выбором потерь',
     fields: { influence: 'array?', claims: 'array?', alliances: 'array?' },
-    roles: ['player'],
     apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        const mat = gate.mat;
-        const cfg = EURulesData.CUT_TIES;
-        const returned = { influence: [], claims: [] };
-        const ended = [];
-        // Influence comes back to the Supply, one Area at a time.
-        for (const raw of (cmd.influence || [])) {
-            const area = String(raw || '').toUpperCase();
-            const token = (mat.influence || []).find(i => String(i.area).toUpperCase() === area);
-            if (!token) return { ok: false, reason: 'у вас нет влияния в области ' + raw };
-            mat.influence = mat.influence.filter(i => i !== token);
-            returned.influence.push({ area, value: token.value });
-        }
-        for (const raw of (cmd.claims || [])) {
-            const area = String(raw || '').toUpperCase();
-            const at = mat.claims.findIndex(c => String(c).toUpperCase() === area);
-            if (at < 0) return { ok: false, reason: 'у вас нет щита в области ' + raw };
-            mat.claims.splice(at, 1);
-            returned.claims.push(area);
-        }
-        for (const raw of (cmd.alliances || [])) {
-            const partner = String(raw || '').toLowerCase();
-            if (!(mat.alliances || []).includes(partner)) {
-                return { ok: false, reason: 'союза с ' + raw + ' нет' };
-            }
-            const row = { realm: partner, atWar: false, influence: 0, truce: false, stability: 0, units: 0 };
-            // "…discarding 5 Influence from Areas belonging to your former Ally, and
-            // then placing a Truce token on their Capital."
-            const allyLand = new Set();
-            const allyMat = matOf(state, partner);
-            if (allyMat) {
-                for (const one of EURules.landOf(state, allyMat)) {
-                    if (one.area) allyLand.add(String(one.area).toUpperCase());
-                }
-            } else if (typeof EUNpr !== 'undefined' && EUNpr) {
-                for (const one of EUNpr.provinces(state, partner)) {
-                    if (one.area) allyLand.add(String(one.area).toUpperCase());
-                }
-            }
-            const atWar = (state.wars || []).some(w => !w.ended && (w.attacker === partner || w.defender === partner));
-            row.atWar = atWar;
-            // An Ally at War: ALL the Influence in its Areas, and 2 Stability.
-            const want = atWar ? Infinity : cfg.INFLUENCE;
-            const taken = removeInfluence(state, mat, want, allyLand);
-            row.influence = taken.removed;
-            if (atWar) {
-                mat.stability = Math.max(EURulesData.STABILITY.MIN,
-                    (mat.stability || 0) - cfg.STABILITY_AT_WAR);
-                row.stability = -cfg.STABILITY_AT_WAR;
-            }
-            const loss = scriptEndAlliance(state, mat, partner);
-            row.units = loss.units; row.removalPending = loss.pending;
-            // The Truce token on the former Ally's Capital.
-            const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
-            state.truces = (state.truces || []).concat([{ a: mat.id, b: partner, untilRound }]);
-            row.truce = true;
-            ended.push(row);
-        }
-        if (!returned.influence.length && !returned.claims.length && !ended.length) {
-            return { ok: false, reason: 'нечего рвать: не указано ни влияния, ни щитов, ни союзов' };
-        }
-        return { ok: true, log: { kind: 'cutTies', data: { seat: ctx.seat, returned, ended } } };
+        const gate = myMat(state, ctx.seat); if (!gate.mat) return { ok: false, reason: gate.error };
+        if (!isActive(state, ctx.seat) || gate.mat.hasPassed || battleAt(state)) return { ok: false, reason: 'малое действие доступно только в свой незавершённый ход' };
+        if (Object.hasOwn(cmd, 'payments')) return { ok: false, reason: 'потери выбираются в сохранённом решении после команды' };
+        const plan = cutTiesPlan(state, gate.mat, cmd); if (plan.error) return { ok: false, reason: plan.error };
+        return beginRealmAction(state, ctx.seat, { action: 'cutTies', minor: true, request: JSON.parse(JSON.stringify(cmd)) }, [{ op: 'realmCutTies' }]);
     },
 });
+function scriptCutTies(state, task, selected) {
+    const p = state.contentEvent, d = p.realmAction, mat = matOf(state, task.who);
+    if (p.source !== 'realmAction' || d.action !== 'cutTies' || d.executed || p.actor !== seatOfRealm(state, task.who) || !isActive(state, p.actor)) throw new Error('разрыв связей больше не доступен');
+    if (task.step.stage === 'end') {
+        for (const r of d.ended) {
+            const loss = scriptEndAlliance(state, mat, r.realm); r.units = loss.units; r.removalPending = loss.pending;
+            state.truces = (state.truces || []).filter(t => !(t.a === mat.id && t.b === r.realm || t.b === mat.id && t.a === r.realm));
+            state.truces.push({ a: mat.id, b: r.realm, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES });
+        }
+        d.executed = true; return;
+    }
+    const plan = cutTiesPlan(state, mat, d.request); if (plan.error) throw new Error(plan.error);
+    if (selected !== undefined) {
+        const q = plan.question;
+        if (!q || task.step.realm !== q.realm || selected.length !== q.count || selected.some(id => !q.rows.some(r => r.id === id))
+            || q.rows.some(r => selected.filter(id => id === r.id).length > r.limit)) throw new Error('списание влияния устарело');
+        (d.request.payments ||= {})[q.realm] = selected;
+        scriptQueue(state, [{ op: 'realmCutTies' }], task); return;
+    }
+    if (plan.question) {
+        const q = plan.question;
+        scriptTargetQuestion(state, { ...task, step: { ...task.step, realm: q.realm, label: 'Разрыв союза с ' + realmTitle(q.realm)
+            + ': выберите ' + q.count + ' кубиков. Скидка браков: ' + q.discount + '. До выбора все связи сохраняются.' } }, q.rows, q.count, { repeated: true }); return;
+    }
+    for (const r of plan.returned.influence) removeInfluence(state, mat, r.value, new Set([r.area]));
+    for (const area of plan.returned.claims) mat.claims = (mat.claims || []).filter(c => (EUGeography.areaName(c, state) || String(c).toUpperCase()) !== area);
+    for (const r of plan.ended) {
+        for (const one of r.paid) applyTokenStep(state, mat, { field: 'influence', area: one.area, amount: -one.value });
+    }
+    d.returned = plan.returned; d.ended = plan.ended; delete d.request;
+    const stability = plan.ended.reduce((n, r) => n + r.stability, 0);
+    scriptQueue(state, [...(stability ? [{ op: 'gain', values: { stability } }] : []), { op: 'realmCutTies', stage: 'end' }], task);
+}
 
 /**
  * Increase Stability (rules/05 §5.3): 5 Administrative Power +/– the current
@@ -6411,78 +6431,128 @@ EURules.add('convertArea', {
  * of the abandoned faith, and the Rebel Dice for them.
  *   { religion }
  */
+function stateReligionReason(state, mat, want) {
+    const from = mat.religion, cfg = EURulesData.RELIGION;
+    if (mat.id === cfg.PAPAL_ALWAYS_CATHOLIC && want !== 'counter-reformed') return 'Папская область всегда остаётся католической';
+    if (state.turn.age < cfg.CONVERT_FROM_AGE) return 'смена государственной веры — с эпохи II';
+    if (want === 'counter-reformed') {
+        if (from !== 'catholic') return 'контрреформацию принимает католическая PR';
+        if (!Object.values(EURules.faiths(state)).includes(want)) return 'на карте нет Counter-Reformed token';
+        if (mat.monarch.adm < cfg.COUNTER_REFORM_ADM) return 'нужно ' + cfg.COUNTER_REFORM_ADM + ' ADM';
+        if (!electionCapitalArea(state, mat)) return 'не определена столичная область';
+        return null;
+    }
+    if (!(CATHOLIC_FAMILY.includes(from) && want === 'protestant' || from === 'protestant' && want === 'catholic')) return 'доступен только переход католицизм ↔ протестантизм';
+    return null;
+}
+function beginRealmAction(state, seat, data, steps) {
+    if (state.contentEvent) return { ok: false, reason: 'сначала завершите текущее решение' };
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'realmAction', id: 'REALM:' + (state.seq + 1),
+        title: data.action === 'stateReligion' ? 'Смена государственной религии' : 'Разрыв дипломатических связей', actor: seat,
+        realmAction: data, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [],
+        tasks: steps.map(step => ({ step, who: state.mats[seat].id, scope: 'root' })) };
+    return scriptRun(state);
+}
+function beginStateReligion(state, cmd, ctx) {
+    const gate = myMat(state, ctx.seat);
+    if (!gate.mat) return { ok: false, reason: gate.error };
+    if (!isActive(state, ctx.seat) || gate.mat.hasPassed || battleAt(state)) return { ok: false, reason: 'сейчас нельзя сменить государственную религию' };
+    if (Object.keys(cmd).some(k => !['t', 'religion'].includes(k))) return { ok: false, reason: 'лишние параметры смены веры' };
+    const mat = gate.mat, want = String(cmd.religion).toLowerCase(), reason = stateReligionReason(state, mat, want);
+    if (reason) return { ok: false, reason };
+    const from = mat.religion, oldAreas = realmAreas(state, mat).filter(a => religionAbandonedFaith(EURules.faithOf(a, state), from));
+    return beginRealmAction(state, ctx.seat, { action: 'stateReligion', from, to: want, oldAreas,
+        influence: { removed: 0, discount: 0, from: [], into: [] }, marriage: null, unrest: [], rebel: [] }, [{ op: 'realmReligion', stage: 'begin' }]);
+}
 EURules.add('stateReligion', {
-    hint: 'сменить государственную веру (с эпохи II): −2 престижа, −1 стабильности',
+    hint: 'сменить веру с эпохи II: сохранённый выбор брака, влияния и Unrest; контрреформация за 3 ADM',
     fields: { religion: 'string' },
-    roles: ['player'],
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        const mat = gate.mat;
-        const want = String(cmd.religion || '').toLowerCase();
-        const from = mat.religion;
-        // "Catholic to Protestant, or the opposite, from Age II onwards" — and
-        // Counter-Reformed Catholicism is still Catholic (§15 Catholicism).
-        // "Counter-Reformed Realms and Areas are still considered to be Catholic"
-        // (§15 Catholicism), so leaving them for Catholicism is no change at all;
-        // adopting Counter-Reformed Catholicism is the printed 3 Power Action.
-        if (want === 'counter-reformed') {
-            return { ok: false, reason: 'контрреформация принимается за 3 админ. силы, когда на карте есть её жетон' };
-        }
-        if (from === 'counter-reformed' && want === 'catholic') {
-            return { ok: false, reason: 'контрреформированная держава и так считается католической' };
-        }
-        const catholic = from === 'catholic' || from === 'counter-reformed';
-        const pair = (catholic && want === 'protestant') || (from === 'protestant' && want === 'catholic');
-        if (!pair) return { ok: false, reason: 'из «' + from + '» в «' + want + '» эта карта не переходит' };
-        if ((state.turn.age | 0) < EURulesData.RELIGION.CONVERT_FROM_AGE) {
-            return { ok: false, reason: 'смена государственной веры — с эпохи II' };
-        }
-        if (String(mat.id) === EURulesData.RELIGION.PAPAL_ALWAYS_CATHOLIC) {
-            return { ok: false, reason: 'Папская область всегда остаётся католической' };
-        }
-        // The Areas of the abandoned faith: those whose printed faith is the one
-        // being left. An Area whose faith the boards never printed is not one.
-        const faiths = EURules.faiths(state);
-        const held = new Set(EURules.landOf(state, mat).map(p => String(p.area || '').toUpperCase()));
-        const left = Object.keys(faiths).filter(a => faiths[a] === from && held.has(a));
-        // 1 Royal Marriage and 5 Influence, in total, out of those Areas.
-        const marriage = (mat.marriages || [])[0] || null;
-        if (marriage) mat.marriages = mat.marriages.slice(1);
-        // "…from any Area(s) that belong to the Religion that you are abandoning":
-        // Influence elsewhere is not touched.
-        const taken = removeInfluence(state, mat, EURulesData.RELIGION.CHANGE_INFLUENCE,
-            new Set(left.map(a => a.toUpperCase())));
-        // …and that Influence into Areas of the new faith.
-        const right = Object.keys(faiths).filter(a => faiths[a] === want && held.has(a));
-        const into = right[0] || capitalOf(mat);
-        if (into && taken.removed) {
-            mat.influence = (mat.influence || []).concat([{ area: into, value: taken.removed }]);
-        }
-        mat.prestige = Math.max(0, (mat.prestige || 0) - EURulesData.RELIGION.CHANGE_PRESTIGE);
-        mat.stability = Math.max(-3, Math.min(3, (mat.stability || 0) - EURulesData.RELIGION.CHANGE_STABILITY));
-        mat.religion = want;
-        // "Gain 1 Unrest in each of your Areas of the Religion you abandoned."
-        const unrest = [];
-        for (const area of left) {
-            const got = addUnrestSomewhereIn(state, mat, area, EURulesData.RELIGION.CHANGE_UNREST);
-            for (const name of got.added) unrest.push({ area, name });
-        }
-        // "Then roll Rebel Dice for these Areas."
-        const rolled = [];
-        for (const area of left) {
-            const row = rollRebelArea(state, mat, area);
-            if (row.ok) rolled.push(row);
-        }
-        mat.hasTakenTurn = true;
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'religion', data: {
-            seat: ctx.seat, action: 'stateReligion', from, to: want, marriage,
-            influence: { removed: taken.removed, into }, prestige: mat.prestige,
-            stability: mat.stability, unrest, rebel: rolled, next: turned.data.seat } } };
-    },
+    apply(state, cmd, ctx) { return beginStateReligion(state, cmd, ctx); },
 });
+/** Only real cubes are moved; Marriage supplies a nondiscardable discount,
+ * never an extra cube. No empty/full/wrong-faith Capital fallback exists. */
+function religionAbandonedFaith(faith, from) { return scriptFaithMatches(faith, CATHOLIC_FAMILY.includes(from) ? 'catholic' : from); }
+function religionChoice(state, task) {
+    const d = state.contentEvent.realmAction, mat = matOf(state, task.who), stage = task.step.stage;
+    if (stage === 'marriage') return { count: 1, rows: [...new Set((mat.marriages || []).map(marriageRealmOf))]
+        .filter(id => religionAbandonedFaith(EURules.faithOf(electionCapitalArea(state, id), state), d.from))
+        .map(id => ({ id, label: realmTitle(id) + ' · ' + electionCapitalArea(state, id), tax: EUNpr.baseTax(state, id) })) };
+    if (stage === 'remove') {
+        const areas = Object.keys(EURules.faiths(state)).filter(a => religionAbandonedFaith(EURules.faithOf(a, state), d.from));
+        const plan = influenceCost(state, mat, EURulesData.RELIGION.CHANGE_INFLUENCE, areas);
+        return { plan, count: Math.min(plan.price, plan.available), repeated: true,
+            rows: areas.map(id => ({ id, label: id, limit: Math.max(0, influenceIn(mat, id)) })).filter(r => r.limit) };
+    }
+    if (stage === 'place') {
+        const board = EUSiege.provinces(state);
+        const rows = EUGeography.snapshot(state).areas.filter(a => !a.distant && !EURules.isOffLimits(state, a.name)
+            && scriptFaithMatches(EURules.faithOf(a.name, state), d.to) && board.some(r => r.area === a.name && (r.owner === 'npr' || r.kind === 'vassal')))
+            .map(a => ({ id: a.name, label: a.name, limit: Math.max(0, EURulesData.DIPLO.INFLUENCE_MAX - Object.values(state.mats).reduce((n, m) => n + influenceIn(m, a.name), 0)) })).filter(r => r.limit);
+        return { rows, repeated: true, count: Math.min(d.influence.removed, rows.reduce((n, r) => n + r.limit, 0)) };
+    }
+    return { count: 1, rows: EURebels.provinces(mat).filter(r => r.area === task.step.area && !r.unrest && !r.rebel && !r.occupied)
+        .map(r => ({ id: r.name, label: r.name, tax: EUSiege.taxValue(r) })) };
+}
+function scriptReligion(state, task, selected) {
+    const p = state.contentEvent, d = p.realmAction, mat = matOf(state, task.who), s = task.step, cfg = EURulesData.RELIGION;
+    if (p.source !== 'realmAction' || d.action !== 'stateReligion' || seatOfRealm(state, task.who) !== p.actor || !isActive(state, p.actor)) throw new Error('нет права продолжить смену веры');
+    if (s.stage === 'begin') {
+        const reason = stateReligionReason(state, mat, d.to); if (reason || mat.religion !== d.from) throw new Error(reason || 'исходная вера изменилась');
+        if (d.to === 'counter-reformed') {
+            mat.monarch.adm -= cfg.COUNTER_REFORM_ADM; mat.religion = d.to;
+            EURules.setFaith(state, electionCapitalArea(state, mat), d.to); d.adm = cfg.COUNTER_REFORM_ADM; return;
+        }
+        mat.religion = d.to;
+        mat.prestige = (mat.prestige || 0) - (mat.bot ? EURulesData.BOT.CHANGE_RELIGION_PRESTIGE : cfg.CHANGE_PRESTIGE);
+        if (mat.bot) { mat.botPower = (mat.botPower || 0) + EURulesData.BOT.CHANGE_RELIGION_POWER; mat.botChart = null; }
+        scriptQueue(state, [...(mat.bot ? [] : [{ op: 'gain', values: { stability: -cfg.CHANGE_STABILITY } }]),
+            ...['marriage', 'remove', 'place'].map(stage => ({ op: 'realmReligion', stage })),
+            ...d.oldAreas.map(area => ({ op: 'realmReligion', stage: 'unrest', area })), { op: 'realmReligion', stage: 'roll' }], task); return;
+    }
+    if (mat.religion !== d.to) throw new Error('государственная вера изменилась во время решения');
+    if (s.stage === 'roll') {
+        for (const area of d.oldAreas) { const r = rollRebelArea(state, mat, area); if (r.ok) d.rebel.push(r); } return;
+    }
+    const q = religionChoice(state, task); q.count = Math.min(q.count, q.repeated ? Infinity : q.rows.length);
+    if (mat.bot) q.rows.sort((a, b) => {
+        const tax = r => r.tax ?? EUSiege.provinces(state).filter(p => p.area === r.id).reduce((n, p) => n + EUSiege.taxValue(p), 0);
+        return (s.stage === 'marriage' ? Number(EUNpr.isNpr(state, b.id)) - Number(EUNpr.isNpr(state, a.id)) : 0)
+            || (s.stage === 'place' ? tax(b) - tax(a) : tax(a) - tax(b)) || a.id.localeCompare(b.id);
+    });
+    if (selected === undefined) {
+        if (q.count && (q.rows.length > 1 && (q.repeated ? q.rows.reduce((n, r) => n + r.limit, 0) > q.count : true))) {
+            const labels = { marriage: 'Выберите брак в области прежней религии для удаления (включая Disputed).',
+                remove: 'Выберите кубики влияния из любых областей прежней религии. Браки дают скидку ' + (q.plan?.discount || 0) + ', но не снимаются.',
+                place: 'Перенесите снятые кубики в свободные места областей новой религии.', unrest: 'Добавьте Unrest в ' + s.area };
+            scriptTargetQuestion(state, { ...task, step: { ...s, label: labels[s.stage] } }, q.rows, q.count, { repeated: !!q.repeated }); return;
+        }
+        selected = q.rows.flatMap(r => Array(q.repeated ? r.limit : 1).fill(r.id)).slice(0, q.count);
+    }
+    if (selected.length !== q.count || selected.some(id => !q.rows.some(r => r.id === id))
+        || q.rows.some(r => selected.filter(id => id === r.id).length > (q.repeated ? r.limit : 1))) throw new Error('цели смены религии устарели');
+    if (s.stage === 'marriage' && selected.length) {
+        d.marriage = selected[0]; applyTokenStep(state, mat, { field: 'marriage', realm: d.marriage, amount: -1 });
+    } else if (s.stage === 'remove') {
+        d.influence.from = selected; d.influence.removed = selected.length; d.influence.discount = q.plan.discount;
+        for (const area of selected) applyTokenStep(state, mat, { field: 'influence', area, amount: -1 });
+    } else if (s.stage === 'place') {
+        d.influence.into = selected;
+        for (const area of selected) applyTokenStep(state, mat, { field: 'influence', area, amount: 1 });
+    } else if (s.stage === 'unrest' && selected.length) {
+        const got = addUnrest(state, mat, selected[0], cfg.CHANGE_UNREST); if (!got.ok) throw new Error(got.reason);
+        d.unrest.push({ area: s.area, name: selected[0] });
+    }
+}
+
+EURules.relationActions = function relationActions(state, seat) {
+    const mat = state.mats[seat], ready = mat && !mat.bot && isActive(state, seat) && !mat.hasPassed && !state.contentEvent && !battleAt(state);
+    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
+    return { cost: { influence: EURulesData.CUT_TIES.INFLUENCE, stability: EURulesData.CUT_TIES.STABILITY_AT_WAR }, religion: ready ? ['catholic', 'protestant', 'counter-reformed'].filter(f => !stateReligionReason(state, mat, f)) : [],
+        influence: ready ? [...new Set((mat.influence || []).map(r => EUGeography.areaName(r.area, state) || String(r.area).toUpperCase()))].filter(Boolean)
+            .map(area => ({ area, count: Math.max(0, influenceIn(mat, area)) })).filter(r => r.count) : [],
+        claims: ready ? (mat.claims || []).slice() : [],
+        alliances: ready ? (mat.alliances || []).filter(id => !(fixed.includes(mat.id) && fixed.includes(id))).map(id => ({ id, name: realmTitle(id), atWar: missionRealmAtWar(state, id) || !realmAtPeace(state, { id }) })) : [] };
+};
 
 /** §5: a PR agreement is not a unilateral token placement. The offer, its
  * quoted deck and consent survive save/reload; no cost is charged on refusal.
@@ -6778,8 +6848,17 @@ EURules.add('callToArms', {
             return { ok: false, reason: 'с этой державой нет союза' };
         }
         if ((mat.activeAllies || []).some(a => (a.realm || a) === cmd.realm)) return { ok: false, reason: 'союзник уже активирован' };
-        const war = state.pendingWar && state.pendingWar.of === mat.id ? state.pendingWar : null;
+        if (Object.keys(cmd).some(k => !['t', 'realm', 'defensive', 'influence'].includes(k))) return { ok: false, reason: 'лишние параметры CtA' };
+        const pending = state.pendingWar, context = (state.wars || []).find(w => !w.ended && w.id === pending?.war);
+        const war = pending && pending.of === mat.id && context?.attacker === mat.id ? { ...pending, defender: context.defender } : null;
         const defensive = !!cmd.defensive;
+        // Defensive is a property of the real War window, not a client coupon
+        // for the cheaper payment. A received NPR Defensive CtA can chain to
+        // the recipient's NPR Allies, without another PR call window.
+        const defence = context && (context.defender === mat.id || EUNpr.isNpr(state, context.defender)
+            && hasToken(mat, 'alliances', context.defender) && !!warBetween(state, mat.id, context.attacker)) ? context
+            : !pending && (state.wars || []).find(w => !w.ended && w.defender === mat.id);
+        if (defensive && !defence) return { ok: false, reason: 'нет защитного призыва в текущей войне' };
         if (!war && !defensive) {
             return { ok: false, reason: 'CtA отправляют вместе со своей войной или в ответ на нападение' };
         }
@@ -6790,9 +6869,7 @@ EURules.add('callToArms', {
         const inWar = state.wars.some(w => !w.ended && (w.attacker === cmd.realm || w.defender === cmd.realm));
         if (inWar) return { ok: false, reason: 'этот союзник уже в войне' };
         // "adjacent either to your Realm, or to a new Enemy".
-        const enemy = defensive
-            ? (state.pendingWar && state.wars.find(w => w.id === state.pendingWar.war) && state.wars.find(w => w.id === state.pendingWar.war).attacker)
-            : (cmd.casus === undefined ? (war && war.defender) : cmd.defender);
+        const enemy = defensive ? defence.attacker : war.defender;
         const adjacent = (realm, other) => {
             if (!other) return false;
             const mine = new Set(EUNpr.areaNames(state, realm).map(a => String(a).toUpperCase()));
@@ -6816,27 +6893,29 @@ EURules.add('callToArms', {
         // The Influence price: 2 Offensive, 1 Defensive, per NPR Ally.
         const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
         const price = !mat.bot && fixed.includes(mat.id) && fixed.includes(cmd.realm) ? 0 : defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
-        const allyAreas = new Set(EUNpr.areaNames(state, cmd.realm));
-        const named = new Set((Array.isArray(cmd.influence) ? cmd.influence : [...allyAreas].map(area => ({ area })))
-            .map(row => String(EUGeography.areaName(row.area, state) || '').toUpperCase())
-            .filter(a => allyAreas.has(a)));
-        if (price && !named.size) return { ok: false, reason: 'нужно влияние в областях союзника' };
-        if (named.size) {
-            const held = (mat.influence || [])
-                .filter(i => named.has(String(i.area).toUpperCase()))
-                .reduce((n, i) => n + (i.value || 0), 0);
-            if (held < price) {
-                return { ok: false, reason: `в названных областях только ${held} влияния, нужно ${price}` };
+        const allyAreas = EUNpr.areaNames(state, cmd.realm), distant = EUNpr.isDistant(state, cmd.realm);
+        const entries = cmd.influence || [];
+        if (!Array.isArray(entries) || entries.some(r => !r || typeof r !== 'object' || Array.isArray(r)
+            || Object.keys(r).some(k => !['area', 'count'].includes(k)) || !allyAreas.includes(EUGeography.areaName(r.area, state)))) return { ok: false, reason: 'недопустимые области оплаты CtA' };
+        const named = entries.length ? [...new Set(entries.map(r => EUGeography.areaName(r.area, state)))] : allyAreas;
+        const plan = influenceCost(state, mat, price, allyAreas);
+        let paid;
+        if (distant) {
+            if (entries.length || (mat.colonists || 0) < plan.price) return { ok: false, reason: 'для дальней NPR нужны колонисты вместо кубиков влияния' };
+            mat.colonists -= plan.price; paid = { removed: plan.price, areas: [], colonists: plan.price };
+        } else if (entries.some(r => r.count !== undefined)) {
+            if (entries.some(r => !Number.isInteger(r.count) || r.count < 1)) return { ok: false, reason: 'укажите положительное число кубиков каждой области' };
+            const picks = entries.flatMap(r => Array(Math.min(r.count, plan.price + 1)).fill(EUGeography.areaName(r.area, state)));
+            const rows = influenceSelection(state, mat, plan, picks); if (!rows) return { ok: false, reason: 'неверная оплата влиянием CtA' };
+            for (const row of rows) applyTokenStep(state, mat, { field: 'influence', area: row.area, amount: -row.value });
+            paid = { removed: plan.price, areas: rows.map(r => r.area) };
+        } else {
+            if (named.reduce((n, a) => n + Math.max(0, influenceIn(mat, a)), 0) < plan.price) return { ok: false, reason: 'недостаточно влияния за союзника' };
+            paid = { removed: 0, areas: [] };
+            for (const area of (mat.bot ? named.slice().sort() : named)) {
+                const part = removeInfluence(state, mat, plan.price - paid.removed, new Set([area]));
+                paid.removed += part.removed; paid.areas.push(...part.areas);
             }
-        }
-        const paid = mat.bot ? { removed: 0, areas: [] } : removeInfluence(state, mat, price, named.size ? named : null);
-        if (mat.bot) for (const area of [...named].sort((a, b) => a.localeCompare(b))) {
-            const part = removeInfluence(state, mat, price - paid.removed, new Set([area]));
-            paid.removed += part.removed; paid.areas.push(...part.areas);
-            if (paid.removed === price) break;
-        }
-        if (paid.removed < price) {
-            return { ok: false, reason: `нужно ${price} влияния за союзника` };
         }
 
         // "Flip the Alliance token to the Active Ally side."
@@ -6865,9 +6944,7 @@ EURules.add('callToArms', {
         if (mp) mat.monarch.mil = (mat.monarch.mil || 0) + mp;
 
         // The NPR joins the War on your side: War tokens against the Enemy.
-        const foes = defensive
-            ? (state.wars || []).filter(w => !w.ended && w.defender === mat.id).map(w => w.attacker)
-            : (war ? [war.defender] : []);
+        const foes = [enemy];
         for (const foe of [...new Set(foes)]) {
             if (warBetween(state, cmd.realm, foe)) continue;
             state.wars = (state.wars || []).concat([{
@@ -6879,7 +6956,7 @@ EURules.add('callToArms', {
             state.warSeq = (state.warSeq || 0) + 1;
         }
         return { ok: true, log: { kind: 'cta', data: {
-            seat: ctx.seat, ally: cmd.realm, defensive, price, spent: paid.areas, units, tax, mp,
+            seat: ctx.seat, ally: cmd.realm, defensive, price, paid: paid.removed, marriageDiscount: plan.discount, colonists: paid.colonists || 0, spent: paid.areas, units, tax, mp,
             active: true, adjacent: nearEnemy, ...(mat.bot ? { botPower: EURulesData.BOT.CTA_POWER } : {}) } } };
     },
 });
@@ -8996,15 +9073,45 @@ function countDistinctOwned(state, mat, text, withVassals) {
 /** Influence the Realm holds in one Area (imperial Influence included: it sits in mat.influence).
  * The setup cards print an Area in lower case; the map prints it in capitals, so the compare ignores case. */
 function influenceIn(mat, areaName) {
-    return (mat.influence || []).filter(t => String(t.area).toUpperCase() === EUColonies.upper(areaName))
-        .reduce((n, t) => n + (Number(t.value) || 0), 0);
+    const key = EUColonies.upper(areaName), canonical = EUGeography.areaName(key) || key;
+    return (mat.influence || []).filter(t => {
+        const name = EUColonies.upper(t.area);
+        return name === key || name === canonical || EUGeography.areaName(name) === canonical;
+    }).reduce((n, t) => n + (Number(t.value) || 0), 0);
+}
+
+/** §11.2: tokens count at their Capital AREA, including Disputed tokens,
+ * not in every Area of a large Realm. They never occupy cube slots. */
+function marriageInfluence(state, mat, area) {
+    const name = EUGeography.areaName(area, state);
+    return name ? [...new Set((mat.marriages || []).map(marriageRealmOf))]
+        .filter(id => electionCapitalArea(state, id) === name).length : 0;
+}
+function effectiveInfluence(state, mat, area) {
+    return Math.max(0, influenceIn(mat, EUGeography.areaName(area, state) || area)) + marriageInfluence(state, mat, area);
+}
+EURules.effectiveInfluence = effectiveInfluence;
+/** An Action's own Influence payment/penalty: at most ONE fewer cube per
+ * eligible Area with 1+ Marriages. Raw cube removal (enemy sabotage, forced
+ * clearing, the physical five-cube limit) never uses this discount. */
+function influenceCost(state, mat, amount, areas) {
+    const unique = [...new Set(areas.map(a => EUGeography.areaName(a, state)).filter(Boolean))];
+    const discount = Number.isFinite(amount) ? Math.min(amount, unique.filter(a => marriageInfluence(state, mat, a)).length) : 0;
+    return { areas: unique, discount, price: Math.max(0, amount - discount),
+        available: unique.reduce((n, a) => n + Math.max(0, influenceIn(mat, a)), 0) };
+}
+function influenceSelection(state, mat, plan, selected, loss = false) {
+    const count = loss ? Math.min(plan.price, plan.available) : plan.price;
+    if (!Array.isArray(selected) || selected.length !== count || selected.some(a => !plan.areas.includes(a))
+        || plan.areas.some(a => selected.filter(x => x === a).length > Math.max(0, influenceIn(mat, a)))) return null;
+    return plan.areas.map(area => ({ area, value: selected.filter(a => a === area).length })).filter(r => r.value);
 }
 
 /** The Realm has the most Influence in the Area: at least 1, and more than every other Realm at the table. */
 function hasMostInfluence(state, mat, areaName) {
-    const mine = influenceIn(mat, areaName);
+    const mine = effectiveInfluence(state, mat, areaName);
     if (mine < 1) return false;
-    return Object.values(state.mats || {}).every(o => !o || o === mat || influenceIn(o, areaName) < mine);
+    return Object.values(state.mats || {}).every(o => !o || o === mat || effectiveInfluence(state, o, areaName) < mine);
 }
 
 /** "either X or Y": all Provinces of one of the Areas (not of every one). */
@@ -10117,8 +10224,7 @@ function electEmperor(state) {
 /** Gray cubes count with regular Influence; a Royal Marriage is also 1
  * Influence (§11.2) in its partner's Capital Area, where its token is placed. */
 function electionInfluence(state, mat, area) {
-    return influenceIn(mat, area) + (mat.marriages || [])
-        .filter(m => electionCapitalArea(state, marriageRealmOf(m)) === area).length;
+    return effectiveInfluence(state, mat, area);
 }
 
 function imperialElectionBallot(state, current) {
@@ -10357,7 +10463,7 @@ const MISSION_CHECKS = [
     { re: /^Have at least \+(\d+) \[Stability\], no Provinces with \[Unrest\], and (\d+)\+ \[Influence\] in an Area adjacent to your Realm\.$/,
         test: (state, mat, m) => (mat.stability || 0) >= Number(m[1])
             && ![...(mat.towns || []), ...(mat.vassals || [])].some(t => t.unrest)
-            && adjacentMissionAreas(state, mat).some(a => influenceIn(mat, a) >= Number(m[2])) },
+            && adjacentMissionAreas(state, mat).some(a => effectiveInfluence(state, mat, a) >= Number(m[2])) },
     { re: /^Have a \[Claim\] on a Territory facing the (.+)\.$/,
         test: (state, mat, m) => (mat.claims || []).some(a => EUColonies.territoryNumber(a, state) !== null
             && EUColonies.seasOfArea(a, state).has(EUGeography.seaName(m[1]))) },
@@ -10700,7 +10806,7 @@ const MISSION_CHECKS = [
         test: (state, mat, m) => {
             const target = missionTargets(state, m[2], 'areas');
             if (!target) return null;
-            const ok = target.areas.filter(a => hasMostInfluence(state, mat, a) && influenceIn(mat, a) >= Number(m[3]));
+            const ok = target.areas.filter(a => hasMostInfluence(state, mat, a) && effectiveInfluence(state, mat, a) >= Number(m[3]));
             return ok.length >= Number(m[1]);
         } },
     { re: /^In (\d+)\+ of (.+?), either have the most \[Influence\] \(min\. (\d+), no tie\) or Own all Provinces in the Area\.$/,
@@ -10710,7 +10816,7 @@ const MISSION_CHECKS = [
             const owned = ownedProvinceNames(mat, false);
             const ok = target.areas.filter(a => {
                 const list = areaProvinces(state, a);
-                const most = influenceIn(mat, a) >= Number(m[3]) && hasMostInfluence(state, mat, a);
+                const most = effectiveInfluence(state, mat, a) >= Number(m[3]) && hasMostInfluence(state, mat, a);
                 return most || (list.length > 0 && list.every(n => owned.has(n)));
             });
             return ok.length >= Number(m[1]);
@@ -11661,7 +11767,7 @@ EURules.add('botConvert', {
  * The Convert chart's node 2: "Change State Religion to majority Religion. Gain
  * 1 [Bot Power]. (Lose 3 [Prestige] and one [Royal Marriage]. Move 5 [Influence].
  * Add [Unrest] and roll Rebel Dice.)²" — the procedure is the table's own
- * `stateReligion`, and the chart adds the Power and the Rebel Dice.
+ * `stateReligion`, with its own Prestige/Power values and no human Stability pool.
  *   { religion }
  */
 EURules.add('botStateReligion', {
@@ -11671,14 +11777,7 @@ EURules.add('botStateReligion', {
     apply(state, cmd, ctx) {
         const gate = botMat(state, ctx);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        const res = EURules.apply(state, { t: 'stateReligion', religion: cmd.religion }, ctx);
-        if (!res.ok) return res;
-        const mat = state.mats[ctx.seat];
-        mat.botPower = (mat.botPower || 0) + 1;
-        mat.botChart = null;
-        return { ok: true, log: { kind: 'bot', data: { action: 'StateReligion',
-            religion: cmd.religion, power: 1,
-            changed: res.result && res.result.log ? res.result.log.data : null } } };
+        return beginStateReligion(state, { t: 'stateReligion', religion: cmd.religion }, ctx);
     },
 });
 
@@ -12791,7 +12890,7 @@ EURules.add('botMarriage', {
  *   {realm, mode?: 'vassalize'|'annex'}
  */
 function subjugationDiscount(state, mat, areas) {
-    return Number((mat.marriages || []).some(m => scriptAreas(state, marriageRealmOf(m)).some(a => areas.includes(a))));
+    return [...new Set(areas)].filter(a => marriageInfluence(state, mat, a)).length;
 }
 function subjugation(state, mat, id, mode = 'vassalize') {
     if (!['vassalize', 'annex'].includes(mode)) return { error: 'неизвестный способ подчинения' };
@@ -12812,7 +12911,7 @@ function subjugation(state, mat, id, mode = 'vassalize') {
     const myTax = EUBudget.taxIncome(mat).ducats;
     if (!(scenarioOf(state)?.id === 'S2-07' && mat.id === 'ulm' && married) && (married ? myTax <= tax : myTax < tax * 2)) return { error: married ? `с браком нужен базовый налог больше ${tax}` : `без брака нужен базовый налог не меньше ${tax * 2}` };
     const areas = [...new Set(provinces.map(p => p.area))];
-    const opponents = Object.values(state.mats).filter(m => m !== mat).reduce((n, m) => n + areas.reduce((v, a) => v + influenceIn(m, a), 0), 0);
+    const opponents = Object.values(state.mats).filter(m => m !== mat).reduce((n, m) => n + areas.reduce((v, a) => v + effectiveInfluence(state, m, a), 0), 0);
     const discount = subjugationDiscount(state, mat, areas), price = Math.max(0, tax + opponents - discount);
     if (areas.reduce((n, a) => n + influenceIn(mat, a), 0) < price) return { error: `нужно ${price} влияния в областях цели` };
     return { provinces, dependents, price, tax, discount, opponents, areas, mine };
@@ -12890,47 +12989,31 @@ EURules.add('botAnnex', {
         const id = String(cmd.realm || '');
         if (!id) return { ok: false, reason: 'не указана держава' };
         if (!EUNpr.isNpr(state, id)) return { ok: false, reason: 'аннексируют только державу без игрока' };
-        // "target's Areas" is the same list the chart read when it set the price
-        // (`EUBotDiplo.areasOf`): the land the boards print for the NPR, and its
-        // printed Capital Area when they print none — an NPR with no Province row
-        // (Brunswick on this corpus's tables) is still annexable where the chart
-        // found the Influence to pay for it.
-        const areas = EUBotDiplo.areasOf(state, id).map(a => String(a).toUpperCase());
+        if (id === 'papal-states' || EUNpr.isDistant(state, id)) return { ok: false, reason: 'Bot Diplomacy пропускает Papal States и Distant NPR' };
+        const row = EUBotDiplo.row(state, mat, id), areas = row.areas;
         if (areas.some(a => EURules.isOffLimits(state, a))) return { ok: false, reason: 'область вне игры по сценарию' };
-        const cubes = (mat.influence || []);
-        const mine = areas.reduce((n, a) => n + cubes.filter(i => String(i.area).toUpperCase() === a)
-            .reduce((x, i) => x + (i.value || 0), 0), 0);
-        if (!mine) return { ok: false, reason: 'у бота нет влияния в областях цели' };
-        // "Score 3 [Prestige]" and the towns of the annexed Realm become the bot's.
+        const need = row.tax + EUBotDiplo.opponentInfluence(state, mat, areas);
+        // Solo p.11 footnote 2: this chart removes one fewer for Marriage ON
+        // THE TARGET. The target's own Vassals are released, never annexed too.
+        const discount = Number(marriageWith(mat, id)), spend = Math.max(0, need - discount);
+        if (cmd.tax != null && cmd.tax !== need) return { ok: false, reason: 'цена аннексии изменилась: ' + need };
+        const provinces = EUNpr.provinces(state, id);
+        if (!provinces.length || row.influence < need || row.cubes < spend) return { ok: false, reason: 'недостаточно влияния для аннексии' };
+        const dependents = EUNpr.realms().filter(r => EUNpr.overlord(state, r.id) === id && EUNpr.provinces(state, r.id).length).map(r => r.id);
+        const paid = removeInfluence(state, mat, spend, new Set(areas));
+        const taken = provinces.map(p => ({ name: p.name, area: p.area, size: p.size || 'small' }));
+        for (const province of provinces) scriptGrantProvince(state, mat.id, { ...province, owner: id }, { kind: 'town' });
+        for (const other of Object.values(state.mats)) {
+            if ((other.alliances || []).includes(id)) scriptEndAlliance(state, other, id, { separateWars: false });
+            if (marriageWith(other, id)) applyTokenStep(state, other, { field: 'marriage', realm: id, amount: -1 });
+        }
+        for (const realm of dependents) (state.nprOverlords ||= {})[realm] = null;
         mat.prestige = (mat.prestige || 0) + EURulesData.BOT.ANNEX_PRESTIGE;
-        const taken = [];
-        for (const p of EUNpr.allProvinces(state, id)) {
-            taken.push({ name: p.name, area: p.area, size: p.size || 'small' });
-        }
-        // An NPR whose land the tables leave unwritten hands over the Town of its
-        // printed Capital Area: the same Area the chart counted the cubes in.
-        if (!taken.length && areas.length) {
-            const area = areas[0];
-            taken.push({ name: area.charAt(0) + area.slice(1).toLowerCase(), area, size: 'small' });
-        }
-        mat.towns = (mat.towns || []).concat(taken.map(t => ({ name: t.name, area: t.area,
-            size: t.size, capital: false, unrest: false })));
-        // The Influence spent is "Base Tax + Opponent [Influence]"; the chart
-        // computed it, and the cube bookkeeping follows the same Areas.
-        const spend = Number(cmd.tax || 0);
-        let left = spend;
-        for (const i of mat.influence.slice()) {
-            if (left <= 0) break;
-            if (!areas.includes(String(i.area).toUpperCase())) continue;
-            const use = Math.min(left, i.value || 0);
-            i.value -= use;
-            left -= use;
-        }
-        mat.influence = (mat.influence || []).filter(i => (i.value || 0) > 0);
-        state.annexed = (state.annexed || []).concat([{ realm: id, by: mat.id,
-            towns: taken.map(t => t.name) }]);
+        mat.annexed = [...new Set([...(mat.annexed || []), id])];
+        state.annexed = (state.annexed || []).concat([{ realm: id, by: mat.id, towns: taken.map(t => t.name) }]);
         return { ok: true, log: { kind: 'bot', data: { action: 'Annex', realm: id,
-            prestige: EURulesData.BOT.ANNEX_PRESTIGE, towns: taken.length, spent: spend } } };
+            prestige: EURulesData.BOT.ANNEX_PRESTIGE, towns: taken.length, spent: paid.removed, need, marriageDiscount: discount, released: dependents } } };
+
     },
 });
 
@@ -13274,19 +13357,7 @@ function conditionHolds(state, when, who, other) {
     // the Areas the named Realm stands on. The Areas come from the map, not a guess.
     if (when.kind === 'influenceAny') {
         if (!mat) return null;
-        const spell = String(when.realm || '').toLowerCase();
-        const mine = (mat.influence || []).filter(i => (i.value || 0) > 0);
-        if (!mine.length) return false;
-        // The Areas of the named Realm: its Towns and Vassals where it sits at the
-        // table, else the land the boards print for it (§13). A Realm whose name
-        // the Area prints ("BURGUNDY") is matched on that word too.
-        const mate = matOf(state, when.realm);
-        const areas = new Set((mate
-            ? EURules.landOf(state, mate)
-            : EUNpr.areaNames(state, when.realm).map(a => ({ area: a })))
-            .map(p => String(p.area || '').toUpperCase()));
-        return mine.some(i => areas.has(String(i.area).toUpperCase())
-            || (spell && String(i.area).toLowerCase().includes(spell.split('-')[0])));
+        return scriptAreas(state, when.realm).some(area => effectiveInfluence(state, mat, area) > 0);
     }
     // "you have [Town] or [Influence] in CRIMEA" — either token, and the Area is
     // the card's own.
@@ -13295,7 +13366,7 @@ function conditionHolds(state, when, who, other) {
         const area = areaNameOf(when.area);
         if (!area) return null;
         const town = EURules.landOf(state, mat).some(p => String(p.area || '').toUpperCase() === area);
-        const cube = (mat.influence || []).some(i => String(i.area).toUpperCase() === area && (i.value || 0) > 0);
+        const cube = effectiveInfluence(state, mat, area) > 0;
         return town || cube;
     }
     if (when.kind === 'war') {
@@ -13337,7 +13408,7 @@ function conditionHolds(state, when, who, other) {
     }
     if (when.kind === 'influence') {
         if (!mat) return null;
-        return (mat.influence || []).reduce((n, i) => n + (i.value || 0), 0) >= when.min;
+        return EUGeography.snapshot(state).areas.reduce((n, a) => n + effectiveInfluence(state, mat, a.name), 0) >= when.min;
     }
     return null;
 }
@@ -13838,17 +13909,17 @@ function applyTokenStep(state, mat, step) {
             const after = Math.max(0, Math.min(EURulesData.DIPLO.INFLUENCE_MAX, before + step.amount));
             // Store actual cubes, not signed journal deltas: every spender and
             // selector reads these rows as pieces on the map (§11.1).
-            mat.influence = (mat.influence || []).filter(i => String(i.area).toUpperCase() !== area.toUpperCase());
+            mat.influence = (mat.influence || []).filter(i => (EUGeography.areaName(i.area, state) || String(i.area).toUpperCase()) !== area);
             if (after > 0) mat.influence.push({ area, value: after });
             return { field: 'influence', who: mat.id, area, amount: step.amount, before, after,
                 printed: step.printed, clamped: after !== before + step.amount };
         }
         // "You can only have 1 Claim in each Area" (§16.3).
         mat.claims = mat.claims || [];
-        const before = mat.claims.filter(c => c === area).length;
+        const before = mat.claims.filter(c => EUGeography.areaName(c, state) === area).length;
         if (step.amount > 0 && before === 0) mat.claims.push(area);
-        if (step.amount < 0) mat.claims = mat.claims.filter(c => c !== area);
-        const after = mat.claims.filter(c => c === area).length;
+        if (step.amount < 0) mat.claims = mat.claims.filter(c => EUGeography.areaName(c, state) !== area);
+        const after = mat.claims.filter(c => EUGeography.areaName(c, state) === area).length;
         return { field: 'claim', who: mat.id, area, amount: step.amount, before, after,
             printed: step.printed, clamped: false };
     }
@@ -14646,7 +14717,7 @@ function scriptSelect(state, task, raw) {
             .filter(r => !s.owns || scriptProvinceRows(state).some(t => (t.owner === 'npr' ? t.npr : t.owner) === r.id && s.owns.some(n => EUGeography.provinceName(n, state) === t.name)))
             .filter(r => !s.capitals || canonical(s.capitals).includes(EUGeography.capitalAreaFor(EUPlayers.realm(r.id) || r, state)))
             .filter(r => s.taxMax == null || (matOf(state, r.id) ? EUBudget.taxIncome(matOf(state, r.id)).ducats : EUNpr.baseTax(state, r.id)) <= s.taxMax)
-            .filter(r => !s.influence || scriptAreas(state, r.id).reduce((n, a) => n + influenceIn(mat || {}, a), 0) >= s.influence)
+            .filter(r => !s.influence || scriptAreas(state, r.id).reduce((n, a) => n + effectiveInfluence(state, mat || {}, a), 0) >= s.influence)
             .filter(r => !s.married || matsAtTable(state).some(x => marriageWith(x.mat, r.id)))
             .filter(r => !s.atWar || !!warBetween(state, task.who, r.id))
             .filter(r => !byShips || scriptAreas(state, r.id).some(a => hasSea(a, byShips)))
@@ -14730,7 +14801,7 @@ function scriptCondition(state, task, c) {
         if (!mat || Object.keys(EUGeography.snapshot(state).provinces).some(n => missionIsCore(state, n, c.ownsCores, true) && !owned.has(n))) return false;
     }
     if (c.selector && scriptSelect(state, task, c.selector).length < (c.count ?? 1)) return false;
-    if (c.influence && scriptAreas(state, scriptRealm(state, c.influence, task)).every(a => influenceIn(mat || {}, a) === 0)) return false;
+    if (c.influence && scriptAreas(state, scriptRealm(state, c.influence, task)).every(a => effectiveInfluence(state, mat || {}, a) === 0)) return false;
     if (c.stabilityBelow != null && (!mat || mat.stability >= c.stabilityBelow)) return false;
     if (c.exhaustedAtLeast != null && (mat?.manpowerExhausted || 0) < c.exhaustedAtLeast) return false;
     if (c.atPeace && missionRealmAtWar(state, task.who)) return false;
@@ -14739,7 +14810,7 @@ function scriptCondition(state, task, c) {
     if (c.allied && !(mat?.alliances || []).includes(scriptRealm(state, c.allied, task))) return false;
     if (c.mostInfluence) {
         const names = scriptAreas(state, scriptRealm(state, c.mostInfluence, task));
-        const count = m => names.reduce((sum, a) => sum + influenceIn(m || {}, a), 0);
+        const count = m => names.reduce((sum, a) => sum + effectiveInfluence(state, m || {}, a), 0);
         if (!mat || Object.values(state.mats).some(m => m !== mat && count(m) >= count(mat))) return false;
     }
     if (c.hreMember && (!mat || capitalInHre(state, mat) !== true)) return false;
@@ -14754,7 +14825,7 @@ function scriptCondition(state, task, c) {
         && scriptSpaceContinents(state, a.where).some(r => c.shipContinent.map(scriptContinent).includes(r)))) return false;
     if (c.contestedNear) {
         const around = scriptAdjacent(state, [EUGeography.areaName(c.contestedNear, state)], true);
-        const influence = m => (m.influence || []).filter(i => around.includes(EUGeography.areaName(i.area, state))).reduce((n, i) => n + i.value, 0);
+        const influence = m => around.reduce((n, a) => n + effectiveInfluence(state, m, a), 0);
         if (!mat || !influence(mat) || !Object.values(state.mats).some(m => m !== mat && influence(m) > 0)) return false;
     }
     return true;
@@ -15136,7 +15207,7 @@ function scriptAnswer(state, cmd, bot = false) {
         if (s.main) p.option = chosen.id;
         scriptQueue(state, chosen.steps, task);
     } else if (q.kind === 'targets') {
-        if (['relation', 'newAlliance'].includes(s.op) && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры выбора союза');
+        if (['relation', 'newAlliance', 'realmReligion', 'realmCutTies'].includes(s.op) && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры выбора союза');
         if (s.op === 'returnAlliedUnits' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры возврата союзных отрядов');
         if (s.op === 'peaceLostClaims' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры претензий после мира');
         const values = cmd.targets?.pick || (q.optional ? [] : null);
@@ -15167,10 +15238,12 @@ function scriptView(state, seat) {
     if (!q || seat !== q.seat) return out;
     const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
         : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
+    const short = q.task.step.op === 'realmReligion' ? { marriage: 'Снять один брак', remove: 'Снять влияние', place: 'Разместить влияние', unrest: 'Добавить беспокойство' }[q.task.step.stage]
+        : q.task.step.op === 'realmCutTies' ? 'Снять влияние бывшего союзника' : null;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : c.steps.map(s => s.label || s.op).join('; ')), choices: [] }))
-        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : label,
-            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : label,
+        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : short || label,
+            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : short ? 'Выберите: ' + q.count : label,
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
@@ -15183,6 +15256,16 @@ function diplomaticDealLog(offer) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'realmAction') {
+        state.contentEvent = null;
+        const d = p.realmAction, mat = state.mats[p.actor]; let next = null;
+        if (!d.minor) {
+            mat.hasTakenTurn = true;
+            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+            next = advanceTurn(state, p.actor).data.seat ?? null;
+        }
+        return { ok: true, log: { kind: d.action === 'stateReligion' ? 'religion' : 'cutTies', data: { ...d, seat: p.actor, steps: p.steps, next } } };
+    }
     if (p.source === 'diplomacy' || p.source === 'actionCard') {
         state.contentEvent = null;
         const accepted = p.source === 'actionCard' || p.offer.accepted;
@@ -15258,6 +15341,8 @@ function scriptFinish(state) {
 }
 
 function scriptExecuteSelection(state, task, selected) {
+    if (task.step.op === 'realmReligion') { scriptReligion(state, task, selected); return; }
+    if (task.step.op === 'realmCutTies') { scriptCutTies(state, task, selected); return; }
     if (task.step.op === 'newAlliance') { selectNewAllianceCubes(state, task, selected); return; }
     if (task.step.op === 'returnAlliedUnits') { applyAlliedReturn(state, matOf(state, task.who), task.step, selected); return; }
     if (scriptExtendedSelection(state, task, selected)) return;
@@ -15395,6 +15480,8 @@ function queueDiplomaticCards(state, task, deal) {
     ] }], task, who);
 }
 function scriptSimpleEffect(state, task) {
+    if (task.step.op === 'realmReligion') { scriptReligion(state, task); return true; }
+    if (task.step.op === 'realmCutTies') { scriptCutTies(state, task); return true; }
     if (task.step.op === 'acceptPeace') {
         const p = state.contentEvent, offer = p.offer, mat = matOf(state, offer.from), war = warBetween(state, offer.from, offer.enemy);
         if (!war || task.who !== offer.enemy) throw new Error('предложение мира устарело');
@@ -15980,7 +16067,7 @@ function scriptSpecialEffect(state, task) {
     }
     if (s.op === 'pazzi') {
         if (!mat) return true;
-        if (influenceIn(mat, 'CENTRAL ITALY') > 0) q(fx('province', { kind: 'vassal', selector: { kind: 'provinces', owner: 'florence' }, count: 'all' }));
+        if (effectiveInfluence(state, mat, 'CENTRAL ITALY') > 0) q(fx('province', { kind: 'vassal', selector: { kind: 'provinces', owner: 'florence' }, count: 'all' }));
         else q(unrest(1)); return true;
     }
     if (s.op === 'maine') {
@@ -16012,7 +16099,7 @@ function scriptSpecialEffect(state, task) {
         q(...choices.map(r => may(pay(s.price), fx('province', { kind: 'town', selector: { kind: 'provinces', core: r.id }, count: 'all' })))); return true;
     }
     if (s.op === 'novgorodInfluence') {
-        if (mat && scriptAreas(state, 'novgorod').some(a => influenceIn(mat, a) > 0)) q(relation('marriage', ['novgorod']), may(fx('influence', { amount: n.more, selector: { kind: 'areas', owner: 'novgorod' } })));
+        if (mat && scriptAreas(state, 'novgorod').some(a => effectiveInfluence(state, mat, a) > 0)) q(relation('marriage', ['novgorod']), may(fx('influence', { amount: n.more, selector: { kind: 'areas', owner: 'novgorod' } })));
         else q(fx('influence', { amount: n.otherwise, selector: area('NOVGOROD') })); return true;
     }
     if (s.op === 'janissaryPay') {
@@ -16167,7 +16254,7 @@ function scriptComplexEffect(state, task) {
         const steps = [pay(n.price), fx('province', { kind: 'vassal', selector: { kind: 'provinces', owner: 'crimea' }, count: 'all' }), claim(areas('CRIMEA')), fx('flag', { key: 'crimeaPaid', value: true, global: true })];
         if (!s.stage) { q(who(claimant, may(steps)), { ...s, stage: 'fallback' }); return true; }
         const around = ['CRIMEA', ...scriptAdjacent(state, ['CRIMEA'], true)];
-        if (!p.memory.root.crimeaPaid && actor !== claimant && mat && around.some(a => scriptAreas(state, actor).includes(a) || influenceIn(mat, a) > 0)) q(may(steps));
+        if (!p.memory.root.crimeaPaid && actor !== claimant && mat && around.some(a => scriptAreas(state, actor).includes(a) || effectiveInfluence(state, mat, a) > 0)) q(may(steps));
         return true;
     }
     if (s.op === 'naplesSuccession') {
@@ -16414,9 +16501,8 @@ function scriptSecondary(state, task) {
 function disloyalAreas(state, mat) {
     const rows = [...new Set((mat.vassals || []).map(v => v.area))].map(area => ({ area, vassals: mat.vassals.filter(v => v.area === area) }))
         .filter(r => {
-            const mine = influenceIn(mat, r.area), rival = Math.max(0, ...Object.values(state.mats).filter(m => m !== mat).map(m => influenceIn(m, r.area)));
-            const married = (mat.marriages || []).some(m => scriptAreas(state, marriageRealmOf(m)).includes(r.area));
-            return !mine && !married || rival > mine;
+            const mine = effectiveInfluence(state, mat, r.area), rival = Math.max(0, ...Object.values(state.mats).filter(m => m !== mat).map(m => effectiveInfluence(state, m, r.area)));
+            return !mine || rival > mine;
         });
     const most = Math.max(0, ...rows.map(r => r.vassals.length));
     return rows.filter(r => r.vassals.length === most);
@@ -16548,7 +16634,8 @@ function scriptWarFlow(state, task) {
                 const nearCaller = from.bot ? [] : [...scriptAreas(state, from.id), ...scriptAdjacent(state, scriptAreas(state, from.id), true)];
                 const neighbours = new Set([...nearCaller, ...scriptAreas(state, enemy), ...scriptAdjacent(state, scriptAreas(state, enemy), true)]);
                 const cost = !from.bot && scenarioOf(state)?.rules?.permanentAlliance?.includes(from.id) && scenarioOf(state).rules.permanentAlliance.includes(ally) ? 0 : s.defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
-                if (!scriptAreas(state, ally).some(a => neighbours.has(a)) || scriptAreas(state, ally).reduce((n, a) => n + influenceIn(from, a), 0) < cost) continue;
+                const payment = influenceCost(state, from, cost, scriptAreas(state, ally));
+                if (!scriptAreas(state, ally).some(a => neighbours.has(a)) || (EUNpr.isDistant(state, ally) ? from.colonists || 0 : payment.available) < payment.price) continue;
             }
             q(ask([{ id: 'yes', label: 'Позвать союзника · ' + realmTitle(ally), steps: [fx('eventCtA', spec)] }, { id: 'no', label: 'Не звать', steps: [] }]));
         } return true;
@@ -16894,7 +16981,7 @@ function scriptPoliticalEffect(state, task) {
                 if (target.includes(row.at)) { paths.push({ id: node.id, label: node.name, path: row.path.filter(a => !target.includes(a)) }); break; }
                 for (const a of state.adjacency[row.at] || []) {
                     if (EURules.isOffLimits(state, a)) continue;
-                    const held = scriptAreas(state, mat.id).includes(a) || influenceIn(mat, a) > 0;
+                    const held = scriptAreas(state, mat.id).includes(a) || effectiveInfluence(state, mat, a) > 0;
                     if (!held && !eligible.has(a) && !target.includes(a)) continue;
                     const path = held || target.includes(a) ? row.path : row.path.concat(a);
                     if (path.length <= s.maximum) queue.push({ at: a, path });
@@ -16909,7 +16996,7 @@ function scriptPoliticalEffect(state, task) {
         if (!mat) return true;
         const adjacent = scriptSelect(state, task, { kind: 'realms', npr: true, near: 'self' }).map(r => r.id);
         const ids = EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && (adjacent.includes(r.id)
-            || scriptAreas(state, r.id).some(a => EUGeography.area(a, state)?.hre !== 'outside' && !areaLeftHre(state, a) && influenceIn(mat, a) >= 3)))
+            || scriptAreas(state, r.id).some(a => EUGeography.area(a, state)?.hre !== 'outside' && !areaLeftHre(state, a) && effectiveInfluence(state, mat, a) >= 3)))
             .filter(r => scriptTokenEligible(state, task, r.id, 'alliance') || scriptTokenEligible(state, task, r.id, 'marriage')).map(r => r.id);
         if (!s.stage) q(pick('heirs', { kind: 'realms', ids }, 2), { ...s, stage: 'resolve' });
         else q(...(mem.heirs || []).flatMap(id => [relation('marriage', [id]), relation('alliance', [id])]),
@@ -16942,7 +17029,7 @@ function scriptPoliticalEffect(state, task) {
         q(fx('replaceInfluence', { from: owner, area }), { ...s, chosen: null, count: s.count - 1 }); return true;
     }
     if (s.op === 'purchasePrussia') {
-        if (!mat || !(mat.claims.includes('PRUSSIA') || influenceIn(mat, 'PRUSSIA') >= 2) || mat.ducats < 5) return true;
+        if (!mat || !(mat.claims.includes('PRUSSIA') || effectiveInfluence(state, mat, 'PRUSSIA') >= 2) || mat.ducats < 5) return true;
         const rows = scriptSelect(state, task, { kind: 'provinces', areas: ['PRUSSIA'] })
             .filter(r => r.owner !== mat.id && r.owner && !warBetween(state, mat.id, r.owner) && !r.occupiedBy);
         if (!s.chosen) { if (rows.length) q(may(choose(rows.map(r => ({ id: r.id, label: r.label, steps: [{ ...s, chosen: r.id }] }))))); return true; }
@@ -17858,20 +17945,9 @@ function applyDisloyal(state, activeSeat) {
         }
         let best = null;
         for (const [area, vassals] of byArea) {
-            const mine = influenceIn(mat, area);
-            const rivals = matsAtTable(state)
-                .filter(x => x.mat.id !== mat.id)
-                .map(x => influenceIn(x.mat, area))
-                .reduce((n, v) => Math.max(n, v), 0);
-            // §11.2: a Royal Marriage counts as Influence in the partner's Capital Area.
-            const married = (mat.marriages || []).some(m => {
-                const partner = matOf(state, marriageRealmOf(m));
-                return partner && String(capitalOf(partner) || '').toUpperCase() === area;
-            });
-            // "with either no Influence/Royal Marriage, or with fewer Influence in
-            // the Area than any Opponent": holding Influence (or a marriage) is
-            // enough unless an Opponent holds more than this Realm.
-            if ((mine > 0 || married) && rivals <= mine) continue;
+            const mine = effectiveInfluence(state, mat, area);
+            const rivals = Math.max(0, ...matsAtTable(state).filter(x => x.mat !== mat).map(x => effectiveInfluence(state, x.mat, area)));
+            if (mine > 0 && rivals <= mine) continue;
             if (!best || vassals.length > best.vassals.length) best = { area, vassals };
         }
         if (!best) continue;
@@ -18071,7 +18147,7 @@ function scoreBattleground(state, area, cfg) {
         }
         // "At least 1 Alliance/Royal Marriage there": a partner of this Realm that
         // holds something in the Area.
-        const partners = [...(mat.alliances || []), ...(mat.marriages || [])];
+        const partners = [...(mat.alliances || []), ...(mat.marriages || []).map(marriageRealmOf)];
         const there = partners.some(id => {
             const other = matsAtTable(state).find(x => x.mat.id === id);
             if (other) {

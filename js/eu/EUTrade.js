@@ -259,11 +259,7 @@ const EUTrade = {
         for (const v of (mat.vassals || [])) {
             if (String(v.area || '').toUpperCase() === key) return true;
         }
-        for (const cube of (mat.influence || [])) {
-            const where = cube && cube.area ? EUGeography.areaName(cube.area, state) : null;
-            if (where && String(where).toUpperCase() === key) return true;
-        }
-        return false;
+        return EURules.effectiveInfluence(state, mat, key) > 0;
     },
 
     /**

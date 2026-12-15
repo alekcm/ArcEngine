@@ -234,6 +234,8 @@ const EURulesData = {
         // page 14, Convert node 3: "Convert Area to State Religion. Score 2
         // [Prestige]" — the same area the table's own `convertArea` prices.
         CONVERT_PRESTIGE: 2,
+        CHANGE_RELIGION_PRESTIGE: 3,
+        CHANGE_RELIGION_POWER: 1,
         // page 14, Focus node 2: "Now has 2/3 [Cubes] in this Focus area?" — the
         // difficulty rows print the number (2 or 3); 3 is the Hard row this build
         // defaults a bot to.
@@ -943,6 +945,7 @@ const EURulesData = {
         CHANGE_MARRIAGE: 1,
         CHANGE_INFLUENCE: 5,
         CHANGE_UNREST: 1,
+        COUNTER_REFORM_ADM: 3,
         // §15 Orthodox Ability: 1 Administrative Power off raising Stability from
         // -1 to 0 or from 0 to +1.
         ORTHODOX_STABILITY_DISCOUNT: 1,

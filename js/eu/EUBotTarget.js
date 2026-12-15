@@ -403,10 +403,10 @@ EUBotTarget.areasOf = function areasOf(state, realmId) {
     return EUNpr.areaNames(state, realmId).map(a => String(a).toUpperCase());
 };
 
-/** How many of this bot's Influence cubes stand in those Areas. */
+/** Effective Influence in these Areas, including Marriage at the Capital. */
 EUBotTarget.influenceOn = function influenceOn(state, mat, areas) {
     const want = new Set((areas || []).map(a => String(a).toUpperCase()));
-    return (mat.influence || []).filter(i => want.has(String(i.area || '').toUpperCase())).length;
+    return [...want].reduce((n, area) => n + EURules.effectiveInfluence(state, mat, area), 0);
 };
 
 /** "Owner of target's Capital": the Realm that holds the capital Area now. */

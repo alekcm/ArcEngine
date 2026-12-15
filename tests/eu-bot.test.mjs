@@ -426,13 +426,13 @@ test('Дипломатия: аннексия NPR по узлу 4 даёт пре
     // An NPR whose Capital Area one Realm prints, so its land is on the map.
     const area = P.Npr.areaNames(state, 'scotland')[0];
     mat.influence = [{ area, value: 4 }];
-    const res = P.R.apply(state, { t: 'botAnnex', realm: 'scotland', tax: 3 }, { seat: 2 });
+    const res = P.R.apply(state, { t: 'botAnnex', realm: 'scotland', tax: P.Npr.baseTax(state, 'scotland') }, { seat: 2 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(mat.prestige, prestige + P.Data.BOT.ANNEX_PRESTIGE, '3 престижа за аннексию');
     assert.ok((mat.towns || []).length > towns, 'города NPR стали нашими');
     // The chart spends "Base Tax + Opponent [Influence]" — here the tax alone.
     const left = mat.influence.filter(i => i.area === area).reduce((n, i) => n + i.value, 0);
-    assert.equal(left, 4 - 3, 'влияние списано на сумму аннексии');
+    assert.equal(left, 0, 'влияние списано за четыре действительные провинции Шотландии, не за присланные клиентом 3');
     // Only an NPR can be annexed by this chart.
     state.turn.seat = 2;
     const pr = P.R.apply(state, { t: 'botAnnex', realm: 'france' }, { seat: 2 });

@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations or diplomatic-trades
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations, diplomatic-trades or relation-losses
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades', 'relation-losses'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -1372,6 +1372,93 @@ try {
         assert.deepEqual(await ag.evaluate(() => EUGame3D.view.hand.map(c => c.deck)), ['ADM']);
         note('DIPLOMATIC-SAVED-DRAW-UI', { acceptedSaleLoadedBeforeLastDraw: true, noRepeatedCostsOrCoreLoss: true, privateMobileForm: true, exactlyOneTurn: true });
         await ah.close(); await ag.close();
+    }
+
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'relation-losses') {
+        function table() {
+            const P = contentTable(['austria', 'france', 'castile']); P.s.turn.age = 2;
+            for (const m of Object.values(P.s.mats)) Object.assign(m, { marriages: [], alliances: [], activeAllies: [], influence: [], vassals: [],
+                armies: [], units: [], prestige: 1, stability: 1, monarch: { adm: 8, dip: 8, mil: 8 }, emperor: false });
+            P.s.areaFaiths = Object.fromEntries(P.get('EUGeography').snapshot(P.s).areas.map(a => [a.name, 'orthodox']));
+            Object.assign(P.s.areaFaiths, { AUSTRIA: 'catholic', SEINE: 'catholic', LOMBARDY: 'catholic', WIELKOPOLSKA: 'catholic', FINLAND: 'catholic', BOHEMIA: 'protestant', SAXONY: 'protestant' });
+            const m = P.s.mats[0]; m.religion = 'catholic'; m.towns = m.towns.filter(t => t.area === 'AUSTRIA');
+            m.marriages = ['milan', { realm: 'france', disputed: true }, 'castile']; P.s.mats[1].marriages = [{ realm: 'austria', disputed: true }]; P.s.mats[2].marriages = ['austria'];
+            m.influence = [{ area: 'WIELKOPOLSKA', value: 3 }, { area: 'FINLAND', value: 3 }]; return P;
+        }
+        async function choose(p, values) {
+            await p.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+            const form = p.locator('[data-content-form=answerEvent]'); await form.locator('[data-content-reward]').selectOption('resolve');
+            assert.equal(await form.locator('[data-content-target=pick]').count(), values.length);
+            for (const [i, value] of values.entries()) await form.locator('[data-content-target=pick]').nth(i).selectOption(value);
+            await intent(p, () => form.locator('button[type=submit]').click());
+        }
+        async function drawer(p) { await p.locator('[data-tab=diplo]').click(); await p.locator('.relation-maintenance > summary').click(); }
+        async function forged(p, cmd) {
+            const n = await p.evaluate(() => rejections.length); await p.evaluate(c => EUNet.send(c), cmd); await p.waitForFunction(n => rejections.length > n, n);
+        }
+        const P = table(), host = await open(); await load(host, P); await pause(host); await drawer(host);
+        const rf = host.locator('[data-state-religion]'); await rf.locator('[data-state-faith]').selectOption('protestant');
+        await host.screenshot({ path: path.join(output, 'relation-losses-drawer.png'), timeout: 90000 });
+        await intent(host, () => rf.locator('button[type=submit]').click());
+        assert.deepEqual(await host.locator('[data-content-target=pick] option').evaluateAll(xs => xs.map(x => x.value).filter(Boolean)), ['milan', 'france']);
+        const first = await host.evaluate(() => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id,
+            decision: EUGame3D.view.eventResolution.decision.token, reward: 'resolve', targets: { pick: ['france'] } }));
+        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Relation observer'), await host.evaluate(() => EUNet.code));
+        await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
+        assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 0); await forged(guest, first);
+        await choose(host, ['france']); await forged(host, first);
+        assert.equal(await host.evaluate(() => EUGame3D.view.mats[1].marriages.length), 0);
+        await choose(host, ['FINLAND', 'FINLAND', 'FINLAND', 'WIELKOPOLSKA']);
+        await choose(host, ['BOHEMIA', 'BOHEMIA', 'SAXONY', 'SAXONY']); await choose(host, ['Steiermark']);
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await host.evaluate(() => ({ faith: EUGame3D.view.mats[0].religion, prestige: EUGame3D.view.mats[0].prestige,
+            stability: EUGame3D.view.mats[0].stability, turn: EUGame3D.view.turn.seat, marriages: EUGame3D.view.mats[0].marriages,
+            removed: EUGame3D.view.log.findLast(l => l.kind === 'religion').data.influence.removed })),
+            { faith: 'protestant', prestige: -1, stability: 0, turn: 1, marriages: ['milan', 'castile'], removed: 4 });
+        note('STATE-RELIGION-UI', { actualDrawer: true, nonFirstDisputedPRMarriage: true, reciprocalLoss: true, foreignAreaInfluence: true,
+            marriageDiscount: 1, selectedUnrest: true, privateChoices: true, replayAndForeignAnswerRejected: true, exactlyOneTurn: true });
+        await host.close(); await guest.close();
+
+        const S = table(); success(S.run({ t: 'stateReligion', religion: 'protestant' })); success(answer(S, 'resolve', { pick: ['france'] }));
+        success(answer(S, 'resolve', { pick: ['FINLAND', 'FINLAND', 'FINLAND', 'WIELKOPOLSKA'] }));
+        const mobile = await open({ width: 460, height: 920 }); await load(mobile, S); await pause(mobile);
+        assert.equal(await mobile.locator('[data-content-target=pick]').count(), 4);
+        assert.equal(await mobile.evaluate(() => EUGame3D.view.mats[0].prestige), -1);
+        await mobile.screenshot({ path: path.join(output, 'relation-losses-saved-religion-mobile.png'), timeout: 90000 });
+        assert.equal(await mobile.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        await choose(mobile, ['SAXONY', 'SAXONY', 'SAXONY', 'BOHEMIA']); await choose(mobile, ['Österreich']);
+        await mobile.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.equal(await mobile.evaluate(() => EUGame3D.view.mats[0].prestige), -1); assert.equal(await mobile.evaluate(() => EUGame3D.view.turn.seat), 1);
+        assert.equal(await mobile.evaluate(() => EUGame3D.view.log.filter(l => l.kind === 'religion').length), 1);
+        note('STATE-RELIGION-SAVED-MOBILE', { actualSaveLoad: true, completedChoiceNotReplayed: true, selectedRelocationAndUnrest: true, noOverflow: true });
+        await mobile.close();
+
+        const C = table(); C.s.areaFaiths.BOHEMIA = 'counter-reformed'; const counter = await open(); await load(counter, C); await pause(counter); await drawer(counter);
+        const cf = counter.locator('[data-state-religion]'); await cf.locator('[data-state-faith]').selectOption('counter-reformed');
+        await intent(counter, () => cf.locator('button[type=submit]').click()); await counter.waitForFunction(() => EUGame3D.view.turn.seat === 1);
+        assert.deepEqual(await counter.evaluate(() => ({ adm: EUGame3D.view.mats[0].monarch.adm, prestige: EUGame3D.view.mats[0].prestige,
+            stability: EUGame3D.view.mats[0].stability, marriageCount: EUGame3D.view.mats[0].marriages.length, capitalFaith: EUGame3D.view.religion.faiths.AUSTRIA })),
+            { adm: 5, prestige: 1, stability: 1, marriageCount: 3, capitalFaith: 'counter-reformed' });
+        note('COUNTER-REFORMATION-UI', { actualDrawer: true, threeADM: true, capitalToken: true, noOrdinaryPenalties: true }); await counter.close();
+
+        const T = table(), m = T.s.mats[0]; m.alliances = ['venice']; m.marriages = ['venice'];
+        m.influence = [{ area: 'VENETIA', value: 3 }, { area: 'LOMBARDY', value: 3 }, { area: 'FINLAND', value: 1 }];
+        const ties = await open(); await load(ties, T); await pause(ties); await drawer(ties);
+        const tf = ties.locator('[data-cut-ties]'); await tf.locator('[data-cut-influence=LOMBARDY]').check();
+        await tf.locator('[data-cut-influence=LOMBARDY]').locator('xpath=ancestor::label').locator('[data-cut-count]').fill('1');
+        await tf.locator('[data-cut-alliance=venice]').check();
+        await intent(ties, () => tf.locator('[data-cut-submit]').click());
+        assert.equal(await ties.locator('[data-content-target=pick]').count(), 4);
+        assert.deepEqual(await ties.evaluate(() => EUGame3D.view.mats[0].alliances), ['venice']);
+        assert.equal(await ties.evaluate(() => EUGame3D.view.mats[0].influence.find(r => r.area === 'LOMBARDY').value), 3);
+        await ties.screenshot({ path: path.join(output, 'relation-losses-cut-ties.png'), timeout: 90000 });
+        await choose(ties, ['VENETIA', 'VENETIA', 'VENETIA', 'LOMBARDY']); await ties.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await ties.evaluate(() => ({ alliances: EUGame3D.view.mats[0].alliances, marriages: EUGame3D.view.mats[0].marriages,
+            influence: EUGame3D.view.mats[0].influence, stability: EUGame3D.view.mats[0].stability, turn: EUGame3D.view.turn.seat })),
+            { alliances: [], marriages: ['venice'], influence: [{ area: 'FINLAND', value: 1 }, { area: 'LOMBARDY', value: 1 }], stability: 1, turn: 0 });
+        note('CUT-TIES-UI', { actualCheckboxesAndPartialCount: true, noMutationBeforeSelectedPenalty: true, fourCubeMarriageDiscount: true, truceAndMinorTurn: true });
+        await ties.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

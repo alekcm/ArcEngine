@@ -148,7 +148,8 @@ test('Change State Religion: с эпохи II, цена и последстви�
     poland.religion = 'catholic';
     poland.prestige = 4;
     poland.stability = 1;
-    poland.marriages = ['castile'];
+    poland.marriages = ['castile']; poland.vassals = [];
+    state.areaFaiths.BOHEMIA = 'protestant';
     poland.towns = [{ name: 'Poznań', area: 'WIELKOPOLSKA', size: 'small' },
         { name: 'Kraków', area: 'MAZOVIA & MALOPOLSKA', size: 'large' }];
     poland.influence = [{ area: 'WIELKOPOLSKA', value: 2 }, { area: 'FINLAND', value: 3 }];
@@ -166,10 +167,9 @@ test('Change State Religion: с эпохи II, цена и последстви�
     assert.equal(poland.prestige, 2);
     assert.equal(poland.stability, 0);
     assert.equal(poland.marriages.length, 0);
-    // 5 Influence out of the Areas of the abandoned faith — WIELKOPOLSKA held 2,
-    // and FINLAND is Catholic too but Poland holds nothing there.
-    assert.equal(data.influence.removed, 2);
-    assert.ok(data.influence.into, 'снятое влияние кладётся в область новой веры');
+    // Any old-faith Area qualifies: Poland need not own land in FINLAND.
+    assert.equal(data.influence.removed, 5);
+    assert.deepEqual(JSON.parse(JSON.stringify(data.influence.into)), Array(5).fill('BOHEMIA'));
     // 1 Unrest in each own Area of the abandoned faith, and the Rebel Dice.
     assert.equal(data.unrest.map(u => u.area).sort().join(', '), 'MAZOVIA & MALOPOLSKA, WIELKOPOLSKA');
     assert.equal(data.unrest.map(u => u.name).sort().join(', '), 'Kraków, Poznań');

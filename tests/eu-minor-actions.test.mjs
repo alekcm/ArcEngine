@@ -122,7 +122,7 @@ test('§5.2 Cut Ties returns Influence and a Claim to the Supply', () => {
     mat.claims = ['MACEDONIA'];
     const turn = P.R.apply(state, { t: 'cutTies', influence: ['THRACE'], claims: ['MACEDONIA'] }, { seat: 0 });
     assert.equal(turn.ok, true, turn.reason);
-    assert.deepEqual(mat.influence.map(i => i.area), ['SEINE']);
+    assert.deepEqual(JSON.parse(JSON.stringify(mat.influence.map(i => i.area))), ['SEINE']);
     assert.deepEqual(mat.claims, []);
     const bad = P.R.apply(state, { t: 'cutTies', claims: ['MACEDONIA'] }, { seat: 0 });
     assert.equal(bad.ok, false);

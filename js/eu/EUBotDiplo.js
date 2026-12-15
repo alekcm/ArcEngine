@@ -25,7 +25,7 @@ const EUBotDiplo = {
      * The candidate NPRs adjacent to the Bot, by the page's own filter: an NPR
      * next to the Bot's land, "Ignore all Distant NPRs".
      * @returns {{id:string, areas:string[], capital:string|null, tax:number, married:boolean,
-     *   ally:boolean, spaces:number, cubes:number, adjacent:boolean}[]}
+     *   ally:boolean, spaces:number, cubes:number, influence:number, adjacent:boolean}[]}
      */
     around(state, mat) {
         const out = [];
@@ -64,9 +64,9 @@ const EUBotDiplo = {
         const list = areas || EUBotDiplo.openAreas(state, id);
         const realm = (EU_DATA.realms && EU_DATA.realms.realms || []).find(r => r.id === id) || null;
         const capital = EUGeography.capitalArea(realm, state);
-        // "Base Tax" of a Realm: the printed tax of its setup row (an NPR prints a
-        // Capital Area and a Base Tax — §13), never a sum invented here.
-        const tax = Number((realm && realm['tax' + EUGeography.year(state)]) || 0);
+        // §13: current NPR Towns and extra Manpower, not a stale opening tax
+        // after it has lost Provinces or received an Event token.
+        const tax = EUNpr.baseTax(state, id);
         // §11.2: a Marriage token may sit as a string (old shape) or an object with
         // its Disputed Succession side up — either way the Realm is Married to it.
         const married = (mat.marriages || []).some(m => (m && typeof m === 'object' ? m.realm : m) === id);
@@ -74,7 +74,8 @@ const EUBotDiplo = {
         let spaces = 0;
         for (const a of list) spaces += Math.max(0, EURulesData.DIPLO.INFLUENCE_MAX - EUBotDiplo.cubesIn(state, mat, a));
         const cubes = list.reduce((n, a) => n + EUBotDiplo.cubesIn(state, mat, a), 0);
-        return { id, areas: list, capital, tax, married, ally, spaces, cubes, adjacent: !!adjacent };
+        const influence = list.reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
+        return { id, areas: list, capital, tax, married, ally, spaces, cubes, influence, adjacent: !!adjacent };
     },
 
     /**
@@ -168,11 +169,11 @@ const EUBotDiplo = {
         }
         if (EUBotDiplo.atWar(state, row.id)) return { ok: false, why: 'цель в войне' };
         if (row.ally) return { ok: false, why: 'уже союзник' };
-        const mine = row.areas.reduce((n, a) => n + EUBotDiplo.cubesIn(state, mat, a), 0);
+        const mine = row.areas.reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
         for (const otherId of EUBotDiplo.alliesOf(state, row.id)) {
             if (otherId === mat.id) continue;
             const ally = Object.values(state.mats || {}).find(m => m && m.id === otherId);
-            const theirs = ally ? row.areas.reduce((n, a) => n + EUBotDiplo.cubesIn(state, ally, a), 0)
+            const theirs = ally ? row.areas.reduce((n, a) => n + EURules.effectiveInfluence(state, ally, a), 0)
                 : EUBotDiplo.influenceOf(state, otherId, row.areas);
             if (theirs >= mine) return { ok: false, why: 'у союзника цели не меньше влияния' };
         }
@@ -196,12 +197,11 @@ const EUBotDiplo = {
         const seat = Object.values(state.mats || {}).find(m => m && m.id === realmId);
         if (!seat) return 0;
         const want = new Set((areas || []).map(a => String(a).toUpperCase()));
-        return (seat.influence || []).filter(i => want.has(String(i.area).toUpperCase()))
-            .reduce((n, i) => n + (i.value || 0), 0);
+        return [...want].reduce((n, area) => n + EURules.effectiveInfluence(state, seat, area), 0);
     },
 
     /**
-     * "Opponent [Influence] in NPR's Areas" (node 4): the cubes of every Realm the
+     * "Opponent [Influence] in NPR's Areas" (node 4): Influence of every Realm the
      * Bot is at War with. "Ignore >Papal States and Imperial [Influence]".
      */
     opponentInfluence(state, mat, areas) {
@@ -210,8 +210,7 @@ const EUBotDiplo = {
         for (const other of Object.values(state.mats || {})) {
             if (!other || other === mat) continue;
             if (!EUBotDiplo.atWar(state, mat.id) || !EUBotDiplo.enemies(state, mat).includes(other.id)) continue;
-            n += (other.influence || []).filter(i => want.has(String(i.area).toUpperCase()))
-                .reduce((s, i) => s + (i.value || 0), 0);
+            n += [...want].reduce((sum, area) => sum + EURules.effectiveInfluence(state, other, area), 0);
         }
         return n;
     },
@@ -320,7 +319,7 @@ const EUBotDiplo = {
             // 3. "2+ [Influence] and no [Alliance] in any NPR adjacent to Bot?"
             case N.INFLUENCE: {
                 const withInfluence = adjacent.filter(r => !r.ally && r.areas.length
-                    && r.cubes >= EURulesData.BOT.DIPLO_INFLUENCE_NEEDED);
+                    && r.influence >= EURulesData.BOT.DIPLO_INFLUENCE_NEEDED);
                 if (withInfluence.length) {
                     const row = D.preferMarried(D.highestTax(withInfluence))[0];
                     turn.targets = [row.id];
@@ -332,7 +331,7 @@ const EUBotDiplo = {
                     }
                     return D.influenceStep(state, mat, row, N.INFLUENCE_ADD, turn, possible.why);
                 }
-                const thin = around.filter(r => r.ally && r.cubes < EURulesData.BOT.DIPLO_INFLUENCE_NEEDED);
+                const thin = around.filter(r => r.ally && r.influence < EURulesData.BOT.DIPLO_INFLUENCE_NEEDED);
                 if (thin.length) {
                     const pool = D.highestTax(thin);
                     const near = pool.filter(r => r.adjacent);
@@ -434,8 +433,8 @@ const EUBotDiplo = {
      */
     annexStep(state, mat, row, node, turn) {
         const need = row.tax + EUBotDiplo.opponentInfluence(state, mat, row.areas);
-        const have = (row.areas || []).reduce((n, a) => n + EUBotDiplo.cubesIn(state, mat, a), 0);
-        if (have >= need) {
+        const have = (row.areas || []).reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
+        if (have >= need && row.cubes >= Math.max(0, need - Number(row.married))) {
             return { step: 'annex', next: null, node, target: row.id, need, have,
                 prestige: EURulesData.BOT.ANNEX_PRESTIGE,
                 why: 'узел ' + node + ' + 4: влияния ' + have + ' ≥ ' + need + ' — аннексия' };
@@ -564,7 +563,7 @@ const EUBotDiplo = {
             if (!free.length) { why = 'узел 11: у ' + rolled.target + ' нет свободного места'; continue; }
             // "Has [Influence] < target's Base Tax?" — the Bot's cubes in the
             // target's Areas against the printed Base Tax of the Realm.
-            const have = (row.areas || []).reduce((n, a) => n + EUBotDiplo.cubesIn(state, mat, a), 0);
+            const have = (row.areas || []).reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
             if (have >= row.tax) {
                 why = 'узел 11: влияния ' + have + ' уже не меньше налога ' + row.tax + ' державы ' + rolled.target;
                 continue;

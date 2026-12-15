@@ -684,16 +684,18 @@ const EUNpr = {
         return boards[0] !== 'WE' && boards.every(b => b === 'DC' || b === 'DISTANT');
     },
 
+    /** Current Overlord id, including explicit release of a printed Vassal.
+     * @returns {string|null} */
+    overlord(state, id) {
+        return Object.hasOwn(state.nprOverlords || {}, id) ? state.nprOverlords[id] : this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
+    },
+
     /**
      * The Provinces that count for an NPR in War and Peace: its own and its
      * Vassals' (§13.2 "An NPR's Vassal Provinces count as part of their Overlord's
      * Realm for all purposes during War and Peace Resolution").
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
-    overlord(state, id) {
-        return Object.hasOwn(state.nprOverlords || {}, id) ? state.nprOverlords[id] : this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
-    },
-
     allProvinces(state, id) {
         this.claimedBy(state);
         const out = this.provinces(state, id).slice();

@@ -694,3 +694,8 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .deal-province-price button { padding: 6px; }
 .content-event [data-withdraw-diplomacy] { padding: 8px 12px; color: var(--gold); background: #263c35; border: 1px solid var(--line); border-radius: 3px; }
 .diplomatic-transactions [hidden] { display: none; }
+
+.relation-maintenance { margin: 16px 0; padding: 12px; border: 1px solid var(--line); border-radius: 5px; }
+.relation-maintenance > summary { color: var(--gold); cursor: pointer; }
+.content-diplomacy .ties-cubes { display: grid; grid-template-columns: minmax(0, 1fr) 60px; align-items: center; gap: 8px; }
+.ties-cubes input[type=number] { width: 100%; box-sizing: border-box; padding: 7px; color: var(--text); background: #12292b; border: 1px solid var(--line); border-radius: 3px; }

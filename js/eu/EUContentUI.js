@@ -89,12 +89,30 @@ const EUContentUI = {
             <p><strong>Союзы · ${d.alliances.length}/${d.maxAlliances}</strong><small>${partners(d.alliances)}</small></p>
             <small>Все части соглашения требуют согласия другой стороны. Плата списывается только после принятия. Во время войны разрешена только денежная помощь.</small>
             ${this.diplomaticTrades(view)}
+            ${this.relationActions(view)}
             ${form('royalMarriage', 'Брак с игроком · 1 DIP', opts.marriage.map(id => ({ id, name: name(id), combined: opts.combined.includes(id) })),
                 '<label>Тип карты за брак<select data-relation-deck><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select></label><label class="relation-combined"><input type="checkbox" data-relation-alliance disabled>Также союз · ещё 1 DIP, тот же ход</label>')}
             ${form('alliance', 'Союз с игроком · 1 DIP', opts.alliance.map(id => ({ id, name: name(id) })))}
             ${form('forgeAlliance', 'Forge Alliance · союз с NPR', opts.forge.map(r => ({ id: r.id, name: r.name + ' · ' + r.price + ' DIP' })))}
             <small>Для Forge нужны свободный жетон, минимум 2 влияния и мир; для перехвата — строго больше влияния, чем у прежнего союзника.</small>
         </section>`;
+    },
+    relationActions(view) {
+        const d = view.diplo?.relationActions, esc = v => this.escape(v), costs = view.religion?.steps;
+        if (!d) return '';
+        const faith = { catholic: 'Католицизм', protestant: 'Протестантизм', 'counter-reformed': 'Контрреформированный католицизм' };
+        return `<details class="relation-maintenance"><summary>Религия и разрыв связей</summary>
+            <form data-state-religion><h4>Государственная религия</h4>
+                <small>Обычная смена: −${costs?.change.prestige} престижа, −${costs?.change.stability} стабильности; затем выбор брака, перенос влияния и Unrest. Контрреформация: ${costs?.change.counterReformed} ADM, без этих последствий.</small>
+                <label>Новая вера<select data-state-faith ${d.religion.length ? 'required' : 'disabled'}><option value="">${d.religion.length ? 'Выберите…' : 'Нет доступного перехода'}</option>${d.religion.map(f => `<option value="${esc(f)}">${esc(faith[f])}</option>`).join('')}</select></label>
+                <button type="submit" ${d.religion.length ? '' : 'disabled'}>Сменить веру · действие</button></form>
+            <form data-cut-ties><h4>Разрыв связей · малое действие</h4>
+                <small>Вернуть свои кубики/Claims или расторгнуть союз. Браки и Core-токены здесь не снимаются. Плата за мирный союз — до ${d.cost.influence} влияния с учётом браков; за воюющего союзника — всё влияние и ${d.cost.stability} стабильности. После разрыва действует перемирие.</small>
+                ${d.influence.map(r => `<label class="ties-cubes"><span><input type="checkbox" data-cut-influence="${esc(r.area)}"> ${esc(r.area)} · ${r.count} куб.</span><input type="number" data-cut-count min="1" max="${r.count}" value="1" step="1" disabled required aria-label="Вернуть кубики: ${esc(r.area)}"></label>`).join('')}
+                ${d.claims.map(a => `<label class="relation-combined"><input type="checkbox" data-cut-claim="${esc(a)}">Claim · ${esc(a)}</label>`).join('')}
+                ${d.alliances.map(r => `<label class="relation-combined"><input type="checkbox" data-cut-alliance="${esc(r.id)}">${esc(r.name)}${r.atWar ? ' · воюет' : ' · в мире'}</label>`).join('')}
+                ${!d.influence.length && !d.claims.length && !d.alliances.length ? '<small>Сейчас нет доступных связей для разрыва.</small>' : ''}
+                <button type="submit" data-cut-submit disabled>Вернуть жетоны / расторгнуть союзы</button></form></details>`;
     },
     /** Monetary/territorial agreements use one partner and one saved consent.
      * All candidates, costs and limits below come from the server projection. */
@@ -177,6 +195,21 @@ const EUContentUI = {
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const form of root.querySelectorAll('[data-state-religion]')) form.addEventListener('submit', event => {
+            event.preventDefault(); const religion = form.querySelector('[data-state-faith]').value;
+            if (religion) send({ t: 'stateReligion', religion });
+        });
+        for (const form of root.querySelectorAll('[data-cut-ties]')) {
+            form.addEventListener('change', () => {
+                for (const input of form.querySelectorAll('[data-cut-influence]')) input.closest('label').querySelector('[data-cut-count]').disabled = !input.checked;
+                form.querySelector('[data-cut-submit]').disabled = !form.querySelector('input[type=checkbox]:checked');
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault(); if (!form.checkValidity()) return;
+                send({ t: 'cutTies', influence: [...form.querySelectorAll('[data-cut-influence]:checked')].map(input => ({ area: input.dataset.cutInfluence, count: Number(input.closest('label').querySelector('[data-cut-count]').value) })),
+                    claims: [...form.querySelectorAll('[data-cut-claim]:checked')].map(i => i.dataset.cutClaim), alliances: [...form.querySelectorAll('[data-cut-alliance]:checked')].map(i => i.dataset.cutAlliance) });
+            });
+        }
         for (const button of root.querySelectorAll('[data-withdraw-diplomacy]')) button.addEventListener('click', () => send({ t: 'withdrawDiplomacy', event: button.dataset.withdrawDiplomacy }));
         for (const form of root.querySelectorAll('[data-diplomatic-deal]')) {
             const realm = form.querySelector('[data-deal-realm]'), parties = [...form.querySelectorAll('[data-deal-party]')], submit = form.querySelector('[data-deal-submit]');

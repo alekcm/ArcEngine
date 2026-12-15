@@ -572,9 +572,7 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
                 why: line + ': цель не годится (' + gate.why + '), к узлу 5' };
         }
         if (EUNpr.isNpr(state, realmId)) {
-            const there = areasOf(state, realmId).reduce((n, a) => n + (mat.influence || [])
-                .filter(i => String(i.area).toUpperCase() === a)
-                .reduce((k, i) => k + (i.value || 0), 0), 0);
+            const there = areasOf(state, realmId).reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
             if (there >= EURulesData.BOT.NPR_INFLUENCE_LIMIT) {
                 return { step: 'end', page: PAGE.MILITARY, node: N.ELIGIBLE, die,
                     why: line + ': у цели ' + there + ' влияния бота (предел '
@@ -709,9 +707,7 @@ EUBot.marchToWar = function marchToWar(state, mat, realm, opts = {}) {
     const mine = landCount(mat);
     // 7: "Bot has < 4 [Influence] in target's Areas if it is an NPR".
     if (EUNpr.isNpr(state, realm)) {
-        const there = areasOf(state, realm)
-            .reduce((n, a) => n + (mat.influence || []).filter(i =>
-                String(i.area).toUpperCase() === a).reduce((k, i) => k + (i.value || 0), 0), 0);
+        const there = areasOf(state, realm).reduce((n, a) => n + EURules.effectiveInfluence(state, mat, a), 0);
         if (there >= EURulesData.BOT.NPR_INFLUENCE_LIMIT) {
             return { step: 'end', node: N.ELIGIBLE, page: PAGE.MILITARY,
                 why: 'у цели ' + there + ' влияния бота (предел ' + EURulesData.BOT.NPR_INFLUENCE_LIMIT

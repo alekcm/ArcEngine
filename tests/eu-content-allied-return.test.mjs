@@ -95,7 +95,7 @@ test('foreign, forged, stale, under/over-count, over-capacity and extra-field an
 });
 
 test('projection is read-only and only the owner sees pending options, not host, spectator or another recipient', () => {
-    const P = table(['france', 'england', 'castile'], 1); P.s.mats[1].hasPassed = true; cut(P, ['portugal'], 1);
+    const P = table(['france', 'england', 'castile'], 1); P.s.mats[1].hasPassed = true; beginScript(P, [{ who: 'england', step: { op: 'removeRelation', type: 'alliance', target: 'portugal' } }]);
     const before = JSON.stringify(P.s), V = P.get('EUView');
     for (const seat of [0, 2, -1]) {
         const view = V.build(P.s, seat);
@@ -132,7 +132,7 @@ test('losses are capped by surviving black cubes, not replaced with Regular casu
     const regulars = nonBlack(m); cut(P);
     assert.equal(P.s.contentEvent, null); assert.equal(black(m), 0); assert.equal(m.manpowerAvailable, 4);
     assert.deepEqual(nonBlack(m), regulars); assert.equal(m.manpowerExhausted, 3); consistent(m);
-    const log = P.s.log.find(r => r.kind === 'alliedReturn').data;
+    const log = P.s.log.find(r => r.kind === 'cutTies').data.steps.find(s => s.op === 'returnAlliedUnits');
     assert.equal(log.required, 3); assert.equal(log.returned, 2);
 });
 
