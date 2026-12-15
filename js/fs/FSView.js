@@ -705,8 +705,8 @@ const FSView = {
         if (type === 'gas') {
             ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, '#2a2033');
         } else if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'necronCity'].includes(type)) {
-            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#68704b' : '#3f7fa8');
-            ground.addColorStop(.55, base); ground.addColorStop(1, type === 'necronCity' ? '#101713' : '#081825');
+            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#315667' : '#3f7fa8');
+            ground.addColorStop(.55, type === 'necronCity' ? '#193746' : base); ground.addColorStop(1, type === 'necronCity' ? '#091a25' : '#081825');
         } else {
             ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
@@ -755,10 +755,28 @@ const FSView = {
                 patch(x, edge, rx, ry, i % 3 ? '#e5e9df' : '#b9cbc8', .45 + rand() * .24, (rand() - .5) * .5);
                 patch(x + (rand() - .5) * 22, size - edge, rx * .9, ry * .85, i % 3 ? '#dce5e0' : '#b4c8c7', .44 + rand() * .2, (rand() - .5) * .5);
             }
-            // A narrow dark-blue ocean remains unmistakable through the middle.
-            for (let i = 0; i < 11; i++) {
-                const x = 30 + rand() * 452, y = 224 + rand() * 64;
-                patch(x, y, 16 + rand() * 38, 5 + rand() * 13, i % 4 ? '#547f8b' : '#718d83', .58 + rand() * .18, (rand() - .5) * .5);
+            // One continuous, meandering equatorial ocean channel. The channel
+            // sits over the ice tongues so it cannot collapse into disconnected
+            // blue flecks; the circular clip naturally tapers it at both limbs.
+            ctx.globalAlpha = .94; ctx.fillStyle = '#17485d';
+            ctx.beginPath();
+            ctx.moveTo(-12, 218);
+            ctx.bezierCurveTo(48, 203, 93, 229, 145, 220);
+            ctx.bezierCurveTo(207, 210, 253, 232, 309, 220);
+            ctx.bezierCurveTo(378, 207, 425, 228, 524, 212);
+            ctx.lineTo(524, 305);
+            ctx.bezierCurveTo(453, 321, 408, 294, 348, 306);
+            ctx.bezierCurveTo(283, 320, 229, 293, 166, 307);
+            ctx.bezierCurveTo(105, 320, 55, 294, -12, 311);
+            ctx.closePath(); ctx.fill();
+            // Painterly current streaks follow the same continuous sea.
+            for (let i = 0; i < 9; i++) {
+                const x = 24 + rand() * 464, y = 239 + rand() * 43;
+                patch(x, y, 26 + rand() * 75, 3 + rand() * 7, i % 3 ? '#79a5a2' : '#a3bbb1', .18 + rand() * .13, (rand() - .5) * .2);
+            }
+            // Only a handful of large, irregular islands interrupt the water.
+            for (const [x, y, rx, ry] of [[92, 251, 34, 17], [214, 270, 27, 14], [343, 244, 38, 18], [440, 273, 25, 13]]) {
+                brushLand(x + (rand() - .5) * 12, y + (rand() - .5) * 8, Math.max(rx, ry) * 1.3, '#858b6d');
             }
         } else if (type === 'ocean' || type === 'storm') {
             // Water worlds have no continents: broad, curved cloud-water strokes
@@ -825,30 +843,61 @@ const FSView = {
                 patch(x, y, 38 + rand() * 83, 5 + rand() * 14, i % 2 ? '#d7d16c' : '#8eaa61', .1 + rand() * .11, (rand() - .5) * .45);
             }
         } else if (type === 'necronCity') {
-            // Carnac: one dominant continental mass and a clearly localised,
-            // sprawling green Necron city, painted into the land like the source art.
-            const continentX = R - 10, continentY = R + 8;
-            for (let i = 0; i < 15; i++) {
-                const x = continentX + (rand() - .5) * 195, y = continentY + (rand() - .5) * 183;
-                patch(x, y, 49 + rand() * 65, 26 + rand() * 48,
-                    i % 4 ? '#8c8963' : '#676b4c', .35 + rand() * .19, (rand() - .5) * .7);
+            // Carnac: one broad, coherent landmass, painted in the source's
+            // muted ochre/green. It must read as a continent, not a field of blobs.
+            const land = ctx.createLinearGradient(100, 120, 405, 400);
+            land.addColorStop(0, '#aaa176'); land.addColorStop(.48, '#777a56'); land.addColorStop(1, '#575d48');
+            ctx.globalAlpha = .92; ctx.fillStyle = land;
+            ctx.beginPath();
+            ctx.moveTo(99, 185);
+            ctx.bezierCurveTo(127, 142, 173, 146, 197, 163);
+            ctx.bezierCurveTo(229, 126, 276, 145, 291, 178);
+            ctx.bezierCurveTo(336, 162, 391, 191, 392, 229);
+            ctx.bezierCurveTo(425, 256, 405, 300, 379, 311);
+            ctx.bezierCurveTo(372, 353, 322, 382, 284, 363);
+            ctx.bezierCurveTo(247, 399, 197, 376, 186, 348);
+            ctx.bezierCurveTo(139, 357, 98, 324, 108, 291);
+            ctx.bezierCurveTo(76, 264, 77, 216, 99, 185);
+            ctx.closePath(); ctx.fill();
+            // Soft relief strokes break the land into ridges and basins without
+            // replacing its single large silhouette with repeated ovals.
+            for (let i = 0; i < 18; i++) {
+                const x = 120 + rand() * 268, y = 168 + rand() * 191;
+                patch(x, y, 20 + rand() * 49, 5 + rand() * 14,
+                    i % 3 ? '#c0b58a' : '#444d3d', .13 + rand() * .16, (rand() - .5) * .7);
             }
-            // A few detached coastal shelves make it read as a vast continent,
-            // not a scattered set of identical islands.
-            for (const [x, y, rx, ry] of [[R + 145, R - 104, 48, 27], [R - 161, R + 82, 54, 31], [R + 101, R + 159, 39, 22]]) {
-                patch(x, y, rx, ry, '#8f8d69', .4, -.2);
+            // One unmistakable necropolis: a compact radial city footprint,
+            // concentric avenues, spokes and many tiny building blocks.
+            const cx = R - 18, cy = R + 7;
+            ctx.globalAlpha = .48; ctx.fillStyle = '#60804d';
+            ctx.beginPath(); ctx.ellipse(cx, cy, 94, 67, -.1, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = .62; ctx.strokeStyle = '#394d37'; ctx.lineCap = 'round';
+            for (let ring = 0; ring < 4; ring++) {
+                ctx.lineWidth = ring === 0 ? 5 : 3;
+                ctx.beginPath(); ctx.ellipse(cx, cy, 19 + ring * 17, 13 + ring * 12, -.1, 0, Math.PI * 2); ctx.stroke();
             }
-            // Concentrated ancient city: irregular soft concentric districts and
-            // green energy points, avoiding a planet-wide grid or hard geometry.
-            for (let i = 0; i < 20; i++) {
-                const a = rand() * Math.PI * 2, d = 12 + rand() * 78;
-                patch(R - 18 + Math.cos(a) * d, R + 4 + Math.sin(a) * d * .62,
-                    12 + rand() * 26, 7 + rand() * 16, i % 3 ? '#354d36' : '#607d49', .26 + rand() * .22, a);
+            for (let spoke = 0; spoke < 12; spoke++) {
+                const a = spoke * Math.PI / 6 + .08;
+                const x1 = cx + Math.cos(a) * 16, y1 = cy + Math.sin(a) * 11;
+                const x2 = cx + Math.cos(a) * (72 + (spoke % 3) * 5), y2 = cy + Math.sin(a) * (50 + (spoke % 3) * 4);
+                ctx.globalAlpha = .46; ctx.strokeStyle = '#344d36'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 + 4, (y1 + y2) / 2 - 3, x2, y2); ctx.stroke();
             }
-            for (let i = 0; i < 9; i++) {
-                const a = rand() * Math.PI * 2, d = rand() * 55;
-                patch(R - 18 + Math.cos(a) * d, R + 4 + Math.sin(a) * d * .58,
-                    3 + rand() * 5, 2 + rand() * 4, '#76c876', .38 + rand() * .24, a);
+            for (let i = 0; i < 74; i++) {
+                const a = rand() * Math.PI * 2, d = 17 + rand() * 70;
+                const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * .72;
+                ctx.save(); ctx.translate(x, y); ctx.rotate(a + (rand() - .5) * .5);
+                ctx.globalAlpha = .34 + rand() * .26;
+                ctx.fillStyle = i % 4 ? '#93a26b' : '#344c36';
+                ctx.fillRect(-2 - rand() * 2, -1.5, 4 + rand() * 5, 2 + rand() * 2);
+                ctx.restore();
+            }
+            // Bright green power nodes sit inside the city rather than scattered
+            // across the globe, matching the original necropolis landmark.
+            for (let i = 0; i < 12; i++) {
+                const a = rand() * Math.PI * 2, d = rand() * 52;
+                patch(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .65, 2.5 + rand() * 3, 2 + rand() * 2,
+                    '#84d778', .68 + rand() * .2, 0);
             }
         } else if (type === 'hive' || type === 'necron') {
             // Dense but low-contrast blocks blend into the steel surface; only a
@@ -924,13 +973,12 @@ const FSView = {
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
         ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
-        // Every world gets the original pale information caps. The game stats are
-        // printed over them by drawPlanetPoles; icy worlds keep their larger caps
-        // and all other biomes get only this understated readable backing.
-        ctx.globalAlpha = type === 'polar' ? .17 : type === 'ice' ? .12 : .2;
+        // Pale painted poles remain on every world so the printed game values are
+        // easy to read. Zandirea's geography adds its much larger ice caps above.
+        ctx.globalAlpha = type === 'polar' ? .3 : type === 'ice' ? .3 : .54;
         ctx.fillStyle = '#eaf6ff';
-        ctx.beginPath(); ctx.ellipse(R, R * .1, R * .67, R * .105, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .69, R * .115, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R, R * .1, R * .73, R * .145, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .75, R * .155, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
         this.drawPlanetPoles(ctx, size, world);
         ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
