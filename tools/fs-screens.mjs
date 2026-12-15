@@ -2518,6 +2518,18 @@ screen('layout-7', 'на узком экране выбор целей и кно
 });
 
 // ============================================================================
+head('Планеты: визуальные прототипы с листов систем');
+
+screen('planet-prototypes', 'Zandirea полярный мир, Fendris кислотный, Carnac некронский город-материк, Isthar ледяной и не уменьшенный', () => {
+    const expected = { Zandirea: 'polar', Fendris: 'acid', Carnac: 'necronCity', Isthar: 'ice', Pyrrhia: 'necron' };
+    for (const [name, type] of Object.entries(expected)) {
+        if (FS_VIEW.worldType(name) !== type) return name + ' классифицирован как ' + FS_VIEW.worldType(name) + ', ждали ' + type;
+    }
+    if (FS_VIEW.worldDiameter('Isthar') !== FS_VIEW.PLANET_D) return 'Isthar ошибочно уменьшен до карлика';
+    if (!(FS_VIEW.worldDiameter('Uzbull') < FS_VIEW.PLANET_D)) return 'карликовый Uzbull не уменьшен';
+    return true;
+});
+
 head('Стол: где на тайле стоят миры');
 
 screen('table-1', 'четверть тайла одна для рисунка и для миров', () => {

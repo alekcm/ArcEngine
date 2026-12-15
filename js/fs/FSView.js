@@ -556,7 +556,7 @@ const FSView = {
     // Classify names that have a clear prototype on the original system sheets.
     // Unknown names still receive a stable procedural biome below; no game art is used.
     worldType(name, world) {
-        if (world && world.type && /^(hive|terran|ice|polar|ocean|storm|rocky|belted|volcanic|organic|gas|dwarf|craftworld|bioship|necron|ringed)$/.test(world.type)) return world.type;
+        if (world && world.type && /^(hive|terran|ice|polar|ocean|storm|rocky|belted|volcanic|organic|gas|dwarf|craftworld|bioship|necron|necronCity|acid|ringed)$/.test(world.type)) return world.type;
         const n = String(name || '').toLowerCase().replace(/[’']/g, '');
         const exact = {
             'alco': 'hive', 'hiveo': 'hive', 'grindis': 'hive', 'gorm': 'hive',
@@ -567,8 +567,8 @@ const FSView = {
             'brimth': 'organic', 'golloch': 'organic', 'luddry': 'organic',
             'amunketh': 'organic', 'genesteal': 'organic', 'the vault of st antounus': 'organic',
             'ferricus': 'volcanic', 'barracha': 'volcanic', 'naraka': 'volcanic', 'awron': 'organic',
-            'zandirea': 'polar', 'dysunn': 'storm', 'uzbull': 'dwarf', 'isthar': 'dwarf', 'chrysten': 'dwarf', 'delwidar': 'rocky',
-            'eisen': 'rocky', 'tiltora': 'rocky', 'fendris': 'terran',
+            'zandirea': 'polar', 'dysunn': 'storm', 'uzbull': 'dwarf', 'isthar': 'ice', 'chrysten': 'ice', 'delwidar': 'rocky',
+            'eisen': 'rocky', 'tiltora': 'rocky', 'fendris': 'acid', 'carnac': 'necronCity',
             'oolith': 'ocean', 'esmyr': 'ocean', 'sarder': 'ringed',
             'an torren tooth': 'belted', 'gelida': 'gas', 'tilly iv': 'gas', 'aun sol': 'gas',
             'pyrrhia': 'necron',
@@ -697,15 +697,16 @@ const FSView = {
         const base = {
             hive: '#656b70', terran: '#1c4d68', ringed: '#1c4d68', belted: '#625d54',
             polar: '#1c4e70', ocean: '#075b79', storm: '#145277', rocky: '#6d665a',
-            ice: '#7894a6', dwarf: '#605c55', gas: this.worldColor(name), volcanic: '#33232a',
+            ice: '#8a9293', dwarf: '#605c55', gas: this.worldColor(name), volcanic: '#33232a',
             organic: '#59463f', craftworld: '#246b6d', bioship: '#563147', necron: '#294955',
+            necronCity: '#354239', acid: '#77763c',
         }[type] || '#1c4d68';
         const ground = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
         if (type === 'gas') {
             ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, '#2a2033');
-        } else if (['terran', 'ringed', 'polar', 'ocean', 'storm'].includes(type)) {
-            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : '#3f7fa8');
-            ground.addColorStop(.55, base); ground.addColorStop(1, '#081825');
+        } else if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'necronCity'].includes(type)) {
+            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#68704b' : '#3f7fa8');
+            ground.addColorStop(.55, base); ground.addColorStop(1, type === 'necronCity' ? '#101713' : '#081825');
         } else {
             ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
@@ -738,19 +739,26 @@ const FSView = {
                 ctx.beginPath(); ctx.ellipse(R, R, 245, 68, -.22, 0, Math.PI * 2); ctx.stroke();
             }
         } else if (type === 'polar') {
-            // Large, soft snow caps; the middle remains open water with a broken,
-            // ragged band of islands rather than a generic white globe.
-            patch(R - 8, 24, 238, 129, '#dce9e7', .82, -.02);
-            patch(R + 12, 53, 183, 93, '#f2f3e9', .38, .04);
-            patch(R + 2, size - 24, 232, 124, '#c9dfe4', .76, .02);
-            patch(R - 8, size - 56, 176, 88, '#eff0e5', .34, -.05);
-            for (let i = 0; i < 12; i++) {
-                const x = 34 + rand() * 444, y = 184 + rand() * 144;
-                patch(x, y, 11 + rand() * 27, 6 + rand() * 15, i % 3 ? '#b7c9c2' : '#d9e2d8', .48 + rand() * .15, (rand() - .5) * .65);
+            // Zandirea: the reference is almost all ice, with two huge pale caps
+            // leaving one visible, broken equatorial sea. Keep coastlines brushed,
+            // but let the ice dominate the whole globe instead of reading as islands.
+            patch(R - 5, 32, 266, 174, '#d7e0d9', .94, -.025);
+            patch(R + 14, 48, 222, 147, '#f0eee0', .58, .025);
+            patch(R - 18, 76, 204, 123, '#becdc6', .5, -.07);
+            patch(R + 5, size - 32, 263, 173, '#ccd9d8', .93, .025);
+            patch(R - 16, size - 50, 220, 143, '#eeeede', .56, -.025);
+            patch(R + 8, size - 75, 205, 121, '#b6c7c5', .46, .07);
+            // Uneven, feathered ice tongues press into the ocean from both caps.
+            for (let i = 0; i < 18; i++) {
+                const x = 26 + rand() * 460, edge = 193 + rand() * 48;
+                const rx = 20 + rand() * 61, ry = 12 + rand() * 31;
+                patch(x, edge, rx, ry, i % 3 ? '#e5e9df' : '#b9cbc8', .45 + rand() * .24, (rand() - .5) * .5);
+                patch(x + (rand() - .5) * 22, size - edge, rx * .9, ry * .85, i % 3 ? '#dce5e0' : '#b4c8c7', .44 + rand() * .2, (rand() - .5) * .5);
             }
-            for (let i = 0; i < 12; i++) {
-                const x = rand() * size, y = rand() > .5 ? 90 + rand() * 65 : 357 + rand() * 70;
-                patch(x, y, 38 + rand() * 60, 3 + rand() * 6, '#f8f5e9', .16, (rand() - .5) * .22);
+            // A narrow dark-blue ocean remains unmistakable through the middle.
+            for (let i = 0; i < 11; i++) {
+                const x = 30 + rand() * 452, y = 224 + rand() * 64;
+                patch(x, y, 16 + rand() * 38, 5 + rand() * 13, i % 4 ? '#547f8b' : '#718d83', .58 + rand() * .18, (rand() - .5) * .5);
             }
         } else if (type === 'ocean' || type === 'storm') {
             // Water worlds have no continents: broad, curved cloud-water strokes
@@ -769,13 +777,19 @@ const FSView = {
                 for (let i = 0; i < 3; i++) patch(72 + rand() * 368, 76 + rand() * 360, 18 + rand() * 24, 8 + rand() * 10, '#b9d7cd', .16, rand());
             }
         } else if (type === 'ice') {
-            // Cold, solid surface: pale glacial sweeps and scattered rocky shelves.
-            for (let i = 0; i < 20; i++) {
-                const x = 24 + rand() * 464, y = 24 + rand() * 464;
-                patch(x, y, 24 + rand() * 72, 8 + rand() * 28, i % 3 ? '#e3ece9' : '#627f92', .15 + rand() * .16, (rand() - .5) * 1.1);
+            // Isthar / Chrysten: solid cold crust, ash-grey ridges and broad ice
+            // shelves. This is a land surface, not a small moon or blue cloud ball.
+            for (let i = 0; i < 28; i++) {
+                const x = 20 + rand() * 472, y = 18 + rand() * 476;
+                patch(x, y, 25 + rand() * 85, 9 + rand() * 35,
+                    i % 4 ? '#c3c7c2' : '#596269', .2 + rand() * .2, (rand() - .5) * 1.05);
             }
-            patch(R, 24, 183, 76, '#e9f0e9', .47, -.04);
-            patch(R, size - 24, 178, 72, '#e5edeb', .42, .04);
+            patch(R - 30, R - 4, 175, 104, '#aab0aa', .32, -.18);
+            patch(R + 35, R + 6, 138, 83, '#d9d9ce', .28, .12);
+            for (let i = 0; i < 13; i++) {
+                const x = 35 + rand() * 442, y = 34 + rand() * 444;
+                patch(x, y, 24 + rand() * 53, 4 + rand() * 10, i % 2 ? '#eef0e8' : '#343b3f', .2 + rand() * .13, (rand() - .5) * .45);
+            }
         } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
             // Dry stone uses the same painterly oval marks, with a few soft impact
             // basins. Dwarfs get denser basins and a modestly smaller disc.
@@ -798,19 +812,62 @@ const FSView = {
                     patch(R + Math.cos(a) * d, R + Math.sin(a) * d * .3, 2 + rand() * 4, 2 + rand() * 3, '#aaa99c', .3, a);
                 }
             }
+        } else if (type === 'acid') {
+            // Fendris: sulfurous yellow-green land/clouds, with olive and ochre
+            // swirls across the entire face. Never let this resolve as blue ocean.
+            for (let i = 0; i < 31; i++) {
+                const x = 18 + rand() * 476, y = 18 + rand() * 476;
+                patch(x, y, 32 + rand() * 98, 12 + rand() * 43,
+                    ['#b4ae48', '#777b37', '#d0bd58', '#59623d'][i % 4], .18 + rand() * .22, (rand() - .5) * 1.05);
+            }
+            for (let i = 0; i < 15; i++) {
+                const x = rand() * size, y = rand() * size;
+                patch(x, y, 38 + rand() * 83, 5 + rand() * 14, i % 2 ? '#d7d16c' : '#8eaa61', .1 + rand() * .11, (rand() - .5) * .45);
+            }
+        } else if (type === 'necronCity') {
+            // Carnac: one dominant continental mass and a clearly localised,
+            // sprawling green Necron city, painted into the land like the source art.
+            const continentX = R - 10, continentY = R + 8;
+            for (let i = 0; i < 15; i++) {
+                const x = continentX + (rand() - .5) * 195, y = continentY + (rand() - .5) * 183;
+                patch(x, y, 49 + rand() * 65, 26 + rand() * 48,
+                    i % 4 ? '#8c8963' : '#676b4c', .35 + rand() * .19, (rand() - .5) * .7);
+            }
+            // A few detached coastal shelves make it read as a vast continent,
+            // not a scattered set of identical islands.
+            for (const [x, y, rx, ry] of [[R + 145, R - 104, 48, 27], [R - 161, R + 82, 54, 31], [R + 101, R + 159, 39, 22]]) {
+                patch(x, y, rx, ry, '#8f8d69', .4, -.2);
+            }
+            // Concentrated ancient city: irregular soft concentric districts and
+            // green energy points, avoiding a planet-wide grid or hard geometry.
+            for (let i = 0; i < 20; i++) {
+                const a = rand() * Math.PI * 2, d = 12 + rand() * 78;
+                patch(R - 18 + Math.cos(a) * d, R + 4 + Math.sin(a) * d * .62,
+                    12 + rand() * 26, 7 + rand() * 16, i % 3 ? '#354d36' : '#607d49', .26 + rand() * .22, a);
+            }
+            for (let i = 0; i < 9; i++) {
+                const a = rand() * Math.PI * 2, d = rand() * 55;
+                patch(R - 18 + Math.cos(a) * d, R + 4 + Math.sin(a) * d * .58,
+                    3 + rand() * 5, 2 + rand() * 4, '#76c876', .38 + rand() * .24, a);
+            }
         } else if (type === 'hive' || type === 'necron') {
             // Dense but low-contrast blocks blend into the steel surface; only a
             // few warm furnace/energy lights punctuate the city texture.
-            for (let i = 0; i < 30; i++) {
+            const districtCount = type === 'necron' ? 15 : 30;
+            for (let i = 0; i < districtCount; i++) {
                 const x = 20 + rand() * 472, y = 20 + rand() * 472;
-                patch(x, y, 19 + rand() * 53, 10 + rand() * 26, i % 2 ? '#a5a195' : '#414b52', .17 + rand() * .16, rand() * Math.PI);
+                patch(x, y, (type === 'necron' ? 34 : 19) + rand() * (type === 'necron' ? 74 : 53),
+                    (type === 'necron' ? 18 : 10) + rand() * (type === 'necron' ? 38 : 26),
+                    type === 'necron' ? (i % 2 ? '#77818a' : '#263c4b') : (i % 2 ? '#a5a195' : '#414b52'),
+                    .17 + rand() * .16, rand() * Math.PI);
             }
-            for (let i = 0; i < 46; i++) {
+            const lights = type === 'necron' ? 22 : 46;
+            for (let i = 0; i < lights; i++) {
                 const a = rand() * Math.PI * 2, d = 24 + rand() * 211;
-                patch(R + Math.cos(a) * d, R + Math.sin(a) * d, 3 + rand() * 8, 2 + rand() * 5,
+                patch(R + Math.cos(a) * d, R + Math.sin(a) * d, (type === 'necron' ? 4 : 3) + rand() * 8, 2 + rand() * 5,
                     i % 8 ? '#b7b1a4' : (type === 'hive' ? '#d17a51' : '#73bdb2'), .14 + rand() * .12, a);
             }
-            for (let i = 0; i < 9; i++) {
+            for (let i = 0; i < (type === 'necron' ? 12 : 9); i++) {
                 const x = 48 + rand() * 416, y = 48 + rand() * 416;
                 patch(x, y, 2 + rand() * 2, 2 + rand() * 2, type === 'hive' ? '#ed7748' : '#73d4c6', .45, 0);
             }
@@ -855,11 +912,11 @@ const FSView = {
         }
 
         // Gentle atmosphere and surface reflection preserve the previous miniature look.
-        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld'].includes(type)) {
+        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld', 'acid'].includes(type)) {
             for (let i = 0; i < (type === 'gas' ? 24 : 18); i++) {
                 const y = 20 + rand() * (size - 40);
                 ctx.globalAlpha = .035 + rand() * (type === 'gas' ? .09 : .07);
-                ctx.fillStyle = '#e8f7ff';
+                ctx.fillStyle = type === 'acid' ? '#e0dc8e' : '#e8f7ff';
                 ctx.beginPath(); ctx.ellipse(rand() * size, y, 55 + rand() * 105, 5 + rand() * 16, (rand() - .5) * .35, 0, Math.PI * 2); ctx.fill();
             }
         }
@@ -867,6 +924,14 @@ const FSView = {
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
         ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
+        // Every world gets the original pale information caps. The game stats are
+        // printed over them by drawPlanetPoles; icy worlds keep their larger caps
+        // and all other biomes get only this understated readable backing.
+        ctx.globalAlpha = type === 'polar' ? .17 : type === 'ice' ? .12 : .2;
+        ctx.fillStyle = '#eaf6ff';
+        ctx.beginPath(); ctx.ellipse(R, R * .1, R * .67, R * .105, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .69, R * .115, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 1;
         this.drawPlanetPoles(ctx, size, world);
         ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
