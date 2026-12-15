@@ -1684,7 +1684,7 @@ const EUApp = {
             const li = document.createElement('li');
             li.dataset.kind = line.kind;
             li.innerHTML = `<span class="eu-j-when">${esc(line.at)}</span>
-                <span class="eu-j-who">${esc(this.seatName(v, line.seat))}</span>
+                <span class="eu-j-who">${esc(this.seatName(v, line.kind === 'peace' && Number.isInteger(line.data?.seat) ? line.data.seat : line.seat))}</span>
                 <span class="eu-j-what">${esc(this.lineText(v, line))}</span>`;
             list.appendChild(li);
         }
@@ -1786,7 +1786,8 @@ const EUApp = {
             case 'research': return 'исследует «' + d.idea + '» (+' + d.prestige + ' престижа)';
             case 'mission': return 'выполняет миссию «' + d.title + '» (+' + d.prestige + ')';
             case 'milestone': return 'закрывает веху «' + d.title + '» (+' + d.prestige + ')';
-            case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '');
+            case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '')
+                + (d.exchange?.tax ? ' · взаимный возврат по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '');
             case 'over': return d.final && d.final.winners
                 ? 'партия окончена: ' + d.final.winners.map(x => this.seatName(v, x)).join(', ') + ' — победа'
                 : 'партия окончена';

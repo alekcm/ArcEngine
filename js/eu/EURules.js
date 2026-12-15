@@ -7009,9 +7009,10 @@ function botPeaceRestless(mat) {
     const claims = new Set(effectiveClaims(mat));
     return (mat.towns || []).filter(t => t.unrest && !claims.has(String(t.area).toUpperCase())).length >= EURulesData.BOT.PEACE_UNREST;
 }
-/** p.15 nodes 2–11. This selects the printed route, not a strategic score.
- * The remaining Keep Board exchange/negotiation alternatives stay in the
- * debt ledger; they are not silently certified by this phase controller. */
+/** p.15 nodes 2–11 select the printed route, not a strategic score.
+ * Its Board route continues through Capital returns, equal-Tax exchange
+ * (node 15), retained land (17) and Claims/Core (18) in resolvePeaceTerms.
+ * Human negotiated exchange/liberation remains a separate rules debt. */
 function botPeacePlan(state, mat, war) {
     const enemy = war.attacker === mat.id ? war.defender : war.attacker, other = matOf(state, enemy);
     const mine = deployedLand(state, mat, other, true), theirs = deployedLand(state, other, mat, true);
@@ -7435,15 +7436,65 @@ function peaceCapturedTax(state, occupier, owner) {
     return EUSiege.provinces(state).filter(p => p.occupiedBy?.realm === occupier && group.includes(EUSiege.lawfulRealm(state, p)))
         .reduce((n, p) => n + EUSiege.taxValue(p), 0);
 }
+/** Reachable TOTAL Tax, not pairs of matching Town sizes. Suffix sets let
+ * the picker honour each printed priority without an exponential subset
+ * search or a greedy choice that destroys an otherwise exact exchange. */
+function peaceExchangePool(rows, recover) {
+    const ordered = [...new Map(rows.map(p => [p.name, p])).values()].sort((a, b) =>
+        (recover ? -1 : 1) * (EUSiege.taxValue(a) - EUSiege.taxValue(b)) || a.name.localeCompare(b.name));
+    const sums = Array(ordered.length + 1); sums[ordered.length] = new Set([0]);
+    for (let i = ordered.length - 1; i >= 0; i--) {
+        const tax = EUSiege.taxValue(ordered[i]);
+        sums[i] = new Set([...sums[i + 1], ...[...sums[i + 1]].map(n => n + tax)]);
+    }
+    return { rows: ordered, sums };
+}
+function peaceExchangePick(pool, tax) {
+    const picked = []; let left = tax;
+    for (let i = 0; i < pool.rows.length && left; i++) {
+        const row = pool.rows[i], value = EUSiege.taxValue(row);
+        if (left >= value && pool.sums[i + 1].has(left - value)) { picked.push(row.name); left -= value; }
+    }
+    if (left) throw new Error('нет набора провинций с точным налогом обмена');
+    return picked;
+}
+/** Solo p.15 node 15, p.3 choice processes. Recover the greatest EXACT
+ * common Tax total. Within it, recover high-Tax Bot Towns first;
+ * return low-Tax Enemy Towns/Vassals first, then alphabetically. Capitals
+ * belong to node 14, not this exchange. A third party's occupation or an
+ * Active Ally's land cannot stand in for either named participant's Towns.
+ * Pure: safe for a recipient's saved offer preview; never draws a die. */
+function botPeaceExchange(state, bot, enemy, rows = EUSiege.provinces(state)) {
+    const empty = { tax: 0, toBot: [], toEnemy: [] };
+    if (!matOf(state, bot)?.bot || bot === enemy) return empty;
+    const available = rows.filter(p => p.occupiedBy && !p.capital && !EURules.isOffLimits(state, p.name));
+    const recover = peaceExchangePool(available.filter(p => p.owner === bot && p.occupiedBy.realm === enemy && ['town', 'colony'].includes(p.kind)), true);
+    const give = peaceExchangePool(available.filter(p => p.owner === enemy && p.occupiedBy.realm === bot && ['town', 'vassal', 'colony'].includes(p.kind)), false);
+    const tax = Math.max(0, ...[...recover.sums[0]].filter(n => give.sums[0].has(n)));
+    return { tax, toBot: peaceExchangePick(recover, tax), toEnemy: peaceExchangePick(give, tax) };
+}
+function peaceOfferLabel(state, offer) {
+    let text = 'Принять предложение: ' + PEACE_TERMS[offer.term].title + '?';
+    if (offer.botPlan && offer.term === 'board' && !offer.botPlan.giveback) {
+        // Old v2 offers predate the stored quote. Project the same plan without
+        // mutating their question/RNG; acceptance computes it authoritatively.
+        const exchange = offer.exchange || botPeaceExchange(state, offer.from, offer.enemy);
+        text += exchange.tax ? ' Взаимный возврат по ' + exchange.tax + ' Tax: вам — ' + exchange.toEnemy.join(', ') + '; боту — ' + exchange.toBot.join(', ') + '.'
+            : ' Обмен с равным Tax сейчас невозможен.';
+        text += ' Столицы возвращаются отдельно; остальные захваченные провинции остаются оккупантам.';
+    }
+    return text;
+}
 function peaceNeedsConsent(state, war, actor, term) {
     const enemy = war.attacker === actor ? war.defender : war.attacker, other = matOf(state, enemy);
     return term === 'white' && other && !other.bot && warVictory(state, war).winner !== actor;
 }
 function beginPeaceOffer(state, seat, enemy, term, botPlan = null) {
+    const offer = { from: state.mats[seat].id, enemy, term, accepted: false, botPlan };
+    if (botPlan && term === 'board' && !botPlan.giveback) offer.exchange = botPeaceExchange(state, offer.from, enemy);
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'peaceOffer', id: 'PEACE-OFFER:' + (state.seq + 1),
-        title: 'Предложение мира · ' + realmTitle(state.mats[seat].id), actor: seat,
-        offer: { from: state.mats[seat].id, enemy, term, accepted: false, botPlan },
-        tasks: [{ who: enemy, scope: 'root', step: { op: 'choice', label: 'Принять предложение: ' + PEACE_TERMS[term].title + '?', choices: [
+        title: 'Предложение мира · ' + realmTitle(state.mats[seat].id), actor: seat, offer,
+        tasks: [{ who: enemy, scope: 'root', step: { op: 'choice', label: peaceOfferLabel(state, offer), choices: [
             { id: 'yes', label: 'Принять мир', steps: [{ op: 'acceptPeace' }] },
             { id: 'no', label: 'Продолжить войну', steps: [] },
         ] } }], qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
@@ -7647,6 +7698,12 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             returned: [], kept: [], ducats: 0, prestige: 0, hreAuthority: null, applied: targetIds.slice() };
         const steps = [], lawful = new Map(allRows.map(p => [p.name, EUSiege.lawfulRealm(state, p)]));
         const captured = allRows.filter(p => p.occupiedBy && acrossAlliedPeace(groups, EUSiege.lawfulRealm(state, p), p.occupiedBy.realm));
+        const exchange = botPlan && term === 'board' && !botPlan.giveback ? botPeaceExchange(state, mat.id, enemy, captured) : null;
+        const quoted = state.contentEvent?.source === 'peaceOffer' ? state.contentEvent.offer.exchange : null;
+        if (quoted && JSON.stringify(quoted) !== JSON.stringify(exchange)) return { ok: false, reason: 'предложенный обмен изменился; нельзя принять устаревшие условия' };
+        // Node 17 scores only retained Enemy Core land. Snapshot CURRENT Cores
+        // before transfer/node 18, including existing Core/DNPR overrides.
+        const enemyCores = new Set(botPlan && term === 'board' ? captured.filter(p => missionIsCore(state, p.name, lawful.get(p.name))).map(p => p.name) : []);
         if (cmd.keep?.length) return { ok: false, reason: 'Keep Board сохраняет все невозвращённые провинции; используйте giveBack' };
         const giveBack = new Set(cmd.giveBack || []);
         if ((cmd.keep?.length || giveBack.size) && term !== 'board') return { ok: false, reason: 'провинции выбирают только для Keep Board' };
@@ -7705,8 +7762,10 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             const ransom = new Map();
             if (botPlan?.giveback) {
                 let left = EURulesData.BOT.PEACE_GIVEBACK_TAX;
+                // The Capital is INCLUDED in the 5-Tax relief, not a second
+                // node-14 return for cash/Power on top of that allowance.
                 const rows = captured.filter(p => p.occupiedBy.realm === mat.id && lawful.get(p.name) === enemy)
-                    .sort((a, b) => EUSiege.taxValue(a) - EUSiege.taxValue(b) || a.name.localeCompare(b.name));
+                    .sort((a, b) => Number(b.capital) - Number(a.capital) || EUSiege.taxValue(a) - EUSiege.taxValue(b) || a.name.localeCompare(b.name));
                 for (const row of rows) if (EUSiege.taxValue(row) <= left) {
                     returned(row); left -= EUSiege.taxValue(row);
                     const gain = EUSiege.taxValue(row) * EURulesData.BOT.PEACE_RETURN_PER_TAX;
@@ -7719,7 +7778,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             for (const row of captured) {
                 if (detail.returned.includes(row.name)) continue;
                 const owner = EUSiege.lawfulRealm(state, row), occupier = row.occupiedBy.realm;
-                if (row.capital && !(canKeepEdirne && row.name === 'Edirne') || giveBack.has(row.name)) {
+                if ((!botPlan?.giveback && row.capital && !(canKeepEdirne && row.name === 'Edirne')) || giveBack.has(row.name)) {
                     returned(row);
                     const key = JSON.stringify([owner, occupier]);
                     if (botPlan && row.capital) {
@@ -7728,9 +7787,17 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
                         if (receiver?.bot) receiver.botPower = Math.max(0, (receiver.botPower || 0) - EURulesData.BOT.PEACE_RECEIVE_CAPITAL_POWER);
                     }
                     ransom.set(key, (ransom.get(key) || 0) + (row.capital ? EURulesData.DIPLO.CAPITAL_RANSOM : EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX));
-                } else {
-                    scriptGrantProvince(state, occupier, row, { kind: 'town', replace: true, unrest: true }); detail.kept.push(row.name);
                 }
+            }
+            // Node 14 has returned Capitals. Node 15 is a mutual return to
+            // Lawful Owners, not conquest, ransom or the node-5 Giveback bonus.
+            // Node 5 goes straight to 17 and must not run this branch.
+            if (exchange) {
+                detail.exchange = exchange;
+                for (const name of [...exchange.toBot, ...exchange.toEnemy]) returned(captured.find(p => p.name === name));
+            }
+            for (const row of captured) if (!detail.returned.includes(row.name)) {
+                scriptGrantProvince(state, row.occupiedBy.realm, row, { kind: 'town', replace: true, unrest: true }); detail.kept.push(row.name);
             }
             for (const [key, requested] of ransom) {
                 const [payer, recipient] = JSON.parse(key), paid = Math.min(requested, peaceTax(state, payer) * EURulesData.DIPLO.DEMAND_CAP_TAX);
@@ -7782,7 +7849,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             const gained = detail.kept.filter(name => mat.towns.some(t => t.name === name) || mat.vassals.some(t => t.name === name));
             mat.missionPeace = [...new Set([...(mat.missionPeace || []), ...gained])];
             if (botPlan && ['annexation', 'board'].includes(term)) {
-                const gain = gained.filter(name => term === 'annexation' || missionIsCore(state, name, lawful.get(name), true))
+                const gain = gained.filter(name => term === 'annexation' || enemyCores.has(name))
                     .reduce((n, name) => n + EUSiege.taxValue(allRows.find(r => r.name === name)), 0);
                 mat.prestige = (mat.prestige || 0) + gain; detail.prestige += gain;
             }
@@ -14676,7 +14743,8 @@ function scriptView(state, seat) {
     const p = state.contentEvent, q = p.question, card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle };
     if (!q || seat !== q.seat) return out;
-    const label = q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
+    const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
+        : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : c.steps.map(s => s.label || s.op).join('; ')), choices: [] }))
         : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : label,

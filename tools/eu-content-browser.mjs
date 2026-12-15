@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath or peace-claims
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims or peace-exchange
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -816,6 +816,83 @@ try {
         await auto.evaluate(() => EUWorld3D.scene.render()); await auto.screenshot({ path: path.join(output, 'peace-claims-automatic-aftermath.png'), timeout: 90000 });
         note('PEACE-CLAIMS-AUTOMATIC', { realPhaseButton: true, whitePenaltyAndClaimReward: true, lastAvailablePower: true, reliefBeforeD4: true, onlyMiniatureRemoved: true });
         await auto.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-exchange') {
+        function table(offer = false) {
+            const P = contentTable(); P.s.turn.phase = 'peace'; P.s.turn.step = 'D'; P.s.turn.first = 0;
+            for (const m of Object.values(P.s.mats)) {
+                for (const k of ['claims', 'cores', 'casusBelli', 'armies', 'units', 'occupied', 'alliances', 'activeAllies', 'marriages', 'rebels', 'rebelTowns', 'rebelUnits']) m[k] = [];
+                Object.assign(m, { prestige: 0, emperor: false, hasPassed: true, claimNos: {}, alliedManpower: 0, alliedUnits: 0, alliedStrength: {} });
+                for (const t of [...m.towns, ...m.vassals]) { t.unrest = false; delete t.occupiedBy; delete t.rebel; }
+            }
+            P.s.wars = [{ id: 'exchange-war', attacker: 'austria', defender: 'france' }];
+            Object.assign(P.s.mats[0], { bot: true, botPower: 5, botSpent: 0 }); P.s.bots[0] = { realm: 'austria', level: 'Hard' };
+            const p = P.get('EUGeography').province('Praha', P.s); P.s.mats[0].towns.push({ name: 'Praha', area: p.area, size: p.size, unrest: false });
+            for (const [seat, names] of [[0, offer ? ['Berry', 'Bourbon'] : ['Berry', 'Bourbon', 'Champagne']], [1, ['Praha']]]) for (const name of names) {
+                const row = P.get('EUSiege').province(P.s, name), m = P.s.mats[seat], t = P.s.mats[row.seat].towns.find(t => t.name === name);
+                t.occupiedBy = { realm: m.id, seat, size: row.size }; t.unrest = true;
+                m.occupied.push({ name, area: row.area, size: row.size, owner: row.owner });
+            }
+            for (const [seat, count, where] of [[0, offer ? 1 : 4, 'AUSTRIA'], [1, 1, 'SEINE']]) {
+                P.s.mats[seat].armies = [{ id: 'army-1', where, onMap: true, units: [{ type: 'infantry', count }] }];
+                P.s.mats[seat].units = [{ where, type: 'infantry', count }];
+            }
+            return P;
+        }
+        async function join(host) {
+            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Exchange recipient'), await host.evaluate(() => EUNet.code));
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(guest); return guest;
+        }
+        const P = table(), money = [P.s.mats[0].ducats, P.s.mats[1].ducats];
+        const host = await open(); await load(host, P); await pause(host); await host.locator('[data-tab=events]').click();
+        await intent(host, () => host.locator('[data-act=phase]').click());
+        await host.waitForFunction(() => EUGame3D.view.eventResolution?.seat === 1);
+        assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+        const owner = await join(host), form = owner.locator('[data-content-form=answerEvent]');
+        const picks = form.locator('[data-content-target=pick]'); assert.equal(await picks.count(), 1);
+        assert.deepEqual(await picks.locator('option').evaluateAll(options => options.map(o => o.value)), ['', 'SEINE']);
+        await picks.selectOption('SEINE'); await intent(owner, () => form.locator('button[type=submit]').click());
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution && EUGame3D.view.peace.resolution.complete);
+        assert.deepEqual(await host.evaluate(() => {
+            const a = EUGame3D.view.mats[0], b = EUGame3D.view.mats[1], d = EUGame3D.view.log.findLast(l => l.kind === 'peace').data;
+            return { exchange: d.exchange, kept: d.kept, prestige: a.prestige, power: a.botPower, money: [a.ducats, b.ducats],
+                ownReturned: a.towns.some(t => t.name === 'Praha' && !t.occupiedBy), enemyReturned: ['Berry', 'Bourbon'].every(n => b.towns.some(t => t.name === n && !t.occupiedBy)),
+                claims: [a.claims, b.claims], occupations: a.occupied.length + b.occupied.length };
+        }), { exchange: { tax: 2, toBot: ['Praha'], toEnemy: ['Berry', 'Bourbon'] }, kept: ['Champagne'], prestige: 2, power: 5,
+            money, ownReturned: true, enemyReturned: true, claims: [[], ['SEINE']], occupations: 0 });
+        await host.locator('[data-tab=log]').click();
+        assert.match(await host.locator('[data-log]').innerText(), /Австрия ↔ Франция · обмен по 2 Tax: Praha ↔ Berry, Bourbon/);
+        await host.evaluate(() => EUWorld3D.scene.render()); await host.screenshot({ path: path.join(output, 'peace-exchange-enforced.png'), timeout: 90000 });
+        note('PEACE-EXCHANGE-ENFORCED', { realPhaseButton: true, twoSmallForOneLarge: true, noRansom: true, retainedCoreOnlyPrestige: true, onlyRetainedAreaLossChoice: true, visibleHudLog: true });
+        await owner.close(); await host.close();
+
+        for (const choice of ['no', 'yes']) {
+            const C = table(true); success(C.run({ t: 'peaceStep' })); assert.equal(C.s.contentEvent.source, 'peaceOffer');
+            const proposer = await open(); await load(proposer, C); await pause(proposer);
+            assert.equal(await proposer.locator('[data-content-form=answerEvent]').count(), 0);
+            assert.equal(await proposer.locator('[data-act=phase]').isEnabled(), false);
+            const forged = { t: 'answerEvent', event: C.s.contentEvent.id, decision: C.s.contentEvent.question.token, reward: 'yes' };
+            const n = await proposer.evaluate(() => rejections.length); await proposer.evaluate(cmd => EUNet.send(cmd), forged);
+            await proposer.waitForFunction(n => rejections.length > n, n);
+            const recipient = await join(proposer), consent = recipient.locator('[data-content-form=answerEvent]');
+            assert.match(await consent.innerText(), /Взаимный возврат по 2 Tax: вам — Berry, Bourbon; боту — Praha/);
+            assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+            await consent.locator('[data-content-reward]').selectOption(choice);
+            if (choice === 'yes') await recipient.screenshot({ path: path.join(output, 'peace-exchange-saved-offer.png'), timeout: 90000 });
+            const before = await proposer.evaluate(() => EUGame3D.view.mats);
+            await intent(recipient, () => consent.locator('button[type=submit]').click());
+            await proposer.waitForFunction(() => !EUGame3D.view.eventResolution);
+            assert.equal(await proposer.evaluate(() => EUGame3D.view.wars.length), choice === 'yes' ? 0 : 1);
+            if (choice === 'no') assert.deepEqual(await proposer.evaluate(() => EUGame3D.view.mats), before);
+            else {
+                assert.deepEqual(await proposer.evaluate(() => EUGame3D.view.log.findLast(l => l.kind === 'peace').data.exchange), { tax: 2, toBot: ['Praha'], toEnemy: ['Berry', 'Bourbon'] });
+                assert.deepEqual(await proposer.evaluate(() => [EUGame3D.view.mats[0].prestige, EUGame3D.view.mats[1].prestige]), [0, 0]);
+                assert.deepEqual(await proposer.evaluate(() => [EUGame3D.view.mats[0].ducats, EUGame3D.view.mats[1].ducats]), [C.s.mats[0].ducats, C.s.mats[1].ducats]);
+            }
+            note(choice === 'yes' ? 'PEACE-EXCHANGE-ACCEPTED-SAVE' : 'PEACE-EXCHANGE-REFUSED-SAVE', { savedQuote: true, recipientOnly: true, hostForgeryRejected: true, realConsentForm: true, exactSettlement: choice === 'yes', refusalPreservesBoard: choice === 'no' });
+            await recipient.close(); await proposer.close();
+        }
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

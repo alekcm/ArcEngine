@@ -268,8 +268,9 @@ test('a Bot losing Towns places its Claim before the winner\'s new Core removes 
 test('a saved human loss choice precedes Bot cleanup; reload and replay cannot duplicate Prestige/Power', () => {
     const P = table(), m = bot(P); area(P, 1, 'PORTUGAL', false); claim(P, 0, ['PORTUGAL']); war(P);
     occupy(P, 0, ['Lisboa', 'Beira', 'Porto']); units(P, 0, 4); units(P, 1, 1);
-    // A counter-occupation selects Board node 9 instead of node 5 Giveback.
-    occupy(P, 1, ['Tirol']); success(P.run({ t: 'peaceStep' }));
+    // A Capital counter-occupation selects node 9, but is returned at node 14
+    // BEFORE the node-15 exchange. Portugal can still become wholly Owned.
+    occupy(P, 1, ['Wien']); success(P.run({ t: 'peaceStep' }));
     assert.equal(P.s.contentEvent.question.seat, 1); assert.equal(P.s.contentEvent.question.task.step.op, 'peaceLostClaims');
     assert.ok(m.claims.includes('PORTUGAL')); assert.equal(m.botSpent, 0); assert.deepEqual(plain(m.cores), []);
     const prestige = m.prestige, loaded = P.State.fromSave(P.State.toSave(P.s)); success(loaded); const c = cmd(P, ['PORTUGAL']);

@@ -268,11 +268,17 @@ const EUHud = {
             ? `Власть монарха: ${power.adm} управления · ${power.dip} дипломатии · ${power.mil} военного дела.`
             : 'Выберите провинцию на карте, чтобы осмотреть владения.';
         const log = (view.log || []).slice(-20).reverse();
-        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре' };
+        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре', peace: 'Мир заключён', peaceDeclined: 'Мир отклонён' };
         this.root.querySelector('[data-log]').innerHTML = log.map(row => {
-            const seat = seats.find(s => Number(s.seat) === Number(row.seat));
-            const detail = row.data && (row.data.title || row.data.where || row.data.to || row.data.phase) || '';
-            return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? ' · ' + P.esc(detail) : ''}</small></div></li>`;
+            const d = row.data || {}, peace = row.kind === 'peace';
+            // A saved Peace may finish on the recipient's Claim answer: that
+            // command's seat is not the Realm which proposed/enforced Peace.
+            const author = peace && Number.isInteger(d.seat) ? d.seat : row.seat;
+            const seat = seats.find(s => Number(s.seat) === Number(author));
+            const detail = peace ? P.realm(d.realm)
+                + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
+                : d.title || d.where || d.to || d.phase || '';
+            return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
         }).join('') || '<li class="muted">Хроника появится с началом кампании.</li>';
         if (this._els.dialog.open && this._dialogCard) {
             const list = this._dialogKind === 'hand' ? view.hand || [] : view.events && view.events.cards || [];
