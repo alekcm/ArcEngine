@@ -35,7 +35,7 @@ function fsDieColor(face) {
 // The last fields place and orient each landmark; neither faction nor resource
 // values influence the visual recipe.
 function fsPlanetKey(name) {
-    return String(name || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '')
+    return String(name || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
         .replace(/[’']/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 }
 const fsPlanetRecipe = (type, base, light, land, shadow, accent, motif, x, y, angle) =>
@@ -846,7 +846,7 @@ const FSView = {
         } else if (/ring|belt|cage/.test(p.motif)) {
             // Orbiting debris belongs outside the globe; the disc only gets a
             // faint equatorial shadow so no ring is painted across the surface.
-            ctx.globalAlpha = .12; ctx.strokeStyle = shadow; ctx.lineWidth = 13;
+            ctx.globalAlpha = .12; ctx.strokeStyle = dark; ctx.lineWidth = 13;
             ctx.beginPath(); ctx.ellipse(R, R, 165, 39, a - .12, .18, Math.PI * 1.2); ctx.stroke();
             if (p.motif === 'ringed-continents') {
                 // Sarder retains its own delicate surface geometry beneath the
@@ -895,7 +895,7 @@ const FSView = {
                     patch(cx + dx, cy + dy, r * 1.8, r, '#efa45d', .5, -.2);
                     patch(cx + dx, cy + dy, r * .7, r * .55, '#ffe0a0', .64, 0);
                 }
-                const moonX = x - 163, moonY = y - 158, moonR = 27;
+                const moonX = x - 105, moonY = y - 55, moonR = 27;
                 const moon = ctx.createRadialGradient(moonX - 8, moonY - 8, 2, moonX, moonY, moonR);
                 moon.addColorStop(0, '#b66d50'); moon.addColorStop(.62, '#754638'); moon.addColorStop(1, '#342a2c');
                 ctx.globalAlpha = .95; ctx.fillStyle = moon; ctx.beginPath(); ctx.arc(moonX, moonY, moonR, 0, Math.PI * 2); ctx.fill();
