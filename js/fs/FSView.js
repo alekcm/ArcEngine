@@ -866,38 +866,46 @@ const FSView = {
                 patch(x, y, 20 + rand() * 49, 5 + rand() * 14,
                     i % 3 ? '#c0b58a' : '#444d3d', .13 + rand() * .16, (rand() - .5) * .7);
             }
-            // One unmistakable necropolis: a compact radial city footprint,
-            // concentric avenues, spokes and many tiny building blocks.
-            const cx = R - 18, cy = R + 7;
-            ctx.globalAlpha = .48; ctx.fillStyle = '#60804d';
-            ctx.beginPath(); ctx.ellipse(cx, cy, 94, 67, -.1, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = .62; ctx.strokeStyle = '#394d37'; ctx.lineCap = 'round';
-            for (let ring = 0; ring < 4; ring++) {
-                ctx.lineWidth = ring === 0 ? 5 : 3;
-                ctx.beginPath(); ctx.ellipse(cx, cy, 19 + ring * 17, 13 + ring * 12, -.1, 0, Math.PI * 2); ctx.stroke();
+            // One unmistakable necropolis: a broad built-up district with
+            // broken avenues and hundreds of small roof blocks, not a target mark.
+            const cx = R - 24, cy = R + 8;
+            patch(cx - 20, cy - 9, 66, 42, '#40563b', .22, -.12);
+            patch(cx + 30, cy + 12, 52, 34, '#4b6241', .2, .18);
+            // A few incomplete, offset urban rings; gaps and uneven radii avoid
+            // the perfect bullseye while retaining the source's radial city plan.
+            for (const [ox, oy, rx, ry, start, end] of [
+                [-4, 2, 23, 17, -.2, 4.9], [3, -2, 43, 31, .35, 5.65],
+                [-9, 5, 67, 47, 1.1, 6.0], [8, 0, 91, 59, 3.0, 6.15],
+            ]) {
+                ctx.globalAlpha = .5; ctx.strokeStyle = '#354c36'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(cx + ox, cy + oy, rx, ry, -.12, start, end); ctx.stroke();
             }
-            for (let spoke = 0; spoke < 12; spoke++) {
-                const a = spoke * Math.PI / 6 + .08;
-                const x1 = cx + Math.cos(a) * 16, y1 = cy + Math.sin(a) * 11;
-                const x2 = cx + Math.cos(a) * (72 + (spoke % 3) * 5), y2 = cy + Math.sin(a) * (50 + (spoke % 3) * 4);
-                ctx.globalAlpha = .46; ctx.strokeStyle = '#344d36'; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.moveTo(x1, y1); ctx.quadraticCurveTo((x1 + x2) / 2 + 4, (y1 + y2) / 2 - 3, x2, y2); ctx.stroke();
+            // Uneven main roads with tributary streets, all confined to the city.
+            for (let road = 0; road < 8; road++) {
+                const a = road * Math.PI / 4 + (rand() - .5) * .22;
+                const x1 = cx + Math.cos(a) * 15, y1 = cy + Math.sin(a) * 10;
+                const x2 = cx + Math.cos(a) * (84 + rand() * 12), y2 = cy + Math.sin(a) * (54 + rand() * 8);
+                ctx.globalAlpha = .66; ctx.strokeStyle = road % 3 === 0 ? '#c1b77d' : '#354b36'; ctx.lineWidth = road % 3 === 0 ? 3 : 2;
+                ctx.beginPath(); ctx.moveTo(x1, y1);
+                ctx.quadraticCurveTo((x1 + x2) / 2 + (rand() - .5) * 17, (y1 + y2) / 2 + (rand() - .5) * 14, x2, y2);
+                ctx.stroke();
             }
-            for (let i = 0; i < 74; i++) {
-                const a = rand() * Math.PI * 2, d = 17 + rand() * 70;
-                const x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * .72;
-                ctx.save(); ctx.translate(x, y); ctx.rotate(a + (rand() - .5) * .5);
-                ctx.globalAlpha = .34 + rand() * .26;
-                ctx.fillStyle = i % 4 ? '#93a26b' : '#344c36';
-                ctx.fillRect(-2 - rand() * 2, -1.5, 4 + rand() * 5, 2 + rand() * 2);
+            // Dense, readable roof blocks of varied size and angle make the
+            // metropolis visible at board scale; brighter roofs cluster at core.
+            for (let i = 0; i < 190; i++) {
+                const x = cx + (rand() - .5) * 174, y = cy + (rand() - .5) * 118;
+                if (((x - cx) / 88) ** 2 + ((y - cy) / 60) ** 2 > 1) continue;
+                ctx.save(); ctx.translate(x, y); ctx.rotate((rand() - .5) * .75);
+                const core = Math.hypot((x - cx) * .8, y - cy) < 38;
+                ctx.globalAlpha = core ? .72 + rand() * .2 : .48 + rand() * .25;
+                ctx.fillStyle = core ? (i % 3 ? '#9cac68' : '#c0b77d') : (i % 4 ? '#677c4e' : '#9a9868');
+                ctx.fillRect(-2 - rand() * 2, -1.5, 4 + rand() * 5, 2.5 + rand() * 3);
                 ctx.restore();
             }
-            // Bright green power nodes sit inside the city rather than scattered
-            // across the globe, matching the original necropolis landmark.
-            for (let i = 0; i < 12; i++) {
-                const a = rand() * Math.PI * 2, d = rand() * 52;
-                patch(cx + Math.cos(a) * d, cy + Math.sin(a) * d * .65, 2.5 + rand() * 3, 2 + rand() * 2,
-                    '#84d778', .68 + rand() * .2, 0);
+            // Power nodes belong to the city core, not to the whole planet.
+            for (let i = 0; i < 9; i++) {
+                const x = cx + (rand() - .5) * 62, y = cy + (rand() - .5) * 42;
+                patch(x, y, 2.5 + rand() * 2.5, 2 + rand() * 2, '#83d878', .72 + rand() * .2, 0);
             }
         } else if (type === 'hive' || type === 'necron') {
             // Dense but low-contrast blocks blend into the steel surface; only a
@@ -973,13 +981,31 @@ const FSView = {
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
         ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
-        // Pale painted poles remain on every world so the printed game values are
-        // easy to read. Zandirea's geography adds its much larger ice caps above.
-        ctx.globalAlpha = type === 'polar' ? .3 : type === 'ice' ? .3 : .54;
-        ctx.fillStyle = '#eaf6ff';
-        ctx.beginPath(); ctx.ellipse(R, R * .1, R * .73, R * .145, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .75, R * .155, 0, 0, Math.PI * 2); ctx.fill();
+        // Two broad, softly fading pole fields hold the printed game values.
+        // Their irregular coastlines replace the clipped-looking edge ellipses;
+        // the separate Zandirea layer above still provides giant geographic caps.
+        const capAlpha = type === 'polar' || type === 'ice' ? .42 : .62;
         ctx.globalAlpha = 1;
+        const northCap = ctx.createLinearGradient(0, 0, 0, 152);
+        northCap.addColorStop(0, `rgba(247,246,227,${capAlpha})`);
+        northCap.addColorStop(.68, `rgba(239,243,225,${capAlpha * .62})`);
+        northCap.addColorStop(1, 'rgba(236,242,228,0.04)');
+        ctx.fillStyle = northCap;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(size, 0); ctx.lineTo(size, 92);
+        ctx.bezierCurveTo(448, 106, 418, 86, 366, 101);
+        ctx.bezierCurveTo(324, 114, 291, 137, 250, 123);
+        ctx.bezierCurveTo(205, 108, 176, 91, 132, 108);
+        ctx.bezierCurveTo(82, 128, 48, 105, 0, 128); ctx.closePath(); ctx.fill();
+        const southCap = ctx.createLinearGradient(0, size, 0, size - 152);
+        southCap.addColorStop(0, `rgba(247,246,227,${capAlpha})`);
+        southCap.addColorStop(.68, `rgba(239,243,225,${capAlpha * .62})`);
+        southCap.addColorStop(1, 'rgba(236,242,228,0.04)');
+        ctx.fillStyle = southCap;
+        ctx.beginPath(); ctx.moveTo(0, size); ctx.lineTo(size, size); ctx.lineTo(size, 420);
+        ctx.bezierCurveTo(450, 405, 414, 427, 366, 411);
+        ctx.bezierCurveTo(319, 395, 287, 377, 247, 392);
+        ctx.bezierCurveTo(205, 408, 178, 425, 132, 408);
+        ctx.bezierCurveTo(85, 391, 47, 414, 0, 389); ctx.closePath(); ctx.fill();
         this.drawPlanetPoles(ctx, size, world);
         ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
