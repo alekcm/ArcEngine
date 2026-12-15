@@ -33,8 +33,9 @@ Objects (импорт FBX/GLB, гизмо, свойства объектов, а
 ## Запуск и сборка
 
 ```
-node tools/fs-server.mjs  # Forbidden Stars: сервер локальной сети (0.0.0.0:8080) — игроки по ссылке
-run.bat                  # игра: dev-сервер + браузер, порт 8080 (или следующий свободный)
+run.bat                  # игра: статика + WebSocket (/ws), порт 8080 (или следующий свободный)
+node tools/dev-server.mjs # только статическая разработка без игрового WebSocket
+node tools/fs-server.mjs  # тот же игровой сервер вручную (0.0.0.0)
 editor.bat               # редактор: http://localhost:8090/_utils/editor/
 build.bat                # dist/arcengine-<GAME_VERSION>.zip
 check.bat                # типы (tsc по JSDoc) + сверка правил + дым; node tools/check.mjs [--types|--rules|--smoke]
