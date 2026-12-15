@@ -179,7 +179,7 @@ test('no free or retrievable token means no unusable offer, not an invented four
 test('permanent scenario Alliances are excluded only for their actual owners, and the supply read is pure', () => {
     const P = table(); P.s.opts.scenario = 'S1-05';
     for (const seat of [0, 2]) full(P, seat, ['aragon', 'denmark', 'portugal']);
-    const before = JSON.stringify(P.s), supply = seat => plain(P.get('peaceAllianceSupply')(P.s, P.s.mats[seat]));
+    const before = JSON.stringify(P.s), supply = seat => plain(P.get('allianceGainSupply')(P.s, P.s.mats[seat]));
     assert.deepEqual(supply(2).retrieve, ['denmark', 'portugal']); assert.deepEqual(supply(0).retrieve, ['aragon', 'denmark', 'portugal']);
     assert.equal(JSON.stringify(P.s), before);
 });

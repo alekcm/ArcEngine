@@ -221,13 +221,23 @@ test('14A-3: printed Disloyal Ally defers its CB and the next recipient until th
     assert.ok(m.casusBelli.includes('portugal')); assert.equal(black(m), 4); consistent(m);
 });
 
-test('Event replacement can choose an active token at the limit; its loss completes before the new Alliance', () => {
-    const P = table(), m = P.s.mats[0]; m.alliances = ['portugal', 'milan', 'savoy']; m.activeAllies = ['portugal'];
-    beginScript(P, [{ who: m.id, step: { op: 'relationCommit', from: m.id, target: 'saxony', type: 'alliance' } }]);
-    assert.ok(P.s.contentEvent.question.choices.some(c => c.id === 'portugal'));
-    success(answer(P, 'portugal')); assert.equal(P.s.contentEvent.question.task.step.op, 'returnAlliedUnits');
-    assert.equal(m.alliances.includes('saxony'), false);
-    success(P.run(command(P))); assert.equal(P.s.contentEvent, null); assert.ok(m.alliances.includes('saxony')); consistent(m);
+test('Event Gain cannot retrieve an Active token at the limit: ordinary retrieval preserves its Units and War', () => {
+    const P = table(), m = P.s.mats[0]; m.alliances = ['portugal', 'denmark', 'savoy']; m.activeAllies = ['portugal'];
+    const before = black(m);
+    beginScript(P, [{ who: m.id, step: { op: 'relationCommit', from: m.id, target: 'milan', type: 'alliance' } }]);
+    assert.equal(P.s.contentEvent.question.choices.some(c => c.id === 'portugal'), false);
+    reject(P, { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'portugal' });
+    success(answer(P, 'savoy')); assert.equal(P.s.contentEvent, null); assert.ok(m.alliances.includes('milan'));
+    assert.ok(m.alliances.includes('portugal')); assert.equal(black(m), before); assert.equal(P.s.wars.find(w => w.id === 'portugal-war').allyOf, m.id); consistent(m);
+});
+
+test('explicit Event termination still returns Active Allied Units before a subsequent legal Gain Alliance', () => {
+    const P = table(), m = P.s.mats[0]; m.alliances.push('denmark');
+    beginScript(P, [{ who: m.id, step: { op: 'endAlliance', realm: 'portugal' } },
+        { who: m.id, step: { op: 'relation', type: 'alliance', selector: { kind: 'realms', ids: ['milan'] } } }]);
+    assert.equal(P.s.contentEvent.question.task.step.op, 'returnAlliedUnits'); assert.equal(m.alliances.includes('milan'), false);
+    assert.equal(m.alliances.includes('portugal'), false); success(P.run(command(P)));
+    assert.equal(P.s.contentEvent, null); assert.ok(m.alliances.includes('milan')); assert.equal(black(m), 4); consistent(m);
 });
 
 test('a low-level Event token loss also reaches the owner picker instead of leaving a phantom Active Ally', () => {
@@ -237,13 +247,14 @@ test('a low-level Event token loss also reaches the owner picker instead of leav
     success(P.run(command(P))); assert.deepEqual(plain(m.activeAllies), ['saxony']); consistent(m);
 });
 
-test('replacing another PR\'s NPR token asks that PR, and never the beneficiary of the replacement', () => {
-    const P = table(['france', 'england', 'castile'], 1), owner = P.s.mats[1];
-    beginScript(P, [{ who: 'france', step: { op: 'relationCommit', from: 'france', target: 'portugal', type: 'alliance' } },
+test('explicitly ending another PR\'s Active Alliance asks its owner, never the beneficiary of the subsequent reward', () => {
+    const P = table(['france', 'england', 'castile'], 1), owner = P.s.mats[1], dip = P.s.mats[0].monarch.dip;
+    beginScript(P, [{ who: 'england', step: { op: 'endAlliance', realm: 'portugal' } },
         { who: 'france', step: { op: 'gain', values: { dip: 1 } } }]);
     assert.equal(P.s.contentEvent.question.seat, 1);
-    assert.ok(P.s.mats[0].alliances.includes('portugal')); assert.equal(owner.alliances.includes('portugal'), false);
-    reject(P, command(P), 0); success(P.run(command(P), 1)); assert.equal(P.s.contentEvent, null); consistent(owner);
+    assert.equal(owner.alliances.includes('portugal'), false); assert.equal(P.s.mats[0].monarch.dip, dip);
+    reject(P, command(P), 0); success(P.run(command(P), 1)); assert.equal(P.s.contentEvent, null);
+    assert.equal(P.s.mats[0].monarch.dip, dip + 1); consistent(owner);
 });
 
 test('ordinary White Peace with a PR closes its linked Allies too and flips tokens, without terminating Alliances', () => {

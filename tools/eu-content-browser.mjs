@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession or peace-alliance
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance or event-alliance
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -1084,6 +1084,99 @@ try {
             { ruler: 'DIP-01-2', wars: 0, prestige: 5, gains: 0 });
         note('PEACE-ALLIANCE-SAVED-REFUSAL', { savedRecipientConsent: true, refusalPreservesAllTokens: true, peaceAndRulerRemain: true, noInventedAllianceOrReward: true });
         await close(refused);
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'event-alliance') {
+        function table(id = '211-1') {
+            const P = contentTable(['castile', id === '211-1' ? 'netherlands' : 'venice', 'france']);
+            P.s.turn.age = Number(id[0]); P.s.turn.seat = 1;
+            for (const m of Object.values(P.s.mats)) {
+                for (const k of ['alliances', 'activeAllies', 'influence', 'ideas', 'armies', 'units']) m[k] = [];
+                Object.assign(m, { emperor: false, monarch: { adm: 5, dip: 5, mil: 5 }, prestige: 0, stability: 0,
+                    religion: m.id === 'france' ? 'protestant' : 'catholic', alliedUnits: 0, alliedManpower: 0, alliedStrength: {} });
+            }
+            P.s.mats[0].alliances = [P.s.mats[1].id]; P.s.mats[1].alliances = ['castile', 'denmark', 'portugal'];
+            P.s.mats[1].activeAllies = [{ realm: 'denmark', strength: 5 }];
+            P.s.mats[2].alliances = ['milan', 'savoy', 'bohemia'];
+            P.s.wars = [{ id: 'separate', attacker: P.s.mats[1].id, defender: 'salzburg' }];
+            P.s.eventDisplay = [{ id, faceUp: true, ducats: 0 }]; P.s.eventDeck = { age: P.s.turn.age, draw: [], discard: [] };
+            return P;
+        }
+        async function seats(P) {
+            const host = await open(); await load(host, P); await pause(host); const all = [host];
+            for (const seat of [1, 2]) {
+                const p = await open(); await p.evaluate(code => EUNet.join(code, 'Event Alliance player'), await host.evaluate(() => EUNet.code));
+                await p.waitForFunction(seat => EUNet.seat === seat && EUGame3D.view?.phase === 'play', seat); await pause(p); all.push(p);
+            }
+            return all;
+        }
+        async function pick(p, id) {
+            await p.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+            const form = p.locator('[data-content-form=answerEvent]'); await form.locator('[data-content-reward]').selectOption(id);
+            await intent(p, () => form.locator('button[type=submit]').click());
+        }
+        async function forge(source, wrong, reward) {
+            const c = await source.evaluate(reward => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id,
+                decision: EUGame3D.view.eventResolution.decision.token, reward }), reward);
+            const n = await wrong.evaluate(() => rejections.length); await wrong.evaluate(c => EUNet.send(c), c);
+            await wrong.waitForFunction(n => rejections.length > n, n);
+        }
+        async function close(all) { for (const p of all) await p.close(); }
+        const A = table(), live = await seats(A), [host, proposer, recipient] = live;
+        await proposer.locator('[data-tab=events]').click(); await proposer.locator('[data-event-open="211-1"]').click();
+        await proposer.locator('[data-event-option="211-1"]').selectOption('A');
+        await intent(proposer, () => proposer.locator('[data-event-pick="211-1"]').click());
+        await pick(proposer, 'yes'); await recipient.waitForFunction(() => /принять предложение/.test(EUGame3D.view.eventResolution?.decision?.text));
+        assert.equal(await proposer.locator('[data-content-form=answerEvent]').count(), 0); assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+        await forge(recipient, host, 'yes'); await forge(recipient, proposer, 'yes');
+        await recipient.screenshot({ path: path.join(output, 'event-alliance-consent.png'), timeout: 90000 });
+        await pick(recipient, 'yes'); await proposer.waitForFunction(() => /верните обычный жетон/.test(EUGame3D.view.eventResolution?.decision?.text));
+        assert.deepEqual(await proposer.locator('[data-content-reward] option').evaluateAll(o => o.map(x => x.value)), ['no', 'castile', 'portugal']);
+        await forge(proposer, proposer, 'denmark');
+        const old = await host.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances));
+        await pick(proposer, 'castile'); await recipient.waitForFunction(() => /верните обычный жетон/.test(EUGame3D.view.eventResolution?.decision?.text));
+        assert.deepEqual(await host.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances)), old);
+        assert.equal(await host.locator('[data-act=phase]').isVisible(), false, 'no phase transition is offered during this Action decision');
+        await forge(recipient, proposer, 'milan'); await pick(recipient, 'milan'); await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await host.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances)),
+            [[], ['denmark', 'portugal', 'france'], ['savoy', 'bohemia', 'netherlands']]);
+        assert.deepEqual(await host.evaluate(() => [EUGame3D.view.mats[1].monarch.mil, EUGame3D.view.mats[1].monarch.dip, EUGame3D.view.mats[2].monarch.mil]), [8, 7, 5]);
+        assert.equal(await host.evaluate(() => EUGame3D.view.wars.length), 1);
+        assert.equal(await recipient.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        note('EVENT-ALLIANCE-LIVE', { realNonhost211CardButton: true, privateConsent: true, activeTokenOmittedAndForgeryRejected: true, twoOwnerPlanAtomic: true, reciprocalTokens: true, successOnlyMIL: true, separateWarPreserved: true });
+        await close(live);
+
+        const R = table('414-2'); beginEvent(R, '414-2', 'B', 1); success(answer(R, 'yes')); success(answer(R, 'yes')); success(answer(R, 'castile'));
+        assert.equal(R.s.contentEvent.question.seat, 2); const saved = await seats(R), [sh, sp, sr] = saved;
+        const previous = plain(Object.values(R.s.mats).map(m => m.alliances));
+        assert.deepEqual(await sh.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances)), previous);
+        assert.equal(await sp.locator('[data-content-form=answerEvent]').count(), 0); assert.equal(await sh.locator('[data-content-form=answerEvent]').count(), 0);
+        assert.deepEqual(await sr.evaluate(() => [EUGame3D.view.mats[1].monarch.mil, EUGame3D.view.mats[2].monarch.mil]), [5, 5]);
+        await forge(sr, sh, 'no'); await sr.screenshot({ path: path.join(output, 'event-alliance-saved-refusal.png'), timeout: 90000 });
+        await pick(sr, 'no'); await sh.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await sh.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances)), previous);
+        assert.deepEqual(await sh.evaluate(() => [EUGame3D.view.mats[1].monarch.dip, EUGame3D.view.mats[1].monarch.mil, EUGame3D.view.mats[2].monarch.mil]), [4, 5, 5]);
+        assert.equal(await sp.locator('[data-content-form=answerEvent]').count(), 0, 'refusal cannot grant an Activation');
+        note('EVENT-ALLIANCE-SAVED-REFUSAL', { loadedSecondOwnerPlan: true, allOldTokensPreserved: true, privateRecipientOnly: true, hostForgeryRejected: true, printed414OfferCostOnly: true, noMILBonusOrActivation: true });
+        await close(saved);
+
+        const L = table(); L.s.mats[2].alliances = []; beginEvent(L, '211-1', 'A', 1); success(answer(L, 'yes')); success(answer(L, 'yes'));
+        const q = L.s.contentEvent.question, step = plain(q.task.step); assert.equal(q.seat, 1);
+        for (const key of ['retrieve', 'confirmed', 'selector', 'save', 'label']) delete step[key];
+        const choices = L.s.mats[1].alliances.map(id => ({ id, label: 'Заменить ' + id,
+            steps: [{ op: 'removeRelation', type: 'alliance', target: id }, plain(step)] }));
+        q.task.step = { op: 'choice', choices }; q.choices = choices; L.s.mats[1].ideas = ['DIP-IDEA-02'];
+        const legacy = await seats(L), [lh, lp, lr] = legacy;
+        assert.deepEqual(await lp.locator('[data-content-reward] option').evaluateAll(o => o.map(x => x.value)), ['no', 'yes']);
+        assert.match(await lp.locator('[data-content-form=answerEvent]').innerText(), /Использовать свободный жетон/);
+        assert.equal(await lr.locator('[data-content-form=answerEvent]').count(), 0); await forge(lp, lh, 'yes'); await forge(lp, lp, 'denmark');
+        await lp.screenshot({ path: path.join(output, 'event-alliance-legacy-cabinet.png'), timeout: 90000 });
+        await pick(lp, 'yes'); await lh.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await lh.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.alliances)),
+            [['netherlands'], ['castile', 'denmark', 'portugal', 'france'], ['netherlands']]);
+        assert.equal(await lp.evaluate(() => EUGame3D.view.mats[1].monarch.mil), 8);
+        note('EVENT-ALLIANCE-LEGACY-CABINET', { loadedOldRemoveThenCommitQuestion: true, safePureProjection: true, realFourthCabinetToken: true, noOldTokenRemoved: true, activeAndHostForgeryRejected: true });
+        await close(legacy);
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

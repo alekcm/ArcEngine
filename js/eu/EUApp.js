@@ -1235,6 +1235,8 @@ const EUApp = {
             const dropped = (r.alliancesDropped || [])
                 .map(a => `${esc(this.realmName(a.ally))} (налог ${a.tax})`);
             if (dropped.length) parts.push(`союзы сняты: ${dropped.join(', ')}`);
+            const expired = (r.botAlliancesEnded || []).map(a => `${esc(this.realmName(a.realm))} ↔ ${esc(this.realmName(a.ally))}`);
+            if (expired.length) parts.push(`союзы с ботами завершены: ${expired.join(', ')}`);
             const healed = (r.healed || []).map(h => `${esc(this.realmName(h.realm))} — ${h.tokens}`);
             if (healed.length) parts.push(`здоровье вернулось: ${healed.join(', ')}`);
             if (r.endedAge) parts.push('эпоха закончилась');

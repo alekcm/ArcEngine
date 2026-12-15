@@ -77000,18 +77000,24 @@ const EU_DATA = {
                               "opponentTown": true
                             },
                             "count": 2
+                          },
+                          {
+                            "op": "each",
+                            "who": "actor",
+                            "steps": [
+                              {
+                                "op": "relation",
+                                "type": "alliance",
+                                "selector": {
+                                  "kind": "realms",
+                                  "npr": true,
+                                  "areas": "$last"
+                                },
+                                "count": 1
+                              }
+                            ]
                           }
                         ]
-                      },
-                      {
-                        "op": "relation",
-                        "type": "alliance",
-                        "selector": {
-                          "kind": "realms",
-                          "npr": true,
-                          "areas": "$last"
-                        },
-                        "count": 1
                       }
                     ]
                   },
