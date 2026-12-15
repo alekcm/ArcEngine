@@ -761,14 +761,25 @@ const FSView = {
             }
             for (let i = 0; i < 12; i++) patch(x + (rand() - .5) * 220, y + (rand() - .5) * 116,
                 26 + rand() * 52, 8 + rand() * 18, i % 3 ? land : accent, .18, a + (rand() - .5));
-        } else if (/ash-ribbon|sand-arcs/.test(p.motif)) {
-            for (let i = -3; i <= 3; i++) {
-                const offset = i * 31;
-                stroke(i % 2 ? light : accent, i === 0 ? .36 : .22, i === 0 ? 22 : 11, () => {
-                    ctx.moveTo(18, y - 190 + offset);
-                    ctx.bezierCurveTo(x - 72, y - 112 + offset, x + 65, y + 88 + offset * .4, size - 18, y + 171 + offset);
-                });
+        } else if (/sand-arcs/.test(p.motif)) {
+            // Carrion: a few broad, soft sediment folds. Keep the face readable;
+            // repeated parallel strokes were looking like drawn wires.
+            ctx.save(); ctx.translate(R, R); ctx.rotate(a);
+            for (const [offset, width, color, alpha] of [[-42, 48, light, .28], [10, 57, dark, .24], [67, 42, land, .2]]) {
+                ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath();
+                ctx.moveTo(-302, offset - width * .4);
+                ctx.bezierCurveTo(-196, offset - width * 1.1, -75, offset + width * .8, 25, offset + width * .18);
+                ctx.bezierCurveTo(128, offset - width * .42, 215, offset - width * .65, 310, offset + width * .1);
+                ctx.bezierCurveTo(205, offset + width * .72, 116, offset + width * .1, 20, offset + width * .7);
+                ctx.bezierCurveTo(-94, offset + width * 1.15, -195, offset - width * .1, -302, offset + width * .45);
+                ctx.closePath(); ctx.fill();
             }
+            ctx.restore();
+        } else if (/ash-ribbon/.test(p.motif)) {
+            // Lycium's ash ribbon is a single subdued diagonal band, not a stack of wires.
+            stroke(light, .24, 30, () => {
+                ctx.moveTo(20, y - 146); ctx.bezierCurveTo(x - 80, y - 70, x + 54, y + 65, size - 14, y + 138);
+            });
         } else if (/marbled-red/.test(p.motif)) {
             for (let i = 0; i < 22; i++) {
                 const t = rand() * Math.PI * 2, d = Math.sqrt(rand()) * 205;
@@ -802,6 +813,78 @@ const FSView = {
                 const bx = x + (i % 4 - 1.5) * 31, by = y + (Math.floor(i / 4) - .5) * 36;
                 ctx.globalAlpha = .25; ctx.strokeStyle = accent; ctx.lineWidth = 3; ctx.strokeRect(bx - 12, by - 9, 24, 18);
                 ctx.globalAlpha = .42; ctx.fillStyle = light; ctx.fillRect(bx - 4, by - 3, 8, 6);
+            }
+        } else if (/^city-broken$/.test(p.motif)) {
+            // Grindis 2B: a near-black unbuilt hemisphere beside a bright
+            // industrial crescent. Arcs and conduits hug that boundary.
+            ctx.globalAlpha = .95; ctx.fillStyle = dark; ctx.beginPath();
+            ctx.moveTo(x + 28, -18);
+            ctx.bezierCurveTo(x + 78, 84, x + 14, 172, x + 60, 258);
+            ctx.bezierCurveTo(x + 109, 345, x + 38, 430, x + 69, size + 18);
+            ctx.lineTo(size + 18, size + 18); ctx.lineTo(size + 18, -18); ctx.closePath(); ctx.fill();
+            for (let i = 0; i < 7; i++) {
+                const rx = 76 + i * 22, ry = rx * .77;
+                ctx.globalAlpha = .24 + (i % 3) * .035; ctx.strokeStyle = i % 2 ? light : land;
+                ctx.lineWidth = i === 3 ? 5 : 2.2; ctx.beginPath();
+                ctx.ellipse(x + 22, y, rx, ry, a, -1.34, 1.34); ctx.stroke();
+            }
+            for (let i = 0; i < 9; i++) {
+                const yy = 30 + i * 55, startX = x - 194 + (i % 3) * 12;
+                stroke(i % 3 ? land : light, .43, i % 3 ? 2 : 3.5, () => {
+                    ctx.moveTo(startX, yy); ctx.bezierCurveTo(x - 88, yy - 18, x - 36, yy + 22, x + 43, yy + (i % 2 ? 11 : -12));
+                });
+            }
+            for (let i = 0; i < 62; i++) {
+                const t = -1.42 + rand() * 2.84, d = 62 + rand() * 155;
+                const bx = x + 22 + Math.cos(t + a) * d, by = y + Math.sin(t + a) * d * .76;
+                if (bx > x + 69 + Math.sin(by * .025) * 20) continue;
+                ctx.save(); ctx.translate(bx, by); ctx.rotate(a + (rand() - .5) * .5);
+                ctx.globalAlpha = .42 + rand() * .27; ctx.fillStyle = i % 4 ? light : land;
+                ctx.fillRect(-2, -1.5, 4 + rand() * 5, 2 + rand() * 3); ctx.restore();
+            }
+            for (let i = 0; i < 7; i++) {
+                const ny = y - 160 + i * 51, nx = x + 55 + Math.sin(i * 1.7) * 12;
+                patch(nx, ny, 8 + rand() * 6, 5 + rand() * 4, accent, .72, a);
+                patch(nx, ny, 3, 2, '#ffb35f', .8, a);
+            }
+        } else if (/^city-grid$/.test(p.motif)) {
+            // Grindis 3B: a continuous metal-city lattice with distributed
+            // reactors, conduits and perimeter antennae; no central bullseye.
+            for (let i = -5; i <= 5; i++) {
+                const offset = i * 42;
+                stroke(i % 3 ? land : light, i % 3 ? .22 : .36, i % 3 ? 2 : 3, () => {
+                    ctx.moveTo(x + offset - 22, -18);
+                    ctx.bezierCurveTo(x + offset + 12, 118, x + offset - 19, 304, x + offset + 28, size + 18);
+                });
+                stroke(i % 3 ? land : light, i % 3 ? .2 : .32, i % 3 ? 2 : 3, () => {
+                    ctx.moveTo(-18, y + offset + 16);
+                    ctx.bezierCurveTo(128, y + offset - 20, 330, y + offset + 23, size + 18, y + offset - 12);
+                });
+            }
+            for (let i = 0; i < 95; i++) {
+                const bx = 28 + rand() * 456, by = 28 + rand() * 456;
+                const roadX = Math.abs(((bx - x + 21) % 42) - 21), roadY = Math.abs(((by - y - 16) % 42) - 21);
+                if (roadX < 5 || roadY < 5) continue;
+                ctx.save(); ctx.translate(bx, by); ctx.rotate(a + (rand() - .5) * .22);
+                ctx.globalAlpha = .26 + rand() * .27; ctx.fillStyle = i % 5 ? land : light;
+                ctx.fillRect(-3 - rand() * 2, -2, 7 + rand() * 4, 3 + rand() * 3); ctx.restore();
+            }
+            const hubs = [[.24,.28],[.68,.26],[.48,.48],[.28,.72],[.73,.73],[.56,.84],[.83,.48]];
+            for (const [from, to, bendX, bendY] of [[0,1,.46,.19],[1,6,.8,.37],[6,4,.83,.62],[4,5,.65,.81],[5,3,.39,.83],[3,0,.2,.49],[0,2,.35,.38],[2,1,.59,.37],[2,3,.39,.62],[2,6,.68,.5],[2,4,.61,.65]]) {
+                const [ax, ay] = hubs[from], [bx, by] = hubs[to];
+                ctx.globalAlpha = .27; ctx.strokeStyle = accent; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(ax * size, ay * size);
+                ctx.lineTo(bendX * size, bendY * size); ctx.lineTo(bx * size, by * size); ctx.stroke();
+            }
+            for (const [hx, hy] of hubs) {
+                const hx0 = hx * size, hy0 = hy * size;
+                patch(hx0, hy0, 12, 9, accent, .68, a); patch(hx0, hy0, 4, 3, '#ffd58b', .9, 0);
+            }
+            for (let i = 0; i < 20; i++) {
+                const ang = i * Math.PI / 10 + a, bx = R + Math.cos(ang) * 244, by = R + Math.sin(ang) * 244;
+                stroke(i % 3 ? light : accent, .4, 2, () => {
+                    ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(ang) * (8 + (i % 4) * 3), by + Math.sin(ang) * (8 + (i % 4) * 3));
+                });
             }
         } else if (/^city|megacity|radial-city|necropolis/.test(p.motif)) {
             // Imperium/hive settlements use fine streets and dense districts;
@@ -921,6 +1004,28 @@ const FSView = {
             ctx.globalAlpha = .72; ctx.fillStyle = terminator; ctx.fillRect(0, 0, size, size);
             // No drawn terminator stroke: the illumination boundary is a broad
             // atmospheric shadow, never a thin gold filament over the ocean.
+        } else if (/spiral-seas/.test(p.motif)) {
+            // Darutha / Gowarga: branching inland seas cut through earthy land.
+            // The channels meander across the face; they do not coil into rings.
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+            ctx.globalAlpha = .68; ctx.strokeStyle = accent; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.lineWidth = 38;
+            ctx.beginPath(); ctx.moveTo(-284, 58);
+            ctx.bezierCurveTo(-205, 4, -158, -22, -91, 12);
+            ctx.bezierCurveTo(-30, 44, -24, 92, 38, 68);
+            ctx.bezierCurveTo(97, 45, 65, -8, 119, -38);
+            ctx.bezierCurveTo(163, -62, 218, -72, 290, -126); ctx.stroke();
+            ctx.globalAlpha = .53; ctx.lineWidth = 23;
+            ctx.beginPath(); ctx.moveTo(-38, 76);
+            ctx.bezierCurveTo(-4, 120, 25, 142, 18, 205);
+            ctx.bezierCurveTo(15, 235, 45, 251, 82, 273); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(115, -37);
+            ctx.bezierCurveTo(153, -11, 181, 12, 203, 60);
+            ctx.bezierCurveTo(224, 105, 265, 115, 304, 126); ctx.stroke();
+            // Broken pale shallows sit along the river bends, never as nested loops.
+            ctx.globalAlpha = .3; ctx.strokeStyle = light; ctx.lineWidth = 6;
+            ctx.beginPath(); ctx.moveTo(-258, 51); ctx.bezierCurveTo(-170, -1, -127, 11, -88, 34);
+            ctx.bezierCurveTo(-34, 65, -11, 95, 37, 74); ctx.bezierCurveTo(102, 44, 72, -1, 127, -28); ctx.stroke();
+            ctx.restore();
         } else if (/vortex|spiral|maelstrom|gyres|current-fan/.test(p.motif)) {
             for (let i = 0; i < 5; i++) {
                 ctx.globalAlpha = .28 - i * .035; ctx.strokeStyle = i % 2 ? light : accent; ctx.lineWidth = 12 - i;
@@ -1427,7 +1532,8 @@ const FSView = {
         } else if (type === 'hive' || type === 'necron') {
             // Dense but low-contrast blocks blend into the steel surface; only a
             // few warm furnace/energy lights punctuate the city texture.
-            const districtCount = type === 'necron' ? 15 : 30;
+            const industrial = profile && /^city-(broken|grid)$/.test(profile.motif);
+            const districtCount = type === 'necron' ? 15 : industrial ? (profile.motif === 'city-grid' ? 16 : 10) : 30;
             for (let i = 0; i < districtCount; i++) {
                 const x = 20 + rand() * 472, y = 20 + rand() * 472;
                 patch(x, y, (type === 'necron' ? 34 : 19) + rand() * (type === 'necron' ? 74 : 53),
@@ -1435,7 +1541,7 @@ const FSView = {
                     profile ? (i % 2 ? profile.light : profile.land) : (type === 'necron' ? (i % 2 ? '#77818a' : '#263c4b') : (i % 2 ? '#a5a195' : '#414b52')),
                     .17 + rand() * .16, rand() * Math.PI);
             }
-            const lights = type === 'necron' ? 22 : 46;
+            const lights = type === 'necron' ? 22 : industrial ? (profile.motif === 'city-grid' ? 16 : 6) : 46;
             for (let i = 0; i < lights; i++) {
                 const a = rand() * Math.PI * 2, d = 24 + rand() * 211;
                 patch(R + Math.cos(a) * d, R + Math.sin(a) * d, (type === 'necron' ? 4 : 3) + rand() * 8, 2 + rand() * 5,
