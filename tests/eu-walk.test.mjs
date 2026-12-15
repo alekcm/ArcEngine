@@ -417,6 +417,17 @@ test('обход: четыре раунда всеми командами, ка�
             // §14/§4.3: Unrest before the phase, then the three steps of «Peace &
             // Rebels» as the table walks them, then the Rebels sieging.
             if (state.turn.phase === 'peace') {
+                for (let n = 0; n < 48 && !R.peaceResolution(state).complete; n++) {
+                    const resolution = R.peaceResolution(state);
+                    if (resolution.stage === 'automatic' || state.mats[resolution.seat]?.bot) act(0, { t: 'peaceStep' });
+                    else if (resolution.canPass) act(resolution.seat, { t: 'peacePass' });
+                    else {
+                        const target = P.View.build(state, resolution.seat).peace.wars.find(w => w.terms.some(t => t.id === 'white' && t.ok));
+                        assert.ok(target, 'mandatory settlement must be offered by the server');
+                        act(resolution.seat, { t: 'peace', realm: target.enemy, term: 'white' });
+                    }
+                }
+                assert.equal(R.peaceResolution(state).complete, true);
                 const mat = state.mats[0];
                 const open = (P.env.get('EURebels').provinces(mat) || []).find(p => !p.unrest && !p.rebel && !p.occupied);
                 if (open) act(0, { t: 'unrest', province: open.name }, { must: false });
@@ -925,6 +936,21 @@ test('обход: четыре раунда всеми командами, ка�
     act(0, { t: 'subjugate', realm: 'saxony' });
     state.turn.seat = 0; m.monarch.mil = 9; m.display = [{ id: 'MIL-05-1', uses: 4, used: 0 }];
     act(0, { t: 'useDisplay', id: 'MIL-05-1', reward: 'manpower' });
+    // A stable coast/War fixture rather than relying on random events to leave
+    // a usable Fleet and an optional War after the four-round campaign.
+    restore(state, contentTable(['castile', 'france', 'england']).s);
+    const sailor = state.mats[0], port = sailor.towns.map(t => P.env.get('EUGeography').port(t.name, state)).find(p => p?.seas.length);
+    assert.ok(port); sailor.monarch.mil = 9;
+    sailor.armies = [{ where: 'port:' + port.province, units: [{ type: 'lightShip', count: 1, mercenary: false }] }];
+    sailor.units = sailor.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+    act(0, { t: 'naval', to: port.seas[0], lines: [{ from: 'port:' + port.province, type: 'lightShip', count: 1 }] });
+    state.turn.phase = 'peace'; state.turn.step = 'D';
+    state.wars = [{ id: 'walk-remaining', attacker: 'castile', defender: 'france' }];
+    const occupied = state.mats[1].towns.find(t => !t.capital);
+    occupied.occupiedBy = { seat: 0, realm: 'castile', size: occupied.size };
+    sailor.occupied = [{ name: occupied.name, owner: 'france', size: occupied.size }];
+    act(0, { t: 'peacePass' }); act(1, { t: 'peacePass' });
+    assert.equal(state.wars.length, 1, 'both declined optional Peace');
     restore(state, walked);
 
     // --- what the walk was for: every command was really reached -------------

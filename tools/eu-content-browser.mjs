@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied or peace
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace or peace-sequence
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -565,6 +565,97 @@ try {
             influence: EUGame3D.view.mats[0].influence.reduce((n, i) => n + i.value, 0), occupied: EUGame3D.view.mats[0].occupied.length + EUGame3D.view.mats[1].occupied.length })),
             { wars: 0, prestige: 8, rival: -4, ally: true, influence: 4, occupied: 0 });
         note('NPR-SUCCESSION', { realTermButton: true, allNprWarsEnd: true, tokenOwnerPrestige: true, ownTokenFlipped: true, optionalInfluenceAndAlliance: true }); await succession.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-sequence') {
+        function table() {
+            const P = contentTable(['england', 'france', 'castile']); P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
+            for (const m of Object.values(P.s.mats)) {
+                m.prestige = 0; m.claims = []; m.marriages = []; m.alliances = []; m.activeAllies = []; m.occupied = []; m.hasPassed = true;
+                m.armies = [{ where: m.id === 'england' ? 'EAST ANGLIA' : 'SEINE', units: [{ type: 'infantry', count: 2 }] }];
+                m.units = m.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+            }
+            return P;
+        }
+        function occupation(P, names, seat = 0) {
+            for (const name of names) {
+                const r = P.get('EUSiege').province(P.s, name), mat = P.s.mats[seat];
+                if (r.owner !== 'npr') P.s.mats[r.seat].towns.find(t => t.name === name).occupiedBy = { seat, realm: mat.id, size: r.size };
+                mat.occupied.push({ name, owner: r.owner, npr: r.npr, size: r.size });
+            }
+        }
+        async function refuse(p, command) {
+            const n = await p.evaluate(() => rejections.length);
+            await p.evaluate(cmd => EUNet.send(cmd), command); await p.waitForFunction(n => rejections.length > n, n);
+        }
+        async function join(p) {
+            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Peace recipient'), await p.evaluate(() => EUNet.code));
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest); return guest;
+        }
+        const Q = table(); Q.s.wars = [
+            { id: 'total', attacker: 'england', defender: 'portugal', npr: true },
+            { id: 'human', attacker: 'england', defender: 'france' },
+            { id: 'remaining', attacker: 'france', defender: 'denmark', npr: true },
+            { id: 'automatic', attacker: 'england', defender: 'milan', npr: true },
+        ];
+        occupation(Q, Q.get('EUSiege').realmProvinces(Q.s, 'portugal').map(p => p.name));
+        occupation(Q, [Q.s.mats[1].towns.find(t => !t.capital).name]); occupation(Q, ['København'], 1);
+        const host = await open(); await load(host, Q); await pause(host); await host.locator('[data-tab=events]').click();
+        assert.match(await host.locator('[data-act=phase]').innerText(), /Автоматический/);
+        await intent(host, () => host.locator('[data-act=phase]').click());
+        await host.waitForFunction(() => EUGame3D.view.peace.resolution.stage === 'total');
+        assert.equal(await host.evaluate(() => EUGame3D.view.wars.length), 3);
+        assert.equal(await host.locator('[data-act=phase]').isEnabled(), false);
+        await refuse(host, { t: 'nextPhase' }); assert.equal(await host.evaluate(() => EUGame3D.view.turn.phase), 'peace');
+        await intent(host, () => host.locator('[data-peace-realm=portugal] [data-peace-term=white]').click());
+        await intent(host, () => host.locator('[data-peace-pass]').click());
+        await host.waitForFunction(() => EUGame3D.view.peace.resolution.seat === 1);
+        assert.equal(await host.locator('[data-act=phase]').isEnabled(), false); assert.equal(await host.locator('[data-peace-pass]').count(), 0);
+        const guest = await join(host); await guest.locator('[data-tab=events]').click();
+        await host.screenshot({ path: path.join(output, 'peace-waits-for-next-player.png'), timeout: 90000 });
+        await intent(guest, () => guest.locator('[data-peace-realm=denmark] [data-peace-term=white]').click());
+        await intent(guest, () => guest.locator('[data-peace-pass]').click());
+        await host.waitForFunction(() => EUGame3D.view.peace.resolution.complete);
+        for (let i = 0; i < 5; i++) await intent(host, () => host.locator('[data-act=phase]').click());
+        assert.equal(await host.evaluate(() => EUGame3D.view.turn.phase), 'income');
+        assert.equal(await host.evaluate(() => EUGame3D.view.wars.length), 1, 'the explicitly continued human War survives');
+        note('PEACE-SEQUENCE', { automaticFirst: true, mandatoryTotal: true, incomeBypassRejected: true, nextPlayerControlsOwnWindow: true, continuedWar: true, hudWalksSteps: true });
+        await guest.close(); await host.close();
+
+        const C = table(); C.s.wars = [{ id: 'consent', attacker: 'england', defender: 'france' }];
+        occupation(C, [C.s.mats[1].towns.find(t => !t.capital).name]); success(C.run({ t: 'peace', realm: 'france', term: 'white' }));
+        const offer = { t: 'answerEvent', event: C.s.contentEvent.id, decision: C.s.contentEvent.question.token, reward: 'yes' };
+        const proposer = await open(); await load(proposer, C); await pause(proposer);
+        assert.equal(await proposer.locator('[data-content-form=answerEvent]').count(), 0);
+        assert.equal(await proposer.locator('[data-act=phase]').isEnabled(), false); await refuse(proposer, offer);
+        const recipient = await join(proposer); await recipient.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        const form = recipient.locator('[data-content-form=answerEvent]');
+        await recipient.screenshot({ path: path.join(output, 'peace-saved-private-consent.png'), timeout: 90000 });
+        await form.locator('[data-content-reward]').selectOption('no'); await intent(recipient, () => form.locator('button[type=submit]').click());
+        await proposer.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.equal(await proposer.evaluate(() => EUGame3D.view.wars.length), 1);
+        assert.equal(await proposer.evaluate(() => EUGame3D.view.mats[0].prestige), 0);
+        await proposer.locator('[data-tab=events]').click();
+        await intent(proposer, () => proposer.locator('[data-peace-realm=france] [data-peace-term=white]').click());
+        await recipient.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        await form.locator('[data-content-reward]').selectOption('yes'); await intent(recipient, () => form.locator('button[type=submit]').click());
+        await proposer.waitForFunction(() => !EUGame3D.view.eventResolution && !EUGame3D.view.wars.length);
+        assert.deepEqual(await proposer.evaluate(() => [EUGame3D.view.mats[0].prestige, EUGame3D.view.mats[1].prestige]), [-1, -1]);
+        note('PEACE-CONSENT-SAVE', { loadedPending: true, recipientOnly: true, forgedHostRejected: true, refusalPreservesWar: true, acceptanceEndsWar: true });
+        await recipient.close(); await proposer.close();
+
+        const B = table(); B.s.turn.first = 1; B.s.wars = [{ id: 'surrender', attacker: 'france', defender: 'england' }];
+        B.s.mats[1].bot = true; B.s.mats[1].botPower = 6; B.s.bots[1] = { realm: 'france', level: 'Hard' };
+        const province = B.s.mats[0].towns.find(t => !t.capital); occupation(B, [province.name], 1);
+        success(B.run({ t: 'surrender', realm: 'france' }));
+        const expected = 2 + B.get('EUSiege').taxValue(province) * 2;
+        const botHost = await open(); await load(botHost, B); await pause(botHost);
+        assert.match(await botHost.locator('[data-act=phase]').innerText(), /бота/);
+        await intent(botHost, () => botHost.locator('[data-act=phase]').click());
+        await botHost.waitForFunction(() => EUGame3D.view.peace.resolution.complete);
+        assert.deepEqual(await botHost.evaluate(() => [EUGame3D.view.mats[0].prestige, EUGame3D.view.mats[1].prestige]), [-expected, expected]);
+        assert.equal(await botHost.evaluate(() => EUGame3D.view.wars.length), 0);
+        note('PEACE-BOT-SURRENDER', { realHudButton: true, mandatorySettlement: true, noDoubleSurrenderReward: true, noStall: true }); await botHost.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

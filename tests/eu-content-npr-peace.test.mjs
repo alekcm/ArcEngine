@@ -104,6 +104,7 @@ test('annexation transfers real NPR and dependent land, removes relations, War a
     P.s.mats[2].alliances = ['denmark', 'milan']; P.s.mats[2].marriages = [{ realm: 'denmark', disputed: true }, 'milan'];
     P.s.wars.push({ id: 'third', attacker: 'castile', defender: 'denmark', npr: true });
     P.s.truces = [{ a: 'denmark', b: 'france', untilRound: 3 }];
+    success(P.run({ t: 'peaceStep' })); // the unrelated Castilian War first ends by Automatic White Peace
     success(settle(P, 'annexation'));
     for (const row of rows) { assert.equal(P.get('EUSiege').province(P.s, row.name).owner, 'england'); assert.equal(P.s.mats[0].towns.find(t => t.name === row.name).capital, false); }
     assert.equal(P.s.wars.length, 0); assert.equal(P.s.truces.length, 0); assert.equal(P.s.mats[0].occupied.length, 0);

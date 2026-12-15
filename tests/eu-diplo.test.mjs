@@ -190,6 +190,9 @@ test('дипломатия: победитель ставит условия, п
     const winner = P.Rules.warVictory(state, state.wars[0]);
     assert.equal(winner.winner, 'castile');
     assert.equal(winner.kind, 'partial');
+    const town = state.mats[1].towns.find(t => t.name === 'Toulouse');
+    town.occupiedBy = { seat: 0, realm: 'castile', size: town.size };
+    state.mats[0].occupied = [{ name: town.name, owner: 'france', size: town.size }];
     // Since V12 a Peace names its Term (§10 "only 1 Peace Term may be chosen"):
     // a bare peace with no Term is a White Peace, and that costs both sides 1.
     state.turn.phase = 'peace'; state.turn.step = 'D';
@@ -227,7 +230,7 @@ test('дипломатия: победитель называет условие
     assert.equal(state.wars.length, 0, 'война закончилась');
 });
 
-test('дипломатия: белый мир доступен всегда, но условия — только победителю', () => {
+test('дипломатия: без победителя белый мир требует согласия противника', () => {
     const P = page();
     const state = party(P);
     P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
@@ -235,6 +238,9 @@ test('дипломатия: белый мир доступен всегда, н�
     state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'inconclusive');
+    const town = state.mats[1].towns.find(t => t.name === 'Toulouse');
+    town.occupiedBy = { seat: 0, realm: 'castile', size: town.size };
+    state.mats[0].occupied = [{ name: town.name, owner: 'france', size: town.size }];
     state.turn.phase = 'peace'; state.turn.step = 'D';
     const terms = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(terms.ok, false);
@@ -242,7 +248,10 @@ test('дипломатия: белый мир доступен всегда, н�
     state.turn.phase = 'peace'; state.turn.step = 'D';
     const white = P.Rules.apply(state, { t: 'peace', realm: 'france', white: true }, { seat: 0 });
     assert.equal(white.ok, true, white.reason);
-    assert.equal(white.result.log.data.terms, 'white');
+    assert.equal(state.wars.length, 1, 'предложение не завершает войну');
+    const accepted = P.Rules.apply(state, { t: 'answerEvent', event: state.contentEvent.id, decision: state.contentEvent.question.token, reward: 'yes' }, { seat: 1 });
+    assert.equal(accepted.ok, true, accepted.reason);
+    assert.equal(accepted.result.log.data.terms, 'white');
     // §10 terms, "White Peace": "Any PRs involved lose 1 Prestige each."
     assert.equal(state.mats[0].prestige, -P.Data.DIPLO.WHITE_PRESTIGE, 'белый мир стоит престижа');
 });

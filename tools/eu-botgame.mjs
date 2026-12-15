@@ -89,7 +89,8 @@ export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given
                 continue;
             }
         }
-        const next = host({ t: 'nextPhase' });
+        const command = state.turn.phase === 'peace' ? env.get('EUView').build(state, 0).peace.phaseCommand : 'nextPhase';
+        const next = host({ t: command });
         if (!next.ok && state.turn.phase === 'income') {
             // The Collect of each bot seat, through the same command a player uses.
             for (const seat of realms.keys()) {

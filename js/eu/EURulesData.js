@@ -271,6 +271,8 @@ const EURulesData = {
         // Nodes 4-5: "Bot gains and Enemy loses 2 [Prestige], plus 2 [Prestige] per
         // Tax Value returned by Bot to Enemy (max. 12 [Prestige])", and the 5 Tax
         // Value the Giveback step returns.
+        // p.15 note 1: occupied Capital and at least half NPR Strength.
+        PEACE_TOTAL_NPR_RATIO: 0.5,
         PEACE_SURRENDER_PRESTIGE: 2,
         PEACE_RETURN_PER_TAX: 2,
         PEACE_RETURN_MAX: 12,
@@ -288,6 +290,8 @@ const EURulesData = {
         // [Bot Power]."
         PEACE_CAPITAL_PRESTIGE: 2,
         PEACE_CAPITAL_POWER: 4,
+        // Node 14: a Bot receiving its Capital back loses 2 Bot Power.
+        PEACE_RECEIVE_CAPITAL_POWER: 2,
         // --- page 16, the Bot Land Battle Resolution -------------------------
         // "Bot(s) roll: Mil. Ideas 0 → 5 Infantry Dice, 1+ → 6". The Bot rolls its
         // own dice; the humans' General takes an Ill Health per pair of doubles.

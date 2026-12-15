@@ -188,6 +188,9 @@ test('мир: белый — всё возвращается, обе сторо�
     state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'white' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(state.wars.length, 1, 'нужно согласие противника');
+    const accepted = P.Rules.apply(state, { t: 'answerEvent', event: state.contentEvent.id, decision: state.contentEvent.question.token, reward: 'yes' }, { seat: 1 });
+    assert.equal(accepted.ok, true, accepted.reason);
     assert.equal(state.wars.length, 0, 'война окончена');
     assert.equal(state.truces.length, 1, 'перемирие заключено');
     assert.equal(P.Siege.province(state, 'Armagnac').occupiedBy, null, 'провинция возвращена');

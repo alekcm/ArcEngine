@@ -102,15 +102,24 @@ const EUContentUI = {
      * Capitals. NPR Terms use the same command and saved choices as PR Peace. */
     peace(view) {
         const p = view?.peace, esc = value => this.escape(value);
-        if (!p?.wars?.length) return '';
+        if (!p?.wars?.length && !p?.resolution) return '';
         const name = id => Object.values(view.mats || {}).find(m => m.id === id)?.name || id;
         const labels = { total: 'Полная победа', partial: 'Частичная победа', surrender: 'Противник сдался', loser: 'Преимущество противника', inconclusive: 'Без победителя' };
-        return `<section class="content-peace"><h3>Мирные условия</h3><small>Шаг D · Мир и повстанцы</small>
-            ${p.wars.map(w => `<details data-peace-realm="${esc(w.enemy)}" ${p.available ? 'open' : ''}><summary>${esc(w.name || name(w.enemy))} · ${esc(labels[w.victory] || w.victory)}</summary>
+        const stages = { automatic: 'Автоматический белый мир', total: 'Полные победы', remaining: 'Оставшиеся войны', surrender: 'Обязательный мир после сдачи', done: 'Мирные решения завершены' };
+        return `<section class="content-peace"><h3>Мирные условия</h3><small>Шаг ${esc(p.step || 'D')} · Мир и повстанцы</small>
+            ${p.resolution ? `<p class="content-peace-order" data-peace-order>${esc(stages[p.resolution.stage])}${p.resolution.realm ? ' · ' + esc(name(p.resolution.realm)) : ''}</p>
+                ${!p.resolution.complete ? `<small>${esc(p.resolution.why)}</small>` : '<p>Все обязательные миры разрешены; игроки закончили решения об остальных войнах.</p>'}
+                ${p.canPass ? '<button type="button" data-peace-pass>Закончить мои мирные решения · остальные войны продолжатся</button>' : ''}
+                ${p.canStep ? `<button type="button" data-peace-step="${esc(p.phaseCommand)}">${esc(p.stepLabel)}</button>` : ''}` : ''}
+            ${p.wars.map(w => `<details data-peace-realm="${esc(w.enemy)}" ${p.available ? 'open' : ''}><summary>${esc(w.name || name(w.enemy))} · ${esc(labels[w.victory] || w.victory)}${w.mandatory ? ' · обязательный мир' : ''}</summary>
                 ${w.terms.map(t => `<p><button type="button" data-peace-term="${esc(t.id)}" ${t.ok ? '' : 'disabled'} title="${esc(t.why || t.hint)}">${esc(t.title)}</button><small>${esc(t.ok ? t.hint : t.why)}</small></p>`).join('')}
+                ${w.canSurrender ? '<p><button type="button" data-peace-surrender>Сдаться · −2 престижа</button><small>Противник обязан закончить войну в этом раунде.</small></p>' : ''}
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const button of root.querySelectorAll('[data-peace-pass]')) button.addEventListener('click', () => send({ t: 'peacePass' }));
+        for (const button of root.querySelectorAll('[data-peace-step]')) button.addEventListener('click', () => send({ t: button.dataset.peaceStep }));
+        for (const button of root.querySelectorAll('[data-peace-surrender]')) button.addEventListener('click', () => send({ t: 'surrender', realm: button.closest('[data-peace-realm]').dataset.peaceRealm }));
         for (const button of root.querySelectorAll('[data-peace-term]')) button.addEventListener('click', () => send({ t: 'peace',
             realm: button.closest('[data-peace-realm]').dataset.peaceRealm, term: button.dataset.peaceTerm }));
         for (const button of root.querySelectorAll('[data-trade-start]')) button.addEventListener('click', () => send({ t: 'trade' }));

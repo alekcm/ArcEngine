@@ -349,8 +349,9 @@ const EUApp = {
             const next = document.createElement('button');
             next.type = 'button';
             next.className = 'eu-btn primary';
-            next.textContent = 'Следующая фаза';
-            next.addEventListener('click', () => this.cmd('nextPhase'));
+            next.textContent = v.turn.phase === 'peace' ? v.peace.stepLabel : 'Следующая фаза';
+            next.disabled = v.turn.phase === 'peace' && !v.peace.canStep;
+            next.addEventListener('click', () => this.cmd(v.turn.phase === 'peace' ? v.peace.phaseCommand : 'nextPhase'));
             box.appendChild(next);
         }
         return box;
@@ -781,7 +782,7 @@ const EUApp = {
                         <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
                         ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
                         ${w.victory.winner === me ? `<div class="eu-terms" data-terms-list="${esc(w.attacker === me ? w.defender : w.attacker)}"></div>` : ''}
-                        ${w.surrendered !== me ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
+                        ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.canSurrender ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}
                     </div>` : ''}
                 </article>`).join('') : '<p class="eu-lede">Войн нет: стол в мире.</p>'}
             </section>
@@ -867,6 +868,10 @@ const EUApp = {
         for (const btn of this.all(wrap, '[data-surrender]')) {
             btn.addEventListener('click', () => this.cmd('surrender', { realm: btn.dataset.surrender }));
         }
+        const resolution = document.createElement('div');
+        resolution.innerHTML = EUContentUI.peace(v);
+        EUContentUI.bind(resolution, cmd => { const { t, ...payload } = cmd; this.cmd(t, payload); });
+        wrap.appendChild(resolution);
         this.body.appendChild(wrap);
     },
 

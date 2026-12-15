@@ -239,8 +239,8 @@ const EUState = {
             trade: null,
             // V16: Bankruptcies of the table (§7.4, §14.2).
             bankruptcies: 0,
-            // V16: the steps of Phase 3 already done this Round (`{G,H,I}`).
-            peace: { G: false, H: false, I: false },
+            // Phase 3 marks plus its saved D cursor (optional in earlier v2 saves).
+            peace: { G: false, H: false, I: false, resolution: null },
             // V23: Religion tokens laid on Areas by this table — `{ AREA: faith }`.
             // The boards' printed faiths stay in the data; this is only what changed.
             areaFaiths: {},

@@ -376,7 +376,7 @@ const EUGame3D = {
         if (action === 'bot') return this.client.send({ t: 'botTurn' });
         if (action === 'draw') return this.client.send({ t: 'drawCards' });
         if (action === 'collect') return this.client.send({ t: 'collect' });
-        if (action === 'phase') return this.client.send({ t: 'nextPhase' });
+        if (action === 'phase') return this.client.send({ t: this.view.turn?.phase === 'peace' ? this.view.peace?.phaseCommand || 'peaceStep' : 'nextPhase' });
         if (action === 'pass') return this.client.send({ t: 'pass' });
         if (action === 'fight') {
             const battle = (this.view.battles || []).find(b => b.open && Number(b.attacker) === Number(this.playerSeat));

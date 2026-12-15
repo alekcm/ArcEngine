@@ -203,6 +203,13 @@ test('мятежи: шаг H добавляет беспокойство вою�
     state.peace = { G: false, H: false, I: false };
     state.wars.push({ id: 'w1', attacker: state.mats[0].id, defender: state.mats[1].id, since: { round: 1 } });
     state.mats[2].stability = -3;
+    // A real unresolved War has an occupation; both players decline Peace in D.
+    const town = state.mats[1].towns[0]; town.occupiedBy = { seat: 0, realm: state.mats[0].id, size: town.size };
+    state.mats[0].occupied = [{ name: town.name, owner: state.mats[1].id }];
+    state.turn.step = 'D';
+    assert.equal(R(P).apply(state, { t: 'peacePass' }, { seat: 0 }).ok, true);
+    assert.equal(R(P).apply(state, { t: 'peacePass' }, { seat: 1 }).ok, true);
+    assert.equal(R(P).apply(state, { t: 'peaceStep' }, { seat: 0 }).ok, true); // D -> G
     R(P).apply(state, { t: 'peaceStep' }, { seat: 0 });         // G
     const h = log(R(P).apply(state, { t: 'peaceStep' }, { seat: 0 }));
     assert.equal(h.step, 'H');

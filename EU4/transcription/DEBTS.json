@@ -74,15 +74,15 @@
     },
     {
       "id": "DEBT-ALLIED-001",
-      "title": "Оставшиеся последовательность Peace, столицы NPR и специальные Bot/PR Terms",
-      "need": "Настоящие NPR теперь участвуют в проверках победы и условиях annexation/vassalization/succession; Allied return использует сохранённый выбор владельца. Остались автоматическое исполнение White Peace, полный проход Phase 3 A–D/Remaining Wars с обязательным завершением Total/Surrender, релокация в Neutral Areas, Bot Peace flowchart и его отдельный порог Total, выбор PR Ruler при Succession, переговоры и альтернативы обмена/освобождения Keep Board. Для ряда NPR данные содержат лишь Capital Area: столица-провинция не выдумывается, зависимые от неё Terms пока отклоняются.",
-      "blocks": "Не позволяет объявить завершёнными всю процедуру Peace и все мирные пути Active Allies. Команда peace проверяет D и порядок Total Victories, но host nextPhase ещё может пропустить обязательное урегулирование.",
-      "fix": "Доработать общий фазовый проход и Bot Peace по печатной схеме, заполнить точные столицы только из проверенных источников, добавить оставшиеся PR/Keep Board решения и релокацию; переиспользовать сохранённые owner decisions. Не возвращать NPR-заглушку и не создавать скрытые Player Mats.",
+      "title": "Оставшиеся шаги Phase 3, специальные Bot/PR Peace effects и точные столицы NPR",
+      "need": "Автоматический White Peace, сохранённая очередь D, обязательные Total/Surrender, Remaining Wars и согласие человека на не навязанный White Peace реализованы. У Bot есть фазовый драйвер, порог Total против NPR, основные маршруты p.15 и обязательные урегулирования. Остались полный проход Phase 3 A–C/E–F и печатные решения G–I, Neutral relocation, Bot p.15 равный обмен провинций (node 15), послевоенные Claims/Unrest/Cores (node 18), удаление мирной Bot Army (p.3), выбор PR Ruler при Succession, общие переговоры и альтернативы обмена/освобождения Keep Board. Для ряда NPR известна лишь Capital Area: столица-провинция не выдумывается.",
+      "blocks": "Не позволяет объявить завершёнными всю Phase 3, всю Bot Peace chart и все мирные пути карт. Обход обязательных решений D через host nextPhase закрыт; остальные фазовые/территориальные варианты не покрываются одним успешным Bot game.",
+      "fix": "Доработать оставшиеся печатные шаги и сохранённые решения поверх общего D-контроллера; заполнить точные столицы из проверенных источников. Не возвращать скрытые NPR Mats, не дублировать Allied return/подтверждения и не подменять неисполненные варианты аннотациями.",
       "owner": "EU rules/tests",
       "guard": {
         "file": "js/eu/EURules.js",
         "present": [
-          "if (state.turn.phase === 'peace') returnAlliedAtPeace(state);"
+          "// PR ruler replacement is outside this NPR slice (DEBT-ALLIED-001)."
         ]
       }
     }

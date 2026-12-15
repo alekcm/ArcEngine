@@ -29,6 +29,14 @@ function table(realms = ['england', 'france', 'castile'], owner = 0) {
     P.s.warSeq = 3;
     return P;
 }
+function occupation(P, seat, name) {
+    const row = P.get('EUSiege').province(P.s, name), mat = P.s.mats[seat];
+    if (row.owner !== 'npr') {
+        const t = P.s.mats[row.seat].towns.find(t => t.name === name);
+        t.occupiedBy = { seat, realm: mat.id, size: row.size };
+    }
+    (mat.occupied ||= []).push({ name, area: row.area, owner: row.owner, npr: row.npr, size: row.size });
+}
 function beginScript(P, tasks, actor = 0) {
     P.s.contentEvent = { version: 2, source: 'scenario', id: 'TEST:allied', title: 'Allied return', actor,
         qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [],
@@ -240,6 +248,7 @@ test('replacing another PR\'s NPR token asks that PR, and never the beneficiary 
 
 test('ordinary White Peace with a PR closes its linked Allies too and flips tokens, without terminating Alliances', () => {
     const P = table(), m = P.s.mats[0], regulars = nonBlack(m);
+    occupation(P, 0, P.s.mats[1].towns[0].name);
     P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
     assert.equal(P.s.wars.length, 0); assert.equal(P.s.contentEvent, null); assert.equal(black(m), 0);
@@ -252,6 +261,7 @@ test('ending only one of several Wars keeps Active Allies and cubes until the la
     const P = table(), m = P.s.mats[0];
     P.s.wars.push({ id: 'other', attacker: 'castile', defender: 'england' },
         { id: 'other-ally', attacker: 'castile', defender: 'portugal', allyOf: 'england', npr: true });
+    occupation(P, 0, P.s.mats[1].towns[0].name); occupation(P, 0, P.s.mats[2].towns[0].name);
     P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
     assert.equal(P.s.wars.length, 2); assert.equal(black(m), 7); assert.equal(m.activeAllies.length, 2);
@@ -262,8 +272,10 @@ test('ending only one of several Wars keeps Active Allies and cubes until the la
 
 test('former-Allied Wars remain independent when the former PR partner concludes its own Peace', () => {
     const P = table(); cut(P); success(P.run(command(P)));
+    occupation(P, 0, P.s.mats[1].towns[0].name); occupation(P, 1, 'Lisboa');
     P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
+    assert.equal(P.s.contentEvent.source, 'peaceOffer'); success(answer(P, 'yes'));
     assert.deepEqual(plain(P.s.wars.map(w => w.id)), ['portugal-war']);
     assert.equal(P.s.wars[0].allyOf, undefined); assert.equal(black(P.s.mats[0]), 0);
 });

@@ -27,7 +27,7 @@ const EUView = {
             'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -46,7 +46,7 @@ const EUView = {
             'pass', 'takeEvent', 'answerEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -149,24 +149,40 @@ const EUView = {
             // rule itself, so the panel and the command cannot disagree.
             peace: (() => {
                 const mat = state.mats[seat] || {};
-                const wars = (state.wars || []).filter(w => w.attacker === mat.id || w.defender === mat.id);
-                const available = state.turn.phase === 'peace' && (!state.turn.step || state.turn.step === 'D') && !state.contentEvent;
+                const wars = (state.wars || []).filter(w => !w.ended && (w.attacker === mat.id || w.defender === mat.id));
+                const inPeace = state.turn.phase === 'peace', inD = inPeace && (!state.turn.step || state.turn.step === 'D');
+                const resolution = inPeace ? EURules.peaceResolution(state) : null;
+                const available = inD && !state.contentEvent && resolution.seat === seat && !mat.bot;
+                const phaseCommand = inPeace && !(state.turn.step === 'I' && state.peace?.I) ? 'peaceStep' : 'nextPhase';
+                const hostCanStep = inPeace && !state.contentEvent && (resolution.complete || resolution.stage === 'automatic'
+                    || state.mats[resolution.seat]?.bot || !resolution.initialized);
                 return {
-                    available,
+                    available, resolution, step: inPeace ? state.turn.step || 'D' : null,
+                    canPass: available && resolution.canPass,
+                    canStep: role === 'host' && hostCanStep, phaseCommand,
+                    stepLabel: resolution?.stage === 'automatic' ? 'Автоматический белый мир'
+                        : !resolution?.complete && state.mats[resolution?.seat]?.bot ? 'Мир: шаг бота'
+                            : inD ? resolution?.complete ? 'Мир завершён · далее' : 'Решения о мире'
+                                : phaseCommand === 'nextPhase' ? 'К доходу' : 'Шаг ' + (state.turn.step || 'D'),
                     wars: wars.map(w => {
                         const enemy = w.attacker === mat.id ? w.defender : w.attacker;
                         const victory = EURules.warVictory(state, w);
                         return {
                             enemy, name: EUNpr.realmById(enemy)?.name || enemy,
                             attacker: w.attacker,
-                            victory: victory.winner === mat.id ? victory.kind
-                                : victory.winner ? 'loser' : 'inconclusive',
+                            canSurrender: !mat.bot && !w.surrendered && !state.contentEvent && (['draw', 'action'].includes(state.turn.phase) || inD),
+                            mandatory: victory.winner === mat.id && (victory.kind === 'total' || !!w.surrendered),
+                            victory: victory.winner === mat.id ? victory.kind : victory.winner ? 'loser' : 'inconclusive',
                             winner: victory.winner,
-                            terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => ({
-                                id, title: def.title, hint: def.hint,
-                                ok: available && EURules.peaceCheck(state, w, mat.id, id).ok,
-                                why: !available ? 'Мир доступен в шаге D фазы «Мир и повстанцы», после текущих решений' : EURules.peaceCheck(state, w, mat.id, id).reason || '',
-                            })),
+                            terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => {
+                                const check = EURules.peaceCheck(state, w, mat.id, id);
+                                const human = Object.values(state.mats).some(m => m.id === enemy && !m.bot);
+                                const offer = id === 'white' && human && victory.winner !== mat.id;
+                                return { id, title: offer ? 'Предложить белый мир' : def.title, hint: def.hint,
+                                    ok: available && check.ok,
+                                    why: !inD ? 'Мир доступен только в шаге D' : state.contentEvent ? 'Сначала завершите текущее решение'
+                                        : !available ? resolution.why || 'Сейчас не ваша очередь разрешать мир' : check.reason || '' };
+                            }),
                         };
                     }),
                 };
