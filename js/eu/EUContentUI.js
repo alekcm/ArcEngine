@@ -105,7 +105,7 @@ const EUContentUI = {
         if (!p?.wars?.length && !p?.resolution) return '';
         const name = id => Object.values(view.mats || {}).find(m => m.id === id)?.name || id;
         const labels = { total: 'Полная победа', partial: 'Частичная победа', surrender: 'Противник сдался', loser: 'Преимущество противника', inconclusive: 'Без победителя' };
-        const stages = { automatic: 'Автоматический белый мир', total: 'Полные победы', remaining: 'Оставшиеся войны', surrender: 'Обязательный мир после сдачи', done: 'Мирные решения завершены' };
+        const stages = { automatic: 'Автоматический белый мир', total: 'Полные победы', remaining: 'Оставшиеся войны', surrender: 'Обязательный мир после сдачи', aftermath: 'Возврат войск после мира', done: 'Мирные решения завершены' };
         return `<section class="content-peace"><h3>Мирные условия</h3><small>Шаг ${esc(p.step || 'D')} · Мир и повстанцы</small>
             ${p.resolution ? `<p class="content-peace-order" data-peace-order>${esc(stages[p.resolution.stage])}${p.resolution.realm ? ' · ' + esc(name(p.resolution.realm)) : ''}</p>
                 ${!p.resolution.complete ? `<small>${esc(p.resolution.why)}</small>` : '<p>Все обязательные миры разрешены; игроки закончили решения об остальных войнах.</p>'}

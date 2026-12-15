@@ -245,6 +245,8 @@ const EURules = {
     peaceCheck: null,
     /** Saved Phase-3D cursor; the view reads this without advancing it. */
     peaceResolution: null,
+    /** Read-only D4 destinations, also used by the saved owner decision. */
+    peaceAftermath: null,
 
     /**
      * Register one command.
@@ -354,7 +356,17 @@ const EURules = {
             }
             if (result?.ok !== false) {
                 scriptReads.delete(state); scenarioAfterCommand(state, name); scenarioInstantVictory(state);
-                if (state.turn.phase === 'peace' && peaceResolutionSaved(state)) syncPeaceResolution(state);
+                if (state.turn.phase === 'peace' && peaceResolutionSaved(state)) {
+                    syncPeaceResolution(state);
+                    const resolution = peaceResolutionInfo(state);
+                    if (state.phase === 'play' && (!state.turn.step || state.turn.step === 'D') && !state.contentEvent
+                        && !state.alliedReturnQueue?.length && !state.hreElectionQueue?.length && resolution.stage === 'aftermath' && !resolution.blocked) {
+                        if (result?.log) EURules.log(state, result.log, seat);
+                        const { log, ...outcome } = result || {};
+                        result = { ...outcome, ...beginPeaceAftermath(state) };
+                        syncPeaceResolution(state);
+                    }
+                }
             }
         } catch (e) {
             restoreRuleState(state, snapshot);
@@ -1550,7 +1562,7 @@ EURules.add('defendNpr', {
             return { ok: false, reason: 'NPR не обороняет эту область: в ней нет его провинций рядом' };
         }
         const army = (mat.armies || []).find(a => a.where === cmd.where) || null;
-        if (!army) return { ok: false, reason: 'в этой области нет вашей армии' };
+        if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашей армии' };
         const mine = (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type))
             .reduce((n, u) => n + (u.count || 0), 0);
         if (!mine) return { ok: false, reason: 'в этой области нет ваших сухопутных отрядов' };
@@ -3189,6 +3201,12 @@ EURules.add('peaceStep', {
             ensurePeaceResolution(state);
             const resolution = peaceResolutionInfo(state);
             state.turn.step = 'D';
+            if (resolution.stage === 'aftermath') {
+                if (resolution.blocked) return { ok: false, reason: resolution.why };
+                const result = beginPeaceAftermath(state);
+                if (!state.contentEvent) state.turn.step = 'G';
+                return result;
+            }
             if (resolution.complete) {
                 returnAlliedAtPeace(state);
                 state.turn.step = 'G';
@@ -7086,12 +7104,22 @@ function peaceResolutionInfo(state) {
             }
         }
     }
+    let blocked = false;
+    if (stage === 'done' && state.turn.phase === 'peace' && !saved?.aftermathDone) {
+        const aftermath = peaceAftermathPlan(state);
+        if (aftermath.length) {
+            stage = 'aftermath'; seat = aftermath[0].seat;
+            blocked = aftermath.some(row => row.kind === 'relocate' && !row.destinations.length);
+        }
+    }
     const realm = state.mats[seat]?.id || null, complete = stage === 'done';
-    const why = stage === 'automatic' ? 'сначала автоматический белый мир в шаге D'
+    const why = stage === 'aftermath' ? blocked ? 'послевоенное перемещение: нет пути к дружественной области; проверьте владения и географию сохранения'
+        : 'послевоенное перемещение войск: ' + realmTitle(realm)
+        : stage === 'automatic' ? 'сначала автоматический белый мир в шаге D'
         : stage === 'total' ? 'сначала полные победы игрока: ' + realmTitle(realm)
             : stage === 'surrender' || mandatory.length ? 'сначала обязательный мир после сдачи: ' + realmTitle(realm)
                 : stage === 'remaining' ? 'оставшиеся войны разрешает игрок: ' + realmTitle(realm) : '';
-    return { stage, seat, realm, order: order.slice(), index, mandatory, complete, why,
+    return { stage, seat, realm, order: order.slice(), index, mandatory, complete, why, blocked,
         canPass: stage === 'remaining' && !mandatory.length, initialized: !!saved };
 }
 EURules.peaceResolution = peaceResolutionInfo;
@@ -7100,6 +7128,10 @@ function syncPeaceResolution(state) {
     if (!saved) return;
     const { stage, index, seat } = peaceResolutionInfo(state);
     Object.assign(saved, { stage, index, seat });
+    // Late Surrender can reopen D before the host leaves it. A new settlement
+    // may free another Realm or change which land is Friendly; redo D4 then.
+    if (!['done', 'aftermath'].includes(stage)) saved.aftermathDone = false;
+    else if (stage === 'done' && !state.contentEvent) saved.aftermathDone = true;
 }
 function ensurePeaceResolution(state) {
     if (peaceResolutionSaved(state)) { syncPeaceResolution(state); return; }
@@ -7123,6 +7155,167 @@ function ensurePeaceResolution(state) {
     returnAlliedAtPeace(state);
     syncPeaceResolution(state);
 }
+/** §10.1 D4: only Realms that have no remaining War (including an Active
+ * Ally's War) relocate. Ordinary Alliances still make provinces Friendly. */
+function peaceRealmPrincipal(state, id) {
+    return peacePrincipal(state, EUSiege.lawfulRealm(state, { owner: 'npr', npr: id }));
+}
+function realmAtPeace(state, mat) {
+    return !(state.wars || []).some(w => !w.ended && [w.attacker, w.defender].some(id => peaceRealmPrincipal(state, id) === mat.id));
+}
+function peaceAreaStatus(state, mat, rows = EUSiege.provinces(state)) {
+    const canon = raw => EUGeography.areaName(raw, state);
+    const friends = new Set([mat.id, ...(mat.alliances || []).map(a => a.realm || a), ...(mat.activeAllies || []).map(a => a.realm || a)]);
+    for (const other of Object.values(state.mats || {})) if ((other.alliances || []).some(a => (a.realm || a) === mat.id)) friends.add(other.id);
+    const enemies = new Set((state.wars || []).filter(w => !w.ended).flatMap(w => {
+        const sides = [w.attacker, w.defender].map(id => peaceRealmPrincipal(state, id));
+        return sides.includes(mat.id) ? sides.filter(id => id !== mat.id) : [];
+    }));
+    const hostile = new Set(), friendly = new Set(), rebelNames = new Set();
+    // Occupation changes CONTROL, not Lawful Ownership. Rebels are Hostile
+    // even to a peaceful PR; their presence overrides Friendly provinces.
+    for (const owner of Object.values(state.mats || {})) {
+        for (const t of [...(owner.towns || []), ...(owner.vassals || []), ...(owner.colonies || [])]) if (t.rebel) {
+            hostile.add(canon(t.area)); rebelNames.add(t.name || t.area);
+        }
+        for (const t of [...(owner.rebels || []), ...(owner.rebelTowns || [])]) {
+            const name = typeof t === 'string' ? t : t.name;
+            const row = rows.find(p => p.name === name);
+            if (row) { hostile.add(canon(row.area)); rebelNames.add(name); }
+        }
+        for (const units of owner.rebelUnits || []) if (units.count > 0) hostile.add(canon(units.where));
+    }
+    const globalRebels = Array.isArray(state.rebels) ? state.rebels : Object.entries(state.rebels || {}).map(([area, count]) => ({ area, count }));
+    for (const r of globalRebels) if ((r.count ?? r.units) > 0) hostile.add(canon(r.area || r.where));
+    for (const row of rows) {
+        const area = canon(row.area);
+        if (!area || rebelNames.has(row.name)) continue;
+        const controller = row.occupiedBy ? EUSiege.lawfulRealm(state, { owner: 'npr', npr: row.occupiedBy.realm }) : EUSiege.lawfulRealm(state, row);
+        if (friends.has(controller)) friendly.add(area);
+        // D4 is called for peaceful Realms. Keeping this explicit makes the
+        // classifier safe to inspect before Peace, too.
+        else if (enemies.has(peaceRealmPrincipal(state, controller))) hostile.add(area);
+    }
+    for (const other of Object.values(state.mats || {})) if (enemies.has(peaceRealmPrincipal(state, other.id))) {
+        for (const army of other.armies || []) if (army.onMap !== false && army.units.some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) hostile.add(canon(army.where));
+    }
+    for (const area of hostile) friendly.delete(area);
+    return { friendly, hostile };
+}
+/** Each AREA or SEA ZONE is one space. Unlike adjacency for diplomacy/MC,
+ * facing the same Sea does not create a one-step coast-to-coast shortcut.
+ * Ports are not extra spaces here; Ships/bridges/MP/Military Access are not a
+ * price or a range limit for this compulsory relocation. */
+function peaceRelocationGraph(state) {
+    const areas = EUGeography.snapshot(state).areas.map(a => a.name);
+    const seas = EUGeography.book().seas.zones.map(z => z.name);
+    const graph = new Map([...areas, ...seas].filter(a => !EURules.isOffLimits(state, a)).map(a => [a, new Set()]));
+    const edge = (a, b) => { if (a !== b && graph.has(a) && graph.has(b)) { graph.get(a).add(b); graph.get(b).add(a); } };
+    for (const [raw, adjacent] of Object.entries(state.adjacency || {})) {
+        const area = EUGeography.areaName(raw, state);
+        for (const to of adjacent) edge(area, EUGeography.areaName(to, state));
+    }
+    for (const area of areas) for (const sea of EUColonies.seasOfArea(area, state)) edge(area, EUGeography.seaName(sea));
+    for (const sea of seas) for (const to of EUGeography.seaNeighbours(sea)) edge(sea, to);
+    return graph;
+}
+function nearestPeaceAreas(state, from, friendly, graph = peaceRelocationGraph(state)) {
+    const start = EUGeography.areaName(from, state), seen = new Set([start]);
+    let wave = [start], distance = 0;
+    while (wave.length) {
+        const found = wave.filter(a => friendly.has(a) && graph.has(a)).sort((a, b) => a.localeCompare(b));
+        if (found.length) return { destinations: found, distance };
+        const next = [];
+        for (const area of wave) for (const to of graph.get(area) || []) if (!seen.has(to)) { seen.add(to); next.push(to); }
+        wave = next; distance++;
+    }
+    return { destinations: [], distance: null };
+}
+function botKeepsPeaceArmy(state, mat, from) {
+    const area = EUGeography.areaName(from, state);
+    const rebels = new Set([...(mat.rebels || []), ...(mat.rebelTowns || [])].map(t => typeof t === 'string' ? t : t.name));
+    return [...(mat.towns || []), ...(mat.colonies || [])].some(t => EUGeography.areaName(t.area, state) === area
+        && (EURebels.row(t).counted || t.rebel || rebels.has(t.name || t.area)));
+}
+function peaceAftermathPlan(state) {
+    const out = [];
+    let graph, rows;
+    for (const seat of playOrder(state)) {
+        const mat = state.mats[seat];
+        if (!mat || !realmAtPeace(state, mat)) continue;
+        let status;
+        for (const army of (mat.armies || []).filter(a => a.onMap !== false).slice().sort((a, b) => String(a.where).localeCompare(String(b.where)))) {
+            const units = army.units.filter(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0 && !u.allied);
+            if (!units.length) continue;
+            const area = EUGeography.areaName(army.where, state);
+            // Fleets at sea/in port belong to Phase 4A, not D4 land relocation.
+            if (!area) continue;
+            const count = countUnits(units);
+            if (mat.bot) {
+                if (!botKeepsPeaceArmy(state, mat, area)) out.push({ seat, realm: mat.id, kind: 'recallBot', from: army.where, count, destinations: [], distance: null });
+            } else {
+                rows ||= EUSiege.provinces(state);
+                status ||= peaceAreaStatus(state, mat, rows);
+                if (!status.friendly.has(area) && !status.hostile.has(area)) {
+                    graph ||= peaceRelocationGraph(state);
+                    out.push({ seat, realm: mat.id, kind: 'relocate', from: army.where, count, ...nearestPeaceAreas(state, area, status.friendly, graph) });
+                }
+            }
+        }
+    }
+    return out;
+}
+EURules.peaceAftermath = peaceAftermathPlan;
+function beginPeaceAftermath(state) {
+    returnAlliedAtPeace(state);
+    const plan = peaceAftermathPlan(state);
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'peaceAftermath', id: 'PEACE-AFTERMATH:' + (state.seq + 1),
+        title: 'Возврат войск после мира', actor: plan[0]?.seat ?? state.turn.first,
+        tasks: plan.map(row => ({ who: row.realm, scope: 'root', step: { op: 'peaceRelocate', from: row.from,
+            label: 'Куда переместить войска из ' + row.from + '? Ближайшие дружественные области, без затрат военной власти.' } })),
+        aftermath: { moved: [], recalled: [] }, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+function scriptPeaceRelocate(state, task) {
+    const s = task.step, mat = matOf(state, task.who), p = state.contentEvent;
+    // Revalidate against current control/diplomacy, not a stale client list.
+    const row = peaceAftermathPlan(state).find(r => r.realm === task.who && r.from === s.from);
+    if (!row) return;
+    if (row.kind === 'relocate' && !row.destinations.length) throw new Error('нет пути из ' + s.from + ' к дружественной области');
+    if (row.kind === 'relocate' && !s.to && row.destinations.length > 1) {
+        scriptQuestion(state, task, 'choice', row.destinations.map(to => ({ id: to,
+            label: to + ' · расстояние ' + row.distance, steps: [{ ...s, to }] })));
+        return;
+    }
+    if (row.kind === 'recallBot') {
+        // Solo pp.1,2,5: remove the miniature, NOT its Army-mat Units. Reuse
+        // setupBotPieces' off-board storage so no reader sees a phantom force
+        // in the last Area. They remain Deployed; no Manpower is refunded.
+        const count = relocateLandArmy(state, mat, s.from, 'NOT ON MAP');
+        armyAt(mat, 'NOT ON MAP').onMap = false;
+        p.aftermath.recalled.push({ realm: mat.id, from: s.from, count });
+        return;
+    }
+    const to = s.to || row.destinations[0];
+    if (!row.destinations.includes(to)) throw new Error('можно выбрать только ближайшую дружественную область');
+    const count = relocateLandArmy(state, mat, s.from, to);
+    p.aftermath.moved.push({ realm: mat.id, from: s.from, to, count, distance: row.distance });
+}
+/** Relocation is land-only: Fleet damage, Ships and the Admiral stay put.
+ * A whole Army retains its identity; a merge retains the destination's. */
+function relocateLandArmy(state, mat, from, to) {
+    const army = armyAt(mat, from), { units, where, ...identity } = army, target = armyAt(mat, to);
+    const parts = units.filter(u => EURulesData.ARMY.LAND.includes(u.type)).map(u => ({ ...u }));
+    let count = 0;
+    for (const unit of parts) {
+        const gone = takeUnits(mat, from, unit.type, unit.count, !!unit.mercenary, unit.allied || false);
+        count += gone;
+        addUnits(mat, to, unit.type, gone, !!unit.mercenary, unit.allied || false);
+    }
+    if (!target && !armyAt(mat, from)) Object.assign(armyAt(mat, to), identity);
+    if (mat.general?.where && EUGeography.areaName(mat.general.where, state) === EUGeography.areaName(from, state)) mat.general.where = to;
+    return count;
+}
 function beginPeacePhase(state) {
     state.turn.phase = 'peace'; state.turn.step = 'D'; state.turn.seat = null;
     state.peace = { G: false, H: false, I: false };
@@ -7132,7 +7325,7 @@ function beginPeacePhase(state) {
 }
 function peaceOrderReason(state, war, victorId) {
     const resolution = peaceResolutionInfo(state);
-    if (resolution.stage === 'automatic') return resolution.why;
+    if (['automatic', 'aftermath'].includes(resolution.stage)) return resolution.why;
     if (resolution.complete) return 'шаг D уже завершён для всех игроков';
     if (resolution.realm !== victorId) return resolution.why;
     if (resolution.stage === 'surrender' && !peaceSurrendersFor(state, resolution.seat).includes(war)) return resolution.why;
@@ -7652,7 +7845,7 @@ function navalHits(units) {
 function unitsIn(state, seat, where, sea = !!EUGeography.sea(where) || isPortKey(where)) {
     const mat = state.mats[seat];
     const army = mat ? armyAt(mat, where) : null, types = sea ? EURulesData.ARMY.SEA : EURulesData.ARMY.LAND;
-    return army ? countUnits(army.units.filter(u => types.includes(u.type))) : 0;
+    return army && (sea || army.onMap !== false) ? countUnits(army.units.filter(u => types.includes(u.type))) : 0;
 }
 
 /**
@@ -7735,7 +7928,7 @@ EURules.add('move', {
         if (from === to) return { ok: false, reason: 'войско уже там' };
         if (EURules.isOffLimits(state, to)) return { ok: false, reason: 'область вне игры по сценарию' };
         const army = armyAt(mat, from);
-        if (!army) return { ok: false, reason: 'в этой области нет вашего войска' };
+        if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашего войска' };
         if (battleAt(state, from)) return { ok: false, reason: 'сначала закончите бой в этой области' };
         // Land Units may cross the Sea on a Naval Bridge of Friendly Ships (§9b).
         const bridge = areAdjacent(state, from, to) ? null : navalBridge(state, ctx.seat, mat, from, to);
@@ -8222,7 +8415,7 @@ function portsFacing(state, zone) {
  */
 function landUnitsIn(mat, area) {
     const army = armyAt(mat, area);
-    if (!army) return 0;
+    if (!army || army.onMap === false) return 0;
     return army.units.reduce((n, u) => n + (EURulesData.ARMY.LAND.includes(u.type) && !u.mercenary
         ? u.count : 0), 0);
 }
@@ -11251,7 +11444,7 @@ EURules.add('botDefend', {
             // Node 4: "Spend 2 [Bot Power] to recruit 7/9/11 Units" — the row of
             // the difficulty, taken from Manpower, in the Area they defend.
             const want = Math.min(sheet.units || 0, mat.manpowerAvailable);
-            const where = defenseArea(mat, invaders);
+            const where = landArmy(mat)?.where || defenseArea(mat, invaders);
             mat.botSpent = (mat.botSpent || 0) + EURulesData.BOT.DEFEND_POWER;
             mat.manpowerAvailable -= want;
             if (where) addUnits(mat, where, 'infantry', want, false);
@@ -11266,8 +11459,7 @@ EURules.add('botDefend', {
                 // "The DEFEND Action allows the Bot's Army to 'teleport' inside its
                 // own Realm if necessary" (p. 5) — into its own Area, and into the
                 // one the Invaders stand in.
-                army.where = spot.area;
-                army.onMap = true;
+                placeBotArmy(mat, army, spot.area);
             }
             why = invaders.length ? 'армия стоит там, где враг: бой за столом' : why;
         }
@@ -11277,7 +11469,7 @@ EURules.add('botDefend', {
         const army = landArmy(mat), spot = invaders.filter(x => x.force > 0).sort((a, b) => Number(b.kind === 'realm') - Number(a.kind === 'realm') || b.force - a.force)[0];
         let battle = null;
         if (spot && army && landUnits(mat) > 0) {
-            army.where = spot.area; army.onMap = true;
+            placeBotArmy(mat, army, spot.area);
             battle = startBattle(state, spot.area, ctx.seat, null);
             if (!battle && spot.kind === 'rebel') {
                 battle = { id: 'battle-' + (++state.battleSeq), where: spot.area, open: true, round: 1,
@@ -11305,6 +11497,13 @@ function defenseArea(mat, invaders) {
     const held = (mat.towns || []).find(t => t.occupiedBy) || null;
     const area = held ? (held.area || held.name) : (mat.towns || []).map(t => t.area || t.name)[0];
     return String(area || '').toUpperCase();
+}
+
+/** Place a Bot's saved Army miniature without recruiting its Units twice. */
+function placeBotArmy(mat, army, where) {
+    const from = army.where;
+    if (from !== where) for (const u of mat.units || []) if (u.where === from && EURulesData.ARMY.LAND.includes(u.type)) u.where = where;
+    army.where = where; army.onMap = true;
 }
 
 /** The Army of a mat that carries Land Units — the one a chart moves. */
@@ -11477,7 +11676,7 @@ EURules.add('botRecruit', {
         const men = Math.max(0, mat.manpowerAvailable || 0);
         const taken = Math.min(want, men);
         if (!taken) return { ok: false, reason: 'в резерве нет людей: набирать некого' };
-        const where = String(cmd.where || capitalOf(mat) || '').toUpperCase();
+        const where = landArmy(mat)?.where || String(cmd.where || capitalOf(mat) || '').toUpperCase();
         if (!where) return { ok: false, reason: 'некуда ставить отряды: у державы нет области' };
         mat.botSpent = (mat.botSpent || 0) + cost;
         mat.manpowerAvailable = men - taken;
@@ -11504,7 +11703,7 @@ EURules.add('botMarch', {
         const from = String(cmd.from || '').toUpperCase();
         const to = String(cmd.to || '').toUpperCase();
         if (!from || !to) return { ok: false, reason: 'укажите, откуда и куда' };
-        if (from === to) return { ok: false, reason: 'армия уже там' };
+        if (from === to && !cmd.place) return { ok: false, reason: 'армия уже там' };
         if (EURules.isOffLimits(state, to)) return { ok: false, reason: 'область вне игры по сценарию' };
         const army = armyAt(mat, from);
         if (!army || !army.units.some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) return { ok: false, reason: 'в этой области нет сухопутной армии бота' };
@@ -11515,11 +11714,12 @@ EURules.add('botMarch', {
             const own = [...new Set((mat.towns || []).map(t => String(t.area || t.name).toUpperCase()))];
             if (army.onMap === true) return { ok: false, reason: 'армия уже на карте: её ведут, а не ставят' };
             if (!own.includes(to)) return { ok: false, reason: 'ставить армию можно только в своей области' };
-        } else if (!areAdjacent(state, from, to)) {
-            return { ok: false, reason: 'области не соседние' };
+        } else {
+            if (army.onMap === false) return { ok: false, reason: 'сначала поставьте армию бота на карту' };
+            if (!areAdjacent(state, from, to)) return { ok: false, reason: 'области не соседние' };
         }
         if (battleAt(state, to)) return { ok: false, reason: 'в этой области уже идёт бой' };
-        const moved = moveArmy(mat, from, to);
+        const moved = from === to ? countUnits(army.units) : moveArmy(mat, from, to);
         // `moveArmy` takes the old Army record apart and makes a new one in the
         // Area it reached: the `onMap` mark has to ride on the new record, or the
         // chart places the very same Army on the map again, Turn after Turn.
@@ -11928,7 +12128,7 @@ function setupBotPieces(state, mat, options = {}) {
         : mat.armies.filter(a => a.units.some(u => EURulesData.ARMY.SEA.includes(u.type) && u.count > 0)).flatMap(a => isPortKey(a.where)
             ? EUGeography.port(portOfKey(state, a.where), state)?.seas.slice(0, 1) || [] : [a.where]);
     const deployed = options.allDeployed ? EUBudget.manpower(mat).units : land;
-    mat.armies = deployed ? [{ id: 'army-1', where: 'NOT ON MAP', units: [{ type: 'infantry', count: deployed, mercenary: false }] }] : [];
+    mat.armies = deployed ? [{ id: 'army-1', where: 'NOT ON MAP', onMap: false, units: [{ type: 'infantry', count: deployed, mercenary: false }] }] : [];
     for (const sea of new Set(seas)) if (EUGeography.sea(sea) && !EURules.isOffLimits(state, sea)) mat.armies.push({ where: sea, units: [{ type: 'lightShip', count: 1 }] });
     refreshBotManpower(mat);
 }
@@ -14325,6 +14525,12 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'peaceAftermath') {
+        state.contentEvent = null;
+        const resolution = peaceResolutionSaved(state);
+        if (resolution) resolution.aftermathDone = true;
+        return { ok: true, log: { kind: 'peaceAftermath', data: p.aftermath } };
+    }
     if (p.source === 'peace') { state.contentEvent = null; return { ok: true, log: { kind: 'peace', data: { ...p.peace, steps: p.steps } } }; }
     if (p.source === 'peaceOffer') {
         state.contentEvent = null;
@@ -14500,6 +14706,7 @@ function scriptSimpleEffect(state, task) {
         return true;
     }
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
+    if (s.op === 'peaceRelocate') { scriptPeaceRelocate(state, task); return true; }
     if (s.op === 'returnAlliedUnits') { scriptAlliedReturn(state, task); return true; }
     if (s.op === 'peaceAlliance') {
         if (mat && scriptTokenEligible(state, task, s.realm, 'alliance', {})) scriptQueue(state, [peaceChoice('Заключить союз с ' + realmTitle(s.realm) + '?', [
@@ -14745,7 +14952,7 @@ function returnAlliedAtPeace(state, realms) {
     for (const mat of Object.values(state.mats || {})) {
         if (realms && !realms.includes(mat.id)) continue;
         const active = (mat.activeAllies || []).map(a => a.realm || a);
-        if ([mat.id, ...active].some(id => missionRealmAtWar(state, id))) continue;
+        if (!realmAtPeace(state, mat)) continue;
         const rows = alliedUnitRows(mat), count = rows.reduce((n, r) => n + r.limit, 0);
         if (!count && !active.length) continue;
         applyAlliedReturn(state, mat, { count, ally: null, strength: null }, rows.flatMap(r => Array(r.limit).fill(r.id)));
@@ -18366,14 +18573,14 @@ EURules.add('siege', {
         const mat = gate.mat;
         const where = cmd.where;
         const army = armyAt(mat, where);
-        if (!army) return { ok: false, reason: 'в этой области нет вашей армии' };
+        if (!army || army.onMap === false) return { ok: false, reason: 'в этой области нет вашей армии' };
 
         // §9.8 step 1: no Enemy Units in the Area — a Siege is not a Battle. An
         // Army whose Area is the besieged one belongs to whoever stands there.
         for (const [key, other] of Object.entries(/** @type {Record<string, any>} */ (state.mats || {}))) {
             if (!other || Number(key) === ctx.seat) continue;
             const theirs = armyAt(other, where);
-            if (!theirs || !theirs.units.length) continue;
+            if (!theirs || theirs.onMap === false || !theirs.units.some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)) continue;
             const atWar = warBetween(state, mat.id, other.id)
                 || !!(state.battles || []).some(b => b.open && b.where === where
                     && (b.attacker === Number(key) || b.defender === Number(key)));

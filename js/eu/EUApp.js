@@ -554,7 +554,7 @@ const EUApp = {
             return;
         }
         const seat = v.you.seat;
-        const mine = (v.mats[seat] && v.mats[seat].armies) || [];
+        const mine = ((v.mats[seat] && v.mats[seat].armies) || []).filter(a => a.onMap !== false);
         const battles = v.battles || [];
         const unitName = t => UNIT_NAME[t] || t;
         const wrap = document.createElement('div');
@@ -563,7 +563,7 @@ const EUApp = {
         // Every Area with somebody's Units: who stands where, in one list.
         const areas = new Map();
         for (const [key, mat] of Object.entries(v.mats || {})) {
-            for (const army of mat.armies || []) {
+            for (const army of (mat.armies || []).filter(a => a.onMap !== false)) {
                 const line = areas.get(army.where) || { where: army.where, sides: [] };
                 line.sides.push({ seat: Number(key), units: army.units });
                 areas.set(army.where, line);

@@ -762,7 +762,17 @@ test('обход: четыре раунда всеми командами, ка�
     const foe = Object.values(state.mats).find(m => m.id !== state.mats[2].id
         && !allied.has(m.id) && nextArea && [...new Set(m.towns.map(t => t.area))].includes(nextArea));
     act(2, { t: 'botClaim', area: nextArea || england[0] }, { must: false });
-    act(2, { t: 'botRecruit', count: 1, cost: 1 }, { must: false });
+    // The prior chart may have deployed the entire reserve. Returning a Bot
+    // miniature at Peace does NOT refund those Units. Prepare one recruitable
+    // Regular by transferring an existing Unit, preserving total Manpower.
+    const recruiting = state.mats[2];
+    if (!recruiting.manpowerAvailable) {
+        const from = recruiting.armies.find(a => a.units.some(u => Data.ARMY.LAND.includes(u.type) && !u.mercenary && !u.allied && u.count > 0));
+        assert.ok(from, 'one existing Regular is available for the recruitment fixture');
+        const unit = from.units.find(u => Data.ARMY.LAND.includes(u.type) && !u.mercenary && !u.allied && u.count > 0);
+        recruiting.manpowerAvailable = P.env.get('takeUnits')(recruiting, from.where, unit.type, 1, false);
+    }
+    act(2, { t: 'botRecruit', count: 1, cost: 1 });
     // Exercise a NEW off-map Land Army. Defend may already have placed the
     // existing Army, and a Ship is never a substitute for an Army (p. 5).
     const marching = state.mats[2].armies.find(a => a.units.some(u => Data.ARMY.LAND.includes(u.type) && u.count > 0));

@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace or peace-sequence
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence or peace-aftermath
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -572,7 +572,7 @@ try {
             const P = contentTable(['england', 'france', 'castile']); P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
             for (const m of Object.values(P.s.mats)) {
                 m.prestige = 0; m.claims = []; m.marriages = []; m.alliances = []; m.activeAllies = []; m.occupied = []; m.hasPassed = true;
-                m.armies = [{ where: m.id === 'england' ? 'EAST ANGLIA' : 'SEINE', units: [{ type: 'infantry', count: 2 }] }];
+                m.armies = [{ where: m.id === 'england' ? 'EAST ANGLIA' : m.id === 'castile' ? 'CASTILE' : 'SEINE', units: [{ type: 'infantry', count: 2 }] }];
                 m.units = m.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
             }
             return P;
@@ -656,6 +656,78 @@ try {
         assert.deepEqual(await botHost.evaluate(() => [EUGame3D.view.mats[0].prestige, EUGame3D.view.mats[1].prestige]), [-expected, expected]);
         assert.equal(await botHost.evaluate(() => EUGame3D.view.wars.length), 0);
         note('PEACE-BOT-SURRENDER', { realHudButton: true, mandatorySettlement: true, noDoubleSurrenderReward: true, noStall: true }); await botHost.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-aftermath') {
+        function table() {
+            const P = contentTable(['austria', 'france', 'castile']);
+            P.s.turn.phase = 'peace'; P.s.turn.step = 'D'; P.s.turn.first = 0;
+            for (const m of Object.values(P.s.mats)) {
+                m.armies = []; m.units = []; m.occupied = []; m.alliances = []; m.activeAllies = []; m.hasPassed = true;
+                m.emperor = false; m.manpowerAvailable = 2; m.manpowerExhausted = 0; m.alliedManpower = 0; m.alliedUnits = 0;
+                for (const t of [...m.towns, ...m.vassals]) { t.unrest = false; delete t.rebel; delete t.occupiedBy; }
+                m.rebels = []; m.rebelUnits = []; m.rebelTowns = [];
+            }
+            return P;
+        }
+        function units(P, seat, where, count) {
+            const m = P.s.mats[seat];
+            m.armies = [{ id: 'army-1', where, onMap: true, units: [{ type: 'infantry', count, mercenary: false }] }];
+            m.units = [{ where, type: 'infantry', count, mercenary: false }];
+        }
+        // The server receives an actual save with the recipient's D4 decision
+        // pending, not a client-created picker or a handcrafted relocation.
+        const P = table();
+        for (const m of Object.values(P.s.mats)) m.towns = m.towns.filter(t => !['Wien', 'Dresden'].includes(t.name));
+        for (const name of ['Wien', 'Dresden']) {
+            const p = P.get('EUGeography').province(name, P.s); P.s.mats[1].towns.push({ name, area: p.area, size: p.size });
+        }
+        units(P, 1, 'BOHEMIA', 3);
+        success(P.run({ t: 'peaceStep' })); assert.equal(P.s.contentEvent.source, 'peaceAftermath');
+        const answerCmd = { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'SAXONY' };
+        const host = await open(); await load(host, P); await pause(host); await host.locator('[data-tab=events]').click();
+        assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+        assert.equal(await host.locator('[data-act=phase]').isEnabled(), false);
+        assert.match(await host.locator('[data-peace-order]').innerText(), /Возврат войск/);
+        const n = await host.evaluate(() => rejections.length);
+        await host.evaluate(cmd => EUNet.send(cmd), answerCmd); await host.waitForFunction(n => rejections.length > n, n);
+        const owner = await open(); await owner.evaluate(code => EUNet.join(code, 'Army owner'), await host.evaluate(() => EUNet.code));
+        await owner.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(owner);
+        const form = owner.locator('[data-content-form=answerEvent]');
+        assert.deepEqual(await form.locator('[data-content-reward] option').evaluateAll(options => options.map(o => o.value)), ['AUSTRIA', 'SAXONY']);
+        await owner.screenshot({ path: path.join(output, 'peace-aftermath-saved-owner.png'), timeout: 90000 });
+        const mil = await owner.evaluate(() => EUGame3D.view.mats[1].monarch.mil);
+        await form.locator('[data-content-reward]').selectOption('SAXONY');
+        await intent(owner, () => form.locator('button[type=submit]').click());
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution && EUGame3D.view.peace.resolution.complete);
+        assert.deepEqual(await host.evaluate(() => ({ where: EUGame3D.view.mats[1].armies[0].where,
+            count: EUGame3D.view.mats[1].armies[0].units[0].count, flat: EUGame3D.view.mats[1].units[0].where,
+            mil: EUGame3D.view.mats[1].monarch.mil })), { where: 'SAXONY', count: 3, flat: 'SAXONY', mil });
+        await intent(host, () => host.locator('[data-act=phase]').click());
+        assert.equal(await host.evaluate(() => EUGame3D.view.turn.step), 'G');
+        assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        note('PEACE-AFTERMATH-OWNER', { loadedDecision: true, ownerOnly: true, hostForgeryRejected: true, nearestTieOptions: true, actualForm: true, freeRelocation: true, phaseBarrier: true });
+        await owner.close(); await host.close();
+
+        const B = table(), bot = B.s.mats[1]; bot.bot = true; bot.botPower = 6; bot.botSpent = 0;
+        B.s.bots[1] = { realm: bot.id, level: 'Hard' }; units(B, 1, 'SEINE', 3);
+        const page = await open(); await load(page, B); await pause(page); await page.locator('[data-tab=events]').click();
+        assert.match(await page.locator('[data-act=phase]').innerText(), /Возврат войск/);
+        assert.ok(await page.evaluate(() => EUGame3D.view.sieges.armies.some(a => a.realm === 'france')));
+        await intent(page, () => page.locator('[data-act=phase]').click());
+        await page.waitForFunction(() => EUGame3D.view.peace.resolution.complete);
+        assert.deepEqual(await page.evaluate(() => ({ where: EUGame3D.view.mats[1].armies[0].where,
+            count: EUGame3D.view.mats[1].armies[0].units[0].count, onMap: EUGame3D.view.mats[1].armies[0].onMap,
+            available: EUGame3D.view.mats[1].manpowerAvailable, boardArmy: EUGame3D.view.sieges.armies.some(a => a.realm === 'france') })),
+            { where: 'NOT ON MAP', count: 3, onMap: false, available: 2, boardArmy: false });
+        assert.equal(await page.locator('[data-content-form=answerEvent]').count(), 0);
+        assert.equal(await page.evaluate(() => EUWorld3D._tokens.some(t => t.meta.type === 'army' && t.meta.realm === 'france')), false);
+        // The test pauses the expensive render loop. Draw the updated scene
+        // once so the screenshot cannot retain the pre-recall GPU frame.
+        await page.evaluate(() => EUWorld3D.scene.render());
+        await page.screenshot({ path: path.join(output, 'peace-aftermath-bot-off-map.png'), timeout: 90000 });
+        note('PEACE-AFTERMATH-BOT', { actualPhaseButton: true, miniatureRemoved: true, noPhantomBoardArmy: true, unitsPreserved: true, noManpowerRefund: true });
+        await page.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

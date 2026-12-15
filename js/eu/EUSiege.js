@@ -179,7 +179,7 @@ const EUSiege = {
     sheet(state, seat, area, where) {
         const mat = state.mats[seat];
         if (!mat) return null;
-        const army = (mat.armies || []).find(a => a.where === where) || null;
+        const army = (mat.armies || []).find(a => a.where === where && a.onMap !== false) || null;
         const strength = this.strength(army);
         const units = army ? (army.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type))
             .reduce((n, u) => n + (u.count || 0), 0) : 0;

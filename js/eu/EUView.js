@@ -154,13 +154,14 @@ const EUView = {
                 const resolution = inPeace ? EURules.peaceResolution(state) : null;
                 const available = inD && !state.contentEvent && resolution.seat === seat && !mat.bot;
                 const phaseCommand = inPeace && !(state.turn.step === 'I' && state.peace?.I) ? 'peaceStep' : 'nextPhase';
-                const hostCanStep = inPeace && !state.contentEvent && (resolution.complete || resolution.stage === 'automatic'
+                const hostCanStep = inPeace && !state.contentEvent && (resolution.complete || ['automatic', 'aftermath'].includes(resolution.stage)
                     || state.mats[resolution.seat]?.bot || !resolution.initialized);
                 return {
                     available, resolution, step: inPeace ? state.turn.step || 'D' : null,
                     canPass: available && resolution.canPass,
-                    canStep: role === 'host' && hostCanStep, phaseCommand,
-                    stepLabel: resolution?.stage === 'automatic' ? 'Автоматический белый мир'
+                    canStep: role === 'host' && hostCanStep && !resolution.blocked, phaseCommand,
+                    stepLabel: resolution?.stage === 'aftermath' ? 'Возврат войск после мира'
+                        : resolution?.stage === 'automatic' ? 'Автоматический белый мир'
                         : !resolution?.complete && state.mats[resolution?.seat]?.bot ? 'Мир: шаг бота'
                             : inD ? resolution?.complete ? 'Мир завершён · далее' : 'Решения о мире'
                                 : phaseCommand === 'nextPhase' ? 'К доходу' : 'Шаг ' + (state.turn.step || 'D'),
@@ -214,7 +215,7 @@ const EUView = {
                     // besiege from this Area", and the answer must name my Units
                     // with the same numbers the command would charge.
                     armies: Object.entries(state.mats || {}).flatMap(([key, m]) => (m.armies || [])
-                        .filter(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)))
+                        .filter(a => a.onMap !== false && (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)))
                         .map(a => ({ where: a.where, seat: Number(key), mine: Number(key) === seat,
                             realm: m.id,
                             strength: EUSiege.strength(a),
@@ -230,7 +231,7 @@ const EUView = {
             npr: (() => {
                 const mat = state.mats[seat] || {};
                 const enemies = EUNpr.enemiesOf(state, mat.id);
-                const mine = (mat.armies || []).map(a => a.where);
+                const mine = (mat.armies || []).filter(a => a.onMap !== false).map(a => a.where);
                 const rows = enemies.map(id => ({
                     id,
                     name: (EUNpr.realmById(id) || {}).name || id,

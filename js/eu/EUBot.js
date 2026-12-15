@@ -117,7 +117,7 @@ function underAttack(state, mat) {
         const atWar = (state.wars || []).some(w => (w.attacker === mat.id && w.defender === other.id)
             || (w.defender === mat.id && w.attacker === other.id));
         if (!atWar) continue;
-        for (const army of other.armies || []) {
+        for (const army of (other.armies || []).filter(a => a.onMap !== false)) {
             // Only Land Units can be Invaders: a fleet in a Sea Zone is not one,
             // and an Area is the bot's own only where its Towns stand.
             const force = (army.units || [])
@@ -160,7 +160,7 @@ function armyToSiege(state, mat) {
         if (!atWar) continue;
         for (const p of EUNpr.allProvinces(state, npr.id)) hostile.add(String(p.name).toLowerCase());
     }
-    for (const army of mat.armies || []) {
+    for (const army of (mat.armies || []).filter(a => a.onMap !== false)) {
         const siege = EUSiege.provinces(state).filter(p => String(p.area).toUpperCase()
             === String(army.where).toUpperCase() && hostile.has(String(p.name).toLowerCase()));
         if (siege.length) return { army, where: army.where, provinces: siege };
@@ -625,10 +625,9 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     //     `landArmy` is, and a Land Army already on the map is never placed again.
     if (army && army.onMap !== true) {
         const from = String(army.where || '');
-        const facing = myAreas.find(a => a !== from.toUpperCase()
-            && (state.adjacency && state.adjacency[a] || [])
+        const facing = myAreas.find(a => (state.adjacency && state.adjacency[a] || [])
                 .map(x => String(x).toUpperCase()).some(x => targetAreas.includes(x)));
-        const spot = facing || myAreas.find(a => a !== from.toUpperCase());
+        const spot = facing || myAreas[0];
         if (spot) {
             return { step: 'move', page: PAGE.MILITARY, from, to: spot, place: true,
                 why: 'армия выходит на карту: ' + spot };
