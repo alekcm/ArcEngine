@@ -844,25 +844,13 @@ const FSView = {
                 }
             }
         } else if (/ring|belt|cage/.test(p.motif)) {
-            // Orbiting debris belongs outside the globe; the disc only gets a
-            // faint equatorial shadow so no ring is painted across the surface.
-            ctx.globalAlpha = .12; ctx.strokeStyle = dark; ctx.lineWidth = 13;
-            ctx.beginPath(); ctx.ellipse(R, R, 165, 39, a - .12, .18, Math.PI * 1.2); ctx.stroke();
-            if (p.motif === 'ringed-continents') {
-                // Sarder retains its own delicate surface geometry beneath the
-                // external rings: a few fine curved meridians, not ring bands.
-                ctx.globalAlpha = .17; ctx.strokeStyle = light; ctx.lineWidth = 2;
-                for (let i = -3; i <= 3; i++) {
-                    const yy = R + i * 35;
-                    ctx.beginPath(); ctx.ellipse(R, yy, 165 - Math.abs(i) * 8, 28, a, 0, Math.PI * 2); ctx.stroke();
-                }
-                for (let i = -2; i <= 2; i++) {
-                    ctx.beginPath(); ctx.ellipse(R, R, 38 + Math.abs(i) * 28, 164, a, -1.12 + i * .12, 1.12 + i * .12); ctx.stroke();
-                }
-            }
-            for (let i = 0; i < 13; i++) {
-                const t = .2 + rand() * 2.7, d = 205 + rand() * 31;
-                patch(R + Math.cos(t + a) * d, R + Math.sin(t + a) * d * .26, 2 + rand() * 3, 2 + rand() * 2, light, .22, t);
+            // The orbital bands are a separate coplanar mesh outside the globe;
+            // keep this face free of elliptical ring strokes. Only tiny mineral
+            // flecks remain on Sarder's own surface.
+            for (let i = 0; i < 11; i++) {
+                const t = rand() * Math.PI * 2, d = 48 + rand() * 170;
+                patch(R + Math.cos(t) * d, R + Math.sin(t) * d * .74,
+                    3 + rand() * 5, 2 + rand() * 4, i % 2 ? light : land, .18, t);
             }
         } else if (/band|giant|spiral-cyclone/.test(p.motif)) {
             // Large atmospheric lanes, not small repeated cloud dashes.
@@ -874,18 +862,20 @@ const FSView = {
                 });
             }
             if (/spiral-cyclone/.test(p.motif)) {
-                // Aun Sol: a broad, off-centre disturbance embedded in zonal
-                // winds, with broken feeder arcs rather than a bullseye spiral.
+                // Aun Sol: a diffuse off-centre cloud head, with long open
+                // streamers sweeping past it. No concentric loops or bullseye.
                 const cx = x + 74, cy = y - 43;
-                for (let i = 0; i < 5; i++) {
-                    ctx.globalAlpha = .24 - i * .027; ctx.strokeStyle = i % 2 ? light : accent;
-                    ctx.lineWidth = 12 - i; ctx.beginPath();
-                    ctx.ellipse(cx, cy, 76 - i * 9, 31 - i * 4, a + .18, .28 + i * .1, Math.PI * 1.45 + i * .08); ctx.stroke();
-                }
-                for (let i = 0; i < 4; i++) {
-                    const yy = cy + (i - 1.5) * 24;
-                    stroke(i % 2 ? accent : light, .26, 8, () => {
-                        ctx.moveTo(cx - 112, yy + 14); ctx.bezierCurveTo(cx - 46, yy - 15, cx + 42, yy + 22, cx + 115, yy - 8);
+                patch(cx, cy, 86, 49, light, .23, a - .12);
+                patch(cx - 9, cy + 2, 39, 24, '#e3e2d2', .2, a + .08);
+                const streamers = [
+                    [cx - 168, cy + 88, cx - 112, cy + 39, cx - 44, cy + 73, cx + 22, cy + 22, cx + 118, cy - 18, cx + 167, cy - 90, 25, .24],
+                    [cx - 150, cy + 142, cx - 78, cy + 96, cx - 22, cy + 109, cx + 38, cy + 61, cx + 104, cy + 29, cx + 179, cy + 14, 15, .2],
+                    [cx - 179, cy + 28, cx - 122, cy - 8, cx - 66, cy + 4, cx - 12, cy - 27, cx + 58, cy - 68, cx + 123, cy - 116, 10, .18],
+                ];
+                for (const [x0, y0, c1x, c1y, c2x, c2y, mx, my, c3x, c3y, x1, y1, width, alpha] of streamers) {
+                    stroke(light, alpha, width, () => {
+                        ctx.moveTo(x0, y0); ctx.bezierCurveTo(c1x, c1y, c2x, c2y, mx, my);
+                        ctx.bezierCurveTo(c3x, c3y, (c3x + x1) / 2, (c3y + y1) / 2, x1, y1);
                     });
                 }
                 // Aun Sol's warm eastern spots and the small rust-coloured moon
@@ -970,6 +960,26 @@ const FSView = {
                 ctx.moveTo(x - 150, y - 170); ctx.lineTo(x - 36, y - 58); ctx.lineTo(x - 12, y - 8);
                 ctx.lineTo(x + 19, y + 16); ctx.lineTo(x + 52, y + 106); ctx.lineTo(x + 146, y + 185);
             });
+        } else if (/wind-shelves/.test(p.motif)) {
+            // Brimth: three broad diagonal dust sheets over dark, broken terrain.
+            // They are long, gently bending plumes—not nested loops or curlicues.
+            ctx.save(); ctx.translate(R, R); ctx.rotate(a);
+            for (const [offset, width, color, alpha] of [[-92, 27, dark, .28], [-34, 38, light, .32], [34, 31, land, .28], [96, 24, light, .22]]) {
+                ctx.globalAlpha = alpha; ctx.fillStyle = color; ctx.beginPath();
+                ctx.moveTo(-310, offset - width * .35);
+                ctx.bezierCurveTo(-150, offset - width, 18, offset + width * .45, 170, offset - width * .15);
+                ctx.bezierCurveTo(238, offset - width * .38, 292, offset - width * .12, 326, offset + width * .1);
+                ctx.bezierCurveTo(196, offset + width * .65, 16, offset + width * .12, -160, offset + width * .72);
+                ctx.closePath(); ctx.fill();
+            }
+            // A few angular dark ridges sit at the limb, away from the smooth bands.
+            for (let i = 0; i < 9; i++) {
+                const yy = -185 + i * 44, xx = -225 + (i % 3) * 13;
+                ctx.globalAlpha = .32; ctx.fillStyle = dark; ctx.beginPath();
+                ctx.moveTo(xx, yy + 18); ctx.lineTo(xx + 21, yy - 13); ctx.lineTo(xx + 34, yy + 9);
+                ctx.lineTo(xx + 53, yy - 4); ctx.lineTo(xx + 66, yy + 23); ctx.closePath(); ctx.fill();
+            }
+            ctx.restore();
         } else if (/rift|scar|ridge|fold|shelf|shelves|crags|diagonal|fault|tooth/.test(p.motif)) {
             for (let i = -3; i <= 3; i++) {
                 const offset = i * 21;
@@ -1201,10 +1211,6 @@ const FSView = {
             }
             // Fine cloud wisps over land and sea, still soft and translucent.
             for (let i = 0; i < 10; i++) patch(rand() * size, 30 + rand() * 452, 35 + rand() * 95, 5 + rand() * 12, '#d8e7e4', .06 + rand() * .06, (rand() - .5) * .25);
-            if (type === 'ringed') {
-                ctx.globalAlpha = .18; ctx.strokeStyle = '#d6cfba'; ctx.lineWidth = 8;
-                ctx.beginPath(); ctx.ellipse(R, R, 245, 68, -.22, 0, Math.PI * 2); ctx.stroke();
-            }
         } else if (type === 'polar') {
             // Zandirea: the reference is almost all ice, with two huge pale caps
             // leaving one visible, broken equatorial sea. Keep coastlines brushed,
@@ -1539,6 +1545,32 @@ const FSView = {
         return tex;
     },
 
+    planetRingMesh(view, key, radius, material) {
+        const mesh = new BABYLON.Mesh('fs-world-rings-' + key, view.scene);
+        const positions = [], indices = [], segments = 128;
+        // Separate, flat annular bands on the XZ tabletop plane. Their inner
+        // edge stays outside the circular planet, and the gaps read as Saturn's
+        // dusty ring lanes instead of an upright hoop or surface decoration.
+        for (const [inner, outer] of [[1.04, 1.12], [1.16, 1.27], [1.31, 1.43], [1.48, 1.66]]) {
+            const start = positions.length / 3;
+            for (let i = 0; i <= segments; i++) {
+                const a = Math.PI * 2 * i / segments, c = Math.cos(a), s = Math.sin(a);
+                positions.push(c * radius * inner, 0, s * radius * inner);
+                positions.push(c * radius * outer, 0, s * radius * outer);
+            }
+            for (let i = 0; i < segments; i++) {
+                const a = start + i * 2, b = a + 1, c = a + 2, d = a + 3;
+                indices.push(a, c, b, b, c, d);
+            }
+        }
+        const vertexData = new BABYLON.VertexData();
+        vertexData.positions = positions; vertexData.indices = indices; vertexData.normals = [];
+        BABYLON.VertexData.ComputeNormals(positions, indices, vertexData.normals);
+        vertexData.applyToMesh(mesh, false);
+        mesh.material = material; mesh.isPickable = false;
+        return mesh;
+    },
+
     planetMaterial(view, name, world, tile) {
         const materialKey = (tile || 'world') + ':' + name;
         if (view.planetMaterials.has(materialKey)) return view.planetMaterials.get(materialKey);
@@ -1568,9 +1600,10 @@ const FSView = {
         glow.emissiveColor = BABYLON.Color3.FromHexString(this.worldColor(name, tile)).scale(.55);
         glow.alpha = .5; glow.disableLighting = true; glow.backFaceCulling = false;
         const ring = new BABYLON.StandardMaterial('fs-planet-ring-' + materialKey, view.scene);
-        ring.diffuseColor = BABYLON.Color3.FromHexString(profile ? profile.land : '#b7ad91');
-        ring.emissiveColor = BABYLON.Color3.FromHexString(profile ? profile.accent : '#d6c5a1').scale(.22);
-        ring.alpha = .72; ring.disableLighting = true; ring.backFaceCulling = false;
+        const ringColor = profile && profile.motif === 'ringed-continents' ? '#b4a6c5' : (profile ? profile.light : '#b7ad91');
+        ring.diffuseColor = BABYLON.Color3.FromHexString(ringColor);
+        ring.emissiveColor = BABYLON.Color3.FromHexString(ringColor).scale(.24);
+        ring.alpha = .84; ring.disableLighting = true; ring.backFaceCulling = false;
         const mats = { surface, clouds, rim, glow, ring };
         view.planetMaterials.set(materialKey, mats);
         return mats;
@@ -1619,13 +1652,9 @@ const FSView = {
                 World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
                 let rings = null;
                 if (this.worldType(name, area.world, sys.tile) === 'ringed') {
-                    // The annulus surrounds the body's outside edge in board space;
-                    // it never overlays the circular surface texture.
-                    rings = BABYLON.MeshBuilder.CreateTorus('fs-world-rings-' + key,
-                        { diameter: diameter * 1.72, thickness: Math.max(1.2, diameter * .075), tessellation: 96 }, view.scene);
-                    rings.rotation.x = Math.PI / 2;
-                    rings.rotation.z = -.16;
-                    rings.material = mats.ring; rings.isPickable = false;
+                    // A transparent annulus shares the disc's orientation exactly:
+                    // no vertical torus tube, and no ring pixels over the planet face.
+                    rings = this.planetRingMesh(view, key, radius, mats.ring);
                     World3D.addObject(app.location.view, rings, 'prop', { castShadow: false, ink: false, outline: false });
                 }
                 planet = { mesh: face, clouds, atmosphere: glow, rim: body, rings, diameter };
@@ -1637,7 +1666,7 @@ const FSView = {
             planet.mesh.position.set(cx, base + this.PLANET_H + .12, cz);
             planet.clouds.position.set(cx, base + this.PLANET_H + .34, cz);
             planet.atmosphere.position.set(cx, base + this.PLANET_H + .2, cz);
-            if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .42, cz);
+            if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .22, cz);
             planet.mesh.metadata = Object.assign({}, planet.mesh.metadata, { fs: 'area', system: sys.id, pos: area.pos, world: name });
             planet.mesh.isPickable = true;
             for (const layer of [planet.rim, planet.clouds, planet.atmosphere, planet.rings]) if (layer) layer.metadata = planet.mesh.metadata;
