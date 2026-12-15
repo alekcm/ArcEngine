@@ -1005,6 +1005,11 @@ const EURulesData = {
         CONVERSION_INFLUENCE_REMOVED: 4,
         // terms "Secure Desired Succession": 3 Prestige per token removed.
         SUCCESSION_PER_TOKEN: 3,
+        SUCCESSION_TAX_MAX: 5,
+        SUCCESSION_INFLUENCE: 4,
+        ANNEX_ALLY_PRESTIGE: 2,
+        CLAIM_UNREST: 2,
+        CONVERSION_INFLUENCE: 2,
         // terms "Vassalization": Influence added to the Loser's Realm.
         VASSAL_INFLUENCE: 2,
         // 10.2: a Surrender lets the Enemy enforce as if a Partial Victory.

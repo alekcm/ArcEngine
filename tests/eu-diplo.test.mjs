@@ -184,14 +184,15 @@ test('дипломатия: победитель ставит условия, п
     const P = page();
     const state = party(P);
     P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
-    // France loses every Land Unit: Total Victory goes to Castile (§10.1).
+    // No enemy Units alone gives Partial Victory; Total also requires all de jure land.
     state.mats[1].armies = [];
     state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     const winner = P.Rules.warVictory(state, state.wars[0]);
     assert.equal(winner.winner, 'castile');
-    assert.equal(winner.kind, 'total');
+    assert.equal(winner.kind, 'partial');
     // Since V12 a Peace names its Term (§10 "only 1 Peace Term may be chosen"):
     // a bare peace with no Term is a White Peace, and that costs both sides 1.
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const unnamed = P.Rules.apply(state, { t: 'peace', realm: 'france' }, { seat: 0 });
     assert.equal(unnamed.ok, true, unnamed.reason);
     assert.equal(unnamed.result.log.data.terms, 'white');
@@ -207,14 +208,19 @@ test('дипломатия: победитель называет условие
     P.Rules.apply(state, { t: 'declareWar', realm: 'france', casus: true }, { seat: 0 });
     state.mats[1].armies = [];
     state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
-    assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'total');
+    assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'partial');
+    const occupied = state.mats[1].towns.find(t => t.name === 'Toulouse');
+    occupied.occupiedBy = { seat: 0, realm: 'castile', size: occupied.size };
+    state.mats[0].occupied = [{ name: occupied.name, owner: 'france', size: occupied.size }];
     // Humiliation asks for the Loser's Capital (§10 terms) — a Term with its own
     // requirement is refused without it, and the refusal says which.
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const without = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(without.ok, false);
     assert.match(without.reason, /столицу/);
-    // "Keep Current Board State" needs no Capital: it is the Term of a Total
+    // "Keep Current Board State" needs no Capital: it is a Term of a Partial
     // Victory that returns nothing but leaves the board as it stands.
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const res = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'board' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(res.result.log.data.terms, 'board');
@@ -229,9 +235,11 @@ test('дипломатия: белый мир доступен всегда, н�
     state.mats[0].armies = [{ id: 'a', where: 'Castile', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     state.mats[1].armies = [{ id: 'b', where: 'SEINE', units: [{ type: 'infantry', count: 2, mercenary: false }] }];
     assert.equal(P.Rules.warVictory(state, state.wars[0]).kind, 'inconclusive');
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const terms = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(terms.ok, false);
     assert.match(terms.reason, /победител/);
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const white = P.Rules.apply(state, { t: 'peace', realm: 'france', white: true }, { seat: 0 });
     assert.equal(white.ok, true, white.reason);
     assert.equal(white.result.log.data.terms, 'white');
@@ -253,6 +261,10 @@ test('дипломатия: сдача отдаёт победу и прести
     assert.equal(P.Rules.warVictory(state, state.wars[0]).winner, 'castile');
     assert.equal(state.mats[1].prestige, -P.Data.DIPLO.SURRENDER_PRESTIGE);
     // The Victor may now set terms.
+    const town = state.mats[1].towns.find(t => t.name === 'Toulouse');
+    town.occupiedBy = { seat: 0, realm: 'castile', size: town.size };
+    state.mats[0].occupied = [{ name: town.name, owner: 'france', size: town.size }];
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const res = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'humiliation' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(res.result.log.data.terms, 'humiliation', 'сдача позволяет частичные условия');

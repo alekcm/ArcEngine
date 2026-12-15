@@ -778,7 +778,7 @@ const EUApp = {
                         <span>${victoryLabel[w.victory.kind] || w.victory.kind}${w.victory.winner ? ' · ' + nameOf(w.victory.winner) : ''}</span></header>
                     <p class="eu-hint">Войска: ${w.atkUnits} против ${w.defUnits}${w.casus ? ' · есть повод' : ' · без повода'}</p>
                     ${[w.attacker, w.defender].includes(me) ? `<div class="eu-war-acts">
-                        <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}">Белый мир</button>
+                        <button type="button" class="eu-btn" data-peace="${esc(w.attacker === me ? w.defender : w.attacker)}" ${v.peace?.wars.find(p => p.enemy === (w.attacker === me ? w.defender : w.attacker))?.terms.find(t => t.id === 'white')?.ok ? '' : 'disabled'}>Белый мир</button>
                         ${w.victory.winner === me ? `<button type="button" class="eu-btn primary" data-terms="${esc(w.attacker === me ? w.defender : w.attacker)}">Условия мира</button>` : ''}
                         ${w.victory.winner === me ? `<div class="eu-terms" data-terms-list="${esc(w.attacker === me ? w.defender : w.attacker)}"></div>` : ''}
                         ${w.surrendered !== me ? `<button type="button" class="eu-btn" data-surrender="${esc(w.attacker === me ? w.defender : w.attacker)}">Сдаться · −${d.surrenderPrestige}</button>` : ''}

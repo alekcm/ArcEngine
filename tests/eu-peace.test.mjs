@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
+import { settleContent } from './eu-content-support.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js',
     'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js', 'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
@@ -184,6 +185,7 @@ test('мир: белый — всё возвращается, обе сторо�
     occupy(state, 0, 'Armagnac');
     state.mats[0].prestige = 5;
     state.mats[1].prestige = 5;
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'white' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
     assert.equal(state.wars.length, 0, 'война окончена');
@@ -199,6 +201,7 @@ test('мир: условия ставит только победитель, и 
     P.Rules.apply(state, { t: 'declareWar', realm: state.mats[1].id }, { seat: 0 });
     assert.equal(state.wars.length, 1, 'война объявлена');
     // Nobody outnumbers anybody: an Inconclusive Result enforces nothing.
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const bad = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'humiliation' }, { seat: 0 });
     assert.equal(bad.ok, false);
     // The Victor is decided by the Units on the table, not by who asked: France
@@ -207,8 +210,7 @@ test('мир: условия ставит только победитель, и 
     const other = victory.winner === state.mats[0].id ? 1 : 0;
     const loserCheck = P.Rules.peaceCheck(state, state.wars[0], state.mats[other].id, 'board');
     assert.equal(loserCheck.ok, false, 'условия ставит победитель, а не побеждённый');
-    // Total Victory needs 2:1, and Full Annexation is only for an NPR (§10.1,
-    // terms): with six Units against one the check fails on the player's side.
+    // Partial Victory uses 2:1; Full Annexation requires Total and an NPR/Bot.
     army(state, 0, 'AQUITAINE', 6);
     army(state, 1, 'LANGUEDOC', 1);
     const check = P.Rules.peaceCheck(state, state.wars[0], state.mats[0].id, 'annexation');
@@ -226,6 +228,7 @@ test('мир: унижение даёт престиж за возвращённ
     occupy(state, 0, 'Toulouse');
     const tax = P.Siege.taxValue(P.Siege.province(state, 'Armagnac'))
         + P.Siege.taxValue(P.Siege.province(state, 'Toulouse'));
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'humiliation' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
     const gain = Math.min(P.Data.DIPLO.HUMILIATION_MAX, tax * P.Data.DIPLO.HUMILIATION_PER_TAX);
@@ -241,6 +244,7 @@ test('мир: «оставить доску» — выкуп за столицу
     occupy(state, 0, 'Armagnac');
     occupy(state, 0, 'Toulouse');
     const before = state.mats[0].ducats;
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'board' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
     // A sandbox realm is a plain object: an array read from it may carry another
@@ -270,31 +274,32 @@ test('мир: смена веры меняет государственную в
     // "Control all Provinces in Loser's Capital Area": Nevers and Paris are SEINE
     // with a capital of the same Area, so both must be Occupied for the Term.
     for (const name of ['Paris', 'Champagne']) occupy(state, 0, name);
+    // Control means ALL land in the Area, including the Burgundian share.
+    for (const row of P.Siege.provinces(state).filter(p => p.area === 'SEINE' && p.owner === 'npr')) {
+        state.mats[0].occupied.push({ name: row.name, owner: 'npr', npr: row.npr, size: row.size });
+    }
     assert.ok(P.Siege.controlsCapitalArea(state, 'france', 0), 'столичная область занята');
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'conversion' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
+    settleContent(P.env, state);
     assert.equal(state.mats[1].religion, 'catholic', 'побеждённый принял веру победителя');
     assert.equal(state.mats[0].prestige, P.Data.DIPLO.CONVERSION_WIN_PRESTIGE);
     assert.equal(state.mats[1].prestige, 10 - P.Data.DIPLO.CONVERSION_LOSE_PRESTIGE);
-    assert.equal(state.mats[1].influence.length, 0, 'влияние снято с доски');
+    assert.equal(state.mats[1].influence.reduce((n, r) => n + r.value, 0), 6, 'снимаются четыре кубика, не четыре записи областей');
 });
 
-test('мир: вассализация NPR отдаёт провинции вассалу, а не победителю', () => {
-    const P = page();
-    const state = party(P);
-    // A Realm with no player behind it: seat -1 is what an NPR is on this table.
-    const npr = JSON.parse(JSON.stringify(state.mats[1]));
-    npr.id = 'genoa';
-    npr.name = 'Genoa';
-    state.mats.npr = npr;
-    P.Rules.apply(state, { t: 'declareWar', realm: 'genoa' }, { seat: 0 });
-    const war = state.wars.find(w => w.defender === 'genoa');
-    war.surrendered = 'genoa';
-    const r = P.Rules.apply(state, { t: 'peace', realm: 'genoa', term: 'vassalization' }, { seat: 0 });
-    assert.equal(r.ok, true, JSON.stringify(r));
-    assert.equal(npr.towns.length, 0, 'у вассала городов на планшете нет');
-    assert.ok(state.mats[0].vassals.some(v => v.realm === 'genoa'), 'провинции — вассальными жетонами');
-    assert.equal(npr.vassalOf, state.mats[0].id, 'вассал помнит сюзерена');
+test('мир: вассализация настоящего NPR без подставного планшета', () => {
+    const P = page(), state = party(P);
+    assert.equal(Object.values(state.mats).some(m => m.id === 'denmark'), false);
+    state.wars = [{ id: 'real-npr', attacker: 'castile', defender: 'denmark', npr: true }];
+    state.mats[0].occupied = ['København', 'Lund'].map(name => ({ name, owner: 'npr', npr: 'denmark', size: 'large' }));
+    state.turn.phase = 'peace'; state.turn.step = 'D';
+    const r = P.Rules.apply(state, { t: 'peace', realm: 'denmark', term: 'vassalization' }, { seat: 0 });
+    assert.equal(r.ok, true, r.reason); settleContent(P.env, state);
+    assert.equal(state.mats[0].vassals.filter(v => v.name === 'København').length, 2);
+    assert.equal(state.nprOverlords.denmark, 'castile');
+    assert.equal(Object.values(state.mats).some(m => m.id === 'denmark'), false);
 });
 
 test('вид: осады видят области, владельца, оккупанта и силу армий', () => {

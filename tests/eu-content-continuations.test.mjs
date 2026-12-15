@@ -150,6 +150,7 @@ test('S2-05: Wien permits Humiliation only while Habsburg-owned; it is not a sub
     h.towns.find(t => t.name === 'Wien').occupiedBy = { seat: 1, realm: m.id, size: 'large' };
     assert.equal(P.R.peaceCheck(P.s, war, m.id, 'humiliation').ok, true);
     assert.equal(P.R.peaceCheck(P.s, war, m.id, 'conversion').ok, false);
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     const before = m.prestige; success(P.run({ t: 'peace', realm: h.id, term: 'humiliation' }, 1)); assert.ok(m.prestige > before);
     P.s.wars = [war]; own(P, 'Wien', 3); m.occupied = [{ name: 'Wien', owner: 'papal-states' }];
     assert.equal(P.R.peaceCheck(P.s, war, m.id, 'humiliation').ok, false);
@@ -171,6 +172,7 @@ for (const returned of [false, true]) test('S2-06: Edirne may be annexed only wi
     m.occupied = ['Edirne', 'Selanik', 'Yanya'].map(name => ({ name, owner: other.id }));
     for (const o of m.occupied) other.towns.find(t => t.name === o.name).occupiedBy = { seat: 0, realm: m.id, size: 'small' };
     P.s.wars = [{ id: 'edirne', attacker: m.id, defender: other.id }];
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: other.id, term: 'board', giveBack: returned ? ['Yanya'] : [] }));
     assert.equal(m.towns.some(t => t.name === 'Edirne'), !returned);
     const capital = other.towns.find(t => t.capital);

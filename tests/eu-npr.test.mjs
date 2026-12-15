@@ -211,15 +211,15 @@ test('NPR: экран «Война» показывает державы без 
     assert.match(html, /NPR|без игрока/i);
 });
 
-test('NPR: война без места не считается победой по отрядам', () => {
+test('NPR: война без места не считается полной победой только по отрядам', () => {
     const P = page();
     const state = party(P);
     R(P).apply(state, { t: 'warOnNpr', realm: 'novgorod', casus: true }, { seat: 0 });
     const v = P.View.build(state, 0);
     const war = v.diplo.wars.find(w => w.npr);
     assert.ok(war, 'война с NPR видна в дипломатии');
-    assert.equal(war.victory.kind, 'npr');
-    assert.equal(war.victory.winner, null);
+    assert.equal(war.victory.kind, 'partial');
+    assert.equal(war.victory.winner, 'muscovy');
 });
 
 test('NPR: вид показывает удар по обороне и её остаток', () => {
@@ -322,6 +322,7 @@ test('NPR: белый мир возвращает занятые провинц�
     state.turn.phase = 'action';
     state.turn.seat = 0;
     state.mats[0].hasPassed = false;
+    state.turn.phase = 'peace'; state.turn.step = 'D';
     const peace = R(P).apply(state, { t: 'peace', realm: 'novgorod', white: true }, { seat: 0 });
     assert.equal(peace.ok, true, peace.reason);
     assert.equal((state.mats[0].occupied || []).some(o => o.owner === 'npr'), false,

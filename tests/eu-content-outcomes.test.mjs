@@ -202,7 +202,10 @@ test('S2-04: Ottoman vassal/alliance ban, and only total victory permits Bot pea
     P.s.wars = [{ id: 'fixture', attacker: m.id, defender: bot.id }]; P.s.turn.playedRounds = 1;
     m.armies = [{ where: m.capital, units: [{ type: 'infantry', count: 2 }] }]; bot.armies = [{ where: bot.capital, units: [{ type: 'infantry', count: 2 }] }];
     assert.ok(reason(P.s, { t: 'peace', realm: bot.id }, 0));
-    bot.armies = []; assert.equal(reason(P.s, { t: 'peace', realm: bot.id }, 0), null);
+    bot.armies = []; assert.ok(reason(P.s, { t: 'peace', realm: bot.id }, 0), 'zero Units is not Total Victory');
+    for (const token of [...bot.towns, ...bot.vassals]) token.occupiedBy = { seat: 0, realm: m.id, size: token.size };
+    m.occupied = P.get('EUSiege').realmProvinces(P.s, bot.id).map(p => ({ name: p.name, owner: bot.id, size: p.size }));
+    assert.equal(reason(P.s, { t: 'peace', realm: bot.id }, 0), null);
 });
 test('S2-05: League immunity ends only on the named Event; conversion expansion decision belongs to League', () => {
     const P = startScenario('S2-05'), reason = P.get('scenarioCommandReason'), league = Object.values(P.s.mats).find(m => m.id === 'brandenburg');

@@ -98,7 +98,21 @@ const EUContentUI = {
             <button type="button" data-trade-decline ${t.canDecline ? '' : 'disabled'}>Отказаться · +${t.numbers.decline} дуката</button>`}
         </section>`;
     },
+    /** The server supplies eligibility; UI neither counts armies nor infers
+     * Capitals. NPR Terms use the same command and saved choices as PR Peace. */
+    peace(view) {
+        const p = view?.peace, esc = value => this.escape(value);
+        if (!p?.wars?.length) return '';
+        const name = id => Object.values(view.mats || {}).find(m => m.id === id)?.name || id;
+        const labels = { total: 'Полная победа', partial: 'Частичная победа', surrender: 'Противник сдался', loser: 'Преимущество противника', inconclusive: 'Без победителя' };
+        return `<section class="content-peace"><h3>Мирные условия</h3><small>Шаг D · Мир и повстанцы</small>
+            ${p.wars.map(w => `<details data-peace-realm="${esc(w.enemy)}" ${p.available ? 'open' : ''}><summary>${esc(w.name || name(w.enemy))} · ${esc(labels[w.victory] || w.victory)}</summary>
+                ${w.terms.map(t => `<p><button type="button" data-peace-term="${esc(t.id)}" ${t.ok ? '' : 'disabled'} title="${esc(t.why || t.hint)}">${esc(t.title)}</button><small>${esc(t.ok ? t.hint : t.why)}</small></p>`).join('')}
+            </details>`).join('')}</section>`;
+    },
     bind(root, send) {
+        for (const button of root.querySelectorAll('[data-peace-term]')) button.addEventListener('click', () => send({ t: 'peace',
+            realm: button.closest('[data-peace-realm]').dataset.peaceRealm, term: button.dataset.peaceTerm }));
         for (const button of root.querySelectorAll('[data-trade-start]')) button.addEventListener('click', () => send({ t: 'trade' }));
         for (const button of root.querySelectorAll('[data-trade-decline]')) button.addEventListener('click', () => send({ t: 'tradePay' }));
         for (const button of root.querySelectorAll('[data-trade-pay]')) button.addEventListener('click', () => send({ t: 'tradePay',

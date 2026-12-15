@@ -172,7 +172,7 @@ test('обход: четыре раунда всеми командами, ка�
             }
             case 'declareWar': return seat === 0 ? { t: 'declareWar', realm: state.mats[1].id } : null;
             case 'surrender': return seat === 1 ? { t: 'surrender', realm: state.mats[0].id } : null;
-            case 'peace': return seat === 0 ? { t: 'peace', realm: state.mats[1].id, white: true } : null;
+            case 'peace': return null; // resolved in Phase 3 D, not as an Action
             case 'fight': {
                 const battle = (state.battles || []).find(b => b.open);
                 return battle ? { t: 'fight', where: battle.where } : null;
@@ -339,8 +339,6 @@ test('обход: четыре раунда всеми командами, ка�
             { forSeat: () => 0, done: () => (state.mats[0].occupied || []).length > 0,
                 possible: () => state.wars.length > 0 && !(state.battles || []).some(b => b.open),
                 cmd: () => ({ t: 'siege', where: 'AQUITAINE', provinces: ['Poitou'] }) },
-            { forSeat: () => 0, done: () => state.wars.length === 0,
-                cmd: () => ({ t: 'peace', realm: state.mats[1].id, white: true }) },
         ] : [];
         /** Land Units of a seat in one Area, read from the mat the rules keep. */
         function unitsAt(seat, where) {
@@ -399,6 +397,17 @@ test('обход: четыре раунда всеми командами, ка�
             }
         }
         if (round === 1) {
+            assert.equal(state.turn.phase, 'peace', 'everyone passed before Peace Resolution');
+            // Resolve the war through the real Phase D command. Complete any
+            // mandatory Total Victory first, in server-projected order.
+            for (let n = 0; n < 12 && state.wars.some(w => !w.npr); n++) {
+                let resolved = false;
+                for (const seat of seats) {
+                    const term = P.View.build(state, seat).peace.wars.find(w => w.terms.some(t => t.id === 'white' && t.ok));
+                    if (term) { act(seat, { t: 'peace', realm: term.enemy, term: 'white' }); resolved = true; break; }
+                }
+                if (!resolved) break;
+            }
             assert.ok(state.wars.filter(w => !w.npr).length === 0, 'война закончилась миром: ' + JSON.stringify({ step, wars: state.wars, refused: refused.slice(-3) }));
             assert.ok((state.battles || []).length > 0, 'бой состоялся');
         }

@@ -655,3 +655,14 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .content-trade-power th:first-child,.content-trade-power td:first-child { width: 36%; text-align: left; }
 .content-trade button { width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--gold); }
 .content-trade button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Peace eligibility and private follow-ups share the content drawer. */
+.content-peace { margin: 16px 0; padding: 12px; border: 1px solid var(--line); overflow-wrap: anywhere; }
+.content-peace h3 { font: 22px var(--serif); margin: 0 0 6px; }
+.content-peace summary { padding: 14px 0; color: var(--gold); cursor: pointer; font-size: 13px; }
+.content-peace details + details { border-top: 1px solid var(--line); }
+.content-peace p { display: grid; gap: 6px; margin: 10px 0 16px; }
+.content-peace small { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.content-peace button { width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--gold); background: #183239; color: #eee5d6; }
+.content-peace button:not(:disabled):hover { background: #29464a; }
+.content-peace button:disabled { opacity: .45; cursor: not-allowed; }

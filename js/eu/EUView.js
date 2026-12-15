@@ -150,20 +150,22 @@ const EUView = {
             peace: (() => {
                 const mat = state.mats[seat] || {};
                 const wars = (state.wars || []).filter(w => w.attacker === mat.id || w.defender === mat.id);
+                const available = state.turn.phase === 'peace' && (!state.turn.step || state.turn.step === 'D') && !state.contentEvent;
                 return {
+                    available,
                     wars: wars.map(w => {
                         const enemy = w.attacker === mat.id ? w.defender : w.attacker;
                         const victory = EURules.warVictory(state, w);
                         return {
-                            enemy,
+                            enemy, name: EUNpr.realmById(enemy)?.name || enemy,
                             attacker: w.attacker,
                             victory: victory.winner === mat.id ? victory.kind
                                 : victory.winner ? 'loser' : 'inconclusive',
                             winner: victory.winner,
                             terms: Object.entries(EURules.PEACE_TERMS).map(([id, def]) => ({
                                 id, title: def.title, hint: def.hint,
-                                ok: EURules.peaceCheck(state, w, mat.id, id).ok,
-                                why: EURules.peaceCheck(state, w, mat.id, id).reason || '',
+                                ok: available && EURules.peaceCheck(state, w, mat.id, id).ok,
+                                why: !available ? 'Мир доступен в шаге D фазы «Мир и повстанцы», после текущих решений' : EURules.peaceCheck(state, w, mat.id, id).reason || '',
                             })),
                         };
                     }),

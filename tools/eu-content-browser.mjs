@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade or allied
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied or peace
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -495,6 +495,76 @@ try {
             { coins: botBefore.coins + 6, prestige: botBefore.prestige + 2, power: 7, turn: 0, discard: 1 });
         note('BOT-SECONDARY', { savedDecision: true, private: true, humanCollector: true, oncePerHuman: true, sameBotTurn: true });
         await botGuest.close(); await botHost.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace') {
+        function peaceFixture(enemy = 'denmark') {
+            const P = contentTable(['england', 'france', 'castile']); P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
+            P.s.wars = [{ id: 'npr-war', attacker: 'england', defender: enemy, npr: true }];
+            for (const m of Object.values(P.s.mats)) { m.alliances = []; m.marriages = []; m.occupied = []; m.influence = []; m.prestige = 0; }
+            return P;
+        }
+        function occupy(P, names, seat = 0) {
+            for (const name of names) { const row = P.get('EUSiege').province(P.s, name);
+                P.s.mats[seat].occupied.push({ name, owner: row.owner, npr: row.npr, size: row.size }); }
+        }
+        const A = peaceFixture('portugal'), owner = A.s.mats[1];
+        const provinces = A.get('EUSiege').realmProvinces(A.s, 'portugal'); occupy(A, provinces.map(p => p.name));
+        owner.alliances = ['portugal', 'saxony']; owner.activeAllies = ['portugal', 'saxony']; owner.alliedStrength = { portugal: 5, saxony: 4 }; owner.hasPassed = true;
+        owner.alliedManpower = 2; owner.manpowerAvailable = 6; owner.manpowerExhausted = 3; owner.alliedUnits = 7;
+        owner.armies = [{ where: 'SEINE', units: [{ type: 'infantry', count: 3, mercenary: false, allied: true }, { type: 'infantry', count: 2, mercenary: false }] },
+            { where: 'LOIRE', units: [{ type: 'cavalry', count: 2, mercenary: false, allied: true }] }];
+        owner.units = owner.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+        A.s.wars[0].allyOf = owner.id; A.s.wars.push({ id: 'pr-war', attacker: 'england', defender: 'france' }, { id: 'saxony-war', attacker: 'england', defender: 'saxony', npr: true, allyOf: owner.id });
+        const host = await open(); await load(host, A); await pause(host); await host.locator('[data-tab=events]').click();
+        assert.equal(await host.locator('[data-peace-realm=france] [data-peace-term=white]').isEnabled(), false);
+        const annex = host.locator('[data-peace-realm=portugal] [data-peace-term=annexation]'); assert.equal(await annex.isEnabled(), true);
+        await host.screenshot({ path: path.join(output, 'npr-peace-terms.png'), timeout: 90000 });
+        await intent(host, () => annex.click()); await host.waitForFunction(() => EUGame3D.view.eventResolution?.seat === 1);
+        assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Allied owner'), await host.evaluate(() => EUNet.code));
+        await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(guest);
+        const form = guest.locator('[data-content-form=answerEvent]'); const picks = form.locator('[data-content-target=pick]'); assert.equal(await picks.count(), 3);
+        for (let i = 0; i < 3; i++) await picks.nth(i).selectOption(i ? JSON.stringify(['LOIRE', 'cavalry', false, true]) : 'reserve');
+        await guest.screenshot({ path: path.join(output, 'npr-annex-allied-owner.png'), timeout: 90000 });
+        await intent(guest, () => form.locator('button[type=submit]').click()); await guest.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await guest.evaluate(() => ({ prestige: EUGame3D.view.mats[1].prestige, units: EUGame3D.view.mats[1].alliedUnits,
+            reserve: EUGame3D.view.mats[1].manpowerAvailable, exhausted: EUGame3D.view.mats[1].manpowerExhausted, passed: EUGame3D.view.mats[1].hasPassed,
+            wars: EUGame3D.view.wars.map(w => w.id).sort(), annexed: EUGame3D.view.mats[0].annexed })),
+            { prestige: -2, units: 4, reserve: 5, exhausted: 3, passed: true, wars: ['pr-war', 'saxony-war'], annexed: ['portugal'] });
+        note('NPR-ANNEXATION', { realTermButton: true, noNprMat: true, fullVictoryBeforePrPeace: true, privateAlliedOwner: true, afterPass: true });
+        await guest.close(); await host.close();
+
+        const V = peaceFixture(); occupy(V, ['København', 'Lund']); occupy(V, ['Gotland'], 2);
+        success(V.run({ t: 'peace', realm: 'denmark', term: 'vassalization' }));
+        const saved = await open(); await load(saved, V); await pause(saved);
+        const vf = saved.locator('[data-content-form=answerEvent]'); await vf.locator('[data-content-reward]').selectOption('yes');
+        await intent(saved, () => vf.locator('button[type=submit]').click());
+        await saved.waitForFunction(() => EUGame3D.view.eventResolution?.decision?.variants[0]?.choices[0]?.count === 2);
+        for (const [i, area] of ['JUTLAND', 'SJÆLLAND & FYN'].entries()) await vf.locator('[data-content-target=pick]').nth(i).selectOption(area);
+        await intent(saved, () => vf.locator('button[type=submit]').click()); await saved.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.equal(await saved.evaluate(() => EUGame3D.view.mats[0].vassals.filter(v => v.name === 'København').length), 2);
+        assert.equal(await saved.evaluate(() => EUGame3D.view.mats[0].vassals.some(v => v.name === 'Gotland')), false);
+        assert.equal(await saved.evaluate(() => EUGame3D.view.mats[2].occupied[0].name), 'Gotland');
+        assert.equal(await saved.evaluate(() => EUGame3D.view.mats[0].influence.reduce((n, i) => n + i.value, 0)), 2);
+        note('NPR-VASSALIZATION-SAVE', { savedOptionalDecision: true, selectedInfluence: true, largeVassalPair: true, foreignOccupationPreserved: true }); await saved.close();
+
+        const S = peaceFixture(); occupy(S, ['København']); occupy(S, ['Lund'], 1);
+        S.s.mats[0].marriages = [{ realm: 'denmark', disputed: true }]; S.s.mats[1].marriages = ['denmark'];
+        S.s.wars.push({ id: 'other-npr-war', attacker: 'france', defender: 'denmark', npr: true });
+        const succession = await open(); await load(succession, S); await pause(succession); await succession.locator('[data-tab=events]').click();
+        await intent(succession, () => succession.locator('[data-peace-realm=denmark] [data-peace-term=succession]').click());
+        await succession.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        const sf = succession.locator('[data-content-form=answerEvent]'); await sf.locator('[data-content-reward]').selectOption('yes');
+        await intent(succession, () => sf.locator('button[type=submit]').click());
+        await succession.waitForFunction(() => /союз/.test(EUGame3D.view.eventResolution?.decision?.text));
+        await sf.locator('[data-content-reward]').selectOption('yes'); await intent(succession, () => sf.locator('button[type=submit]').click());
+        await succession.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await succession.evaluate(() => ({ wars: EUGame3D.view.wars.length, prestige: EUGame3D.view.mats[0].prestige,
+            rival: EUGame3D.view.mats[1].prestige, ally: EUGame3D.view.mats[0].alliances.includes('denmark'),
+            influence: EUGame3D.view.mats[0].influence.reduce((n, i) => n + i.value, 0), occupied: EUGame3D.view.mats[0].occupied.length + EUGame3D.view.mats[1].occupied.length })),
+            { wars: 0, prestige: 8, rival: -4, ally: true, influence: 4, occupied: 0 });
+        note('NPR-SUCCESSION', { realTermButton: true, allNprWarsEnd: true, tokenOwnerPrestige: true, ownTokenFlipped: true, optionalInfluenceAndAlliance: true }); await succession.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

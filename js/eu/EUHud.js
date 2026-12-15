@@ -482,12 +482,12 @@ const EUHud = {
 
     onContent(fn) { this._onContent = fn; },
     setContent(view) {
-        const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade]);
+        const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace]);
         if (key === this._contentKey) return;
         this._contentKey = key;
         const event = this.root.querySelector('[data-content-event]');
         const missions = this.root.querySelector('#eu-missions');
-        event.innerHTML = EUContentUI.event(view) + EUContentUI.trade(view);
+        event.innerHTML = EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
         missions.innerHTML = EUContentUI.missions(view);
         const send = command => { if (this._onContent) this._onContent(command); };
         EUContentUI.bind(event, send); EUContentUI.bind(missions, send);

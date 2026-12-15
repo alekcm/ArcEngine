@@ -1263,7 +1263,7 @@ EURules.add('nextPhase', {
             state.turn.step = next === 'income' ? 'open' : '';
             // §4.3: Phase 3 is walked once per Round, so its marks start clean.
             if (next === 'peace') {
-                state.turn.step = 'G';
+                state.turn.step = 'D';
                 state.peace = { G: false, H: false, I: false };
             }
             if (next === 'action') {
@@ -3175,7 +3175,11 @@ EURules.add('peaceStep', {
         if (state.turn.phase !== 'peace') {
             return { ok: false, reason: 'это шаг фазы «Мир и повстанцы», а сейчас «' + state.turn.phase + '»' };
         }
-        const step = !state.turn.step ? 'G' : state.turn.step;
+        if (!state.turn.step || state.turn.step === 'D') {
+            state.turn.step = 'G';
+            return { ok: true, log: { kind: 'peaceStep', data: { step: 'D', next: 'G', done: [] } } };
+        }
+        const step = state.turn.step;
         const served = state.peace || (state.peace = { G: false, H: false, I: false });
         if (served[step]) {
             const next = { G: 'H', H: 'I', I: null }[step];
@@ -6791,33 +6795,46 @@ EURules.add('surrender', {
     },
 });
 
-/** Land Units a Realm has on the table — the measure of §10.1. */
-function deployedLand(mat) {
-    if (!mat) return 0;
-    return (mat.armies || []).reduce((n, a) => n + a.units
-        .filter(u => EURulesData.ARMY.LAND.includes(u.type))
-        .reduce((k, u) => k + u.count, 0), 0);
+/** §10.1: ignore distant Units only in the Partial Victory calculation,
+ * and only on continents where the OTHER Realm has no Town. NPRs have none. */
+function peaceRelevantArea(state, where, enemy) {
+    const area = EUGeography.area(where, state);
+    return !area?.distant || (enemy?.towns || []).some(t => EUGeography.area(t.area, state)?.region === area.region)
+        || (enemy?.colonies || []).some(t => EUGeography.area(t.area, state)?.region === area.region);
+}
+function deployedLand(state, mat, enemy, partial = false) {
+    if (!mat || mat.npr) return 0;
+    return (mat.armies || []).filter(a => !partial || peaceRelevantArea(state, a.where, enemy))
+        .reduce((n, a) => n + (a.units || []).filter(u => EURulesData.ARMY.LAND.includes(u.type))
+            .reduce((k, u) => k + u.count, 0), 0);
+}
+function peaceRebels(state, mat, enemy) {
+    const areas = new Set(EUSiege.realmProvinces(state, mat.id).map(p => p.area));
+    return [...areas].filter(a => peaceRelevantArea(state, a, enemy)).reduce((n, area) => n
+        + Object.values(state.mats || {}).reduce((k, m) => k + EURebels.rebelUnits(m, area), 0)
+        + (state.rebels?.[area] || 0), 0);
 }
 
-/** What the War tab may claim: which victory condition the War now meets. */
+/** NPRs ALWAYS have zero Deployed Land Units. No artificial Player Mat, and
+ * zero enemy Units alone is never a Total Victory (§10.1–10.2). */
 function warVictory(state, war) {
-    // A War on a Realm without a seat has no mat to count Units on (§13.4): nobody
-    // surrenders to a card, so the printed victory conditions do not apply and the
-    // panel says so instead of calling the first Army a total victory.
-    if (war.npr) return { winner: null, kind: 'npr' };
-    const atk = state.mats[seatOfRealm(state, war.attacker)];
-    const def = state.mats[seatOfRealm(state, war.defender)];
+    if (!war || war.ended) return { winner: null, kind: 'inconclusive' };
+    const pairs = [[war.attacker, war.defender], [war.defender, war.attacker]];
+    for (const [id, enemy] of pairs) {
+        const mat = matOf(state, id), other = matOf(state, enemy);
+        if (mat && !mat.npr && deployedLand(state, other) === 0 && EUSiege.occupiesAll(state, enemy, seatOfRealm(state, id))) {
+            return { winner: id, kind: 'total' };
+        }
+    }
     if (war.surrendered === war.defender) return { winner: war.attacker, kind: 'surrender' };
     if (war.surrendered === war.attacker) return { winner: war.defender, kind: 'surrender' };
-    const atkUnits = deployedLand(atk);
-    const defUnits = deployedLand(def);
-    if (defUnits === 0 && atkUnits > 0) return { winner: war.attacker, kind: 'total' };
-    if (atkUnits === 0 && defUnits > 0) return { winner: war.defender, kind: 'total' };
-    if (defUnits > 0 && atkUnits >= defUnits * EURulesData.DIPLO.PARTIAL_VICTORY_RATIO) {
-        return { winner: war.attacker, kind: 'partial' };
-    }
-    if (atkUnits > 0 && defUnits >= atkUnits * EURulesData.DIPLO.PARTIAL_VICTORY_RATIO) {
-        return { winner: war.defender, kind: 'partial' };
+    for (const [id, enemy] of pairs) {
+        const mat = matOf(state, id), other = matOf(state, enemy);
+        if (!mat || mat.npr) continue;
+        const mine = deployedLand(state, mat, other, true), theirs = deployedLand(state, other, mat, true);
+        const won = !other || other.bot || other.npr ? mine > theirs + peaceRebels(state, mat, other)
+            : mine > 0 && mine >= theirs * EURulesData.DIPLO.PARTIAL_VICTORY_RATIO;
+        if (won) return { winner: id, kind: 'partial' };
     }
     return { winner: null, kind: 'inconclusive' };
 }
@@ -6844,15 +6861,15 @@ const PEACE_TERMS = {
     },
     annexation: {
         title: 'Полная аннексия', victory: 'total', capital: false,
-        hint: 'только полная победа: провинции побеждённого входят в державу победителя',
+        hint: 'полная победа над NPR или ботом: все провинции входят в державу победителя',
     },
     vassalization: {
         title: 'Вассализация', victory: 'partial', capital: true,
-        hint: 'столица занята: побеждённый становится вассалом',
+        hint: 'NPR: занята столица и провинция в другой области, если она есть',
     },
     conversion: {
         title: 'Смена веры', victory: 'partial', capital: true,
-        hint: 'столица занята, веры разные: побеждённый меняет государственную веру',
+        hint: 'занята столица, вся её область под контролем, веры различаются',
     },
     succession: {
         title: 'Желаемое наследство', victory: 'partial', capital: true,
@@ -6866,251 +6883,274 @@ EURules.PEACE_TERMS = PEACE_TERMS;
  * per-Term requirements of 10-peace-terms.md, in one place.
  * @returns {{ok:boolean, reason?:string}}
  */
-EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
-    const def = PEACE_TERMS[term];
-    if (!def) return { ok: false, reason: 'такого условия мира нет' };
-    if (term === 'white') return { ok: true };
-    const victory = warVictory(state, war);
-    const kind = victory.winner === victorId ? victory.kind : null;
-    if (!kind) return { ok: false, reason: 'условия ставит только победитель этой войны' };
-    if (def.victory === 'total' && kind !== 'total') {
-        return { ok: false, reason: 'для этого условия нужна полная победа' };
-    }
-    if (def.victory === 'partial' && kind !== 'partial' && kind !== 'total' && kind !== 'surrender') {
-        return { ok: false, reason: 'для этого условия нужна хотя бы частичная победа' };
-    }
-    const loser = victorId === war.attacker ? war.defender : war.attacker;
-    const victorSeat = seatOfRealm(state, victorId);
-    if (def.capital) {
-        // "Victor must Occupy Loser's Capital or Loser must have Surrendered"
-        const cap = EUSiege.provinces(state).find(p => p.owner === loser && p.capital);
-        const secondCapital = scenarioOf(state)?.id === 'S2-05' && loser === 'castile' && term === 'humiliation' ? EUSiege.provinces(state).find(p => p.name === 'Wien' && p.owner === loser) : null;
-        const occupied = cap?.occupiedBy?.realm === victorId || secondCapital?.occupiedBy?.realm === victorId;
-        if (war.surrendered !== loser && !occupied) {
-            return { ok: false, reason: 'нужно занять столицу побеждённого (или его сдача)' };
-        }
-    }
-    if (term === 'annexation') {
-        const seat = seatOfRealm(state, loser);
-        if (seat >= 0 && state.seats[seat] && state.seats[seat].realm) {
-            return { ok: false, reason: 'аннексия — только для NPR: за столом сидит игрок' };
-        }
-    }
-    if (term === 'conversion') {
-        const victor = state.mats[victorSeat];
-        const other = matOf(state, loser);
-        if (victor && other && victor.religion === other.religion) {
-            return { ok: false, reason: 'веры совпадают: обращать некого' };
-        }
-        if (!EUSiege.controlsCapitalArea(state, loser, victorSeat)) {
-            return { ok: false, reason: 'нужно контролировать всю столичную область побеждённого' };
-        }
-    }
+/** Term-specific requirements, independent of the shared Victory check.
+ * Coalition Partial Victories apply a term only to eligible participants. */
+function peaceTermReason(state, war, victorId, loser, term) {
+    const victor = matOf(state, victorId), other = matOf(state, loser);
+    const rows = EUSiege.provinces(state), mine = EUSiege.realmProvinces(state, loser, rows);
+    const cap = EUSiege.realmCapital(state, loser, rows);
+    if (term === 'annexation' && other && !other.bot) return 'аннексия — только для NPR или бота';
+    if (term === 'humiliation' && !other) return 'унижение — только для PR';
     if (term === 'vassalization') {
-        const seat = seatOfRealm(state, loser);
-        if (seat >= 0 && state.seats[seat] && state.seats[seat].realm) {
-            return { ok: false, reason: 'вассализация — только для NPR' };
-        }
+        if (other) return 'вассализация — только для NPR';
+        if (loser === 'papal-states' || emperorMat(state)?.id === loser) return 'Папскую область и императора СРИ нельзя вассализировать';
+        if (!scenarioVassalAllowed(state, victor, loser)) return 'вассализация этой державы запрещена сценарием';
     }
-    if (term === 'succession') {
-        // "The Victor has a Disputed Marriage on Loser's Capital" (10-peace-terms.md):
-        // the disputed marriage is the one between the two belligerents, asked of
-        // the Victor's mat — the Loser's is not in scope here.
-        const disputed = marriageIsDisputed(state, victorId, loser);
-        if (!disputed) return { ok: false, reason: 'на столице побеждённого нет спорного наследства' };
+    if (PEACE_TERMS[term].capital) {
+        const secondCapital = scenarioOf(state)?.id === 'S2-05' && loser === 'castile' && term === 'humiliation'
+            ? rows.find(p => p.name === 'Wien' && p.owner === loser) : null;
+        const surrendered = term === 'humiliation' && war.surrendered === loser;
+        if (!surrendered && !cap && secondCapital?.occupiedBy?.realm !== victorId) return 'столица этой державы не указана в данных карты; Capital Area не заменяет провинцию';
+        if (!surrendered && cap?.occupiedBy?.realm !== victorId && secondCapital?.occupiedBy?.realm !== victorId) return 'нужно занять столицу побеждённого';
     }
-    return { ok: true };
+    if (term === 'vassalization' && mine.some(p => p.area !== cap.area)
+        && !mine.some(p => p.area !== cap.area && p.occupiedBy?.realm === victorId)) return 'нужна оккупация ещё одной провинции в другой области';
+    if (term === 'conversion') {
+        const faith = missionRealmFaith(state, loser);
+        if (!faith || !victor.religion || scriptFaithMatches(faith, victor.religion)) return 'веры совпадают или вера державы не определена';
+        if (loser === 'papal-states') return 'Папская область всегда остаётся католической';
+        if (!EUSiege.controlsCapitalArea(state, loser, seatOfRealm(state, victorId))) return 'нужно контролировать всю столичную область побеждённого';
+    }
+    if (term === 'succession' && !Object.values(state.mats).some(m => (m.marriages || []).some(t => marriageRealmOf(t) === loser && marriageDisputed(t)))) {
+        return 'на столице побеждённого нет спорного наследства';
+    }
+    return null;
+}
+function peaceIsAutomatic(state, war) {
+    const groups = alliedPeaceSides(state, war);
+    return !EUSiege.provinces(state).some(p => p.occupiedBy && acrossAlliedPeace(groups, EUSiege.lawfulRealm(state, p), p.occupiedBy.realm));
+}
+function totalPeaceWars(state) {
+    return (state.wars || []).filter(w => !w.ended).map(w => ({ war: w, victory: warVictory(state, w) }))
+        .filter(r => r.victory.kind === 'total');
+}
+function peaceOrderReason(state, war, victorId) {
+    const totals = totalPeaceWars(state);
+    if (!totals.length) return null;
+    const order = playOrder(state).map(seat => state.mats[seat]?.id);
+    const first = order.find(id => totals.some(t => t.victory.winner === id));
+    if (first && first !== victorId) return 'сначала полные победы игрока: ' + realmTitle(first);
+    if (!totals.some(t => t.war === war && t.victory.winner === victorId)) return 'сначала разрешите все войны с полной победой';
+    // A defeated Active Ally must be settled while its pre-War strength and
+    // Alliance token still exist, not erased by its PR's subsequent peace.
+    const loser = war.attacker === victorId ? war.defender : war.attacker;
+    const active = (matOf(state, loser)?.activeAllies || []).map(a => a.realm || a);
+    if (totals.some(t => t.victory.winner === victorId && active.some(id => [t.war.attacker, t.war.defender].includes(id)))) return 'сначала отдельный мир с полностью побеждённым Active Ally';
+    return null;
+}
+EURules.peaceCheck = function peaceCheck(state, war, victorId, term) {
+    if (!PEACE_TERMS[term]) return { ok: false, reason: 'такого условия мира нет' };
+    if (!war || war.ended || ![war.attacker, war.defender].includes(victorId) || !matOf(state, victorId)) return { ok: false, reason: 'эта держава не участвует в войне' };
+    const loser = victorId === war.attacker ? war.defender : war.attacker;
+    const scenario = scenarioCommandReason(state, { t: 'peace', realm: loser, term }, seatOfRealm(state, victorId));
+    if (scenario) return { ok: false, reason: scenario };
+    const victory = warVictory(state, war), kind = victory.winner === victorId ? victory.kind : null;
+    const active = Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === loser));
+    if (active && term !== 'succession' && kind !== 'total') return { ok: false, reason: 'отдельный мир с Active Ally требует полной победы; иначе мир заключают с его PR' };
+    const order = peaceOrderReason(state, war, victorId);
+    if (order) return { ok: false, reason: order };
+    if (term === 'white') return { ok: true };
+    if (!kind) return { ok: false, reason: 'условия ставит только победитель этой войны' };
+    if (peaceIsAutomatic(state, war)) return { ok: false, reason: 'без вражеских оккупаций положен автоматический белый мир' };
+    if (term === 'annexation' && kind !== 'total') return { ok: false, reason: 'для этого условия нужна полная победа' };
+    const reason = peaceTermReason(state, war, victorId, loser, term);
+    if (reason && ['vassalization', 'conversion'].includes(term) && kind !== 'total'
+        && (matOf(state, loser)?.activeAllies || []).some(a => !peaceTermReason(state, war, victorId, a.realm || a, term))) return { ok: true };
+    return reason ? { ok: false, reason } : { ok: true };
 };
 
-/**
- * Peace (§10.1-10.4) — the Victor with a Total or Partial Victory may end the
- * War; both sides start a Truce that holds until Phase 3 of the next Round.
- * A White Peace is always available, as in §10.1 "Automatic White Peace".
- *   {realm, white?, term?, keep?: [province names], return?: ['capital', name…]}
- */
+/** Return the single occupation record, regardless of whether the lawful
+ * owner has a Mat. Paired Large Vassal tokens must be cleared together. */
+function peaceReturnProvince(state, row) {
+    if (!row.occupiedBy) return false;
+    for (const mat of Object.values(state.mats)) {
+        for (const token of [...(mat.towns || []), ...(mat.vassals || []), ...(mat.colonies || [])]) {
+            if ((token.name || token.area) === row.name) { delete token.occupiedBy; token.unrest = false; }
+        }
+        mat.occupied = (mat.occupied || []).filter(t => t.name !== row.name);
+    }
+    return true;
+}
+function peaceTax(state, id) {
+    const mat = matOf(state, id);
+    return mat ? EUBudget.taxIncome(mat).ducats : EUNpr.baseTax(state, id);
+}
+function peaceRelations(state, id, except, detail, annex = false) {
+    for (const owner of Object.values(state.mats)) {
+        if (owner.id === except) continue;
+        const tokens = (owner.marriages || []).filter(t => marriageRealmOf(t) === id).length;
+        owner.marriages = (owner.marriages || []).filter(t => marriageRealmOf(t) !== id);
+        if (except && tokens) {
+            const prestige = tokens * EURulesData.DIPLO.SUCCESSION_PER_TOKEN;
+            owner.prestige = (owner.prestige || 0) - prestige;
+            detail.prestige += prestige;
+            matOf(state, except).prestige = (matOf(state, except).prestige || 0) + prestige;
+        }
+        const active = (owner.activeAllies || []).some(a => (a.realm || a) === id);
+        if (annex && active) owner.prestige = (owner.prestige || 0) - EURulesData.DIPLO.ANNEX_ALLY_PRESTIGE;
+        if ((owner.alliances || []).includes(id) || active) scriptEndAlliance(state, owner, id, { separateWars: false });
+    }
+}
+function peaceTruce(state, a, b) {
+    if (a === b || EUNpr.overlord(state, a) || EUNpr.overlord(state, b)) return;
+    if (Object.values(state.mats).some(m => (m.activeAllies || []).some(x => [a, b].includes(x.realm || x)))) return;
+    state.truces = (state.truces || []).filter(t => !([t.a, t.b].includes(a) && [t.a, t.b].includes(b)))
+        .concat([{ a, b, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
+}
+/** Optional benefits use the existing private/saved decision engine. Influence
+ * displacement is owner-chosen there; no second peace-only picker. */
+function peaceChoice(label, steps) {
+    return { op: 'choice', label, choices: [{ id: 'yes', label: 'Выполнить', steps }, { id: 'no', label: 'Отказаться', steps: [] }] };
+}
+function peaceClaims(state, mat, areas) {
+    return [...new Set(areas)].filter(a => (mat.claims || []).includes(a)).map(area => peaceChoice('Сбросить претензию в ' + area + ' и убрать до 2 беспокойства?', [
+        { op: 'removeClaim', selector: { kind: 'areas', names: [area] } },
+        { op: 'unrest', remove: true, count: EURulesData.DIPLO.CLAIM_UNREST, selector: { kind: 'towns', owner: mat.id, areas: [area], vassals: true } },
+    ]));
+}
+function beginPeaceChoices(state, seat, detail, steps) {
+    if (!steps.length && !state.alliedReturnQueue?.length) return { ok: true, log: { kind: 'peace', data: detail } };
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'peace', id: 'PEACE:' + (state.seq + 1),
+        title: PEACE_TERMS[detail.terms].title + ' · ' + realmTitle(detail.realm), actor: seat, peace: detail,
+        tasks: steps.map(step => ({ step, who: state.mats[seat].id, scope: 'root' })),
+        qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+
+/** §10: board transfers and tokens are resolved from actual lawful holdings.
+ * Events with explicit immediate Peace continue to use their printed effect. */
 EURules.add('peace', {
-    hint: 'мир: белый мир или условие победителя; после мира — перемирие',
+    hint: 'мир в шаге D: белый мир или условие победителя',
     fields: { realm: 'string', white: 'bool?', term: 'string?', keep: 'array?', giveBack: 'array?' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
-        const mat = gate.mat;
-        const war = warBetween(state, mat.id, cmd.realm);
+        if (state.turn.phase !== 'peace' || state.turn.step && state.turn.step !== 'D') return { ok: false, reason: 'мир разрешается только в шаге D фазы «Мир и повстанцы»' };
+        const mat = gate.mat, war = warBetween(state, mat.id, cmd.realm), term = cmd.white ? 'white' : cmd.term || 'white';
         if (!war) return { ok: false, reason: 'войны с этой державой нет' };
-        const other = matOf(state, cmd.realm);
-        const term = cmd.white ? 'white' : (cmd.term || 'white');
-        if (term === 'vassalization' && !scenarioVassalAllowed(state, mat, cmd.realm)) return { ok: false, reason: 'вассализация этой державы запрещена сценарием' };
-        const check = EURules.peaceCheck(state, war, mat.id, term);
-        if (!check.ok) return check;
-
-        const alliedOwners = Object.values(state.mats).filter(m => (m.activeAllies || []).some(a => (a.realm || a) === cmd.realm));
-        const allyLand = alliedOwners.length ? EUSiege.nprRows(state).filter(r => r.npr === cmd.realm) : [];
-        if (alliedOwners.length && term !== 'succession' && (!allyLand.length || !allyLand.every(r => r.occupiedBy?.realm === mat.id))) {
-            return { ok: false, reason: 'отдельный мир с Active Ally требует полной победы; иначе мир заключают с его PR' };
+        const check = EURules.peaceCheck(state, war, mat.id, term); if (!check.ok) return check;
+        const victory = warVictory(state, war), other = matOf(state, cmd.realm), allRows = EUSiege.provinces(state);
+        const separate = victory.kind === 'total' || term === 'succession';
+        const groups = separate ? [[mat.id], [cmd.realm]] : alliedPeaceSides(state, war);
+        const enemyIds = groups.find(g => g.includes(cmd.realm));
+        const targetIds = ['vassalization', 'conversion'].includes(term) ? enemyIds.filter(id => !peaceTermReason(state, war, mat.id, id, term)) : [cmd.realm];
+        const detail = { seat: ctx.seat, realm: cmd.realm, terms: term, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES,
+            returned: [], kept: [], ducats: 0, prestige: 0, hreAuthority: null, applied: targetIds.slice() };
+        const steps = [], lawful = new Map(allRows.map(p => [p.name, EUSiege.lawfulRealm(state, p)]));
+        const captured = allRows.filter(p => p.occupiedBy && acrossAlliedPeace(groups, EUSiege.lawfulRealm(state, p), p.occupiedBy.realm));
+        if (cmd.keep?.length) return { ok: false, reason: 'Keep Board сохраняет все невозвращённые провинции; используйте giveBack' };
+        const giveBack = new Set(cmd.giveBack || []);
+        if ((cmd.keep?.length || giveBack.size) && term !== 'board') return { ok: false, reason: 'провинции выбирают только для Keep Board' };
+        if ([...giveBack].some(name => !captured.some(p => p.name === name && p.occupiedBy.realm === mat.id))
+            || (cmd.giveBack || []).length !== giveBack.size) return { ok: false, reason: 'недопустимая возвращаемая провинция' };
+        // Snapshot lawful land and Allied Strength BEFORE changing ownership.
+        closeAlliedPeaceWars(state, groups);
+        if (['annexation', 'vassalization'].includes(term)) {
+            for (const id of targetIds) peaceRelations(state, id, null, detail, term === 'annexation');
+        } else if (term === 'succession') peaceRelations(state, cmd.realm, mat.id, detail);
+        else if (separate && !other) {
+            for (const owner of Object.values(state.mats)) if ((owner.activeAllies || []).some(a => (a.realm || a) === cmd.realm)) scriptEndAlliance(state, owner, cmd.realm, { separateWars: false });
         }
-        const peaceSides = alliedPeaceSides(state, war);
-        const terms = term;
-        closeAlliedPeaceWars(state, peaceSides);
-        for (const owner of alliedOwners) scriptEndAlliance(state, owner, cmd.realm, { separateWars: false });
-        const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
-        state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.realm, untilRound }]);
-
-        /** Every Province my Towns stand on, and every Province of the loser I hold. */
-        const detail = { returned: [], kept: [], ducats: 0, prestige: 0 };
-
-        /** Give an Occupied Province back to its Lawful Owner (§9.8 undo). */
-        const giveBack = name => {
-            const row = EUSiege.province(state, name);
-            if (!row || row.occupiedBy === null) return null;
-            const owner = matOf(state, row.owner);
-            const seat = row.seat;
-            if (!owner) return null;
-            const town = townOf(owner, row.name);
-            if (town) { town.occupiedBy = null; town.unrest = false; }
-            const occ = state.mats[row.occupiedBy.seat];
-            if (occ && Array.isArray(occ.occupied)) {
-                occ.occupied = occ.occupied.filter(o => String(o.name).toLowerCase() !== String(row.name).toLowerCase());
-            }
-            void seat;
-            return row;
-        };
-
-        // §10.1: an Automatic White Peace returns every Occupied Province; the same
-        // is the printed body of the White Peace and of every Term that says
-        // "All Occupied Provinces must be returned" (Humiliation, Conversion,
-        // Succession).
-        const returnAll = term === 'white' || term === 'humiliation'
-            || term === 'conversion' || term === 'succession';
-        if (returnAll) {
-            for (const row of EUSiege.provinces(state)) {
-                if (row.occupiedBy && acrossAlliedPeace(peaceSides, row.owner === 'npr' ? row.npr : row.owner, row.occupiedBy.realm)) {
-                    // An NPR's land has no mat to hand it back to: the token on my
-                    // mat is taken off, and that is the whole of the return.
-                    if (row.owner === 'npr') {
-                        if (giveBackNpr(state, matOf(state, row.occupiedBy.realm), row.name)) {
-                            detail.returned.push(row.name);
-                        }
-                        continue;
-                    }
-                    if (giveBack(row.name)) detail.returned.push(row.name);
-                }
-            }
-        }
-
+        const returned = row => { if (peaceReturnProvince(state, row) && !detail.returned.includes(row.name)) detail.returned.push(row.name); };
+        if (['white', 'humiliation', 'conversion', 'succession'].includes(term)) captured.forEach(returned);
         if (term === 'white') {
-            const p = EURulesData.DIPLO.WHITE_PRESTIGE;
-            mat.prestige = (mat.prestige || 0) - p;
-            if (other) other.prestige = (other.prestige || 0) - p;
+            for (const id of groups.flat()) { const m = matOf(state, id); if (m) m.prestige = (m.prestige || 0) - EURulesData.DIPLO.WHITE_PRESTIGE; }
         } else if (term === 'humiliation') {
-            // "2 x Tax Value of the Provinces returned to the Loser (max. 10)"
-            const mine = detail.returned.map(n => EUSiege.province(state, n))
-                .filter(p => p && p.owner === cmd.realm);
-            const tax = mine.reduce((n, p) => n + EUSiege.taxValue(p), 0);
+            const tax = captured.filter(p => EUSiege.lawfulRealm(state, p) === cmd.realm).reduce((n, p) => n + EUSiege.taxValue(p), 0);
             const gain = Math.min(EURulesData.DIPLO.HUMILIATION_MAX, tax * EURulesData.DIPLO.HUMILIATION_PER_TAX);
-            mat.prestige = (mat.prestige || 0) + gain;
-            if (other) other.prestige = (other.prestige || 0) - gain;
-            detail.prestige = gain;
-        } else if (term === 'conversion') {
-            // "The Loser must change their State Religion … to match the Victor's"
-            if (other) other.religion = mat.religion;
-            mat.prestige = (mat.prestige || 0) + EURulesData.DIPLO.CONVERSION_WIN_PRESTIGE;
-            if (other) {
-                other.prestige = (other.prestige || 0) - EURulesData.DIPLO.CONVERSION_LOSE_PRESTIGE;
-                other.influence = (other.influence || []).slice(0, Math.max(0,
-                    (other.influence || []).length - EURulesData.DIPLO.CONVERSION_INFLUENCE_REMOVED));
-            }
+            mat.prestige = (mat.prestige || 0) + gain; other.prestige = (other.prestige || 0) - gain; detail.prestige = gain;
         } else if (term === 'succession') {
-            // "3 Prestige per Royal Marriage / Disputed Succession token removed"
-            if (other) {
-                const tokens = (other.marriages || []).length;
-                other.marriages = [];
-                other.alliances = [];
-                const gain = tokens * EURulesData.DIPLO.SUCCESSION_PER_TOKEN;
-                mat.prestige = (mat.prestige || 0) + gain;
-                other.prestige = (other.prestige || 0) - gain;
-                detail.prestige = gain;
+            // NPR's OTHER wars end too. Return only their opponents' occupations;
+            // unrelated wars/occupations must survive this resolution.
+            if (!other) for (const w of (state.wars || []).slice()) if ([w.attacker, w.defender].includes(cmd.realm)) {
+                const enemy = w.attacker === cmd.realm ? w.defender : w.attacker, side = [enemy, ...(matOf(state, enemy)?.activeAllies || []).map(a => a.realm || a)];
+                for (const row of allRows) if (row.occupiedBy && acrossAlliedPeace([[cmd.realm], side], EUSiege.lawfulRealm(state, row), row.occupiedBy.realm)) returned(row);
+                state.wars = state.wars.filter(x => x !== w);
+                const m = matOf(state, enemy); if (m) m.prestige = (m.prestige || 0) - EURulesData.DIPLO.WHITE_PRESTIGE;
+                peaceTruce(state, cmd.realm, enemy);
+            }
+            if ((mat.marriages || []).some(t => marriageRealmOf(t) === cmd.realm && marriageDisputed(t))) {
+                mat.marriages = mat.marriages.map(t => marriageRealmOf(t) === cmd.realm ? cmd.realm : t);
+                const gain = Math.min(EURulesData.DIPLO.SUCCESSION_TAX_MAX, peaceTax(state, cmd.realm));
+                mat.prestige = (mat.prestige || 0) + gain; detail.prestige += gain;
+            }
+            const capital = EUSiege.realmCapital(state, cmd.realm, allRows);
+            if (!other) steps.push(peaceChoice('Разместить 4 влияния в ' + capital.area + '?', [{ op: 'influence', amount: EURulesData.DIPLO.SUCCESSION_INFLUENCE, selector: { kind: 'areas', names: [capital.area] } }]));
+            // PR ruler replacement is outside this NPR slice (DEBT-ALLIED-001).
+            if (!other && !mat.alliances.includes(cmd.realm)) steps.push({ op: 'peaceAlliance', realm: cmd.realm });
+        } else if (term === 'conversion') {
+            for (const id of targetIds) {
+                const loser = matOf(state, id), cap = EUSiege.realmCapital(state, id, allRows);
+                if (loser) loser.religion = mat.religion;
+                EURules.setFaith(state, cap.area, mat.religion);
+                mat.prestige = (mat.prestige || 0) + EURulesData.DIPLO.CONVERSION_WIN_PRESTIGE;
+                detail.prestige += EURulesData.DIPLO.CONVERSION_WIN_PRESTIGE;
+                if (loser) {
+                    loser.prestige = (loser.prestige || 0) - EURulesData.DIPLO.CONVERSION_LOSE_PRESTIGE;
+                    steps.push({ op: 'each', who: id, steps: [{ op: 'influence', amount: -EURulesData.DIPLO.CONVERSION_INFLUENCE_REMOVED, selector: { kind: 'areas' }, label: 'Снимите 4 влияния после смены веры' }] });
+                }
+                steps.push(peaceChoice('Разместить 2 влияния в ' + cap.area + '?', [{ op: 'influence', amount: EURulesData.DIPLO.CONVERSION_INFLUENCE, selector: { kind: 'areas', names: [cap.area] } }]));
             }
         } else if (term === 'board') {
-            // "Occupied Capitals must be returned … who must pay a ransom of 10" and
-            // "3 Ducats per Tax Value" for a Province the Victor gives back; what is
-            // not returned stays with its Occupier.
-            const cap = EUSiege.provinces(state).find(p => p.owner === cmd.realm && p.capital);
-            const returned = new Set((cmd.giveBack || []).map(n => String(n).toLowerCase()));
+            const ransom = new Map();
             const canKeepEdirne = scenarioOf(state)?.id === 'S2-06' && mat.id === 'byzantium' && cmd.realm === 'ottomans'
-                && ['GREECE', 'MACEDONIA & THRACE'].every(area => areaProvinces(state, area).every(name => mat.towns.some(t => t.name === name) || EUSiege.province(state, name)?.occupiedBy?.realm === mat.id))
-                && !['GREECE', 'MACEDONIA & THRACE'].flatMap(a => areaProvinces(state, a)).some(n => returned.has(n.toLowerCase()));
-            let ducats = 0;
-            for (const row of EUSiege.provinces(state)) {
-                if (!row.occupiedBy || row.owner !== cmd.realm) continue;
-                if (row.capital && !(canKeepEdirne && row.name === 'Edirne')) {
-                    if (giveBack(row.name)) { detail.returned.push(row.name); ducats += EURulesData.DIPLO.CAPITAL_RANSOM; }
-                    continue;
-                }
-                if (returned.has(String(row.name).toLowerCase())) {
-                    if (giveBack(row.name)) {
-                        detail.returned.push(row.name);
-                        ducats += EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX;
-                    }
+                && ['GREECE', 'MACEDONIA & THRACE'].every(area => areaProvinces(state, area).every(name => mat.towns.some(t => t.name === name) || allRows.find(p => p.name === name)?.occupiedBy?.realm === mat.id))
+                && !['GREECE', 'MACEDONIA & THRACE'].flatMap(a => areaProvinces(state, a)).some(n => giveBack.has(n));
+            for (const row of captured) {
+                const owner = EUSiege.lawfulRealm(state, row), occupier = row.occupiedBy.realm;
+                if (row.capital && !(canKeepEdirne && row.name === 'Edirne') || giveBack.has(row.name)) {
+                    returned(row);
+                    const key = JSON.stringify([owner, occupier]);
+                    ransom.set(key, (ransom.get(key) || 0) + (row.capital ? EURulesData.DIPLO.CAPITAL_RANSOM : EUSiege.taxValue(row) * EURulesData.DIPLO.RETURN_PER_TAX));
                 } else {
-                    // Kept: the Town on it becomes mine, the owner loses the token.
-                    const owner = matOf(state, row.owner);
-                    const town = owner && townOf(owner, row.name);
-                    if (town && row.occupiedBy.realm === mat.id) {
-                        owner.towns = (owner.towns || []).filter(t => t !== town);
-                        mat.towns = (mat.towns || []).concat([{ name: town.name, area: town.area,
-                            size: town.size, capital: false, unrest: false }]);
-                        detail.kept.push(town.name);
-                    }
+                    scriptGrantProvince(state, occupier, row, { kind: 'town', replace: true, unrest: true }); detail.kept.push(row.name);
                 }
+            }
+            for (const [key, requested] of ransom) {
+                const [payer, recipient] = JSON.parse(key), paid = Math.min(requested, peaceTax(state, payer) * EURulesData.DIPLO.DEMAND_CAP_TAX);
+                const paying = matOf(state, payer), receiving = matOf(state, recipient);
+                if (paying) paying.ducats = round1(paying.ducats - paid);
+                if (receiving) receiving.ducats = round1(receiving.ducats + paid);
+                if (recipient === mat.id) detail.ducats += paid;
             }
             if (canKeepEdirne && detail.kept.includes('Edirne') && other) {
                 const core = other.towns.filter(t => missionCoreOwner(state, t.name, true) === other.id).sort((a, b) => Number(b.size === 'large') - Number(a.size === 'large') || a.name.localeCompare(b.name));
-                other.towns.forEach(t => { t.capital = t === core[0]; });
-                // Bot targeting and recruitment read the capital Area from the mat.
-                if (core[0]) other.capital = core[0].area;
+                other.towns.forEach(t => { t.capital = t === core[0]; }); if (core[0]) other.capital = core[0].area;
             }
-            void cap;
-            // "the total Ducats demanded … capped at 2 x Tax Income of the Loser"
-            if (other) {
-                const capTax = EUBudget.taxIncome(other).ducats * EURulesData.DIPLO.DEMAND_CAP_TAX;
-                ducats = Math.min(ducats, capTax);
-            }
-            if (other) { other.ducats = round1((other.ducats || 0) - ducats); mat.ducats = round1((mat.ducats || 0) + ducats); }
-            detail.ducats = ducats;
         } else if (term === 'annexation' || term === 'vassalization') {
-            // The loser's Provinces leave its mat: annexed into the Victor's Realm,
-            // or become Vassal tokens of the Victor (§7.5, p. 33).
-            if (other) {
-                const towns = (other.towns || []).slice();
-                other.towns = [];
-                if (term === 'annexation') {
-                    // §18.5 "Full Annexation by Emperor": annexing an HRE Member of the
-                    // Emperor's own State Religion costs 1 Imperial Authority.
-                    if (mat.emperor && other && capitalInHre(state, other) === true
-                        && mat.religion && other.religion === mat.religion) {
-                        const moved = moveAuthority(state, -1);
-                        detail.hreAuthority = moved ? moved.after : null;
-                    }
-                    mat.towns = (mat.towns || []).concat(towns.map(t => ({ name: t.name, area: t.area,
-                        size: t.size, capital: false, unrest: false })));
-                } else {
-                    mat.vassals = (mat.vassals || []).concat(towns.map(t => ({ name: t.name, realm: other.id })));
+            for (const id of targetIds) {
+                const land = allRows.filter(p => lawful.get(p.name) === id), occupiedAreas = new Set(land.filter(p => p.occupiedBy?.realm === mat.id).map(p => p.area));
+                if (term === 'annexation' && mat.emperor && realmHreMember(state, id) && missionRealmFaith(state, id) === mat.religion) detail.hreAuthority = moveAuthority(state, -1)?.after ?? null;
+                for (const row of land) {
+                    if (term === 'vassalization' && row.occupiedBy && row.occupiedBy.realm !== mat.id) continue;
+                    scriptGrantProvince(state, mat.id, row, { kind: term === 'annexation' ? 'town' : 'vassal', replace: true,
+                        unrest: term === 'vassalization' ? !occupiedAreas.has(row.area) : true });
+                    for (const token of mat.vassals.filter(t => t.name === row.name)) { token.realm = row.npr || id; token.capital = row.capital; }
+                    detail.kept.push(row.name);
                 }
-                other.units = [];
-                other.armies = [];
-                detail.kept = towns.map(t => t.name);
+                const field = term === 'annexation' ? 'annexed' : 'vassalized'; mat[field] = [...new Set([...(mat[field] || []), id])];
+                // Dependencies are part of the loser for War/Peace (§13.2).
+                // Vassal tokens keep the underlying Realm for later Liberation.
+                if (term === 'vassalization') (state.nprOverlords ||= {})[id] = mat.id;
+                state.wars = state.wars.filter(w => ![w.attacker, w.defender].includes(id));
+                state.truces = state.truces.filter(t => ![t.a, t.b].includes(id));
+                if (term === 'vassalization') steps.push(peaceChoice('Разместить 2 влияния в державах нового вассала?', [{ op: 'influence', amount: EURulesData.DIPLO.VASSAL_INFLUENCE, selector: { kind: 'areas', names: [...new Set(land.map(p => p.area))] } }]));
+                const losingMat = matOf(state, id);
+                if (losingMat && term === 'annexation') { losingMat.armies = []; losingMat.units = []; losingMat.occupied = []; }
             }
+            // Ineligible coalition partners receive White Peace, without loss
+            // of Prestige; their land is never accidentally vassalized.
+            if (term === 'vassalization') captured.filter(r => !targetIds.includes(lawful.get(r.name))).forEach(returned);
         }
-
-        if (['action', 'peace'].includes(state.turn.phase)) mat.missionPeace = [...new Set((mat.missionPeace || []).concat(detail.kept))];
-        // §10.4: "Remove any War/Truce tokens from Realms that have been Vassalized".
-        if (term === 'vassalization' && other) other.vassalOf = mat.id;
-        returnAlliedAtPeace(state, peaceSides.flat().concat(alliedOwners.map(m => m.id)));
-        return { ok: true, log: { kind: 'peace', data: {
-            seat: ctx.seat, realm: cmd.realm, terms, untilRound,
-            returned: detail.returned, kept: detail.kept,
-            ducats: detail.ducats, prestige: detail.prestige,
-            hreAuthority: detail.hreAuthority ?? null } } };
+        if (!['annexation', 'vassalization'].includes(term)) peaceTruce(state, mat.id, cmd.realm);
+        else if (!targetIds.includes(cmd.realm)) peaceTruce(state, mat.id, cmd.realm);
+        if (detail.kept.length) {
+            const gained = detail.kept.filter(name => mat.towns.some(t => t.name === name) || mat.vassals.some(t => t.name === name));
+            mat.missionPeace = [...new Set([...(mat.missionPeace || []), ...gained])];
+            steps.push(...peaceClaims(state, mat, gained.map(name => allRows.find(r => r.name === name)?.area).filter(Boolean)));
+        }
+        returnAlliedAtPeace(state);
+        return beginPeaceChoices(state, ctx.seat, detail, steps);
     },
 });
 
@@ -10085,7 +10125,7 @@ function advanceTurn(state, fromSeat) {
     delete state.turn.diplo; delete state.turn.naval; delete state.turn.charts; delete state.turn.recruitMC;
     if (done) { done.exploreRoll = null; done.ideaRoll = null; done.tookWinPower = false; }
     if (allPassed(state)) {
-        state.turn.phase = 'peace'; state.turn.step = ''; state.turn.seat = null;
+        state.turn.phase = 'peace'; state.turn.step = 'D'; state.turn.seat = null;
         state.pending = { kind: 'phase', seat: null, phase: 'peace' };
         return { kind: 'phase', data: { phase: 'peace' } };
     }
@@ -13998,6 +14038,7 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'peace') { state.contentEvent = null; return { ok: true, log: { kind: 'peace', data: { ...p.peace, steps: p.steps } } }; }
     if (p.source === 'alliedReturn') {
         state.contentEvent = null;
         return { ok: true, log: { kind: 'alliedReturn', data: { steps: p.steps } } };
@@ -14072,15 +14113,7 @@ function scriptExecuteSelection(state, task, selected) {
         } else if (s.op === 'influence') {
             if (!mat) continue;
             if (s.amount < 0 || s.amount === 'all') applyTokenStep(state, mat, { field: 'influence', area: id, amount: -1 });
-            else {
-                const total = matsAtTable(state).reduce((n, x) => n + influenceIn(x.mat, id), 0);
-                if (total >= EURulesData.DIPLO.INFLUENCE_MAX) {
-                    const opponents = matsAtTable(state).filter(x => x.mat !== mat && influenceIn(x.mat, id) > 0);
-                    const choice = { op: 'choice', choices: opponents.map(x => ({ id: x.mat.id, label: realmTitle(x.mat.id),
-                        steps: [{ op: 'replaceInfluence', area: id, from: x.mat.id }] })) };
-                    scriptQueue(state, [choice], task);
-                } else applyTokenStep(state, mat, { field: 'influence', area: id, amount: 1 });
-            }
+            else scriptQueue(state, [{ op: 'placeInfluence', area: id }], task);
         } else if (s.op === 'faith') EURules.setFaith(state, id, s.religion === 'state' ? missionRealmFaith(state, task.who) : s.religion);
         else if (s.op === 'rebels') {
             const holder = mat && scriptAreas(state, mat.id).includes(id) ? mat
@@ -14169,8 +14202,29 @@ function scriptWarAllowed(state, who, target, step = {}) {
 function scriptSimpleEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
     if (s.op === 'returnAlliedUnits') { scriptAlliedReturn(state, task); return true; }
+    if (s.op === 'peaceAlliance') {
+        if (mat && scriptTokenEligible(state, task, s.realm, 'alliance', {})) scriptQueue(state, [peaceChoice('Заключить союз с ' + realmTitle(s.realm) + '?', [
+            { op: 'relation', type: 'alliance', selector: { kind: 'realms', ids: [s.realm] } },
+        ])], task);
+        return true;
+    }
     if (s.op === 'finishAlliedTurn') { advanceTurn(state, s.seat); return true; }
+    if (s.op === 'placeInfluence') {
+        if (!mat || influenceIn(mat, s.area) >= EURulesData.DIPLO.INFLUENCE_MAX) return true;
+        const total = matsAtTable(state).reduce((n, x) => n + influenceIn(x.mat, s.area), 0);
+        if (total < EURulesData.DIPLO.INFLUENCE_MAX) applyTokenStep(state, mat, { field: 'influence', area: s.area, amount: 1 });
+        else {
+            // Recompute after each saved replacement. Queuing four snapshots
+            // up front used to offer a player whose last cube was already gone.
+            const owners = matsAtTable(state).filter(x => x.mat !== mat && influenceIn(x.mat, s.area) > 0);
+            scriptQueue(state, [{ op: 'choice', label: 'Чьё влияние вытеснить в ' + s.area + '?', choices: owners.map(x => ({
+                id: x.mat.id, label: realmTitle(x.mat.id), steps: [{ op: 'replaceInfluence', area: s.area, from: x.mat.id }],
+            })) }], task);
+        }
+        return true;
+    }
     if (s.op === 'replaceInfluence') {
+        if (!mat || influenceIn(matOf(state, s.from) || {}, s.area) < 1 || influenceIn(mat, s.area) >= EURulesData.DIPLO.INFLUENCE_MAX) throw new Error('влияние для замены больше недоступно');
         applyTokenStep(state, matOf(state, s.from), { field: 'influence', area: s.area, amount: -1 });
         applyTokenStep(state, mat, { field: 'influence', area: s.area, amount: 1 }); return true;
     }

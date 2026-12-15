@@ -96,7 +96,15 @@ const EUSiege = {
         }
         for (const realm of EUNpr.realms(state)) {
             if (seated.has(realm.id)) continue;
-            for (const province of EUNpr.provinces(state, realm.id, read)) {
+            const provinces = EUNpr.provinces(state, realm.id, read);
+            const setup = EUNpr._scenario(state);
+            const named = setup?.rules?.capitals?.[realm.id] || setup?.setups?.[realm.id]?.capital || EUNpr.capitalProvince(realm.id);
+            const marked = provinces.find(p => p.name === EUGeography.provinceName(named, state))
+                || provinces.find(p => EUGeography.province(p.name, state)?.capital === true);
+            // §13: only a KNOWN natural Capital that was lost may be replaced
+            // alphabetically (Large first). A Capital Area alone is not a city.
+            const capital = marked || (named && provinces.slice().sort((a, b) => Number(b.size === 'large') - Number(a.size === 'large') || a.name.localeCompare(b.name))[0]);
+            for (const province of provinces) {
                 const holder = holders.get(String(province.name).toLowerCase());
                 out.push({
                     name: province.name,
@@ -105,7 +113,7 @@ const EUSiege = {
                     npr: realm.id,
                     seat: -1,
                     size: province.size,
-                    capital: EUGeography.province(province.name, state)?.capital === true || EUNpr.capitalProvince(realm.id) === province.name,
+                    capital: capital?.name === province.name,
                     occupiedBy: holder ? { seat: holder.seat, realm: holder.realm, size: province.size } : null,
                 });
             }
@@ -119,24 +127,42 @@ const EUSiege = {
         return this.provinces(state).find(p => String(p.name).toLowerCase() === key) || null;
     },
 
-    /**
-     * Is every Province this Realm Owns in its Capital Area Occupied by `seat`?
-     * (§10.1 "Control all Provinces in Loser's Capital Area", terms: Conversion).
-     * Every Province the Realm Owns there must be Occupied — a Province of the
-     * Area that nobody Owns is not one of "the Provinces".
-     */
-    controlsCapitalArea(state, realmId, seat) {
-        const mine = this.provinces(state).filter(p => p.owner === realmId);
-        const cap = mine.find(p => p.capital);
-        if (!cap || !cap.area) return false;
-        const same = mine.filter(p => p.area === cap.area);
-        return same.length > 0 && same.every(p => p.occupiedBy && p.occupiedBy.seat === seat);
+    /** Lawful Realm, not the literal NPR storage tag. NPR Vassals count for
+     * their Overlord in War/Peace (§13.2); a PR's Vassals already carry its id. */
+    lawfulRealm(state, row) {
+        if (row.owner !== 'npr') return row.owner;
+        const visited = new Set(); let id = row.npr;
+        while (id && !visited.has(id)) {
+            visited.add(id);
+            const lord = EUNpr.overlord(state, id);
+            if (!lord) break;
+            id = lord;
+        }
+        return id;
     },
 
-    /** Does all of a Realm's de jure land stand Occupied by this seat? (§10.1 Total) */
+    realmProvinces(state, realmId, rows = EUSiege.provinces(state)) {
+        return rows.filter(p => this.lawfulRealm(state, p) === realmId);
+    },
+
+    /** The target's Capital, not a Capital of one of its dependent Realms. */
+    realmCapital(state, realmId, rows = EUSiege.provinces(state)) {
+        return rows.find(p => p.capital && (p.owner === 'npr' ? p.npr === realmId : p.owner === realmId && p.kind !== 'vassal')) || null;
+    },
+
+    /** §10: CONTROL every Province in the Capital Area, including third-party
+     * land. Occupying just the target's share of a mixed Area is insufficient. */
+    controlsCapitalArea(state, realmId, seat) {
+        const rows = EUSiege.provinces(state), cap = this.realmCapital(state, realmId, rows), id = state.mats[seat]?.id;
+        if (!cap?.area || !id) return false;
+        const same = rows.filter(p => p.area === cap.area);
+        return same.length > 0 && same.every(p => p.occupiedBy ? p.occupiedBy.realm === id : this.lawfulRealm(state, p) === id);
+    },
+
+    /** Does all of a Realm's de jure land stand Occupied by this seat? (§10.1) */
     occupiesAll(state, realmId, seat) {
-        const mine = this.provinces(state).filter(p => p.owner === realmId);
-        return mine.length > 0 && mine.every(p => p.occupiedBy && p.occupiedBy.seat === seat);
+        const mine = this.realmProvinces(state, realmId);
+        return mine.length > 0 && mine.every(p => p.occupiedBy?.seat === seat);
     },
 
     /** Tax Value of one Province as the game counts it (§7.5): small 1, large 2. */

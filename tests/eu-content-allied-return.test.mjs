@@ -240,6 +240,7 @@ test('replacing another PR\'s NPR token asks that PR, and never the beneficiary 
 
 test('ordinary White Peace with a PR closes its linked Allies too and flips tokens, without terminating Alliances', () => {
     const P = table(), m = P.s.mats[0], regulars = nonBlack(m);
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
     assert.equal(P.s.wars.length, 0); assert.equal(P.s.contentEvent, null); assert.equal(black(m), 0);
     assert.equal(m.manpowerAvailable, 4); assert.equal(m.manpowerExhausted, 3); assert.deepEqual(nonBlack(m), regulars);
@@ -251,14 +252,17 @@ test('ending only one of several Wars keeps Active Allies and cubes until the la
     const P = table(), m = P.s.mats[0];
     P.s.wars.push({ id: 'other', attacker: 'castile', defender: 'england' },
         { id: 'other-ally', attacker: 'castile', defender: 'portugal', allyOf: 'england', npr: true });
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
     assert.equal(P.s.wars.length, 2); assert.equal(black(m), 7); assert.equal(m.activeAllies.length, 2);
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'castile', term: 'white' }));
     assert.equal(P.s.wars.length, 0); assert.equal(black(m), 0); assert.equal(m.activeAllies.length, 0); consistent(m);
 });
 
 test('former-Allied Wars remain independent when the former PR partner concludes its own Peace', () => {
     const P = table(); cut(P); success(P.run(command(P)));
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'france', term: 'white' }));
     assert.deepEqual(plain(P.s.wars.map(w => w.id)), ['portugal-war']);
     assert.equal(P.s.wars[0].allyOf, undefined); assert.equal(black(P.s.mats[0]), 0);
@@ -266,9 +270,11 @@ test('former-Allied Wars remain independent when the former PR partner concludes
 
 test('separate White Peace with an Active NPR requires real Total Victory; owner chooses the cached loss', () => {
     const P = table(), m = P.s.mats[0];
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     reject(P, { t: 'peace', realm: 'portugal', term: 'white' }, 1);
     const rows = P.get('EUSiege').nprRows(P.s).filter(r => r.npr === 'portugal'); assert.ok(rows.length);
     P.s.mats[1].occupied = rows.map(r => ({ name: r.name, area: r.area, owner: 'npr', npr: 'portugal' }));
+    P.s.turn.phase = 'peace'; P.s.turn.step = 'D';
     success(P.run({ t: 'peace', realm: 'portugal', term: 'white' }, 1));
     assert.equal(P.s.contentEvent.question.seat, 0); assert.equal(P.s.contentEvent.question.count, 3);
     assert.equal(P.s.wars.some(w => w.id === 'portugal-war'), false);

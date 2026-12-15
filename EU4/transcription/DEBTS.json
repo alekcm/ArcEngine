@@ -74,15 +74,15 @@
     },
     {
       "id": "DEBT-ALLIED-001",
-      "title": "Оставшиеся мирные пути NPR после внедрения выбора Allied Units",
-      "need": "Приватный выбор владельцем из резерва/армий, сохранение довоенной Strength, несколько разрывов, White Peace и возврат при Cleanup реализованы. Общий расчёт Total/Partial Victory для War с флагом npr ещё заглушен; мирные эффекты annexation/vassalization/succession преимущественно работают с mat, которого у настоящего NPR нет. Нужны полная последовательность отдельного мира с побеждённым NPR Ally до мира с PR, применение этих Terms к NPR и проверка всех соответствующих деактиваций.",
-      "blocks": "Не позволяет объявить завершёнными все мирные/deactivation-пути Active Allies. Новый picker работает в существующих доступных путях, но не заменяет общую процедуру Peace с NPR.",
-      "fix": "Доработать NPR victory/Peace Terms по фактическим провинциям и владельцам, порядок отдельного мира, Succession и войны остальных сторон; подключать уже имеющийся scriptEndAlliance/returnAlliedAtPeace, не писать второй picker. Добавить реальные NPR outcome-тесты, не подменять NPR скрытым Player Mat.",
+      "title": "Оставшиеся последовательность Peace, столицы NPR и специальные Bot/PR Terms",
+      "need": "Настоящие NPR теперь участвуют в проверках победы и условиях annexation/vassalization/succession; Allied return использует сохранённый выбор владельца. Остались автоматическое исполнение White Peace, полный проход Phase 3 A–D/Remaining Wars с обязательным завершением Total/Surrender, релокация в Neutral Areas, Bot Peace flowchart и его отдельный порог Total, выбор PR Ruler при Succession, переговоры и альтернативы обмена/освобождения Keep Board. Для ряда NPR данные содержат лишь Capital Area: столица-провинция не выдумывается, зависимые от неё Terms пока отклоняются.",
+      "blocks": "Не позволяет объявить завершёнными всю процедуру Peace и все мирные пути Active Allies. Команда peace проверяет D и порядок Total Victories, но host nextPhase ещё может пропустить обязательное урегулирование.",
+      "fix": "Доработать общий фазовый проход и Bot Peace по печатной схеме, заполнить точные столицы только из проверенных источников, добавить оставшиеся PR/Keep Board решения и релокацию; переиспользовать сохранённые owner decisions. Не возвращать NPR-заглушку и не создавать скрытые Player Mats.",
       "owner": "EU rules/tests",
       "guard": {
         "file": "js/eu/EURules.js",
         "present": [
-          "if (war.npr) return { winner: null, kind: 'npr' };"
+          "if (state.turn.phase === 'peace') returnAlliedAtPeace(state);"
         ]
       }
     }
