@@ -1919,24 +1919,6 @@ const TABLE = [
     },
     {
         check: "coal-lobby-1", file: "js/fs/FSUI.js",
-        old: "        if (party === 'coalition') wrap.append(this.renderLobbyMap(info));",
-        new: "        if (false) wrap.append(this.renderLobbyMap(info));",
-        why: "в лобби «Коалиции» нет выбора карты",
-    },
-    {
-        check: "coal-lobby-1", file: "js/fs/FSUI.js",
-        old: "        const current = info.map === 2 ? 2 : 1;",
-        new: "        const current = 1;",
-        why: "подсвечена всегда первая карта",
-    },
-    {
-        check: "coal-lobby-1", file: "js/fs/FSUI.js",
-        old: "button.addEventListener('click', () => info.onMap && info.onMap(id));",
-        new: "button.addEventListener('click', () => info.onMap && info.onMap(2));",
-        why: "любая кнопка карты выбирает вторую",
-    },
-    {
-        check: "coal-lobby-1", file: "js/fs/FSUI.js",
         old: "        if (info.isHost && info.mode === 'game' && lobbyPlayers.length < (info.maxSeats || 4)) {",
         new: "        if (info.isHost && info.mode === 'game' && lobbyPlayers.length < 4) {",
         why: "«Добавить бота» исчезает на пятом месте: в «Коалиции» мест восемь",
@@ -1946,24 +1928,6 @@ const TABLE = [
         old: "            this.lobby.party = msg.party === 'coalition' || msg.party === 'teams' ? msg.party : msg.teams ? 'teams' : 'ffa';",
         new: "            this.lobby.party = msg.teams ? 'teams' : 'ffa';",
         why: "клиент не узнаёт «Коалицию» в списке комнаты: показывает «2×2»",
-    },
-    {
-        check: "coal-lobby-2", file: "js/fs/FSGame.js",
-        old: "            this.lobby.map = msg.map === 2 ? 2 : 1;",
-        new: "            this.lobby.map = 1;",
-        why: "клиент не видит выбранную карту комнаты",
-    },
-    {
-        check: "coal-lobby-2", file: "js/fs/FSGame.js",
-        old: "            map: this.lobby.map === 2 ? 2 : 1,",
-        new: "            map: 1,",
-        why: "экран лобби не получает карту комнаты",
-    },
-    {
-        check: "coal-lobby-2", file: "js/fs/FSGame.js",
-        old: "                this.net.options({ map });",
-        new: "                this.net.options({ map: 1 });",
-        why: "любая кнопка карты шлёт серверу первую",
     },
     {
         check: "coal-lobby-2", file: "js/fs/FSGame.js",
@@ -2045,14 +2009,14 @@ const TABLE = [
     },
     {
         check: "coal-deploy-1", file: "js/fs/FSGame.js",
-        old: "                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));",
-        new: "                const blocked = !can.ok || (p.materiel - spent < price && !(free && !price));",
+        old: "                const blocked = (!can.ok && !(type === 'city' && convertsHere)) || FS_RULES.structureBought(order) || (p.materiel - spent < shown && !(free && !shown));",
+        new: "                const blocked = (!can.ok && !(type === 'city' && convertsHere)) || (p.materiel - spent < shown && !(free && !shown));",
         why: "кнопки построек открыты после того, как постройку команды уже купили",
     },
     {
         check: "coal-deploy-1", file: "js/fs/FSGame.js",
-        old: "                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));",
-        new: "                const blocked = !can.ok || FS_RULES.structureBought(order) || false;",
+        old: "                const blocked = (!can.ok && !(type === 'city' && convertsHere)) || FS_RULES.structureBought(order) || (p.materiel - spent < shown && !(free && !shown));",
+        new: "                const blocked = (!can.ok && !(type === 'city' && convertsHere)) || FS_RULES.structureBought(order) || false;",
         why: "кнопка общего города открыта, когда на неё не хватает материи",
     },
     {

@@ -2169,7 +2169,7 @@ const FSUI = {
         }
         wrap.append(row);
         if (party === 'ffa') return wrap;
-        if (party === 'coalition') wrap.append(this.renderLobbyMap(info));
+        // The coalition has one map — three systems a team — so there is no map choice.
         const count = this.lobbyTeamCount(info);
         const sizes = new Array(count).fill(0);
         for (const p of info.players || []) if (Number.isInteger(p.team) && p.team >= 0 && p.team < count) sizes[p.team]++;
@@ -2191,30 +2191,6 @@ const FSUI = {
             : 'Цели у команды общие; нужно ровно четыре места — по два в каждой команде.'));
         wrap.append(pick);
         return wrap;
-    },
-
-    /** «Коалиция»: the map — the host chooses, the guests see which one it is. */
-    renderLobbyMap(info) {
-        const row = this.el('div', 'fs-rounds-row fs-map-pick');
-        row.append(this.el('span', 'fs-palette-title', 'Карта'));
-        const current = info.map === 2 ? 2 : 1;
-        const MAPS = [
-            [1, '3', 'Три системы на команду', 'Три системы на команду: чем больше команд, тем шире поле'],
-            [2, '4', 'Коалиция (4 тайла на команду)', 'Четыре системы на команду; при двух командах в центре лежит нейтральная система'],
-        ];
-        if (info.isHost) {
-            MAPS.forEach(([id, big, small, hint]) => {
-                const button = this.el('button', 'fs-mode-choice fs-map-choice' + (current === id ? ' is-selected' : ''));
-                button.type = 'button';
-                button.append(this.el('b', '', big), this.el('span', '', small));
-                button.title = hint;
-                button.addEventListener('click', () => info.onMap && info.onMap(id));
-                row.append(button);
-            });
-        } else {
-            row.append(this.el('span', 'fs-rounds-value', 'Карта: ' + MAPS.find(m => m[0] === current)[2] + ' — выбирает хозяин комнаты'));
-        }
-        return row;
     },
 
     renderLobbyStart(info) {

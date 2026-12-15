@@ -1869,33 +1869,15 @@ const TABLE = [
     },
     {
         check: "coal-4 ", file: "js/fs/core/FSTeams.js",
-        old: "        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_NEUTRAL_TILES : 0;",
-        new: "        return this.map === 2 ? FS_RULES_CONFIG.COALITION_NEUTRAL_TILES : 0;",
-        why: "«три и четыре команды: нейтрального тайла нет» — он лежит и там",
+        old: "        return FS_RULES_CONFIG.COALITION_TILES_PER_TEAM;",
+        new: "        return FS_RULES_CONFIG.COALITION_TILES_PER_TEAM + 1;",
+        why: "тайлов на команду четыре, а не три: у команды лишняя система",
     },
     {
         check: "coal-4 ", file: "js/fs/core/FSTeams.js",
-        old: "        if (this.map === 2) return FS_RULES_CONFIG.COALITION_BOX[this.count].slice();",
-        new: "        if (this.map === 2) return [this.count, 3];",
-        why: "рамка карты 2 — не 3×3, 3×4, 4×4",
-    },
-    {
-        check: "coal-4 ", file: "js/fs/rules/SetupRules.js",
-        old: "            if (teams.neutralTiles) neutral = base[drawn++] || null;",
-        new: "            if (false) neutral = base[drawn++] || null;",
-        why: "при двух командах нейтрального тайла в середине нет",
-    },
-    {
-        check: "coal-4 ", file: "js/fs/rules/SetupRules.js",
-        old: "            const middle = neutral ? { row: rows.length >> 1, col: rows[0] >> 1 } : null;",
-        new: "            const middle = neutral ? { row: 0, col: 0 } : null;",
-        why: "нейтральный тайл лежит в углу, а не в середине поля",
-    },
-    {
-        check: "coal-4 ", file: "js/fs/core/FSRulesConfig.js",
-        old: "    COALITION_TILES: { 1: 3, 2: 4 },",
-        new: "    COALITION_TILES: { 1: 3, 2: 3 },",
-        why: "«четыре тайла на команду»: на карте 2 у команды три",
+        old: "        return [this.count, 3];",
+        new: "        return [this.count, 4];",
+        why: "рамка поля — четыре ряда: поле «Коалиции» не 3×n",
     },
     {
         check: "coal-5 ", file: "js/fs/core/FSTeams.js",
@@ -1929,27 +1911,21 @@ const TABLE = [
     },
     {
         check: "coal-7 ", file: "js/fs/core/FSTeams.js",
-        old: "        const total = this.map === 2 && this.count === 2 ? cfg.COALITION_CENTRE_TOKENS : cfg.COALITION_TOKENS_PER_FOE;",
-        new: "        const total = cfg.COALITION_TOKENS_PER_FOE;",
-        why: "карта 2, две команды: жетонов у команды не четыре, а два",
+        old: "        return FS_RULES_CONFIG.COALITION_TOKENS_PER_FOE / FS_RULES_CONFIG.COALITION_TEAM_SIZE;",
+        new: "        return FS_RULES_CONFIG.COALITION_TOKENS_PER_FOE;",
+        why: "каждый игрок команды отдаёт каждой другой по два жетона: у команды четыре на противника вместо двух",
     },
     {
         check: "coal-7 ", file: "js/fs/core/FSTeams.js",
-        old: "        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_CENTRE_NEEDED : this.count;",
-        new: "        return this.count;",
-        why: "карта 2, две команды: для победы нужно два жетона из четырёх, а не три",
+        old: "        if (!this.coalition) return FS_RULES_CONFIG.TEAM_OBJECTIVES_NEEDED;\n        return this.count;",
+        new: "        if (!this.coalition) return FS_RULES_CONFIG.TEAM_OBJECTIVES_NEEDED;\n        return Math.max(1, this.count - 1);",
+        why: "для победы нужно на один жетон меньше, чем команд в партии",
     },
     {
         check: "coal-7 ", file: "js/fs/rules/SetupRules.js",
         old: "                    for (const owner of foe) for (let i = 0; i < teams.tokensPerMember(); i++) pool.push(owner);",
         new: "                    for (const owner of foe.slice(0, 1)) for (let i = 0; i < teams.tokensPerMember(); i++) pool.push(owner);",
         why: "«по одному от фракции каждого из двоих»: жетоны отдаёт только первый игрок команды",
-    },
-    {
-        check: "coal-7 ", file: "js/fs/core/FSTeams.js",
-        old: "        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;",
-        new: "        return 's' + owner;",
-        why: "карта 2: на тайл ложится не больше одного жетона команды — правило считает по фракции",
     },
     {
         check: "coal-8 ", file: "js/fs/core/FSTeams.js",
@@ -1965,10 +1941,10 @@ const TABLE = [
     },
     // --- Коалиция: общие запасы, постройки, жетоны приказов, планирование
     {
-        check: "coal-6 ", file: "js/fs/rules/SetupRules.js",
-        old: "                    state.setup.centre = middle;",
-        new: "                    // mutation: the neutral tile keeps no frame",
-        why: "нейтральный тайл не держит поле: остальные ложатся где угодно в рамке",
+        check: "coal-6 ", file: "js/fs/core/FSRulesConfig.js",
+        old: "    COALITION_TILES_PER_TEAM: 3,",
+        new: "    COALITION_TILES_PER_TEAM: 4,",
+        why: "тайлов на команду четыре: сборка кладёт по четыре, а не по три",
     },
     {
         check: "coal-6 ", file: "js/fs/rules/SetupRules.js",
@@ -2105,9 +2081,15 @@ const TABLE = [
     },
     {
         check: "coal-16 ", file: "js/fs/rules/AdvanceRules.js",
-        old: "        if (!OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };\n        if (PhasePlan.of(order).is('corsair'))",
-        new: "        if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };\n        if (PhasePlan.of(order).is('corsair'))",
-        why: "союзник заканчивает ход кораблей и приказ вместо владельца",
+        old: "            if (!this.engine.pressFinished(state, seat, order)) {\n                this.engine.log(state, seat, state.players[seat].name + ' закончил движение кораблей: ждём союзника.');",
+        new: "            if (false) {\n                this.engine.log(state, seat, state.players[seat].name + ' закончил движение кораблей: ждём союзника.');",
+        why: "ход кораблей закрывает одна кнопка: союзник нажал «готово» — и армии уже идут, владельца не дождались",
+    },
+    {
+        check: "coal-16 ", file: "js/fs/rules/AdvanceRules.js",
+        old: "        if (!this.engine.pressFinished(state, seat, order)) {\n            this.engine.log(state, seat, state.players[seat].name + ' закончил движение: ждём союзника.');",
+        new: "        if (false) {\n            this.engine.log(state, seat, state.players[seat].name + ' закончил движение: ждём союзника.');",
+        why: "приказ закрывает одна кнопка: союзник нажал «готово» — и приказ окончен без владельца",
     },
     {
         check: "coal-16 ", file: "js/fs/rules/AdvanceRules.js",
@@ -2140,12 +2122,6 @@ const TABLE = [
         why: "предел в пять отрядов считается на каждого игрока отдельно, а не на команду",
     },
     {
-        check: "coal-18 ", file: "js/fs/rules/StrategizeRules.js",
-        old: "        const deck = state.players[Teams.of(state).deckOf(seat)] || p2;",
-        new: "        const deck = p2;",
-        why: "жетон стратегии ложится на колоду владельца приказа, а не первого игрока команды",
-    },
-    {
         check: "coal-18 ", file: "js/fs/core/FSTeams.js",
         old: "        return this.coalition ? this.firstOf(seat) : seat;",
         new: "        return this.coalition ? this.keeper(seat) : seat;",
@@ -2153,9 +2129,9 @@ const TABLE = [
     },
     {
         check: "coal-18 ", file: "js/fs/rules/StrategizeRules.js",
-        old: "        const order = this.engine.orderOf(state, seat, 'strategize');\n        if (!order) return { ok: false, error: 'Нечего заканчивать.' };",
-        new: "        const order = this.engine.orderFor(state, seat, 'strategize');\n        if (!order) return { ok: false, error: 'Нечего заканчивать.' };",
-        why: "союзник заканчивает приказ стратегии владельца",
+        old: "        if (!this.engine.pressFinished(state, seat, order)) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        new: "        if (false) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        why: "приказ стратегии закрывает одна кнопка: союзник нажал — и жетон уже ушёл, владельца не дождались",
     },
     {
         check: "coal-18 ", file: "js/fs/core/FSUpgrades.js",
@@ -2177,9 +2153,15 @@ const TABLE = [
     },
     {
         check: "coal-19 ", file: "js/fs/rules/DeployRules.js",
-        old: "        const order = this.engine.orderOf(state, seat, 'deploy');\n        if (!order) return { ok: false, error: 'Нечего заканчивать.' };\n        return this.payAndFinish(state, seat, order);",
-        new: "        const order = this.engine.orderFor(state, seat, 'deploy');\n        if (!order) return { ok: false, error: 'Нечего заканчивать.' };\n        return this.payAndFinish(state, seat, order);",
-        why: "союзник закрывает развёртывание владельца и платит за него",
+        old: "        if (!this.engine.pressFinished(state, seat, order)) {\n            this.engine.log(state, seat, state.players[seat].name + ' закончил покупать отряды: ждём союзника.');",
+        new: "        if (false) {\n            this.engine.log(state, seat, state.players[seat].name + ' закончил покупать отряды: ждём союзника.');",
+        why: "шаг построек открывает одна кнопка: союзник нажал — и отряды уже не купить, владельца не дождались",
+    },
+    {
+        check: "coal-19 ", file: "js/fs/rules/DeployRules.js",
+        old: "        if (!this.engine.pressFinished(state, seat, order)) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает развёртывание: ждём союзника.');",
+        new: "        if (false) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает развёртывание: ждём союзника.');",
+        why: "развёртывание закрывает одна кнопка: союзник нажал — и общая материя уже списана без владельца",
     },
     {
         check: "coal-20 ", file: "js/fs/rules/DominateRules.js",
@@ -2189,9 +2171,15 @@ const TABLE = [
     },
     {
         check: "coal-20 ", file: "js/fs/rules/DominateRules.js",
-        old: "                        seat, answerSeat: first, kind: 'order',",
-        new: "                        seat, answerSeat: seat, kind: 'order',",
-        why: "чью способность играем, решает владелец жетона, а не первый игрок команды",
+        old: "                    const first = teams.firstOf(seat);",
+        new: "                    const first = teams.keeper(seat);",
+        why: "чью способность играем, решает игрок команды с меньшим местом, а не первый игрок команды этого раунда",
+    },
+    {
+        check: "coal-20 ", file: "js/fs/rules/DominateRules.js",
+        old: "            if (!this.engine.pressFinished(state, seat, order)) {\n                this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        new: "            if (false) {\n                this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        why: "способность спрашивается после одной кнопки: союзник ещё не нажал, а вопрос уже задан",
     },
     {
         check: "coal-20 ", file: "js/fs/rules/DominateRules.js",
@@ -2395,7 +2383,7 @@ const TABLE = [
     },
     {
         check: "coal-12 ", file: "js/fs/rules/DeployRules.js",
-        old: "        const shared = !!cmd.shared;",
+        old: "        const shared = !!cmd.shared && !convert;",
         new: "        const shared = false;",
         why: "покупка общего города невозможна: пометка команды отброшена",
     },
@@ -2419,7 +2407,7 @@ const TABLE = [
     },
     {
         check: "coal-12 ", file: "js/fs/rules/DeployRules.js",
-        old: "        const name = this.engine.structureName(type, shared);",
+        old: "        const name = this.engine.structureName(type, !!convert || shared);",
         new: "        const name = this.engine.structureName(type);",
         why: "журнал не называет город общим",
     },
@@ -2452,6 +2440,12 @@ const TABLE = [
         old: "        if (this.structureBought(order)) return { ok: false, error: 'За один приказ можно построить только одну постройку.' };",
         new: "        if (this.purchasesOf(order, 'structure').some(x => x.seat === seat)) return { ok: false, error: 'За один приказ можно построить только одну постройку.' };",
         why: "постройка одна на игрока, а не на команду: каждый из двоих строит свою",
+    },
+    {
+        check: "coal-12 ", file: "js/fs/rules/DeployRules.js",
+        old: "        return city.type === 'city' && !city.shared && teams.partners(seat).includes(city.seat) ? city : null;",
+        new: "        return null;",
+        why: "город поверх личного города команды не становится общим: конверсии нет",
     },
     {
         check: "coal-12 ", file: "js/fs/rules/DeployRules.js",
@@ -2491,21 +2485,21 @@ const TABLE = [
     },
     {
         check: "coal-27 ", file: "js/fs/bot/FSBot.js",
-        old: "        if (!context.isSeat(seat)) return this.teamwork && R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;",
+        old: "        if (!context.isSeat(seat)) return R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;",
         new: "        if (!context.isSeat(seat)) return null;",
         why: "бот-союзник под приказом владельца ничего не делает: приказ команды ходит за одного",
     },
     {
         check: "coal-27 ", file: "js/fs/bot/FSBot.js",
-        old: "        if (!context.isSeat(seat)) return this.teamwork && R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;",
-        new: "        if (!context.isSeat(seat)) return R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;",
+        old: "        if (!this.teamwork) return this.finishStepFor(view, order);",
+        new: "        if (false) return this.finishStepFor(view, order);",
         why: "бот без командной игры всё равно помогает под приказом союзника: переключатель ничего не выключает",
     },
     {
         check: "coal-27 ", file: "js/fs/bot/FSBot.js",
-        old: "if (kind === 'advance') step = PhasePlan.of(order).is('move') ? this.marchStep(view, rnd, order, false) : null;",
-        new: "if (kind === 'advance') step = PhasePlan.of(order).is('move') ? this.marchStep(view, rnd, order, true) : null;",
-        why: "помощник ведёт шаг марша как владелец: к его ходам добавляется конец шага, и приказ закрывает не тот, у кого жетон",
+        old: "            if (plan.is('move')) return { cmd: { type: 'endAdvance' }, must: true, label: 'endAdvance' };",
+        new: "            if (plan.is('move')) return null;",
+        why: "помощник своё «готово» шага не нажимает: приказ ждёт его кнопку вечно",
     },
     {
         check: "coal-27 ", file: "js/fs/rules/CoreRules.js",
@@ -2569,7 +2563,7 @@ const TABLE = [
     },
     {
         check: "coal-30 ", file: "js/fs/bot/FSBot.js",
-        old: "                        if (kind === 'shared') for (const mate of mates) want += B.MATE_CITY_WEIGHT * Math.max(0, this.cityWant(view, R.player(view, mate).cities()));\n",
+        old: "                        if (kind === 'shared' || convert) for (const mate of mates) want += B.MATE_CITY_WEIGHT * Math.max(0, this.cityWant(view, R.player(view, mate).cities()));\n",
         new: "",
         why: "общий город оценён как личный: уровень союзника ничего не стоит, а цена вдвое больше — бот его не берёт",
     },
@@ -2641,33 +2635,33 @@ const TABLE = [
     },
     {
         check: "coal-34 ", file: "js/fs/bot/FSBot.js",
-        old: "        return Teams.of(state).mates(seat).some(mate => !isBot(mate) && FS_RULES.teammateWorks(state, mate));",
-        new: "        return false;",
-        why: "бот закрывает шаг над головой союзника-человека",
+        old: "        if (step && FS_BOT.FINISH_LABELS.includes(step.label) && view.order\n            && OrderContext.of(view.order).finished(this.seat)) return null;",
+        new: "        if (false) return null;",
+        why: "бот-владелец нажимает своё «готово» снова и снова: уже нажавший не замолкает до союзника",
     },
     {
         check: "coal-34 ", file: "js/fs/bot/FSBot.js",
-        old: "        return Teams.of(state).mates(seat).some(mate => !isBot(mate) && FS_RULES.teammateWorks(state, mate));",
-        new: "        return Teams.of(state).mates(seat).some(mate => !isBot(mate));",
-        why: "бот ждёт союзника-человека и тогда, когда тот под приказом не работает («2×2», шаг закончен)",
+        old: "        if (!context.isSeat(seat)) return R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;",
+        new: "        if (!context.isSeat(seat)) return null;",
+        why: "бот-помощник свою кнопку «готово» не нажимает вовсе: приказ двоих ботов не закрывается никогда",
     },
     {
-        check: "coal-34 ", file: "js/fs/bot/FSBot.js",
-        old: "    HOLD_LABELS: ['endAdvance', 'deployStructures', 'finishDeploy', 'finishStrategize'],",
-        new: "    HOLD_LABELS: ['endAdvance', 'deployStructures', 'finishDeploy', 'finishStrategize', 'buyUnit', 'buyUpgrade', 'moveUnits'],",
-        why: "бот ждёт и на ходах, что шаг не закрывают, — каждая покупка и каждый марш с задержкой",
-    },
-    {
-        check: "coal-34 ", file: "tools/fs-server.mjs",
-        old: "    if (hold) return BOT_DELAYS.mate * BOT_TEMPO;",
-        new: "    if (false) return BOT_DELAYS.mate * BOT_TEMPO;",
-        why: "сервер не ждёт союзника-человека",
+        check: "coal-34 ", file: "js/fs/rules/StrategizeRules.js",
+        old: "        if (!this.engine.pressFinished(state, seat, order)) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        new: "        if (false) {\n            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');",
+        why: "бот-владелец закрывает приказ стратегии один: кнопка союзника-человека не нужна",
     },
     {
         check: "coal-34 ", file: "tools/fs-server.mjs",
-        old: "    }, botDelay(room, step, state, turn.hold));",
-        new: "    }, botDelay(room, step, state));",
-        why: "сервер не передаёт пометку «ждать» в расчёт задержки",
+        old: "    }, botDelay(room, step, state));",
+        new: "    }, botDelay(room, step, state, turn.hold));",
+        why: "сервер снова ждёт союзника-человека по пометке «ждать»: закрывающий ход бота откладывается",
+    },
+    {
+        check: "coal-34 ", file: "tools/fs-server.mjs",
+        old: "function botDelay(room, step, state) {",
+        new: "function botDelay(room, step, state, hold) { if (hold) return BOT_DELAYS.mate;",
+        why: "у ожидания союзника снова есть своя задержка в секундах: бот-владелец медлит специально",
     },
 ];
 

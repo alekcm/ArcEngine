@@ -89,7 +89,11 @@ class PlaceAsks {
         const offer = ['factory', 'city', 'bastion'].filter(t => {
             if (!step.free && p.materiel < effects.structureCost(R, step, t)) return false;
             const can = R.canTakeStructure(state, seat, t);
-            return can && can.ok;
+            if (can && can.ok) return true;
+            // A city over the personal city of the team needs neither model nor token.
+            return t === 'city' && R.conversionCity
+                && effects.structureAreas(R, state, seat, Object.assign({}, step, { kind: 'city' }))
+                    .some(a => R.conversionCity(state, seat, a.system, a.pos));
         });
         if (step.kind === 'any') {
             if (!offer.length) {

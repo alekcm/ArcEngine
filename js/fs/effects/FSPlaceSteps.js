@@ -116,11 +116,14 @@ class PlaceSteps {
             const price = effects.structureCost(R, step, t);
             if (!step.free && p.materiel < price) return { ok: false, error: 'Не хватает материи.' };
             const can = R.canTakeStructure(state, seat, t);
-            if (!can.ok) return { ok: false, error: can.error };
             step.kind = t;
             // «…разместить её на дружественном мире в активной системе»
             // («Боевая кузня»): the card may name the worlds itself.
             const areas = effects.structureAreas(R, state, seat, step);
+            // A city over the personal city of the team takes neither a model from
+            // the box nor a control token: the conversion stands even when both are spent.
+            const converts = t === 'city' && areas.some(a => R.conversionCity && R.conversionCity(state, seat, a.system, a.pos));
+            if (!can.ok && !converts) return { ok: false, error: can.error };
             if (!areas.length) {
                 R.log(state, seat, p.name + ' некуда ставить постройку: нет мира, где её можно поставить.');
                 return null;
@@ -132,15 +135,24 @@ class PlaceSteps {
         if (!effects.structureAreas(R, state, seat, step)
             .some(a => a.system === area.system && a.pos === area.pos)) return null;
         const price = effects.structureCost(R, step, step.kind);
+        // A city over the personal city of the team: the second city makes it the
+        // common city of the team — at the price of a city, with no model or token.
+        const convert = step.kind === 'city' && R.conversionCity
+            ? R.conversionCity(state, seat, area.system, area.pos) : null;
         // The plastic of the structures is shared and counted on the board.
         const can = R.canTakeStructure(state, seat, step.kind);
-        if (!can.ok) return { ok: false, error: can.error };
+        if (!can.ok && !convert) return { ok: false, error: can.error };
         const payment = (step.free ? 0 : price) + (step.materielPayment || 0);
         if (p.materiel < payment) return { ok: false, error: 'Не хватает материи.' };
         // A free structure can still have a separate printed activation price.
         if (payment) R.player(state, seat).payMateriel(payment);
-        R.addStructure(state, seat, step.kind, area.system, area.pos);
-        R.log(state, seat, state.players[seat].name + ' строит: ' + R.structureName(step.kind) + '.');
+        if (convert) {
+            convert.shared = true;
+            R.log(state, seat, state.players[seat].name + ' строит: ' + R.structureName('city', true) + ' команды.');
+        } else {
+            R.addStructure(state, seat, step.kind, area.system, area.pos);
+            R.log(state, seat, state.players[seat].name + ' строит: ' + R.structureName(step.kind) + '.');
+        }
         return null;
     }
 

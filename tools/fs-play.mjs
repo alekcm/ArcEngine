@@ -378,9 +378,9 @@ function schedule() {
         const pairs = [0, 1, 2, 3].map(j => turned[(5 + j * step + 3 * si) % n]);
         if (new Set(pairs).size === 4) games.push({ name: 'команды 2×2: ' + pairs[0] + ' и ' + pairs[2] + ' против ' + pairs[1] + ' и ' + pairs[3], factions: pairs, seed, teams: [0, 1, 0, 1] });
         // «Коалиция» (docs/forbidden-stars/19-coalition.md): две, три и четыре команды по двое;
-        // карта 1 и карта 2 чередуются от сида к сиду. Места идут по кругу команд: А, Б, В, А, Б, В.
+        // карта одна — три тайла на команду. Места идут по кругу команд: А, Б, В, А, Б, В.
         for (const teamsN of [2, 3, 4]) {
-            const seatsN = teamsN * 2, map = ((si + teamsN) % 2) + 1;
+            const seatsN = teamsN * 2, map = 1;
             const names = Array.from({ length: seatsN }, (_, j) => turned[(3 * teamsN + j * step + si) % n]);
             games.push({ name: 'коалиция ' + teamsN + ' команды, карта ' + map + ': ' + names.join(', '), factions: names, seed,
                 teams: Array.from({ length: seatsN }, (_, j) => j % teamsN), coalition: { map } });

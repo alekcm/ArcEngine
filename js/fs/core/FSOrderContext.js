@@ -83,6 +83,39 @@ class OrderContext {
         return this;
     }
 
+    // --- the «finish» presses of the order -------------------------------------
+    //
+    // In the coalition there is no owner who ends the order alone: the token
+    // finishes its activation only when BOTH players of the team press
+    // «finish» (docs/forbidden-stars/19-coalition.md). Every step that such a
+    // press moves on — the march of the ships, the march of the armies, the
+    // purchases of a deploy, the end of an order — waits for the presses of
+    // all who must give them, and a new step starts from a clean sheet.
+
+    /** The seats that have pressed «finish» for the current step of the order. */
+    finishedBy() {
+        if (!Array.isArray(this.order.finishedBy)) this.order.finishedBy = [];
+        return this.order.finishedBy;
+    }
+
+    /** Has this seat pressed «finish» for the current step? */
+    finished(seat) {
+        return this.finishedBy().includes(seat);
+    }
+
+    /** Record the «finish» press of a seat; returns every seat that has pressed. */
+    pressFinished(seat) {
+        const list = this.finishedBy();
+        if (!list.includes(seat)) list.push(seat);
+        return list;
+    }
+
+    /** A new step of the order: nobody has pressed «finish» for it yet. */
+    clearFinished() {
+        this.order.finishedBy = [];
+        return this;
+    }
+
     // --- the order inside the order («Департаменто муниторум») ----------------
 
     /** The kind of the limited order the strategize order will turn into. */
@@ -106,6 +139,8 @@ class OrderContext {
         this.order.nestedKind = null;
         this.order.nested = true;
         if (kind) this.order.order = kind;
+        // The limited order is a new activation: its «finish» waits again.
+        this.clearFinished();
         return kind;
     }
 }

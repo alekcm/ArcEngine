@@ -35,14 +35,15 @@ const FS_BOT = {
     /** The default difficulty for a newly added bot. */
     DEFAULT_LEVEL: 'veteran',
 
-    /** The moves a bot makes under the order of its teammate; the endings of the order are the owner's. */
-    HELP_LABELS: ['moveUnits', 'buyUnit', 'buyStructure', 'buyUpgrade', 'useUpgrade'],
+    /** The moves a bot makes under the order of its teammate, besides the «finish» presses below. */
+    HELP_LABELS: ['moveUnits', 'buyUnit', 'buyStructure', 'buyUpgrade', 'useUpgrade', 'takeProsperity'],
 
     /**
-     * The steps of a bot that close a step or the whole order of its owner. While a human teammate can still
-     * work under the order they are `hold`: the server gives him the time (`BOT_DELAYS.mate`).
+     * The «finish» presses: in the coalition BOTH players of the team press them — the owner
+     * no longer ends the order alone, so a helper bot presses too when it has nothing more
+     * to do, and a bot that has pressed and waits for its teammate has nothing to say.
      */
-    HOLD_LABELS: ['endAdvance', 'deployStructures', 'finishDeploy', 'finishStrategize'],
+    FINISH_LABELS: ['endAdvance', 'finishAdvance', 'deployStructures', 'finishDeploy', 'finishStrategize', 'finishDominate'],
 
     /** The levels: presets of temperature, top-p and search depth for one bot. */
     LEVELS: [
@@ -116,9 +117,9 @@ const FS_BOT = {
      *   counts as having found nothing to do; without it the error goes up
      * @param {number} [first] a seat to ask before the others when it may act (a tool plays both orders
      *   of the two cards of a battle with it)
-     * @returns {{ seat: number, step: any, hold?: boolean } | null} null: no bot has a move to make; `step: null`: the
-     *   bot that has to move found nothing to do — a bug of the bot; `hold`: the step closes the order of a
-     *   bot while a human teammate can still work under it — whoever plays the table gives him the time
+     * @returns {{ seat: number, step: any } | null} null: no bot has a move to make (every bot that may
+     *   act has said all it has — a pressed «finish» waiting for the teammate included); `step: null`:
+     *   the bot that has to move found nothing to do — a bug of the bot
      */
     turn(state, isBot, botOf, onError, first) {
         let stuck = null;
@@ -146,22 +147,13 @@ const FS_BOT = {
                 if (!onError) throw e;
                 onError(seat, e);
             }
-            if (step) return { seat, step, hold: FS_BOT.holds(state, isBot, seat, step) };
-            if (stuck === null && !FS_RULES.teammateWorks(state, seat)) stuck = seat;
+            if (step) return { seat, step };
+            // A seat that already pressed «finish» and waits for its teammate is not stuck:
+            // it has said everything it has to say until the teammate presses.
+            const pressed = !!(state.order && OrderContext.of(state.order).finished(seat));
+            if (stuck === null && !FS_RULES.teammateWorks(state, seat) && !pressed) stuck = seat;
         }
         return stuck === null ? null : { seat: stuck, step: null };
-    },
-
-    /**
-     * Must this step of the bot wait? The owner of a coalition order closes a step or the order, and a human teammate
-     * still has his turn under it: the bot gives him the time (the server waits `BOT_DELAYS.mate`, every command of
-     * the human starts it again). Only the closing steps wait, and only while a human works under the order of the
-     * bot (`teammateWorks` is true for a teammate of the owner only).
-     * @param {any} state @param {(seat: number) => boolean} isBot @param {number} seat the bot @param {any} step
-     */
-    holds(state, isBot, seat, step) {
-        if (!step || !FS_BOT.HOLD_LABELS.includes(step.label) || !state.order) return false;
-        return Teams.of(state).mates(seat).some(mate => !isBot(mate) && FS_RULES.teammateWorks(state, mate));
     },
 
     // --- the randomness of the bot ------------------------------------------------
@@ -273,7 +265,12 @@ class FSBot {
     next(view) {
         if (!this.acts(view)) return null;
         this.character(view);
-        return this.withLine(view, this.decide(view));
+        const step = this.withLine(view, this.decide(view));
+        // A «finish» this seat has already pressed: the order waits for the teammate, and
+        // this seat has nothing more to say until he presses.
+        if (step && FS_BOT.FINISH_LABELS.includes(step.label) && view.order
+            && OrderContext.of(view.order).finished(this.seat)) return null;
+        return step;
     }
 
     /**
@@ -1216,14 +1213,24 @@ class FSBot {
      * and what they are expected to spend from the common pool: `{ deploys, strategizes, spend }`.
      */
     teammatesPlaced(view) {
-        const B = this.brain, out = { deploys: 0, strategizes: 0, spend: 0 };
+        const B = this.brain, R = this.R, out = { deploys: 0, strategizes: 0, spend: 0 };
         if (!this.teamwork || !Teams.of(view).coalition) return out;
         for (const mate of Teams.of(view).mates(this.seat)) {
             const placed = (view.players[mate] || {}).placedOf || {};
             out.deploys += placed.deploy || 0;
             out.strategizes += placed.strategize || 0;
         }
-        out.spend = out.deploys * B.MATE_DEPLOY_SPEND + out.strategizes * B.MATE_STRATEGIZE_SPEND;
+        // A deploy order of the teammate is expected to spend what a deploy of this team
+        // spends at its strongest factory — the same estimate the bot records for its own
+        // tokens (`deployLimit × 3 + 3`). The pool is common: a second deploy laid against
+        // the first one's materiel cannot be paid when its order ends.
+        const pool = view.players[this.seat].materiel || 0;
+        let limit = 1;
+        for (const sys of view.systems) {
+            if (R.hasFactory(view, this.seat, sys.id)) limit = Math.max(limit, R.deployLimit(view, this.seat, sys.id));
+        }
+        const deploySpend = Math.max(2, Math.min(pool, limit * 3 + 3));
+        out.spend = out.deploys * deploySpend + out.strategizes * B.MATE_STRATEGIZE_SPEND;
         return out;
     }
 
@@ -1405,8 +1412,9 @@ class FSBot {
         }
         const order = view.order;
         const context = OrderContext.of(order);
-        // The teammate of the owner works under his order (the coalition): the same moves, never the end.
-        if (!context.isSeat(seat)) return this.teamwork && R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;
+        // The teammate of the owner works under his order (the coalition): the same moves, and
+        // his own «finish» press — the token ends only when both players of the team pressed.
+        if (!context.isSeat(seat)) return R.teammateWorks(view, seat) ? this.helpOrder(view, rnd, order) : null;
         const kind = context.kind;
         const plan = PhasePlan.of(order);
         if (plan.is('guardDeploy')) return this.guardDeploy(view, rnd);
@@ -1518,19 +1526,49 @@ class FSBot {
 
     /**
      * What the bot does under the order of its teammate (the coalition): the moves of the order for
-     * its own pieces and purses — the ships and the armies, the purchases, the upgrades — and never
-     * the end of it, which the owner of the token alone gives. `null`: nothing more to do just now.
+     * its own pieces and purses — the ships and the armies, the purchases, the upgrades — and, when
+     * it has nothing more to do, its own «finish» press: the token ends its activation only when
+     * BOTH players of the team pressed finish, so the helper presses too. A bot that does not play
+     * together does not work under the order, but the press is still owed — without it the order
+     * would never end. `null`: nothing more to do just now (the press is already given).
      */
     helpOrder(view, rnd, order) {
+        if (!this.teamwork) return this.finishStepFor(view, order);
         const kind = OrderContext.of(order).kind;
         // The helper plays the upgrades he has of this kind of order himself: a card works for the whole team.
         const burn = this.useUpgrade(view, rnd, kind);
         if (burn) return burn;
+        /** @type {any} */
         let step = null;
-        if (kind === 'advance') step = PhasePlan.of(order).is('move') ? this.marchStep(view, rnd, order, false) : null;
+        if (kind === 'advance') {
+            const plan = PhasePlan.of(order);
+            if (plan.is('move')) step = this.marchStep(view, rnd, order, false) || this.finishStepFor(view, order);
+            else if (plan.is('strike', 'corsair')) step = this.finishStepFor(view, order);
+        }
         else if (kind === 'deploy') step = this.deploy(view, rnd, order);
         else if (kind === 'strategize') step = this.strategize(view, rnd, order);
-        return step && FS_BOT.HELP_LABELS.includes(step.label) ? step : null;
+        else if (kind === 'dominate') step = this.dominate(view, rnd, order);
+        if (!step) return null;
+        return FS_BOT.HELP_LABELS.includes(step.label) || FS_BOT.FINISH_LABELS.includes(step.label) ? step : null;
+    }
+
+    /** The «finish» press this seat owes under the order of his teammate, by kind and step. */
+    finishStepFor(view, order) {
+        const kind = OrderContext.of(order).kind;
+        if (kind === 'advance') {
+            const plan = PhasePlan.of(order);
+            if (plan.is('move')) return { cmd: { type: 'endAdvance' }, must: true, label: 'endAdvance' };
+            if (plan.is('strike', 'corsair')) return { cmd: { type: 'finishAdvance' }, must: true, label: 'finishAdvance' };
+            return null;
+        }
+        if (kind === 'deploy') {
+            return this.R.deployStep(order) === 'units'
+                ? { cmd: { type: 'deployStructures' }, must: true, label: 'deployStructures' }
+                : { cmd: { type: 'finishDeploy' }, must: true, label: 'finishDeploy' };
+        }
+        if (kind === 'strategize') return { cmd: { type: 'finishStrategize' }, must: true, label: 'finishStrategize' };
+        if (kind === 'dominate') return { cmd: { type: 'finishDominate', skip: this.leaveAbility(view) }, must: true, label: 'finishDominate' };
+        return null;
     }
 
     /** The worth of an orbital strike on a world: the pieces of the others standing there. */
@@ -1911,19 +1949,26 @@ class FSBot {
         for (const kind of ['city', 'shared', 'factory', 'bastion']) {
             const type = kind === 'shared' ? 'city' : kind;
             if (kind === 'shared' && !mates.length) continue;
-            // The box may have no such structure left, and the control tokens may be spent.
-            if (!R.canTakeStructure(view, seat, type).ok) continue;
+            // The box may have no such structure left, and the control tokens may be spent —
+            // except a city over the personal city of the team, which needs neither.
+            const canTake = R.canTakeStructure(view, seat, type).ok;
             for (const cache of caches > 0 ? [false, true] : [false]) {
                 const cost = R.structurePrice(view, seat, type, { cache, shared: kind === 'shared' });
                 if (cost > left) continue;
                 for (const area of sys.areas) {
-                    if (!area.world || !R.canPlaceStructure(view, seat, sys.id, area.pos).ok) continue;
+                    if (!area.world || !R.canPlaceStructure(view, seat, sys.id, area.pos, { kind: type }).ok) continue;
+                    // The conversion: a second city over the personal city of the team makes
+                    // it the common city — priced as a city under the 'city' kind, already
+                    // priced as the double under 'shared'; offered once, under 'city'.
+                    const convert = type === 'city' && R.conversionCity(view, seat, sys.id, area.pos);
+                    if (!canTake && !convert) continue;
+                    if (kind === 'shared' && convert) continue;
                     let want = 0;
                     const theirToken = (view.objectives || []).find(o => o.system === sys.id && o.area === area.pos && Teams.of(view).isFoe(seat, R.objectiveOwnerSeat(view, o)));
                     if (type === 'city') {
                         want = this.cityWant(view, cities);
-                        // The level of a shared city goes to the teammate as well, and it counts for him by his own cities.
-                        if (kind === 'shared') for (const mate of mates) want += B.MATE_CITY_WEIGHT * Math.max(0, this.cityWant(view, R.player(view, mate).cities()));
+                        // The level of a common city goes to the teammate as well, and it counts for him by his own cities.
+                        if (kind === 'shared' || convert) for (const mate of mates) want += B.MATE_CITY_WEIGHT * Math.max(0, this.cityWant(view, R.player(view, mate).cities()));
                     } else if (type === 'factory') {
                         // A factory on a new world adds its capacity to the deploy limit; a second one on the same world doubles it.
                         const onWorld = factories.some(f => f.system === sys.id && f.area === area.pos);

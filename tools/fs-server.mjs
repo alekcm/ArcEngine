@@ -74,8 +74,9 @@ const Teams = context.Teams;
 // The tempo of the bots, in milliseconds: a human has to see what happened.
 // FS_BOT_DELAY=0 (the checks) makes the bots answer at once.
 const BOT_TEMPO = process.env.FS_BOT_DELAY === undefined ? 1 : Math.max(0, Number(process.env.FS_BOT_DELAY) || 0);
-// `mate`: a bot that owns an order of the coalition waits this long after the last move of its human teammate before it closes a step.
-const BOT_DELAYS = { setup: 250, placeOrder: 900, moveUnits: 500, playCard: 900, effect: 400, combat: 600, other: 350, botsOnly: 120, mate: 10000 };
+// No «mate» delay any more: in the coalition a bot's «finish» press cannot close the order
+// over the head of its human teammate — the order ends only when both players pressed.
+const BOT_DELAYS = { setup: 250, placeOrder: 900, moveUnits: 500, playCard: 900, effect: 400, combat: 600, other: 350, botsOnly: 120 };
 const RANDOM_FACTION_ID = '__fs_random_faction__';
 const RANDOM_PERSONA_ID = '__fs_random_persona__';
 
@@ -133,7 +134,7 @@ class Room {
         // seated by the picks at the start (FSTeams.js: А, Б, А, Б — or А, Б, В, А, Б, В).
         this.teams = false;
         // The coalition (docs/forbidden-stars/19-coalition.md): two to four teams of two,
-        // and the map the host chose: 1 — three systems a team, 2 — four systems a team.
+        // and one map only — three systems a team (a host-sent `map` is ignored, see options).
         this.coalition = false;
         this.map = 1;
     }
@@ -403,7 +404,7 @@ class Room {
         }));
         this.state = FS_RULES.newGame({ seed, rounds: this.rounds, players: gamePlayers, interactiveSetup: true,
             teams: this.teams ? Teams.tableTeams(this.players.length, this.coalition) : undefined,
-            coalition: this.coalition ? { map: this.map } : undefined });
+            coalition: this.coalition ? { map: 1 } : undefined });
         for (const p of this.players) if (p.bot) {
             if (p.randomFaction) {
                 p.name = FS_BOT.defaults(p.faction).name;
@@ -434,10 +435,8 @@ class Room {
 //  (a human has to see what happened). The move is applied by the same
 //  FS_RULES.apply as a human's command, with the same checks.
 // ---------------------------------------------------------------------------
-function botDelay(room, step, state, hold) {
+function botDelay(room, step, state) {
     if (!BOT_TEMPO) return 0;
-    // A human teammate works under the order of this bot: the step is not closed over his head.
-    if (hold) return BOT_DELAYS.mate * BOT_TEMPO;
     // Bots among themselves wait for nobody: a war of two bots goes fast.
     // Every seat of both sides counts: a human ally stands in the battle too.
     const humansIn = state.combat && ['attacker', 'defender']
@@ -478,7 +477,7 @@ function driveBots(room) {
         // was thinking: the move belongs to the old state — think again.
         if (room.version !== version || room.state !== state) { driveBots(room); return; }
         botApply(room, seat, step);
-    }, botDelay(room, step, state, turn.hold));
+    }, botDelay(room, step, state));
 }
 
 function botApply(room, seat, step) {
@@ -1026,16 +1025,10 @@ function handle(ws, msg) {
             mode = msg.mode;
         } else if (msg.coalition === true) mode = 'coalition';
         else if (msg.teams !== undefined) mode = msg.teams === true ? 'teams' : 'ffa';
-        let map;
-        if (msg.map !== undefined) {
-            if (msg.map !== 1 && msg.map !== 2) {
-                ws.send({ t: 'err', msg: 'Карт две: «Три системы на команду» и «Коалиция (4 тайла на команду)».' });
-                return;
-            }
-            map = msg.map;
-        }
         if (mode !== undefined) room.setMode(mode);
-        if (map !== undefined) room.map = map;
+        // The coalition has one map (three systems a team). A `map` in the message is
+        // ignored whole: old clients and rooms keep the one board.
+        room.map = 1;
         if (rounds !== undefined) room.rounds = rounds;
         sendRoomInfo(room);
         return;

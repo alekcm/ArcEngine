@@ -327,9 +327,10 @@ const FSBotBrain = {
      */
     MATE_SHARE: 0.5,
 
-    /** What a face-down deploy or strategize order of a teammate is expected to spend from the common pool, in materiel: the budget of the round counts it. */
-    MATE_DEPLOY_SPEND: 4,
-    MATE_STRATEGIZE_SPEND: 3,
+    /** What a face-down strategize order of a teammate is expected to spend from the common pool:
+     * the record of its own tokens counts `min(4, left)`, so the estimate is the same.
+     * (A deploy is estimated by the team's strongest factory — see `teammatesPlaced`.) */
+    MATE_STRATEGIZE_SPEND: 4,
 
     /** A command level that a shared city gives to the teammate is worth this share of one given to the bot itself. */
     MATE_CITY_WEIGHT: 0.7,

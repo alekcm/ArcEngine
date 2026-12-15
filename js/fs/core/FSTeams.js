@@ -117,14 +117,14 @@ class Teams {
      * `state.coalition`: a split that is not legal leaves the party a
      * free-for-all.
      * @param {any} teams the team of every seat
-     * @param {any} [coalition] `{ map: 1 | 2 }` for the coalition party
+     * @param {any} [coalition] truthy for the coalition party (the map is always the one board: three systems a team)
      * @returns {boolean} was the party made a team party
      */
     assign(teams, coalition) {
         const count = Array.isArray(this.state.players) ? this.state.players.length : 0;
         const mode = !!coalition;
         if (!Teams.valid(teams, count, mode)) return false;
-        if (mode) this.state.coalition = { map: coalition.map === 2 ? 2 : 1 };
+        if (mode) this.state.coalition = { map: 1 };
         this.state.teams = teams.slice();
         return true;
     }
@@ -145,80 +145,66 @@ class Teams {
         return this.active && !!this.state.coalition;
     }
 
-    /** The map of the coalition: 1 — three systems a team, 2 — four systems a team; null outside it. */
+    /** The map of the coalition: the one board — three systems a team; null outside it. */
     get map() {
-        return this.coalition ? (this.state.coalition.map === 2 ? 2 : 1) : null;
+        return this.coalition ? 1 : null;
     }
 
-    /** How many systems each team lays: three on map 1, four on map 2 (the two homes and the random ones). */
+    /** How many systems each team lays: three (the two homes and one random one). */
     get tilesPerTeam() {
-        return FS_RULES_CONFIG.COALITION_TILES[this.map || 1];
-    }
-
-    /** Neutral tiles in the middle of the board: one on map 2 with two teams, none anywhere else. */
-    get neutralTiles() {
-        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_NEUTRAL_TILES : 0;
+        return FS_RULES_CONFIG.COALITION_TILES_PER_TEAM;
     }
 
     /**
      * The room of the board, in systems: `[short, long]`. A free-for-all and the 2×2 party
-     * build it as wide as the party is big; map 1 of the coalition is `teams × 3`, map 2 is
-     * 3×3, 3×4 or 4×4 by the number of teams.
+     * build it as wide as the party is big; the coalition is `teams × 3`.
      * @returns {number[]}
      */
     boardBox() {
         const players = Array.isArray(this.state.players) ? this.state.players.length : 0;
         if (!this.coalition) return [players, 3];
-        if (this.map === 2) return FS_RULES_CONFIG.COALITION_BOX[this.count].slice();
         return [this.count, 3];
     }
 
     /**
      * How many tokens a team needs to win. The 2×2 party: eight of the common twelve.
-     * Map 1: as many as there are teams. Map 2: three of four with two teams, else as many
-     * as there are teams. A free-for-all keeps its own rule (as many as there are players).
+     * The coalition: as many as there are teams. A free-for-all keeps its own rule
+     * (as many as there are players).
      */
     objectivesNeeded() {
         if (!this.active) return this.seats().length;
         if (!this.coalition) return FS_RULES_CONFIG.TEAM_OBJECTIVES_NEEDED;
-        return this.map === 2 && this.count === 2 ? FS_RULES_CONFIG.COALITION_CENTRE_NEEDED : this.count;
+        return this.count;
     }
 
     /**
      * The rows of the board that is built without a choice (the audit and the simulations):
      * how many systems lie in each. A free-for-all and the 2×2 party build it as wide as the
-     * party is big; the coalition by its teams; map 2 is the whole box.
+     * party is big; the coalition by its teams.
      * @returns {number[]}
      */
     layoutRows() {
         const cfg = FS_RULES_CONFIG;
         const players = Array.isArray(this.state.players) ? this.state.players.length : 0;
-        if (this.coalition && this.map === 2) {
-            const [rows, columns] = cfg.COALITION_BOX[this.count];
-            return new Array(rows).fill(columns);
-        }
         return (cfg.LAYOUTS[this.coalition ? this.count : players] || cfg.LAYOUTS[2]).slice();
     }
 
     /**
      * How many objective tokens each player of a team hands out to every other team: one of
-     * his faction for a team of two to give two (map 1), two with the four tokens of map 2
-     * for two teams.
+     * his faction for a team of two to give two.
      */
     tokensPerMember() {
         if (!this.coalition) return 0;
-        const cfg = FS_RULES_CONFIG;
-        const total = this.map === 2 && this.count === 2 ? cfg.COALITION_CENTRE_TOKENS : cfg.COALITION_TOKENS_PER_FOE;
-        return total / cfg.COALITION_TEAM_SIZE;
+        return FS_RULES_CONFIG.COALITION_TOKENS_PER_FOE / FS_RULES_CONFIG.COALITION_TEAM_SIZE;
     }
 
     /**
-     * Which tokens may share a tile: no two of one faction (the printed rule), and on map 2
-     * with its four tokens each no two of one TEAM. The key of the owner that the rule compares.
+     * Which tokens may share a tile: no two of one faction (the printed rule). The key of
+     * the owner that the rule compares.
      * @param {number} owner the seat whose token it is
      */
     tokenSlot(owner) {
-        return this.coalition && this.map === 2 ? this.key(owner) : 's' + owner;
+        return 's' + owner;
     }
 
     /** How many warp storms the setup places: one for a player, in the coalition one for a team. */

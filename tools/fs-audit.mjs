@@ -12177,10 +12177,11 @@ rule('coal-1', '«Команд две, три или четыре, в каждо
     eq(Teams.valid([0, 1, 0, 1, 3, 3], 6, true), false, 'команды нумеруются подряд: А, Б и Г без В — нет');
     eq(Teams.valid(coalTeams(3), 6, false), false, 'шестеро в «2×2» — не команды: там ровно четверо');
     const six = COAL_FACTIONS.slice(0, 6).map((faction, i) => ({ faction, name: 'P' + i }));
-    const st = FS_RULES.newGame({ seed: 3, players: six, teams: coalTeams(3), coalition: { map: 2 } });
-    eq([st.teams, st.coalition], [[0, 1, 2, 0, 1, 2], { map: 2 }], 'команды и карта записаны в состояние');
-    eq([Teams.of(st).active, Teams.of(st).coalition, Teams.of(st).map, Teams.of(st).count], [true, true, 2, 3], 'партия — «Коалиция» на карте 2, команд три');
-    eq(FS_RULES.view(st, 1).coalition, { map: 2 }, 'игрок видит, что это «Коалиция»');
+    const st = FS_RULES.newGame({ seed: 3, players: six, teams: coalTeams(3), coalition: { map: 1 } });
+    eq([st.teams, st.coalition], [[0, 1, 2, 0, 1, 2], { map: 1 }], 'команды и карта записаны в состояние');
+    eq([Teams.of(st).active, Teams.of(st).coalition, Teams.of(st).map, Teams.of(st).count], [true, true, 1, 3], 'партия — «Коалиция» на единственной карте, команд три');
+    eq(FS_RULES.view(st, 1).coalition, { map: 1 }, 'игрок видит, что это «Коалиция»');
+    eq(FS_RULES.newGame({ seed: 3, players: six, teams: coalTeams(3), coalition: { map: 2 } }).coalition, { map: 1 }, 'карты 2 больше нет: даже присланная второй, партия идёт на карте 1');
     // Неверное разбиение не делает партию «Коалицией» — она остаётся обычной, а не «2×2».
     for (const bad of [[0, 0, 0, 1, 1, 2], [0, 1, 0, 1, 0, 1, 0], 'АБВ', null]) {
         const ffa = FS_RULES.newGame({ seed: 3, players: six, teams: bad, coalition: { map: 1 } });
@@ -12214,7 +12215,7 @@ const coalGame = (n = 2, map = 1, seed = 7, factions = undefined) => {
 const homeTileOf = (st, seat) => ctx.FS_CATALOG.tiles.find(t => t.home === st.players[seat].faction).id;
 const teamSystems = (st, team) => st.systems.filter(s => s.owner !== null && s.owner !== undefined && Teams.of(st).teamOf(s.owner) === team);
 
-rule('coal-3', '«Карта «Три системы на команду» (вариант 1; любое число команд)» — оба домашних тайла команды и один случайный, поле 6, 9 или 12 систем', () => {
+rule('coal-3', '«Карта „Три системы на команду“» — оба домашних тайла команды и один случайный, поле 6, 9 или 12 систем', () => {
     for (const n of [2, 3, 4]) {
         const st = coalGame(n, 1);
         eq(st.systems.length, 3 * n, 'на ' + n + ' команды ' + 3 * n + ' систем: по три на команду');
@@ -12231,24 +12232,19 @@ rule('coal-3', '«Карта «Три системы на команду» (ва
     }
 });
 
-rule('coal-4', '«Карта «Коалиция (4 тайла на команду)» (вариант 2; две, три или четыре команды)» — четыре тайла на команду, нейтральный тайл в центре только при двух командах', () => {
-    for (const [n, rows, columns] of [[2, 3, 3], [3, 3, 4], [4, 4, 4]]) {
-        const st = coalGame(n, 2);
-        eq(st.systems.length, rows * columns, n + ' команды: поле ' + rows + '×' + columns);
-        eq([Teams.of(st).boardBox(), Teams.of(st).layoutRows()], [[rows, columns], new Array(rows).fill(columns)], 'рамка поля и ряды');
-        const neutral = st.systems.filter(s => s.owner === null || s.owner === undefined);
+rule('coal-4', '«Карта „Три системы на команду“ — единственная карта „Коалиции“» — по три тайла на команду: два домашних и один случайный; поле — ряды LAYOUTS, нейтрального тайла нет ни при каком числе команд', () => {
+    for (const n of [2, 3, 4]) {
+        const st = coalGame(n, 1);
+        const rows = FS_RULES_CONFIG.LAYOUTS[n];
+        eq(st.systems.length, rows.reduce((a, b) => a + b, 0), n + ' команды: поле по рядам LAYOUTS — ' + rows.join('+') + ' систем');
+        eq([Teams.of(st).boardBox(), Teams.of(st).layoutRows()], [[n, 3], rows], 'рамка поля и ряды');
+        eq(st.systems.filter(x => x.owner === null || x.owner === undefined).length, 0, 'нейтрального тайла нет');
         for (let team = 0; team < n; team++) {
             const mine = teamSystems(st, team);
-            eq(mine.length, 4, 'у команды ' + Teams.letter(team) + ' четыре системы');
+            eq(mine.length, 3, 'у команды ' + Teams.letter(team) + ' три системы');
             const homes = Teams.of(st).members(team).map(seat => homeTileOf(st, seat));
-            eq(homes.every(h => mine.some(s => s.tile === h)) && mine.filter(s => !homes.includes(s.tile)).length === 2, true, 'два домашних тайла и два случайных');
+            eq(homes.every(h => mine.some(x => x.tile === h)) && mine.filter(x => !homes.includes(x.tile)).length === 1, true, 'два домашних тайла и один случайный');
         }
-        if (n === 2) {
-            eq(neutral.length, 1, 'при двух командах нейтральный тайл один');
-            eq([neutral[0].row, neutral[0].col], [1, 1], 'он лежит в середине поля');
-            eq([st.units.some(u => u.system === neutral[0].id), st.structures.some(x => x.system === neutral[0].id), st.objectives.some(o => o.system === neutral[0].id)], [false, false, false], 'на нём нет ни сил, ни построек, ни жетонов целей');
-            eq(neutral[0].tile === undefined || !ctx.FS_CATALOG.tiles.find(t => t.id === neutral[0].tile).home, true, 'и это не домашний тайл');
-        } else eq(neutral.length, 0, 'при ' + n + ' командах нейтрального тайла нет');
     }
 });
 
@@ -12310,7 +12306,7 @@ const coalSetup = (n, map, seed = 11, watch = null) => {
     return { st, log };
 };
 
-rule('coal-5', '«Вариант 1: каждый тайл команды ставят по очереди двое, и силы на него ставят оба» — выбравший ставит первым, потом второй игрок; команды выкладывают тайлы по очереди', () => {
+rule('coal-5', '«Каждый тайл команды ставят по очереди двое, и силы на него ставят оба» — выбравший ставит первым, потом второй игрок; команды выкладывают тайлы по очереди', () => {
     const { st, log } = coalSetup(2, 1);
     const tiles = log.filter(x => x[0] === 'tile');
     eq(tiles.map(x => x[1]), [0, 1, 2, 3, 0, 1], 'тайлы по очереди: первый игрок А, первый Б, второй А, второй Б, снова первые — по три на команду');
@@ -12337,40 +12333,29 @@ rule('coal-5', '«Вариант 1: каждый тайл команды ста�
     eq(FS_RULES.view(mid, 2).setup.hand.length, 2, 'выложенный тайл из общей руки ушёл: осталось два');
 });
 
-rule('coal-6', '«Вариант 2: четыре тайла команды — первый, второй, первый, второй игрок (по умолчанию); последний принимает все оставшиеся силы» — рамка поля 3×3, 3×4 или 4×4, а при двух командах тайлы ложатся вокруг нейтрального', () => {
-    for (const [n, rows, columns] of [[2, 3, 3], [3, 3, 4], [4, 4, 4]]) {
-        const { st, log } = coalSetup(n, 2);
+rule('coal-6', '«Три тайла команды — первый, второй, первый игрок; последний принимает все оставшиеся силы» — команды чередуются по кругу, поле — рамка LAYOUTS (три ряда), места за рамкой не предлагают', () => {
+    for (const n of [2, 3, 4]) {
+        const { st, log } = coalSetup(n, 1);
         const layers = log.filter(x => x[0] === 'tile').map(x => x[1]);
-        // Команды чередуются: первый игрок каждой, потом вторые, потом снова первые, потом снова вторые.
+        // Команды чередуются: первый игрок каждой, потом вторые, потом снова первые.
         const round = [];
-        for (let k = 0; k < 4; k++) for (let team = 0; team < n; team++) round.push(team + (k % 2) * n);
-        eq(layers, round, n + ' команды: каждая кладёт четыре тайла — первый, второй, первый, второй игрок');
-        eq(st.systems.length, rows * columns, 'на столе ' + rows * columns + ' систем');
+        for (let k = 0; k < 3; k++) for (let team = 0; team < n; team++) round.push(team + (k % 2) * n);
+        eq(layers, round, n + ' команды: каждая кладёт три тайла — первый, второй, первый игрок');
+        const rows = FS_RULES_CONFIG.LAYOUTS[n];
+        eq(st.systems.length, rows.reduce((a, b) => a + b, 0), 'на столе ' + rows.reduce((a, b) => a + b, 0) + ' систем');
         const forces = log.filter(x => x[0] === 'forces');
-        eq(forces.length, 2 * (4 * n), 'силы ставят оба на каждой из ' + 4 * n + ' выложенных систем');
+        eq(forces.length, 2 * (3 * n), 'силы ставят оба на каждой из ' + 3 * n + ' выложенных систем');
         eq(forces.filter((_, i) => i % 2 === 1).every((x, i) => Teams.of(st).sameTeam(x[1], forces[2 * i][1]) && x[1] !== forces[2 * i][1]), true, 'после выбравшего на той же системе ставит его союзник');
-        eq(st.players.map(p => Object.values(p.initialForces.units).reduce((a, b) => a + b, 0)), new Array(2 * n).fill(0), 'последний тайл принял все оставшиеся силы');
-        // Рамка: все системы в ней, и при двух командах нейтральный тайл — в середине.
-        const rowsUsed = st.systems.map(s => s.row), colsUsed = st.systems.map(s => s.col);
+        eq(st.players.map(pl => Object.values(pl.initialForces.units).reduce((a, b) => a + b, 0)), new Array(2 * n).fill(0), 'последний тайл принял все оставшиеся силы');
+        // Рамка поля: три ряда по n систем.
+        const rowsUsed = st.systems.map(x => x.row), colsUsed = st.systems.map(x => x.col);
         const height = Math.max(...rowsUsed) - Math.min(...rowsUsed) + 1, width = Math.max(...colsUsed) - Math.min(...colsUsed) + 1;
-        eq([Math.max(height, width), Math.min(height, width)], [Math.max(rows, columns), Math.min(rows, columns)], 'поле — рамка ' + rows + '×' + columns);
-        if (n === 2) {
-            const centre = st.systems.find(s => s.owner === null || s.owner === undefined);
-            eq(!!centre && st.systems.every(s => Math.abs(s.row - centre.row) <= 1 && Math.abs(s.col - centre.col) <= 1), true, 'при двух командах все тайлы лежат вокруг нейтрального');
-            // Не только итог: каждый тайл ложится рядом с нейтральным, места дальше ему не предлагают.
-            const outside = [];
-            coalSetup(2, 2, 11, (live, stage) => {
-                if (stage !== 'tile') return;
-                const middle = live.systems.find(s => s.owner === null || s.owner === undefined);
-                for (const cell of FS_RULES.setupLegalCells(live)) {
-                    if (Math.abs(cell.row - middle.row) > 1 || Math.abs(cell.col - middle.col) > 1) outside.push(cell);
-                }
-            });
-            eq(outside, [], 'места для тайла — только в квадрате 3×3 вокруг нейтрального тайла');
-        }
+        eq([Math.min(height, width), Math.max(height, width)], [Math.min(3, n), Math.max(3, n)], 'поле — прямоугольная рамка 3×' + n + ' (ориентация при сборке не важна)');
+        eq(height * width, st.systems.length, 'и без дыр: рамка заполнена целиком');
+        eq(st.systems.some(x => x.owner === null || x.owner === undefined), false, 'нейтральных тайлов на единственной карте нет');
     }
     // «последний принимает все оставшиеся силы»: пока силы обоих игроков команды не помещаются на оставшиеся тайлы, выкладывать нельзя.
-    const fresh = FS_RULES.newGame({ seed: 11, interactiveSetup: true, teams: coalTeams(2), coalition: { map: 2 },
+    const fresh = FS_RULES.newGame({ seed: 11, interactiveSetup: true, teams: coalTeams(2), coalition: { map: 1 },
         players: COAL_FACTIONS.slice(0, 4).map((faction, i) => ({ faction, name: 'P' + i })) });
     eq(FS_RULES.setupForcesFit(fresh, 0), true, 'в начале силы команды помещаются на её тайлы');
     const kind = Object.keys(fresh.players[2].initialForces.units)[0];
@@ -12379,15 +12364,15 @@ rule('coal-6', '«Вариант 2: четыре тайла команды — �
     eq(FS_RULES.setupForcesFit(fresh, 0, null, -1, null, { alone: true }), true, 'а счёт «только своё» — остаток одного игрока помещается');
 });
 
-rule('coal-7', '«Жетоны побед — у команды»: каждая команда отдаёт каждой другой по два жетона, команда побеждает, собрав своих жетонов столько, сколько в партии команд; в варианте 2 не больше одного жетона команды на тайл, в центре жетонов нет', () => {
-    for (const [n, map] of [[2, 1], [3, 1], [4, 1], [2, 2], [3, 2], [4, 2]]) {
-        const { st } = coalSetup(n, map);
+
+rule('coal-7', '«Жетоны побед — у команды»: каждая команда отдаёт каждой другой по два жетона (по одному от фракции каждого из двоих); команда побеждает, собрав своих жетонов столько, сколько в партии команд', () => {
+    for (const n of [2, 3, 4]) {
+        const { st } = coalSetup(n, 1);
         const teams = Teams.of(st);
-        const tileTeam = id => teams.teamOf(st.systems.find(s => s.id === id).owner);
+        const tileTeam = id => teams.teamOf(st.systems.find(x => x.id === id).owner);
         const count = (from, onto) => st.objectives.filter(o => teams.teamOf(FS_RULES.objectiveOwnerSeat(st, o)) === from && tileTeam(o.system) === onto).length;
-        const per = map === 2 && n === 2 ? 4 : 2;
         for (let from = 0; from < n; from++) for (let onto = 0; onto < n; onto++) {
-            eq(count(from, onto), from === onto ? 0 : per, 'жетонов команды ' + Teams.letter(from) + ' на тайлах команды ' + Teams.letter(onto) + ' (' + n + ' команды, карта ' + map + ')');
+            eq(count(from, onto), from === onto ? 0 : 2, 'жетонов команды ' + Teams.letter(from) + ' на тайлах команды ' + Teams.letter(onto) + ' (' + n + ' команды)');
         }
         // По одному от каждой фракции каждого из двоих: у обеих фракций поровну.
         for (let team = 0; team < n; team++) {
@@ -12395,17 +12380,7 @@ rule('coal-7', '«Жетоны побед — у команды»: каждая 
             const bySeat = teams.members(team).map(seat => mine.filter(o => FS_RULES.objectiveOwnerSeat(st, o) === seat).length);
             eq(bySeat[0], bySeat[1], 'команда ' + Teams.letter(team) + ': жетонов от фракции каждого из двоих поровну');
         }
-        eq(teams.objectivesNeeded(), map === 2 && n === 2 ? 3 : n, 'порог победы: ' + n + ' команды, карта ' + map);
-        // Не больше одного жетона команды на тайл; нейтральный тайл жетонов не получает.
-        for (const sys of st.systems) {
-            const perTeam = {};
-            for (const o of st.objectives.filter(x => x.system === sys.id)) {
-                const team = teams.teamOf(FS_RULES.objectiveOwnerSeat(st, o));
-                perTeam[team] = (perTeam[team] || 0) + 1;
-            }
-            if (map === 2) eq(Object.values(perTeam).every(k => k <= 1), true, 'на тайле ' + sys.id + ' не больше одного жетона каждой команды');
-            if (sys.owner === null || sys.owner === undefined) eq(Object.keys(perTeam).length, 0, 'на нейтральном тайле жетонов нет');
-        }
+        eq(teams.objectivesNeeded(), n, 'порог победы: ' + n + ' команды — столько же жетонов');
     }
     // Победа: сумма жетонов обоих игроков набрала порог — команда выигрывает в обновлении.
     const win = coalEmpty(3, 1);
@@ -12414,15 +12389,16 @@ rule('coal-7', '«Жетоны побед — у команды»: каждая 
     win.players[3].objectives = 2;
     const won = FS_RULES.teamObjectiveWinners(win);
     eq([won.team, won.winner], [0, 0], 'три жетона на двоих — победа команды А');
-    const centre = coalEmpty(2, 2);
-    centre.players[1].objectives = 2; centre.players[3].objectives = 0;
-    eq(FS_RULES.teamObjectiveWinners(centre), null, 'карта 2, две команды: два жетона из четырёх мало');
-    centre.players[3].objectives = 1;
-    eq(FS_RULES.teamObjectiveWinners(centre).team, 1, 'карта 2, две команды: три из четырёх — победа');
+    const pair = coalEmpty(2, 1);
+    pair.players[1].objectives = 1;
+    eq(FS_RULES.teamObjectiveWinners(pair), null, 'при двух командах одного жетона из двух мало');
+    pair.players[3].objectives = 1;
+    eq(FS_RULES.teamObjectiveWinners(pair).team, 1, 'два жетона у команды Б — победа');
 });
 
+
 rule('coal-8', '«Варп-шторм ставит команда, а не игрок: по одному на команду» — первые игроки команд, команды в обратном порядке', () => {
-    for (const [n, map] of [[2, 1], [3, 1], [4, 2]]) {
+    for (const [n, map] of [[2, 1], [3, 1], [4, 1]]) {
         const { st, log } = coalSetup(n, map);
         eq(st.storms.length, n, 'штормов столько, сколько команд: ' + n);
         eq(log.filter(x => x[0] === 'storm').map(x => x[1]), Array.from({ length: n }, (_, i) => n - 1 - i), 'шторм кладёт первый игрок команды, последняя команда — первой');
@@ -12549,7 +12525,8 @@ rule('coal-12', '«Общий город: заплатить сразу 6 мат
         guard(st, 0, sys.id, pos);
         FS_RULES.player(st, 0).setMateriel(materiel);
         coalOrder(st, 0, 'deploy', sys.id);
-        FS_RULES.apply(st, 0, { type: 'deployStructures' });
+        FS_RULES.apply(st, 0, { type: 'deployStructures' });   // владелец нажал «готово»
+        FS_RULES.apply(st, 2, { type: 'deployStructures' });   // союзник нажал своё — шаг построек открыт
         return { st, sys, pos };
     };
     const buy = (g, seat, extra = {}) => FS_RULES.apply(g.st, seat, { type: 'buyStructure', structure: 'city', system: g.sys.id, pos: g.pos, ...extra });
@@ -12573,7 +12550,8 @@ rule('coal-12', '«Общий город: заплатить сразу 6 мат
     eq([FS_RULES.countFor(own.st, 0, 'yourCity'), FS_RULES.countFor(own.st, 2, 'yourCity')], [0, 1], 'а личный город считается только владельцу');
     eq(both.st.log.some(l => /построил: общий город/.test(l.text)), true, 'журнал называет покупку общим городом');
     both.st.systems[3].tokens.push({ seat: 1, order: 'march', faceUp: false });   // чужой жетон: круг не кончается
-    eq(FS_RULES.apply(both.st, 0, { type: 'finishDeploy' }).ok, true, 'приказ закончен');
+    eq(FS_RULES.apply(both.st, 0, { type: 'finishDeploy' }).waiting, true, 'владелец нажал «готово» — приказ ждёт союзника, материя ещё цела');
+    eq(FS_RULES.apply(both.st, 2, { type: 'finishDeploy' }).ok, true, 'союзник нажал своё — приказ закончен');
     eq([both.st.players[0].materiel, both.st.players[2].materiel], [8, 8], 'общая материя убыла на 6 у обоих');
     eq(Teams.of(both.st).shares(1, cityOf(both)), false, 'для противника общий город не общий');
     // Жетон тайника снимает с цены 2 материи и у общего города.
@@ -12636,6 +12614,18 @@ rule('coal-12', '«Общий город: заплатить сразу 6 мат
     seized.st.units = [];   // «если в нём нет вражеских юнитов и бастионов»
     eq(FS_RULES.takeStructuresOf(seized.st, 1, seized.sys.id, seized.pos), true, 'постройки пустого мира взяты под контроль');
     eq([cityOf(seized).seat, !!cityOf(seized).shared, FS_RULES.commandLevel(seized.st, 3)], [1, false, 0], 'и тогда город стал обычным городом нового владельца');
+    // Конверсия: город поверх единственного личного города своей команды делает его общим за цену одного города.
+    const conv = open();
+    FS_RULES.addStructure(conv.st, 2, 'city', conv.sys.id, conv.pos);
+    const poolBefore = FS_RULES.structurePoolLeft(conv.st, 'city');
+    eq(buy(conv, 0).ok, true, 'город поверх личного города союзника построен');
+    eq(FS_RULES.spentOf(conv.st.order), 3, 'конверсия стоит один город (3), а не общий вдвое');
+    eq([cityOf(conv).seat, !!cityOf(conv).shared], [2, true], 'город остался за первым хозяином, но стал общим');
+    eq(levels(conv.st), [1, 1], 'после конверсии уровень командования у обоих');
+    eq([conv.st.structures.filter(x => x.type === 'city').length, FS_RULES.structurePoolLeft(conv.st, 'city')], [1, poolBefore], 'нового города коробка не отдала: модель и жетон не израсходованы');
+    eq(conv.st.log.some(l => /общий город/.test(l.text)), true, 'журнал называет такой город общим');
+    eq(FS_RULES.apply(conv.st, 0, { type: 'undoPurchase', structure: cityOf(conv).id }).ok, true, 'покупка конверсии отменена');
+    eq([!!cityOf(conv).shared, FS_RULES.spentOf(conv.st.order)], [false, 0], 'и город снова личный, цена покупки возвращена');
 });
 
 rule('coal-13', '«Колоды, руки, улучшения, запас отрядов остаются личными. Общие у команды только материя, жетоны и общие постройки» — у каждого игрока свои карты событий, своя боевая колода и свой запас отрядов', () => {
@@ -12762,7 +12752,7 @@ const marchBoard = (make = seed => coalEmpty(2, 1, seed)) => {
 };
 const moveCmd = (unitId, sys, pos) => ({ type: 'moveUnits', moves: [{ unit: unitId, system: sys, pos }] });
 
-rule('coal-16', '«Продвижение: оба сначала двигают корабли, потом оба — армии» — двигают отряды оба игрока, шаги движения и конец приказа решает владелец жетона; последний шаг союзника отменяет только он сам', () => {
+rule('coal-16', '«Продвижение: оба сначала двигают корабли, потом оба — армии» — двигают отряды оба игрока, шаг и приказ закрывают обе кнопки «готово»; последний шаг союзника отменяет только он сам', () => {
     const board = marchBoard();
     if (!board) return 'на картах нет системы с двумя соседними пустотами и мирами';
     const { st, sys, v1, v2, w1, w2 } = board;
@@ -12777,9 +12767,10 @@ rule('coal-16', '«Продвижение: оба сначала двигают 
     refused(FS_RULES.apply(st, 2, moveCmd(ships[0].id, sys.id, v2)), /не ваш отряд/, 'союзник двигает только свои отряды');
     eq(FS_RULES.apply(st, 2, moveCmd(ships[1].id, sys.id, v2)).ok, true, 'союзник двигает свой корабль, хотя приказ не его');
     eq(FS_RULES.apply(st, 0, moveCmd(ships[0].id, sys.id, v2)).ok, true, 'и владелец приказа двигает свой');
-    // Шаги и конец приказа решает владелец жетона.
-    refused(FS_RULES.apply(st, 2, { type: 'endAdvance' }), /другого игрока/, 'союзник движение не заканчивает');
-    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'владелец заканчивает ход кораблей');
+    // Шаг закрывают обе кнопки «готово»: одна нажатая только ждёт союзника.
+    eq(FS_RULES.apply(st, 2, { type: 'endAdvance' }).waiting, true, 'союзник нажал «готово» — ход кораблей ещё идёт');
+    eq(st.order.moveStep === 'ground', false, 'без кнопки владельца шаг не закрыт');
+    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'владелец нажал своё — ход кораблей закрыт');
     eq(st.order.moveStep, 'ground', 'началось движение армий');
     // Второй шаг — армии: ходят оба, корабли уже стоят.
     refused(FS_RULES.apply(st, 0, moveCmd(ships[0].id, sys.id, v1)), /Корабли уже отлетали/, 'корабли второй раз не ходят');
@@ -12790,9 +12781,10 @@ rule('coal-16', '«Продвижение: оба сначала двигают 
     eq(FS_RULES.apply(st, 2, { type: 'undoMove' }).ok, true, 'а сам союзник отменяет свой шаг');
     eq([troops[1].area, troops[0].area], [w1, w2], 'его армия вернулась, армия владельца осталась');
     eq(FS_RULES.apply(st, 2, moveCmd(troops[1].id, sys.id, w2)).ok, true, 'и снова пошла');
-    // Конец приказа — за владельцем.
-    refused(FS_RULES.apply(st, 2, { type: 'endAdvance' }), /другого игрока/, 'союзник приказ не заканчивает');
-    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'владелец заканчивает приказ');
+    // Конец приказа — обе кнопки: союзник нажал, ждёт владельца.
+    eq(FS_RULES.apply(st, 2, { type: 'endAdvance' }).waiting, true, 'союзник нажал «готово» — приказ ещё идёт');
+    eq(st.order !== null, true, 'без кнопки владельца приказ не закончен');
+    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'владелец нажал своё — приказ закончен');
     eq(st.order, null, 'приказ выполнен');
     // В «2×2» союзник за владельца не ходит.
     const plain = marchBoard(seed => teamEmpty(seed));
@@ -12819,7 +12811,8 @@ rule('coal-17', '«Спорной может стать одна область 
     guard(st, 3, sys.id, c);
     const mine = guard(st, 0, sys.id, b), mates = guard(st, 2, sys.id, b);
     coalOrder(st, 0, 'advance', sys.id);
-    eq(FS_RULES.apply(st, 0, { type: 'endAdvance' }).ok, true, 'кораблей нет — сразу к армиям');
+    FS_RULES.apply(st, 0, { type: 'endAdvance' });
+    eq(FS_RULES.apply(st, 2, { type: 'endAdvance' }).ok, true, 'обе кнопки «готово» — кораблей нет, сразу к армиям');
     eq(FS_RULES.apply(st, 0, moveCmd(mine.id, sys.id, a)).ok, true, 'владелец идёт в мир противника: область спорная');
     refused(FS_RULES.apply(st, 2, moveCmd(mates.id, sys.id, c)), /Спорной может стать только одна область/, 'союзник во второй спорный мир не идёт: область одна на весь приказ команды');
     eq(FS_RULES.apply(st, 2, moveCmd(mates.id, sys.id, a)).ok, true, 'а в ту же область — идёт: бой начнётся там, где команда вошла');
@@ -12832,7 +12825,8 @@ rule('coal-17', '«Спорной может стать одна область 
     const own = [guard(cap, 0, room.id, here), guard(cap, 0, room.id, here), guard(cap, 0, room.id, here)];
     const friends = [guard(cap, 2, room.id, here), guard(cap, 2, room.id, here), guard(cap, 2, room.id, here)];
     coalOrder(cap, 0, 'advance', room.id);
-    eq(FS_RULES.apply(cap, 0, { type: 'endAdvance' }).ok, true, 'кораблей нет — сразу к армиям');
+    FS_RULES.apply(cap, 0, { type: 'endAdvance' });
+    eq(FS_RULES.apply(cap, 2, { type: 'endAdvance' }).ok, true, 'обе кнопки «готово» — кораблей нет, сразу к армиям');
     eq(FS_RULES.apply(cap, 0, { type: 'moveUnits', moves: own.map(u => ({ unit: u.id, system: room.id, pos: target.pos })) }).ok, true, 'трое владельца пришли на мир');
     refused(FS_RULES.apply(cap, 2, { type: 'moveUnits', moves: friends.map(u => ({ unit: u.id, system: room.id, pos: target.pos })) }), /не может стоять больше пяти отрядов/, 'трое союзника — шестой отряд команды на одном мире');
     eq(FS_RULES.apply(cap, 2, { type: 'moveUnits', moves: friends.slice(0, 2).map(u => ({ unit: u.id, system: room.id, pos: target.pos })) }).ok, true, 'двое союзника — пятый, это можно');
@@ -12882,8 +12876,8 @@ rule('coal-18', '«Стратегия: оба могут покупать улу
     refused(FS_RULES.apply(st, 2, { type: 'buyUpgrade', kind: 'order', card: (again || theirs).name }), /уже куплено|только 1 улучшение|уже есть/, 'второе улучшение приказа у того же игрока');
     eq(FS_RULES.apply(st, 0, { type: 'buyUpgrade', kind: 'order', card: mine.name }).ok, true, 'а владелец приказа покупает своё: у каждого своё улучшение');
     eq(FS_RULES.apply(st, 1, { type: 'buyUpgrade', kind: 'order', card: cardOf(1) ? cardOf(1).name : mine.name }).ok, false, 'противник не покупает под чужим приказом');
-    // Закончить приказ — дело владельца; жетон ложится на колоду первого игрока команды.
-    refused(FS_RULES.apply(st, 2, { type: 'finishStrategize' }), /Нечего заканчивать/, 'союзник приказ не заканчивает');
+    // Закончить приказ — обе кнопки; жетон ложится на колоду первого игрока команды.
+    eq(FS_RULES.apply(st, 2, { type: 'finishStrategize' }).waiting, true, 'союзник нажал «готово» — приказ ждёт владельца');
     const tokens = seat => st.players[seat].eventTokens || 0;
     const had = [tokens(0), tokens(2)];
     eq(FS_RULES.apply(st, 0, { type: 'finishStrategize' }).ok, true, 'владелец закончил приказ');
@@ -12891,7 +12885,8 @@ rule('coal-18', '«Стратегия: оба могут покупать улу
     // Жетон первого игрока перешёл — первым в команде стал второй игрок, и жетон ложится на его колоду.
     const next = play(2);
     FS_RULES.apply(next.st, 2, { type: 'buyUpgrade', kind: 'order', card: cardOf(2).name });
-    eq(FS_RULES.apply(next.st, 0, { type: 'finishStrategize' }).ok, true, 'владелец закончил и этот приказ');
+    FS_RULES.apply(next.st, 0, { type: 'finishStrategize' });
+    eq(FS_RULES.apply(next.st, 2, { type: 'finishStrategize' }).ok, true, 'обе кнопки — и этот приказ закончен');
     eq([next.st.players[0].eventTokens || 0, next.st.players[2].eventTokens || 0], [0, 1], 'первый игрок команды теперь место 2: жетон на его колоде, хотя приказ раскрыл место 0');
     // «2×2»: жетон ложится на колоду хозяина приказа, а союзник под его приказом не покупает.
     const plain = teamEmpty();
@@ -12937,9 +12932,9 @@ rule('coal-19', '«Развёртывание: оба покупают из об
     const price = FS_RULES.spentOf(st.order);
     eq([st.players[0].materiel, st.players[2].materiel], [14, 14], 'пока приказ идёт, материя нетронута');
     eq(price > 0, true, 'покупки стоят материи: ' + price);
-    // Владелец переводит приказ к постройкам; каждый строит не больше одной.
-    refused(FS_RULES.apply(st, 2, { type: 'deployStructures' }), /Нечего заканчивать/, 'союзник шаг приказа не переключает');
-    eq(FS_RULES.apply(st, 0, { type: 'deployStructures' }).ok, true, 'владелец перешёл к постройкам');
+    // Шаг построек открывают обе кнопки «готово»; каждый строит не больше одной.
+    eq(FS_RULES.apply(st, 2, { type: 'deployStructures' }).waiting, true, 'союзник нажал «готово» — шаг ещё не переключён');
+    eq(FS_RULES.apply(st, 0, { type: 'deployStructures' }).ok, true, 'владелец нажал своё — перешёл к постройкам');
     const target = st.systems[0].areas.find(a => a.world && a.pos !== pos);
     if (!target) return 'в активной системе нет второго мира';
     guard(st, 2, sys.id, target.pos);
@@ -12957,11 +12952,11 @@ rule('coal-19', '«Развёртывание: оба покупают из об
         eq(build(0, 'bastion', other.pos).ok, true, 'и построил свою: постройка одна на команду, купит её любой');
         refused(build(2, 'bastion'), /только одну постройку/, 'теперь союзнику строить уже нельзя');
     }
-    // Закончить приказ — за владельцем; платят из общей материи один раз.
-    refused(FS_RULES.apply(st, 2, { type: 'finishDeploy' }), /Нечего заканчивать/, 'союзник приказ не заканчивает');
+    // Закончить приказ — обе кнопки; платят из общей материи один раз.
+    eq(FS_RULES.apply(st, 2, { type: 'finishDeploy' }).waiting, true, 'союзник нажал «готово» — приказ ещё идёт, материя цела');
     const total = FS_RULES.spentOf(st.order);
     const res = FS_RULES.apply(st, 0, { type: 'finishDeploy' });
-    eq(res.ok, true, 'владелец заканчивает приказ');
+    eq(res.ok, true, 'владелец нажал своё — приказ закончен');
     eq([st.players[0].materiel, st.players[2].materiel], [14 - total, 14 - total], 'общая материя убыла на сумму всех покупок, у обоих поровну');
     // В «2×2» союзник под чужим развёртыванием не покупает.
     const plain = teamEmpty(7, ['имперская-гвардия', 'орки', 'имперская-гвардия', 'эльдары']);
@@ -13004,7 +12999,8 @@ rule('coal-20', '«Доминирование: активы собираются
     // Миры обоих — одним сбором в общий запас; мир, где стоят оба, даёт активы один раз.
     eq([assets(st, 0), assets(st, 2), assets(st, 1), assets(st, 3)], [[1, 1, 1], [1, 1, 1], [0, 0, 0], [0, 0, 0]], 'тайник и кузница с миров обоих, подкрепление с общего мира — по одному, и в запасе только у этой команды');
     // Способность: приказ спрашивает того, кто первый в команде (место 2), а не владельца приказа (место 0).
-    eq(FS_RULES.apply(st, 0, { type: 'finishDominate' }).pending, true, 'у обоих есть способность — приказ спрашивает, чья играет');
+    eq(FS_RULES.apply(st, 0, { type: 'finishDominate' }).waiting, true, 'владелец нажал «готово» без пропуска — приказ ждёт союзника');
+    eq(FS_RULES.apply(st, 2, { type: 'finishDominate' }).pending, true, 'нажали оба, пропуска нет — у обоих есть способность, приказ спрашивает, чья играет');
     eq([FS_RULES.canAct(st, 0), FS_RULES.canAct(st, 2)], [false, true], 'отвечать должен первый игрок команды — место 2, хотя приказ раскрыл место 0');
     eq(FS_RULES.apply(st, 0, { type: 'effect', answer: { choice: 1 } }).ok, false, 'владелец приказа за первого игрока не отвечает');
     eq(FS_RULES.apply(st, 2, { type: 'effect', answer: { choice: 1 } }).ok, true, 'первый игрок назвал способность союзника');
@@ -13012,6 +13008,7 @@ rule('coal-20', '«Доминирование: активы собираются
     // Назвал свою — играет свою: способность гвардии начинает производство у места 0.
     const guardsAbility = dominate(() => coalEmpty(2, 1, 7, factions), 2).st;
     FS_RULES.apply(guardsAbility, 0, { type: 'finishDominate' });
+    FS_RULES.apply(guardsAbility, 2, { type: 'finishDominate' });
     eq(FS_RULES.apply(guardsAbility, 2, { type: 'effect', answer: { choice: 0 } }).ok, true, 'первый игрок назвал способность владельца приказа');
     eq(PhasePlan.of(guardsAbility.order).is('guardDeploy'), true, 'началось производство гвардии');
     eq(FS_RULES.canAct(guardsAbility, 0), true, 'ведёт его владелец способности — место 0');
@@ -13034,14 +13031,16 @@ const coalSiege = (opts = {}) => {
         [1, 3].forEach((seat, i) => { for (let k = 0; k < hold[i]; k++) guard(st, seat, sys.id, b); });
         coalOrder(st, 0, 'advance', sys.id);
         FS_RULES.apply(st, 0, { type: 'endAdvance' });
+        FS_RULES.apply(st, 2, { type: 'endAdvance' });
         for (const seat of movers) {
             const moves = raiders[seat].map(u => ({ unit: u.id, system: sys.id, pos: b }));
             if (!moves.length) continue;
             const res = FS_RULES.apply(st, seat, { type: 'moveUnits', moves });
             if (!res.ok) throw new Error('марш не удался: ' + res.error);
         }
-        const res = FS_RULES.apply(st, 0, { type: 'endAdvance' });
-        if (!res.ok) throw new Error('бой не начался: ' + res.error);
+        FS_RULES.apply(st, 0, { type: 'endAdvance' });
+        const res = FS_RULES.apply(st, 2, { type: 'endAdvance' });
+        if (!res.ok || res.waiting) throw new Error('бой не начался: ' + JSON.stringify(res));
         return { st, sys, a, b };
     }
     return null;
@@ -13201,7 +13200,7 @@ rule('coal-25', '«Цвет команды — два близких пригл�
         players: teams.map((_, i) => ({ faction: factions[i], name: 'И' + i, palette: own[i] })),
     }).players.map(p => p.color);
     // Четыре команды «Коалиции»: первые игроки А…Г — первые оттенки, вторые игроки — вторые.
-    eq(colors([0, 1, 2, 3, 0, 1, 2, 3], { map: 2 }), [0, 1, 2, 3].map(t => paints[t][0]).concat([0, 1, 2, 3].map(t => paints[t][1])),
+    eq(colors([0, 1, 2, 3, 0, 1, 2, 3], { map: 1 }), [0, 1, 2, 3].map(t => paints[t][0]).concat([0, 1, 2, 3].map(t => paints[t][1])),
         'восемь мест четырёх команд: первые игроки — первые оттенки, вторые — вторые');
     eq(colors([0, 1, 0, 1]), [paints[0][0], paints[1][0], paints[0][1], paints[1][1]], '«2×2» красится так же: А — оранжевые, Б — синие');
     // А — оранжево-красный и оранжево-жёлтый, Б — синий и голубой, В — белый и серый, Г — тёмно- и светло-зелёный.
@@ -13281,7 +13280,7 @@ const roomyWorld = st => {
     return null;
 };
 
-rule('coal-27', '«Боты «Коалиции» играют вместе: бот-союзник работает под приказом владельца жетона — двигает свои отряды сам, а шаг и приказ не заканчивает; он ходит раньше владельца-бота»', () => {
+rule('coal-27', '«Боты «Коалиции» играют вместе: бот-союзник работает под приказом владельца жетона — двигает свои отряды сам, а «готово» нажимает лишь когда ходить больше нечем; он ходит раньше владельца-бота»', () => {
     const make = () => {
         const board = marchBoard(seed => coalEmpty(2, 1, seed, BOT_FACTIONS));
         if (!board) return null;
@@ -13291,7 +13290,8 @@ rule('coal-27', '«Боты «Коалиции» играют вместе: бо
         guard(st, 0, sys.id, w1);
         const mate = guard(st, 2, sys.id, w1);
         coalOrder(st, 0, 'advance', sys.id);
-        FS_RULES.apply(st, 0, { type: 'endAdvance' });    // кораблей нет: ходят армии
+        FS_RULES.apply(st, 0, { type: 'endAdvance' });
+        FS_RULES.apply(st, 2, { type: 'endAdvance' });    // кораблей нет: ходят армии (обе кнопки)
         return { st, sys, w1, w2, mate };
     };
     if (!make()) return 'на картах нет системы с двумя соседними пустотами и мирами';
@@ -13314,13 +13314,16 @@ rule('coal-27', '«Боты «Коалиции» играют вместе: бо
         const owner = FS_BOT.turn(g.st, () => true, s => bots[s]);
         eq(owner && owner.seat, 0, 'сказав своё, союзник уступает: дальше ходит владелец приказа (зерно ' + seed + ')');
         eq(!!(owner && owner.step), true, 'и у владельца есть ход: приказ ведёт он');
-        // Бот, который не играет командой, под приказом не работает вовсе.
+        eq(g.st.order !== null, true, 'приказ ещё идёт: без кнопки владельца шаг не закрыт (зерно ' + seed + ')');
+        // Бот, который не играет командой, под приказом не работает — кроме своей кнопки «готово»: без неё приказ не закроется никогда.
         const solo = coalBots('coal-27|' + seed, { teamwork: false });
-        eq(solo[2].next(FS_RULES.view(make().st, 2)), null, 'teamwork: false — союзник под приказом владельца не ходит');
+        const soloStep = solo[2].next(FS_RULES.view(make().st, 2));
+        eq(stepCmds(soloStep).map(c => c.type), ['endAdvance'], 'teamwork: false — союзник не ходит, но своё «готово» нажимает');
     }
     eq(helperFirst > 0 && went > 0, true, 'хотя бы в одной партии союзник пошёл за жетоном противника: ходил ' + went + ', первым ' + helperFirst);
     eq(ended.length > 0, true, 'союзник предложил ходы');
-    eq(ended.filter(type => type === 'endAdvance' || type === 'finishAdvance'), [], 'но ни одного конца шага или приказа среди них нет');
+    eq(ended.filter(type => type === 'finishAdvance'), [], 'приказ союзник сам не заканчивает никогда');
+    eq(ended.filter(type => type === 'endAdvance').length <= 8, true, 'а своё «готово» шага нажимает не больше одного раза на партию: ' + ended.join(','));
 });
 
 /**
@@ -13353,6 +13356,7 @@ const coalCityBoard = (materiel = 14) => {
     FS_RULES.player(st, 0).setMateriel(materiel);
     coalOrder(st, 0, 'deploy', sys.id);
     FS_RULES.apply(st, 0, { type: 'deployStructures' });
+    FS_RULES.apply(st, 2, { type: 'deployStructures' });
     return { st, sys, w1, w2 };
 };
 
@@ -13375,9 +13379,11 @@ rule('coal-28', '«Боты «Коалиции» играют вместе: по
     eq(own.length <= Math.ceil(limit / 2), true, 'но не больше половины предела развёртывания (' + limit + '): купил ' + own.length);
     eq(FS_RULES.deployLimit(g.st, 0, g.sys.id) - FS_RULES.unitsBought(g.st.order) >= 1, true, 'владельцу приказа предел остался');
     eq(FS_RULES.spentOf(g.st.order) <= 7, true, 'и не больше половины общей материи (14): ' + FS_RULES.spentOf(g.st.order));
-    eq(sent.filter(type => type === 'deployStructures' || type === 'finishDeploy'), [], 'шаг и приказ развёртывания закрывает не он');
-    // Постройка одна на команду: помощник её тоже может купить, закончить приказ — нет.
-    eq(FS_RULES.apply(g.st, 0, { type: 'deployStructures' }).ok, true, 'владелец перешёл к постройкам');
+    eq(sent.filter(type => type === 'finishDeploy'), [], 'приказ развёртывания помощник сам не закрывает');
+    eq(sent.filter(type => type === 'deployStructures').length <= 1, true, 'а своё «готово» шага нажимает не больше одного раза: ' + sent.join(','));
+    // Постройка одна на команду: помощник её тоже может купить.
+    if (!(g.st.order.finishedBy || []).includes(2)) FS_RULES.apply(g.st, 2, { type: 'deployStructures' });
+    eq(FS_RULES.apply(g.st, 0, { type: 'deployStructures' }).ok, true, 'владелец нажал своё «готово» — шаг построек открыт');
     const built = [];
     for (let i = 0; i < 6; i++) {
         const step = bot.next(FS_RULES.view(g.st, 2));
@@ -13385,7 +13391,7 @@ rule('coal-28', '«Боты «Коалиции» играют вместе: по
         for (const cmd of stepCmds(step)) built.push(cmd.type);
         playStep(g.st, 2, step);
     }
-    eq(built.filter(type => type !== 'buyStructure'), [], 'на шаге построек у помощника только покупка постройки: ' + built);
+    eq(built.filter(type => !['buyStructure', 'finishDeploy', 'deployStructures'].includes(type)), [], 'на шаге построек у помощника только покупка постройки и своё «готово»: ' + built);
     eq(Purchases.of(g.st.order).of('structure').length <= 1, true, 'и постройка за приказ одна на команду');
     // Постройки помощник оплачивает тоже из своей половины: шесть материи на общий город — вся общая материя, и общий город берёт владелец.
     const buy = (seat, materiel) => {
@@ -13396,9 +13402,10 @@ rule('coal-28', '«Боты «Коалиции» играют вместе: по
     const owner = buy(0, 6), mate = buy(2, 6);
     eq([owner.type, owner.kind, !!owner.shared], ['buyStructure', 'city', true], 'владелец при шести материи берёт общий город');
     eq(mate && mate.type === 'buyStructure' && !mate.shared, true, 'помощник при тех же шести общий город не берёт: его половина — три');
-    // Бот без командной игры под приказом союзника не ходит.
+    // Бот без командной игры под приказом не покупает — только нажимает своё «готово».
     const solo = coalBots('coal-28', { teamwork: false })[2];
-    eq(solo.next(FS_RULES.view(make().st, 2)), null, 'teamwork: false — союзник покупок под чужим приказом не делает');
+    const soloStep = solo.next(FS_RULES.view(make().st, 2));
+    eq(stepCmds(soloStep).map(c => c.type), ['deployStructures'], 'teamwork: false — покупок нет, одно «готово» шага');
     // Стратегия: одно улучшение, не дороже половины общей материи; приказ закрывает владелец.
     const s = make('strategize');
     const helper = coalBots('coal-28s')[2];
@@ -13412,7 +13419,8 @@ rule('coal-28', '«Боты «Коалиции» играют вместе: по
     }
     eq(kinds.includes('buyUpgrade'), true, 'на стратегии помощник покупает улучшение: ' + kinds);
     eq(kinds.filter(type => type === 'buyUpgrade').length, 1, 'одно за приказ');
-    eq(kinds.includes('finishStrategize'), false, 'приказ он не заканчивает');
+    eq(kinds.includes('finishStrategize'), true, 'приказ помощник сам не заканчивает: своё «готово» он нажимает и ждёт владельца');
+    eq(s.st.order !== null, true, 'и приказ после его кнопки ещё идёт');
     eq(pool - s.st.players[2].materiel <= Math.ceil(pool / 2), true, 'и не дороже половины общей материи: ' + (pool - s.st.players[2].materiel) + ' из ' + pool);
     // С городом у помощника открыты улучшения дороже одной материи: при двух материях в общем запасе он берёт карту за одну — свою половину.
     let paid = 0, bought = 0;
@@ -13528,7 +13536,8 @@ rule('coal-31', '«Боты «Коалиции» играют вместе: из
         coalOrder(st, 0, 'dominate', sys.id);
         // Доминирование уже собрало активы миров: материю выставляем после, перед способностью.
         FS_RULES.player(st, 0).setMateriel(materiel);
-        const res = FS_RULES.apply(st, 0, { type: 'finishDominate' });
+        FS_RULES.apply(st, 0, { type: 'finishDominate' });
+        const res = FS_RULES.apply(st, 2, { type: 'finishDominate' });
         if (!res.ok || !st.pending || st.pending.question.op !== 'dominateAbility') return { error: 'вопрос о способности не задан: ' + JSON.stringify(res) };
         const bot = FS_BOT.create({ seat: 0, seed: 'coal-31', level: 'veteran', ...extra });
         const step = bot.next(FS_RULES.view(st, 0));
@@ -13658,8 +13667,8 @@ rule('coal-33', '«Боты «Коалиции» играют вместе: та
     eq(spread < 0.31, true, 'оценка клетки для двух жетонов одной команды расходится лишь на шум бота: ' + spread.toFixed(2));
 });
 
-rule('coal-34', '«Боты «Коалиции» играют вместе: бот — владелец приказа не закрывает шаг над головой союзника-человека: пока тот может работать под приказом, закрывающий ход бота идёт с пометкой «ждать», остальные — без неё»', () => {
-    // Приказ стратегии команды: владелец — бот (место 0), союзник — место 2.
+rule('coal-34', '«Боты „Коалиции“ играют вместе: приказ закрывают обе кнопки „готово“ — бот-владелец нажимает свою и ждёт союзника-человека, бот-помощник нажимает свою сам; отдельной задержки на союзника нет»', () => {
+    // Приказ стратегии команды: владелец — место 0, союзник — место 2.
     const play = (make, isBot) => {
         const st = make();
         const bots = coalBots('coal-34');
@@ -13667,11 +13676,10 @@ rule('coal-34', '«Боты «Коалиции» играют вместе: бо
         for (let i = 0; i < 14; i++) {
             const turn = FS_BOT.turn(st, isBot, s => bots[s]);
             if (!turn || !turn.step) break;
-            seen.push({ seat: turn.seat, label: turn.step.label, hold: !!turn.hold });
-            if (turn.seat === 0 && turn.step.label === 'finishStrategize') break;
+            seen.push({ seat: turn.seat, label: turn.step.label, hold: turn.hold });
             playStep(st, turn.seat, turn.step);
         }
-        return seen;
+        return { st, seen };
     };
     const coalition = () => {
         const st = coalEmpty(2, 1, 7, BOT_FACTIONS);
@@ -13681,20 +13689,18 @@ rule('coal-34', '«Боты «Коалиции» играют вместе: бо
         coalOrder(st, 0, 'strategize', sys.id);
         return st;
     };
+    // Союзник — человек: владелец-бот нажимает своё «готово», и приказ ждёт человека.
     const human = play(coalition, s => s !== 2);
-    const closing = human.filter(x => x.seat === 0 && x.label === 'finishStrategize');
-    eq(closing.length, 1, 'владелец-бот закрывает приказ стратегии: ' + human.map(x => x.seat + ':' + x.label).join(' '));
-    eq(closing[0].hold, true, 'союзник — человек и может работать под приказом: закрывающий ход ждёт');
-    eq(human.filter(x => x.hold && !FS_BOT.HOLD_LABELS.includes(x.label)), [], 'ждут только закрывающие ходы, остальные — нет');
-    // Союзник — тоже бот: ждать некого.
-    eq(play(coalition, () => true).filter(x => x.hold), [], 'оба бота — ходы без пометки «ждать»');
-    // Шаг приказа уже закончен: работать под ним союзнику нечего, ждать не надо.
-    const done = coalition();
-    done.order.phase = 'done';
-    eq(FS_BOT.holds(done, s => s !== 2, 0, { label: 'finishStrategize' }), false, 'шаг приказа закончен: союзнику под ним делать нечего — ждать не надо');
-    eq(FS_BOT.holds(coalition(), s => s !== 2, 0, { label: 'finishStrategize' }), true, 'шаг идёт: ждать надо');
-    eq(FS_BOT.holds(coalition(), s => s !== 2, 0, { label: 'buyUpgrade' }), false, 'ход, который шаг не закрывает, не ждёт');
-    // В «2×2» и без «Коалиции» союзник под чужим приказом не работает — ждать нечего.
+    const closing = human.seen.filter(x => x.seat === 0 && x.label === 'finishStrategize');
+    eq(closing.length, 1, 'владелец-бот нажал своё «готово» один раз: ' + human.seen.map(x => x.seat + ':' + x.label).join(' '));
+    eq(human.st.order !== null, true, 'приказ не закрыт: без кнопки союзника-человека он ждёт, бот дальше не идёт сам');
+    eq(human.seen.every(x => x.hold === undefined), true, 'пометки «ждать» больше нет ни у одного хода: закрытие и так не пройдёт мимо союзника');
+    eq(FS_RULES.apply(human.st, 2, { type: 'finishStrategize' }).ok, true, 'человек нажал своё «готово» — приказ закрыт');
+    // Союзник — тоже бот: помощник нажимает свою кнопку сам, и приказ закрывается.
+    const both = play(coalition, () => true);
+    eq(both.seen.filter(x => x.seat === 2 && x.label === 'finishStrategize').length, 1, 'бот-помощник нажал своё «готово» стратегии');
+    eq(both.st.order === null, true, 'обе кнопки нажаты ботами — приказ закрыт');
+    // В «2×2» союзник под чужим приказом не работает: владельцу-боту вторая кнопка не нужна.
     const plain = () => {
         const st = teamEmpty(7, BOT_FACTIONS);
         const sys = st.systems[0], pos = worldOf(st, sys.id);
@@ -13703,13 +13709,12 @@ rule('coal-34', '«Боты «Коалиции» играют вместе: бо
         coalOrder(st, 0, 'strategize', sys.id);
         return st;
     };
-    eq(play(plain, s => s !== 2).filter(x => x.hold), [], '«2×2»: союзник-человек под приказом не работает — ждать не надо');
-    // Проводка сервера: ход с пометкой «ждать» откладывается на BOT_DELAYS.mate; каждая команда человека
-    // меняет состояние, и отсчёт начинается заново (так сервер переспрашивает ботов).
+    const solo = play(plain, s => s !== 2);
+    eq(solo.seen.filter(x => x.label === 'finishStrategize').length, 1, 'в «2×2» владелец-бот закрывает приказ один');
+    eq(solo.st.order === null, true, '«2×2»: приказ закрыт без союзника');
+    // Проводка сервера: задержки на союзника больше нет — обе кнопки делают её ненужной в принципе.
     const server = fs.readFileSync(path.join(ROOT, 'tools', 'fs-server.mjs'), 'utf8');
-    eq(/function botDelay\(room, step, state, hold\)\s*\{\s*if \(!BOT_TEMPO\) return 0;[^}]*?if \(hold\) return BOT_DELAYS\.mate \* BOT_TEMPO;/.test(server), true, 'сервер: botDelay отдаёт BOT_DELAYS.mate, когда ход помечен «ждать»');
-    eq(/botDelay\(room, step, state, turn\.hold\)/.test(server), true, 'сервер: пометку «ждать» из FS_BOT.turn берёт тот, кто назначает задержку');
-    eq(/BOT_DELAYS = \{[^}]*\bmate: \d{4,}/.test(server), true, 'у ожидания есть своя задержка в секундах, не в долях секунды');
+    eq(/BOT_DELAYS\.mate|turn\.hold/.test(server), false, 'сервер не откладывает закрывающие ходы бота-владельца: приказ и так не закроется раньше союзника');
 });
 
 // ============================================================================

@@ -133,6 +133,11 @@ class DeployRules {
         }
         const there = this.engine.structuresAt(state, systemId, pos) || [];
         if (!there.length) return { ok: true };
+        // The coalition's second city: a city built on the world of a personal city of
+        // the TEAM does not stand beside it — the personal city becomes the common
+        // city of the team. Asked for here, with `kind`, by every path that puts a
+        // city (the deploy order, a card); the setup places its cities without one.
+        if (o.kind === 'city' && this.conversionCity(state, seat, systemId, pos)) return { ok: true };
         // The card that says otherwise: «…в дружественном мире, где уже есть 1
         // ваша постройка другого типа» — exactly one of his, of another kind.
         if (o.allowOccupied === 'otherType') {
@@ -143,6 +148,22 @@ class DeployRules {
         }
         if (o.allowOccupied) return { ok: true };
         return { ok: false, error: 'На мире уже есть постройка.' };
+    }
+
+    /**
+     * The personal city of the team that a second city turns into the common city of
+     * the coalition: the one structure of the world, a city, owned by either player of
+     * the team and not shared already. Null when there is none. One place names the
+     * conversion — the deploy order and the card placements ask here.
+     * @param {any} state @param {number} seat @param {string} systemId @param {string} pos
+     */
+    conversionCity(state, seat, systemId, pos) {
+        const teams = Teams.of(state);
+        if (!teams.coalition) return null;
+        const there = this.engine.structuresAt(state, systemId, pos) || [];
+        if (there.length !== 1) return null;
+        const city = there[0];
+        return city.type === 'city' && !city.shared && teams.partners(seat).includes(city.seat) ? city : null;
     }
 
     deployStep(order) {
@@ -424,10 +445,17 @@ class DeployRules {
         // The structure stands in the active system.
         if (cmd.system !== OrderContext.of(order).system) return { ok: false, error: 'Постройка ставится в активной системе.' };
         const p = state.players[seat];
-        const can = this.engine.canTakeStructure(state, seat, type);
+        // «Второй город поверх личного становится общим» (the coalition): the new city
+        // stands on the personal city of the team and makes it common. It is paid as a
+        // city — the first city was paid when it was built, together 6 materiel, the
+        // price of a common city — and it takes neither a model from the box nor a
+        // control token. Whether the buyer asked for a shared city or a personal one,
+        // the world decides.
+        const convert = type === 'city' ? this.conversionCity(state, seat, cmd.system, cmd.pos) : null;
+        const can = convert ? { ok: true } : this.engine.canTakeStructure(state, seat, type);
         if (!can.ok) return can;
         // «Общий город»: the team pays double and owns the city; the coalition only.
-        const shared = !!cmd.shared;
+        const shared = !!cmd.shared && !convert;
         if (shared) {
             const sharing = this.canShareCity(state, type);
             if (!sharing.ok) return sharing;
@@ -448,11 +476,18 @@ class DeployRules {
         });
         if (!place.ok) return place;
         if (cache) builder.payAsset('cache', 1);
-        const structure = this.engine.addStructure(state, seat, type, cmd.system, cmd.pos);
-        if (shared) structure.shared = true;
-        const name = this.engine.structureName(type, shared);
+        /** @type {any} */
+        let structure;
+        if (convert) {
+            convert.shared = true;
+            structure = convert;
+        } else {
+            structure = this.engine.addStructure(state, seat, type, cmd.system, cmd.pos);
+            if (shared) structure.shared = true;
+        }
+        const name = this.engine.structureName(type, !!convert || shared);
         this.engine.log(state, seat, p.name + ' построил: ' + name + '.');
-        Purchases.of(order).add({ kind: 'structure', id: structure.id, seat, type, name, cost: rawCost, cache });
+        Purchases.of(order).add({ kind: 'structure', id: structure.id, seat, type, name, cost: rawCost, cache, convert: !!convert });
         // «Вы можете купить постройку до того, как будете покупать отряды …
         // Один раз за раунд» («Строй быстрее!»): the structure bought before
         // the units spends the card for the round.
@@ -481,6 +516,11 @@ class DeployRules {
             this.engine.destroyUnit(state, unit);
             if (entry.forge) this.engine.player(state, seat).addAsset('forge', 1);
             if (entry.forgeKl) this.engine.player(state, seat).addAsset('forge', 1);
+        } else if (entry.convert) {
+            // The cancelled conversion: the common city is the personal city again.
+            const structure = state.structures.find(x => x.id === entry.id);
+            if (!structure) return { ok: false, error: 'Этого города уже нет на доске.' };
+            delete structure.shared;
         } else {
             const structure = state.structures.find(x => x.id === entry.id);
             if (!structure) return { ok: false, error: 'Этой постройки уже нет на доске.' };
@@ -496,9 +536,15 @@ class DeployRules {
     }
 
     cmdDeployStructures(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'deploy');
+        const order = this.engine.orderFor(state, seat, 'deploy');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         if (this.deployStep(order) === 'structures') return { ok: true };
+        // Both players of a coalition team press to move the order on; the owner alone does not.
+        if (!this.engine.pressFinished(state, seat, order)) {
+            this.engine.log(state, seat, state.players[seat].name + ' закончил покупать отряды: ждём союзника.');
+            return { ok: true, waiting: true };
+        }
+        OrderContext.of(order).clearFinished();
         PhasePlan.of(order).set('structures');
         return { ok: true };
     }
@@ -528,8 +574,14 @@ class DeployRules {
     }
 
     cmdFinishDeploy(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'deploy');
+        const order = this.engine.orderFor(state, seat, 'deploy');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
+        // The order is paid and closed only when both players of the team pressed finish.
+        if (!this.engine.pressFinished(state, seat, order)) {
+            this.engine.log(state, seat, state.players[seat].name + ' завершает развёртывание: ждём союзника.');
+            return { ok: true, waiting: true };
+        }
+        OrderContext.of(order).clearFinished();
         return this.payAndFinish(state, seat, order);
     }
 

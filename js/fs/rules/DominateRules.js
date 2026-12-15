@@ -129,9 +129,27 @@ class DominateRules {
     }
 
     cmdFinishDominate(state, seat, cmd = {}) {
-        const order = this.engine.orderOf(state, seat, 'dominate');
+        const order = this.engine.orderFor(state, seat, 'dominate');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
         if (Question.of(state).waiting) return { ok: false, error: 'Сначала ответьте на вопрос способности.' };
+        // Both players of a coalition team press «finish»: the ability (or the end of the
+        // order) happens only when both have pressed. The ability is used only when both
+        // chose it — a single «skip» press leaves it unused. The answer to «whose ability»
+        // resumes the order through here with `resumed: true`: the presses are already in.
+        const resumed = !!cmd.resumed;
+        let skip = !!cmd.skip;
+        if (!resumed) {
+            const skipBy = order.skipBy = Array.isArray(order.skipBy) ? order.skipBy : [];
+            if (cmd.skip) { if (!skipBy.includes(seat)) skipBy.push(seat); }
+            else { const at = skipBy.indexOf(seat); if (at >= 0) skipBy.splice(at, 1); }
+            if (!this.engine.pressFinished(state, seat, order)) {
+                this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');
+                return { ok: true, waiting: true };
+            }
+            skip = order.skipBy.length > 0;
+            order.skipBy = [];
+            OrderContext.of(order).clearFinished();
+        }
         // A moved factory has already used the ability. The player may play its
         // follow-up upgrade before closing the order, but cannot move it again.
         if (OrderTally.of(order).abilityResolved) {
@@ -142,7 +160,7 @@ class DominateRules {
         // a coalition team has two abilities to choose from.
         let player = seat;
         const teams = Teams.of(state);
-        if (teams.coalition && !cmd.skip) {
+        if (teams.coalition && !skip) {
             const tally = OrderTally.of(order);
             if (tally.abilitySeat === null) {
                 const able = teams.members(seat).filter(s => this.abilitySteps(state, s).length);
@@ -167,7 +185,7 @@ class DominateRules {
         const steps = this.abilitySteps(state, player);
         // A faction ability is a permission, not a duty: the player may leave
         // it alone («you may ...»).
-        if (steps.length && !cmd.skip) {
+        if (steps.length && !skip) {
             // The order is over when the effect of the ability is done.
             OrderTally.of(order).setFinishesAfterEffect();
             this.engine.runEffects(state, player, steps, { kind: 'ability', ctx: null });

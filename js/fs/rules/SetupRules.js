@@ -125,11 +125,9 @@ class SetupRules {
         // A and B are the two faces of one physical tile, not separate tiles.
         const base = this.engine.shuffle(state, FS_CATALOG.tiles.filter(t => !t.home && /A$/.test(t.id)));
         const tiles = [];
-        let neutral = null;
         if (teams.coalition) {
-            // The coalition lays the tiles of a TEAM: the home tiles of both players and the
-            // random ones (one on map 1, two on map 2); the neutral tile of two teams on
-            // map 2 lies apart. The owner of a tile is the player whose turn of laying it is.
+            // The coalition lays the tiles of a TEAM: the home tiles of both players and one
+            // random one. The owner of a tile is the player whose turn of laying it is.
             let drawn = 0;
             for (const side of teams.sides()) {
                 const list = [];
@@ -142,7 +140,6 @@ class SetupRules {
                 const pair = [first, side.find(s => s !== first)];
                 list.forEach((tile, i) => tiles.push({ tile, seat: pair[i % 2] }));
             }
-            if (teams.neutralTiles) neutral = base[drawn++] || null;
         } else {
             for (let seat = 0; seat < count; seat++) {
                 const home = FS_CATALOG.tiles.find(t => t.home === state.players[seat].faction);
@@ -179,8 +176,8 @@ class SetupRules {
         }
         if (teams.coalition) {
             // A coalition team places the tokens of the OTHER teams, as one pool kept by its
-            // holder: each player of a foe team gives it his tokens — one (map 1) or two (the
-            // four tokens a team has on map 2).
+            // holder: each player of a foe team gives it his token — one of his faction, so
+            // that a team gives each foe team two, one of each of its factions.
             const sides = teams.sides();
             for (const side of sides) {
                 const pool = state.players[teams.holder(side[0])].objectivePool;
@@ -208,17 +205,11 @@ class SetupRules {
                 center,
             };
             if (teams.coalition) {
-                // The coalition lays its systems in its own order, and the neutral tile of
-                // map 2 with two teams already lies in the middle of the galaxy.
+                // The coalition lays its systems in its own order.
                 state.setup.pickSeq = teams.pickOrder();
                 state.setup.pickIndex = 0;
                 state.setup.turn = state.setup.pickSeq[0];
                 state.setup.stormSeq = teams.stormOrder();
-                if (neutral) {
-                    const middle = { row: rows.length >> 1, col: rows[0] >> 1 };
-                    state.systems.push(this.createSystemFromTile(state, neutral, null, middle.row, middle.col));
-                    state.setup.centre = middle;
-                }
             }
             if (variant === 'blitz') {
                 state.setup.blitzDraft = {
@@ -237,13 +228,7 @@ class SetupRules {
             }
         } else {
             let ti = 0;
-            const middle = neutral ? { row: rows.length >> 1, col: rows[0] >> 1 } : null;
             for (const cell of cells) {
-                // The neutral tile of map 2 lies in the middle and has no forces and no tokens.
-                if (middle && cell.row === middle.row && cell.col === middle.col) {
-                    state.systems.push(this.createSystemFromTile(state, neutral, null, cell.row, cell.col));
-                    continue;
-                }
                 const entry = tiles[ti++];
                 if (!entry) continue;
                 const sys = this.createSystemFromTile(state, entry.tile, entry.seat, cell.row, cell.col);
@@ -421,10 +406,6 @@ class SetupRules {
                 const height = Math.max(...all.map(s => s.row)) - Math.min(...all.map(s => s.row)) + 1;
                 const width = Math.max(...all.map(s => s.col)) - Math.min(...all.map(s => s.col)) + 1;
                 const [short, long] = Teams.of(state).boardBox();
-                // The coalition with two teams on map 2 builds around the neutral tile: the
-                // galaxy is the three by three squares of it.
-                const centre = state.setup && state.setup.centre;
-                if (centre && (Math.abs(cell.row - centre.row) > 1 || Math.abs(cell.col - centre.col) > 1)) continue;
                 if ((height <= short && width <= long) || (height <= long && width <= short)) candidates.set(key, cell);
             }
         }

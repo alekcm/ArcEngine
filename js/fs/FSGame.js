@@ -229,7 +229,7 @@ class FSGame {
             this.lobby.rounds = Number(msg.rounds) || this.lobby.rounds || FS_RULES_CONFIG.ROUNDS;
             this.lobby.teams = !!msg.teams;
             this.lobby.party = msg.party === 'coalition' || msg.party === 'teams' ? msg.party : msg.teams ? 'teams' : 'ffa';
-            this.lobby.map = msg.map === 2 ? 2 : 1;
+            this.lobby.map = msg.map === 2 ? 1 : msg.map || 1;
             this.lobby.maxSeats = Number(msg.maxSeats) || 4;
             if (msg.bots) this.lobby.bots = msg.bots;
             // The server's record of this seat is the truth: after a page reload
@@ -314,9 +314,10 @@ class FSGame {
             start: this.lobby.start || { ok: false, msg: '' },
             rounds: this.lobby.rounds || FS_RULES_CONFIG.ROUNDS,
             teams: !!this.lobby.teams,
-            // ONE mode of the party: 'ffa', 'teams' (2×2) or 'coalition'; the map of the coalition.
+            // ONE mode of the party: 'ffa', 'teams' (2×2) or 'coalition'. The coalition has
+            // one map — three systems a team; the field is kept for the old rooms.
             party: this.lobby.party || (this.lobby.teams ? 'teams' : 'ffa'),
-            map: this.lobby.map === 2 ? 2 : 1,
+            map: 1,
             maxSeats: this.lobby.maxSeats || 4,
             bots: this.lobby.bots || null,
             players: this.lobby.players,
@@ -352,17 +353,12 @@ class FSGame {
                 this.status = '';
                 this.net.options({ rounds: n });
             },
-            // «2×2» and «Коалиция»: the host chooses the mode of the party (one of three) and
-            // the map of the coalition; each player picks his team.
+            // «2×2» and «Коалиция»: the host chooses the mode of the party (one of three);
+            // each player picks his team. The coalition's map is the one board.
             onParty: party => {
                 if (!this.net) return;
                 this.status = '';
                 this.net.options({ mode: party });
-            },
-            onMap: map => {
-                if (!this.net) return;
-                this.status = '';
-                this.net.options({ map });
             },
             onTeam: team => {
                 if (!this.net) return;
@@ -808,7 +804,7 @@ class FSGame {
         // The order that is being resolved. A test battle has no order of its own:
         // its whole interface is the combat below.
         // In the coalition the teammate of the owner works under the order as well, in the steps
-        // both players take part in (the owner alone ends the order).
+        // both players take part in — and the «finish» of a step or an order is pressed by both.
         const orderContext = s.order ? OrderContext.of(s.order) : null;
         const worksHere = !!orderContext && (orderContext.isSeat(me) || (orderContext.acts(me) && FS_RULES.teammateWorks(s, me)));
         if (worksHere && !BattleTest.of(s).active) {
@@ -1428,15 +1424,20 @@ class FSGame {
                     onClick: () => { this.clearSelection(); this.refresh(); },
                 });
             }
-            // The owner of the token alone ends the movement; his teammate moves his own pieces.
-            if (OrderContext.of(order).isSeat(me)) {
+            // The step ends when both players of the team pressed finish: a press already
+            // given shows as a done chip and waits for the teammate.
+            if (context.finished(me)) {
+                ctx.actions.push({
+                    kind: 'chip', icon: 'ui.check', label: 'Готово · ждём союзника', selected: true,
+                    onClick: () => this.refresh(),
+                });
+            } else {
                 ctx.actions.push({
                     kind: 'primary', icon: 'ui.next',
                     label: step === 'ships' ? 'Закончить движение кораблей' : 'Закончить движение',
+                    hint: context.seats.length > 1 ? 'шаг закончится, когда нажмёте и вы, и союзник' : '',
                     onClick: () => this.net.cmd({ type: 'endAdvance' }),
                 });
-            } else {
-                ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': шаги и конец движения решает он, вы двигаете свои отряды.';
             }
             if (march.steps.length) {
                 // Отмена возвращает и шаг приказа: марш кораблей — снова шаг 1.
@@ -1461,12 +1462,16 @@ class FSGame {
         } else if (PhasePlan.of(order).is('corsair')) {
             ctx.title = 'После боя';
             ctx.text = 'Вы можете применить «Рейд корсаров» и нанести орбитальный удар в активной системе.';
+            if (OrderContext.of(order).isSeat(me)) {
+                ctx.actions.push({
+                    kind: 'primary', label: 'Применить Рейд корсаров',
+                    onClick: () => this.net.cmd({ type: 'useUpgrade', card: 'Рейд корсаров' }),
+                });
+            }
             ctx.actions.push({
-                kind: 'primary', label: 'Применить Рейд корсаров',
-                onClick: () => this.net.cmd({ type: 'useUpgrade', card: 'Рейд корсаров' }),
-            });
-            ctx.actions.push({
-                kind: 'secondary', label: 'Без удара — закончить приказ',
+                kind: 'secondary',
+                label: OrderContext.of(order).finished(me) ? 'Вы завершили · ждём союзника' : 'Без удара — закончить приказ',
+                enabled: !OrderContext.of(order).finished(me),
                 onClick: () => this.net.cmd({ type: 'finishAdvance' }),
             });
         } else if (PhasePlan.of(order).is('strike')) {
@@ -1481,7 +1486,10 @@ class FSGame {
             ctx.status = 'Корабли в пустоте бьют по соседнему миру.';
             const diagonal = this.diagonalStrikeNote(s, me);
             if (diagonal) ctx.note = diagonal;
-            for (const t of targets) {
+            // The strike itself is aimed by the owner of the token; his teammate only
+            // presses «finish» — the order ends when both pressed.
+            const mine = OrderContext.of(order).isSeat(me);
+            if (mine) for (const t of targets) {
                 const sys2 = Board.of(s).system(t.system);
                 const area = sys2 ? sys2.areas.find(a => a.pos === t.pos) : null;
                 ctx.actions.push({
@@ -1490,9 +1498,13 @@ class FSGame {
                     hint: 'Удар из пустоты ' + t.from + ' · кораблей ' + t.ships.length,
                     onClick: () => this.net.cmd({ type: 'orbitalStrike', system: t.system, pos: t.pos, from: t.from }),
                 });
+            } else if (OrderContext.of(order).seats.length > 1) {
+                ctx.note = 'Орбитальный удар наносит владелец приказа; вы можете нажать «Без удара», чтобы завершить приказ.';
             }
             ctx.actions.push({
-                kind: 'secondary', label: 'Без удара — закончить приказ',
+                kind: 'secondary',
+                label: OrderContext.of(order).finished(me) ? 'Вы завершили · ждём союзника' : 'Без удара — закончить приказ',
+                enabled: !OrderContext.of(order).finished(me),
                 onClick: () => { this.strikeTargets = null; this.net.cmd({ type: 'finishAdvance' }); },
             });
         }
@@ -1780,6 +1792,11 @@ class FSGame {
         if (step === 'structures' || canStructureFirst) {
             // The coalition builds one structure a team, and a city comes in two kinds: the
             // personal one and the shared one that costs twice as much and belongs to the team.
+            // A city built over the personal city of the team turns it into the common city
+            // for the price of a city — whichever kind was picked.
+            const activeSys = Board.of(s).system(OrderContext.of(order).system);
+            const convertsHere = !!activeSys && FS_RULES.canShareCity(s, 'city').ok
+                && activeSys.areas.some(a => a.world && FS_RULES.conversionCity(s, me, activeSys.id, a.pos));
             const kinds = [{ type: 'city', shared: false }];
             if (FS_RULES.canShareCity(s, 'city').ok) kinds.push({ type: 'city', shared: true });
             kinds.push({ type: 'factory', shared: false }, { type: 'bastion', shared: false });
@@ -1787,10 +1804,15 @@ class FSGame {
                 const can = FS_RULES.canTakeStructure(s, me, type);
                 const free = deal.isFree(type);
                 const price = FS_RULES.structureCost(s, me, type, { cache: opts.cache, shared, free });
-                const blocked = !can.ok || FS_RULES.structureBought(order) || (p.materiel - spent < price && !(free && !price));
+                // Over the personal city of the team the common city costs a city (3), not six.
+                const shown = shared && convertsHere
+                    ? FS_RULES.structureCost(s, me, 'city', { cache: opts.cache, free }) : price;
+                const blocked = (!can.ok && !(type === 'city' && convertsHere)) || FS_RULES.structureBought(order) || (p.materiel - spent < shown && !(free && !shown));
                 ctx.actions.push({
                     kind: 'pick', icon: 'mark.city', label: FS_RULES.structureName(type, shared),
-                    hint: (free && !price ? 'бесплатно' : price + ' материи') + (shared ? ' · на всю команду' : '') + (can.ok ? '' : ' · ' + can.error),
+                    hint: (free && !shown ? 'бесплатно' : shown + ' материи') + (shared ? ' · на всю команду' : '')
+                        + (type === 'city' && convertsHere ? ' · поверх личного города команды станет общим' : '')
+                        + (can.ok || (type === 'city' && convertsHere) ? '' : ' · ' + can.error),
                     enabled: !blocked,
                     selected: this.mode === 'placeStructure' && this.pending && this.pending.structure === type && !!this.pending.shared === shared,
                     onClick: () => {
@@ -1809,18 +1831,27 @@ class FSGame {
                 onClick: () => this.net.cmd({ type: 'undoPurchase' }),
             });
         }
-        // The owner of the token alone moves the order on and ends it.
-        if (!OrderContext.of(order).isSeat(me)) {
-            ctx.note = 'Приказ раскрыл ' + (s.players[OrderContext.of(order).seat] || {}).name + ': вы покупаете из общей материи, закончит приказ он.';
+        // Both players of the team press finish: the step moves on, and the order is paid
+        // and closed, only when both pressed. A press given shows as a done chip.
+        if (OrderContext.of(order).finished(me)) {
+            ctx.actions.push({
+                kind: 'chip', icon: 'ui.check', label: 'Готово · ждём союзника', selected: true,
+                onClick: () => this.refresh(),
+            });
+            if (OrderContext.of(order).seats.length > 1) {
+                ctx.note = 'Отряды и покупки можно ещё менять — шаг закончится, когда союзник тоже нажмёт завершение.';
+            }
         } else if (step === 'units') {
             ctx.actions.push({
                 kind: 'primary', icon: 'ui.next', label: 'Закончить размещение отрядов',
+                hint: OrderContext.of(order).seats.length > 1 ? 'когда нажмёте и вы, и союзник' : '',
                 onClick: () => this.net.cmd({ type: 'deployStructures' }),
             });
         } else {
             ctx.actions.push({
                 kind: 'primary', icon: 'ui.check', label: 'Закончить развёртывание',
-                hint: spent ? 'спишется ' + spent + ' материи' : '',
+                hint: (spent ? 'спишется ' + spent + ' материи' : '')
+                    + (OrderContext.of(order).seats.length > 1 ? (spent ? ' · ' : '') + 'когда нажмёте и вы, и союзник' : ''),
                 onClick: () => this.net.cmd({ type: 'finishDeploy' }),
             });
         }
@@ -2106,9 +2137,9 @@ class FSGame {
             {
                 icon: 'ui.next',
                 kind: 'primary',
-                label: 'Закончить приказ Улучшение',
-                // The owner of the token ends the order; his teammate only buys.
-                enabled: OrderContext.of(order).isSeat(me),
+                // Both players of the team press finish; the order ends when both pressed.
+                label: OrderContext.of(order).finished(me) ? 'Готово · ждём союзника' : 'Закончить приказ Улучшение',
+                enabled: OrderContext.of(order).acts(me) && !OrderContext.of(order).finished(me),
                 onClick: () => this.net.cmd({ type: 'finishStrategize' }),
             },
         ];
@@ -2172,6 +2203,7 @@ class FSGame {
     }
 
     panelDominate(s, ctx) {
+        const me = Seat.of(s).me;
         ctx.title = 'Доминирование';
         ctx.text = 'Ресурсы получены. Способность фракции применять не обязательно.';
         // The faction ability is the point of the Dominate order — print it in the panel.
@@ -2196,18 +2228,30 @@ class FSGame {
                 });
             }
         }
+        // Both players of the team press finish: the ability is used only when both chose
+        // it — one «пропустить» leaves it unused — and the order ends when both pressed.
+        const orderCtx = OrderContext.of(s.order);
+        const pressedSkip = (s.order.skipBy || []).includes(me);
+        const pressed = orderCtx.finished(me);
         if (tally.abilityResolved) {
             ctx.text = 'Фабрика перемещена. Можно применить подходящее улучшение приказа или закончить его.';
-            ctx.actions.push({ label: 'Завершить приказ', onClick: () => this.net.cmd({ type: 'finishDominate' }) });
+            ctx.actions.push(pressed
+                ? { kind: 'chip', icon: 'ui.check', label: 'Готово · ждём союзника', selected: true, onClick: () => this.refresh() }
+                : { label: 'Завершить приказ', onClick: () => this.net.cmd({ type: 'finishDominate' }) });
         } else {
             ctx.actions.push({
+                kind: 'pick', selected: pressed && !pressedSkip,
                 label: 'Применить способность фракции',
                 onClick: () => this.net.cmd({ type: 'finishDominate' }),
             });
             ctx.actions.push({
+                kind: 'pick', selected: pressed && pressedSkip,
                 label: 'Пропустить способность',
                 onClick: () => this.net.cmd({ type: 'finishDominate', skip: true }),
             });
+            if (pressed && orderCtx.seats.length > 1) {
+                ctx.note = 'Вы нажали завершение · приказ закончится, когда союзник тоже нажмёт.';
+            }
         }
     }
 

@@ -1053,17 +1053,19 @@ try {
         assert.match((await guest.take(t('err'), 'режим выбирает гость')).msg, /выбирает хозяин/);
         host.send({ t: 'options', mode: 'клуб' });
         assert.match((await host.take(t('err'), 'неизвестный режим')).msg, /Режимов три/);
+        // A map in the message is ignored whole: the coalition has one map, whatever the host sends.
         host.send({ t: 'options', map: 3 });
-        assert.match((await host.take(t('err'), 'неизвестная карта')).msg, /Карт две/);
+        const anyMap = await roomOf(host, m => m.map === 1, 'карта проигнорирована');
+        assert.equal(anyMap.map, 1, 'присланная третья карта отброшена: карта одна');
         // Off: «Коалиции» nothing to pick, and the 2×2 pick means nothing.
         guest.send({ t: 'team', team: 2 });
         assert.match((await guest.take(t('err'), 'команда без режима')).msg, /Командная игра не включена/);
-        // On: ONE mode — the coalition replaces 2×2, and the map is the host's too.
+        // On: ONE mode — the coalition replaces 2×2, and there is only one map.
         host.send({ t: 'options', mode: 'teams' });
         await roomOf(host, m => m.party === 'teams' && m.teams === true && m.coalition === false, 'режим 2×2');
         host.send({ t: 'options', mode: 'coalition', map: 2 });
         const on = await roomOf(host, m => m.party === 'coalition', 'режим «Коалиция»');
-        assert.deepEqual([on.teams, on.coalition, on.map, on.maxSeats], [true, true, 2, 8], 'режим один: «Коалиция» — и командная игра, вторая карта, восемь мест');
+        assert.deepEqual([on.teams, on.coalition, on.map, on.maxSeats], [true, true, 1, 8], 'режим один: «Коалиция» — и командная игра, единственная карта (присланная вторая отброшена), восемь мест');
         assert.deepEqual(picks(on), [0, 1], 'игроки разошлись по командам: хозяин в А, гость в Б');
         assert.match(on.start.msg, /Коалиция: нужно от 4 до 8 игроков, по двое в команде — сейчас 2\./, 'причина названа словами');
         // The coalition has up to four teams; a fifth is refused in words.
@@ -1118,7 +1120,7 @@ try {
         assert.deepEqual(picks(started), [0, 1, 2, 3, 0, 1, 2, 3], 'команды мест: А, Б, В, Г, А, Б, В, Г');
         const hostState = await host.take(message => message.t === 'state', 'состояние хозяина');
         assert.deepEqual(hostState.view.teams, [0, 1, 2, 3, 0, 1, 2, 3], 'партия командная');
-        assert.deepEqual(hostState.view.coalition, { map: 2 }, 'признак «Коалиции» и карта — в состоянии');
+        assert.deepEqual(hostState.view.coalition, { map: 1 }, 'признак «Коалиции» и карта — в состоянии');
         assert.equal(hostState.view.players.length, 8, 'за столом восемь');
         await host.close();
         await guest.close();

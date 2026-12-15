@@ -149,8 +149,14 @@ class StrategizeRules {
     }
 
     cmdFinishStrategize(state, seat) {
-        const order = this.engine.orderOf(state, seat, 'strategize');
+        const order = this.engine.orderFor(state, seat, 'strategize');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
+        // Both players of a coalition team press finish; the owner alone no longer ends the order.
+        if (!this.engine.pressFinished(state, seat, order)) {
+            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');
+            return { ok: true, waiting: true };
+        }
+        OrderContext.of(order).clearFinished();
         // «Затем разыграйте ограниченное Развертывание …, Продвижение … или
         // Доминирование … в активной системе» («Департаменто муниторум»): the
         // order turns into the second, limited one instead of ending.

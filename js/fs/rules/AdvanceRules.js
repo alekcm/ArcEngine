@@ -492,6 +492,8 @@ class AdvanceRules {
             // The owner takes the start of the battle back; the step of his teammate stays where it is.
             if (battleTaken) {
                 this.engine.log(state, seat, state.players[seat].name + ' отменил начало боя: шаг союзника остаётся.');
+                // The march is open again: the «finish» presses of the step start over.
+                OrderContext.of(order).clearFinished();
                 return { ok: true, undone: 0, step: 'ground' };
             }
             return { ok: false, error: 'Последний шаг сделал ваш союзник: отменить его может только он.' };
@@ -529,6 +531,8 @@ class AdvanceRules {
         } else if (PhasePlan.of(order).is('move')) {
             march.setStep('ground');
         }
+        // The march is open again: the «finish» presses of the step start over.
+        OrderContext.of(order).clearFinished();
         return { ok: true, undone: last.length, step: kind === 'ship' ? 'ships' : 'ground' };
     }
 
@@ -540,9 +544,16 @@ class AdvanceRules {
         if (StrikeDamage.of(state).pending) return { ok: false, error: 'Сначала распределите урон орбитального удара.' };
         const order = state.order;
         if (!order || !OrderContext.of(order).isKind('advance')) return { ok: false, error: 'Это не приказ наступления.' };
-        if (!OrderContext.of(order).isSeat(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
+        // Both players of a coalition team press «finish»; the owner alone no longer ends the march.
+        if (!OrderContext.of(order).acts(seat)) return { ok: false, error: 'Сейчас ход другого игрока.' };
         if (PhasePlan.of(order).is('corsair')) return { ok: false, error: 'Примените рейд или закончите приказ.' };
         if (PhasePlan.of(order).is('move') && MarchPlan.of(order).step !== 'ground') {
+            // The ships step ends only when everybody who must press has pressed.
+            if (!this.engine.pressFinished(state, seat, order)) {
+                this.engine.log(state, seat, state.players[seat].name + ' закончил движение кораблей: ждём союзника.');
+                return { ok: true, waiting: true };
+            }
+            OrderContext.of(order).clearFinished();
             const march = MarchPlan.of(order);
             march.setStep('ground');
             // The roads of the ground units are measured now — after the ships
@@ -551,6 +562,12 @@ class AdvanceRules {
             this.engine.log(state, seat, state.players[seat].name + ': корабли встали, идут наземные войска.');
             return { ok: true, step: 'ground' };
         }
+        // The ground step ends with the same double press: both players of the team.
+        if (!this.engine.pressFinished(state, seat, order)) {
+            this.engine.log(state, seat, state.players[seat].name + ' закончил движение: ждём союзника.');
+            return { ok: true, waiting: true };
+        }
+        OrderContext.of(order).clearFinished();
         // The troops stay as they are: a world of one place may hold a whole army,
         // and a battle is fought by every unit that stands there.
         const side = Teams.of(state);
@@ -1018,8 +1035,14 @@ class AdvanceRules {
     cmdFinishAdvance(state, seat) {
         if (StrikeDamage.of(state).pending) return { ok: false, error: 'Сначала распределите урон орбитального удара.' };
         if (state.combat) return { ok: false, error: 'Сначала закончите бой.' };
-        const order = this.engine.orderOf(state, seat, 'advance');
+        const order = this.engine.orderFor(state, seat, 'advance');
         if (!order) return { ok: false, error: 'Нечего заканчивать.' };
+        // The order is over for the team only when both of its players pressed finish.
+        if (!this.engine.pressFinished(state, seat, order)) {
+            this.engine.log(state, seat, state.players[seat].name + ' завершает приказ: ждём союзника.');
+            return { ok: true, waiting: true };
+        }
+        OrderContext.of(order).clearFinished();
         if (OrderMove.of(order).preAdvance) {
             this.finishPreAdvance(state, seat);
             return { ok: true };

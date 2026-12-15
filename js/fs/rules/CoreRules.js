@@ -70,6 +70,36 @@ class CoreRules {
         return context.order;
     }
 
+    /**
+     * The players whose «finish» moves the order on: in the coalition BOTH players of the
+     * team — the owner of the token no longer ends its activation alone
+     * (docs/forbidden-stars/19-coalition.md). A player who is out of the game presses
+     * nothing, so he is not waited for. Every other order has its owner alone.
+     * @param {any} state @param {any} order
+     * @returns {number[]}
+     */
+    finishSeats(state, order) {
+        const context = OrderContext.of(order);
+        if (!context) return [];
+        const seats = context.seats.filter(seat => !(state.players[seat] || {}).eliminated);
+        return seats.length ? seats : [context.seat];
+    }
+
+    /**
+     * One more «finish» press of this seat under the order. True when every player who
+     * must press has pressed — the step or the order moves on. False: the press is
+     * remembered and the order waits for the teammate. A press by a seat who is not
+     * waited for changes nothing and completes nothing by itself.
+     * @param {any} state @param {number} seat @param {any} order
+     * @returns {boolean}
+     */
+    pressFinished(state, seat, order) {
+        const context = OrderContext.of(order);
+        if (!context || !context.acts(seat)) return false;
+        context.pressFinished(seat);
+        return this.finishSeats(state, order).every(s => context.finished(s));
+    }
+
     faction(state, seat) {
         const p = state.players[seat];
         return FS_CATALOG.factionOfPlayer(p);
@@ -192,16 +222,19 @@ class CoreRules {
     /**
      * Does this seat work under the order of his teammate right now? Only in the coalition
      * and only in the steps both players of a team take part in: the march of the ships and
-     * the armies, the purchases of a deploy order and of a strategize order.
+     * the armies — and the «finish» presses of the strike and corsair windows, where the
+     * teammate's press is what ends the order — the purchases of a deploy order and of a
+     * strategize order, and the prosperity and finish of a dominate order.
      * @param {any} state @param {number} seat
      */
     teammateWorks(state, seat) {
         const context = OrderContext.of(state.order);
         if (!context || context.isSeat(seat) || !context.acts(seat)) return false;
         const plan = PhasePlan.of(state.order);
-        if (context.isKind('advance')) return plan.is('move');
+        if (context.isKind('advance')) return plan.is('move', 'strike', 'corsair');
         if (context.isKind('deploy')) return !plan.is('guardDeploy', 'done');
         if (context.isKind('strategize')) return !plan.is('done');
+        if (context.isKind('dominate')) return !plan.is('guardDeploy', 'done');
         return false;
     }
 

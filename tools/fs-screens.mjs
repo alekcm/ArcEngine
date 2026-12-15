@@ -974,13 +974,13 @@ const COALITION_SEATS = [
     { id: 'bot4', name: 'Фаэрон', faction: 'некроны', seat: 5, ready: true, online: true, bot: true, persona: 'necrons-phalanx', level: 'normal', team: 2 },
 ];
 
-screen('coal-lobby-1', 'лобби «Коалиции»: один режим из трёх, карта на выбор хозяина, четыре команды, ботам команду назначает хозяин, до восьми мест; гость видит режим и карту, но не меняет', () => {
+screen('coal-lobby-1', 'лобби «Коалиции»: один режим из трёх (карта одна, выбора карты нет), четыре команды, ботам команду назначает хозяин, до восьми мест; гость видит режим, но не меняет', () => {
     const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
     const parties = [], maps = [], picked = [], botPatches = [];
     const base = {
         name: 'Хозяин', faction: 'эльдары', me: 'p1', host: 'p1', isHost: true, ready: false, bots, factions: LOBBY_FACTIONS,
         onParty: mode => parties.push(mode), onMap: map => maps.push(map), onTeam: team => picked.push(team), onBot: (id, patch) => botPatches.push([id, patch]),
-        teams: true, party: 'coalition', map: 2, maxSeats: 8, start: { ok: true, msg: '' }, players: COALITION_SEATS,
+        teams: true, party: 'coalition', map: 1, maxSeats: 8, start: { ok: true, msg: '' }, players: COALITION_SEATS,
     };
     drawLobby(base);
     let buttons = buttonsOf(FSUI.modernRoot);
@@ -988,12 +988,9 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     if (modeButtons.length !== 3) return 'кнопок режима ' + modeButtons.length + ', ждали три: «2–4», «2×2», «Коалиция»';
     const selected = modeButtons.filter(b => /is-selected/.test(b.className));
     if (selected.length !== 1 || !textsOf(selected[0]).includes('Коалиция')) return 'выбран не один режим «Коалиция»: ' + selected.map(b => textsOf(b).join('|')).join(' ; ');
-    // Карта: две кнопки, выбрана вторая; кнопка первой карты уходит хозяину сервера.
-    const mapButtons = buttons.filter(b => /fs-map-choice/.test(b.className));
-    if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length + ', ждали две';
-    if (!textsOf(mapButtons[1]).includes('Коалиция (4 тайла на команду)') || !/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'выбрана не карта «Коалиция (4 тайла на команду)»';
-    mapButtons[0].click();
-    if (maps.join() !== '1') return 'кнопка первой карты передала ' + maps.join();
+    // Карты на выбор больше нет: единственная карта «Коалиции», кнопок карты не рисуется вовсе.
+    if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'кнопки карты остались, хотя карта у «Коалиции» одна';
+    if (maps.length) return 'лобби отправило выбор карты: ' + maps.join();
     // Команды: четыре кнопки А…Г с числом занятых мест; у хозяина выбрана А.
     const pick = nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0];
     const choices = buttonsOf(pick);
@@ -1026,11 +1023,11 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     drawLobby(Object.assign({}, base, { players: eight }));
     if (addBot()) return 'при восьми местах кнопка «Добавить бота» осталась';
     // Две команды по двое — как в «2×2»: четыре кнопки команд остаются (хозяин вправе разбить стол).
-    // Гость: режим и карта названы, кнопок режима и карты нет, команду выбирает сам.
+    // Гость: режим назван, кнопок режима и карты нет, команду выбирает сам.
     drawLobby(Object.assign({}, base, { isHost: false, me: 'p2', name: 'Гость', faction: 'некроны' }));
     const guestTexts = textsOf(FSUI.modernRoot);
     if (!guestTexts.some(t => /Коалиция — режим выбирает хозяин комнаты/.test(t))) return 'гость не видит, что режим выбирает хозяин';
-    if (!guestTexts.some(t => /Карта: Коалиция \(4 тайла на команду\) — выбирает хозяин комнаты/.test(t))) return 'гость не видит карту: ' + guestTexts.filter(t => /Карта/.test(t)).join(' ; ');
+    if (guestTexts.some(t => /4 тайла на команду/.test(t))) return 'гость видит удалённую вторую карту';
     buttons = buttonsOf(FSUI.modernRoot);
     if (buttons.some(b => /fs-map-choice/.test(b.className))) return 'гостю показаны кнопки карты';
     if (buttons.some(b => /fs-mode-choice/.test(b.className) && !/fs-team-choice/.test(b.className))) return 'гостю показаны кнопки режима';
@@ -1039,7 +1036,7 @@ screen('coal-lobby-1', 'лобби «Коалиции»: один режим и�
     return true;
 });
 
-screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — три кнопки режима шлют { mode }, кнопки карты — { map }, а список комнаты с «Коалицией» показывает режим, карту и до восьми мест', () => {
+screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — три кнопки режима шлют { mode }, кнопок карты нет, а список комнаты с «Коалицией» показывает режим и до восьми мест', () => {
     const sockets = [];
     class Socket {
         static OPEN = 1;
@@ -1066,7 +1063,7 @@ screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — т�
         const hear = msg => socket.onmessage({ data: JSON.stringify(msg) });
         const factions = LOBBY_FACTIONS.map(f => Object.assign({}, f));
         const bots = { personas: FS_BOT_SCREENS.PERSONAS.map(x => ({ id: x.id, name: x.name, text: x.text, faction: x.faction || null })), levels: FS_BOT_SCREENS.LEVELS.map(l => ({ id: l.id, name: l.name })) };
-        const room = extra => Object.assign({ t: 'room', code: 'ABCD', host: 'p1', rounds: 8, teams: true, coalition: true, party: 'coalition', map: 2, maxSeats: 8, bots,
+        const room = extra => Object.assign({ t: 'room', code: 'ABCD', host: 'p1', rounds: 8, teams: true, coalition: true, party: 'coalition', map: 1, maxSeats: 8, bots,
             start: { ok: true, msg: '' }, players: COALITION_SEATS }, extra || {});
         hear({ t: 'joined', id: 'secret', publicId: 'p1', room: 'ABCD', seat: 0, palette: null, started: false, factions, invites: [] });
         hear(room());
@@ -1078,13 +1075,7 @@ screen('coal-lobby-2', 'клиент: настоящие FSNet и FSGame — т�
         if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'teams' })) return 'кнопка «2×2» отправила ' + JSON.stringify(lastOf('options'));
         modeButton('4–8').click();
         if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', mode: 'coalition' })) return 'кнопка «Коалиция» отправила ' + JSON.stringify(lastOf('options'));
-        const mapButtons = buttons().filter(b => /fs-map-choice/.test(b.className));
-        if (mapButtons.length !== 2) return 'кнопок карты ' + mapButtons.length;
-        if (!/is-selected/.test(mapButtons[1].className) || /is-selected/.test(mapButtons[0].className)) return 'список комнаты (карта 2) не подсветил вторую карту';
-        mapButtons[0].click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 1 })) return 'кнопка первой карты отправила ' + JSON.stringify(lastOf('options'));
-        mapButtons[1].click();
-        if (JSON.stringify(lastOf('options')) !== JSON.stringify({ t: 'options', map: 2 })) return 'кнопка второй карты отправила ' + JSON.stringify(lastOf('options'));
+        if (buttons().some(b => /fs-map-choice/.test(b.className))) return 'в списке комнаты остались кнопки карты: карта «Коалиции» одна';
         // Мест в комнате восемь: при шести хозяин ещё может добавить бота.
         if (!buttons().some(b => /fs-add-bot/.test(b.className))) return 'в комнате «Коалиции» на восемь мест при шести игроках нет «Добавить бота»';
         const choices = buttonsOf(nodesWithClass(FSUI.modernRoot, 'fs-team-pick')[0]);
@@ -1169,7 +1160,7 @@ screen('coal-hud-1', 'панель участников «Коалиции»: п
     if (!textsOf(score[0]).includes('3 / 3') || !textsOf(score[1]).includes('0 / 3') || !textsOf(score[2]).includes('0 / 3')) return 'счёт команд: ' + score.map(c => textsOf(c).join('|')).join(' ; ');
     // Четыре команды: четвёртая рисуется своим классом.
     const eight = ['эльдары', 'орки', 'некроны', 'тираниды', 'космодесант', 'империя-тау', 'инквизиция', 'сестры-битвы'].map((faction, i) => ({ faction, name: 'И' + i, id: 'p' + i }));
-    const st4 = FS_RULES.newReadyGame({ seed: 'coal-hud-4', players: eight, teams: [0, 1, 2, 3, 0, 1, 2, 3], coalition: { map: 2 } });
+    const st4 = FS_RULES.newReadyGame({ seed: 'coal-hud-4', players: eight, teams: [0, 1, 2, 3, 0, 1, 2, 3], coalition: { map: 1 } });
     FSUI.update(FS_RULES.view(st4, 0), SCREEN_CTX);
     const score4 = nodesWithClass(FSUI.modernRoot, 'fs-team-score-cell');
     if (score4.length !== 4 || !/is-team-d/.test(score4[3].className)) return 'у четырёх команд ячеек ' + score4.length + ' и четвёртая без своего класса';
@@ -3670,6 +3661,7 @@ screen('coal-deploy-1', 'панель развёртывания «Коалиц�
         const res = FS_RULES.apply(st, 0, { type: 'resolveOrder', system: sys.id });
         if (!res.ok) throw new Error('приказ не раскрыт: ' + res.error);
         FS_RULES.apply(st, 0, { type: 'deployStructures' });
+        if (coalition) FS_RULES.apply(st, 2, { type: 'deployStructures' });   // обе кнопки — шаг построек открыт
         return { st, sys, pos };
     };
     const sent = [];

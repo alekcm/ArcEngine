@@ -512,7 +512,7 @@ class OperationsRules {
             OrderTally.of(order).setAbilitySeat(named);
             Question.of(state).close();
             this.engine.log(state, seat, state.players[seat].name + ' называет ' + state.players[named].name + ': его способность фракции играется в этом приказе.');
-            return this.engine.cmdFinishDominate(state, OrderContext.of(order).seat, {});
+            return this.engine.cmdFinishDominate(state, OrderContext.of(order).seat, { resumed: true });
         }
         if (pending && pending.ctx && pending.ctx.buyUpgrade) {
             if (!Question.of(state).answers(seat)) return { ok: false, error: 'Сейчас не ваш ход.' };
