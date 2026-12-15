@@ -70,6 +70,8 @@ const EUContentUI = {
         const seat = (view.seats || []).find(s => s.seat === pending.seat);
         return `<section class="content-event" aria-live="polite"><h3>${esc(pending.title)}</h3>
             <p>${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && seat.name || pending.seat)}</p>
+            ${pending.summary ? `<p class="content-instruction">${esc(pending.summary)}</p>` : ''}
+            ${pending.canWithdraw ? `<button type="button" data-withdraw-diplomacy="${esc(pending.id)}">Отозвать предложение · без затрат</button>` : ''}
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : ''}</section>`;
     },
     /** Paid relations and Forge use only the server's eligible target lists. */
@@ -85,13 +87,50 @@ const EUContentUI = {
         return `<section class="content-diplomacy"><h3>Дипломатические отношения</h3>
             <p><strong>Браки · ${d.marriages.length}/${d.maxMarriages}</strong><small>${partners(d.marriages, d.disputed)}</small></p>
             <p><strong>Союзы · ${d.alliances.length}/${d.maxAlliances}</strong><small>${partners(d.alliances)}</small></p>
-            <small>Соглашения с игроками требуют их согласия и мира у обеих держав. Плата списывается после принятия.</small>
+            <small>Все части соглашения требуют согласия другой стороны. Плата списывается только после принятия. Во время войны разрешена только денежная помощь.</small>
+            ${this.diplomaticTrades(view)}
             ${form('royalMarriage', 'Брак с игроком · 1 DIP', opts.marriage.map(id => ({ id, name: name(id), combined: opts.combined.includes(id) })),
                 '<label>Тип карты за брак<select data-relation-deck><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select></label><label class="relation-combined"><input type="checkbox" data-relation-alliance disabled>Также союз · ещё 1 DIP, тот же ход</label>')}
             ${form('alliance', 'Союз с игроком · 1 DIP', opts.alliance.map(id => ({ id, name: name(id) })))}
             ${form('forgeAlliance', 'Forge Alliance · союз с NPR', opts.forge.map(r => ({ id: r.id, name: r.name + ' · ' + r.price + ' DIP' })))}
             <small>Для Forge нужны свободный жетон, минимум 2 влияния и мир; для перехвата — строго больше влияния, чем у прежнего союзника.</small>
         </section>`;
+    },
+    /** Monetary/territorial agreements use one partner and one saved consent.
+     * All candidates, costs and limits below come from the server projection. */
+    diplomaticTrades(view) {
+        const d = view.diplo?.transactions, esc = v => this.escape(v), me = view.mats?.[view.you?.seat];
+        if (!d || !me) return '';
+        const parties = d.partners || [], name = id => Object.values(view.mats).find(m => m.id === id)?.name || id;
+        return `<details class="diplomatic-transactions" ${parties.length ? 'open' : ''}><summary>Деньги и провинции · сделка с игроком</summary>
+            ${!parties.length ? '<small>Доступно в ваш ход с другой человеческой PR, после завершения текущего решения.</small>' : `<form data-diplomatic-deal>
+            <label>Другая держава<select data-deal-realm required><option value="">Выберите…</option>${parties.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+            ${parties.map(p => `<fieldset data-deal-party="${esc(p.id)}" hidden disabled><legend>${esc(p.name)}</legend>
+                <label>Транзакция<select data-deal-mode><option value="support">Денежная помощь</option>${p.peace ? `<option value="provinces" ${p.provinces.length ? '' : 'disabled'}>Купить / продать провинции${p.provinces.length ? '' : ' · нет доступных'}</option>` : ''}</select></label>
+                <div data-deal-section="support"><label>Направление<select data-deal-direction>
+                    <option value="${esc(me.id)}" data-max="${p.give}">Дать дукаты · до ${p.give}</option>
+                    <option value="${esc(p.id)}" data-max="${p.receive}">Получить дукаты · до ${p.receive}</option></select></label>
+                    <label>Дукаты<input data-deal-amount type="number" step="1" min="1" max="${p.give}" value="1" required></label>
+                    <small>Активный игрок платит ${d.supportPower} DIP за каждые ${d.perDip} дукатов с округлением вверх — в любом направлении.</small></div>
+                <div data-deal-section="provinces" hidden><small>Каждая провинция: ${d.minPrice}–${d.maxPrice} дукатов. Каждая сторона: ${d.adm} ADM за всё соглашение. Покупателю нужна Claim (или Core-токен) в каждой области. Цены списываются в порядке строк; стрелки меняют порядок.</small>
+                    <div data-deal-sales>${p.provinces.map(r => `<article class="deal-province"><label class="deal-province-title"><input type="checkbox" data-deal-province="${esc(r.province)}" data-deal-seller="${esc(r.seller)}"><span>${esc(r.label)}</span></label>
+                        <small>Tax ${r.tax}${r.prestigeLoss ? ' · Core продавца: −' + r.prestigeLoss + ' престижа' : ''}${r.unrest ? ' · Unrest сохраняется' : ''}</small>
+                        <div class="deal-province-price"><label>Цена<input data-deal-price type="number" step="1" min="${d.minPrice}" max="${d.maxPrice}" value="${d.minPrice}" required disabled></label>
+                        <button type="button" data-deal-up aria-label="Выше: ${esc(r.province)}">↑</button><button type="button" data-deal-down aria-label="Ниже: ${esc(r.province)}">↓</button></div></article>`).join('')}</div>
+                    <small>Оккупированные и повстанческие провинции, вассалы и столицы не предлагаются. Передача столицы пока не поддерживается.</small></div>
+                ${p.peace ? `<div class="deal-addons"><small>Можно добавить к той же сделке с ${esc(name(p.id))}:</small>
+                    <label class="relation-combined"><input type="checkbox" data-deal-marriage ${p.marriage ? '' : 'data-unavailable disabled'}>Брак · ${d.marriagePower} DIP${p.marriage ? '' : ' · недоступен'}</label>
+                    <label class="relation-combined"><input type="checkbox" data-deal-alliance ${p.alliance ? '' : 'data-unavailable disabled'}>Союз · ${d.alliancePower} DIP${p.alliance ? '' : ' · недоступен'}</label>
+                    <label>Тип необязательной карты за брак<select data-deal-deck disabled><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select></label></div>` : '<small>Одна из держав воюет: только денежная помощь, без брака, союза и продажи провинций.</small>'}
+            </fieldset>`).join('')}
+            <small>Помощь и продажу провинций нельзя объединить. Другая сторона увидит все цены и последствия до согласия; отказ ничего не списывает.</small>
+            <button type="submit" data-deal-submit disabled>Предложить соглашение</button><small class="content-error" role="status"></small></form>`}</details>`;
+    },
+    diplomacySummary(deal, name = id => id) {
+        const parts = (deal.types || []).map(t => t === 'marriage' ? 'брак' : 'союз');
+        if (deal.support) parts.push(name(deal.support.from) + ' передаёт ' + deal.support.amount + ' дукатов');
+        if (deal.provinces?.length) parts.push(deal.provinces.map(r => r.province + ': ' + name(r.seller) + ' → ' + name(r.buyer) + ', ' + r.price + ' дукатов').join('; '));
+        return name(deal.target) + (parts.length ? ' · ' + parts.join(' · ') : '');
     },
     /** Trade projections are server-authored just like Event choices. A tie
      * stays visibly unresolved until its owner answers the shared saved form. */
@@ -138,6 +177,46 @@ const EUContentUI = {
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const button of root.querySelectorAll('[data-withdraw-diplomacy]')) button.addEventListener('click', () => send({ t: 'withdrawDiplomacy', event: button.dataset.withdrawDiplomacy }));
+        for (const form of root.querySelectorAll('[data-diplomatic-deal]')) {
+            const realm = form.querySelector('[data-deal-realm]'), parties = [...form.querySelectorAll('[data-deal-party]')], submit = form.querySelector('[data-deal-submit]');
+            const current = () => parties.find(p => p.dataset.dealParty === realm.value);
+            const refresh = () => {
+                for (const p of parties) {
+                    p.hidden = p.dataset.dealParty !== realm.value; p.disabled = p.hidden;
+                    const mode = p.querySelector('[data-deal-mode]').value;
+                    for (const section of p.querySelectorAll('[data-deal-section]')) {
+                        section.hidden = section.dataset.dealSection !== mode;
+                        for (const input of section.querySelectorAll('select, input, button')) input.disabled = section.hidden;
+                    }
+                    for (const row of p.querySelectorAll('.deal-province')) row.querySelector('[data-deal-price]').disabled = mode !== 'provinces' || !row.querySelector('[data-deal-province]').checked;
+                    const direction = p.querySelector('[data-deal-direction]'), amount = p.querySelector('[data-deal-amount]');
+                    amount.max = direction.selectedOptions[0].dataset.max;
+                    const deck = p.querySelector('[data-deal-deck]'); if (deck) deck.disabled = !p.querySelector('[data-deal-marriage]').checked;
+                }
+                const p = current();
+                submit.disabled = !p || (p.querySelector('[data-deal-mode]').value === 'provinces'
+                    ? !p.querySelector('[data-deal-province]:checked') : Number(p.querySelector('[data-deal-amount]').max) < 1);
+            };
+            form.addEventListener('change', refresh);
+            for (const button of form.querySelectorAll('[data-deal-up], [data-deal-down]')) button.addEventListener('click', () => {
+                const row = button.closest('.deal-province'), prev = row.previousElementSibling, next = row.nextElementSibling;
+                if (button.hasAttribute('data-deal-up') && prev) row.parentElement.insertBefore(row, prev);
+                else if (button.hasAttribute('data-deal-down') && next) row.parentElement.insertBefore(next, row);
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault(); const p = current(); if (!p || !form.checkValidity()) return;
+                const mode = p.querySelector('[data-deal-mode]').value, marriage = p.querySelector('[data-deal-marriage]'), alliance = p.querySelector('[data-deal-alliance]');
+                const command = { t: 'diplomacy', realm: realm.value,
+                    ...(marriage?.checked && !marriage.disabled ? { marriage: true, deck: p.querySelector('[data-deal-deck]').value } : {}),
+                    ...(alliance?.checked && !alliance.disabled ? { alliance: true } : {}) };
+                if (mode === 'support') Object.assign(command, { support: { from: p.querySelector('[data-deal-direction]').value, amount: Number(p.querySelector('[data-deal-amount]').value) } });
+                else Object.assign(command, { provinces: [...p.querySelectorAll('[data-deal-province]:checked')].map(input => ({
+                    province: input.dataset.dealProvince, seller: input.dataset.dealSeller, price: Number(input.closest('.deal-province').querySelector('[data-deal-price]').value) })) });
+                send(command);
+            });
+            refresh();
+        }
         for (const form of root.querySelectorAll('[data-relation-action]')) {
             const realm = form.querySelector('[data-relation-realm]'), alliance = form.querySelector('[data-relation-alliance]');
             if (alliance) realm.addEventListener('change', () => {

@@ -50,6 +50,7 @@ const EURules = {
     canPlayCard: null,
     relationSupply: null,
     diplomacyOptions: null,
+    diplomaticTrades: null,
     marriageTargetEligible: null,
     nprAllianceInfo: null,
     actionCardPrice: null,
@@ -315,7 +316,7 @@ const EURules = {
         if (scenarioRefusal) return { ok: false, reason: scenarioRefusal, changed: false };
         const def = this.INTENTS[name];
         if (!def) return { ok: false, reason: 'неизвестная команда: ' + String(name), changed: false };
-        if (state.contentEvent && !['answerEvent', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name))) {
+        if (state.contentEvent && !['answerEvent', 'withdrawDiplomacy', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name))) {
             return { ok: false, reason: 'сначала завершите решения общего события', changed: false };
         }
         if (!state.contentEvent && state.trade?.seat != null && state.trade.cards?.length && !['tradePay', 'say', 'undo'].includes(name)) {
@@ -6492,6 +6493,10 @@ function paidRelationReason(state, mat, target, types, deck) {
     if (!realmAtPeace(state, mat) || !realmAtPeace(state, other)) return 'идёт война: обе державы должны быть в мире';
     if (types.includes('marriage') && !['ADM', 'DIP', 'MIL'].includes(deck)) return 'выберите тип карты: ADM, DIP или MIL';
     for (const type of types) {
+        const t = type === 'marriage' ? 'royalMarriage' : 'alliance';
+        if ((scenarioOf(state)?.rules?.disabled || []).includes(t)) return 'часть соглашения отключена правилами сценария';
+        const restricted = scenarioCommandReason(state, { t, realm: target }, seatOfRealm(state, mat.id));
+        if (restricted) return restricted;
         const list = type === 'marriage' ? 'marriages' : 'alliances';
         if ([mat, other].some(m => (m[list] || []).some(t => marriageRealmOf(t) === (m === mat ? target : mat.id)))) return 'отношение уже заключено';
         const full = [mat, other].find(m => relationSupply(state, m, type).needed);
@@ -6503,22 +6508,186 @@ function paidRelationReason(state, mat, target, types, deck) {
     return null;
 }
 function beginPaidRelations(state, cmd, ctx, type) {
+    const allowed = type === 'marriage' ? ['t', 'realm', 'deck', 'alliance'] : ['t', 'realm', 'deck', 'marriage'];
+    if (Object.keys(cmd).some(k => !allowed.includes(k))) return { ok: false, reason: 'лишние параметры соглашения' };
+    return beginDiplomaticDeal(state, { t: 'diplomacy', realm: cmd.realm, deck: cmd.deck,
+        marriage: type === 'marriage' || !!cmd.marriage, alliance: type === 'alliance' || !!cmd.alliance }, ctx);
+}
+
+/** §2 Own is stricter than a Town's lawful owner: Unrest is allowed, but a
+ * Vassal/Rebel/Occupied/foreign Town on that Province prevents a sale. The
+ * logical Colony and Town forms both retain their markers when transferred.
+ * Capital sales stay explicitly unsupported until a printed procedure for
+ * retaining/relocating that PR's Capital is confirmed; never invent a city. */
+function diplomaticProvince(state, seller, name, rows = EUSiege.provinces(state)) {
+    const canon = raw => EUGeography.provinceName(raw, state) || EUGeography.areaName(raw, state) || raw;
+    const id = canon(name), key = t => canon(t.name || t.area), same = t => key(t) === id;
+    const row = rows.find(r => r.owner === seller.id && canon(r.name) === id && ['town', 'colony'].includes(r.kind));
+    if (!row || row.capital || !row.area || EURules.isOffLimits(state, row.name) || EURules.isOffLimits(state, row.area)) return null;
+    if (!EUGeography.province(row.name, state) && !EUGeography.area(row.area, state)?.territory) return null;
+    for (const m of Object.values(state.mats || {})) {
+        if ((m.vassals || []).some(same) || (m.occupied || []).some(same) || [...(m.rebels || []), ...(m.rebelTowns || [])].some(same)) return null;
+        const tokens = [...(m.towns || []), ...(m.colonies || [])].filter(same);
+        if (tokens.some(t => m !== seller || t.rebel || t.occupiedBy || t.occupied)) return null;
+    }
+    const towns = (seller.towns || []).filter(same), colonies = (seller.colonies || []).filter(same);
+    return { ...row, name: id, towns, colonies,
+        core: missionIsCore(state, id, seller.id), tax: EUSiege.taxValue(row),
+        // The quoted token state is private, durable and compared before consent
+        // commits. No silently changed Size, Unrest or Core status is bought.
+        stamp: JSON.stringify({ towns, colonies }) };
+}
+function diplomaticRelationPrice(types) {
+    return types.reduce((n, t) => n + (t === 'marriage' ? EURulesData.DIPLO.MARRIAGE_POWER : EURulesData.DIPLO.ALLIANCE_POWER), 0);
+}
+/** A pure quote. A sale list can contain both directions; its explicit order
+ * permits sale proceeds to finance a later purchase, but never a negative
+ * Treasury or an unspecified netting/credit facility. All rows settle atomically.
+ * @returns {any} */
+function diplomaticDealPlan(state, mat, cmd) {
+    const bad = reason => ({ ok: false, reason }), cfg = EURulesData.DIPLO;
+    if (!mat || !cmd || Object.keys(cmd).some(k => !['t', 'realm', 'marriage', 'alliance', 'deck', 'support', 'provinces'].includes(k))) return bad('лишние параметры соглашения');
+    const other = matOf(state, cmd.realm);
+    if (!other || other === mat || (state.retired || []).some(r => [mat.id, other.id].includes(r.realm))) return bad('нужна другая действующая PR');
+    if (['marriage', 'alliance'].some(k => cmd[k] !== undefined && typeof cmd[k] !== 'boolean') || cmd.deck !== undefined && typeof cmd.deck !== 'string') return bad('неверные параметры отношений');
+    const types = ['marriage', 'alliance'].filter(t => cmd[t]), deck = String(cmd.deck || 'DIP').toUpperCase();
+    if (!['ADM', 'DIP', 'MIL'].includes(deck)) return bad('выберите тип карты: ADM, DIP или MIL');
+    const sales = cmd.provinces === undefined ? [] : cmd.provinces;
+    if (!Array.isArray(sales)) return bad('продажи должны быть списком провинций');
+    const support = cmd.support;
+    if (support !== undefined && (!support || typeof support !== 'object' || Array.isArray(support)
+        || Object.keys(support).some(k => !['from', 'amount'].includes(k)) || ![mat.id, other.id].includes(support.from)
+        || !Number.isSafeInteger(support.amount) || support.amount <= 0)) return bad('поддержка: укажите сторону и положительное целое число дукатов');
+    if (support && sales.length) return bad('Monetary Support и Buy/Sell Provinces нельзя сочетать в одном ходе');
+    if (!types.length && !support && !sales.length) return bad('в соглашении нет транзакции');
+    if ((support || sales.length) && (mat.bot || other.bot)) return bad('бот не использует Treasury/ADM и не участвует в денежных или территориальных сделках PR');
+    if ((types.length || sales.length) && (!realmAtPeace(state, mat) || !realmAtPeace(state, other))) return bad('идёт война: разрешена только Monetary Support');
+    if (types.length) {
+        const reason = paidRelationReason(state, mat, other.id, types, deck);
+        if (reason) return bad(reason);
+    }
+    const dip = diplomaticRelationPrice(types) + (support ? Math.ceil(support.amount / cfg.SUPPORT_DUCATS_PER_DIP) * cfg.SUPPORT_POWER : 0);
+    if (mat.monarch.dip < dip) return bad('не хватает DIP: требуется ' + dip);
+    const adm = sales.length ? cfg.SALE_PARTY_ADM : 0;
+    if (adm && [mat, other].some(m => m.monarch.adm < adm)) return bad('обе стороны должны заплатить ' + adm + ' ADM');
+    const money = { [mat.id]: mat.ducats, [other.id]: other.ducats }, prestige = { [mat.id]: 0, [other.id]: 0 };
+    if (support) {
+        if (money[support.from] < support.amount) return bad('у передающей стороны недостаточно дукатов');
+        money[support.from] -= support.amount; money[support.from === mat.id ? other.id : mat.id] += support.amount;
+    }
+    const quoted = [], seen = new Set(), rows = sales.length ? EUSiege.provinces(state) : [];
+    for (const sale of sales) {
+        if (!sale || typeof sale !== 'object' || Array.isArray(sale) || Object.keys(sale).some(k => !['province', 'seller', 'price'].includes(k))
+            || typeof sale.province !== 'string' || ![mat.id, other.id].includes(sale.seller) || !Number.isSafeInteger(sale.price)
+            || sale.price < cfg.SALE_MIN_DUCATS || sale.price > cfg.SALE_MAX_DUCATS) return bad('для каждой провинции нужны продавец и цена от ' + cfg.SALE_MIN_DUCATS + ' до ' + cfg.SALE_MAX_DUCATS);
+        const seller = matOf(state, sale.seller), buyer = seller === mat ? other : mat, row = diplomaticProvince(state, seller, sale.province, rows);
+        if (!row) return bad('для сделки нужна собственная свободная провинция; продажа столиц пока не поддерживается: ' + sale.province);
+        if (seen.has(row.name)) return bad('провинция указана несколько раз'); seen.add(row.name);
+        if (!effectiveClaims(buyer).includes(String(row.area).toUpperCase())) return bad('покупателю нужна Claim в ' + row.area);
+        if (money[buyer.id] < sale.price) return bad('покупателю не хватает дукатов на ' + row.name + ' в выбранном порядке сделок');
+        money[buyer.id] -= sale.price; money[seller.id] += sale.price;
+        const loss = row.core ? row.tax * cfg.SALE_CORE_PRESTIGE_PER_TAX : 0;
+        prestige[seller.id] -= loss;
+        quoted.push({ province: row.name, seller: seller.id, buyer: buyer.id, area: row.area, price: sale.price,
+            size: row.size, tax: row.tax, core: row.core, prestigeLoss: loss, stamp: row.stamp,
+            unrest: row.towns.concat(row.colonies).some(t => t.unrest), territory: !!row.territory });
+    }
+    if (quoted.length) {
+        // Use the same physical Town accounting as scoring, including paired
+        // Small Town substitutes for Large and the forty-Small overflow pieces.
+        const projected = new Map([mat, other].map(m => [m.id, { ...m, towns: m.towns.slice(), colonies: (m.colonies || []).slice() }]));
+        transferDiplomaticProvinces(state, quoted, id => projected.get(id));
+        for (const m of projected.values()) if (townPiecesInPlay(state, m).vassals > EURulesData.MAT.VASSAL_SUPPLY) return bad('у покупателя нет жетонов для новых владений');
+    }
+    const request = { t: 'diplomacy', realm: other.id, marriage: types.includes('marriage'), alliance: types.includes('alliance'), deck,
+        ...(support ? { support: { from: support.from, amount: support.amount } } : {}),
+        ...(quoted.length ? { provinces: quoted.map(r => ({ province: r.province, seller: r.seller, price: r.price })) } : {}) };
+    return { ok: true, request, quote: { from: mat.id, target: other.id, types, deck, dip, adm,
+        support: support ? { from: support.from, amount: support.amount } : null, provinces: quoted, prestige,
+        ducats: { [mat.id]: money[mat.id] - mat.ducats, [other.id]: money[other.id] - other.ducats } } };
+}
+/** Transfer existing board state, never rewards for conquest, Claims, fresh
+ * troops, free Unrest removal or a new Capital for the buyer. */
+function transferDiplomaticProvinces(state, sales, getMat = id => matOf(state, id)) {
+    for (const sale of sales) {
+        const seller = getMat(sale.seller), buyer = getMat(sale.buyer);
+        const same = t => (EUGeography.provinceName(t.name || t.area, state) || EUGeography.areaName(t.name || t.area, state) || t.name || t.area) === sale.province;
+        const towns = (seller.towns || []).filter(same), colonies = (seller.colonies || []).filter(same);
+        seller.towns = (seller.towns || []).filter(t => !same(t)); seller.colonies = (seller.colonies || []).filter(t => !same(t));
+        buyer.towns = (buyer.towns || []).concat(towns.map(t => ({ ...t })));
+        buyer.colonies = (buyer.colonies || []).concat(colonies.map(t => ({ ...t })));
+    }
+}
+function diplomaticDealLabel(state, quote) {
+    const cfg = EURulesData.DIPLO, lines = ['Соглашение: ' + realmTitle(quote.from) + ' ↔ ' + realmTitle(quote.target) + '. Принять все условия?'];
+    if (quote.types.length) lines.push(quote.types.map(t => t === 'marriage' ? 'Королевский брак' : 'Союз').join(' + '));
+    if (quote.types.includes('marriage')) lines.push('Каждый может взять карту ' + quote.deck + ' (тип выбрал активный игрок).');
+    if (quote.support) lines.push('Поддержка: ' + realmTitle(quote.support.from) + ' → ' + realmTitle(quote.support.from === quote.from ? quote.target : quote.from) + ' · ' + quote.support.amount + ' дукатов.');
+    for (const r of quote.provinces) lines.push(realmTitle(r.seller) + ' продаёт ' + r.province + ' (' + r.area + ', Tax ' + r.tax + ') → ' + realmTitle(r.buyer) + ' за ' + r.price + ' дукатов'
+        + (r.prestigeLoss ? '; продавец теряет ' + r.prestigeLoss + ' Prestige за Core' : '') + (r.unrest ? '; Unrest сохраняется' : '') + '.');
+    if (quote.provinces.length) for (const id of [quote.from, quote.target]) lines.push('Итого ' + realmTitle(id) + ': '
+        + (quote.ducats[id] > 0 ? '+' : '') + quote.ducats[id] + ' дукатов; ' + quote.prestige[id] + ' Prestige.');
+    lines.push('Активный игрок: ' + quote.dip + ' DIP' + (quote.adm ? '; каждый участник: ' + cfg.SALE_PARTY_ADM + ' ADM.' : '.'));
+    lines.push('Все части соглашения — вместе, после вашего согласия.');
+    return lines.join('\n');
+}
+function beginDiplomaticDeal(state, cmd, ctx) {
     const gate = myMat(state, ctx.seat);
     if (!gate.mat) return { ok: false, reason: gate.error };
-    if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-    const mat = gate.mat, types = type === 'marriage' ? ['marriage', ...(cmd.alliance ? ['alliance'] : [])] : ['alliance', ...(cmd.marriage ? ['marriage'] : [])];
-    const deck = String(cmd.deck || 'DIP').toUpperCase(), reason = paidRelationReason(state, mat, cmd.realm, types, deck);
-    if (reason) return { ok: false, reason };
+    if (!isActive(state, ctx.seat) || gate.mat.hasPassed || battleAt(state)) return { ok: false, reason: 'сейчас нельзя выполнить дипломатическое действие' };
     if (state.contentEvent) return { ok: false, reason: 'сначала завершите текущее решение' };
-    const task = { who: cmd.realm, scope: 'root', step: { op: 'choice', label: realmTitle(mat.id) + ': принять ' + types.map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ') + '?', choices: [
-        { id: 'no', label: 'Отклонить — без затрат и без новых жетонов', steps: [] },
-        { id: 'yes', label: 'Принять соглашение', steps: [{ op: 'paidRelations', from: mat.id, target: cmd.realm, types, deck, seat: ctx.seat }] },
+    const planned = diplomaticDealPlan(state, gate.mat, cmd); if (!planned.ok) return planned;
+    const quote = planned.quote, offer = { ...quote, contract: 1, request: planned.request, accepted: false };
+    const task = { who: quote.target, scope: 'root', step: { op: 'choice', label: diplomaticDealLabel(state, quote), choices: [
+        { id: 'no', label: 'Отклонить всё — без затрат и без изменений', steps: [] },
+        { id: 'yes', label: 'Принять всё соглашение', steps: [{ op: 'diplomaticDeal' }] },
     ] } };
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'diplomacy', id: 'DIPLOMACY:' + (state.seq + 1),
-        title: 'Дипломатическое соглашение · ' + realmTitle(mat.id), actor: ctx.seat, qseq: 0, question: null,
-        memory: { root: {} }, tasks: [task], steps: [], offer: { from: mat.id, target: cmd.realm, types, deck, accepted: false } };
+        title: 'Дипломатическое соглашение · ' + realmTitle(gate.mat.id), actor: ctx.seat, qseq: 0, question: null,
+        memory: { root: {} }, tasks: [task], steps: [], offer };
     return scriptRun(state);
 }
+EURules.add('diplomacy', {
+    hint: 'предложить одной PR отношения, денежную поддержку или покупку/продажу провинций',
+    fields: { realm: 'string', marriage: 'bool?', alliance: 'bool?', deck: 'string?', support: 'object?', provinces: 'array?' },
+    apply(state, cmd, ctx) { return beginDiplomaticDeal(state, cmd, ctx); },
+});
+EURules.add('withdrawDiplomacy', {
+    hint: 'отозвать своё ещё не принятое дипломатическое предложение', fields: { event: 'string' },
+    apply(state, cmd, ctx) {
+        const p = state.contentEvent;
+        if (Object.keys(cmd).some(k => !['t', 'event'].includes(k)) || p?.source !== 'diplomacy' || p.id !== cmd.event
+            || p.actor !== ctx.seat || p.offer.accepted) return { ok: false, reason: 'нельзя отозвать это предложение' };
+        p.withdrawn = true; return scriptFinish(state);
+    },
+});
+/** The primary HUD and the legacy panel receive exactly the same eligible
+ * human partners, sales, relation add-ons and printed numeric limits. */
+EURules.diplomaticTrades = function diplomaticTrades(state, seat) {
+    const mat = state.mats[seat], cfg = EURulesData.DIPLO;
+    const result = { partners: [], perDip: cfg.SUPPORT_DUCATS_PER_DIP, supportPower: cfg.SUPPORT_POWER, marriagePower: cfg.MARRIAGE_POWER, alliancePower: cfg.ALLIANCE_POWER, minPrice: cfg.SALE_MIN_DUCATS, maxPrice: cfg.SALE_MAX_DUCATS, adm: cfg.SALE_PARTY_ADM };
+    if (!mat || mat.bot || mat.hasPassed || !isActive(state, seat) || state.contentEvent || battleAt(state)) return result;
+    const rows = EUSiege.provinces(state);
+    for (const other of Object.values(state.mats).filter(m => m !== mat && !m.bot && !(state.retired || []).some(r => r.realm === m.id))) {
+        const peace = realmAtPeace(state, mat) && realmAtPeace(state, other), provinces = [];
+        if (peace && [mat, other].every(m => m.monarch.adm >= cfg.SALE_PARTY_ADM)) for (const seller of [mat, other]) {
+            const buyer = seller === mat ? other : mat;
+            for (const raw of rows.filter(r => r.owner === seller.id)) {
+                const r = diplomaticProvince(state, seller, raw.name, rows);
+                if (!r || !effectiveClaims(buyer).includes(String(r.area).toUpperCase())) continue;
+                provinces.push({ province: r.name, seller: seller.id, buyer: buyer.id, area: r.area, tax: r.tax, size: r.size,
+                    prestigeLoss: r.core ? r.tax * cfg.SALE_CORE_PRESTIGE_PER_TAX : 0, unrest: r.towns.concat(r.colonies).some(t => t.unrest),
+                    label: r.name + ' · ' + r.area + ' · ' + (seller === mat ? 'Продать' : 'Купить') });
+            }
+        }
+        result.partners.push({ id: other.id, name: other.name, peace, provinces,
+            give: Math.max(0, Math.min(Math.floor(mat.ducats), Math.floor(mat.monarch.dip / cfg.SUPPORT_POWER) * cfg.SUPPORT_DUCATS_PER_DIP)),
+            receive: Math.max(0, Math.min(Math.floor(other.ducats), Math.floor(mat.monarch.dip / cfg.SUPPORT_POWER) * cfg.SUPPORT_DUCATS_PER_DIP)),
+            marriage: !paidRelationReason(state, mat, other.id, ['marriage'], 'DIP'), alliance: !paidRelationReason(state, mat, other.id, ['alliance'], 'DIP') });
+    }
+    return result;
+};
+
 EURules.add('royalMarriage', {
     hint: 'предложить брак PR: 1 DIP, с согласием обеих сторон; можно добавить союз',
     fields: { realm: 'string', deck: 'string?', alliance: 'bool?' },
@@ -14992,6 +15161,9 @@ function scriptBegin(state, card, slot, seat, cmd) {
 function scriptView(state, seat) {
     const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle };
+    if (p.source === 'diplomacy' && p.actor === seat && !p.offer.accepted) {
+        Object.assign(out, { canWithdraw: true, summary: p.offer.contract === 1 ? diplomaticDealLabel(state, p.offer) : q?.task.step.label });
+    }
     if (!q || seat !== q.seat) return out;
     const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
         : q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
@@ -15003,6 +15175,11 @@ function scriptView(state, seat) {
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
     return { ...out, decision: { token: q.token, text: label, variants } };
+}
+function diplomaticDealLog(offer) {
+    if (offer.contract !== 1) return offer;
+    const { request, contract, provinces, ...visible } = offer;
+    return { ...visible, provinces: provinces.map(({ stamp, ...row }) => row) };
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
@@ -15016,8 +15193,8 @@ function scriptFinish(state) {
             if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
             next = advanceTurn(state, p.actor).data.seat ?? null;
         }
-        EURules.log(state, { kind: p.source === 'actionCard' ? 'playCard' : accepted ? 'diplomacy' : 'diplomacyDeclined',
-            data: { ...(p.actionCard || p.offer), seat: p.actor, steps: p.steps, next } }, p.actor);
+        EURules.log(state, { kind: p.source === 'actionCard' ? 'playCard' : accepted ? 'diplomacy' : p.withdrawn ? 'diplomacyWithdrawn' : 'diplomacyDeclined',
+            data: { ...(p.actionCard || (accepted ? diplomaticDealLog(p.offer) : { from: p.offer.from, target: p.offer.target })), seat: p.actor, steps: p.steps, next } }, p.actor);
         return { ok: true };
     }
     if (p.source === 'peaceAftermath') {
@@ -15210,6 +15387,13 @@ function scriptWarAllowed(state, who, target, step = {}) {
     if (fixed?.includes(who) && fixed.includes(target)) return false;
     return true;
 }
+function queueDiplomaticCards(state, task, deal) {
+    if (!deal.types.includes('marriage')) return;
+    for (const who of [deal.from, deal.target]) if (!matOf(state, who)?.bot) scriptQueue(state, [{ op: 'choice', label: 'Брак: взять карту ' + deal.deck + ' (тип выбран активным игроком)?', choices: [
+        { id: 'yes', label: 'Взять карту ' + deal.deck, steps: [{ op: 'draw', deck: deal.deck }] },
+        { id: 'no', label: 'Не брать карту', steps: [] },
+    ] }], task, who);
+}
 function scriptSimpleEffect(state, task) {
     if (task.step.op === 'acceptPeace') {
         const p = state.contentEvent, offer = p.offer, mat = matOf(state, offer.from), war = warBetween(state, offer.from, offer.enemy);
@@ -15220,6 +15404,30 @@ function scriptSimpleEffect(state, task) {
         return true;
     }
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
+    if (s.op === 'diplomaticDeal') {
+        const offer = p.offer, from = state.mats[p.actor];
+        if (p.source !== 'diplomacy' || offer?.contract !== 1 || offer.accepted || task.who !== offer.target
+            || from?.id !== offer.from || !isActive(state, p.actor) || from.hasPassed) throw new Error('соглашение больше недоступно');
+        const planned = diplomaticDealPlan(state, from, offer.request);
+        if (!planned.ok) throw new Error(planned.reason);
+        const quote = planned.quote;
+        const { contract, request, accepted, ...savedQuote } = offer;
+        if (JSON.stringify(quote) !== JSON.stringify(savedQuote)) throw new Error('условия провинций или цена изменились: требуется новое предложение');
+        const other = matOf(state, quote.target);
+        from.monarch.dip -= quote.dip;
+        for (const owner of [from, other]) { owner.monarch.adm -= quote.adm; owner.ducats += quote.ducats[owner.id]; owner.prestige = (owner.prestige || 0) + quote.prestige[owner.id]; }
+        // Relations first, before the agreed ownership changes. The entire
+        // command rolls back if any shared token lifecycle unexpectedly refuses.
+        for (const type of quote.types) {
+            const placed = applyTokenStep(state, from, { field: type, realm: other.id, amount: 1 });
+            if (placed.refused) throw new Error(placed.refused);
+        }
+        transferDiplomaticProvinces(state, quote.provinces);
+        offer.accepted = true;
+        p.steps.push({ op: 'diplomaticDeal', from: quote.from, target: quote.target, dip: quote.dip, adm: quote.adm, ducats: quote.ducats, prestige: quote.prestige,
+            provinces: quote.provinces.map(({ stamp, ...row }) => row) });
+        queueDiplomaticCards(state, task, quote); return true;
+    }
     if (s.op === 'paidRelations') {
         const from = matOf(state, s.from), reason = paidRelationReason(state, from, s.target, s.types, s.deck);
         if (reason || !isActive(state, s.seat) || p.source !== 'diplomacy' || p.offer.accepted) throw new Error(reason || 'соглашение больше недоступно');
@@ -15231,10 +15439,7 @@ function scriptSimpleEffect(state, task) {
         }
         if (p.source === 'diplomacy') p.offer.accepted = true;
         p.steps.push({ op: 'paidRelations', from: s.from, target: s.target, types: s.types, price });
-        if (s.types.includes('marriage')) for (const who of [s.from, s.target]) if (!matOf(state, who)?.bot) scriptQueue(state, [{ op: 'choice', label: 'Брак: взять карту ' + s.deck + ' (тип выбран активным игроком)?', choices: [
-            { id: 'yes', label: 'Взять карту ' + s.deck, steps: [{ op: 'draw', deck: s.deck }] },
-            { id: 'no', label: 'Не брать карту', steps: [] },
-        ] }], task, who);
+        queueDiplomaticCards(state, task, s);
         return true;
     }
     if (s.op === 'newAlliance') { scriptNewAlliance(state, task); return true; }

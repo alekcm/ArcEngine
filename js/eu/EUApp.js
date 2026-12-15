@@ -1792,7 +1792,8 @@ const EUApp = {
             case 'shipRepair': return 'чинит корабль в порту ' + d.where;
             case 'influence': return 'вкладывает влияние в ' + d.area + (d.ducats ? ' за дукаты' : '');
             case 'marriage': return 'заключает брак с ' + d.realm;
-            case 'diplomacy': return 'заключает соглашение с ' + d.target + ': ' + (d.types || []).map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ');
+            case 'diplomacy': return 'заключает соглашение: ' + EUContentUI.diplomacySummary(d);
+            case 'diplomacyWithdrawn': return 'отзывает предложение для ' + d.target;
             case 'diplomacyDeclined': return 'предложение ' + d.from + ' отклонено державой ' + d.target;
             case 'alliance': return 'заключает союз с ' + d.realm;
             case 'war': return 'объявляет войну ' + d.realm + (d.stability ? ' (−' + d.stability + ' стаб.)' : '');

@@ -270,7 +270,7 @@ const EUHud = {
             ? `Власть монарха: ${power.adm} управления · ${power.dip} дипломатии · ${power.mil} военного дела.`
             : 'Выберите провинцию на карте, чтобы осмотреть владения.';
         const log = (view.log || []).slice(-20).reverse();
-        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре', peace: 'Мир заключён', peaceDeclined: 'Мир отклонён', diplomacy: 'Соглашение заключено', diplomacyDeclined: 'Соглашение отклонено', alliance: 'Союз заключён', marriage: 'Брак заключён', playCard: 'Карта сыграна' };
+        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре', peace: 'Мир заключён', peaceDeclined: 'Мир отклонён', diplomacy: 'Соглашение заключено', diplomacyDeclined: 'Соглашение отклонено', diplomacyWithdrawn: 'Предложение отозвано', alliance: 'Союз заключён', marriage: 'Брак заключён', playCard: 'Карта сыграна' };
         this.root.querySelector('[data-log]').innerHTML = log.map(row => {
             const d = row.data || {}, peace = row.kind === 'peace';
             // A saved Peace may finish on the recipient's Claim answer: that
@@ -281,7 +281,7 @@ const EUHud = {
                 + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
                 + (d.ruler ? ' · новый правитель: ' + d.ruler.name : '')
                 + (d.alliance ? ' · союз заключён' : '')
-                : ['diplomacy', 'diplomacyDeclined'].includes(row.kind) ? P.realm(d.target) + ' · ' + (d.types || []).map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ')
+                : ['diplomacy', 'diplomacyDeclined', 'diplomacyWithdrawn'].includes(row.kind) ? EUContentUI.diplomacySummary(d, id => P.realm(id))
                 : d.title || d.where || d.to || d.realm && P.realm(d.realm) || d.phase || '';
             return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
         }).join('') || '<li class="muted">Хроника появится с началом кампании.</li>';
@@ -496,7 +496,8 @@ const EUHud = {
         const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace, view.diplo]);
         if (key === this._contentKey) return;
         this._contentKey = key;
-        const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token : '';
+        const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token
+            : view.eventResolution?.canWithdraw ? view.eventResolution.id + ':offer' : '';
         const newDecision = decisionKey && decisionKey !== this._decisionKey; this._decisionKey = decisionKey;
         const event = this.root.querySelector('[data-content-event]');
         const missions = this.root.querySelector('#eu-missions');
@@ -506,7 +507,7 @@ const EUHud = {
         diplomacy.innerHTML = EUContentUI.diplomacy(view);
         const send = command => { if (this._onContent) this._onContent(command); };
         EUContentUI.bind(event, send); EUContentUI.bind(missions, send); EUContentUI.bind(diplomacy, send);
-        if (view.eventResolution?.decision || view.trade?.pending?.length) this.setTab('events');
+        if (view.eventResolution?.decision || view.eventResolution?.canWithdraw || view.trade?.pending?.length) this.setTab('events');
         // A Peace button may have been far down this drawer. A new private
         // decision starts at its heading, not at the previous button's scroll.
         if (newDecision) this.root.querySelector('#eu-events').scrollTop = 0;

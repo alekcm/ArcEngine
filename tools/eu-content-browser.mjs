@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance or relations
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance, relations or diplomatic-trades
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations', 'diplomatic-trades'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -1270,6 +1270,108 @@ try {
             { dip: 3, ducats: 28, allies: ['bavaria', 'bohemia'], former: [], hand: 0 });
         note('NPR-RELATION-ACTIONS-UI', { forgeFromDrawer: true, realActionCardForm: true, removeThenPlace: true, spyDiscount: true, singleCosts: true });
         await ap.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'diplomatic-trades') {
+        function table() {
+            const P = contentTable(['austria', 'france', 'castile']);
+            for (const m of Object.values(P.s.mats)) {
+                for (const key of ['marriages', 'alliances', 'activeAllies', 'ideas', 'influence', 'display', 'claims', 'cores']) m[key] = [];
+                Object.assign(m, { monarch: { adm: 8, dip: 8, mil: 8 }, ducats: 30, prestige: 0, emperor: false, hasPassed: false, hasTakenTurn: false });
+            }
+            P.s.mats[0].claims = ['SEINE']; P.s.mats[1].claims = ['AUSTRIA']; P.s.wars = []; return P;
+        }
+        async function pair(P, viewport) {
+            const host = await open(viewport); await load(host, P); await pause(host);
+            const guest = await open(viewport); await guest.evaluate(code => EUNet.join(code, 'Trade partner'), await host.evaluate(() => EUNet.code));
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest); return [host, guest];
+        }
+        async function pick(page, id) {
+            await page.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+            const form = page.locator('[data-content-form=answerEvent]'); await form.locator('[data-content-reward]').selectOption(id);
+            await intent(page, () => form.locator('button[type=submit]').click());
+        }
+        async function forged(page, command) {
+            const before = await page.evaluate(() => rejections.length); await page.evaluate(c => EUNet.send(c), command);
+            await page.waitForFunction(n => rejections.length > n, before);
+        }
+        const command = page => page.evaluate(() => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id,
+            decision: EUGame3D.view.eventResolution.decision.token, reward: 'yes' }));
+        const totals = page => page.evaluate(() => ({ cash: [0, 1].map(s => EUGame3D.view.mats[s].ducats), adm: [0, 1].map(s => EUGame3D.view.mats[s].monarch.adm),
+            dip: [0, 1].map(s => EUGame3D.view.mats[s].monarch.dip), prestige: [0, 1].map(s => EUGame3D.view.mats[s].prestige), turn: EUGame3D.view.turn.seat }));
+
+        const W = table(); W.s.wars = [{ id: 'money-war', attacker: 'castile', defender: 'france' }]; W.s.mats[1].hasPassed = true;
+        const [wh, wg] = await pair(W); await wh.locator('[data-tab=diplo]').click();
+        const wf = wh.locator('[data-diplomatic-deal]'); await wf.locator('[data-deal-realm]').selectOption('france');
+        const wp = wf.locator('[data-deal-party=france]');
+        assert.equal(await wp.locator('[data-deal-mode] option').count(), 1); assert.equal(await wp.locator('[data-deal-marriage]').count(), 0);
+        await wp.locator('[data-deal-direction]').selectOption('france'); await wp.locator('[data-deal-amount]').fill('11');
+        await wh.screenshot({ path: path.join(output, 'diplomatic-trades-wartime-support.png'), timeout: 90000 });
+        await intent(wh, () => wf.locator('[data-deal-submit]').click()); await wg.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.equal(await wh.locator('[data-content-form=answerEvent]').count(), 0); assert.equal(await wg.locator('[data-withdraw-diplomacy]').count(), 0);
+        const supportAnswer = await command(wg); await forged(wh, supportAnswer);
+        assert.deepEqual(await totals(wh), { cash: [30, 30], adm: [8, 8], dip: [8, 8], prestige: [0, 0], turn: 0 });
+        assert.match(await wg.locator('[data-content-form=answerEvent]').innerText(), /11 дукатов/);
+        await pick(wg, 'yes'); await wh.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await totals(wh), { cash: [41, 19], adm: [8, 8], dip: [6, 8], prestige: [0, 0], turn: 2 });
+        assert.equal(await wh.evaluate(() => EUGame3D.view.wars.length), 1);
+        note('DIPLOMATIC-WARTIME-SUPPORT-UI', { actualDrawer: true, recipientPaysDucats: true, activePaysRoundedDIP: true, passedRecipient: true, otherTransactionsAbsent: true, hostForgeryRejected: true });
+        await wh.close(); await wg.close();
+
+        const P = table(); P.s.mats[0].towns.find(t => t.name === 'Österreich').unrest = true;
+        const [host, guest] = await pair(P); await host.locator('[data-tab=diplo]').click();
+        const form = host.locator('[data-diplomatic-deal]'); await form.locator('[data-deal-realm]').selectOption('france');
+        const party = form.locator('[data-deal-party=france]'); await party.locator('[data-deal-mode]').selectOption('provinces');
+        assert.equal(await party.locator('[data-deal-section=support]').isVisible(), false);
+        for (const [province, price] of [['Österreich', 3], ['Champagne', 15]]) {
+            const box = party.locator(`[data-deal-province="${province}"]`); await box.check();
+            await box.locator('xpath=ancestor::article').locator('[data-deal-price]').fill(String(price));
+        }
+        // Reordering uses the actual UI; both rows remain fully priced.
+        const champagne = party.locator('[data-deal-province="Champagne"]').locator('xpath=ancestor::article');
+        await champagne.locator('[data-deal-up]').click(); await champagne.locator('[data-deal-down]').click();
+        await party.locator('[data-deal-marriage]').check(); await party.locator('[data-deal-alliance]').check(); await party.locator('[data-deal-deck]').selectOption('MIL');
+        await host.screenshot({ path: path.join(output, 'diplomatic-trades-province-drawer.png'), timeout: 90000 });
+        await intent(host, () => form.locator('[data-deal-submit]').click()); await guest.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        const label = await guest.locator('[data-content-form=answerEvent]').innerText();
+        for (const text of ['Österreich', 'Champagne', '3 дукатов', '15 дукатов', '2 Prestige', '4 Prestige', 'Unrest сохраняется', 'MIL']) assert.ok(label.includes(text), text);
+        await guest.screenshot({ path: path.join(output, 'diplomatic-trades-consent.png'), timeout: 90000 });
+        await pick(guest, 'yes'); await host.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.deepEqual(await totals(host), { cash: [18, 42], adm: [7, 7], dip: [6, 8], prestige: [-2, -4], turn: 0 });
+        assert.equal(await host.evaluate(() => EUGame3D.view.mats[1].towns.find(t => t.name === 'Österreich').unrest), true);
+        assert.equal(await host.locator('[data-withdraw-diplomacy]').count(), 0);
+        await pick(host, 'yes'); await pick(guest, 'no'); await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await totals(host), { cash: [18, 42], adm: [7, 7], dip: [6, 8], prestige: [-2, -4], turn: 1 });
+        assert.deepEqual(await host.evaluate(() => EUGame3D.view.hand.map(c => c.deck)), ['MIL']); assert.equal(await guest.evaluate(() => EUGame3D.view.hand.length), 0);
+        assert.equal(await host.evaluate(() => EUGame3D.view.mats[0].towns.some(t => t.name === 'Champagne')), true);
+        assert.equal(await host.evaluate(() => EUGame3D.view.log.filter(l => l.kind === 'diplomacy').length), 1);
+        note('DIPLOMATIC-PROVINCE-BUNDLE-UI', { multiProvincePrices: true, bidirectional: true, realRowReorder: true, coreLossBothSellers: true, unrestPreserved: true, marriageAndAlliance: true, optionalPrivateDraws: true, oneTurn: true });
+        await host.close(); await guest.close();
+
+        const S = table(); success(S.run({ t: 'diplomacy', realm: 'france', provinces: [{ province: 'Österreich', seller: 'austria', price: 9 }] }));
+        const [sh, sg] = await pair(S); await sg.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        const stale = await command(sg); await forged(sg, { ...stale, targets: { price: ['3'] } });
+        await pick(sg, 'no'); await sh.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await totals(sh), { cash: [30, 30], adm: [8, 8], dip: [8, 8], prestige: [0, 0], turn: 0 });
+        await sh.locator('[data-tab=diplo]').click(); const sf = sh.locator('[data-diplomatic-deal]'); await sf.locator('[data-deal-realm]').selectOption('france');
+        await sf.locator('[data-deal-party=france] [data-deal-amount]').fill('7'); await intent(sh, () => sf.locator('[data-deal-submit]').click());
+        await sg.waitForFunction(() => EUGame3D.view.eventResolution?.decision); await forged(sg, stale);
+        await intent(sh, () => sh.locator('[data-withdraw-diplomacy]').click()); await sg.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await totals(sh), { cash: [30, 30], adm: [8, 8], dip: [8, 8], prestige: [0, 0], turn: 0 });
+        assert.equal(await sh.evaluate(() => EUGame3D.view.log.at(-1).kind), 'diplomacyWithdrawn');
+        note('DIPLOMATIC-SAVED-REFUSAL-WITHDRAWAL-UI', { actualLoadedOffer: true, forgedPriceRejected: true, recipientDecline: true, senderWithdrawalButton: true, staleAnswerRejected: true, noPaymentOrTurn: true });
+        await sh.close(); await sg.close();
+
+        const A = table(); success(A.run({ t: 'diplomacy', realm: 'france', marriage: true, deck: 'ADM', provinces: [{ province: 'Österreich', seller: 'austria', price: 3 }] }));
+        success(answer(A, 'yes')); success(answer(A, 'no'));
+        const [ah, ag] = await pair(A, { width: 460, height: 920 }); await ag.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.deepEqual(await totals(ah), { cash: [33, 27], adm: [7, 7], dip: [7, 8], prestige: [-2, 0], turn: 0 });
+        await ag.screenshot({ path: path.join(output, 'diplomatic-trades-saved-draw-mobile.png'), timeout: 90000 });
+        await pick(ag, 'yes'); await ah.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await totals(ah), { cash: [33, 27], adm: [7, 7], dip: [7, 8], prestige: [-2, 0], turn: 1 });
+        assert.deepEqual(await ag.evaluate(() => EUGame3D.view.hand.map(c => c.deck)), ['ADM']);
+        note('DIPLOMATIC-SAVED-DRAW-UI', { acceptedSaleLoadedBeforeLastDraw: true, noRepeatedCostsOrCoreLoss: true, privateMobileForm: true, exactlyOneTurn: true });
+        await ah.close(); await ag.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

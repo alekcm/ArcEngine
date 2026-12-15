@@ -677,3 +677,20 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .content-diplomacy .relation-combined { display: flex; align-items: center; gap: 8px; }
 .content-diplomacy button { min-height: 36px; padding: 8px 12px; color: var(--gold); background: #263c35; border: 1px solid #b69a635c; border-radius: 3px; }
 .content-diplomacy button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Player-to-player money/Province proposals live in the real diplomacy drawer. */
+.content-instruction { white-space: pre-line; }
+.diplomatic-transactions { margin: 16px 0; padding: 12px; background: #091e2180; border: 1px solid var(--line); border-radius: 5px; }
+.diplomatic-transactions > summary { color: var(--gold); cursor: pointer; font-weight: 600; }
+.content-diplomacy .diplomatic-transactions form { margin: 12px 0 0; padding: 0; border: 0; }
+.diplomatic-transactions fieldset { display: grid; gap: 12px; min-width: 0; padding: 10px; border: 1px solid var(--line); }
+.diplomatic-transactions legend { color: var(--gold); padding: 0 6px; }
+.diplomatic-transactions [data-deal-section], .deal-addons { display: grid; gap: 10px; }
+.diplomatic-transactions input[type=number] { min-width: 0; width: 100%; box-sizing: border-box; padding: 9px; color: var(--text); background: #12292b; border: 1px solid var(--line); border-radius: 3px; }
+.deal-province { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.content-diplomacy .deal-province-title { display: flex; align-items: start; gap: 8px; }
+.deal-province-title input { margin-top: 4px; }
+.deal-province-price { display: grid; grid-template-columns: minmax(70px, 1fr) 36px 36px; align-items: end; gap: 6px; margin-top: 5px; }
+.deal-province-price button { padding: 6px; }
+.content-event [data-withdraw-diplomacy] { padding: 8px 12px; color: var(--gold); background: #263c35; border: 1px solid var(--line); border-radius: 3px; }
+.diplomatic-transactions [hidden] { display: none; }

@@ -992,6 +992,13 @@ const EURulesData = {
         // 05-basic-actions "Player-to-Player Diplomacy": 1 Diplomatic Power each.
         MARRIAGE_POWER: 1,
         ALLIANCE_POWER: 1,
+        // §5 Player-to-Player Diplomacy: agreed cash and Province sales.
+        SUPPORT_DUCATS_PER_DIP: 10,
+        SUPPORT_POWER: 1,
+        SALE_MIN_DUCATS: 3,
+        SALE_MAX_DUCATS: 15,
+        SALE_PARTY_ADM: 1,
+        SALE_CORE_PRESTIGE_PER_TAX: 2,
         // 09a §9.1 "Declare War": 1 Military Power, −2 Stability without a CB,
         // −1 more when the target is a Realm you are Married to.
         WAR_POWER: 1,
