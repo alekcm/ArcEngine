@@ -22,19 +22,12 @@
       <div class="round-display"><span class="eyebrow">РАУНД</span><b id="roundValue">01</b></div>
       <nav class="phase-track" id="phaseTrack" aria-label="Фазы раунда"></nav>
       <div class="top-actions">
-        <span class="prototype-chip"><i></i> ИГРОВОЙ СТОЛ</span>
         <button class="icon-button" id="helpOpen" title="Подсказка и клавиши" aria-label="Помощь">?</button>
         <button class="icon-button" id="saveGame" title="Сохранить состояние" aria-label="Сохранить">↥</button>
       </div>
     </header>
 
     <main class="play-area">
-      <aside class="players-panel glass-panel" id="playersPanel">
-        <div class="panel-heading"><div><span class="eyebrow">ВОЕННЫЙ СОВЕТ</span><h2>Фракции</h2></div><button class="quiet-button" id="playersToggle" title="Свернуть список игроков">−</button></div>
-        <div class="seat-list" id="seatList"></div>
-        <div class="active-seat-note" id="activeSeatNote"></div>
-      </aside>
-
       <section class="board-column" aria-label="Карта Арракиса">
         <div class="board-toolbar">
           <div class="map-title"><span class="eyebrow">ПЛАНЕТА АРРАКИС</span><strong id="selectedPlaceLabel">Выберите сектор</strong></div>
@@ -54,12 +47,16 @@
             <div class="homeworld-sites" id="homeworldSites"></div>
             <div class="map-sites" id="mapSites"></div>
             <div class="army-markers" id="armyMarkers" aria-live="polite"></div>
-            <div class="map-stamp"><span>АРРАКИС</span><b>DESERT PLANET</b><i>22° N · 14° E</i></div>
-            <div class="map-watermark-cover" aria-hidden="true"></div>
           </div>
-          <div class="map-edge-hint">Перетаскивайте карту · Колесо — масштаб · Shift + перетаскивание — поворот 3D · Клик по сектору — выбор</div>
+          <div class="map-edge-hint">Перетаскивайте стол · Колесо — масштаб · Shift + перетаскивание — поворот 3D · Клик по сектору — выбор</div>
         </div>
       </section>
+
+      <aside class="players-panel glass-panel" id="playersPanel">
+        <div class="panel-heading"><div><span class="eyebrow">ВОЕННЫЙ СОВЕТ</span><h2>Фракции</h2></div><button class="quiet-button" id="playersToggle" title="Свернуть список игроков">−</button></div>
+        <div class="seat-list" id="seatList"></div>
+        <div class="active-seat-note" id="activeSeatNote"></div>
+      </aside>
 
       <aside class="command-panel glass-panel">
         <div class="panel-heading command-heading"><div><span class="eyebrow">ТЕКУЩИЙ ХОД</span><h2 id="phaseTitle">Подготовка</h2></div><span class="phase-index" id="phaseIndex">01 / 07</span></div>
@@ -106,13 +103,16 @@
         <div class="player-count"><span>Игроков</span><div><button id="countMinus" aria-label="Меньше игроков">−</button><b id="playerCount">4</b><button id="countPlus" aria-label="Больше игроков">+</button></div><small>2–6 мест</small></div>
         <div class="faction-grid" id="factionGrid"></div>
         <label class="round-limit-row" for="roundLimit"><span>Длительность партии</span><select id="roundLimit" aria-label="Количество раундов"><option value="10">10 раундов · стандартная</option><option value="9">9 раундов</option><option value="8">8 раундов</option><option value="7">7 раундов</option><option value="6">6 раундов</option><option value="5">5 раундов</option><option value="4">4 раунда</option><option value="3">3 раунда</option><option value="2">2 раунда</option><option value="1">1 раунд</option></select></label>
-        <label class="check-row advanced-rules-toggle"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
-        <label class="check-row advanced-rules-toggle"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
-        <label class="check-row advanced-rules-toggle"><input id="stormDeckToggle" type="checkbox"> Колода бури: ход бури по картам вместо двух кубиков</label>
-        <label class="check-row advanced-rules-toggle"><input id="homeworldsToggle" type="checkbox" checked> Родные миры: карты родных миров, поля на карте, пороги, оккупанты и второй мир Императора (Кайтайн + Салуса Секундус)</label>
-        <label class="check-row advanced-rules-toggle"><input id="discoveryToggle" type="checkbox" checked> Жетоны открытий: шесть карт-открытий в колоде пряности (Хиерег и Контрабандисты)</label>
-        <label class="check-row advanced-rules-toggle"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров: у каждого лидера свой навык и бонус к диску</label>
-        <label class="check-row advanced-rules-toggle"><input id="treacheryExpansionToggle" type="checkbox"> Расширение предательства: карты Базилии, Артиллерийского удара, Наёмников и Амаля вместо базовой колоды</label>
+        <div class="rules-block">
+          <div class="section-label"><span>МОДУЛИ ПРАВИЛ</span><small>НЕОБЯЗАТЕЛЬНО</small></div>
+          <label class="check-row advanced-rules-toggle"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
+          <label class="check-row advanced-rules-toggle"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
+          <label class="check-row advanced-rules-toggle"><input id="stormDeckToggle" type="checkbox"> Колода бури: ход бури по картам вместо двух кубиков</label>
+          <label class="check-row advanced-rules-toggle"><input id="homeworldsToggle" type="checkbox" checked> Родные миры: карты родных миров, поля на карте, пороги, оккупанты и второй мир Императора (Кайтайн + Салуса Секундус)</label>
+          <label class="check-row advanced-rules-toggle"><input id="discoveryToggle" type="checkbox" checked> Жетоны открытий: шесть карт-открытий в колоде пряности (Хиерег и Контрабандисты)</label>
+          <label class="check-row advanced-rules-toggle"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров: у каждого лидера свой навык и бонус к диску</label>
+          <label class="check-row advanced-rules-toggle"><input id="treacheryExpansionToggle" type="checkbox"> Расширение предательства: карты Базилии, Артиллерийского удара, Наёмников и Амаля вместо базовой колоды</label>
+        </div>
         <div class="lobby-bottom"><div class="lobby-footnote"><span class="tiny-mark">✳</span><span>Стол рассчитывает ресурсы, события карты, сбор пряности и победу по игровому состоянию.</span></div><div class="lobby-buttons"><button class="resume-button hidden" id="resumeGame">Продолжить</button><button class="start-button" id="startGame">Открыть стол <b>→</b></button></div></div>
       </div>
     </section>
