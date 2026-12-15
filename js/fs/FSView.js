@@ -699,14 +699,14 @@ const FSView = {
             polar: '#1c4e70', ocean: '#075b79', storm: '#145277', rocky: '#6d665a',
             ice: '#8a9293', dwarf: '#605c55', gas: this.worldColor(name), volcanic: '#33232a',
             organic: '#59463f', craftworld: '#246b6d', bioship: '#563147', necron: '#294955',
-            necronCity: '#354239', acid: '#77763c',
+            necronCity: '#596044', acid: '#77763c',
         }[type] || '#1c4d68';
         const ground = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
         if (type === 'gas') {
             ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, '#2a2033');
         } else if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'necronCity'].includes(type)) {
-            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#315667' : '#3f7fa8');
-            ground.addColorStop(.55, type === 'necronCity' ? '#193746' : base); ground.addColorStop(1, type === 'necronCity' ? '#091a25' : '#081825');
+            ground.addColorStop(0, type === 'storm' ? '#3d87ad' : type === 'necronCity' ? '#7c7952' : '#3f7fa8');
+            ground.addColorStop(.55, type === 'necronCity' ? '#4e593f' : base); ground.addColorStop(1, type === 'necronCity' ? '#273126' : '#081825');
         } else {
             ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
@@ -808,6 +808,25 @@ const FSView = {
                 const x = 35 + rand() * 442, y = 34 + rand() * 444;
                 patch(x, y, 24 + rand() * 53, 4 + rand() * 10, i % 2 ? '#eef0e8' : '#343b3f', .2 + rand() * .13, (rand() - .5) * .45);
             }
+            if (String(name).toLowerCase() === 'isthar') {
+                // Isthar has a visible equatorial sea through its cold grey crust.
+                // Its shoreline bends like a natural channel instead of a stripe.
+                ctx.globalAlpha = .88; ctx.fillStyle = '#315b6c';
+                ctx.beginPath(); ctx.moveTo(-12, 226);
+                ctx.bezierCurveTo(55, 214, 96, 238, 152, 226);
+                ctx.bezierCurveTo(210, 213, 260, 240, 317, 226);
+                ctx.bezierCurveTo(388, 212, 435, 232, 524, 215);
+                ctx.lineTo(524, 294);
+                ctx.bezierCurveTo(445, 311, 393, 288, 327, 302);
+                ctx.bezierCurveTo(260, 316, 216, 288, 152, 302);
+                ctx.bezierCurveTo(96, 314, 51, 290, -12, 305); ctx.closePath(); ctx.fill();
+                ctx.globalAlpha = .2; ctx.strokeStyle = '#c9d8d5'; ctx.lineWidth = 8; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(12, 255); ctx.bezierCurveTo(128, 237, 194, 275, 294, 254);
+                ctx.bezierCurveTo(377, 237, 439, 270, 505, 247); ctx.stroke();
+                // A few grey ice shelves cut into the sea, not a scattered island field.
+                patch(132, 261, 26, 10, '#b9c4bd', .54, -.14);
+                patch(366, 278, 34, 12, '#aeb9b5', .48, .1);
+            }
         } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
             // Dry stone uses the same painterly oval marks, with a few soft impact
             // basins. Dwarfs get denser basins and a modestly smaller disc.
@@ -843,22 +862,44 @@ const FSView = {
                 patch(x, y, 38 + rand() * 83, 5 + rand() * 14, i % 2 ? '#d7d16c' : '#8eaa61', .1 + rand() * .11, (rand() - .5) * .45);
             }
         } else if (type === 'necronCity') {
-            // Carnac: one broad, coherent landmass, painted in the source's
-            // muted ochre/green. It must read as a continent, not a field of blobs.
-            const land = ctx.createLinearGradient(100, 120, 405, 400);
-            land.addColorStop(0, '#aaa176'); land.addColorStop(.48, '#777a56'); land.addColorStop(1, '#575d48');
-            ctx.globalAlpha = .92; ctx.fillStyle = land;
+            // Carnac: land first, nearly edge-to-edge. The clipped silhouette is
+            // one continental plate; ocean appears as a few embedded seas, never
+            // as a blue ring that turns the continent into an island.
+            const land = ctx.createLinearGradient(40, 75, 480, 450);
+            land.addColorStop(0, '#a69a6d'); land.addColorStop(.48, '#777a56'); land.addColorStop(1, '#555d45');
+            ctx.globalAlpha = .97; ctx.fillStyle = land;
             ctx.beginPath();
-            ctx.moveTo(99, 185);
-            ctx.bezierCurveTo(127, 142, 173, 146, 197, 163);
-            ctx.bezierCurveTo(229, 126, 276, 145, 291, 178);
-            ctx.bezierCurveTo(336, 162, 391, 191, 392, 229);
-            ctx.bezierCurveTo(425, 256, 405, 300, 379, 311);
-            ctx.bezierCurveTo(372, 353, 322, 382, 284, 363);
-            ctx.bezierCurveTo(247, 399, 197, 376, 186, 348);
-            ctx.bezierCurveTo(139, 357, 98, 324, 108, 291);
-            ctx.bezierCurveTo(76, 264, 77, 216, 99, 185);
-            ctx.closePath(); ctx.fill();
+            ctx.moveTo(-40, 56);
+            ctx.bezierCurveTo(28, 80, 30, 34, 94, 56);
+            ctx.bezierCurveTo(151, 78, 174, 29, 227, 57);
+            ctx.bezierCurveTo(292, 83, 312, 36, 365, 62);
+            ctx.bezierCurveTo(418, 88, 460, 56, 548, 73);
+            ctx.lineTo(548, 194);
+            ctx.bezierCurveTo(493, 209, 479, 240, 524, 269);
+            ctx.bezierCurveTo(474, 299, 491, 344, 548, 360);
+            ctx.lineTo(548, 540); ctx.lineTo(-40, 540); ctx.lineTo(-40, 408);
+            ctx.bezierCurveTo(20, 387, 36, 352, -17, 327);
+            ctx.bezierCurveTo(30, 291, 12, 248, -40, 236); ctx.closePath(); ctx.fill();
+            // Inset ocean basins and long bays interrupt the continental plate.
+            ctx.globalAlpha = .91; ctx.fillStyle = '#214b5b';
+            ctx.beginPath(); ctx.moveTo(353, 117);
+            ctx.bezierCurveTo(382, 99, 428, 112, 444, 136);
+            ctx.bezierCurveTo(465, 166, 447, 190, 417, 197);
+            ctx.bezierCurveTo(390, 204, 376, 190, 354, 181);
+            ctx.bezierCurveTo(333, 168, 330, 134, 353, 117); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(52, 328);
+            ctx.bezierCurveTo(77, 301, 120, 305, 139, 328);
+            ctx.bezierCurveTo(157, 349, 142, 378, 114, 386);
+            ctx.bezierCurveTo(83, 393, 52, 378, 42, 357);
+            ctx.bezierCurveTo(36, 347, 41, 336, 52, 328); ctx.closePath(); ctx.fill();
+            ctx.beginPath(); ctx.moveTo(257, 92);
+            ctx.bezierCurveTo(274, 82, 299, 91, 304, 106);
+            ctx.bezierCurveTo(311, 121, 295, 133, 278, 130);
+            ctx.bezierCurveTo(259, 129, 247, 108, 257, 92); ctx.closePath(); ctx.fill();
+            // Soft shore highlights keep the insets integrated with the painted land.
+            ctx.globalAlpha = .3; ctx.strokeStyle = '#d0bd8a'; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.ellipse(391, 153, 53, 43, -.18, .4, 5.2); ctx.stroke();
+            ctx.beginPath(); ctx.ellipse(93, 350, 55, 42, .2, 3.4, 8.2); ctx.stroke();
             // Soft relief strokes break the land into ridges and basins without
             // replacing its single large silhouette with repeated ovals.
             for (let i = 0; i < 18; i++) {
@@ -981,31 +1022,13 @@ const FSView = {
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
         ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
-        // Two broad, softly fading pole fields hold the printed game values.
-        // Their irregular coastlines replace the clipped-looking edge ellipses;
-        // the separate Zandirea layer above still provides giant geographic caps.
-        const capAlpha = type === 'polar' || type === 'ice' ? .42 : .62;
+        // Broad soft ovals back the full north/south stat groups. Keep the old
+        // rounded style; only their height is increased so glyphs do not hang off.
+        ctx.globalAlpha = type === 'polar' || type === 'ice' ? .34 : .38;
+        ctx.fillStyle = '#edf3e6';
+        ctx.beginPath(); ctx.ellipse(R, R * .15, R * .82, R * .27, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R, size - R * .15, R * .84, R * .28, 0, 0, Math.PI * 2); ctx.fill();
         ctx.globalAlpha = 1;
-        const northCap = ctx.createLinearGradient(0, 0, 0, 152);
-        northCap.addColorStop(0, `rgba(247,246,227,${capAlpha})`);
-        northCap.addColorStop(.68, `rgba(239,243,225,${capAlpha * .62})`);
-        northCap.addColorStop(1, 'rgba(236,242,228,0.04)');
-        ctx.fillStyle = northCap;
-        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(size, 0); ctx.lineTo(size, 92);
-        ctx.bezierCurveTo(448, 106, 418, 86, 366, 101);
-        ctx.bezierCurveTo(324, 114, 291, 137, 250, 123);
-        ctx.bezierCurveTo(205, 108, 176, 91, 132, 108);
-        ctx.bezierCurveTo(82, 128, 48, 105, 0, 128); ctx.closePath(); ctx.fill();
-        const southCap = ctx.createLinearGradient(0, size, 0, size - 152);
-        southCap.addColorStop(0, `rgba(247,246,227,${capAlpha})`);
-        southCap.addColorStop(.68, `rgba(239,243,225,${capAlpha * .62})`);
-        southCap.addColorStop(1, 'rgba(236,242,228,0.04)');
-        ctx.fillStyle = southCap;
-        ctx.beginPath(); ctx.moveTo(0, size); ctx.lineTo(size, size); ctx.lineTo(size, 420);
-        ctx.bezierCurveTo(450, 405, 414, 427, 366, 411);
-        ctx.bezierCurveTo(319, 395, 287, 377, 247, 392);
-        ctx.bezierCurveTo(205, 408, 178, 425, 132, 408);
-        ctx.bezierCurveTo(85, 391, 47, 414, 0, 389); ctx.closePath(); ctx.fill();
         this.drawPlanetPoles(ctx, size, world);
         ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
