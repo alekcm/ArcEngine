@@ -1,2 +1,4 @@
 # Files go to GitHub byte for byte, as on disk: Git does not change line endings.
 * -text
+# Windows batch files may use CRLF without being flagged as trailing whitespace.
+*.bat whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

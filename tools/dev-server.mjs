@@ -17,12 +17,16 @@ import url from 'node:url';
 import { execFile } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
-// Port: --port=N > the PORT environment variable (set by the Claude Code browser
-// pane with autoPort) > 8080. A busy port is changed to +1 by the server itself.
+// Port: --port=N or a positional port (run.bat 9000) > the PORT environment
+// variable (set by preview panes) > 8090. A busy port is changed to +1.
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
+const positionalPort = process.argv.slice(2).find(a => /^\d+$/.test(a));
 const envPort = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : null;
-const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (envPort ?? 8080);
+const PORT_BASE = argPort ? Number(argPort.split('=')[1]) : (positionalPort !== undefined ? Number(positionalPort) : (envPort ?? 8090));
 const NO_OPEN = process.argv.includes('--no-open');
+// Keep local play on loopback by default; a preview can opt in with --host=0.0.0.0.
+const argHost = process.argv.find(a => /^--host=.+$/.test(a));
+const HOST = argHost ? argHost.slice('--host='.length) : (process.env.HOST || '127.0.0.1');
 
 const MIME = {
   '.html': 'text/html; charset=utf-8',
@@ -146,9 +150,11 @@ function listen(port, attempt = 0) {
     console.error(`${C.red}Не удалось поднять сервер: ${err.message}${C.r}`);
     process.exit(1);
   });
-  server.listen(port, '127.0.0.1', async () => {
-    const addr = `http://localhost:${port}/`;
-    console.log(`\n${C.cyn}${C.b}  ArcEngine${C.r} ${C.dim}— dev server${C.r}`);
+  server.listen(port, HOST, async () => {
+    const address = server.address();
+    const actualPort = typeof address === 'object' && address ? address.port : port;
+    const addr = `http://localhost:${actualPort}/`;
+    console.log(`\n${C.cyn}${C.b}  Dune${C.r} ${C.dim}— local game server${C.r}`);
     console.log(`${C.dim}  ${'-'.repeat(46)}${C.r}`);
     console.log(`  ${C.grn}${C.b}${addr}${C.r}`);
     console.log(`${C.dim}  корень: ${ROOT}${C.r}`);

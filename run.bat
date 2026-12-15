@@ -1,15 +1,15 @@
 @echo off
 rem ==========================================================================
-rem  ArcEngine - local launch
-rem  Starts the no-cache dev server (tools/dev-server.mjs) and opens a browser.
-rem  Needs Node.js only - the kit itself has zero dependencies.
+rem  Dune - game table (Windows launcher)
+rem  Starts the Dune game table (tools/dev-server.mjs) and opens the browser.
+rem  Needs Node.js only - no npm install or build step.
 rem
-rem    run.bat              -> port 8080 (or the next free one), opens browser
-rem    run.bat 9000         -> port 9000
-rem    run.bat 9000 --no-open  -> do not open a browser
+rem    run.bat                  -> port 8090 (or the next free one), opens browser
+rem    run.bat 9000             -> port 9000
+rem    run.bat 9000 --no-open   -> do not open a browser
 rem ==========================================================================
 setlocal
-cd /d "%~dp0"
+cd /d "%~dp0" || exit /b 1
 
 where node >nul 2>nul
 if errorlevel 1 (
@@ -21,18 +21,25 @@ if errorlevel 1 (
     exit /b 1
 )
 
-set "PORT_ARG="
-set "OPEN_ARG="
-for %%A in (%*) do (
-    echo %%A | findstr /r "^[0-9][0-9]*$" >nul && set "PORT_ARG=--port=%%A"
-    if /i "%%A"=="--no-open" set "OPEN_ARG=--no-open"
+set "NO_OPEN="
+for %%A in (%*) do if /i "%%~A"=="--no-open" set "NO_OPEN=1"
+
+echo.
+echo   Dune - game table
+echo   ----------------------------------------------
+if defined NO_OPEN (
+    echo   Browser auto-open disabled. Open the URL printed below.
+) else (
+    echo   The browser will open automatically.
 )
+echo   Ctrl+C stops the server.
+echo.
 
-node tools\dev-server.mjs %PORT_ARG% %OPEN_ARG%
-
-if errorlevel 1 (
+node tools\dev-server.mjs %*
+set "RC=%ERRORLEVEL%"
+if not "%RC%"=="0" if not "%RC%"=="130" if not "%RC%"=="-1073741510" (
     echo.
     echo   [x] The server exited with an error - see the message above.
     pause
 )
-endlocal
+endlocal & exit /b %RC%
