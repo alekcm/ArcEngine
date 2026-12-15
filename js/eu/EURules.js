@@ -338,6 +338,11 @@ const EURules = {
                 if (result.log) EURules.log(state, result.log, seat);
                 delete state.contentEvent.waitingBattle; result = scriptRun(state);
             }
+            if (result?.ok && state.alliedReturnQueue?.length && !state.contentEvent) {
+                if (result.log) EURules.log(state, result.log, seat);
+                const { log, ...outcome } = result;
+                result = { ...outcome, ...runQueuedAlliedReturns(state) };
+            }
             if (result?.ok && state.hreElectionQueue?.length && !state.contentEvent) {
                 // Non-scripted callers (e.g. a mortality table command) still
                 // resolve the same saved procedure, never a second voting rule.
@@ -440,6 +445,17 @@ function restoreRuleState(target, saved) {
         else target[key] = value;
     }
     if (Array.isArray(saved)) target.length = saved.length;
+    else {
+        // Deleting an Ally's cached Strength and then rejecting a later target
+        // must restore key order too: JSON order is part of the save/replay hash.
+        // Reinsert the restored references, not clones of observers' mats.
+        const keys = Object.keys(saved);
+        if (Object.keys(target).some((key, i) => key !== keys[i])) {
+            const values = keys.map(key => target[key]);
+            for (const key of Object.keys(target)) delete target[key];
+            keys.forEach((key, i) => { target[key] = values[i]; });
+        }
+    }
 }
 
 EURules.add('setName', {
@@ -1240,6 +1256,7 @@ EURules.add('nextPhase', {
             }
         }
         const next = order[at + 1];
+        if (state.turn.phase === 'peace') returnAlliedAtPeace(state);
         if (next) {
             // Entering the Action Phase hands the first Turn to the First Player.
             state.turn.phase = next;
@@ -3416,6 +3433,7 @@ function addUnits(mat, where, type, count, mercenary, allied = false) {
     const flat = mat.units.find(u => u.where === where && u.type === type && !!u.mercenary === !!mercenary && (u.allied || false) === allied);
     if (flat) flat.count += count;
     else mat.units.push({ type, count, mercenary: !!mercenary, where, ...(allied ? { allied } : {}) });
+    if (allied) syncAlliedUnits(mat);
 }
 
 /**
@@ -5985,7 +6003,7 @@ EURules.add('cutTies', {
                     if (one.area) allyLand.add(String(one.area).toUpperCase());
                 }
             }
-            const atWar = (state.wars || []).some(w => w.attacker === partner || w.defender === partner);
+            const atWar = (state.wars || []).some(w => !w.ended && (w.attacker === partner || w.defender === partner));
             row.atWar = atWar;
             // An Ally at War: ALL the Influence in its Areas, and 2 Stability.
             const want = atWar ? Infinity : cfg.INFLUENCE;
@@ -5995,11 +6013,9 @@ EURules.add('cutTies', {
                 mat.stability = Math.max(EURulesData.STABILITY.MIN,
                     (mat.stability || 0) - cfg.STABILITY_AT_WAR);
                 row.stability = -cfg.STABILITY_AT_WAR;
-                const before = (mat.alliedManpower || 0) + (mat.units || []).filter(u => u.allied).reduce((n, u) => n + u.count, 0);
-                scriptEndAlliance(state, mat, partner);
-                row.units = before - (mat.alliedManpower || 0) - (mat.units || []).filter(u => u.allied).reduce((n, u) => n + u.count, 0);
             }
-            mat.alliances = (mat.alliances || []).filter(x => x !== partner);
+            const loss = scriptEndAlliance(state, mat, partner);
+            row.units = loss.units; row.removalPending = loss.pending;
             // The Truce token on the former Ally's Capital.
             const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
             state.truces = (state.truces || []).concat([{ a: mat.id, b: partner, untilRound }]);
@@ -6500,6 +6516,8 @@ EURules.add('callToArms', {
         if (!hasToken(mat, 'alliances', cmd.realm)) {
             return { ok: false, reason: 'с этой державой нет союза' };
         }
+        if (mat.bot) return { ok: false, reason: 'боты не получают союзные отряды' };
+        if ((mat.activeAllies || []).some(a => (a.realm || a) === cmd.realm)) return { ok: false, reason: 'союзник уже активирован' };
         const war = state.pendingWar && state.pendingWar.of === mat.id ? state.pendingWar : null;
         const defensive = !!cmd.defensive;
         if (!war && !defensive) {
@@ -6561,7 +6579,7 @@ EURules.add('callToArms', {
         // "Add NPR Units to your Available Manpower equal to ½ of the Tax Value of
         // all Provinces Owned by that NPR Ally and their Vassals (max. 5 Units)."
         const tax = EUNpr.strength(state, cmd.realm);
-        const units = Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.floor(tax * EURulesData.DIPLO.CTA_HALF));
+        const units = Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.ceil(tax * EURulesData.DIPLO.CTA_HALF));
         // The Allied Units land in Available Manpower; the Reserve is read from
         // the mat, and an untouched mat has no number of its own yet (EUBudget
         // falls back to the printed setup), so the gain is applied to that number.
@@ -6630,7 +6648,7 @@ EURules.add('ctaAnswer', {
             // Influence from your former Ally's Areas."
             let prestige = 0;
             let influence = 0;
-            if (defensive) {
+            if (defensive && !mat.hasPassed && !missionRealmAtWar(state, mat.id)) {
                 mat.prestige = (mat.prestige || 0) - EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
                 prestige = EURulesData.DIPLO.CTA_REFUSE_PRESTIGE;
                 // "remove 5 Influence from your former Ally's Areas" — only there,
@@ -6925,8 +6943,15 @@ EURules.add('peace', {
         const check = EURules.peaceCheck(state, war, mat.id, term);
         if (!check.ok) return check;
 
+        const alliedOwners = Object.values(state.mats).filter(m => (m.activeAllies || []).some(a => (a.realm || a) === cmd.realm));
+        const allyLand = alliedOwners.length ? EUSiege.nprRows(state).filter(r => r.npr === cmd.realm) : [];
+        if (alliedOwners.length && term !== 'succession' && (!allyLand.length || !allyLand.every(r => r.occupiedBy?.realm === mat.id))) {
+            return { ok: false, reason: 'отдельный мир с Active Ally требует полной победы; иначе мир заключают с его PR' };
+        }
+        const peaceSides = alliedPeaceSides(state, war);
         const terms = term;
-        state.wars = (state.wars || []).filter(w => w !== war);
+        closeAlliedPeaceWars(state, peaceSides);
+        for (const owner of alliedOwners) scriptEndAlliance(state, owner, cmd.realm, { separateWars: false });
         const untilRound = state.turn.round + EURulesData.DIPLO.TRUCE_PHASES;
         state.truces = (state.truces || []).concat([{ a: mat.id, b: cmd.realm, untilRound }]);
 
@@ -6958,18 +6983,16 @@ EURules.add('peace', {
             || term === 'conversion' || term === 'succession';
         if (returnAll) {
             for (const row of EUSiege.provinces(state)) {
-                if (row.occupiedBy && (row.occupiedBy.realm === mat.id || row.occupiedBy.realm === cmd.realm)) {
+                if (row.occupiedBy && acrossAlliedPeace(peaceSides, row.owner === 'npr' ? row.npr : row.owner, row.occupiedBy.realm)) {
                     // An NPR's land has no mat to hand it back to: the token on my
                     // mat is taken off, and that is the whole of the return.
                     if (row.owner === 'npr') {
-                        if (giveBackNpr(state, mat, row.name) || giveBackNpr(state, other, row.name)) {
+                        if (giveBackNpr(state, matOf(state, row.occupiedBy.realm), row.name)) {
                             detail.returned.push(row.name);
                         }
                         continue;
                     }
-                    if (row.owner === mat.id || row.owner === cmd.realm) {
-                        if (giveBack(row.name)) detail.returned.push(row.name);
-                    }
+                    if (giveBack(row.name)) detail.returned.push(row.name);
                 }
             }
         }
@@ -7082,6 +7105,7 @@ EURules.add('peace', {
         if (['action', 'peace'].includes(state.turn.phase)) mat.missionPeace = [...new Set((mat.missionPeace || []).concat(detail.kept))];
         // §10.4: "Remove any War/Truce tokens from Realms that have been Vassalized".
         if (term === 'vassalization' && other) other.vassalOf = mat.id;
+        returnAlliedAtPeace(state, peaceSides.flat().concat(alliedOwners.map(m => m.id)));
         return { ok: true, log: { kind: 'peace', data: {
             seat: ctx.seat, realm: cmd.realm, terms, untilRound,
             returned: detail.returned, kept: detail.kept,
@@ -7137,6 +7161,7 @@ function takeUnits(mat, where, type, count, mercenary, allied = false) {
         if (flat.count <= 0) mat.units.splice(mat.units.indexOf(flat), 1);
     }
     if (!army.units.length) mat.armies.splice(mat.armies.indexOf(army), 1);
+    if (allied) syncAlliedUnits(mat);
     return gone;
 }
 
@@ -9899,6 +9924,11 @@ function finalReason(state) {
  */
 function runCleanup(state) {
     navalCleanup(state);
+    returnAlliedAtPeace(state);
+    const alliedRecalled = {};
+    for (const [seat, mat] of Object.entries(state.mats || {})) if (mat) {
+        const count = recallAlliedAtCleanup(mat); if (count) alliedRecalled[seat] = count;
+    }
     const refreshed = {};
     for (const [key, mat] of Object.entries(state.mats || {})) {
         if (!mat) continue;
@@ -9929,6 +9959,7 @@ function runCleanup(state) {
             const tax = realm ? Number(realm.tax1444) : null;
             if (dnpr && Number.isFinite(tax) && tax >= EURulesData.CLEANUP.DNPR_TAX_DROP) {
                 droppedAlliances.push({ realm: mat.id, ally, tax });
+                scriptEndAlliance(state, mat, ally);
                 // The other side loses the token too: it is one Alliance, not two.
                 const other = matOf(state, ally);
                 if (other) other.alliances = (other.alliances || []).filter(a => a !== mat.id);
@@ -9956,6 +9987,7 @@ function runCleanup(state) {
         round: state.turn.round,
         age: state.turn.age,
         refreshed,
+        alliedRecalled,
         colonists: colonistsAdded,
         hands: Object.fromEntries(Object.entries(state.hands || {}).map(([seat, hand]) => [seat, hand.length])),
         // What the board gave up in step B: Alliances that outgrew their Base Tax
@@ -10044,6 +10076,10 @@ function advanceTurn(state, fromSeat) {
     if (state.contentEvent?.waitingBattle) return { kind: 'eventBattle', data: { seat: fromSeat } };
     const eventAction = state.contentEvent?.executing;
     if (eventAction) { eventAction.advanced = true; return { kind: 'eventAction', data: { seat: fromSeat } }; }
+    if (!state.contentEvent && state.alliedReturnQueue?.length) {
+        state.alliedReturnQueue.push({ who: state.mats[fromSeat].id, scope: 'root', step: { op: 'finishAlliedTurn', seat: fromSeat } });
+        return { kind: 'alliedReturn', data: { seat: fromSeat } };
+    }
     const done = state.mats[fromSeat];
     if (done && done.extraTurns > 0) done.extraTurns -= 1;
     delete state.turn.diplo; delete state.turn.naval; delete state.turn.charts; delete state.turn.recruitMC;
@@ -11778,8 +11814,7 @@ EURules.add('subjugate', {
             } else if (choice === 'none' || choice === 'alliance' || choice.startsWith('claim:') && areas.includes(choice.slice(6))) released.push({ id: r.id, choice });
             else return { ok: false, reason: 'недопустимый исход для вассала ' + r.id };
         }
-        mat.alliances = mat.alliances.filter(a => a !== id);
-        mat.activeAllies = (mat.activeAllies || []).filter(a => (a.realm || a) !== id);
+        scriptEndAlliance(state, mat, id, { separateWars: false });
         const grant = (realm, rows, kind) => {
             for (const row of rows) {
                 scriptGrantProvince(state, mat.id, { ...row, owner: realm }, { kind });
@@ -12724,6 +12759,7 @@ function applyFactWar(state, step) {
         casus: true,
     }]);
     state.warSeq = (state.warSeq || 0) + 1;
+    const declaredWar = state.wars.at(-1);
     // "… (any Truce or [Alliance] is removed)": the card says the War also ends the
     // Truce and the Alliance, so both tokens come off with it.
     if (step.unTruce) {
@@ -12736,10 +12772,10 @@ function applyFactWar(state, step) {
         for (const mat of seats) {
             const partner = mat.id === a ? b : (mat.id === b ? a : null);
             if (!partner) continue;
-            mat.alliances = (mat.alliances || []).filter(x => x !== partner);
+            scriptEndAlliance(state, mat, partner);
         }
     }
-    if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) scriptQueue(state, [{ op: 'eventWar', war: state.wars.at(-1).id }], { who: a, scope: 'root' });
+    if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) scriptQueue(state, [{ op: 'eventWar', war: declaredWar.id }], { who: a, scope: 'root' });
     return { field: 'war', who: a, target: b, amount: 1, before: 0, after: 1,
         printed: step.printed, clamped: false };
 }
@@ -12777,6 +12813,13 @@ function applyTokenStep(state, mat, step) {
         return { field: 'claim', who: mat.id, area, amount: step.amount, before, after,
             printed: step.printed, clamped: false };
     }
+    if (step.field === 'alliance' && step.amount < 0 && !step.alliedReturnHandled
+        && (mat.activeAllies || []).some(a => (a.realm || a) === step.realm)) {
+        const before = (mat.alliances || []).includes(step.realm);
+        scriptEndAlliance(state, mat, step.realm);
+        return { field: step.field, who: mat.id, with: step.realm, amount: step.amount,
+            before, after: false, printed: step.printed, clamped: false };
+    }
     const other = realmAtTable(state, step.realm);
     if (!other) {
         // A Realm with no seat still takes an Alliance or a Marriage token: §13
@@ -12796,7 +12839,12 @@ function applyTokenStep(state, mat, step) {
             const list = step.field === 'alliance' ? 'alliances' : 'marriages';
             const mine = mat[list] = mat[list] || [];
             const before = mine.includes(npr.id);
-            if (step.amount > 0 && !before) mine.push(npr.id);
+            if (step.amount > 0 && !before) {
+                if (step.field === 'alliance') for (const owner of Object.values(state.mats)) {
+                    if (owner !== mat && (owner.alliances || []).includes(npr.id)) scriptEndAlliance(state, owner, npr.id);
+                }
+                mine.push(npr.id);
+            }
             if (step.amount < 0 && before) mat[list] = mine.filter(a => a !== npr.id);
             return { field: step.field, who: mat.id, with: npr.id, amount: step.amount,
                 before, after: (mat[list] || []).includes(npr.id), printed: step.printed, clamped: false };
@@ -13829,6 +13877,7 @@ function scriptRun(state) {
         if (++iterations > EURulesData.EVENT.SCRIPT_LIMIT) throw new Error('превышен предел шагов события');
         const p = state.contentEvent;
         if (!p.question && !p.waitingBattle && state.hreElectionQueue?.length) p.tasks.unshift(...takeImperialElectionTasks(state));
+        if (!p.question && !p.waitingBattle && state.alliedReturnQueue?.length) p.tasks.unshift(...state.alliedReturnQueue.splice(0));
         if (p.question) {
             const bot = state.mats[p.question.seat]?.bot;
             if (!bot) return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
@@ -13913,6 +13962,7 @@ function scriptAnswer(state, cmd, bot = false) {
         if (s.main) p.option = chosen.id;
         scriptQueue(state, chosen.steps, task);
     } else if (q.kind === 'targets') {
+        if (s.op === 'returnAlliedUnits' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры возврата союзных отрядов');
         const values = cmd.targets?.pick || (q.optional ? [] : null);
         if (!Array.isArray(values) || (q.optional ? values.length > q.count : values.length !== q.count)
             || values.length < (q.minimum || 0) || values.some(v => !q.choices.some(c => c.id === v)) || !q.repeated && new Set(values).size !== values.length
@@ -13939,7 +13989,8 @@ function scriptView(state, seat) {
     const label = q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : c.steps.map(s => s.label || s.op).join('; ')), choices: [] }))
-        : q.kind === 'targets' ? [{ id: 'resolve', label, choices: [{ key: 'pick', label,
+        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : label,
+            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : label,
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
@@ -13947,6 +13998,10 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'alliedReturn') {
+        state.contentEvent = null;
+        return { ok: true, log: { kind: 'alliedReturn', data: { steps: p.steps } } };
+    }
     if (['election', 'trade'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
     if (p.source === 'battle') {
         state.contentEvent = p.parent || null;
@@ -13993,6 +14048,7 @@ function scriptFinish(state) {
 }
 
 function scriptExecuteSelection(state, task, selected) {
+    if (task.step.op === 'returnAlliedUnits') { applyAlliedReturn(state, matOf(state, task.who), task.step, selected); return; }
     if (scriptExtendedSelection(state, task, selected)) return;
     const s = task.step, mem = scriptMemory(state, task), p = state.contentEvent, mat = matOf(state, task.who);
     if (s.op === 'select') { mem[s.key] = selected; return; }
@@ -14067,7 +14123,7 @@ function scriptExecuteSelection(state, task, selected) {
             if (!scriptWarAllowed(state, task.who, id, s)) continue;
             const result = applyFactWar(state, { who: task.who, target: id, unTruce: s.breakTruce, unAlliance: s.breakAlliance });
             if (result.refused) throw new Error(result.refused);
-            const war = state.wars[state.wars.length - 1]; war.npr = !matOf(state, id) || !mat;
+            const war = warBetween(state, task.who, id); war.npr = !matOf(state, id) || !mat;
             mem.lastRealm = id;
         } else if (s.op === 'crusade') {
             const curia = curiaOf(state); curia.crusade = { area: id, committed: [] };
@@ -14112,6 +14168,8 @@ function scriptWarAllowed(state, who, target, step = {}) {
 }
 function scriptSimpleEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
+    if (s.op === 'returnAlliedUnits') { scriptAlliedReturn(state, task); return true; }
+    if (s.op === 'finishAlliedTurn') { advanceTurn(state, s.seat); return true; }
     if (s.op === 'replaceInfluence') {
         applyTokenStep(state, matOf(state, s.from), { field: 'influence', area: s.area, amount: -1 });
         applyTokenStep(state, mat, { field: 'influence', area: s.area, amount: 1 }); return true;
@@ -14123,7 +14181,7 @@ function scriptSimpleEffect(state, task) {
             const limit = s.type === 'alliance' ? EURulesData.DIPLO.ALLIANCES : EURulesData.DIPLO.MARRIAGES;
             if ((player[list] || []).length < limit) continue;
             const eligible = (player[list] || []).filter(token => s.type === 'marriage' ? !marriageDisputed(token)
-                : !(player.activeAllies || []).some(a => (a.realm || a) === token));
+                : !(scenarioOf(state)?.rules?.permanentAlliance || []).includes(token));
             if (!eligible.length) return true;
             scriptQueue(state, [{ op: 'each', who: player.id, steps: [{ op: 'choice', choices: eligible.map(token => ({
                 id: marriageRealmOf(token), label: 'Заменить ' + realmTitle(marriageRealmOf(token)),
@@ -14241,21 +14299,120 @@ function scriptSimpleEffect(state, task) {
     if (s.op === 'action') return scriptAction(state, task);
     return false;
 }
-function scriptEndAlliance(state, mat, target) {
-    applyTokenStep(state, mat, { field: 'alliance', realm: target, amount: -1 });
-    const active = (mat.activeAllies || []).find(a => (a.realm || a) === target);
-    if (!active) return;
-    let left = Math.ceil((mat.alliedStrength?.[target] ?? active.strength ?? EUNpr.strength(state, target)) * EURulesData.DIPLO.CTA_HALF);
-    const reserve = Math.min(left, mat.alliedManpower || 0);
-    mat.alliedManpower = (mat.alliedManpower || 0) - reserve; mat.manpowerAvailable = Math.max(0, (mat.manpowerAvailable || 0) - reserve); left -= reserve;
-    for (const a of (mat.armies || []).slice()) for (const u of a.units.slice().filter(u => u.allied)) {
-        if (left <= 0) break;
-        left -= takeUnits(mat, a.where, u.type, Math.min(left, u.count), !!u.mercenary, u.allied);
-    }
-    if (mat.alliedStrength) delete mat.alliedStrength[target];
-    mat.activeAllies = mat.activeAllies.filter(a => a !== active);
-    for (const enemy of missionEnemies(state, mat)) if (scriptWarAllowed(state, enemy, target)) applyFactWar(state, { who: enemy, target });
+/** Black cubes are a common Allied pool, not Regular/Exhausted Manpower.
+ * Keep physical Army identity (including older saves' string provenance) in the
+ * picker; identical Infantry in two Areas are different sources. */
+function alliedUnitRows(mat) {
+    const reserve = EUBudget.reserve(mat).alliedAvailable;
+    return (reserve ? [{ id: 'reserve', label: 'Доступный резерв · союзные отряды', limit: reserve }] : []).concat(
+        (mat.armies || []).flatMap(a => (a.units || []).filter(u => u.allied && u.count > 0 && EURulesData.ARMY.LAND.includes(u.type))
+            .map(u => ({ id: JSON.stringify([a.where, u.type, !!u.mercenary, u.allied]),
+                label: a.where + ' · ' + (u.type === 'cavalry' ? 'кавалерия' : u.type === 'infantry' ? 'пехота' : u.type) + ' · союзные',
+                limit: u.count, where: a.where, type: u.type, mercenary: !!u.mercenary, allied: u.allied }))));
 }
+function syncAlliedUnits(mat) {
+    mat.alliedUnits = alliedUnitRows(mat).reduce((n, r) => n + r.limit, 0);
+}
+function applyAlliedReturn(state, mat, step, selected) {
+    const rows = alliedUnitRows(mat), total = rows.reduce((n, r) => n + r.limit, 0);
+    const count = Math.min(step.count, total), counts = {};
+    for (const id of selected) counts[id] = (counts[id] || 0) + 1;
+    // Recheck physical sources at the point of application, not just the saved
+    // list of options. A stale/forged count never consumes some other category.
+    if (selected.length !== count || Object.entries(counts).some(([id, n]) => !rows.some(r => r.id === id && r.limit >= n))) {
+        throw new Error('недопустимый состав возвращаемых союзных отрядов');
+    }
+    for (const [id, n] of Object.entries(counts)) {
+        if (id === 'reserve') {
+            const reserve = EUBudget.reserve(mat);
+            mat.alliedManpower = reserve.alliedAvailable - n;
+            mat.manpowerAvailable = reserve.available - n;
+        } else {
+            const r = rows.find(r => r.id === id);
+            if (takeUnits(mat, r.where, r.type, n, r.mercenary, r.allied) !== n) throw new Error('союзных отрядов в армии уже нет');
+        }
+    }
+    syncAlliedUnits(mat);
+    const data = { who: mat.id, ally: step.ally, strength: step.strength, required: step.count, returned: count, sources: counts };
+    if (state.contentEvent) state.contentEvent.steps.push({ op: 'returnAlliedUnits', ...data });
+    // Actual removed pieces are public; the unanswered question/alternatives
+    // live only in contentEvent/alliedReturnQueue, never in the journal.
+    else EURules.log(state, { kind: 'alliedReturn', data }, seatOfRealm(state, mat.id));
+    return count;
+}
+function scriptAlliedReturn(state, task) {
+    const mat = matOf(state, task.who);
+    if (!mat) return;
+    const rows = alliedUnitRows(mat), total = rows.reduce((n, r) => n + r.limit, 0), count = Math.min(task.step.count, total);
+    if (count === total || rows.length <= 1) {
+        applyAlliedReturn(state, mat, task.step, rows.flatMap(r => Array(Math.min(count, r.limit)).fill(r.id)).slice(0, count));
+    } else scriptTargetQuestion(state, task, rows.map(r => ({ ...r, label: r.label + ' · доступно ' + r.limit })), count, { repeated: true });
+}
+function runQueuedAlliedReturns(state) {
+    const tasks = (state.alliedReturnQueue || []).splice(0);
+    if (!tasks.length) return { ok: true };
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'alliedReturn', id: 'ALLIED:' + (state.seq + 1),
+        title: 'Возврат союзных отрядов', actor: seatOfRealm(state, tasks[0].who), tasks,
+        qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+/** §11.3: detach once, snapshot PRE-War Strength, then let the owner choose.
+ * A former Ally's ongoing Wars become independent, not fresh declarations:
+ * Pass, Truces and DoW restrictions cannot erase these mandatory War tokens. */
+function scriptEndAlliance(state, mat, target, options = {}) {
+    applyTokenStep(state, mat, { field: 'alliance', realm: target, amount: -1, alliedReturnHandled: true });
+    const active = (mat.activeAllies || []).find(a => (a.realm || a) === target);
+    if (!active) return { units: 0, pending: false };
+    const strength = mat.alliedStrength?.[target] ?? active.strength ?? EUNpr.strength(state, target);
+    const step = { op: 'returnAlliedUnits', ally: target, strength, count: Math.ceil(strength * EURulesData.DIPLO.CTA_HALF),
+        label: 'Верните союзные отряды: ' + realmTitle(target) + '. Выберите резерв и/или армии.' };
+    mat.activeAllies = mat.activeAllies.filter(a => (a.realm || a) !== target);
+    if (mat.alliedStrength) delete mat.alliedStrength[target];
+    for (const war of state.wars || []) if (!war.ended && war.allyOf === mat.id && [war.attacker, war.defender].includes(target)) {
+        delete war.allyOf; delete war.joined;
+    }
+    if (options.separateWars !== false) for (const enemy of missionEnemies(state, mat)) {
+        if (enemy === target || warBetween(state, target, enemy)) continue;
+        state.wars.push({ id: 'war-' + (++state.warSeq), attacker: enemy, defender: target, npr: true,
+            since: { age: state.turn.age, round: state.turn.round }, casus: true });
+    }
+    const rows = alliedUnitRows(mat), total = rows.reduce((n, r) => n + r.limit, 0), count = Math.min(step.count, total);
+    // Forced removal of every remaining cube (or a single fungible source) has
+    // no decision. In particular, losses are not capped by the activation cap 5.
+    const pending = count > 0 && count < total && rows.length > 1;
+    if (pending) (state.alliedReturnQueue ||= []).push({ who: mat.id, scope: 'root', step });
+    else applyAlliedReturn(state, mat, step, rows.flatMap(r => Array(Math.min(count, r.limit)).fill(r.id)).slice(0, count));
+    return { units: count, pending };
+}
+/** §10.1 Aftermath: Peace flips tokens, it does NOT terminate Alliances.
+ * All cubes leave, so there is no choice and no per-Ally half-strength charge.
+ * §4.5 A1 instead returns deployed black cubes to Available Manpower at Cleanup. */
+function returnAlliedAtPeace(state, realms) {
+    const returned = [];
+    for (const mat of Object.values(state.mats || {})) {
+        if (realms && !realms.includes(mat.id)) continue;
+        const active = (mat.activeAllies || []).map(a => a.realm || a);
+        if ([mat.id, ...active].some(id => missionRealmAtWar(state, id))) continue;
+        const rows = alliedUnitRows(mat), count = rows.reduce((n, r) => n + r.limit, 0);
+        if (!count && !active.length) continue;
+        applyAlliedReturn(state, mat, { count, ally: null, strength: null }, rows.flatMap(r => Array(r.limit).fill(r.id)));
+        mat.activeAllies = []; mat.alliedStrength = {}; mat.alliedManpower = 0; mat.alliedUnits = 0;
+        returned.push({ realm: mat.id, units: count, allies: active });
+    }
+    return returned;
+}
+function recallAlliedAtCleanup(mat) {
+    const reserve = EUBudget.reserve(mat);
+    let count = 0;
+    for (const r of alliedUnitRows(mat).filter(r => r.id !== 'reserve')) count += takeUnits(mat, r.where, r.type, r.limit, r.mercenary, r.allied);
+    if (count) {
+        mat.alliedManpower = reserve.alliedAvailable + count;
+        mat.manpowerAvailable = reserve.available + count;
+    }
+    if (count || mat.alliedUnits != null) syncAlliedUnits(mat);
+    return count;
+}
+
 function scriptResearchChoices(state, task, spec) {
     const mat = matOf(state, task.who);
     if (!mat || scenarioOf(state)?.rules?.features?.ideas === false) return [];
@@ -15629,16 +15786,26 @@ function scriptNodeAreas(state, id) {
     return EUGeography.snapshot(state).areas.filter(a => [...EUColonies.seasOfArea(a.name, state)].some(z => zones.includes(z))
         || !node?.maritime && ((node?.provinces || []).some(t => EUGeography.province(t.name, state)?.area === a.name))).map(a => a.name);
 }
+function alliedPeaceSides(state, war) {
+    return [war.attacker, war.defender].map(id => [id, ...(matOf(state, id)?.activeAllies || []).map(a => a.realm || a)]);
+}
+function acrossAlliedPeace(sides, a, b) {
+    return sides[0].includes(a) && sides[1].includes(b) || sides[1].includes(a) && sides[0].includes(b);
+}
+function closeAlliedPeaceWars(state, sides) {
+    state.wars = (state.wars || []).filter(w => !acrossAlliedPeace(sides, w.attacker, w.defender));
+}
 function scriptKeepBoardPeace(state, war) {
-    const sides = [war.attacker, war.defender];
-    for (const row of scriptProvinceRows(state).filter(r => sides.includes(r.owner === 'npr' ? r.npr : r.owner) && r.occupiedBy && sides.includes(r.occupiedBy.realm))) {
+    const groups = alliedPeaceSides(state, war), sides = [war.attacker, war.defender];
+    for (const row of scriptProvinceRows(state).filter(r => r.occupiedBy && acrossAlliedPeace(groups, r.owner === 'npr' ? r.npr : r.owner, r.occupiedBy.realm))) {
         const owner = matOf(state, row.owner), occupier = matOf(state, row.occupiedBy.realm);
         if (!row.capital) scriptGrantProvince(state, row.occupiedBy.realm, row, { kind: 'town', replace: true, unrest: true });
         else if (owner) { const token = owner.towns.concat(owner.vassals).find(t => t.name === row.name); if (token) { token.occupiedBy = null; token.unrest = false; } }
         if (occupier) occupier.occupied = occupier.occupied.filter(t => t.name !== row.name);
     }
-    state.wars = state.wars.filter(w => w !== war);
+    closeAlliedPeaceWars(state, groups);
     state.truces = state.truces.filter(t => !(sides.includes(t.a) && sides.includes(t.b))).concat([{ a: war.attacker, b: war.defender, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES }]);
+    returnAlliedAtPeace(state, groups.flat());
 }
 
 function scriptMaritimeEffect(state, task) {

@@ -14,7 +14,7 @@ const EUView = {
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
     HIDDEN: [
-        'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
+        'alliedReturnQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {

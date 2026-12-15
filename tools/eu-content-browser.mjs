@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold or trade
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade or allied
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -258,6 +258,60 @@ try {
     note('BATTLE-CHOICES', { private: true, savedDice: true, ownerChoosesCasualty: true, loserChoosesCapture: true });
     await pause(battleGuest); await battleGuest.close(); await battleHost.close();
 
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'allied') {
+        for (const event of [false, true]) {
+            const P = contentTable(['france', 'castile', 'austria']), m = P.s.mats[1];
+            m.hasPassed = true; m.alliances = ['portugal', 'saxony']; m.activeAllies = ['portugal', 'saxony'];
+            m.alliedStrength = { portugal: 5, saxony: 4 }; m.alliedManpower = 2; m.alliedUnits = 7;
+            m.manpowerAvailable = 6; m.manpowerExhausted = 3; m.influence = [];
+            m.armies = [{ where: 'CASTILE', units: [{ type: 'infantry', count: 3, allied: true },
+                { type: 'infantry', count: 2 }, { type: 'infantry', count: 1, mercenary: true }] },
+                { where: 'ANDALUCIA', units: [{ type: 'cavalry', count: 2, allied: true }] }];
+            m.units = m.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+            P.s.wars = [{ id: 'main', attacker: 'castile', defender: 'england' },
+                { id: 'portugal-war', attacker: 'portugal', defender: 'england', allyOf: 'castile', npr: true },
+                { id: 'saxony-war', attacker: 'saxony', defender: 'england', allyOf: 'castile', npr: true }];
+            P.s.turn.age = 3;
+            const dip = P.s.mats[0].monarch.dip;
+            if (event) beginEvent(P, '310-1', 'A'); else success(P.run({ t: 'cutTies', alliances: ['portugal'] }, 1));
+            assert.equal(P.s.contentEvent.question.task.step.op, 'returnAlliedUnits');
+            const host = await open(); await load(host, P); const code = await host.evaluate(() => EUNet.code); await pause(host);
+            assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+            assert.equal(await host.evaluate(() => JSON.stringify(EUGame3D.view).includes('returnAlliedUnits')), false);
+            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Allied owner'), code);
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+            const form = guest.locator('[data-content-form=answerEvent]'), picks = form.locator('[data-content-target=pick]');
+            assert.match(await form.locator('.content-instruction').textContent(), /союзные отряды/);
+            assert.equal(await picks.count(), 3);
+            const cavalry = JSON.stringify(['ANDALUCIA', 'cavalry', false, true]);
+            await picks.nth(0).selectOption('reserve'); await picks.nth(1).selectOption(cavalry); await picks.nth(2).selectOption(cavalry);
+            await guest.screenshot({ path: path.join(output, event ? 'event-allied-choice.png' : 'cut-ties-allied-choice.png'), timeout: 90000 });
+            await intent(guest, () => form.locator('button[type=submit]').click());
+            await guest.waitForFunction(() => EUGame3D.view.mats[1].alliedUnits === 4);
+            if (event) {
+                await host.waitForFunction(() => EUGame3D.view?.eventResolution?.decision);
+                assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 0);
+                assert.equal(await host.evaluate(() => EUGame3D.view.mats[0].monarch.dip), dip);
+                const parent = host.locator('[data-content-form=answerEvent]');
+                await parent.locator('[data-content-reward]').selectOption('0');
+                await intent(host, () => parent.locator('button[type=submit]').click());
+            }
+            await guest.waitForFunction(() => !EUGame3D.view.eventResolution);
+            const result = await guest.evaluate(() => {
+                const m = EUGame3D.view.mats[1];
+                return { available: m.manpowerAvailable, allied: m.alliedManpower, exhausted: m.manpowerExhausted,
+                    black: m.alliedUnits, active: m.activeAllies, cavalry: m.units.filter(u => u.allied && u.type === 'cavalry').length,
+                    regulars: m.units.filter(u => !u.allied).reduce((n, u) => n + u.count, 0), passed: m.hasPassed,
+                    turn: EUGame3D.view.turn.seat, dip: EUGame3D.view.mats[0].monarch.dip };
+            });
+            assert.deepEqual(result, { available: 5, allied: 1, exhausted: 3, black: 4, active: ['saxony'], cavalry: 0,
+                regulars: 3, passed: true, turn: event ? 2 : 0, dip: dip + (event ? 1 : 0) });
+            note(event ? 'EVENT-ALLIED-RETURN' : 'CUT-TIES-ALLIED-RETURN', { private: true, savedDecision: true, afterPass: true,
+                reserveAndArmyChoice: true, noRegularLoss: true, parentContinuesOnce: true, actualServerCommand: true });
+            await pause(guest); await guest.close(); await host.close();
+        }
     }
 
     if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'election') {

@@ -117,6 +117,8 @@ const EUState = {
         contentEvent: 'secret',
         // Ruler lifecycle triggers consumed by the saved election procedure.
         hreElectionQueue: 'secret',
+        // Owner decisions when an Active Alliance loses its black Units.
+        alliedReturnQueue: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
         powerChoices: 'secret',
@@ -248,6 +250,7 @@ const EUState = {
             // V25: the same tracks as a mat, for the Realms that have no mat.
             nprUnrest: {},
             hreElectionQueue: [],
+            alliedReturnQueue: [],
             nprEmpire: null, nprHoldings: {}, nprOverlords: {}, dnprLand: {}, nprManpower: {}, nprAllies: [],
             annexed: [], revolution: {}, illHealthAreas: [], hreReligionLog: [], hreSweep: [],
             resolvedEvents: [], eventPicked: null, eventTouched: [], pendingWar: null, rebels: {},
