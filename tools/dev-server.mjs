@@ -13,12 +13,15 @@ import http from 'node:http';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
+import net from 'node:net';
 import url from 'node:url';
 import { execFile } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 // Port: --port=N or a positional port (run.bat 9000) > the PORT environment
-// variable (set by preview panes) > 8090. A busy port is changed to +1.
+// variable (set by preview panes) > 8090. A busy port is changed to +1, and a
+// port the system refuses (EACCES: Windows Hyper-V excluded ranges, privileged
+// ports) falls forward the same way.
 const argPort = process.argv.find(a => /^--port=\d+$/.test(a));
 const positionalPort = process.argv.slice(2).find(a => /^\d+$/.test(a));
 const envPort = /^\d+$/.test(process.env.PORT || '') ? Number(process.env.PORT) : null;
@@ -140,16 +143,33 @@ const server = http.createServer(async (req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
-// port busy -> try the next one, up to +20
+// Port busy or refused by the system -> try the next one, up to +20.
+// (A named port is not moved to another range: an explicit --port=0 still asks
+// the system for any free port.)
 function listen(port, attempt = 0) {
-  server.once('error', err => {
-    if (err.code === 'EADDRINUSE' && attempt < 20) {
-      console.log(`${C.dim}  порт ${port} занят, пробую ${port + 1}${C.r}`);
+  const retry = async (err) => {
+    if ((err.code === 'EADDRINUSE' || err.code === 'EACCES') && attempt < 20) {
+      console.log(`${C.dim}  порт ${port} ${err.code === 'EACCES' ? 'запрещён системой' : 'занят'}, пробую ${port + 1}${C.r}`);
       return listen(port + 1, attempt + 1);
+    }
+    // EACCES on a port we were told to take is often a broad excluded range
+    // (on Windows Hyper-V may reserve thousands of ports in a row): look for
+    // any free port rather than giving up.
+    if (err.code === 'EACCES') {
+      const free = await new Promise(resolve => {
+        const probe = net.createServer();
+        probe.once('error', () => resolve(null));
+        probe.listen(0, HOST, () => { const p = probe.address().port; probe.close(() => resolve(p)); });
+      });
+      if (free) {
+        console.log(`${C.dim}  порт ${port} запрещён системой, беру свободный ${free}${C.r}`);
+        return listen(free, attempt);
+      }
     }
     console.error(`${C.red}Не удалось поднять сервер: ${err.message}${C.r}`);
     process.exit(1);
-  });
+  };
+  server.once('error', retry);
   server.listen(port, HOST, async () => {
     const address = server.address();
     const actualPort = typeof address === 'object' && address ? address.port : port;

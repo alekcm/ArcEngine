@@ -7,6 +7,14 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { ROOT } from './browser-scripts.mjs';
 
+// A port nobody may listen on (1..1023 on Linux/macOS as a plain user, and as
+// an administrator on Windows) reproduces the EACCES a Windows user sees when
+// Hyper-V has excluded the port range: the server must step forward, not die.
+function refusedPort() {
+  if (process.platform === 'win32' || process.getuid?.() === 0) return 0;
+  return 80;
+}
+
 function startServer(t, args = [], env = {}) {
   const child = spawn(process.execPath, ['tools/dev-server.mjs', ...args], {
     cwd: ROOT,
@@ -134,4 +142,13 @@ test('a busy port falls forward and --host can expose the server to a preview', 
   assert.ok(port > busyPort);
   assert.match(server.output, new RegExp(`порт ${busyPort} занят`));
   assert.equal((await get(port, '/')).status, 200);
+});
+
+test('a port refused by the system (EACCES) is skipped like a busy one', async t => {
+  const refused = refusedPort();
+  const server = startServer(t, [String(refused), '--no-open']);
+  const port = await server.ready;
+  assert.notEqual(port, refused);
+  assert.equal((await get(port, '/')).status, 200);
+  assert.match(server.output, /запрещён системой/);
 });

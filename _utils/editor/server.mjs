@@ -20,6 +20,7 @@
 //     the file itself: POST /api/import-model?name=<name> with the file bytes.
 // ============================================================================
 import http from 'node:http';
+import net from 'node:net';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -271,12 +272,24 @@ const server = http.createServer(async (req, res) => {
   fs.createReadStream(filePath).pipe(res);
 });
 
-// Port busy -> try the next one, up to +20 (as in tools/dev-server.mjs).
+// Port busy or refused by the system -> try the next one, up to +20, then any
+// free port (as in tools/dev-server.mjs).
 function listen(port, attempt = 0) {
-  server.once('error', err => {
-    if (err.code === 'EADDRINUSE' && attempt < 20) {
-      console.log(`${C.dim}  port ${port} is busy, trying ${port + 1}${C.r}`);
+  server.once('error', async err => {
+    if ((err.code === 'EADDRINUSE' || err.code === 'EACCES') && attempt < 20) {
+      console.log(`${C.dim}  port ${port} is ${err.code === 'EACCES' ? 'not allowed' : 'busy'}, trying ${port + 1}${C.r}`);
       return listen(port + 1, attempt + 1);
+    }
+    if (err.code === 'EACCES') {
+      const free = await new Promise(resolve => {
+        const probe = net.createServer();
+        probe.once('error', () => resolve(null));
+        probe.listen(0, '127.0.0.1', () => { const p = probe.address().port; probe.close(() => resolve(p)); });
+      });
+      if (free) {
+        console.log(`${C.dim}  port ${port} is not allowed, taking a free port ${free}${C.r}`);
+        return listen(free, attempt);
+      }
     }
     console.error(`${C.red}Could not start the server: ${err.message}${C.r}`);
     process.exit(1);

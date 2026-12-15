@@ -30,6 +30,9 @@ byte for byte, no line-ending conversion.
 - `Cache-Control: no-store` on everything: there is no build step, otherwise the browser
   keeps running the old `.js` (`no-cache` will not do — it allows 304).
 - On start — an asset check with the same scanner the builder uses; Range requests; MIME.
+- Port: `--port=N` / positional > `PORT` > 8090. A busy port (`EADDRINUSE`) or one the
+  system refuses (`EACCES`, e.g. Windows Hyper-V excluded ranges) steps forward +1 up to
+  +20; if every try is refused, the server takes any free port from the system.
 
 ## Builder (`tools/build.mjs`)
 
