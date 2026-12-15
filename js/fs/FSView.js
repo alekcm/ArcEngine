@@ -85,7 +85,7 @@ const FS_PLANET_PROFILES = Object.freeze({
     'umar': fsPlanetRecipe('rocky','#5c5245','#c9b997','#968365','#171719','#e3cfaa','ridge-scar',.42,.43,.36),
     'goliath ed ia': fsPlanetRecipe('organic','#3b453c','#bca06d','#81764e','#11171a','#df8d63','tooth-spires',.49,.5,-.2),
     'echolysis': fsPlanetRecipe('terran','#586568','#d8e0d8','#78855c','#111b20','#ea8959','bright-nodes-coasts',.28,.58,.2),
-    'tolgorin': fsPlanetRecipe('rocky','#5c5444','#d5c9ad','#95866d','#171719','#e8d4b4','broad-stone-plateau',.53,.48,-.25),
+    'tolgorin': fsPlanetRecipe('rocky','#5c5444','#d5c9ad','#95866d','#171719','#e8d4b4','impact-basin-debris',.67,.62,-.45),
     'murdur': fsPlanetRecipe('organic','#53453c','#a87553','#765345','#161519','#e79a60','burnt-rifts',.62,.58,.4),
     'ayotun': fsPlanetRecipe('organic','#344c3e','#b6a274','#778153','#0c191a','#d3946c','veined-delta',.48,.5,-.25),
     'caerfridous': fsPlanetRecipe('terran','#19506a','#d4d6c5','#748c61','#081924','#c1deda','land-water-braid',.52,.52,.42),
@@ -348,7 +348,7 @@ const FSView = {
         view.tiles.delete(id);
         for (const [key, planet] of view.planets) {
             if (!key.startsWith(id + ':')) continue;
-            for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings]) if (mesh) World3D.removeObject(locationView, mesh);
+            for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings, ...(planet.features || [])]) if (mesh) World3D.removeObject(locationView, mesh);
             view.planets.delete(key);
         }
     },
@@ -926,16 +926,85 @@ const FSView = {
                     });
                 }
             }
-        } else if (/ring|belt|cage/.test(p.motif)) {
-            // The orbital bands are a separate coplanar mesh outside the globe;
-            // keep this face free of elliptical ring strokes. Only tiny mineral
-            // flecks remain on Sarder's own surface.
-            for (let i = 0; i < 11; i++) {
-                const t = rand() * Math.PI * 2, d = 48 + rand() * 170;
-                patch(R + Math.cos(t) * d, R + Math.sin(t) * d * .74,
-                    3 + rand() * 5, 2 + rand() * 4, i % 2 ? light : land, .18, t);
+        } else if (/^industrial-ring$/.test(p.motif)) {
+            // Andelis: a built-up ring ON the surface around an open inner sea.
+            // These broken, low-contrast arcs are districts and roads, not orbit lines.
+            for (let i = 0; i < 5; i++) {
+                const rx = 116 + i * 21, ry = rx * .72;
+                ctx.globalAlpha = .20 + (i % 2) * .035;
+                ctx.strokeStyle = i % 2 ? light : land; ctx.lineWidth = i === 2 ? 5 : 2.2;
+                ctx.beginPath(); ctx.ellipse(x, y, rx, ry, a, .2 + i * .18, 5.55 - i * .13); ctx.stroke();
             }
-        } else if (/band|giant|spiral-cyclone/.test(p.motif)) {
+            for (let i = 0; i < 8; i++) {
+                const t = i * Math.PI / 4 + a, r0 = 104, r1 = 218;
+                stroke(i % 3 ? land : accent, .34, i % 3 ? 2 : 3, () => {
+                    ctx.moveTo(x + Math.cos(t) * r0, y + Math.sin(t) * r0 * .72);
+                    ctx.lineTo(x + Math.cos(t + .035) * r1, y + Math.sin(t + .035) * r1 * .72);
+                });
+            }
+            for (let i = 0; i < 52; i++) {
+                const t = rand() * Math.PI * 2, d = 142 + rand() * 63;
+                const bx = x + Math.cos(t) * d, by = y + Math.sin(t) * d * .72;
+                ctx.save(); ctx.translate(bx, by); ctx.rotate(t + a);
+                ctx.globalAlpha = .28 + rand() * .18; ctx.fillStyle = i % 4 ? land : light;
+                ctx.fillRect(-3, -2, 6 + rand() * 4, 3 + rand() * 3); ctx.restore();
+            }
+        } else if (/^ringed-continents$/.test(p.motif)) {
+            // Sarder keeps faint surface markings; its wide orbital annuli are
+            // separate world-space geometry and never cross the painted face.
+            ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+            for (let i = -3; i <= 3; i++) {
+                const offset = i * 27;
+                stroke(i % 2 ? light : land, .13, 1.3, () => {
+                    ctx.moveTo(-178, offset - 45); ctx.bezierCurveTo(-68, offset - 30, 62, offset + 24, 178, offset + 42);
+                });
+            }
+            ctx.restore();
+            for (const [dx, dy, r] of [[-82,-46,24],[37,31,32],[106,-72,18]]) {
+                ctx.globalAlpha = .23; ctx.strokeStyle = light; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * .72, a, 0, Math.PI * 2); ctx.stroke();
+            }
+        } else if (/^impact-basin-debris$/.test(p.motif)) {
+            // An Torren Tooth: one major impact basin with broad, branching
+            // cold flows; small true craters stay on the surface, debris does not.
+            const bx = x, by = y, basin = 72;
+            ctx.globalAlpha = .88; ctx.fillStyle = dark;
+            ctx.beginPath(); ctx.ellipse(bx, by, basin, basin * .79, a, 0, Math.PI * 2); ctx.fill();
+            ctx.globalAlpha = .44; ctx.strokeStyle = light; ctx.lineWidth = 8;
+            ctx.beginPath(); ctx.ellipse(bx - 4, by - 5, basin + 13, (basin + 13) * .78, a, .1, 5.7); ctx.stroke();
+            for (let i = 0; i < 5; i++) {
+                const startX = bx - 16 + i * 10, startY = by - 42;
+                stroke(i % 2 ? accent : light, .30, 13 + (i % 2) * 4, () => {
+                    ctx.moveTo(startX, startY);
+                    ctx.bezierCurveTo(startX - 34, startY - 74, startX - 114, startY - 130, startX - 135, startY - 210);
+                    ctx.bezierCurveTo(startX - 95, startY - 166, startX - 41, startY - 122, startX + 20, startY - 82);
+                });
+            }
+            for (const [dx, dy, r] of [[-110,-54,13],[-44,-154,10],[126,-86,14],[54,130,9],[-148,104,11]]) {
+                ctx.globalAlpha = .4; ctx.fillStyle = dark;
+                ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * .72, a, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = .22; ctx.strokeStyle = light; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.ellipse(x + dx - 2, y + dy - 2, r + 2, (r + 2) * .7, a, 0, Math.PI * 2); ctx.stroke();
+            }
+        } else if (/^wire-cage-craters$/.test(p.motif)) {
+            // Talferin's fine net is a regular surface graticule, not loose scratches.
+            // Its large spiked cage is built separately outside the planet disc.
+            for (let i = -4; i <= 4; i++) {
+                const off = i * 39;
+                stroke(i % 2 ? dark : shadow, .19, 1.2, () => {
+                    ctx.moveTo(x + off, 18); ctx.bezierCurveTo(x + off * .72, 155, x + off * .72, 357, x + off, size - 18);
+                });
+                stroke(i % 2 ? dark : shadow, .16, 1.2, () => {
+                    ctx.moveTo(18, y + off); ctx.bezierCurveTo(158, y + off * .72, 354, y + off * .72, size - 18, y + off);
+                });
+            }
+            for (const [dx, dy, r] of [[-118,-76,26],[-42,-132,18],[73,-86,31],[124,28,21],[-84,68,35],[22,122,24]]) {
+                ctx.globalAlpha = .4; ctx.fillStyle = dark;
+                ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r, r * .75, a, 0, Math.PI * 2); ctx.fill();
+                ctx.globalAlpha = .31; ctx.strokeStyle = light; ctx.lineWidth = 2.2;
+                ctx.beginPath(); ctx.ellipse(x + dx - 3, y + dy - 3, r + 3, (r + 3) * .76, a, .1, 5.7); ctx.stroke();
+            }
+        } else if (/^(band|giant|spiral-cyclone)/.test(p.motif)) {
             // Large atmospheric lanes, not small repeated cloud dashes.
             for (let i = -2; i <= 2; i++) {
                 const yy = y + i * 52;
@@ -1409,26 +1478,21 @@ const FSView = {
                 patch(366, 278, 34, 12, '#aeb9b5', .48, .1);
             }
         } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
-            // Dry stone uses the same painterly oval marks, with a few soft impact
-            // basins. Dwarfs get denser basins and a modestly smaller disc.
-            for (let i = 0; i < (type === 'dwarf' ? 22 : 17); i++) {
+            // Dry stone uses broad, low-contrast relief; named belted worlds add
+            // their own surveyed basin/crater treatment in the signature pass.
+            const impactProfile = profile && profile.motif === 'impact-basin-debris';
+            const reliefCount = type === 'dwarf' ? 22 : (type === 'belted' || impactProfile) ? 11 : 17;
+            for (let i = 0; i < reliefCount; i++) {
                 const x = 20 + rand() * 472, y = 20 + rand() * 472;
                 patch(x, y, 20 + rand() * 66, 10 + rand() * 33,
                     profile ? (i % 3 ? profile.land : profile.shadow) : (i % 3 ? '#928675' : '#41474a'), .18 + rand() * .17, rand() * Math.PI);
             }
-            const count = type === 'dwarf' ? 13 : 6;
+            const count = type === 'dwarf' ? 13 : impactProfile ? 3 : type === 'belted' ? 0 : 6;
             for (let i = 0; i < count; i++) {
                 const x = 24 + rand() * 464, y = 24 + rand() * 464, r = 7 + rand() * (type === 'dwarf' ? 21 : 15);
                 patch(x, y, r, r * .72, '#24282b', .13, rand());
                 ctx.globalAlpha = .16; ctx.strokeStyle = '#d2c7af'; ctx.lineWidth = 2;
                 ctx.beginPath(); ctx.ellipse(x - 2, y - 2, r, r * .72, 0, 0, Math.PI * 2); ctx.stroke();
-            }
-            if (type === 'belted') {
-                // Sparse debris marks around An Torren Tooth, softly inset at the limb.
-                for (let i = 0; i < 38; i++) {
-                    const a = rand() * Math.PI * 2, d = 228 + rand() * 22;
-                    patch(R + Math.cos(a) * d, R + Math.sin(a) * d * .3, 2 + rand() * 4, 2 + rand() * 3, '#aaa99c', .3, a);
-                }
             }
         } else if (type === 'acid') {
             // Fendris: sulfurous yellow-green land/clouds, with olive and ochre
@@ -1677,6 +1741,53 @@ const FSView = {
         return mesh;
     },
 
+    // External world features are separate meshes in the tabletop plane. They
+    // never get baked into the 512px globe texture or cross its painted face.
+    planetCageMesh(view, key, radius, material) {
+        const paths = [], steps = 96;
+        for (const factor of [1.08, 1.24, 1.4]) {
+            const ring = [];
+            for (let i = 0; i <= steps; i++) {
+                const a = i / steps * Math.PI * 2;
+                ring.push(new BABYLON.Vector3(Math.cos(a) * radius * factor, 0, Math.sin(a) * radius * factor));
+            }
+            paths.push(ring);
+        }
+        for (let i = 0; i < 20; i++) {
+            const a = i * Math.PI * 2 / 20;
+            const r0 = radius * (i % 2 ? 1.08 : 1.16), r1 = radius * (1.39 + (i % 4) * .025);
+            paths.push([
+                new BABYLON.Vector3(Math.cos(a) * r0, 0, Math.sin(a) * r0),
+                new BABYLON.Vector3(Math.cos(a + .035) * r1, 0, Math.sin(a + .035) * r1),
+                new BABYLON.Vector3(Math.cos(a + .07) * (r1 + radius * .13), 0, Math.sin(a + .07) * (r1 + radius * .13)),
+            ]);
+        }
+        const mesh = BABYLON.MeshBuilder.CreateLineSystem('fs-world-cage-' + key, { lines: paths }, view.scene);
+        mesh.material = material; mesh.color = new BABYLON.Color3(.38, .29, .25); mesh.alpha = .76;
+        mesh.isPickable = false;
+        return mesh;
+    },
+
+    planetDebrisMeshes(view, key, radius, material) {
+        // Fragments sit beyond the limb (west and upper edge in the dossier),
+        // while all crater marks remain part of the 2D surface texture.
+        const rocks = [
+            [-1.18, -.64, .105, .82, 1.18, .74],
+            [-1.34, -.14, .075, 1.24, .8, .92],
+            [-.84, -1.06, .066, .86, 1.3, .72],
+            [-1.43, .42, .052, .76, .92, 1.16],
+        ];
+        return rocks.map((r, i) => {
+            const size = radius * r[2];
+            const rock = BABYLON.MeshBuilder.CreatePolyhedron('fs-world-debris-' + key + '-' + i,
+                { type: 1, size }, view.scene);
+            rock.scaling.set(r[3], r[4], r[5]);
+            rock.material = material; rock.isPickable = false;
+            rock.metadata = Object.assign({}, rock.metadata, { fsOrbitOffset: [r[0] * radius, r[1] * radius, 3 + size * .45] });
+            return rock;
+        });
+    },
+
     planetMaterial(view, name, world, tile) {
         const materialKey = (tile || 'world') + ':' + name;
         if (view.planetMaterials.has(materialKey)) return view.planetMaterials.get(materialKey);
@@ -1710,7 +1821,15 @@ const FSView = {
         ring.diffuseColor = BABYLON.Color3.FromHexString(ringColor);
         ring.emissiveColor = BABYLON.Color3.FromHexString(ringColor).scale(.24);
         ring.alpha = .84; ring.disableLighting = true; ring.backFaceCulling = false;
-        const mats = { surface, clouds, rim, glow, ring };
+        const cage = new BABYLON.StandardMaterial('fs-planet-cage-mat-' + materialKey, view.scene);
+        cage.diffuseColor = new BABYLON.Color3(.24, .19, .17);
+        cage.emissiveColor = new BABYLON.Color3(.09, .065, .055);
+        cage.alpha = .76; cage.disableLighting = true; cage.backFaceCulling = false;
+        const debris = new BABYLON.StandardMaterial('fs-planet-debris-mat-' + materialKey, view.scene);
+        debris.diffuseColor = new BABYLON.Color3(.43, .42, .38);
+        debris.emissiveColor = new BABYLON.Color3(.07, .07, .065);
+        debris.disableLighting = true; debris.backFaceCulling = false;
+        const mats = { surface, clouds, rim, glow, ring, cage, debris };
         view.planetMaterials.set(materialKey, mats);
         return mats;
     },
@@ -1756,14 +1875,27 @@ const FSView = {
                     { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
                 glow.material = mats.glow; glow.isPickable = false;
                 World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
-                let rings = null;
-                if (this.worldType(name, area.world, sys.tile) === 'ringed') {
-                    // A transparent annulus shares the disc's orientation exactly:
-                    // no vertical torus tube, and no ring pixels over the planet face.
+                let rings = null; const features = [];
+                const profile = fsPlanetProfile(name, sys.tile);
+                if (profile && profile.motif === 'ringed-continents') {
+                    // Only Sarder has a true orbital ring system; Andelis' ring
+                    // is an inhabited band on the face, not a second orbit.
                     rings = this.planetRingMesh(view, key, radius, mats.ring);
                     World3D.addObject(app.location.view, rings, 'prop', { castShadow: false, ink: false, outline: false });
                 }
-                planet = { mesh: face, clouds, atmosphere: glow, rim: body, rings, diameter };
+                if (profile && profile.motif === 'wire-cage-craters') {
+                    const cage = this.planetCageMesh(view, key, radius, mats.cage);
+                    cage.metadata = Object.assign({}, cage.metadata, { fsOrbitOffset: [0, 0, .45] });
+                    features.push(cage);
+                    World3D.addObject(app.location.view, cage, 'prop', { castShadow: false, ink: false, outline: false });
+                }
+                if (profile && profile.motif === 'impact-basin-debris') {
+                    for (const rock of this.planetDebrisMeshes(view, key, radius, mats.debris)) {
+                        features.push(rock);
+                        World3D.addObject(app.location.view, rock, 'prop', { castShadow: true, ink: false, outline: false });
+                    }
+                }
+                planet = { mesh: face, clouds, atmosphere: glow, rim: body, rings, features, diameter };
                 view.planets.set(key, planet);
             }
             const disc = this.discAt(app, sys, area.pos, view.metrics);
@@ -1773,16 +1905,20 @@ const FSView = {
             planet.clouds.position.set(cx, base + this.PLANET_H + .34, cz);
             planet.atmosphere.position.set(cx, base + this.PLANET_H + .2, cz);
             if (planet.rings) planet.rings.position.set(cx, base + this.PLANET_H + .22, cz);
+            for (const feature of planet.features || []) {
+                const [dx, dz, dy] = (feature.metadata && feature.metadata.fsOrbitOffset) || [0, 0, .45];
+                feature.position.set(cx + dx, base + this.PLANET_H + dy, cz + dz);
+            }
             planet.mesh.metadata = Object.assign({}, planet.mesh.metadata, { fs: 'area', system: sys.id, pos: area.pos, world: name });
             planet.mesh.isPickable = true;
-            for (const layer of [planet.rim, planet.clouds, planet.atmosphere, planet.rings]) if (layer) layer.metadata = planet.mesh.metadata;
+            for (const layer of [planet.rim, planet.clouds, planet.atmosphere, planet.rings, ...(planet.features || [])]) if (layer) layer.metadata = Object.assign({}, layer.metadata, planet.mesh.metadata);
         }
         for (const [key, planet] of view.planets) if (!active.has(key)) {
-            for (const layer of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings]) if (layer) layer.setEnabled(false);
+            for (const layer of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings, ...(planet.features || [])]) if (layer) layer.setEnabled(false);
         }
         for (const key of active) {
             const p = view.planets.get(key);
-            for (const layer of [p.mesh, p.clouds, p.atmosphere, p.rim, p.rings]) if (layer) layer.setEnabled(true);
+            for (const layer of [p.mesh, p.clouds, p.atmosphere, p.rim, p.rings, ...(p.features || [])]) if (layer) layer.setEnabled(true);
         }
     },
 
@@ -1846,7 +1982,7 @@ const FSView = {
         this.drawTile(ghost, sys, rec, state);
         this.updatePlanets(app, ghost, { systems: [sys] });
         for (const mesh of [rec.base, rec.top, ...rec.decorations]) mesh.isPickable = false;
-        for (const planet of ghost.planets.values()) for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings]) if (mesh) mesh.isPickable = false;
+        for (const planet of ghost.planets.values()) for (const mesh of [planet.mesh, planet.clouds, planet.atmosphere, planet.rim, planet.rings, ...(planet.features || [])]) if (mesh) mesh.isPickable = false;
         view.setupPreview = { ghost, rec, sys };
     },
 
