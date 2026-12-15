@@ -9,7 +9,12 @@ declare namespace BABYLON {
     }
 }
 
+/** EUI18n.js — the EN/RU dictionary and switch (classic script global). */
+declare const EUI18n: any;
+
 interface Window {
+    /** EUI18n.js — the EN/RU dictionary and switch. */
+    EUI18n?: any;
     /** main.js: the game's location, camera and game logic — for the console and game code. */
     app?: { location: Location3D; camera: CameraController; game: Game | null };
 }

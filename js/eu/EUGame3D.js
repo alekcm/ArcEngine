@@ -7,7 +7,7 @@ const EUGame3D = {
     map: null, world: null, hud: null, client: null,
     view: null, player: null, playerSeat: null,
     selected: null, selectedArea: null, selectedArmy: null, moveMode: false,
-    _pendingStart: null, _entered: false,
+    _pendingStart: null, _entered: false, _worldMode: false,
 
     init({ map, world, hud, client }) {
         this.map = map; this.world = world; this.hud = hud; this.client = client;
@@ -17,9 +17,10 @@ const EUGame3D = {
         if (hud.onViewAction) hud.onViewAction((action, payload) => {
             if (action === 'zoom-in') world.zoomBy(0.82);
             else if (action === 'zoom-out') world.zoomBy(1.22);
-            else if (action === 'home') world.resetView();
+            else if (action === 'home') { this._worldMode = false; world.resetView(); }
+            else if (action === 'world' && world.setWorldMode) { this._worldMode = !this._worldMode; world.setWorldMode(this._worldMode); }
             else if (action === 'center') this._center();
-            else if (action === 'colonies') world.focus(-2860, 200, 4200);
+
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
             else if (action === 'province') {

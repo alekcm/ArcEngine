@@ -266,7 +266,7 @@ test('closed scenario Areas are inspectable but never offered or sent as march d
 
 test('map layer controls route explicit modes to the renderer without sending game intents', () => {
     const c = setup();
-    for (const mode of ['religion', 'hre', 'terrain', 'political']) c.calls.viewAction('layer', mode);
-    assert.deepEqual(c.calls.layers, ['religion', 'hre', 'terrain', 'political']);
+    for (const mode of ['religion', 'hre', 'trade', 'political']) c.calls.viewAction('layer', mode);
+    assert.deepEqual(c.calls.layers, ['religion', 'hre', 'trade', 'political']);
     assert.deepEqual(c.sent, []);
 });

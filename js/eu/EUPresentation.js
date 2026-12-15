@@ -33,7 +33,10 @@ const EUPresentation = {
         naples: ['Неаполь', '#9c8f98', '', 'Неаполь'],
         byzantium: ['Византия', '#a77c97', 'Палеологи', 'Константинополь'],
     },
-    mapLayers: { political: 'Державы', terrain: 'Рельеф', religion: 'Религия', hre: 'СРИ' },
+    // Display modes. "terrain" (Рельеф) was removed: relief lives in the shading of
+    // the ground, not in a mode of its own. "trade" paints every trade node of the
+    // deck — land and sea — and the Sea Zones where ships can guard sea trade.
+    mapLayers: { political: 'Державы', religion: 'Религия', hre: 'СРИ', trade: 'Торговля' },
     religions: {
         catholic: { label: 'Католичество', color: '#d8c687' },
         orthodox: { label: 'Православие', color: '#a39ac6' },

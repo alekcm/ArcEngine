@@ -65,9 +65,12 @@ test('engraved line transparency is enabled in its shader, not only in its color
 });
 
 function prepareMap() {
-    const map = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js',
-        'js/eu/EUPresentation.js', 'js/eu/EUMap.js']).get('EUMap').build();
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js',
+        'js/eu/EUPresentation.js', 'js/eu/EUMap.js']);
+    const map = env.get('EUMap').build();
     globalThis.EU_ATLAS = atlas;
+    globalThis.EU_DATA = env.get('EU_DATA');
+    globalThis.EUGeography = env.get('EUGeography');
     globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
     world._atlas = map.atlas;
     world._map = map; world._materials = {}; world._tiles = {}; world._areaTiles = {}; world._cityRadii = {}; world._cityTemplates = {};
@@ -127,17 +130,19 @@ test('selection and hover trace only Area borders; a selected town gets a small 
     } finally { env.engine.dispose(); }
 });
 
-test('relief stays below the old mountains and uses only the generated border peaks', () => {
+test('mountain ranges are thick line graphics, not physical miniatures', () => {
     const env = scene(); prepareMap();
     try {
         world._buildMountains();
-        const mountain = env.scene.getMeshByName('borderMountains');
-        mountain.computeWorldMatrix(true);
-        assert.ok(mountain.getBoundingInfo().boundingBox.maximumWorld.y <= 51.01);
-        assert.ok(mountain.getBoundingInfo().boundingBox.minimumWorld.y >= 31.99);
-        assert.equal(mountain.isPickable, false);
-        assert.equal(env.scene.getMeshByName('borderMountainTips').isPickable, false);
-        assert.equal(env.scene.getMeshByName('mountainBorders').useVertexAlpha, true);
+        const ridge = env.scene.getMeshByName('borderMountains');
+        assert.ok(ridge, 'the ridges are merged into one thick line');
+        ridge.computeWorldMatrix(true);
+        const box = ridge.getBoundingInfo().boundingBox;
+        assert.ok(box.minimumWorld.y >= 31.8 && box.maximumWorld.y <= 36.5, 'the line sits on the ground, not above it');
+        assert.equal(ridge.isPickable, false);
+        assert.equal(env.scene.getMeshByName('borderMountainTips'), null, 'no miniature tips remain');
+        assert.equal(env.scene.getMeshByName('mountainBorders').useVertexAlpha, true, 'a dashed hairline keeps the ridge readable');
+        assert.ok(env.scene.getMeshByName('mountainHairline:0'), 'the dashed treatment is drawn too');
     } finally { env.engine.dispose(); }
 });
 
@@ -152,7 +157,7 @@ test('a whole Area has one wash while its towns retain independent ownership in 
         const political = area.material.diffuseColor.clone();
         assert.notEqual(world._tiles.Paris.material.name, world._tiles.Artois.material.name);
         world.setPolitical(false);
-        assert.ok(!political.equals(area.material.diffuseColor));
+        assert.ok(political.equals(area.material.diffuseColor), 'relief is not a separate display mode');
         assert.equal(world._tiles.Paris.material.name, 'cityOwner:france');
         assert.equal(world._tiles.Artois.material.name, 'cityOwner:burgundy');
         const previous = world._tiles.Paris, unchanged = world._tiles.Champagne;
@@ -224,8 +229,8 @@ test('religion surfaces repaint from snapshots, including all six faiths and exp
         }
         assert.equal(map.areaByName.SEINE.religion, 'catholic');
         world.setLayer('political'); assert.equal(hex(world._areaTiles.SEINE), political);
-        world.setLayer('terrain'); assert.equal(hex(world._areaTiles.SEINE), '#a3a58c');
-        assert.equal(world.setLayer('invented'), false); assert.equal(world._layer, 'terrain');
+        world.setLayer('political'); assert.equal(hex(world._areaTiles.SEINE), political);
+        assert.equal(world.setLayer('invented'), false); assert.equal(world._layer, 'political');
     } finally { env.engine.dispose(); }
 });
 
@@ -249,7 +254,7 @@ test('imperial fills cover just printed provinces in partial Areas and never ste
         const at = atlas.areaLabels.BURGUNDY;
         assert.equal(env.scene.pickWithRay(ray(at), m => !!m.metadata?.kind).pickedMesh.metadata.kind, 'area');
         world.setLayer('religion'); assert.equal(root.isEnabled(), false);
-        world.setLayer('terrain'); assert.equal(root.isEnabled(), false);
+        world.setLayer('political'); assert.equal(root.isEnabled(), false);
         world.setLayer('political'); assert.equal(root.isEnabled(), false);
     } finally { env.engine.dispose(); }
 });
@@ -271,7 +276,7 @@ test('Not HRE tokens update land colour, never the printed boundary or ownership
         assert.equal(env.scene.meshes.length, count, 'mode/snapshot changes do not rebuild geometry');
         world.applyView(snapshot()); assert.equal(hex(world._hreFills.BOHEMIA), P.empireColors.elector);
         world.applyView(snapshot({ scenarioLobby: { offLimitsAreas: ['BOHEMIA', 'SEINE'] } }));
-        for (const mode of ['hre', 'religion', 'terrain', 'political']) {
+        for (const mode of ['hre', 'religion', 'political']) {
             world.setLayer(mode);
             assert.equal(hex(world._areaTiles.BOHEMIA), P.empireColors.closed);
             assert.equal(hex(world._areaTiles.SEINE), P.empireColors.closed);
@@ -294,5 +299,43 @@ test('thematic hover reports current Area faith and printed imperial position in
         assert.equal(hovers.at(-1).hre, false); assert.equal(hovers.at(-1).hreLeft, true);
         world._hover({ kind: 'province', name: 'Franche-Comté' });
         assert.equal(hovers.at(-1).hre, true);
+    } finally { env.engine.dispose(); }
+});
+
+test('the world view drops city miniatures and keeps Areas and armies', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        const camera = new B.ArcRotateCamera('worldTest', -Math.PI / 2, .52, 5100, B.Vector3.Zero(), env.scene);
+        world.camera = camera;
+        world._homeView = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target.clone() };
+        world._buildCities();
+        assert.equal(Object.keys(world._tiles).length, 377);
+        assert.ok(Object.values(world._tiles).every(mesh => mesh.isEnabled()));
+        world.setWorldMode(true);
+        assert.equal(world._worldMode, true);
+        assert.equal(world._schematic, true);
+        assert.ok(Object.values(world._tiles).every(mesh => !mesh.isEnabled()), 'individual cities drop out');
+        world.setWorldMode(false);
+        assert.equal(world._schematic, false);
+        assert.ok(Object.values(world._tiles).every(mesh => mesh.isEnabled()), 'zooming back restores them');
+        world._focusTween = null;
+        camera.radius = 6500;
+        world.update(1);
+        assert.equal(world._schematic, true, 'far zoom alone reaches the schematic view');
+    } finally { env.engine.dispose(); }
+});
+
+test('the trade layer marks land and sea nodes and toggles with its mode', () => {
+    const env = scene(), map = prepareMap();
+    try {
+        world._buildTradeLayer();
+        const names = env.scene.meshes.map(mesh => mesh.name).filter(Boolean);
+        assert.ok(world._tradeRoot, 'the layer has a root node');
+        assert.ok(names.some(name => name.startsWith('trade:')), 'land and sea nodes are marked');
+        assert.ok(names.some(name => name.startsWith('tradeGuard:')), 'sea zones can be guarded');
+        assert.equal(world.setLayer('trade'), true);
+        assert.equal(world._tradeRoot.isEnabled(), true);
+        world.setLayer('political');
+        assert.equal(world._tradeRoot.isEnabled(), false);
     } finally { env.engine.dispose(); }
 });

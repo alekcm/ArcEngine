@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
+globalThis.EUI18n = require('../js/eu/EUI18n.js');
 const hud = require('../js/eu/EUHud.js');
 
 function setup() {

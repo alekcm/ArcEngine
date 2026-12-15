@@ -52,6 +52,7 @@ const EUApp = {
 
         EUNet.on('view', v => this.onView(v));
         EUNet.on('rejected', r => this.toast_(r.message || 'отклонено', 'bad'));
+        if (typeof EUI18n !== 'undefined') EUI18n.onChange(() => { if (this.body && this.body.querySelector('.eu-door')) this.renderDoor(); });
         // The server's own confirmation of a load: the table says so out loud,
         // because a save that quietly did nothing looks exactly like one that worked.
         EUNet.on('ack', a => {
@@ -227,7 +228,7 @@ const EUApp = {
         head.innerHTML = `<div><span class="eu-table-code">${esc(EUNet.code)}</span>
                 <span class="eu-table-phase">${esc(phaseLabel(v.phase))}</span>
                 ${scenario ? `<span class="eu-table-scenario">${esc(scenario.id)}: ${esc(scenario.title)}</span>` : ''}</div>
-            <div class="eu-table-tools"><button type="button" data-act="leave">Выйти из-за стола</button></div>`;
+            <div class="eu-table-tools"><button type="button" data-act="leave">${esc(t('leave.table'))}</button></div>`;
         this.pick(head, '[data-act="leave"]').addEventListener('click', () => {
             EUNet.leave();
             this.view = null;
@@ -1837,26 +1838,38 @@ const EUApp = {
         const wrap = document.createElement('div');
         wrap.className = 'eu-door';
         const name = (typeof Store !== 'undefined' && Store.get('euName')) || '';
+        const L = (key, vars) => t(key, vars);
         wrap.innerHTML = `
-            <p class="eu-lede">Партия идёт на сервере: он держит состояние, историю и откат.
-                Один и тот же код комнаты открывает место за столом с другого устройства в сети.</p>
+            <p class="eu-lede">${esc(L('door.lede'))}</p>
             <div class="eu-door-row">
-                <label>Ваше имя <input type="text" data-name maxlength="40" placeholder="как звать" value="${esc(name)}"></label>
+                <label>${esc(L('door.name'))} <input type="text" data-name maxlength="40" placeholder="как звать" value="${esc(name)}"></label>
             </div>
             <div class="eu-door-row">
-                <label>Код комнаты <input type="text" data-code maxlength="4" placeholder="ABCD" autocomplete="off"></label>
-                <button type="button" class="eu-btn" data-join>Войти за стол</button>
+                <label>${esc(L('door.code'))} <input type="text" data-code maxlength="4" placeholder="ABCD" autocomplete="off"></label>
+                <button type="button" class="eu-btn" data-join>${esc(L('door.join'))}</button>
             </div>
             <div class="eu-door-row">
-                <label>Сценарий <select data-scenario>${this.scenarioOptions_()}</select></label>
+                <label>${esc(L('door.scenario'))} <select data-scenario>${this.scenarioOptions_()}</select></label>
             </div>
             <div class="eu-door-row">
-                <button type="button" class="eu-btn primary" data-create>Создать партию</button>
-                <span class="eu-hint" data-hint>${EUNet.state === 'lost' ? 'нет связи с сервером' : ''}</span>
+                <button type="button" class="eu-btn primary" data-create>${esc(L('door.create'))}</button>
+                <span class="eu-hint" data-hint>${EUNet.state === 'lost' ? esc(L('door.hint')) : ''}</span>
+            </div>
+            <div class="eu-door-row eu-lang-row">
+                <span class="eu-hint">${esc(L('hud.language'))}</span>
+                <button type="button" class="eu-btn eu-lang ${(typeof EUI18n !== 'undefined' && EUI18n.lang === 'ru') ? 'primary' : ''}" data-lang="ru">RU</button>
+                <button type="button" class="eu-btn eu-lang ${(typeof EUI18n !== 'undefined' && EUI18n.lang === 'en') ? 'primary' : ''}" data-lang="en">EN</button>
             </div>`;
         const input = this.pick(wrap, '[data-name]');
         const code = this.pick(wrap, '[data-code]');
         const scenario = this.pick(wrap, '[data-scenario]');
+        wrap.querySelectorAll('[data-lang]').forEach(button => {
+            const el = /** @type {HTMLElement} */ (button);
+            el.addEventListener('click', () => {
+                EUI18n.set(el.dataset.lang);
+                this.renderDoor();
+            });
+        });
         const remember = () => { if (typeof Store !== 'undefined') Store.set('euName', input.value.trim()); };
         this.pick(wrap, '[data-create]').addEventListener('click', () => {
             remember();
@@ -2238,9 +2251,17 @@ function signed(n) {
     return (v > 0 ? '+' : '−') + fmt(Math.abs(v));
 }
 
-/** How the view names a phase. */
+/** One user-facing string; the dictionary is optional in the headless tests. */
+function t(key, vars) {
+    if (typeof EUI18n === 'undefined' || !EUI18n || typeof EUI18n.t !== 'function') return key;
+    return vars ? EUI18n.t(key, vars) : EUI18n.t(key);
+}
+
 function phaseLabel(phase) {
-    return ({ lobby: 'лобби', play: 'партия идёт' })[phase] || phase;
+    const key = ({ lobby: 'phase.lobby', play: 'phase.play' })[phase];
+    if (!key) return phase;
+    const text = t(key);
+    return text === key ? phase : text;
 }
 
 /** Escape a string for innerHTML. */

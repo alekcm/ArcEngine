@@ -14,7 +14,7 @@ function lobby() {
     }
     const document = { body: new El(), activeElement: null, createElement: () => new El(), addEventListener() {} };
     const net = { code: 'TEST', state: 'on' };
-    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document, EUNet: net });
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document, EUNet: net });
     const hud = env.get('EUHud'); hud.init(); hud.onLobby((action, payload) => sent.push({ action, ...payload }));
     const view = { phase: 'lobby', opts: { scenario: 'S2-01' }, seats: [{ seat: 0, you: true, host: true, realm: 'england', ready: false }],
         missionChoice: { picks: 2, chosen: [], options: [

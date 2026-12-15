@@ -11,7 +11,7 @@ const P = require('../js/eu/EUPresentation.js');
 function table() {
     const { State, View, env } = page();
     const state = State.create({ scenario: 'S2-01' });
-    const map = loadScripts(['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js',
+    const map = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUGeography.js', 'js/eu/EUAtlasData.js',
         'js/eu/EUPresentation.js', 'js/eu/EUMap.js']).get('EUMap').build();
     return { state, map, view: () => View.build(state, 0), rules: env.get('EURulesData') };
 }
@@ -83,7 +83,7 @@ function hudTable() {
         const el = new El(); el.dataset.layer = layer; return el;
     });
     const document = { body: new El(), createElement: () => new El(), addEventListener() {} };
-    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document });
+    const env = loadScripts(['js/eu/EUData.js', 'js/eu/EUI18n.js', 'js/eu/EUPresentation.js', 'js/eu/EUHud.js'], { document });
     const hud = env.get('EUHud'); hud.init();
     const { state, view, map } = table();
     hud.onViewAction((action, value) => actions.push({ action, value }));
@@ -95,20 +95,20 @@ function hudTable() {
 test('all four native map buttons expose one pressed mode; switching restores or hides its legend', () => {
     const { hud, buttons, click, legend, actions } = hudTable();
     for (const layer of Object.keys(P.mapLayers)) assert.match(hud.root.innerHTML, new RegExp(`data-layer="${layer}"`));
-    for (const layer of ['religion', 'hre', 'terrain', 'political', 'religion']) {
+    for (const layer of ['religion', 'hre', 'trade', 'political', 'religion']) {
         click(layer);
         assert.equal(hud._mapLayer, layer);
         assert.equal(buttons.filter(b => b.attrs['aria-pressed'] === 'true').length, 1);
         assert.equal(buttons.find(b => b.dataset.layer === layer).attrs['aria-pressed'], 'true');
-        assert.equal(legend.hidden, !['religion', 'hre'].includes(layer));
+        assert.equal(legend.hidden, !['religion', 'hre', 'trade'].includes(layer));
     }
-    assert.deepEqual(actions.map(a => a.value), ['religion', 'hre', 'terrain', 'political', 'religion']);
+    assert.deepEqual(actions.map(a => a.value), ['religion', 'hre', 'trade', 'political', 'religion']);
     assert.ok(actions.every(a => a.action === 'layer'));
     assert.match(legend.innerHTML, /Католичество/);
     const writes = legend.htmlWrites;
     hud.setMapLayer('religion'); assert.equal(legend.htmlWrites, writes, 'no repeated live-region announcements for the same key');
-    hud.setMapLayer('terrain'); hud.setMapLayer('religion');
-    assert.equal(legend.hidden, false); assert.equal(legend.htmlWrites, writes, 'restore the same legend after terrain');
+    hud.setMapLayer('trade'); assert.equal(legend.hidden, false, 'trade carries its own legend');
+    hud.setMapLayer('religion'); assert.equal(legend.hidden, false); assert.equal(hud._mapLayer, 'religion');
     assert.equal(hud.setMapLayer('__proto__'), false); assert.equal(hud._mapLayer, 'religion');
 });
 
