@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance or event-alliance
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath, peace-claims, peace-exchange, peace-succession, peace-alliance, event-alliance or relations
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims', 'peace-exchange', 'peace-succession', 'peace-alliance', 'event-alliance', 'relations'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -1177,6 +1177,99 @@ try {
         assert.equal(await lp.evaluate(() => EUGame3D.view.mats[1].monarch.mil), 8);
         note('EVENT-ALLIANCE-LEGACY-CABINET', { loadedOldRemoveThenCommitQuestion: true, safePureProjection: true, realFourthCabinetToken: true, noOldTokenRemoved: true, activeAndHostForgeryRejected: true });
         await close(legacy);
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'relations') {
+        function table() {
+            const P = contentTable(['austria', 'france', 'castile']);
+            for (const m of Object.values(P.s.mats)) {
+                for (const key of ['marriages', 'alliances', 'activeAllies', 'ideas', 'influence', 'display']) m[key] = [];
+                Object.assign(m, { monarch: { adm: 8, dip: 8, mil: 8 }, ducats: 30, emperor: false });
+            }
+            P.s.wars = []; return P;
+        }
+        async function pair(P) {
+            const host = await open(); await load(host, P); await pause(host);
+            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Diplomatic partner'), await host.evaluate(() => EUNet.code));
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
+            return [host, guest];
+        }
+        async function pick(page, id, targets = null) {
+            await page.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+            const form = page.locator('[data-content-form=answerEvent]');
+            await form.locator('[data-content-reward]').selectOption(id);
+            if (targets) for (const [i, target] of targets.entries()) await form.locator('[data-content-target=pick]').nth(i).selectOption(target);
+            await intent(page, () => form.locator('button[type=submit]').click());
+        }
+        async function forged(page, command) {
+            const before = await page.evaluate(() => rejections.length); await page.evaluate(c => EUNet.send(c), command);
+            await page.waitForFunction(n => rejections.length > n, before);
+        }
+        const P = table(); P.s.mats[1].hasPassed = true;
+        for (const m of [P.s.mats[0], P.s.mats[1]]) { m.ideas = ['DIP-IDEA-02']; m.marriages = ['milan', 'savoy', 'bohemia']; }
+        const [host, guest] = await pair(P);
+        await host.locator('[data-tab=diplo]').click();
+        assert.match(await host.locator('#eu-diplo').innerText(), /Браки · 3\/4/);
+        const offer = host.locator('[data-relation-action=royalMarriage]');
+        await offer.locator('[data-relation-realm]').selectOption('france'); await offer.locator('[data-relation-deck]').selectOption('MIL');
+        await offer.locator('[data-relation-alliance]').check();
+        await host.screenshot({ path: path.join(output, 'relations-diplomacy-drawer.png'), timeout: 90000 });
+        await intent(host, () => offer.locator('button[type=submit]').click());
+        await guest.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+        const consent = await guest.evaluate(() => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id, decision: EUGame3D.view.eventResolution.decision.token, reward: 'yes' }));
+        await forged(host, consent); assert.equal(await host.evaluate(() => EUGame3D.view.mats[0].monarch.dip), 8);
+        await pick(guest, 'yes'); await host.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.equal(await host.evaluate(() => EUGame3D.view.mats[0].monarch.dip), 6);
+        await pick(host, 'yes'); await pick(guest, 'yes');
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await host.evaluate(() => ({ marriages: EUGame3D.view.mats[0].marriages.length, allies: EUGame3D.view.mats[0].alliances,
+            mine: EUGame3D.view.hand.map(c => c.deck), theirs: EUGame3D.view.hands[1], turn: EUGame3D.view.turn.seat })),
+            { marriages: 4, allies: ['france'], mine: ['MIL'], theirs: 1, turn: 2 });
+        assert.deepEqual(await guest.evaluate(() => EUGame3D.view.hand.map(c => c.deck)), ['MIL']);
+        note('PAID-RELATIONS-UI', { realDrawer: true, combinedOneTurn: true, privatePassedRecipient: true, activeChosenDeck: true, perOwnerCabinet: true, hostForgeryRejected: true });
+        await host.close(); await guest.close();
+
+        const S = table();
+        S.s.mats[0].marriages = ['castile', { realm: 'denmark', disputed: true }, 'portugal']; S.s.mats[2].marriages = ['austria'];
+        S.s.mats[1].marriages = ['milan', 'savoy', { realm: 'bohemia', disputed: true }];
+        S.s.contentEvent = { version: 2, source: 'scenario', id: 'UI:marriage', title: 'Брак из события', actor: 0,
+            qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [],
+            tasks: [{ who: 'austria', scope: 'root', step: { op: 'relation', type: 'marriage', selector: { kind: 'realms', ids: ['france'] } } }] };
+        success(S.get('scriptRun')(S.s)); success(answer(S, 'yes')); success(answer(S, 'castile'));
+        const before = plain(Object.values(S.s.mats).map(m => m.marriages));
+        const [sh, sg] = await pair(S); await sg.waitForFunction(() => EUGame3D.view.eventResolution?.decision);
+        assert.deepEqual(await sg.locator('[data-content-reward] option').evaluateAll(xs => xs.map(x => x.value)), ['no', 'milan', 'savoy']);
+        const bad = await sg.evaluate(() => ({ t: 'answerEvent', event: EUGame3D.view.eventResolution.id, decision: EUGame3D.view.eventResolution.decision.token, reward: 'bohemia' }));
+        await forged(sg, bad); await sg.screenshot({ path: path.join(output, 'relations-saved-marriage.png'), timeout: 90000 });
+        assert.deepEqual(await sh.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.marriages)), before);
+        await pick(sg, 'no'); await sh.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await sh.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.marriages)), before);
+        note('SAVED-MARRIAGE-PLAN', { secondOwnerDeclines: true, neitherOldTokenRemoved: true, disputedProtected: true, actualSaveLoad: true });
+        await sh.close(); await sg.close();
+
+        const A = table(); for (const seat of [1, 2]) A.s.mats[seat].hasPassed = true;
+        A.s.mats[0].influence = [{ area: 'BAVARIA & SWABIA', value: 2 }];
+        A.s.mats[1].influence = [{ area: 'BOHEMIA', value: 2 }]; A.s.mats[1].alliances = ['bohemia'];
+        A.s.mats[0].display = [{ id: 'DIP-05-1', uses: 3, used: 0 }];
+        A.s.hands[0] = [{ id: 'DIP-03-1', instance: 'browser-new-alliance', paid: true }];
+        A.s.decks.DIP.draw = A.s.decks.DIP.draw.filter(id => !['DIP-03-1', 'DIP-05-1'].includes(id));
+        const ap = await open(); await load(ap, A); await pause(ap); await ap.locator('[data-tab=diplo]').click();
+        const forge = ap.locator('[data-relation-action=forgeAlliance]'); await forge.locator('[data-relation-realm]').selectOption('bavaria');
+        await intent(ap, () => forge.locator('button[type=submit]').click());
+        await ap.waitForFunction(() => EUGame3D.view.mats[0].alliances.includes('bavaria'));
+        assert.equal(await ap.evaluate(() => EUGame3D.view.mats[0].monarch.dip), 6);
+        await ap.locator('[data-card-open=browser-new-alliance]').click();
+        const card = ap.locator('[data-content-form=playCard]'); await card.locator('[data-content-reward]').selectOption('bohemia');
+        await intent(ap, () => card.locator('button[type=submit]').click());
+        await pick(ap, 'resolve', Array(2).fill(JSON.stringify(['france', 'BOHEMIA'])));
+        await ap.screenshot({ path: path.join(output, 'relations-new-alliance-card.png'), timeout: 90000 });
+        await pick(ap, 'resolve', ['BOHEMIA', 'BOHEMIA']); await ap.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await ap.evaluate(() => ({ dip: EUGame3D.view.mats[0].monarch.dip, ducats: EUGame3D.view.mats[0].ducats,
+            allies: EUGame3D.view.mats[0].alliances, former: EUGame3D.view.mats[1].alliances, hand: EUGame3D.view.hand.length })),
+            { dip: 3, ducats: 28, allies: ['bavaria', 'bohemia'], former: [], hand: 0 });
+        note('NPR-RELATION-ACTIONS-UI', { forgeFromDrawer: true, realActionCardForm: true, removeThenPlace: true, spyDiscount: true, singleCosts: true });
+        await ap.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

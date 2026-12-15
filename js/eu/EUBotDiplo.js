@@ -581,8 +581,9 @@ const EUBotDiplo = {
     /** "Can enter Royal Marriage?" — the printed limits: 3 marriages, both at Peace. */
     canMarry(state, mat, row) {
         if (!row || row.married) return false;
-        if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) return false;
-        return !EUBotDiplo.atWar(state, row.id);
+        if (EURules.relationSupply(state, mat, 'marriage').needed) return false;
+        return EUNpr.isNpr(state, row.id) && EURules.marriageTargetEligible(state, mat, row.id)
+            && !EUBotDiplo.atWar(state, mat.id) && !EUBotDiplo.atWar(state, row.id);
     },
 
     /** The Bot's own Base Tax, as its setup row prints it. */

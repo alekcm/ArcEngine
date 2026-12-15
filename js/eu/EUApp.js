@@ -790,7 +790,7 @@ const EUApp = {
                 <div class="eu-tie"><h3>Браки · ${d.marriages.length}/${d.maxMarriages}</h3>
                     <p>${d.marriages.length ? d.marriages.map(m => {
                         const id = m && typeof m === 'object' ? m.realm : m;
-                        return nameOf(id) + (m && typeof m === 'object' && m.disputed ? ' (спорное)' : '');
+                        return nameOf(id) + ((d.disputed || []).includes(id) ? ' (спорное)' : '');
                     }).join(', ') : '—'}</p></div>
                 <div class="eu-tie"><h3>Союзы · ${d.alliances.length}/${d.maxAlliances}</h3>
                     <p>${d.alliances.length ? d.alliances.map(nameOf).join(', ') : '—'}</p></div>
@@ -821,10 +821,18 @@ const EUApp = {
              <input type="number" class="eu-dr-count" min="1" max="${d.influencePerTurn}" value="1" aria-label="Сколько">
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-ducats"> дукатами</label>
              <button type="button" class="eu-mini" data-do="influence">Вложить</button>`);
-        const marry = row('royalMarriage', 'Брак',
-            `<select class="eu-dr-realm">${realmOptions}</select><button type="button" class="eu-mini" data-do="royalMarriage">Заключить</button>`);
-        const ally = row('alliance', 'Союз',
-            `<select class="eu-dr-realm">${realmOptions}</select><button type="button" class="eu-mini" data-do="alliance">Заключить</button>`);
+        const allowed = d.options || { marriage: [], alliance: [], forge: [] };
+        const relationOptions = key => others.filter(m => allowed[key].includes(m.id)).map(m => `<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');
+        const marry = row('royalMarriage', 'Брак с PR · 1 DIP',
+            `<select class="eu-dr-realm" aria-label="Держава для брака">${relationOptions('marriage')}</select>
+             <select class="eu-dr-deck" aria-label="Тип карты за брак"><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select>
+             <label class="eu-dr-check"><input type="checkbox" class="eu-dr-alliance"> также союз · +1 DIP</label>
+             <button type="button" class="eu-mini" data-do="royalMarriage" ${allowed.marriage.length ? '' : 'disabled'}>Предложить</button>`);
+        const ally = row('alliance', 'Союз с PR · 1 DIP',
+            `<select class="eu-dr-realm" aria-label="Держава для союза">${relationOptions('alliance')}</select><button type="button" class="eu-mini" data-do="alliance" ${allowed.alliance.length ? '' : 'disabled'}>Предложить</button>`);
+        const forge = row('forgeAlliance', 'Союз с NPR · 1–3 DIP',
+            `<select class="eu-dr-realm" aria-label="NPR для союза">${allowed.forge.map(r => `<option value="${esc(r.id)}">${esc(r.name)} · ${r.price} DIP</option>`).join('')}</select>
+             <button type="button" class="eu-mini" data-do="forgeAlliance" ${allowed.forge.length ? '' : 'disabled'}>Заключить</button>`);
         const war = row('declareWar', 'Война',
             `<select class="eu-dr-realm">${realmOptions}</select>
              <label class="eu-dr-check"><input type="checkbox" class="eu-dr-casus"> есть повод</label>
@@ -842,8 +850,10 @@ const EUApp = {
             return { area, count: Number(this.pick(pick, '.eu-dr-count').value) || 1,
                 ducats: !!this.pick(pick, '.eu-dr-ducats').checked };
         });
-        send('royalMarriage', marry, () => ({ realm: this.pick(marry, '.eu-dr-realm').value }));
+        send('royalMarriage', marry, () => ({ realm: this.pick(marry, '.eu-dr-realm').value,
+            deck: this.pick(marry, '.eu-dr-deck').value, alliance: this.pick(marry, '.eu-dr-alliance').checked }));
         send('alliance', ally, () => ({ realm: this.pick(ally, '.eu-dr-realm').value }));
+        send('forgeAlliance', forge, () => ({ realm: this.pick(forge, '.eu-dr-realm').value }));
         send('declareWar', war, () => ({ realm: this.pick(war, '.eu-dr-realm').value,
             casus: !!this.pick(war, '.eu-dr-casus').checked }));
         for (const btn of this.all(wrap, '[data-peace]')) {
@@ -1782,6 +1792,8 @@ const EUApp = {
             case 'shipRepair': return 'чинит корабль в порту ' + d.where;
             case 'influence': return 'вкладывает влияние в ' + d.area + (d.ducats ? ' за дукаты' : '');
             case 'marriage': return 'заключает брак с ' + d.realm;
+            case 'diplomacy': return 'заключает соглашение с ' + d.target + ': ' + (d.types || []).map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ');
+            case 'diplomacyDeclined': return 'предложение ' + d.from + ' отклонено державой ' + d.target;
             case 'alliance': return 'заключает союз с ' + d.realm;
             case 'war': return 'объявляет войну ' + d.realm + (d.stability ? ' (−' + d.stability + ' стаб.)' : '');
             case 'surrender': return 'сдаётся ' + d.realm;

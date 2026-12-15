@@ -41,6 +41,13 @@ function party(P, opts = {}) {
 }
 
 const turnBack = state => { state.turn.seat = 0; };
+function acceptRelation(P, state) {
+    const q = state.contentEvent.question;
+    assert.equal(q.seat, 1, 'соглашается владелец другого планшета');
+    const r = P.Rules.apply(state, { t: 'answerEvent', event: state.contentEvent.id, decision: q.token, reward: 'yes' }, { seat: 1 });
+    assert.equal(r.ok, true, r.reason);
+    settleContent(P.env, state); // each owner may decline the optional card draw
+}
 
 test('дипломатия: влияние — первое за дипломатию, до 2 в область за ход', () => {
     const P = page();
@@ -97,6 +104,8 @@ test('дипломатия: брак — жетон у обоих, не боль
     const state = party(P);
     const res = P.Rules.apply(state, { t: 'royalMarriage', realm: 'france' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
+    assert.ok(state.contentEvent, 'предложение ждёт согласия, жетоны пока не выданы');
+    acceptRelation(P, state);
     assert.equal(state.mats[0].marriages.join(','), 'france');
     assert.equal(state.mats[1].marriages.join(','), 'castile', 'жетон стоит у обеих держав');
     assert.equal(state.mats[0].monarch.dip, 4);
@@ -108,7 +117,8 @@ test('дипломатия: брак — жетон у обоих, не боль
     assert.match(again.reason, /уже/);
     // The printed cabinet limit of three.
     turnBack(state);
-    state.mats[0].marriages = ['a', 'b', 'c'];
+    state.mats[0].marriages = ['milan', 'savoy', 'bohemia'];
+    state.mats[1].marriages = [];
     const over = P.Rules.apply(state, { t: 'royalMarriage', realm: 'france' }, { seat: 0 });
     assert.equal(over.ok, false);
     assert.match(over.reason, /не больше 3/);
@@ -119,6 +129,7 @@ test('дипломатия: союз — 1 дипломатия, в войне �
     const state = party(P);
     const res = P.Rules.apply(state, { t: 'alliance', realm: 'france' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
+    acceptRelation(P, state);
     // The printed Alliances of France (Scotland, Provence) stand from the start;
     // the new one joins them.
     assert.ok(state.mats[1].alliances.includes('castile'), state.mats[1].alliances.join(','));

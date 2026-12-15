@@ -618,7 +618,7 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 }
 
 /* Server-authored content choices: readable in the drawer and on narrow screens. */
-.content-missions h3,.content-event h3 { font-family: var(--serif); font-size: 22px; margin: 10px 0; }
+.content-missions h3,.content-event h3,.content-diplomacy h3 { font-family: var(--serif); font-size: 22px; margin: 10px 0; }
 .content-missions small,.content-event p { color: var(--muted); line-height: 1.5; }
 .content-mission { border-top: 1px solid var(--line); padding: 16px 0; }
 .content-mission h4 { font-family: var(--serif); font-size: 19px; margin: 0 0 10px; }
@@ -666,3 +666,14 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .content-peace button { width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--gold); background: #183239; color: #eee5d6; }
 .content-peace button:not(:disabled):hover { background: #29464a; }
 .content-peace button:disabled { opacity: .45; cursor: not-allowed; }
+
+/* Diplomatic Actions share the decision drawer, not a second rules UI. */
+.content-diplomacy { font-size: 13px; line-height: 1.5; }
+.content-diplomacy small { display: block; color: var(--muted); }
+.content-diplomacy form { display: grid; gap: 10px; margin: 18px 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.content-diplomacy h4 { margin: 0; color: var(--gold); font-family: var(--serif); font-size: 18px; }
+.content-diplomacy label { display: grid; gap: 5px; }
+.content-diplomacy select { min-width: 0; width: 100%; padding: 9px; color: var(--text); background: #12292b; border: 1px solid var(--line); border-radius: 3px; }
+.content-diplomacy .relation-combined { display: flex; align-items: center; gap: 8px; }
+.content-diplomacy button { min-height: 36px; padding: 8px 12px; color: var(--gold); background: #263c35; border: 1px solid #b69a635c; border-radius: 3px; }
+.content-diplomacy button:disabled { opacity: .45; cursor: not-allowed; }

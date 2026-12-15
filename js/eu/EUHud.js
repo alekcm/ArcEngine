@@ -43,11 +43,13 @@ const EUHud = {
                 <div class="drawer-tabs" role="tablist" aria-label="Сведения партии">
                     <button role="tab" id="eu-tab-events" data-tab="events" aria-controls="eu-events" aria-selected="true">События <b data-event-count>0</b></button>
                     <button role="tab" id="eu-tab-missions" data-tab="missions" aria-controls="eu-missions" aria-selected="false">Миссии</button>
+                    <button role="tab" id="eu-tab-diplo" data-tab="diplo" aria-controls="eu-diplo" aria-selected="false">Дипломатия</button>
                     <button role="tab" id="eu-tab-info" data-tab="info" aria-controls="eu-info" aria-selected="false">На карте</button>
                     <button role="tab" id="eu-tab-log" data-tab="log" aria-controls="eu-log" aria-selected="false" title="Журнал партии" aria-label="Журнал партии">${icon('book')}</button>
                 </div>
                 <div id="eu-events" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-events"><div class="section-heading"><span>СОБЫТИЯ РАУНДА</span><small data-events-note>Выберите в фазе действий</small></div><div data-content-event></div><div data-event-cards></div></div>
                 <div id="eu-missions" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-missions" hidden></div>
+                <div id="eu-diplo" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-diplo" hidden></div>
                 <div id="eu-info" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-info" hidden><div class="empty-inspector">${icon('compass')}<h3>Земли и владения</h3><p>Выберите город, область или войско на карте.</p></div></div>
                 <div id="eu-log" class="drawer-content" role="tabpanel" aria-labelledby="eu-tab-log" hidden><div class="section-heading"><span>ХРОНИКА КАМПАНИИ</span></div><ol data-log></ol></div>
             </aside>
@@ -268,7 +270,7 @@ const EUHud = {
             ? `Власть монарха: ${power.adm} управления · ${power.dip} дипломатии · ${power.mil} военного дела.`
             : 'Выберите провинцию на карте, чтобы осмотреть владения.';
         const log = (view.log || []).slice(-20).reverse();
-        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре', peace: 'Мир заключён', peaceDeclined: 'Мир отклонён' };
+        const kinds = { bot: 'Действие бота', start: 'Начало кампании', phase: 'Смена фазы', draw: 'Добор карт', keep: 'Карта оставлена', discard: 'Карта сброшена', move: 'Марш войска', recruit: 'Набор войск', event: 'Событие', takeEvent: 'Событие', pass: 'Пас', endTurn: 'Ход завершён', collect: 'Доход получен', pickRealm: 'Выбор державы', botSeat: 'Бот занял место', setReady: 'Готовность к игре', peace: 'Мир заключён', peaceDeclined: 'Мир отклонён', diplomacy: 'Соглашение заключено', diplomacyDeclined: 'Соглашение отклонено', alliance: 'Союз заключён', marriage: 'Брак заключён', playCard: 'Карта сыграна' };
         this.root.querySelector('[data-log]').innerHTML = log.map(row => {
             const d = row.data || {}, peace = row.kind === 'peace';
             // A saved Peace may finish on the recipient's Claim answer: that
@@ -279,7 +281,8 @@ const EUHud = {
                 + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
                 + (d.ruler ? ' · новый правитель: ' + d.ruler.name : '')
                 + (d.alliance ? ' · союз заключён' : '')
-                : d.title || d.where || d.to || d.phase || '';
+                : ['diplomacy', 'diplomacyDeclined'].includes(row.kind) ? P.realm(d.target) + ' · ' + (d.types || []).map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ')
+                : d.title || d.where || d.to || d.realm && P.realm(d.realm) || d.phase || '';
             return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
         }).join('') || '<li class="muted">Хроника появится с началом кампании.</li>';
         if (this._els.dialog.open && this._dialogCard) {
@@ -467,7 +470,7 @@ const EUHud = {
         this._tab = tab;
         this.root.classList.add('drawer-open');
         this.root.querySelector('#eu-drawer-toggle').setAttribute('aria-expanded', 'true');
-        for (const key of ['events','missions','info','log']) {
+        for (const key of ['events','missions','diplo','info','log']) {
             this.root.querySelector('#eu-' + key).hidden = tab !== key;
             this.root.querySelector('[data-tab="' + key + '"]').setAttribute('aria-selected', String(tab === key));
         }
@@ -490,7 +493,7 @@ const EUHud = {
 
     onContent(fn) { this._onContent = fn; },
     setContent(view) {
-        const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace]);
+        const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace, view.diplo]);
         if (key === this._contentKey) return;
         this._contentKey = key;
         const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token : '';
@@ -499,8 +502,10 @@ const EUHud = {
         const missions = this.root.querySelector('#eu-missions');
         event.innerHTML = EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
         missions.innerHTML = EUContentUI.missions(view);
+        const diplomacy = this.root.querySelector('#eu-diplo');
+        diplomacy.innerHTML = EUContentUI.diplomacy(view);
         const send = command => { if (this._onContent) this._onContent(command); };
-        EUContentUI.bind(event, send); EUContentUI.bind(missions, send);
+        EUContentUI.bind(event, send); EUContentUI.bind(missions, send); EUContentUI.bind(diplomacy, send);
         if (view.eventResolution?.decision || view.trade?.pending?.length) this.setTab('events');
         // A Peace button may have been far down this drawer. A new private
         // decision starts at its heading, not at the previous button's scroll.

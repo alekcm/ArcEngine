@@ -72,6 +72,27 @@ const EUContentUI = {
             <p>${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && seat.name || pending.seat)}</p>
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : ''}</section>`;
     },
+    /** Paid relations and Forge use only the server's eligible target lists. */
+    diplomacy(view) {
+        const d = view?.diplo, esc = value => this.escape(value);
+        if (!d || !view.mats?.[view.you?.seat]) return '';
+        const opts = d.options || { marriage: [], alliance: [], combined: [], forge: [] };
+        const name = id => Object.values(view.mats || {}).find(m => m.id === id)?.name || id;
+        const partners = (list, disputed = []) => list.length ? list.map(id => esc(name(id)) + (disputed.includes(id) ? ' · спорное наследование' : '')).join(', ') : 'Нет';
+        const form = (action, label, rows, extra = '') => `<form data-relation-action="${action}"><h4>${label}</h4>
+            <label>Держава<select data-relation-realm required ${rows.length ? '' : 'disabled'}>${rows.length ? '<option value="">Выберите…</option>' : '<option value="">Нет доступных целей</option>'}${rows.map(r => `<option value="${esc(r.id)}" ${r.combined ? 'data-combined="true"' : ''}>${esc(r.name)}</option>`).join('')}</select></label>
+            ${extra}<button type="submit" ${rows.length ? '' : 'disabled'}>${action === 'forgeAlliance' ? 'Заключить союз' : 'Предложить соглашение'}</button></form>`;
+        return `<section class="content-diplomacy"><h3>Дипломатические отношения</h3>
+            <p><strong>Браки · ${d.marriages.length}/${d.maxMarriages}</strong><small>${partners(d.marriages, d.disputed)}</small></p>
+            <p><strong>Союзы · ${d.alliances.length}/${d.maxAlliances}</strong><small>${partners(d.alliances)}</small></p>
+            <small>Соглашения с игроками требуют их согласия и мира у обеих держав. Плата списывается после принятия.</small>
+            ${form('royalMarriage', 'Брак с игроком · 1 DIP', opts.marriage.map(id => ({ id, name: name(id), combined: opts.combined.includes(id) })),
+                '<label>Тип карты за брак<select data-relation-deck><option value="ADM">ADM</option><option value="DIP" selected>DIP</option><option value="MIL">MIL</option></select></label><label class="relation-combined"><input type="checkbox" data-relation-alliance disabled>Также союз · ещё 1 DIP, тот же ход</label>')}
+            ${form('alliance', 'Союз с игроком · 1 DIP', opts.alliance.map(id => ({ id, name: name(id) })))}
+            ${form('forgeAlliance', 'Forge Alliance · союз с NPR', opts.forge.map(r => ({ id: r.id, name: r.name + ' · ' + r.price + ' DIP' })))}
+            <small>Для Forge нужны свободный жетон, минимум 2 влияния и мир; для перехвата — строго больше влияния, чем у прежнего союзника.</small>
+        </section>`;
+    },
     /** Trade projections are server-authored just like Event choices. A tie
      * stays visibly unresolved until its owner answers the shared saved form. */
     trade(view) {
@@ -117,6 +138,18 @@ const EUContentUI = {
             </details>`).join('')}</section>`;
     },
     bind(root, send) {
+        for (const form of root.querySelectorAll('[data-relation-action]')) {
+            const realm = form.querySelector('[data-relation-realm]'), alliance = form.querySelector('[data-relation-alliance]');
+            if (alliance) realm.addEventListener('change', () => {
+                alliance.disabled = realm.selectedOptions[0]?.dataset.combined !== 'true';
+                if (alliance.disabled) alliance.checked = false;
+            });
+            form.addEventListener('submit', event => {
+                event.preventDefault(); if (!realm.value) return;
+                send({ t: form.dataset.relationAction, realm: realm.value,
+                    ...(alliance ? { alliance: alliance.checked, deck: form.querySelector('[data-relation-deck]').value } : {}) });
+            });
+        }
         for (const button of root.querySelectorAll('[data-peace-pass]')) button.addEventListener('click', () => send({ t: 'peacePass' }));
         for (const button of root.querySelectorAll('[data-peace-step]')) button.addEventListener('click', () => send({ t: button.dataset.peaceStep }));
         for (const button of root.querySelectorAll('[data-peace-surrender]')) button.addEventListener('click', () => send({ t: 'surrender', realm: button.closest('[data-peace-realm]').dataset.peaceRealm }));

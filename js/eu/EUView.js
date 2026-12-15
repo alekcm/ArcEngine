@@ -14,7 +14,7 @@ const EUView = {
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
     HIDDEN: [
-        'alliedReturnQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
+        'alliedReturnQueue', 'ideaEffectQueue', 'hreElectionQueue', 'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
@@ -27,7 +27,7 @@ const EUView = {
             'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -46,7 +46,7 @@ const EUView = {
             'pass', 'takeEvent', 'answerEvent', 'endTurn',
             'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
-            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
+            'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'forgeAlliance', 'declareWar', 'surrender', 'peace', 'peacePass', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
             'scoreMission', 'swapMission', 'coreToken', 'scoreMilestone', 'trade', 'tradePay',
             'appoint', 'fireCharacter', 'siege', 'unrest', 'rollRebels', 'peaceStep', 'rebelSiege', 'placeRebels',
@@ -129,7 +129,7 @@ const EUView = {
             hand: !own ? null
                 : (state.hands[seat] || []).map(c => {
                     const face = EUPlayers.card(c.id);
-                    const price = EUBudget.cardCost(face);
+                    const price = EURules.actionCardPrice(state.mats[seat] || {}, face);
                     return { instance: c.instance, id: c.id, paid: !!c.paid,
                         title: face ? face.title : c.id, deck: face ? face.deck : null,
                         type: face ? face.type : '', text: face ? face.text : [],
@@ -607,8 +607,9 @@ const EUView = {
                     .filter(m => m && typeof m === 'object' && m.disputed)
                     .map(m => m.realm),
                 alliances: (state.mats[seat] && state.mats[seat].alliances) || [],
-                maxMarriages: EURulesData.DIPLO.MARRIAGES,
-                maxAlliances: EURulesData.DIPLO.ALLIANCES,
+                options: EURules.diplomacyOptions(state, seat),
+                maxMarriages: EURules.relationSupply(state, state.mats[seat] || {}, 'marriage').limit,
+                maxAlliances: EURules.relationSupply(state, state.mats[seat] || {}, 'alliance').limit,
                 influenceMax: EURulesData.DIPLO.INFLUENCE_MAX,
                 influencePerTurn: EURulesData.DIPLO.INFLUENCE_PER_TURN,
                 influenceDucats: EURulesData.DIPLO.INFLUENCE_DUCATS,

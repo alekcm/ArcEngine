@@ -396,9 +396,9 @@ test('Дипломатия: союз и брак по схеме платят н
     const power = mat.botPower;
     // England starts Allied and married to Portugal (printed), so the Alliance
     // goes to another Realm here.
-    const ally = P.R.apply(state, { t: 'botAlliance', realm: 'holland' }, { seat: 2 });
+    const ally = P.R.apply(state, { t: 'botAlliance', realm: 'bavaria' }, { seat: 2 });
     assert.equal(ally.ok, true, ally.reason);
-    assert.equal(mat.alliances.includes('holland'), true);
+    assert.equal(mat.alliances.includes('bavaria'), true);
     assert.equal(mat.botPower, power, 'союз по схеме не тратит Bot Power');
     // Portugal is England's printed Royal Marriage already: a second one with it
     // is refused, and the new ones go to other Realms.
@@ -410,9 +410,9 @@ test('Дипломатия: союз и брак по схеме платят н
     // The printed limits still bite: 3 marriages (Portugal is the first).
     P.R.apply(state, { t: 'botMarriage', realm: 'scotland' }, { seat: 2 });
     state.turn.seat = 2;
-    const fourth = P.R.apply(state, { t: 'botMarriage', realm: 'france' }, { seat: 2 });
+    const fourth = P.R.apply(state, { t: 'botMarriage', realm: 'denmark' }, { seat: 2 });
     assert.equal(fourth.ok, false);
-    assert.match(fourth.reason, /браков не больше/);
+    assert.match(fourth.reason, /нет свободного жетона/);
 });
 
 test('Дипломатия: аннексия NPR по узлу 4 даёт престиж и забирает города', () => {

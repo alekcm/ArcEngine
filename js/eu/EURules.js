@@ -48,6 +48,11 @@ const EURules = {
     setupPowerOf: null,
     cardDecisions: null,
     canPlayCard: null,
+    relationSupply: null,
+    diplomacyOptions: null,
+    marriageTargetEligible: null,
+    nprAllianceInfo: null,
+    actionCardPrice: null,
 
     /**
      * What the Action Phase looks like from outside; filled in below, once the
@@ -346,6 +351,14 @@ const EURules = {
                 if (result.log) EURules.log(state, result.log, seat);
                 const { log, ...outcome } = result;
                 result = { ...outcome, ...runQueuedAlliedReturns(state) };
+            }
+            if (result?.ok && state.ideaEffectQueue?.length && !state.contentEvent) {
+                if (result.log) EURules.log(state, result.log, seat);
+                const { log, ...outcome } = result;
+                const tasks = state.ideaEffectQueue.splice(0), actor = seatOfRealm(state, tasks[0].who);
+                state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'ideaEffect', id: 'IDEA:' + (state.seq + 1), title: 'Cabinet · мгновенный эффект',
+                    actor, qseq: 0, question: null, memory: { root: {} }, tasks, steps: [] };
+                result = { ...outcome, ...scriptRun(state) };
             }
             if (result?.ok && state.hreElectionQueue?.length && !state.contentEvent) {
                 // Non-scripted callers (e.g. a mortality table command) still
@@ -3781,7 +3794,7 @@ function handOf(state, seat) {
  */
 function payAbility(mat, face) {
     const price = EUBudget.cardCost(face);
-    const pool = EUBudget.monarchPool(mat);
+    const pool = ['DIP-03', 'DIP-04'].includes(face?.group) ? mat.monarch : EUBudget.monarchPool(mat);
     for (const kind of ['adm', 'dip', 'mil']) {
         if (price.power[kind] > pool[kind]) {
             return { ok: false, reason: `не хватает ${kind === 'adm' ? 'административной'
@@ -4258,6 +4271,7 @@ EURules.add('research', {
             const otherMat = state.mats[other];
             if (otherMat) otherMat.prestige = (otherMat.prestige || 0) + EURulesData.IDEAS.PRESTIGE_EARLIER;
         }
+        if (face.title === 'Cabinet') queueCabinetMarriage(state, mat);
         mat.hasTakenTurn = true;
         const turned = advanceTurn(state, ctx.seat);
         return { ok: true, log: { kind: 'research', data: {
@@ -5065,6 +5079,7 @@ function dominatedTradeNodes(state, mat) {
 
 function rewardNprEligible(state, mat, id, kind) {
     const target = EUNpr.realmById(id);
+    if (kind === 'marriage') return !matOf(state, id) && marriageTargetEligible(state, mat, id);
     if (!target || matOf(state, id) || id === mat.id || !EUNpr.provinces(state, id).length) return false;
     if (scenarioOf(state)?.id === 'S2-04' && id === 'ottomans' && kind === 'alliance' || scenarioOf(state)?.id === 'S1-05' && id === 'aragon' && kind === 'marriage') return false;
     if ((state.retired || []).some(r => r.realm === id)) return false;
@@ -5073,17 +5088,9 @@ function rewardNprEligible(state, mat, id, kind) {
     if (EUNpr.overlord(state, id)) return false;
     if ((state.wars || []).some(w => !w.ended && (w.attacker === id || w.defender === id)
         && (kind === 'alliance' || w.attacker === mat.id || w.defender === mat.id))) return false;
-    if (kind === 'marriage') {
-        if (marriageWith(mat, id)) return false;
-        const mine = CATHOLIC_FAMILY.includes(String(mat.religion || '').toLowerCase()) || ['orthodox', 'protestant'].includes(String(mat.religion || '').toLowerCase());
-        const their = missionRealmFaith(state, id);
-        const theirs = CATHOLIC_FAMILY.includes(their) || ['orthodox', 'protestant'].includes(their);
-        if (mine !== theirs || mat.id === 'papal-states' || id === 'papal-states') return false;
-        if (/republic/i.test(String(target.marker1444 || ''))) return false;
-    } else if ((mat.alliances || []).includes(id)) return false;
-    const areas = [...new Set(EUNpr.provinces(state, id).map(p => p.area))];
+    if ((mat.alliances || []).includes(id)) return false;
     return Object.values(state.mats || {}).filter(m => m && m.id !== mat.id && (m.alliances || []).includes(id))
-        .every(m => kind !== 'alliance' || areas.reduce((n, a) => n + influenceIn(mat, a), 0) >= areas.reduce((n, a) => n + influenceIn(m, a), 0));
+        .every(m => relationInfluence(state, mat, id) >= relationInfluence(state, m, id));
 }
 
 function rewardResearch(state, mat, step) {
@@ -5109,6 +5116,7 @@ function rewardResearch(state, mat, step) {
     const prestige = researchPrestige(state, face.id, seat);
     mat.prestige += prestige.mine;
     for (const other of prestige.earlier) if (state.mats[other]) state.mats[other].prestige += EURulesData.IDEAS.PRESTIGE_EARLIER;
+    if (face.title === 'Cabinet') queueCabinetMarriage(state, mat);
     return { ok: true };
 }
 
@@ -6475,66 +6483,109 @@ EURules.add('stateReligion', {
     },
 });
 
-/**
- * Royal Marriage (§11.2) — one of at most 3, 1 Diplomatic Power, both sides get
- * the token. It counts as Influence and gives a −1 Stability DoW penalty later.
- */
+/** §5: a PR agreement is not a unilateral token placement. The offer, its
+ * quoted deck and consent survive save/reload; no cost is charged on refusal.
+ * Alliance + Marriage may be bundled in ONE Action with ONE other PR. */
+function paidRelationReason(state, mat, target, types, deck) {
+    const other = matOf(state, target);
+    if (!other || other === mat) return 'нужна другая держава за столом';
+    if (!realmAtPeace(state, mat) || !realmAtPeace(state, other)) return 'идёт война: обе державы должны быть в мире';
+    if (types.includes('marriage') && !['ADM', 'DIP', 'MIL'].includes(deck)) return 'выберите тип карты: ADM, DIP или MIL';
+    for (const type of types) {
+        const list = type === 'marriage' ? 'marriages' : 'alliances';
+        if ([mat, other].some(m => (m[list] || []).some(t => marriageRealmOf(t) === (m === mat ? target : mat.id)))) return 'отношение уже заключено';
+        const full = [mat, other].find(m => relationSupply(state, m, type).needed);
+        if (full) return realmTitle(full.id) + ': отношений не больше ' + relationSupply(state, full, type).limit + '; нужен свободный жетон';
+        if (type === 'alliance' && (mat.bot || other.bot)) return 'бот вступает в союз с PR только по событию';
+        if (type === 'marriage' ? !marriageTargetEligible(state, mat, target) : !allianceGainEligible(state, mat, target)) return 'эта держава не подходит для ' + (type === 'marriage' ? 'брака' : 'союза');
+    }
+    if (mat.monarch.dip < types.reduce((n, t) => n + (t === 'marriage' ? EURulesData.DIPLO.MARRIAGE_POWER : EURulesData.DIPLO.ALLIANCE_POWER), 0)) return 'не хватает дипломатической власти';
+    return null;
+}
+function beginPaidRelations(state, cmd, ctx, type) {
+    const gate = myMat(state, ctx.seat);
+    if (!gate.mat) return { ok: false, reason: gate.error };
+    if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
+    const mat = gate.mat, types = type === 'marriage' ? ['marriage', ...(cmd.alliance ? ['alliance'] : [])] : ['alliance', ...(cmd.marriage ? ['marriage'] : [])];
+    const deck = String(cmd.deck || 'DIP').toUpperCase(), reason = paidRelationReason(state, mat, cmd.realm, types, deck);
+    if (reason) return { ok: false, reason };
+    if (state.contentEvent) return { ok: false, reason: 'сначала завершите текущее решение' };
+    const task = { who: cmd.realm, scope: 'root', step: { op: 'choice', label: realmTitle(mat.id) + ': принять ' + types.map(t => t === 'marriage' ? 'брак' : 'союз').join(' и ') + '?', choices: [
+        { id: 'no', label: 'Отклонить — без затрат и без новых жетонов', steps: [] },
+        { id: 'yes', label: 'Принять соглашение', steps: [{ op: 'paidRelations', from: mat.id, target: cmd.realm, types, deck, seat: ctx.seat }] },
+    ] } };
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'diplomacy', id: 'DIPLOMACY:' + (state.seq + 1),
+        title: 'Дипломатическое соглашение · ' + realmTitle(mat.id), actor: ctx.seat, qseq: 0, question: null,
+        memory: { root: {} }, tasks: [task], steps: [], offer: { from: mat.id, target: cmd.realm, types, deck, accepted: false } };
+    return scriptRun(state);
+}
 EURules.add('royalMarriage', {
-    hint: 'династический брак с другой державой: 1 дипломатия, не больше 3 браков',
-    fields: { realm: 'string' },
-    apply(state, cmd, ctx) {
-        const gate = myMat(state, ctx.seat);
-        if (!gate.mat) return { ok: false, reason: gate.error };
-        if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        const mat = gate.mat;
-        const other = matOf(state, cmd.realm);
-        if (!other) return { ok: false, reason: 'такой державы за столом нет' };
-        if (other === mat) return { ok: false, reason: 'с собой брак не заключают' };
-        if (hasToken(mat, 'marriages', cmd.realm)) return { ok: false, reason: 'брак уже заключён' };
-        if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) {
-            return { ok: false, reason: `браков не больше ${EURulesData.DIPLO.MARRIAGES}` };
-        }
-        if (mat.monarch.dip < EURulesData.DIPLO.MARRIAGE_POWER) return { ok: false, reason: 'нужна 1 дипломатия' };
-        mat.monarch.dip -= EURulesData.DIPLO.MARRIAGE_POWER;
-        mat.marriages = (mat.marriages || []).concat([cmd.realm]);
-        other.marriages = (other.marriages || []).concat([mat.id]);
-        mat.hasTakenTurn = true;
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'marriage', data: {
-            seat: ctx.seat, realm: cmd.realm, next: turned.data.seat } } };
-    },
+    hint: 'предложить брак PR: 1 DIP, с согласием обеих сторон; можно добавить союз',
+    fields: { realm: 'string', deck: 'string?', alliance: 'bool?' },
+    apply(state, cmd, ctx) { return beginPaidRelations(state, cmd, ctx, 'marriage'); },
 });
-
-/**
- * Forge Alliance / Player-to-Player Diplomacy (§11.3, 05-basic-actions §5.4):
- * at most 3 Alliances, 1 Diplomatic Power, both Realms at Peace with each other.
- */
 EURules.add('alliance', {
-    hint: 'союз с другой державой: 1 дипломатия, не больше 3 союзов, только в мире',
+    hint: 'предложить союз PR: 1 DIP, обе державы в мире; можно добавить брак',
+    fields: { realm: 'string', marriage: 'bool?', deck: 'string?' },
+    apply(state, cmd, ctx) { return beginPaidRelations(state, cmd, ctx, 'alliance'); },
+});
+/** §11.1–2: Marriage is nondiscardable Influence in its Capital Area. The
+ * Colonist pool counts once (not once per Area), only for Forge/CtA. */
+function relationInfluence(state, mat, id, colonists = false) {
+    return scriptAreas(state, id).reduce((n, a) => n + electionInfluence(state, mat, a), 0)
+        + (colonists && EUNpr.isDistant(state, id) ? mat.colonists || 0 : 0);
+}
+function nprAllianceInfo(state, mat, id, minimum = EURulesData.DIPLO.FORGE_MIN_INFLUENCE) {
+    const cfg = EURulesData.DIPLO;
+    const price = Math.max(cfg.FORGE_MIN_POWER, Math.min(cfg.FORGE_MAX_POWER, Math.ceil(EUNpr.baseTax(state, id) * cfg.FORGE_TAX_FACTOR)));
+    let reason = null;
+    if (!EUNpr.isNpr(state, id) || !allianceGainEligible(state, mat, id, { replaceAny: true })) reason = 'нужна независимая мирная NPR без защищённого союза';
+    else if (!realmAtPeace(state, mat)) reason = 'нельзя заключать союз во время войны';
+    else if (relationSupply(state, mat, 'alliance').needed) reason = 'нет свободного жетона союза';
+    else if (scriptAreas(state, id).some(a => EURules.isOffLimits(state, a))) reason = 'держава вне игры по сценарию';
+    else if (relationInfluence(state, mat, id, true) < minimum) reason = 'нужно не меньше ' + minimum + ' влияния в областях NPR';
+    else if (Object.values(state.mats).some(m => m !== mat && (m.alliances || []).includes(id)
+        && relationInfluence(state, m, id, true) >= relationInfluence(state, mat, id, true))) reason = 'для замены чужого союза нужно строго больше влияния';
+    else if (EUNpr.isDistant(state, id) && !scriptAreas(state, id).some(a => (mat.claims || []).includes(a))) reason = 'для дальней NPR нужна претензия в её области';
+    return { ok: !reason, reason, price };
+}
+EURules.nprAllianceInfo = nprAllianceInfo;
+function addAllianceCapitalInfluence(state, mat, id) {
+    const area = EUGeography.capitalAreaFor(EUNpr.realmById(id), state);
+    if (area && !EUGeography.area(area, state)?.distant && Object.values(state.mats).reduce((n, m) => n + influenceIn(m, area), 0) < EURulesData.DIPLO.INFLUENCE_MAX) {
+        applyTokenStep(state, mat, { field: 'influence', area, amount: 1 }); return area;
+    }
+    return null;
+}
+EURules.add('forgeAlliance', {
+    hint: 'союз с NPR: 1–3 DIP, минимум 2 влияния, обе державы в мире',
     fields: { realm: 'string' },
     apply(state, cmd, ctx) {
         const gate = myMat(state, ctx.seat);
         if (!gate.mat) return { ok: false, reason: gate.error };
         if (!isActive(state, ctx.seat)) return { ok: false, reason: 'сейчас не ваш ход' };
-        const mat = gate.mat;
-        const other = matOf(state, cmd.realm);
-        if (!other) return { ok: false, reason: 'такой державы за столом нет' };
-        if (other === mat) return { ok: false, reason: 'с собой союз не заключают' };
-        if (hasToken(mat, 'alliances', cmd.realm)) return { ok: false, reason: 'союз уже заключён' };
-        if (warBetween(state, mat.id, cmd.realm)) return { ok: false, reason: 'с этой державой идёт война' };
-        if ((mat.alliances || []).length >= EURulesData.DIPLO.ALLIANCES) {
-            return { ok: false, reason: `союзов не больше ${EURulesData.DIPLO.ALLIANCES}` };
-        }
-        if (mat.monarch.dip < EURulesData.DIPLO.ALLIANCE_POWER) return { ok: false, reason: 'нужна 1 дипломатия' };
-        mat.monarch.dip -= EURulesData.DIPLO.ALLIANCE_POWER;
-        mat.alliances = (mat.alliances || []).concat([cmd.realm]);
-        other.alliances = (other.alliances || []).concat([mat.id]);
+        const mat = gate.mat, plan = nprAllianceInfo(state, mat, cmd.realm);
+        if (!plan.ok) return plan;
+        if (mat.monarch.dip < plan.price) return { ok: false, reason: 'нужно ' + plan.price + ' DIP' };
+        mat.monarch.dip -= plan.price;
+        const placed = applyTokenStep(state, mat, { field: 'alliance', realm: cmd.realm, amount: 1 });
+        if (placed.refused) return { ok: false, reason: placed.refused };
+        const area = addAllianceCapitalInfluence(state, mat, cmd.realm);
         mat.hasTakenTurn = true;
-        const turned = advanceTurn(state, ctx.seat);
-        return { ok: true, log: { kind: 'alliance', data: {
-            seat: ctx.seat, realm: cmd.realm, next: turned.data.seat } } };
+        if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+        const moved = advanceTurn(state, ctx.seat);
+        return { ok: true, log: { kind: 'alliance', data: { seat: ctx.seat, realm: cmd.realm, price: plan.price, influence: area, next: moved.data.seat } } };
     },
 });
+EURules.diplomacyOptions = function diplomacyOptions(state, seat) {
+    const mat = state.mats[seat];
+    if (!mat || !isActive(state, seat) || state.contentEvent || battleAt(state)) return { marriage: [], alliance: [], combined: [], forge: [] };
+    const players = Object.values(state.mats).filter(m => m !== mat);
+    return { marriage: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage'], 'DIP')).map(m => m.id),
+        combined: players.filter(m => !paidRelationReason(state, mat, m.id, ['marriage', 'alliance'], 'DIP')).map(m => m.id),
+        alliance: players.filter(m => !paidRelationReason(state, mat, m.id, ['alliance'], 'DIP')).map(m => m.id),
+        forge: EUNpr.realms().flatMap(r => { const q = nprAllianceInfo(state, mat, r.id); return q.ok && mat.monarch.dip >= q.price ? [{ id: r.id, name: r.name, price: q.price }] : []; }) };
+};
 
 /**
  * Call to Arms — rules/05 §5.2 "Call to Arms (0–2 Influence per Alliance)" and
@@ -7558,7 +7609,7 @@ function preparePeaceAlliance(state, task) {
     if (p.peace?.terms !== 'succession' || p.peace.realm !== s.target || state.mats[p.peace.seat]?.id !== s.from
         || s.type !== 'alliance' || ![s.from, s.target].includes(task.who)) throw new Error('нет права заключить союз по этому миру');
     if (!peaceAllianceEligible(state, from, s.target)) throw new Error('союз после наследования больше недоступен');
-    return prepareAllianceTokens(state, task);
+    return prepareRelationTokens(state, task);
 }
 function peaceClaims(state, mat, areas) {
     return [...new Set(areas)].filter(a => (mat.claims || []).includes(a)).map(area => peaceChoice('Сбросить претензию в ' + area + ' и убрать до 2 беспокойства?', [
@@ -12513,21 +12564,17 @@ EURules.add('botAlliance', {
         if ((mat.alliances || []).length >= EURulesData.BOT.DIPLO_ALLIANCES) {
             return { ok: false, reason: `у бота уже ${EURulesData.BOT.DIPLO_ALLIANCES} союза` };
         }
-        mat.alliances = (mat.alliances || []).concat([id]);
-        const other = Object.values(state.mats || {}).find(m => m && m.id === id);
-        if (other) other.alliances = (other.alliances || []).concat([mat.id]);
-        else state.nprAllies = (state.nprAllies || []).concat([{ bot: mat.id, realm: id }]);
+        // Solo p.11 footnote 1 keeps this chart's own <3 limit even when
+        // an Event/Idea has expanded the physical supply. No PR exception here.
+        const plan = nprAllianceInfo(state, mat, id, 0);
+        if (!plan.ok) return plan;
+        const placed = applyTokenStep(state, mat, { field: 'alliance', realm: id, amount: 1 });
+        if (placed.refused) return { ok: false, reason: placed.refused };
+        state.nprAllies = (state.nprAllies || []).filter(a => a.realm !== id).concat([{ bot: mat.id, realm: id }]);
         const log = diploTurn(state, mat);
-        log.allies.push(id);
-        log.targets.push(id);
-        // Node 7: "…and add 1 [Influence] there if space".
-        const capital = String(cmd.area || '').toUpperCase();
-        if (capital && influenceIn(mat, capital) < EURulesData.DIPLO.INFLUENCE_MAX) {
-            const same = (mat.influence || []).find(i => String(i.area).toLowerCase() === capital.toLowerCase());
-            if (same) same.value += 1;
-            else mat.influence = (mat.influence || []).concat([{ area: capital, value: 1 }]);
-            log.placed.push(capital);
-        }
+        log.allies.push(id); log.targets.push(id);
+        const capital = addAllianceCapitalInfluence(state, mat, id);
+        if (capital) log.placed.push(capital);
         return { ok: true, log: { kind: 'bot', data: { action: 'Alliance', realm: id } } };
     },
 });
@@ -12548,12 +12595,11 @@ EURules.add('botMarriage', {
         const id = String(cmd.realm || '');
         if (!id) return { ok: false, reason: 'не указана держава' };
         if (marriageWith(mat, id)) return { ok: false, reason: 'брак уже заключён' };
-        if ((mat.marriages || []).length >= EURulesData.DIPLO.MARRIAGES) {
-            return { ok: false, reason: `браков не больше ${EURulesData.DIPLO.MARRIAGES}` };
-        }
-        mat.marriages = (mat.marriages || []).concat([id]);
-        const other = Object.values(state.mats || {}).find(m => m && m.id === id);
-        if (other) other.marriages = (other.marriages || []).concat([mat.id]);
+        if (!EUNpr.isNpr(state, id) || !marriageTargetEligible(state, mat, id) || !realmAtPeace(state, mat)
+            || !realmAtPeace(state, { id: peaceRealmPrincipal(state, id) })) return { ok: false, reason: 'NPR недоступна для брака бота' };
+        if (relationSupply(state, mat, 'marriage').needed) return { ok: false, reason: 'нет свободного жетона брака' };
+        const placed = applyTokenStep(state, mat, { field: 'marriage', realm: id, amount: 1 });
+        if (placed.refused) return { ok: false, reason: placed.refused };
         const log = diploTurn(state, mat);
         log.marriages.push(id);
         log.targets.push(id);
@@ -12653,7 +12699,7 @@ EURules.add('subjugate', {
         for (const one of released) {
             (state.nprOverlords ||= {})[one.id] = null;
             if (one.choice === 'alliance') {
-                if (mat.alliances.length >= EURulesData.DIPLO.ALLIANCES || missionRealmAtWar(state, one.id)) return { ok: false, reason: 'нет свободного места для союза с освобождённой державой' };
+                if (relationSupply(state, mat, 'alliance').needed || !realmAtPeace(state, { id: one.id })) return { ok: false, reason: 'нет свободного места для союза с освобождённой державой' };
                 applyTokenStep(state, mat, { field: 'alliance', realm: one.id, amount: 1 });
             } else if (one.choice.startsWith('claim:')) applyTokenStep(state, mat, { field: 'claim', area: one.choice.slice(6), amount: 1 });
         }
@@ -13644,7 +13690,12 @@ function applyTokenStep(state, mat, step) {
         return { field: step.field, who: mat.id, with: step.realm, amount: step.amount,
             before, after: false, printed: step.printed, clamped: false };
     }
-    const other = realmAtTable(state, step.realm);
+    const other = realmAtTable(state, step.realm), type = step.field;
+    const relationList = type === 'alliance' ? 'alliances' : 'marriages';
+    if (step.amount > 0 && [mat, other].filter(Boolean).some(m => !(m[relationList] || []).some(t => marriageRealmOf(t) === (m === mat ? step.realm : mat.id))
+        && relationSupply(state, m, type).needed)) return { field: type, who: mat.id, amount: 0, before: null, after: null,
+            printed: step.printed, clamped: false, refused: 'нет свободного жетона: ' + type };
+
     if (!other) {
         // A Realm with no seat still takes an Alliance or a Marriage token: §13
         // keeps those tokens on the NPR itself, so it is written to its own list
@@ -13662,16 +13713,16 @@ function applyTokenStep(state, mat, step) {
             }
             const list = step.field === 'alliance' ? 'alliances' : 'marriages';
             const mine = mat[list] = mat[list] || [];
-            const before = mine.includes(npr.id);
+            const before = mine.some(t => marriageRealmOf(t) === npr.id);
             if (step.amount > 0 && !before) {
                 if (step.field === 'alliance') for (const owner of Object.values(state.mats)) {
                     if (owner !== mat && (owner.alliances || []).includes(npr.id)) scriptEndAlliance(state, owner, npr.id);
                 }
                 mine.push(npr.id);
             }
-            if (step.amount < 0 && before) mat[list] = mine.filter(a => a !== npr.id);
+            if (step.amount < 0 && before) mat[list] = mine.filter(a => marriageRealmOf(a) !== npr.id);
             return { field: step.field, who: mat.id, with: npr.id, amount: step.amount,
-                before, after: (mat[list] || []).includes(npr.id), printed: step.printed, clamped: false };
+                before, after: (mat[list] || []).some(t => marriageRealmOf(t) === npr.id), printed: step.printed, clamped: false };
         }
         return { field: step.field, who: mat.id, amount: 0, before: null, after: null,
             printed: step.printed, clamped: false, refused: 'державы «' + step.realm + '» нет за столом' };
@@ -13679,13 +13730,13 @@ function applyTokenStep(state, mat, step) {
     const list = step.field === 'alliance' ? 'alliances' : 'marriages';
     const mine = mat[list] = mat[list] || [];
     const theirs = other[list] = other[list] || [];
-    const before = mine.includes(other.id);
-    if (step.amount > 0 && !before) { mine.push(other.id); theirs.push(mat.id); }
+    const before = mine.some(t => marriageRealmOf(t) === other.id);
+    if (step.amount > 0 && !before) { mine.push(other.id); if (!theirs.some(t => marriageRealmOf(t) === mat.id)) theirs.push(mat.id); }
     if (step.amount < 0 && before) {
-        mat[list] = mine.filter(a => a !== other.id);
-        other[list] = theirs.filter(a => a !== mat.id);
+        mat[list] = mine.filter(a => marriageRealmOf(a) !== other.id);
+        other[list] = theirs.filter(a => marriageRealmOf(a) !== mat.id);
     }
-    const after = (mat[list] || []).includes(other.id);
+    const after = (mat[list] || []).some(t => marriageRealmOf(t) === other.id);
     return { field: step.field, who: mat.id, with: other.id, amount: step.amount,
         before, after, printed: step.printed, clamped: false };
 }
@@ -14041,20 +14092,22 @@ function botEventRule(state, card, step, mat) {
     // "Gaining/losing [Royal Marriage]/[Alliance]: Pick NPR with, respectively, the
     // highest (gain) or lowest (lose) Base Tax possible."
     if (step.field === 'marriage' || step.field === 'alliance') {
+        const type = step.field, supply = relationSupply(state, mat, type);
+        const held = (mat[type === 'alliance' ? 'alliances' : 'marriages'] || []).map(marriageRealmOf);
         const near = EUBotDiplo.around ? EUBotDiplo.around(state, mat) : [];
-        const pool = near.filter(r => EUNpr.isNpr(state, r.id)).slice()
-            .sort((a, b) => (amount > 0 ? b.tax - a.tax : a.tax - b.tax) || a.id.localeCompare(b.id));
-        const pick = pool[0] || null;
-        if (!pick) return { steps: [], refused: [{ sentence: step.printed, why: 'у бота нет соседней державы без игрока' }] };
-        if (amount > 0) {
-            if (step.field === 'alliance') mat.alliances = (mat.alliances || []).concat([pick.id]);
-            else mat.marriages = (mat.marriages || []).concat([{ realm: pick.id, area: pick.capital || null }]);
-        } else {
-            if (step.field === 'alliance') mat.alliances = (mat.alliances || []).filter(x => x !== pick.id);
-            else mat.marriages = (mat.marriages || []).slice(1);
+        const pool = (amount > 0 ? near.map(r => r.id).filter(id => EUNpr.isNpr(state, id)
+            && (type === 'marriage' ? marriageGainEligible(state, mat, id) : allianceGainEligible(state, mat, id))) : held.filter(id => EUNpr.isNpr(state, id)))
+            .sort((a, b) => (amount > 0 ? EUNpr.baseTax(state, b) - EUNpr.baseTax(state, a) : EUNpr.baseTax(state, a) - EUNpr.baseTax(state, b)) || a.localeCompare(b));
+        const id = pool.includes(step.realm) ? step.realm : pool[0];
+        if (!id) return { steps: [], refused: [{ sentence: step.printed, why: 'нет допустимого жетона отношения NPR' }] };
+        if (amount > 0 && supply.needed) {
+            const old = supply.retrieve[0];
+            if (!old || !supply.available) return { steps: [], refused: [{ sentence: step.printed, why: 'нет свободного жетона отношения' }] };
+            if (type === 'alliance') scriptEndAlliance(state, mat, old);
+            else applyTokenStep(state, mat, { field: type, realm: old, amount: -1 });
         }
-        return { steps: [{ field: step.field, who: mat.id, amount, realm: pick.id,
-            printed: step.printed, bot: true, notes: ['по печатной привилегии: ' + pick.id] }], refused: [] };
+        const placed = applyTokenStep(state, mat, { field: type, realm: id, amount });
+        return { steps: placed.refused ? [] : [{ ...placed, bot: true }], refused: placed.refused ? [{ sentence: step.printed, why: placed.refused }] : [] };
     }
     // "Ignore non-applicable effects" — a Battle Action, a Trade card, a General.
     return null;
@@ -14309,7 +14362,8 @@ function scriptValues(state, task, values) {
 function scriptAreas(state, id) {
     const mat = matOf(state, id);
     return mat ? [...new Set([...(mat.towns || []), ...(mat.vassals || []), ...(mat.colonies || [])].map(t => t.area))]
-        : EUNpr.areaNames(state, id);
+        : [...new Set([...EUNpr.areaNames(state, id), ...Object.values(state.mats || {}).flatMap(m => (m.vassals || [])
+            .filter(v => (v.realm || missionCoreOwner(state, v.name, true)) === id).map(v => v.area))])];
 }
 function scriptAdjacent(state, areas, sea = false) {
     const out = new Set(areas.flatMap(a => state.adjacency?.[a] || []));
@@ -14612,18 +14666,56 @@ function scriptApplyGain(state, task, values) {
         }
     }
 }
-/** §11.3 / §16.3: free Gain Alliance shares one physical supply in Events
- * and Peace. Cabinet adds one slot; neither Active nor permanent tokens can
- * be retrieved. An explicit endAlliance remains a separate forced effect. */
-function allianceGainSupply(state, mat) {
-    const held = mat.alliances || [], fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
-    const limit = EURulesData.DIPLO.ALLIANCES + (hasContentIdea(mat, 'Cabinet') ? EURulesData.DIPLO.CABINET_EXTRA_RELATIONS : 0);
+/** §11.2–3 / §16.3: one physical supply per relation type, shared by
+ * Events, paid Actions and rewards. Only Event Gains may retrieve a token. */
+function relationSupply(state, mat, type) {
+    const marriage = type === 'marriage', held = mat[marriage ? 'marriages' : 'alliances'] || [];
+    const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
+    const limit = (marriage ? EURulesData.DIPLO.MARRIAGES : EURulesData.DIPLO.ALLIANCES)
+        + (hasContentIdea(mat, 'Cabinet') ? EURulesData.DIPLO.CABINET_EXTRA_RELATIONS : 0);
     const active = new Set((mat.activeAllies || []).map(a => a.realm || a));
-    const retrieve = held.filter(id => !active.has(id) && !(fixed.includes(mat.id) && fixed.includes(id))).sort((a, b) =>
-        (mat.bot ? Number(EUNpr.isNpr(state, b)) - Number(EUNpr.isNpr(state, a)) || EUNpr.baseTax(state, a) - EUNpr.baseTax(state, b) : 0)
-        || a.localeCompare(b));
+    const retrieve = held.filter(token => marriage ? !marriageIsDisputed(state, mat.id, marriageRealmOf(token))
+        : !active.has(token) && !(fixed.includes(mat.id) && fixed.includes(token))).map(marriageRealmOf).sort((a, b) =>
+        (mat.bot ? Number(EUNpr.isNpr(state, b)) - Number(EUNpr.isNpr(state, a)) || EUNpr.baseTax(state, a) - EUNpr.baseTax(state, b) : 0) || a.localeCompare(b));
     return { limit, retrieve, needed: held.length >= limit,
         available: held.length < limit || held.length === limit && retrieve.length > 0 };
+}
+EURules.relationSupply = relationSupply;
+function allianceGainSupply(state, mat) { return relationSupply(state, mat, 'alliance'); }
+/** Marriage partners need compatible State Religion, not a guessed monarchy
+ * requirement. §11.2 expressly allows one's own Vassal, never another's. */
+function marriageTargetEligible(state, mat, target) {
+    const other = matOf(state, target), sc = scenarioOf(state);
+    if (!mat || target === mat.id || marriageWith(mat, target) || other && marriageWith(other, mat.id)) return false;
+    if (sc?.id === 'S1-02' && [mat, other].some(m => m?.id === 'netherlands' && m.ruler?.name === 'Estates-General')
+        || sc?.id === 'S1-05' && target === 'aragon') return false;
+    if ((state.retired || []).some(r => r.realm === target)) return false;
+    const family = id => {
+        const faith = missionRealmFaith(state, id), m = matOf(state, id);
+        if (m && hasContentIdea(m, 'Revolutionary Regime') || faith === 'revolutionary') return null;
+        return scriptChristian(faith) ? 'christian' : ['muslim', 'sunni', 'shia', 'shiite'].includes(faith) ? 'muslim' : null;
+    };
+    if (!family(mat.id) || family(mat.id) !== family(target)) return false;
+    const liege = other?.vassalsOf || EUNpr.overlord(state, target);
+    if (liege && liege !== mat.id) return false;
+    const owners = Object.values(state.mats || {}).filter(m => (m.vassals || []).some(v =>
+        (v.realm || missionCoreOwner(state, v.name, true)) === target));
+    if (owners.some(m => m !== mat)) return false;
+    return other ? scriptAreas(state, target).length > 0 : owners.includes(mat) || EUNpr.provinces(state, target).length > 0;
+}
+EURules.marriageTargetEligible = marriageTargetEligible;
+function queueCabinetMarriage(state, mat) {
+    const ids = EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id)
+        && scriptFaithMatches(missionRealmFaith(state, r.id), missionRealmFaith(state, mat.id))).map(r => r.id);
+    const step = { op: 'relation', type: 'marriage', count: 1, upTo: true, label: 'Cabinet: необязательный брак с NPR вашей религии',
+        selector: { kind: 'realms', ids, faith: missionRealmFaith(state, mat.id) } };
+    const task = { who: mat.id, scope: 'cabinet:' + mat.id, step };
+    if (state.contentEvent) state.contentEvent.tasks.unshift(task);
+    else (state.ideaEffectQueue ||= []).push(task);
+}
+function marriageGainEligible(state, mat, target) {
+    return marriageTargetEligible(state, mat, target) && [mat, matOf(state, target)].filter(Boolean)
+        .every(m => relationSupply(state, m, 'marriage').available);
 }
 function allianceGainEligible(state, from, target, spec = {}) {
     const other = matOf(state, target);
@@ -14639,66 +14731,69 @@ function allianceGainEligible(state, from, target, spec = {}) {
 /** Bind remembered Areas/Realms BEFORE this selection overwrites `last`.
  * The saved selector can then recheck live religion/ownership/adjacency
  * without mistaking the newly selected Realm ids for the earlier Areas. */
-function allianceGainSelector(state, task) {
+function relationGainSelector(state, task) {
     const mem = scriptMemory(state, task);
     return JSON.parse(JSON.stringify(task.step.selector, (_key, value) =>
         typeof value === 'string' && value.startsWith('$') ? mem[value.slice(1)] ?? [] : value));
 }
-function allianceRetrievalLabel(step) {
-    return (step.fromPeace ? 'Союз после наследования' : 'Союз из события')
-        + ': верните обычный жетон союза без штрафа или откажитесь от нового союза.';
+function relationRetrievalLabel(step) {
+    return step.type === 'marriage' ? 'Брак из события: верните обычный жетон брака (не спорное наследование) или откажитесь от нового брака.'
+        : (step.fromPeace ? 'Союз после наследования' : 'Союз из события') + ': верните обычный жетон союза без штрафа или откажитесь от нового союза.';
 }
 /** Both owners plan retrieval AFTER consent, with no intermediate removal.
  * If either declines, all old Alliances survive. Every saved choice is
  * rechecked immediately before the shared lifecycle commits the tokens. */
-function prepareAllianceTokens(state, task) {
+function prepareRelationTokens(state, task) {
     const s = task.step, owners = [matOf(state, s.from), matOf(state, s.target)].filter(Boolean), retrieve = s.retrieve || {};
     if (!owners.some(m => m.id === task.who) || Object.keys(retrieve).some(id => !owners.some(m => m.id === id)))
-        throw new Error('лишний владелец жетона союза');
+        throw new Error('лишний владелец жетона отношения');
     for (const owner of owners) {
-        const supply = allianceGainSupply(state, owner), selected = retrieve[owner.id];
-        if (selected && (!supply.needed || !supply.retrieve.includes(selected))) throw new Error('выбранный жетон союза больше нельзя вернуть');
+        const supply = relationSupply(state, owner, s.type), selected = retrieve[owner.id];
+        if (selected && (!supply.needed || !supply.retrieve.includes(selected))) throw new Error('выбранный жетон отношения больше нельзя вернуть');
         if (!supply.needed || selected) continue;
-        scriptQuestion(state, { ...task, who: owner.id, step: { ...s, label: allianceRetrievalLabel(s) } }, 'choice', [
-            { id: 'no', label: 'Не заключать новый союз', steps: [] },
+        scriptQuestion(state, { ...task, who: owner.id, step: { ...s, label: relationRetrievalLabel(s) } }, 'choice', [
+            { id: 'no', label: s.type === 'marriage' ? 'Не заключать новый брак' : 'Не заключать новый союз', steps: [] },
             ...supply.retrieve.map(id => ({ id, label: 'Вернуть жетон: ' + realmTitle(id),
                 steps: [{ ...s, confirmed: true, retrieve: { ...retrieve, [owner.id]: id } }] })),
         ]);
         return false;
     }
-    for (const owner of owners) if (retrieve[owner.id]) scriptEndAlliance(state, owner, retrieve[owner.id]);
+    for (const owner of owners) if (retrieve[owner.id]) {
+        if (s.type === 'marriage') applyTokenStep(state, owner, { field: 'marriage', realm: retrieve[owner.id], amount: -1 });
+        else scriptEndAlliance(state, owner, retrieve[owner.id]);
+    }
     return true;
 }
-function prepareEventAlliance(state, task) {
+function prepareEventRelation(state, task) {
     const s = task.step, from = matOf(state, s.from);
     const selected = !s.selector || scriptSelect(state, { ...task, who: s.from, scope: s.scope || task.scope }, s.selector).some(r => r.id === s.target);
-    if (!selected || !allianceGainEligible(state, from, s.target, s)) {
+    if (!selected || !(s.type === 'marriage' ? marriageGainEligible(state, from, s.target) : allianceGainEligible(state, from, s.target, s))) {
         // Ignore an impossible automatic effect (§16.3), but never silently
         // accept a stale human consent/retrieval or award its linked benefit.
-        if (s.confirmed || task.who === s.target || Object.keys(s.retrieve || {}).length) throw new Error('союз из события больше недоступен');
+        if (s.confirmed || task.who === s.target || Object.keys(s.retrieve || {}).length) throw new Error(s.type === 'marriage' ? 'брак из события больше недоступен' : 'союз из события больше недоступен');
         return false;
     }
-    return prepareAllianceTokens(state, task);
+    return prepareRelationTokens(state, task);
 }
 /** Old v2 saves stored an automatic full-supply picker as removeRelation →
  * relationCommit. Project/answer it as a planned retrieval, not a forced
  * termination. Same token/owner, pure read; explicit endAlliance is untouched. */
-function allianceGainQuestion(state, q) {
+function relationGainQuestion(state, q) {
     if (q?.kind !== 'choice' || q.task.step.op !== 'choice' || !q.choices.length) return q;
     const commit = q.choices[0].steps?.[1];
-    if (commit?.op !== 'relationCommit' || commit.type !== 'alliance' || !q.choices.every(c => c.steps?.length === 2
-        && c.steps[0].op === 'removeRelation' && c.steps[0].type === 'alliance' && c.steps[0].target === c.id
-        && c.steps[1].op === 'relationCommit' && c.steps[1].type === 'alliance'
+    if (commit?.op !== 'relationCommit' || !['alliance', 'marriage'].includes(commit.type) || !q.choices.every(c => c.steps?.length === 2
+        && c.steps[0].op === 'removeRelation' && c.steps[0].type === commit.type && c.steps[0].target === c.id
+        && c.steps[1].op === 'relationCommit' && c.steps[1].type === commit.type
         && c.steps[1].from === commit.from && c.steps[1].target === commit.target)) return q;
     const owner = matOf(state, q.task.who);
     if (!owner || ![commit.from, commit.target].includes(owner.id)) return q;
-    const supply = allianceGainSupply(state, owner), next = { ...commit, confirmed: true };
-    const choices = [{ id: 'no', label: 'Не заключать новый союз', steps: [] }, ...(supply.needed
+    const supply = relationSupply(state, owner, commit.type), next = { ...commit, confirmed: true };
+    const choices = [{ id: 'no', label: commit.type === 'marriage' ? 'Не заключать новый брак' : 'Не заключать новый союз', steps: [] }, ...(supply.needed
         ? supply.retrieve.map(id => ({ id, label: 'Вернуть жетон: ' + realmTitle(id),
             steps: [{ ...next, retrieve: { ...next.retrieve, [owner.id]: id } }] }))
         : [{ id: 'yes', label: 'Использовать свободный жетон', steps: [next] }])];
-    return { ...q, task: { ...q.task, step: { ...commit, label: supply.needed ? allianceRetrievalLabel(commit)
-        : 'Союз из события: доступен свободный жетон. Заключить союз?' } }, choices };
+    return { ...q, task: { ...q.task, step: { ...commit, label: supply.needed ? relationRetrievalLabel(commit)
+        : commit.type === 'marriage' ? 'Брак из события: доступен свободный жетон. Заключить брак?' : 'Союз из события: доступен свободный жетон. Заключить союз?' } }, choices };
 }
 function scriptTokenEligible(state, task, target, type, spec = {}) {
     if (target === task.who) return false;
@@ -14713,11 +14808,7 @@ function scriptTokenEligible(state, task, target, type, spec = {}) {
         if (!other && !spec.replaceAny && !rewardNprEligible(state, mat, target, 'alliance')) return false;
         return !(mat.alliances || []).includes(target);
     }
-    if (marriageWith(mat, target) || warBetween(state, mat.id, target)) return false;
-    const christian = faith => CATHOLIC_FAMILY.includes(faith) || ['protestant', 'orthodox'].includes(faith);
-    if (christian(missionRealmFaith(state, mat.id)) !== christian(missionRealmFaith(state, target))) return false;
-    return !['papal-states', 'venice'].includes(target) && !['papal-states', 'venice'].includes(mat.id)
-        && !/republic/i.test(String(EUNpr.realmById(target)?.marker1444 || ''));
+    return marriageTargetEligible(state, mat, target);
 }
 function scriptSelectForEffect(state, task) {
     const s = task.step, mat = matOf(state, task.who);
@@ -14725,7 +14816,7 @@ function scriptSelectForEffect(state, task) {
     if (s.op === 'unrest') selector = { ...selector, [s.remove ? 'unrest' : 'calm']: true };
     let rows = scriptSelect(state, task, selector);
     if (s.op === 'relation') rows = rows.filter(r => s.type === 'alliance' ? allianceGainEligible(state, mat, r.id, s)
-        : scriptTokenEligible(state, task, r.id, s.type, s));
+        : marriageGainEligible(state, mat, r.id));
     if (s.op === 'influence') rows = rows.filter(r => s.amount < 0 || s.amount === 'all'
         ? influenceIn(mat || {}, r.id) > 0
         : !EUGeography.area(r.id, state)?.distant && !EUGeography.area(r.id, state)?.territory
@@ -14740,7 +14831,7 @@ function scriptSelectForEffect(state, task) {
     return rows;
 }
 function scriptBotDecision(state, q) {
-    q = allianceGainQuestion(state, q);
+    q = relationGainQuestion(state, q);
     const base = { decision: q.token, reward: 'resolve', targets: {} }, mat = state.mats[q.seat];
     if (q.kind === 'action') {
         const s = q.task.step, options = name => q.form?.fields.find(f => f.name === name)?.options || [];
@@ -14864,7 +14955,7 @@ function scriptRun(state) {
     return { ok: true };
 }
 function scriptAnswer(state, cmd, bot = false) {
-    const p = state.contentEvent, q = allianceGainQuestion(state, p.question);
+    const p = state.contentEvent, q = relationGainQuestion(state, p.question);
     if (!q || cmd.decision !== q.token) throw new Error('решение устарело; обновите состояние стола');
     p.question = null; p.queueAt = 0;
     const task = q.task, s = task.step;
@@ -14876,7 +14967,7 @@ function scriptAnswer(state, cmd, bot = false) {
         if (s.main) p.option = chosen.id;
         scriptQueue(state, chosen.steps, task);
     } else if (q.kind === 'targets') {
-        if (s.op === 'relation' && s.type === 'alliance' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры выбора союза');
+        if (['relation', 'newAlliance'].includes(s.op) && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры выбора союза');
         if (s.op === 'returnAlliedUnits' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры возврата союзных отрядов');
         if (s.op === 'peaceLostClaims' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры претензий после мира');
         const values = cmd.targets?.pick || (q.optional ? [] : null);
@@ -14893,13 +14984,13 @@ function scriptAnswer(state, cmd, bot = false) {
 }
 function scriptBegin(state, card, slot, seat, cmd) {
     const mat = state.mats[seat], collected = cmd.collected || 0;
-    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, title: card.title, source: cmd.source || 'event', actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, title: card.title, source: cmd.source || 'event', ...(cmd.actionCard ? { actionCard: cmd.actionCard } : {}), actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
         qseq: 0, question: null, unpicked: !!cmd.autoSymbols, rejected: {}, affected: [], memory: { root: {} }, tasks: card.program.script.map(step => ({ step, who: mat.id, scope: 'root' })), steps: [] };
     if (mat.bot && !cmd.source) state.contentEvent.beforeEffects = scriptEffectFingerprint(state);
     return scriptRun(state);
 }
 function scriptView(state, seat) {
-    const p = state.contentEvent, q = allianceGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
+    const p = state.contentEvent, q = relationGainQuestion(state, p.question), card = eventById(p.id) || { title: p.title, text: p.title, options: [] };
     const out = { id: p.id, title: card.title, actor: p.actor, seat: q?.seat ?? p.actor, waitingBattle: !!p.waitingBattle };
     if (!q || seat !== q.seat) return out;
     const label = p.source === 'peaceOffer' && !p.offer.accepted ? peaceOfferLabel(state, p.offer)
@@ -14915,6 +15006,20 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'diplomacy' || p.source === 'actionCard') {
+        state.contentEvent = null;
+        const accepted = p.source === 'actionCard' || p.offer.accepted;
+        const mat = state.mats[p.actor];
+        let next = null;
+        if (accepted) {
+            mat.hasTakenTurn = true;
+            if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
+            next = advanceTurn(state, p.actor).data.seat ?? null;
+        }
+        EURules.log(state, { kind: p.source === 'actionCard' ? 'playCard' : accepted ? 'diplomacy' : 'diplomacyDeclined',
+            data: { ...(p.actionCard || p.offer), seat: p.actor, steps: p.steps, next } }, p.actor);
+        return { ok: true };
+    }
     if (p.source === 'peaceAftermath') {
         state.contentEvent = null;
         const resolution = peaceResolutionSaved(state);
@@ -14930,7 +15035,7 @@ function scriptFinish(state) {
         state.contentEvent = null;
         return { ok: true, log: { kind: 'alliedReturn', data: { steps: p.steps } } };
     }
-    if (['election', 'trade'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
+    if (['election', 'trade', 'ideaEffect'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
     if (p.source === 'battle') {
         state.contentEvent = p.parent || null;
         return continueBattleRound(state, state.battles.find(b => b.id === p.battle));
@@ -14976,13 +15081,15 @@ function scriptFinish(state) {
 }
 
 function scriptExecuteSelection(state, task, selected) {
+    if (task.step.op === 'newAlliance') { selectNewAllianceCubes(state, task, selected); return; }
     if (task.step.op === 'returnAlliedUnits') { applyAlliedReturn(state, matOf(state, task.who), task.step, selected); return; }
     if (scriptExtendedSelection(state, task, selected)) return;
     const s = task.step, mem = scriptMemory(state, task), p = state.contentEvent, mat = matOf(state, task.who);
     if (s.op === 'select') { mem[s.key] = selected; return; }
     const rows = scriptSelectForEffect(state, task);
-    const gainSelector = s.op === 'relation' && s.type === 'alliance' ? allianceGainSelector(state, task) : null;
-    if (s.op === 'relation' && s.type === 'alliance') {
+    const gainSelector = s.op === 'relation' ? relationGainSelector(state, task) : null;
+    if (s.op === 'relation') {
+        mem.lastRealm = null;
         // §16.3: the client may select targets, not reorder the recipients'
         // consent. NPR-only gains retain the beneficiary's chosen order.
         const order = scriptRecipients(state, task, 'all');
@@ -15023,16 +15130,13 @@ function scriptExecuteSelection(state, task, selected) {
         else if (s.op === 'expand') {
             const trade = tradeTable(state); trade.expanded = [...new Set([...(trade.expanded || []), id])];
         } else if (s.op === 'relation') {
-            mem.lastRealm = id;
-            // Some cards grant two Allies and refer to ALL of them in the next
-            // instruction. A saved selection must not collapse to the last NPR.
-            if (s.save && s.type !== 'alliance') mem[s.save] = selected.slice();
+            // Accepted targets are saved by relationCommit, not before consent.
             const commit = { op: 'relationCommit', scope: task.scope, from: task.who, target: id, type: s.type, both: s.both, fromGain: s.fromGain, fromAction: s.fromAction,
                 ...(s.fromPeace ? { fromPeace: true } : {}), ...(s.replaceAny ? { replaceAny: true } : {}),
-                ...(s.type === 'alliance' ? { selector: gainSelector, ...(s.save ? { save: s.save } : {}), ...(matOf(state, id) ? { confirmed: true } : {}) } : {}) };
+                selector: gainSelector, ...(s.save ? { save: s.save } : {}), ...(matOf(state, id) ? { confirmed: true } : {}) };
             if (matOf(state, id)) scriptQueue(state, [{ op: 'each', who: id, steps: [{ op: 'choice',
                 ...(s.fromPeace ? { label: 'Союз после наследования: принять бесплатное предложение ' + realmTitle(task.who) + '? Отказ не отменяет мир или нового правителя.' }
-                    : s.type === 'alliance' ? { label: 'Союз из события: принять предложение ' + realmTitle(task.who) + '?' } : {}), choices: [
+                    : { label: (s.type === 'marriage' ? 'Брак' : 'Союз') + ' из события: принять предложение ' + realmTitle(task.who) + '?' }), choices: [
                 { id: 'yes', label: 'Принять: ' + realmTitle(task.who), steps: [commit] }, { id: 'no', label: 'Отказаться', steps: [] },
             ] }] }], task);
             else scriptQueue(state, [commit], task);
@@ -15065,13 +15169,14 @@ function scriptExecuteSelection(state, task, selected) {
         } else throw new Error('неизвестный эффект выбора: ' + s.op);
     }
     if (['unrest', 'dnpr'].includes(s.op)) mem.affectedAreas = [...new Set(touched)];
-    if (s.save && !(s.op === 'relation' && s.type === 'alliance')) mem[s.save] = selected;
+    if (s.save && s.op !== 'relation') mem[s.save] = selected;
     if (s.op === 'unrest') mem.added = touched.length;
     p.steps.push({ op: s.op, who: task.who, targets: selected });
 }
 function scriptGrantProvince(state, who, row, step) {
     const mat = matOf(state, who);
     if (!mat) return;
+    const vassalRealm = step.kind === 'vassal' && !mat.bot ? row.realm || missionCoreOwner(state, row.name, true) || row.owner : null;
     for (const other of Object.values(state.mats)) {
         if (other !== mat && !step.replace) continue;
         other.towns = (other.towns || []).filter(t => t.name !== row.name);
@@ -15083,7 +15188,12 @@ function scriptGrantProvince(state, who, row, step) {
     else {
         const token = { name: row.name, area: row.area, size: step.size || row.size || 'small', capital: false, unrest: !!step.unrest };
         if (step.kind === 'vassal' && !mat.bot) {
-            for (let i = 0; i < (token.size === 'large' ? EURulesData.ECONOMY.VASSAL_PAIR : 1); i++) mat.vassals.push({ ...token });
+            for (let i = 0; i < (token.size === 'large' ? EURulesData.ECONOMY.VASSAL_PAIR : 1); i++) mat.vassals.push({ ...token, ...(vassalRealm ? { realm: vassalRealm } : {}) });
+            // §11.2: the Overlord can retain their Marriage, other PRs cannot.
+            // A lost PR Province alone does NOT make that PR a Vassal Realm.
+            if (vassalRealm && EUNpr.isNpr(state, vassalRealm)) for (const other of Object.values(state.mats)) {
+                if (other !== mat) applyTokenStep(state, other, { field: 'marriage', realm: vassalRealm, amount: -1 });
+            }
         } else mat.towns.push(token);
         if (state.nprManpower) delete state.nprManpower[row.name];
     }
@@ -15110,6 +15220,24 @@ function scriptSimpleEffect(state, task) {
         return true;
     }
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
+    if (s.op === 'paidRelations') {
+        const from = matOf(state, s.from), reason = paidRelationReason(state, from, s.target, s.types, s.deck);
+        if (reason || !isActive(state, s.seat) || p.source !== 'diplomacy' || p.offer.accepted) throw new Error(reason || 'соглашение больше недоступно');
+        const price = s.types.reduce((n, t) => n + (t === 'marriage' ? EURulesData.DIPLO.MARRIAGE_POWER : EURulesData.DIPLO.ALLIANCE_POWER), 0);
+        from.monarch.dip -= price;
+        for (const type of s.types) {
+            const result = applyTokenStep(state, from, { field: type, realm: s.target, amount: 1 });
+            if (result.refused) throw new Error(result.refused);
+        }
+        if (p.source === 'diplomacy') p.offer.accepted = true;
+        p.steps.push({ op: 'paidRelations', from: s.from, target: s.target, types: s.types, price });
+        if (s.types.includes('marriage')) for (const who of [s.from, s.target]) if (!matOf(state, who)?.bot) scriptQueue(state, [{ op: 'choice', label: 'Брак: взять карту ' + s.deck + ' (тип выбран активным игроком)?', choices: [
+            { id: 'yes', label: 'Взять карту ' + s.deck, steps: [{ op: 'draw', deck: s.deck }] },
+            { id: 'no', label: 'Не брать карту', steps: [] },
+        ] }], task, who);
+        return true;
+    }
+    if (s.op === 'newAlliance') { scriptNewAlliance(state, task); return true; }
     if (s.op === 'peaceRuler') { scriptPeaceRuler(state, task); return true; }
     if (s.op === 'peaceRelocate') { scriptPeaceRelocate(state, task); return true; }
     if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task); return true; }
@@ -15149,34 +15277,23 @@ function scriptSimpleEffect(state, task) {
         applyTokenStep(state, mat, { field: 'influence', area: s.area, amount: 1 }); return true;
     }
     if (s.op === 'relationCommit') {
-        const from = matOf(state, s.from), other = matOf(state, s.target), list = s.type === 'alliance' ? 'alliances' : 'marriages';
-        if (s.type === 'alliance' && !(s.fromPeace ? preparePeaceAlliance(state, task) : prepareEventAlliance(state, task))) return true;
+        const from = matOf(state, s.from), other = matOf(state, s.target);
+        if (!(s.fromPeace ? preparePeaceAlliance(state, task) : prepareEventRelation(state, task))) return true;
         if (!from) return true;
-        // DEBT-ALLIED-001: Royal Marriage supply/retrieval still uses the old
-        // path; sharing Alliance tokens does not certify Marriage or Actions.
-        for (const player of s.type === 'marriage' ? [from, other].filter(Boolean) : []) {
-            const limit = EURulesData.DIPLO.MARRIAGES;
-            if ((player[list] || []).length < limit) continue;
-            const eligible = (player[list] || []).filter(token => !marriageDisputed(token));
-            if (!eligible.length) return true;
-            scriptQueue(state, [{ op: 'each', who: player.id, steps: [{ op: 'choice', choices: eligible.map(token => ({
-                id: marriageRealmOf(token), label: 'Заменить ' + realmTitle(marriageRealmOf(token)),
-                steps: [{ op: 'removeRelation', type: s.type, target: marriageRealmOf(token) }, s],
-            })) }] }], task); return true;
-        }
         if (s.type === 'alliance') for (const m of Object.values(state.mats)) if (m !== from && !other && (m.alliances || []).includes(s.target)) {
             scriptEndAlliance(state, m, s.target);
         }
         const placed = applyTokenStep(state, from, { field: s.type, realm: s.target, amount: 1 });
-        if (s.type === 'alliance' && placed.refused) throw new Error(placed.refused);
-        if (s.type === 'alliance') p.steps.push({ op: 'relationCommit', from: s.from, target: s.target, type: s.type,
+        if (placed.refused) throw new Error(placed.refused);
+        p.steps.push({ op: 'relationCommit', from: s.from, target: s.target, type: s.type,
             retrieved: Object.entries(s.retrieve || {}).map(([realm, ally]) => ({ realm, ally })) });
         if (s.fromPeace) {
             p.peace.alliance = { from: s.from, realm: s.target, retrieved: Object.entries(s.retrieve || {}).map(([realm, ally]) => ({ realm, ally })) };
             p.steps.push({ op: 'peaceAlliance', ...p.peace.alliance });
         }
         const consent = scriptMemory(state, { ...task, scope: s.scope || task.scope }); consent.accepted = true; consent.acceptedRelations = (consent.acceptedRelations || []).concat({ from: s.from, target: s.target, type: s.type });
-        if (s.type === 'alliance' && s.save) consent[s.save] = [...new Set([...(consent[s.save] || []), s.target])];
+        consent.lastRealm = s.target;
+        if (s.save) consent[s.save] = [...new Set([...(consent[s.save] || []), s.target])];
         if (s.fromGain) scriptQueue(state, [{ op: 'gain', values: s.fromGain }], task, s.from);
         if (s.both) for (const id of [s.from, s.target]) scriptQueue(state, [{ op: 'gain', values: s.both }], task, id);
         // 414-2 grants the Power to both parties before Venice's Activation;
@@ -16426,11 +16543,11 @@ function scriptAction(state, task) {
         naval: [{ name: 'to', options: shipPlaces }],
         explore: [{ name: 'area', options: areaOptions.filter(a => EUGeography.area(a, state)?.distant) }, { name: 'rerolls', kind: 'number', min: 0, max: EURulesData.COLONIES.REROLLS_MAX },
             { name: 'ship', kind: 'optionalObject', columns: [{ name: 'from', options: shipPlaces }, { name: 'to', options: shipPlaces }] }],
-        alliance: [{ name: 'realm', options: realms.filter(id => scriptTokenEligible(state, task, id, 'alliance')) }],
+        alliance: [{ name: 'realm', options: realms.filter(id => nprAllianceInfo(state, mat, id).ok) }],
         war: [{ name: 'realm', options: realms.filter(id => scriptWarAllowed(state, mat.id, id, s) && (!s.target || id === scriptRealm(state, s.target, task))) }],
         convert: [{ name: 'area', options: areaOptions }],
     };
-    const commands = { recruit: 'recruit', activate: 'move', naval: 'naval', explore: 'explore', alliance: 'alliance', war: 'declareWar', convert: 'convertArea' };
+    const commands = { recruit: 'recruit', activate: 'move', naval: 'naval', explore: 'explore', alliance: 'forgeAlliance', war: 'declareWar', convert: 'convertArea' };
     if (!commands[s.action]) throw new Error('неизвестное предоставленное действие: ' + s.action);
     if (s.extraDice) fields[s.action].push({ name: 'battleDice', label: 'Дополнительные кубики, если начнётся бой', kind: 'optionalObject',
         columns: Array.from({ length: s.extraDice }, (_, i) => ({ name: String(i + 1), label: 'Кубик ' + (i + 1), options: EURulesData.ARMY.LAND })) });
@@ -16456,8 +16573,9 @@ function scriptAction(state, task) {
 function scriptCommand(state, task, cmd) {
     const p = state.contentEvent, mat = matOf(state, task.who), seat = seatOfRealm(state, task.who), s = task.step;
     const allowed = { recruit: ['recruit'], activate: ['move', 'siege', 'naval'], naval: ['naval'], explore: ['explore'],
-        alliance: ['alliance'], war: ['declareWar', 'warOnNpr'], convert: ['convertArea'], trade: ['trade', 'tradePay'] };
+        alliance: ['alliance', 'forgeAlliance'], war: ['declareWar', 'warOnNpr'], convert: ['convertArea'], trade: ['trade', 'tradePay'] };
     if (!(allowed[s.action] || []).includes(cmd.t)) return { ok: false, reason: 'это действие не предоставлено событием' };
+    if (s.action === 'alliance' && cmd.t === 'alliance') cmd = { ...cmd, t: 'forgeAlliance' };
     if (cmd.t === 'declareWar' && !scriptWarAllowed(state, task.who, cmd.realm, s)) return { ok: false, reason: 'цель нарушает ограничения объявления войны' };
     if (cmd.t === 'declareWar') cmd = { ...cmd, casus: eventCasusBelli(state, mat, cmd.realm) };
     if (cmd.t === 'declareWar' && EUNpr.isNpr(state, cmd.realm)) cmd = { ...cmd, t: 'warOnNpr' };
@@ -16484,7 +16602,7 @@ function scriptCommand(state, task, cmd) {
         hasPassed: mat.hasPassed, hasTakenTurn: mat.hasTakenTurn, pending: state.pending };
     const budget = { recruit: { mil: EURulesData.ARMY.RECRUIT_MP }, trade: { dip: EURulesData.TRADE.ACTION_POWER },
         declareWar: { mil: EURulesData.DIPLO.WAR_POWER }, warOnNpr: { mil: EURulesData.DIPLO.WAR_POWER },
-        alliance: { dip: EURulesData.DIPLO.ALLIANCE_POWER },
+        forgeAlliance: { dip: cmd.t === 'forgeAlliance' ? nprAllianceInfo(state, mat, cmd.realm).price : 0 },
         convertArea: { adm: EURulesData.RELIGION.CONVERT_POWER },
         move: { mil: EURulesData.ARMY.RECRUIT_MP }, siege: { mil: EURulesData.SIEGE.ACTION_POWER }, naval: { mil: EURulesData.NAVAL.ACTIVATION_MP },
         explore: { dip: EURulesData.COLONIES.EXPLORE_DIP, mil: EURulesData.COLONIES.EXPLORE_MIL } };
@@ -17294,7 +17412,7 @@ function marriageDisputed(token) {
 
 /** Replace a Realm's Marriage list, keeping the old and new shapes readable. */
 function setMarriages(mat, list) {
-    mat.marriages = list.map(m => (typeof m === 'string' ? m : m.realm)).filter(Boolean);
+    mat.marriages = list.filter(m => marriageRealmOf(m)).map(m => typeof m === 'object' ? { ...m } : m);
 }
 
 /**
@@ -18077,16 +18195,66 @@ EURules.add('useDisplay', {
 });
 EURules.displayDecisions = displayDecisions;
 
+/** The printed Spy Network discount is on New Alliance's DIP cost only. */
+function relationCardFace(mat, face) {
+    return face?.group === 'DIP-03' && (mat.display || []).some(d => cardById(d.id)?.group === 'DIP-05')
+        ? { ...face, cost: { ...face.cost, dip: Math.max(0, face.cost.dip - EURulesData.DIPLO.SPY_ALLIANCE_DISCOUNT) } } : face;
+}
+EURules.actionCardPrice = (mat, face) => EUBudget.cardCost(relationCardFace(mat, face));
+function relationCardTargets(state, mat, face) {
+    return EUNpr.realms().filter(r => EUNpr.isNpr(state, r.id) && scriptAreas(state, r.id).length
+        && !scriptAreas(state, r.id).some(a => EURules.isOffLimits(state, a))
+        && (face.group === 'DIP-04' ? marriageTargetEligible(state, mat, r.id) && !relationSupply(state, mat, 'marriage').needed
+            && relationInfluence(state, mat, r.id) >= EURulesData.DIPLO.MARRIAGE_MIN_INFLUENCE : scriptIndependent(state, r.id))).map(r => r.id);
+}
+function newAllianceCubes(state, task) {
+    const s = task.step, areas = scriptAreas(state, s.realm), add = s.stage === 'add';
+    if (!EUNpr.isNpr(state, s.realm) || !scriptIndependent(state, s.realm)) throw new Error('цель New Alliance больше недоступна');
+    return add ? areas.filter(a => !EUGeography.area(a, state)?.distant).map(area => ({ id: area, label: area,
+        limit: Math.max(0, EURulesData.DIPLO.INFLUENCE_MAX - Object.values(state.mats).reduce((n, m) => n + influenceIn(m, area), 0)) })).filter(r => r.limit > 0)
+        : Object.values(state.mats).flatMap(m => areas.map(area => ({ id: JSON.stringify([m.id, area]), label: realmTitle(m.id) + ' · ' + area,
+            limit: influenceIn(m, area) })).filter(r => r.limit > 0));
+}
+function scriptNewAlliance(state, task) {
+    const s = task.step, mat = matOf(state, task.who);
+    if (s.stage === 'gain') {
+        const mine = relationInfluence(state, mat, s.realm);
+        if (realmAtPeace(state, mat) && !relationSupply(state, mat, 'alliance').needed
+            && allianceGainEligible(state, mat, s.realm, { replaceAny: true })
+            && Object.values(state.mats).filter(m => m !== mat).every(m => relationInfluence(state, m, s.realm) < mine)) {
+            const placed = applyTokenStep(state, mat, { field: 'alliance', realm: s.realm, amount: 1 });
+            if (placed.refused) throw new Error(placed.refused);
+            state.contentEvent.steps.push({ op: 'newAlliance', realm: s.realm });
+        }
+        return;
+    }
+    const rows = newAllianceCubes(state, task), count = Math.min(EURulesData.DIPLO.NEW_ALLIANCE_INFLUENCE, rows.reduce((n, r) => n + r.limit, 0));
+    if (!count) { scriptQueue(state, [{ ...s, stage: s.stage === 'add' ? 'gain' : 'add' }], task); return; }
+    scriptQuestion(state, { ...task, step: { ...s, label: s.stage === 'add' ? 'New Alliance: разместить своё влияние' : 'New Alliance: убрать любое влияние (не жетон брака)' } }, 'targets', rows, { count, repeated: true });
+}
+function selectNewAllianceCubes(state, task, selected) {
+    const rows = newAllianceCubes(state, task), count = Math.min(EURulesData.DIPLO.NEW_ALLIANCE_INFLUENCE, rows.reduce((n, r) => n + r.limit, 0)), s = task.step;
+    if (selected.length !== count || selected.some(id => !rows.some(r => r.id === id)) || rows.some(r => selected.filter(id => id === r.id).length > r.limit)) throw new Error('влияние New Alliance больше недоступно');
+    for (const id of selected) {
+        const [owner, area] = s.stage === 'add' ? [task.who, id] : JSON.parse(id);
+        applyTokenStep(state, matOf(state, owner), { field: 'influence', area, amount: s.stage === 'add' ? 1 : -1 });
+    }
+    state.contentEvent.steps.push({ op: 'newAllianceInfluence', stage: s.stage, targets: selected });
+    scriptQueue(state, [{ ...s, stage: s.stage === 'add' ? 'gain' : 'add' }], task);
+}
+
 // Private card forms are constructed by the rule engine, not by the browser.
 EURules.canPlayCard = function canPlayCard(state, seat, card) {
     const mat = state.mats[seat], face = cardById(card.id);
-    return !!(card.paid && mat && face && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, face).ok);
+    return !!(card.paid && mat && face && isActive(state, seat) && !state.contentEvent && !battleAt(state) && payAbility(mat, relationCardFace(mat, face)).ok);
 };
 EURules.cardDecisions = function cardDecisions(state, seat, face) {
     const mat = state.mats[seat];
-    if (!mat || !['ADM-07', 'MIL-05', 'DIP-07'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
+    if (!mat || !['ADM-07', 'MIL-05', 'DIP-07', 'DIP-03', 'DIP-04'].includes(face?.group) && !/Display/.test(face?.type || '')) return null;
     const variants = [], target = (key, label, options, count = 1, extra = {}) => ({ key, label, count, options, ...extra });
-    if (face.group === 'ADM-07') {
+    if (['DIP-03', 'DIP-04'].includes(face.group)) {
+        for (const id of relationCardTargets(state, mat, face)) variants.push({ id, realm: id, label: face.title + ' · ' + realmTitle(id), choices: [] });
+    } else if (face.group === 'ADM-07') {
         if (CATHOLIC_FAMILY.includes(missionRealmFaith(state, mat.id))) {
             const gift = scenarioOf(state)?.id === 'S1-02' && mat.id === 'papal-states';
             const realms = Object.values(state.mats).filter(m => (!gift ? m === mat : m !== mat) && CATHOLIC_FAMILY.includes(missionRealmFaith(state, m.id)));
@@ -18114,7 +18282,7 @@ EURules.cardDecisions = function cardDecisions(state, seat, face) {
             for (const r of plan.dependents) {
                 const areas = EUNpr.areaNames(state, r.id), tax = Math.max(0, EUNpr.baseTax(state, r.id) - subjugationDiscount(state, mat, areas)), options = ['none'];
                 if (scenarioVassalAllowed(state, mat, r.id) && areas.reduce((n, a) => n + influenceIn(mat, a), 0) >= tax) options.push('take');
-                if (mat.alliances.length < EURulesData.DIPLO.ALLIANCES + 1) options.push('alliance');
+                if (mat.alliances.length - Number(mat.alliances.includes(id)) < relationSupply(state, mat, 'alliance').limit) options.push('alliance');
                 options.push(...areas.map(a => 'claim:' + a));
                 choices.push(target('vassal:' + r.id, r.name, options, 1, { labels: { none: 'Освободить', take: `Вассализировать · ещё ${tax} влияния`, alliance: 'Освободить и заключить союз', ...Object.fromEntries(areas.map(a => ['claim:' + a, 'Освободить · претензия в ' + a])) } }));
                 if (options.includes('take')) choices.push(target('pay:' + r.id, 'Доплата за ' + r.name, areas.filter(a => influenceIn(mat, a) > 0), tax, { repeated: true, when: { key: 'vassal:' + r.id, value: 'take' } }));
@@ -18151,6 +18319,7 @@ EURules.add('playCard', {
                 if (!Array.isArray(values) || (c.optional ? values.length > c.count : values.length !== c.count) || values.some(v => !c.options.includes(v)) || !c.repeated && new Set(values).size !== values.length) return { ok: false, reason: 'недопустимые цели карты' };
             }
             if (face.group === 'ADM-07') cmd = { ...cmd, mode: cmd.reward, area: cmd.targets?.area?.[0], realm: cmd.targets?.realm?.[0] };
+            if (['DIP-03', 'DIP-04'].includes(face.group)) cmd = { ...cmd, realm: choice.realm };
             if (face.group === 'DIP-07') cmd = { ...cmd, mode: choice.mode, realm: choice.realm };
             if (/Display/.test(face.type)) cmd = { ...cmd, replaceDisplay: cmd.targets?.replaceDisplay || [] };
         }
@@ -18172,9 +18341,14 @@ EURules.add('playCard', {
             }
             return run;
         }
-        const able = payAbility(mat, face);
+        if (['DIP-03', 'DIP-04'].includes(face.group) && !relationCardTargets(state, mat, face).includes(cmd.realm)) return { ok: false, reason: 'выберите допустимую NPR для ' + face.title };
+        const priced = relationCardFace(mat, face), able = payAbility(mat, priced);
         if (!able.ok) return { ok: false, reason: able.reason };
-        const price = EUBudget.spendCard(mat, face);
+        const price = EUBudget.spendCard(mat, priced);
+        if (face.group === 'DIP-04') {
+            const placed = applyTokenStep(state, mat, { field: 'marriage', realm: cmd.realm, amount: 1 });
+            if (placed.refused) return { ok: false, reason: placed.refused };
+        }
 
         if (face.group === 'ADM-07') {
             const mode = cmd.mode || 'cardinal';
@@ -18217,6 +18391,8 @@ EURules.add('playCard', {
         } else if (deck && state.decks[deck]) {
             state.decks[deck].discard.push(card.id);
         }
+        if (face.group === 'DIP-03') return scriptBegin(state, { ...face, program: { script: [{ op: 'newAlliance', realm: cmd.realm, stage: 'remove' }] } }, null, ctx.seat,
+            { source: 'actionCard', actionCard: { card: face.id, title: face.title, price, realm: cmd.realm } });
         mat.hasTakenTurn = true;
         if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
         const moved = advanceTurn(state, ctx.seat);

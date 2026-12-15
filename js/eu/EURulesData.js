@@ -981,6 +981,14 @@ const EURulesData = {
         MARRIAGES: 3,
         ALLIANCES: 3,
         CABINET_EXTRA_RELATIONS: 1,
+        // §5 Forge Alliance; Action Cards DIP-03/04 (2023 printing).
+        FORGE_TAX_FACTOR: 0.5,
+        FORGE_MIN_POWER: 1,
+        FORGE_MAX_POWER: 3,
+        FORGE_MIN_INFLUENCE: 2,
+        MARRIAGE_MIN_INFLUENCE: 1,
+        NEW_ALLIANCE_INFLUENCE: 2,
+        SPY_ALLIANCE_DISCOUNT: 1,
         // 05-basic-actions "Player-to-Player Diplomacy": 1 Diplomatic Power each.
         MARRIAGE_POWER: 1,
         ALLIANCE_POWER: 1,
