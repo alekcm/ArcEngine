@@ -334,6 +334,13 @@ const EURules = {
                 if (result.log) EURules.log(state, result.log, seat);
                 delete state.contentEvent.waitingBattle; result = scriptRun(state);
             }
+            if (result?.ok && state.hreElectionQueue?.length && !state.contentEvent) {
+                // Non-scripted callers (e.g. a mortality table command) still
+                // resolve the same saved procedure, never a second voting rule.
+                if (result.log) EURules.log(state, result.log, seat);
+                const { log, ...outcome } = result;
+                result = { ...outcome, ...runQueuedImperialElections(state) };
+            }
             if (result?.ok !== false) { scriptReads.delete(state); scenarioAfterCommand(state, name); scenarioInstantVictory(state); }
         } catch (e) {
             restoreRuleState(state, snapshot);
@@ -1741,15 +1748,13 @@ function emperorMat(state) {
 /**
  * The cap of Imperial Authority: "1 + the current number of Elector Areas"
  * (§18.1). §18.3: an Elector Area stops counting when a «Not HRE» token sits in
- * it, so the cap follows the tokens on the board.
+ * it or no HRE Member has a Capital there, so annexed Electorates no longer count.
  * @param {any} [state] the board; without it the printed five are assumed
  * @returns {number}
  */
 function authorityCap(state) {
     const areas = EURulesData.HRE.ELECTOR_AREAS;
-    const live = state
-        ? areas.filter(a => !areaLeftHre(state, a)).length
-        : areas.length;
+    const live = state ? imperialElectors(state).length : areas.length;
     return Math.min(EURulesData.HRE.MAX, EURulesData.HRE.CAP_BASE + live);
 }
 
@@ -5350,11 +5355,16 @@ function eventCharacterInPlay(state, id) {
 /** A Ruler in command is one Character, not two independently wounded cards. */
 function discardCharacterRole(state, mat, role, character = mat[role]) {
     if (!character) return;
+    const wasInterregnum = !!mat.interregnum;
     if (role === 'general' && character.ruler) { role = 'ruler'; character = mat.ruler || character; }
     discardContentCharacter(state, character);
     if (role === 'advisors') mat.advisors = (mat.advisors || []).filter(a => a !== character);
     else mat[role] = null;
-    if (role === 'ruler') { mat.interregnum = true; if (mat.general?.ruler) mat.general = null; }
+    if (role === 'ruler') {
+        mat.interregnum = true;
+        if (mat.general?.ruler) mat.general = null;
+        if (!wasInterregnum) queueImperialElection(state, mat);
+    }
 }
 function woundCharacter(state, mat, role, tokens, character = mat[role]) {
     if (role === 'general' && character?.ruler) { role = 'ruler'; character = mat.ruler || character; }
@@ -5599,8 +5609,8 @@ EURules.add('leaveHre', {
  */
 /**
  * §18.9 "Imperial Elections": hold the election now. The printed trigger is the
- * Emperor's Ruler being replaced or discarded at +4 Authority or less; this
- * command is that trigger, and the host calls it.
+ * Emperor's Ruler being replaced or discarded at +4 Authority or less is
+ * automatic. This host command uses the same procedure for table adjudication.
  */
 EURules.add('electEmperor', {
     hint: 'провести имперские выборы (§18.9)',
@@ -5608,11 +5618,7 @@ EURules.add('electEmperor', {
     roles: ['host'],
     apply(state) {
         if (state.phase !== 'play') return { ok: false, reason: 'партия ещё не началась' };
-        const emperor = emperorMat(state);
-        if (!emperor) return { ok: false, reason: 'императора за столом нет' };
-        const ran = electEmperor(state);
-        if (!ran.ok) return { ok: false, reason: ran.reason };
-        return { ok: true, log: { kind: 'election', data: { ...ran } } };
+        return electEmperor(state);
     },
 });
 
@@ -7598,6 +7604,10 @@ function battleLeaderMat(mat, battle) {
 }
 
 function battleProcedure(state, battle, tasks) {
+    // A Ruler-General can die between casualty resolution and the aftermath.
+    // Put the election inside this Battle's continuation, not in its suspended
+    // parent Event: the roll, Reaction and Event must each resume exactly once.
+    tasks = takeImperialElectionTasks(state).concat(tasks);
     if (!tasks.length) return continueBattleRound(state, battle);
     const parent = state.contentEvent || null;
     battle.flowSeq = (battle.flowSeq || 0) + 1;
@@ -8991,91 +9001,150 @@ function provinceOwners(state) {
     return out;
 }
 
-/**
- * §18.9 "Imperial Elections": when the Emperor's Ruler is replaced or discarded
- * while Imperial Authority is +4 or less, the Elector Areas vote. The Realm with
- * the most Influence (Imperial Influence counted) in an Elector Area takes its
- * vote; a Realm whose Capital is in the Area takes it if eligible. An Area with
- * no NPR Provinces where every Vassal token belongs to one Realm votes for it.
- *
- * The candidates are the seats at the table that follow the HRE's official
- * Religion when it has one. A Realm that is not an HRE Member may still be
- * elected; an Interregnum does not bar it either.
- *
- * @param {any} state
- * @returns {{ok:boolean, reason?:string, emperor?:string|null, votes?:Array<any>,
- *            tied?:string[], ia?:number|null}}
- */
-function electEmperor(state) {
-    if (state.hreReligion === 'dissolved') return { ok: false, reason: 'HRE распущена' };
-    const current = emperorMat(state);
-    const official = state.hreReligion;
-    const eligible = Object.values(state.mats || {}).filter(mat => mat
-        && (!official || (official === 'catholic' ? CATHOLIC_FAMILY.includes(mat.religion)
-            : mat.religion === official)));
-    if (!eligible.length) {
-        // "If no PR is eligible … the title remains with the current Emperor, but
-        // Imperial Authority drops by 2."
-        const moved = moveAuthority(state, -EURulesData.HRE.ELECTION_NOBODY);
-        return { ok: true, emperor: current ? current.id : null, votes: [], ia: moved ? moved.after : null,
-            reason: 'никто не подходит: титул остаётся, власть −' + EURulesData.HRE.ELECTION_NOBODY };
-    }
-    // Influence in each Elector Area, the printed source of a vote.
-    const influenceIn = (mat, area) => {
-        const key = String(area).toLowerCase();
-        return (mat.influence || []).reduce((n, cube) => n
-            + (cube && String(cube.area || '').toLowerCase() === key ? (Number(cube.value) || 0) : 0), 0);
-    };
-    const votes = [];
-    for (const area of EURulesData.HRE.ELECTOR_AREAS) {
-        if (areaLeftHre(state, area)) continue;
-        // "A PR that has its Capital in an Elector Area gets the vote from that Area
-        // if eligible."
-        const sitting = eligible.filter(mat => {
-            const realm = EUNpr.realmById(mat.id);
-            const capital = realm ? EUGeography.capitalArea(realm, state) : null;
-            return capital && String(capital).toUpperCase() === String(area).toUpperCase();
+/** The actual Capital Area, including scenario capitals and board-side aliases. */
+function electionCapitalArea(state, matOrId) {
+    const mat = typeof matOrId === 'string' ? matOf(state, matOrId) : matOrId;
+    const id = mat?.id || matOrId;
+    return EUGeography.areaName((mat?.towns || []).find(t => t.capital)?.area, state)
+        || EUGeography.capitalAreaFor(EUNpr.realmById(id), state);
+}
+
+/** §18.3: annexing every local Capital removes an Electorate; Vassal Capitals
+ * remain Capitals. Occupation never changes ownership or the right to vote. */
+function imperialElectors(state) {
+    const provinces = EUSiege.provinces(state), mats = Object.values(state.mats || {});
+    return EURulesData.HRE.ELECTOR_AREAS.filter(a => !areaLeftHre(state, a) && !EURules.isOffLimits(state, a))
+        .flatMap(area => {
+            const rows = provinces.filter(p => p.area === area);
+            const capital = mats.find(m => electionCapitalArea(state, m) === area
+                && (m.towns || []).some(t => t.area === area));
+            const nprs = rows.filter(p => p.seat < 0);
+            const vassals = rows.filter(p => p.kind === 'vassal');
+            const hasCapital = capital || nprs.some(p => electionCapitalArea(state, p.npr) === area)
+                || vassals.some(p => electionCapitalArea(state, missionCoreOwner(state, p.name, true)) === area);
+            return hasCapital ? [{ area, capital: capital?.id || null, nprs: nprs.length,
+                vassals: [...new Set(vassals.map(p => p.owner))] }] : [];
         });
-        if (sitting.length) {
-            votes.push({ area, seat: state.mats ? Object.keys(state.mats).find(k => state.mats[k] === sitting[0]) : null,
-                realm: sitting[0].id, why: 'столица в области-выборщике' });
-            continue;
+}
+
+function imperialElectionReason(state, mat = emperorMat(state)) {
+    if (state.hreReligion === 'dissolved' || scenarioOf(state)?.rules?.features?.hre === false) return 'HRE не действует';
+    if (!mat || !mat.emperor || mat.npr || seatOfRealm(state, mat.id) == null) return 'выборы NPR-императора не проводятся (§18.9)';
+    if (mat.bot || scenarioOf(state)?.rules?.noElections) return 'выборы императора-бота отключены правилами';
+    if ((mat.imperialAuthority || 0) > EURulesData.HRE.ELECTION_MAX_AUTHORITY) return 'для выборов имперская власть должна быть не выше +' + EURulesData.HRE.ELECTION_MAX_AUTHORITY;
+    return null;
+}
+
+/** Called only when an existing portrait actually leaves the Ruler slot. A
+ * later Interregnum Reaction appoints into an empty slot and cannot fire twice. */
+function queueImperialElection(state, mat) {
+    if (!imperialElectionReason(state, mat)) (state.hreElectionQueue ||= []).push({ emperor: mat.id });
+}
+function takeImperialElectionTasks(state) {
+    return (state.hreElectionQueue || []).splice(0).map(e => ({ who: e.emperor, scope: 'root',
+        step: { op: 'imperialElection' } }));
+}
+function runQueuedImperialElections(state) {
+    const tasks = takeImperialElectionTasks(state);
+    if (!tasks.length) return { ok: true };
+    state.contentEvent = { version: 2, source: 'election', id: 'ELECTION:' + (state.seq + 1),
+        title: 'Имперские выборы', actor: seatOfRealm(state, tasks[0].who),
+        tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
+    return scriptRun(state);
+}
+function electEmperor(state) {
+    const reason = imperialElectionReason(state);
+    if (reason) return { ok: false, reason };
+    queueImperialElection(state, emperorMat(state));
+    return runQueuedImperialElections(state);
+}
+
+/** Gray cubes count with regular Influence; a Royal Marriage is also 1
+ * Influence (§11.2) in its partner's Capital Area, where its token is placed. */
+function electionInfluence(state, mat, area) {
+    return influenceIn(mat, area) + (mat.marriages || [])
+        .filter(m => electionCapitalArea(state, marriageRealmOf(m)) === area).length;
+}
+
+function imperialElectionBallot(state, current) {
+    const official = state.hreReligion === undefined ? 'catholic' : state.hreReligion;
+    const eligible = Object.values(state.mats || {}).filter(m => m && !m.npr
+        && (!official || (official === 'catholic' ? CATHOLIC_FAMILY.includes(m.religion) : m.religion === official)));
+    return { from: current.id, authority: current.imperialAuthority || 0, eligible: eligible.map(m => m.id), votes: [],
+        electors: imperialElectors(state).map(e => {
+            const automatic = e.capital || (!e.nprs && e.vassals.length === 1 ? e.vassals[0] : null);
+            if (automatic) return { area: e.area, candidates: eligible.some(m => m.id === automatic) ? [automatic] : [],
+                why: e.capital ? 'столица PR' : 'все вассалы принадлежат одной PR' };
+            const high = Math.max(0, ...eligible.map(m => electionInfluence(state, m, e.area)));
+            return { area: e.area, candidates: eligible.filter(m => electionInfluence(state, m, e.area) === high).map(m => m.id),
+                why: 'наибольшее влияние: ' + high };
+        }) };
+}
+
+/** One serializable election procedure for mortality, replacements, Battle
+ * deaths and the host command. The outgoing Emperor chooses BOTH kinds of tie,
+ * including a zero-vote tie; seat order is never an implicit human decision. */
+function scriptImperialElection(state, task) {
+    const s = task.step;
+    if (s.op !== 'imperialElection') return false;
+    const current = matOf(state, task.who);
+    if (!current?.emperor || state.hreReligion === 'dissolved') return true;
+    const e = s.ballot || imperialElectionBallot(state, current);
+    if (!e.eligible.length) {
+        const moved = moveAuthority(state, -EURulesData.HRE.ELECTION_NOBODY);
+        EURules.log(state, { kind: 'election', data: { previous: e.from, emperor: e.from, votes: [], ia: moved.after,
+            reason: 'нет подходящих PR: титул остаётся, власть уменьшается' } }, seatOfRealm(state, e.from));
+        return true;
+    }
+    const at = e.votes.length, row = e.electors[at];
+    const candidates = row ? row.candidates : (() => {
+        const counts = e.eligible.map(id => ({ id, votes: e.votes.filter(v => v.realm === id).length }));
+        const top = Math.max(...counts.map(c => c.votes));
+        return counts.filter(c => c.votes === top).map(c => c.id);
+    })();
+    const selected = s.pick || (candidates.length === 1 ? candidates[0] : null);
+    if (candidates.length > 1 && !selected) {
+        const label = row ? 'Имперские выборы: ничья по влиянию в ' + row.area : 'Имперские выборы: ничья по голосам выборщиков';
+        scriptQuestion(state, { ...task, step: { ...s, label } }, 'choice', candidates.map(id => ({ id, label: realmTitle(id),
+            steps: [{ op: s.op, ballot: e, pick: id }] })));
+        return true;
+    }
+    if (selected && !candidates.includes(selected)) throw new Error('недопустимый кандидат на имперских выборах');
+    if (row) {
+        const votes = e.votes.concat({ area: row.area, realm: selected, why: row.why,
+            ...(candidates.length > 1 ? { tie: candidates, decidedBy: e.from } : {}) });
+        scriptQueue(state, [{ op: s.op, ballot: { ...e, votes } }], task); return true;
+    }
+    const winner = matOf(state, selected), changed = winner !== current;
+    if (changed) {
+        const gray = (current.influence || []).filter(i => i.imperial);
+        current.influence = (current.influence || []).filter(i => !i.imperial);
+        winner.influence = (winner.influence || []).concat(gray);
+        current.emperor = false; current.imperialAuthority = 0;
+        winner.emperor = true; winner.imperialAuthority = e.authority;
+        state.nprEmpire = null;
+        if (current.emperorDefence) {
+            // DEBT-HRE-001: there is not yet a separate Imperial Manpower pool;
+            // clearing an invented counter would not remove the existing units.
+            current.emperorDefence = false;
+            const inHre = id => {
+                const known = realmHreMember(state, id), area = electionCapitalArea(state, id);
+                return known ?? (!!area && EUGeography.area(area, state)?.hre !== 'outside' && !areaLeftHre(state, area));
+            };
+            const targets = [...new Set((state.wars || []).filter(w => !w.ended).flatMap(w =>
+                [[w.attacker, w.defender], [w.defender, w.attacker]].filter(([outside, member]) => !inHre(outside)
+                    && EUNpr.isNpr(state, member) && inHre(member) && EUNpr.provinces(state, member).length)
+                    .map(([outside]) => outside)))].filter(id => id !== winner.id);
+            for (const target of targets) scriptQueue(state, [{ op: 'choice', label: 'Новый император: получить CB против ' + realmTitle(target) + '?',
+                choices: [{ id: 'yes', label: 'Получить CB', steps: [{ op: 'cb', target }] }, { id: 'no', label: 'Отказаться', steps: [] }] }], task, winner.id);
         }
-        // Otherwise the most Influence wins; a tie is decided by the current Emperor.
-        const ranked = eligible.map(mat => ({ mat, power: influenceIn(mat, area) }))
-            .filter(r => r.power > 0).sort((a, b) => b.power - a.power);
-        if (!ranked.length) { votes.push({ area, realm: null, why: 'влияния нет ни у кого' }); continue; }
-        const top = ranked.filter(r => r.power === ranked[0].power);
-        const winner = top.find(r => current && r.mat.id === current.id) || top[0];
-        votes.push({ area, realm: winner.mat.id, why: top.length > 1
-            ? `ничья по влиянию (${top.map(t => t.mat.id).join(', ')}), решает император`
-            : 'наибольшее влияние: ' + winner.power });
     }
-    // The Realm with the most Areas wins; a tie is decided by the current Emperor.
-    const tally = new Map();
-    for (const v of votes) if (v.realm) tally.set(v.realm, (tally.get(v.realm) || 0) + 1);
-    const ranked = [...tally].sort((a, b) => b[1] - a[1]);
-    let winnerId = null;
-    if (ranked.length) {
-        const top = ranked.filter(r => r[1] === ranked[0][1]);
-        winnerId = (current && top.some(t => t[0] === current.id)) ? current.id : top[0][0];
-    }
-    if (!winnerId) {
-        return { ok: true, emperor: current ? current.id : null, votes,
-            reason: 'голосов не подано: титул остаётся у нынешнего императора' };
-    }
-    // Move the title.
-    for (const mat of Object.values(state.mats || {})) {
-        if (mat) mat.emperor = mat.id === winnerId;
-    }
-    // "If Imperial Authority is below +3 following the election … increases by 1."
-    const emperor = emperorMat(state);
-    let ia = emperor ? Number(emperor.imperialAuthority) || 0 : null;
-    if (emperor && ia < EURulesData.HRE.ELECTION_FLOOR) {
-        const moved = moveAuthority(state, 1);
-        ia = moved ? moved.after : ia;
-    }
-    return { ok: true, emperor: winnerId, votes, ia };
+    // §18.9 specifies a NEW Emperor for the below-floor increase. Reelection
+    // keeps the track; a new holder inherits it, not their stale setup value.
+    const moved = moveAuthority(state, changed && winner.imperialAuthority < EURulesData.HRE.ELECTION_FLOOR ? 1 : 0);
+    EURules.log(state, { kind: 'election', data: { previous: e.from, emperor: winner.id, votes: e.votes, ia: moved.after,
+        ...(candidates.length > 1 ? { tie: candidates, decidedBy: e.from } : {}) } }, seatOfRealm(state, e.from));
+    return true;
 }
 
 /**
@@ -13726,6 +13795,7 @@ function scriptRun(state) {
     while (state.contentEvent?.version === 2) {
         if (++iterations > EURulesData.EVENT.SCRIPT_LIMIT) throw new Error('превышен предел шагов события');
         const p = state.contentEvent;
+        if (!p.question && !p.waitingBattle && state.hreElectionQueue?.length) p.tasks.unshift(...takeImperialElectionTasks(state));
         if (p.question) {
             const bot = state.mats[p.question.seat]?.bot;
             if (!bot) return { ok: true, log: { kind: 'eventPending', data: { event: p.id, seat: p.question.seat } } };
@@ -13785,6 +13855,7 @@ function scriptRun(state) {
             scriptTargetQuestion(state, task, rows, count, { repeated, optional: !!s.upTo, minimum: s.minimum || 0 }); continue;
         }
         if (s.op === 'botExploreChart') { scriptBotExplore(state, task); continue; }
+        if (scriptImperialElection(state, task)) continue;
         if (scriptBattleEffect(state, task)) continue;
         if (scriptScenario(state, task)) continue;
         if (scriptWarFlow(state, task)) continue;
@@ -13842,6 +13913,7 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
+    if (p.source === 'election') { state.contentEvent = null; return { ok: true }; }
     if (p.source === 'battle') {
         state.contentEvent = p.parent || null;
         return continueBattleRound(state, state.battles.find(b => b.id === p.battle));
@@ -14084,8 +14156,7 @@ function scriptSimpleEffect(state, task) {
         if (mat) {
             const face = eventById(s.event || p.id), ruler = face?.ruler;
             if (!ruler) throw new Error('нет прочитанного портрета правителя: ' + face?.id);
-            discardContentCharacter(state, mat.ruler || {});
-            if (mat.general?.ruler) mat.general = null;
+            discardCharacterRole(state, mat, 'ruler');
             mat.ruler = { name: ruler.name, skill: { ...ruler.abilities }, mortality: ruler.mortality,
                 dice: ruler.battleDice || '', illHealth: s.illHealth ?? p.rulerHealth?.[mat.id] ?? ruler.illHealth ?? 0, event: face.id };
             mat.interregnum = false;

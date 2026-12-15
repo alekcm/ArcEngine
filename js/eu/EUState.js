@@ -115,6 +115,8 @@ const EUState = {
         missionPicks: 'secret',
         // Recipient queue and answers are sliced by EUView; no private targets leak.
         contentEvent: 'secret',
+        // Ruler lifecycle triggers consumed by the saved election procedure.
+        hreElectionQueue: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
         powerChoices: 'secret',
@@ -245,6 +247,7 @@ const EUState = {
             excommunicated: null,
             // V25: the same tracks as a mat, for the Realms that have no mat.
             nprUnrest: {},
+            hreElectionQueue: [],
             nprEmpire: null, nprHoldings: {}, nprOverlords: {}, dnprLand: {}, nprManpower: {}, nprAllies: [],
             annexed: [], revolution: {}, illHealthAreas: [], hreReligionLog: [], hreSweep: [],
             resolvedEvents: [], eventPicked: null, eventTouched: [], pendingWar: null, rebels: {},

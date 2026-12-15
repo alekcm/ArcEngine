@@ -1,7 +1,8 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. This checks UI wiring, not every
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election runs only
+// the saved election/tie regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -48,6 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
+    if (process.env.EU_BROWSER_CASE !== 'election') {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -255,6 +257,36 @@ try {
     assert.ok(await battleGuest.evaluate(() => EUGame3D.view.mats[0].units.some(u => u.type === 'galley')));
     note('BATTLE-CHOICES', { private: true, savedDice: true, ownerChoosesCasualty: true, loserChoosesCapture: true });
     await pause(battleGuest); await battleGuest.close(); await battleHost.close();
+
+    }
+
+    // A non-card continuation uses the exact same recipient-owned form. The
+    // host cannot answer for the outgoing Emperor, even after that player Passes.
+    const E = contentTable(['france', 'austria', 'castile']);
+    for (const m of Object.values(E.s.mats)) { m.influence = []; m.marriages = []; m.emperor = false; }
+    E.s.mats[1].emperor = true; E.s.mats[1].imperialAuthority = 4; E.s.mats[1].hasPassed = true;
+    const electorAreas = E.get('EURulesData').HRE.ELECTOR_AREAS;
+    for (const [i, seat] of [0, 1, 0, 2, 2].entries()) E.s.mats[seat].influence.push({ area: electorAreas[i], value: 1 });
+    E.s.mats[1].influence.push({ area: 'WESTPHALIA', value: 1 });
+    success(E.run({ t: 'electEmperor' })); assert.equal(E.s.contentEvent.question.seat, 1);
+    const electionHost = await open(); await load(electionHost, E);
+    const electionCode = await electionHost.evaluate(() => EUNet.code); await pause(electionHost);
+    assert.equal(await electionHost.locator('[data-content-form=answerEvent]').count(), 0);
+    const electionGuest = await open(); await electionGuest.evaluate(code => EUNet.join(code, 'Emperor'), electionCode);
+    await electionGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+    const electionForm = electionGuest.locator('[data-content-form=answerEvent]');
+    assert.match(await electionForm.locator('.content-instruction').textContent(), /WESTPHALIA/);
+    await electionForm.locator('[data-content-reward]').selectOption('austria');
+    await intent(electionGuest, () => electionForm.locator('button[type=submit]').click());
+    await electionGuest.waitForFunction(() => EUGame3D.view?.eventResolution?.decision?.text.includes('голосам выборщиков'));
+    await electionForm.locator('[data-content-reward]').selectOption('castile');
+    await intent(electionGuest, () => electionForm.locator('button[type=submit]').click());
+    await electionGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+    const elected = await electionGuest.evaluate(() => ({ emperor: EUGame3D.view.empire.emperor.realm,
+        authority: EUGame3D.view.empire.emperor.authority, passed: EUGame3D.view.mats[1].hasPassed, turn: EUGame3D.view.turn.seat }));
+    assert.deepEqual(elected, { emperor: 'castile', authority: 4, passed: true, turn: 0 });
+    note('IMPERIAL-ELECTION', { private: true, savedDecision: true, afterPass: true, areaTie: true, totalTie: true, actualServerCommand: true });
+    await pause(electionGuest); await electionGuest.close(); await electionHost.close();
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });
 } catch (error) {
