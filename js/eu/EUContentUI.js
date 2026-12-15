@@ -107,8 +107,8 @@ const EUContentUI = {
         const labels = { total: 'Полная победа', partial: 'Частичная победа', surrender: 'Противник сдался', loser: 'Преимущество противника', inconclusive: 'Без победителя' };
         const stages = { automatic: 'Автоматический белый мир', total: 'Полные победы', remaining: 'Оставшиеся войны', surrender: 'Обязательный мир после сдачи', aftermath: 'Возврат войск после мира', done: 'Мирные решения завершены' };
         return `<section class="content-peace"><h3>Мирные условия</h3><small>Шаг ${esc(p.step || 'D')} · Мир и повстанцы</small>
-            ${p.resolution ? `<p class="content-peace-order" data-peace-order>${esc(stages[p.resolution.stage])}${p.resolution.realm ? ' · ' + esc(name(p.resolution.realm)) : ''}</p>
-                ${!p.resolution.complete ? `<small>${esc(p.resolution.why)}</small>` : view.eventResolution ? '<p>Сначала завершите ожидающее решение о мире.</p>' : '<p>Все обязательные миры разрешены; игроки закончили решения об остальных войнах.</p>'}
+            ${p.resolution ? `<p class="content-peace-order" data-peace-order>${esc(view.eventResolution && p.resolution.complete ? 'Ожидаем решение о мире' : stages[p.resolution.stage])}${!view.eventResolution && p.resolution.realm ? ' · ' + esc(name(p.resolution.realm)) : ''}</p>
+                ${view.eventResolution ? '<p>Сначала завершите ожидающее решение о мире.</p>' : !p.resolution.complete ? `<small>${esc(p.resolution.why)}</small>` : '<p>Все обязательные миры разрешены; игроки закончили решения об остальных войнах.</p>'}
                 ${p.canPass ? '<button type="button" data-peace-pass>Закончить мои мирные решения · остальные войны продолжатся</button>' : ''}
                 ${p.canStep ? `<button type="button" data-peace-step="${esc(p.phaseCommand)}">${esc(p.stepLabel)}</button>` : ''}` : ''}
             ${p.wars.map(w => `<details data-peace-realm="${esc(w.enemy)}" ${p.available ? 'open' : ''}><summary>${esc(w.name || name(w.enemy))} · ${esc(labels[w.victory] || w.victory)}${w.mandatory ? ' · обязательный мир' : ''}</summary>

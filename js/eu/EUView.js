@@ -160,7 +160,8 @@ const EUView = {
                     available, resolution, step: inPeace ? state.turn.step || 'D' : null,
                     canPass: available && resolution.canPass,
                     canStep: role === 'host' && hostCanStep && !resolution.blocked, phaseCommand,
-                    stepLabel: resolution?.stage === 'aftermath' ? 'Возврат войск после мира'
+                    stepLabel: inPeace && state.contentEvent ? 'Ожидаем решение'
+                        : resolution?.stage === 'aftermath' ? 'Возврат войск после мира'
                         : resolution?.stage === 'automatic' ? 'Автоматический белый мир'
                         : !resolution?.complete && state.mats[resolution?.seat]?.bot ? 'Мир: шаг бота'
                             : inD ? resolution?.complete ? 'Мир завершён · далее' : 'Решения о мире'

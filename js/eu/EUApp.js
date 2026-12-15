@@ -1787,7 +1787,8 @@ const EUApp = {
             case 'mission': return 'выполняет миссию «' + d.title + '» (+' + d.prestige + ')';
             case 'milestone': return 'закрывает веху «' + d.title + '» (+' + d.prestige + ')';
             case 'peace': return 'заключает мир с ' + d.realm + (d.terms === 'white' ? ' (белый)' : '')
-                + (d.exchange?.tax ? ' · взаимный возврат по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '');
+                + (d.exchange?.tax ? ' · взаимный возврат по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
+                + (d.ruler ? ' · новый правитель ' + this.realmName(d.ruler.realm) + ': ' + d.ruler.name : '');
             case 'over': return d.final && d.final.winners
                 ? 'партия окончена: ' + d.final.winners.map(x => this.seatName(v, x)).join(', ') + ' — победа'
                 : 'партия окончена';

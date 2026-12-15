@@ -7,7 +7,7 @@ const EUHud = {
     _lobbyVisible: true, _view: null, _hand: [], _events: [], _eventChoices: {},
     _handKey: '', _eventsKey: '', _tab: 'events', _drawTaken: false, _keepCost: 0,
     _dialogCard: null, _dialogKind: null, _lastFocus: null, _realmChoice: 'england',
-    _eventAvailable: false, _handOpen: true,
+    _eventAvailable: false, _handOpen: true, _decisionKey: '',
     _scenarioChoice: 'S2-01', _lobbyView: null, _lobbyConnected: false, _lobbyBusy: false,
     _missionPending: null, _missionKey: '', _setupKey: '', _renderedScenario: 'S2-01',
     _mapLayer: 'political', _layerMap: null, _layerLegendKey: '',
@@ -277,6 +277,7 @@ const EUHud = {
             const seat = seats.find(s => Number(s.seat) === Number(author));
             const detail = peace ? P.realm(d.realm)
                 + (d.exchange?.tax ? ' · обмен по ' + d.exchange.tax + ' Tax: ' + d.exchange.toBot.join(', ') + ' ↔ ' + d.exchange.toEnemy.join(', ') : '')
+                + (d.ruler ? ' · новый правитель: ' + d.ruler.name : '')
                 : d.title || d.where || d.to || d.phase || '';
             return `<li><span>${P.esc(row.at)}</span><div><b>${P.esc(kinds[row.kind] || row.kind)}</b><small>${P.esc(seat ? P.realm(seat.realm) : '')}${detail ? (peace ? ' ↔ ' : ' · ') + P.esc(detail) : ''}</small></div></li>`;
         }).join('') || '<li class="muted">Хроника появится с началом кампании.</li>';
@@ -491,6 +492,8 @@ const EUHud = {
         const key = JSON.stringify([view.missions, view.eventResolution, view.displayActions, view.trade, view.peace]);
         if (key === this._contentKey) return;
         this._contentKey = key;
+        const decisionKey = view.eventResolution?.decision ? view.eventResolution.id + ':' + view.eventResolution.decision.token : '';
+        const newDecision = decisionKey && decisionKey !== this._decisionKey; this._decisionKey = decisionKey;
         const event = this.root.querySelector('[data-content-event]');
         const missions = this.root.querySelector('#eu-missions');
         event.innerHTML = EUContentUI.event(view) + EUContentUI.trade(view) + EUContentUI.peace(view);
@@ -498,6 +501,9 @@ const EUHud = {
         const send = command => { if (this._onContent) this._onContent(command); };
         EUContentUI.bind(event, send); EUContentUI.bind(missions, send);
         if (view.eventResolution?.decision || view.trade?.pending?.length) this.setTab('events');
+        // A Peace button may have been far down this drawer. A new private
+        // decision starts at its heading, not at the previous button's scroll.
+        if (newDecision) this.root.querySelector('#eu-events').scrollTop = 0;
     },
 
     setHand(cards) {

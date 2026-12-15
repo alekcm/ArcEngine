@@ -6925,7 +6925,7 @@ const PEACE_TERMS = {
     },
     succession: {
         title: 'Желаемое наследство', victory: 'partial', capital: true,
-        hint: 'на столице побеждённого лежит спорное наследство',
+        hint: 'занята столица со спорным наследством; влияние в NPR или правитель человеческой PR из сброса',
     },
 };
 EURules.PEACE_TERMS = PEACE_TERMS;
@@ -7505,6 +7505,48 @@ function beginPeaceOffer(state, seat, enemy, term, botPlan = null) {
 function peaceChoice(label, steps) {
     return { op: 'choice', label, choices: [{ id: 'yes', label: 'Выполнить', steps }, { id: 'no', label: 'Отказаться', steps: [] }] };
 }
+/** §10 Secure Desired Succession: only Leaders actually in an Action-card
+ * discard pile. An Event's historical portrait, a draw pile and any player's
+ * hand are not this supply. Choice belongs to the VICTOR, not the new Ruler's
+ * Realm. This read is also used to revalidate a saved answer. */
+function peaceRulerCandidates(state) {
+    const choices = [];
+    for (const [deck, pile] of Object.entries(state.decks || {})) {
+        for (const id of [...new Set(pile.discard || [])]) {
+            const face = cardById(id), ch = face?.character;
+            if (deckOf(face) !== deck || ch?.kind !== 'leader') continue;
+            choices.push({ id: 'd:' + id, card: id, deck,
+                label: ch.name + ' · ' + ['adm', 'dip', 'mil'].map(k => ch.skills[k]).join('/') + ' · ' + id });
+        }
+    }
+    return choices.sort((a, b) => a.card.localeCompare(b.card));
+}
+function scriptPeaceRuler(state, task) {
+    const p = state.contentEvent, s = task.step, loser = matOf(state, s.realm);
+    if (p.peace?.terms !== 'succession' || p.peace.realm !== s.realm || state.mats[p.peace.seat]?.id !== task.who) {
+        throw new Error('нет права выбрать правителя по этому миру');
+    }
+    if (!loser || loser.bot) throw new Error('по этим условиям можно заменить только правителя человеческой PR');
+    const choices = peaceRulerCandidates(state);
+    if (!s.chosen) {
+        if (!choices.length) return;
+        scriptQuestion(state, task, 'choice', [
+            { id: 'no', label: 'Не заменять правителя', steps: [] },
+            ...choices.map(c => ({ id: c.id, label: c.label, steps: [{ ...s, chosen: c.id }] })),
+        ]);
+        return;
+    }
+    const picked = choices.find(c => c.id === s.chosen);
+    if (!picked) throw new Error('выбранного лидера больше нет в сбросе');
+    const previous = loser.ruler?.name || null;
+    // Reuse the single Character lifecycle: discard the outgoing portrait,
+    // remove ONLY its Ruler-General, reset Ill Health and queue §18.9 once.
+    // No ordinary Minor Action, private-hand picker or death Reaction here.
+    scriptCharacter(state, { ...task, who: loser.id,
+        step: { op: 'appoint', role: 'ruler', source: ['discard'], deck: picked.deck, chosen: picked.id } });
+    p.peace.ruler = { realm: loser.id, card: picked.card, deck: picked.deck, previous, name: loser.ruler.name };
+    p.steps.push({ op: 'peaceRuler', by: task.who, ...p.peace.ruler });
+}
 function peaceClaims(state, mat, areas) {
     return [...new Set(areas)].filter(a => (mat.claims || []).includes(a)).map(area => peaceChoice('Сбросить претензию в ' + area + ' и убрать до 2 беспокойства?', [
         { op: 'removeClaim', selector: { kind: 'areas', names: [area] } },
@@ -7743,7 +7785,9 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             }
             const capital = EUSiege.realmCapital(state, enemy, allRows);
             if (!other) steps.push(peaceChoice('Разместить 4 влияния в ' + capital.area + '?', [{ op: 'influence', amount: EURulesData.DIPLO.SUCCESSION_INFLUENCE, selector: { kind: 'areas', names: [capital.area] } }]));
-            // PR ruler replacement is outside this NPR slice (DEBT-ALLIED-001).
+            else if (!other.bot) steps.push({ op: 'peaceRuler', realm: enemy,
+                label: 'Наследование: выберите нового правителя для ' + realmTitle(enemy) + ' из сброса или откажитесь. Навыки: ADM/DIP/MIL.' });
+            // PR post-Succession Alliance is a separate remaining term (DEBT-ALLIED-001).
             if (!other && !mat.alliances.includes(enemy)) steps.push({ op: 'peaceAlliance', realm: enemy });
         } else if (term === 'conversion') {
             for (const id of targetIds) {
@@ -14937,6 +14981,7 @@ function scriptSimpleEffect(state, task) {
         return true;
     }
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
+    if (s.op === 'peaceRuler') { scriptPeaceRuler(state, task); return true; }
     if (s.op === 'peaceRelocate') { scriptPeaceRelocate(state, task); return true; }
     if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task); return true; }
     if (s.op === 'botPeaceClaims') { if (mat?.bot) p.steps.push({ op: s.op, ...settleBotPeaceClaims(state, mat) }); return true; }

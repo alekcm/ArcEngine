@@ -87,6 +87,9 @@ test('equal shortest paths are a private choice by the passed owner, not the hos
     assert.equal(view(P).eventResolution.decision, undefined); assert.equal(view(P, -1).eventResolution.decision, undefined);
     assert.deepEqual(plain(view(P, 1).eventResolution.decision.variants.map(v => v.id)), ['AUSTRIA', 'SAXONY']);
     assert.equal(view(P).peace.canStep, false); assert.equal(view(P, 1).peace.canPass, false);
+    const panel = P.get('EUContentUI').peace(view(P));
+    assert.match(panel, /data-peace-order>Возврат войск после мира/);
+    assert.match(panel, /Сначала завершите ожидающее решение/); assert.doesNotMatch(panel, /Мирные решения завершены/);
     reject(P, { t: 'peaceStep' }); reject(P, { t: 'nextPhase' }); reject(P, { t: 'peacePass' }, 1);
     reject(P, command(P, 'AUSTRIA')); reject(P, command(P, 'SAXONY'), -1);
     reject(P, command(P, 'SEINE'), 1); reject(P, { ...command(P, 'SAXONY'), targets: { to: ['SEINE'] } }, 1);
