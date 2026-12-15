@@ -59,15 +59,15 @@
     },
     {
       "id": "DEBT-TRADE-001",
-      "title": "Неполные secondary-выплаты, выбор ничьих и Gold/Interest",
-      "need": "Требуются выплаты связанного primary при secondary Trade, доход людей в secondary на Naval бота, явный выбор ничьих и инфляции всеми получателями.",
+      "title": "Неполные secondary-выплаты и явный выбор торговых ничьих",
+      "need": "Требуются выплаты связанного primary при secondary Trade, доход людей в secondary на Naval бота и явный выбор ничьих активным игроком. Gold/Interest уже разрешается каждым получателем выплаченного дохода через приватное сохраняемое продолжение; это не заменяет отсутствующие secondary-выплаты.",
       "blocks": "Обычная торговля, Naval ботов и выданные картами Trade Actions.",
-      "fix": "Провести выборы через приватное сериализуемое продолжение; проверить primary/secondary вместе, пассивных получателей и варианты ADM/Interest, не удваивая оплату при replay.",
+      "fix": "Провести выбор ничьих и связанные primary/secondary выплаты через сохраняемое продолжение. Передавать итоговые выплаты в существующую tradeGoldSteps, не создавать второй способ оплаты инфляции. Проверить ограничения secondary и отсутствие двойной оплаты при replay.",
       "owner": "EU rules/tests",
       "guard": {
-        "file": "js/eu/EURules.js",
+        "file": "js/eu/EUTrade.js",
         "present": [
-          "const mineRow = sheet.paid.find(e => e.seat === ctx.seat) || null;"
+          "|| Number(b.seat === ctx.active) - Number(a.seat === ctx.active) || a.seat - b.seat);"
         ]
       }
     },

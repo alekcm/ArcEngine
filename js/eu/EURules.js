@@ -4279,7 +4279,7 @@ function scenarioFaithTrigger(state, area, before, after) {
     if (scenarioOf(state)?.id !== 'S2-05' || before === after || after !== 'protestant' || state.phase !== 'play') return;
     const league = matOf(state, 'brandenburg'); if (!league || league.towns.some(t => t.area === area) || !scriptAdjacent(state, scriptAreas(state, league.id), true).includes(area)) return;
     const step = { op: 'leagueExpand', area };
-    if (state.contentEvent?.version === 2) scriptQueue(state, [step], { who: league.id, scope: 'root' });
+    if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) scriptQueue(state, [step], { who: league.id, scope: 'root' });
     else { state.scenarioTriggers ||= []; state.scenarioTriggers.push(step); }
 }
 function scenarioAfterCommand(state, name) {
@@ -4862,7 +4862,7 @@ EURules.add('scoreMission', {
         if (face.reward?.script) {
             if (cmd.reward && cmd.reward !== 'resolve' || Object.keys(cmd.targets || {}).length) return { ok: false, reason: 'выбор награды будет предложен отдельно' };
             mat.missionsDone = (mat.missionsDone || []).concat(face.id); mat.prestige += face.prestige;
-            return scriptBegin(state, { ...face, program: { version: 2, script: face.reward.script } }, null, ctx.seat, { source: 'mission' });
+            return scriptBegin(state, { ...face, program: { version: EURulesData.EVENT.SCRIPT_VERSION, script: face.reward.script } }, null, ctx.seat, { source: 'mission' });
         }
         const planned = contentPlan(state, mat, face && face.reward && face.reward.program, cmd);
         if (!planned.ok) return planned;
@@ -7611,7 +7611,7 @@ function battleProcedure(state, battle, tasks) {
     if (!tasks.length) return continueBattleRound(state, battle);
     const parent = state.contentEvent || null;
     battle.flowSeq = (battle.flowSeq || 0) + 1;
-    state.contentEvent = { version: 2, source: 'battle', id: 'BATTLE:' + battle.id + ':' + battle.flowSeq,
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'battle', id: 'BATTLE:' + battle.id + ':' + battle.flowSeq,
         title: 'Бой · ' + battle.where, actor: battle.attacker, battle: battle.id, parent,
         qseq: 0, question: null, rejected: {}, affected: [], memory: { root: {} }, steps: [],
         tasks: tasks.map(t => ({ ...t, scope: 'root' })) };
@@ -9047,7 +9047,7 @@ function takeImperialElectionTasks(state) {
 function runQueuedImperialElections(state) {
     const tasks = takeImperialElectionTasks(state);
     if (!tasks.length) return { ok: true };
-    state.contentEvent = { version: 2, source: 'election', id: 'ELECTION:' + (state.seq + 1),
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'election', id: 'ELECTION:' + (state.seq + 1),
         title: 'Имперские выборы', actor: seatOfRealm(state, tasks[0].who),
         tasks, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [], steps: [] };
     return scriptRun(state);
@@ -11293,7 +11293,7 @@ function beginBotNavalTrade(state, seat) {
         ] }] });
     }
     // The card is public, but each human owns their decision, including after Pass.
-    state.contentEvent = { version: 2, id: 'BOT-TRADE:' + (++state.tradeSeq), title: 'Торговля бота · ' + card.good,
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: 'BOT-TRADE:' + (++state.tradeSeq), title: 'Торговля бота · ' + card.good,
         source: 'botTrade', actor: seat, qseq: 0, question: null, memory: { root: {} }, rejected: {}, affected: [],
         tasks: tasks.map(step => ({ step, who: state.mats[seat].id, scope: 'root' })), steps: [],
         botTrade: { card: id, picks: {}, payments } };
@@ -11301,25 +11301,37 @@ function beginBotNavalTrade(state, seat) {
 }
 function finishBotNavalTrade(state) {
     const p = state.contentEvent, card = EUTrade.card(p.botTrade.card), picks = p.botTrade.picks;
-    const paid = [];
-    for (const id of new Set(Object.values(picks))) {
-        const node = EUTrade.node(card, id), seats = Object.keys(picks).map(Number).filter(s => picks[s] === id);
-        const sheet = EURules.tradeSheet(state, card, id, { seats, active: p.actor,
-            expanded: !!node.expanded || (state.trade.expanded || []).includes(id),
-            pirates: state.trade.pirates?.[id] || 0, primary: card.nodes.some(n => n.id === id) });
-        // Each human can collect in only their chosen node. Bots receive Power,
-        // never occupy a human income row, and do not get the player's Ducats.
-        for (const row of sheet.paid.filter(row => seats.includes(row.seat))) {
-            state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
-            paid.push({ ...row, node: id });
+    // A saved settlement distinguishes "income paid, Gold decisions pending"
+    // from "income not calculated yet". Resuming must never pay it again.
+    if (!p.botTrade.settlement) {
+        const paid = [];
+        for (const id of new Set(Object.values(picks))) {
+            const node = EUTrade.node(card, id), seats = Object.keys(picks).map(Number).filter(s => picks[s] === id);
+            const sheet = EURules.tradeSheet(state, card, id, { seats, active: p.actor,
+                expanded: !!node.expanded || (state.trade.expanded || []).includes(id),
+                pirates: state.trade.pirates?.[id] || 0, primary: card.nodes.some(n => n.id === id) });
+            // Each human can collect in only their chosen node. Bots receive Power,
+            // never occupy a human income row, and do not get the player's Ducats.
+            for (const row of sheet.paid.filter(row => seats.includes(row.seat))) {
+                state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
+                paid.push({ ...row, node: id });
+            }
+        }
+        p.botTrade.settlement = { paid };
+        const inflation = tradeGoldSteps(state, card, paid, p.actor, p.id);
+        if (inflation.length) {
+            scriptQueue(state, inflation, { who: state.mats[p.actor].id, scope: 'root' });
+            return scriptRun(state);
         }
     }
+    const { paid } = p.botTrade.settlement;
     const prestige = scenarioOf(state)?.rules?.noMissions ? 0 : paid.filter(r => r.ducats > 0).length * EURulesData.BOT.NAVAL_TRADE_PRESTIGE;
     addPrestige(state.mats[p.actor], prestige);
     state.tradeDeck.discard.push(card.id);
+    const gold = tradeGoldResults(state, p.id);
     state.contentEvent = null;
     return { ok: true, log: { kind: 'bot', data: { action: 'NavalTrade', card: card.id,
-        power: p.botTrade.payments, paid, prestige, next: p.actor } } };
+        power: p.botTrade.payments, paid, gold: gold.length ? gold : null, prestige, next: p.actor } } };
 }
 
 /**
@@ -11998,7 +12010,7 @@ function eventById(id) {
     const event = eventCards().find(c => c.id === id);
     if (event) return event;
     const mission = EU_DATA.scenarios.scenarios.flatMap(sc => sc.tierMissions || []).find(c => c.id === id);
-    if (mission) return { ...mission, text: mission.reward.text, options: [], program: { version: 2, script: mission.reward.script } };
+    if (mission) return { ...mission, text: mission.reward.text, options: [], program: { version: EURulesData.EVENT.SCRIPT_VERSION, script: mission.reward.script } };
     const action = cardById(id);
     return action ? { ...action, text: (action.text || []).join(' '), options: [] } : null;
 }
@@ -12706,7 +12718,7 @@ function applyFactWar(state, step) {
             mat.alliances = (mat.alliances || []).filter(x => x !== partner);
         }
     }
-    if (state.contentEvent?.version === 2) scriptQueue(state, [{ op: 'eventWar', war: state.wars.at(-1).id }], { who: a, scope: 'root' });
+    if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) scriptQueue(state, [{ op: 'eventWar', war: state.wars.at(-1).id }], { who: a, scope: 'root' });
     return { field: 'war', who: a, target: b, amount: 1, before: 0, after: 1,
         printed: step.printed, clamped: false };
 }
@@ -13298,7 +13310,7 @@ function beginEventAction(state, slot, seat) {
 
 function finishTakenEvent(state, card, slot, seat, cmd, played) {
     if (card && !played.secondary) {
-        state.contentEvent = { version: 2, id: card.id, actor: seat, collected: cmd.collected || 0, option: cmd.option,
+        state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, actor: seat, collected: cmd.collected || 0, option: cmd.option,
             qseq: 0, question: null, rejected: {}, affected: [], memory: { root: {} }, tail: true,
             steps: played.steps || [], tasks: [{ step: { op: 'secondary' }, who: state.mats[seat].id, scope: 'root' },
                 { step: { op: 'historicalRuler' }, who: card.realm, scope: 'root' }] };
@@ -13792,7 +13804,7 @@ function scriptBotDecision(state, q) {
 
 function scriptRun(state) {
     let iterations = 0;
-    while (state.contentEvent?.version === 2) {
+    while (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) {
         if (++iterations > EURulesData.EVENT.SCRIPT_LIMIT) throw new Error('превышен предел шагов события');
         const p = state.contentEvent;
         if (!p.question && !p.waitingBattle && state.hreElectionQueue?.length) p.tasks.unshift(...takeImperialElectionTasks(state));
@@ -13856,6 +13868,7 @@ function scriptRun(state) {
         }
         if (s.op === 'botExploreChart') { scriptBotExplore(state, task); continue; }
         if (scriptImperialElection(state, task)) continue;
+        if (scriptTradeSettlement(state, task)) continue;
         if (scriptBattleEffect(state, task)) continue;
         if (scriptScenario(state, task)) continue;
         if (scriptWarFlow(state, task)) continue;
@@ -13893,7 +13906,7 @@ function scriptAnswer(state, cmd, bot = false) {
 }
 function scriptBegin(state, card, slot, seat, cmd) {
     const mat = state.mats[seat], collected = cmd.collected || 0;
-    state.contentEvent = { version: 2, id: card.id, title: card.title, source: cmd.source || 'event', actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, id: card.id, title: card.title, source: cmd.source || 'event', actor: seat, collected, initialOption: cmd.option || null, botExploreQuest: cmd.botExploreQuest || null,
         qseq: 0, question: null, unpicked: !!cmd.autoSymbols, rejected: {}, affected: [], memory: { root: {} }, tasks: card.program.script.map(step => ({ step, who: mat.id, scope: 'root' })), steps: [] };
     if (mat.bot && !cmd.source) state.contentEvent.beforeEffects = scriptEffectFingerprint(state);
     return scriptRun(state);
@@ -13913,7 +13926,7 @@ function scriptView(state, seat) {
 }
 function scriptFinish(state) {
     const p = state.contentEvent, card = eventById(p.id);
-    if (p.source === 'election') { state.contentEvent = null; return { ok: true }; }
+    if (['election', 'trade'].includes(p.source)) { state.contentEvent = null; return { ok: true }; }
     if (p.source === 'battle') {
         state.contentEvent = p.parent || null;
         return continueBattleRound(state, state.battles.find(b => b.id === p.battle));
@@ -15902,7 +15915,7 @@ function scriptRevolutionaryEffect(state, task) {
 function pendingEventView(state, seat) {
     const pending = state.contentEvent;
     if (!pending) return null;
-    if (pending.version === 2) return scriptView(state, seat);
+    if (pending.version === EURulesData.EVENT.SCRIPT_VERSION) return scriptView(state, seat);
     const card = eventById(pending.id), recipient = pending.queue[0];
     const publicPart = { id: pending.id, title: card.title, seat: recipient, actor: pending.actor };
     if (seat !== recipient) return publicPart;
@@ -15975,13 +15988,13 @@ function endCollectiveEvent(state, card) {
     state.contentEvent = null;
     const slot = (state.eventDisplay || []).find(s => s.id === card.id);
     const result = finishTakenEvent(state, card, slot, pending.actor, { collected: pending.collected }, { steps: pending.steps, refused: [] });
-    if (state.contentEvent?.version === 2) { state.contentEvent.collected = pending.collected; state.contentEvent.legacyAnswers = pending.answers; }
+    if (state.contentEvent?.version === EURulesData.EVENT.SCRIPT_VERSION) { state.contentEvent.collected = pending.collected; state.contentEvent.legacyAnswers = pending.answers; }
     else { result.log.data.decisions = pending.answers; }
     return result;
 }
 
 function drainEventBots(state) {
-    while (state.contentEvent && state.contentEvent.version !== 2) {
+    while (state.contentEvent && state.contentEvent.version !== EURulesData.EVENT.SCRIPT_VERSION) {
         const pending = state.contentEvent, seat = pending.queue[0], mat = state.mats[seat];
         if (!mat || !mat.bot) return null;
         const card = eventById(pending.id);
@@ -16016,7 +16029,7 @@ EURules.add('answerEvent', {
     apply(state, cmd, ctx) {
         const pending = state.contentEvent;
         if (!pending || pending.id !== cmd.event) return { ok: false, reason: 'это событие не ожидает решения' };
-        if (pending.version === 2) {
+        if (pending.version === EURulesData.EVENT.SCRIPT_VERSION) {
             if (!pending.question || pending.question.seat !== ctx.seat) return { ok: false, reason: 'сейчас решение принимает другой игрок' };
             return scriptAnswer(state, cmd);
         }
@@ -16068,7 +16081,7 @@ EURules.add('takeEvent', {
             if (!hit) return { ok: false, reason: 'у события нет варианта ' + option };
         }
         cmd = { ...cmd, collected: beginEventAction(state, slot, ctx.seat) };
-        if (card?.program?.version === 2) return scriptBegin(state, card, slot, ctx.seat, { ...cmd, option });
+        if (card?.program?.version === EURulesData.EVENT.SCRIPT_VERSION) return scriptBegin(state, card, slot, ctx.seat, { ...cmd, option });
         if (card && card.program) return beginCollectiveEvent(state, card, slot, ctx.seat, cmd);
         // Step 3 of the Event Action: play the Event. What its text says in plain
         // numbers is applied here; what it says in conditions is refused in the
@@ -17340,19 +17353,6 @@ EURules.add('tradePay', {
             if (power && table[key]?.[0]) table[key][0].node = node.name;
             botPaid.push({ seat: +key, power });
         }
-        // §12.1 "Gold and Inflation": trade income above 1/2 of Base Tax costs 1
-        // Administrative Power, or 1 Interest token when the power is short.
-        let gold = null;
-        const mineRow = sheet.paid.find(e => e.seat === ctx.seat) || null;
-        if (card.gold && mineRow) {
-            const tax = EUBudget.taxIncome(mat).ducats;
-            if (mineRow.ducats > tax / EURulesData.TRADE.GOLD_DIVISOR) {
-                const ap = EURulesData.TRADE.GOLD_AP;
-                if ((mat.monarch.adm || 0) >= ap) mat.monarch.adm -= ap;
-                else mat.interest.push({ reason: 'gold' });
-                gold = { ducats: mineRow.ducats, tax, ap };
-            }
-        }
         // §12.1 "Slaves": the card in Age III or IV costs 1 Prestige.
         let slaves = null;
         if (card.slaves && state.turn.age >= EURulesData.TRADE.SLAVES_AGE) {
@@ -17376,15 +17376,95 @@ EURules.add('tradePay', {
         }
 
         mat.missionTrade = (mat.missionTrade || []).concat({ node: nodeId, power: sheet.table.find(r => r.seat === ctx.seat)?.power || 0 });
-        state.tradeDeck.discard.push(...pending.cards);
-        const end = tradeEnd(state, ctx.seat, mat);
-        if (shipMoved) moveTradeShip(state, mat, ctx.seat, shipMoved);
-        return { ok: true, log: { kind: 'tradePay', data: {
-            seat: ctx.seat, card: card.id, good: card.good, node: node.name,
-            primary, rows: sheet.table, paid: sheet.paid, botPaid, gold, slaves,
-            ship: shipMoved ? shipMoved.log : null, next: end } } };
+        const settlement = { seq: pending.seq, cards: pending.cards.slice(), shipMoved,
+            granted: state.contentEvent?.executing?.action === 'trade',
+            data: { seat: ctx.seat, card: card.id, good: card.good, node: node.name,
+                primary, rows: sheet.table, paid: sheet.paid, botPaid, slaves,
+                ship: shipMoved ? shipMoved.log : null } };
+        const inflation = tradeGoldSteps(state, card, sheet.paid, ctx.seat, pending.seq);
+        if (!inflation.length) return finishTradeSettlement(state, settlement);
+        const steps = inflation.concat({ op: 'tradeFinish', settlement });
+        if (state.contentEvent) {
+            // A granted Trade stays in its parent's VM. Do not run it while
+            // scriptCommand still has the recipient's temporary Turn installed.
+            scriptQueue(state, steps, { who: mat.id, scope: 'root' });
+            return { ok: true, log: { kind: 'tradePending', data: { ...settlement.data, inflationPending: true } } };
+        }
+        state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'trade', id: 'TRADE:' + pending.seq,
+            title: 'Торговля · ' + card.good, actor: ctx.seat, qseq: 0, question: null,
+            memory: { root: {} }, rejected: {}, affected: [], steps: [],
+            tasks: steps.map(step => ({ step, who: mat.id, scope: 'root' })) };
+        return scriptRun(state);
     },
 });
+
+/** §12.1 Gold and Inflation applies to EVERY human receiving Ducats, not
+ * only the active seat. Freeze the actual income and Base Tax for this Trade;
+ * Imperial Authority, Treasury balance and Phase-4 income bonuses are not tax.
+ * One obligation per recipient per Trade, even if several payment rows exist. */
+function tradeGoldSteps(state, card, paid, actor, trade) {
+    if (!card.gold) return [];
+    const income = new Map();
+    for (const row of paid) if (row.ducats > 0) income.set(row.seat, (income.get(row.seat) || 0) + row.ducats);
+    const order = playOrder(state), at = Math.max(0, order.indexOf(actor));
+    return order.slice(at).concat(order.slice(0, at)).flatMap(seat => {
+        const mat = state.mats[seat], ducats = income.get(seat) || 0;
+        if (!mat || mat.bot) return [];
+        const tax = EUBudget.taxIncome(mat).ducats;
+        if (ducats <= tax / EURulesData.TRADE.GOLD_DIVISOR) return [];
+        return [{ op: 'each', who: mat.id, steps: [{ op: 'tradeGold', trade, card: card.id, ducats, tax }] }];
+    });
+}
+function tradeGoldResults(state, trade) {
+    return (state.contentEvent?.steps || []).filter(s => s.op === 'tradeGold' && s.trade === trade)
+        .map(({ op, ...result }) => result);
+}
+function scriptTradeSettlement(state, task) {
+    const s = task.step, p = state.contentEvent;
+    if (s.op === 'tradeFinish') {
+        const result = finishTradeSettlement(state, s.settlement);
+        p.steps.push({ op: 'tradePay', data: result.log.data });
+        EURules.log(state, result.log, s.settlement.data.seat);
+        return true;
+    }
+    if (s.op !== 'tradeGold') return false;
+    const mat = matOf(state, task.who), T = EURulesData.TRADE;
+    if (!mat || mat.bot) throw new Error('инфляцию от торгового дохода разрешает получатель дукатов');
+    if (!s.payment) {
+        const choices = [];
+        if ((mat.monarch.adm || 0) >= T.GOLD_AP) choices.push({ id: 'adm', label: 'Потратить ' + T.GOLD_AP + ' ADM',
+            steps: [{ ...s, payment: 'adm' }] });
+        choices.push({ id: 'interest', label: 'Получить ' + T.GOLD_INTEREST + ' Interest', steps: [{ ...s, payment: 'interest' }] });
+        scriptQuestion(state, { ...task, step: { ...s,
+            label: 'Золото · ' + s.card + ': доход ' + s.ducats + ' больше половины базового налога ' + s.tax + '. Выберите последствие инфляции.' } }, 'choice', choices);
+        return true;
+    }
+    if (s.payment === 'adm') {
+        if ((mat.monarch.adm || 0) < T.GOLD_AP) throw new Error('недостаточно ADM для инфляции');
+        mat.monarch.adm -= T.GOLD_AP;
+    } else if (s.payment === 'interest') {
+        // Not a Loan: no Ducats, no five-token cap and no immediate Bankruptcy.
+        for (let i = 0; i < T.GOLD_INTEREST; i++) (mat.interest ||= []).push({ reason: 'gold', card: s.card });
+    } else throw new Error('недопустимый выбор инфляции');
+    const result = { trade: s.trade, card: s.card, seat: seatOfRealm(state, mat.id), ducats: s.ducats, tax: s.tax,
+        payment: s.payment, adm: s.payment === 'adm' ? T.GOLD_AP : 0, interest: s.payment === 'interest' ? T.GOLD_INTEREST : 0 };
+    p.steps.push({ op: 'tradeGold', ...result });
+    EURules.log(state, { kind: 'tradeGold', data: result }, result.seat);
+    return true;
+}
+
+/** Step 7 and the Turn boundary happen AFTER all Gold recipients have answered.
+ * For a granted Trade, only its own reveal is closed; the Event continues with
+ * its original actor, Pass flags, costs and remaining instructions intact. */
+function finishTradeSettlement(state, settlement) {
+    const { seat } = settlement.data, mat = state.mats[seat], pending = tradePending(state, seat);
+    if (!pending || pending.seq !== settlement.seq) throw new Error('торговля уже завершена или заменена');
+    const gold = tradeGoldResults(state, settlement.seq);
+    state.tradeDeck.discard.push(...settlement.cards);
+    const next = tradeEnd(state, seat, mat, settlement.granted);
+    if (settlement.shipMoved) moveTradeShip(state, mat, seat, settlement.shipMoved);
+    return { ok: true, log: { kind: 'tradePay', data: { ...settlement.data, gold: gold.length ? gold : null, next } } };
+}
 
 /**
  * Plan the Light Ship of a Trade Action (§9b). The Ship moves one space, to a
@@ -17446,10 +17526,11 @@ function moveTradeShip(state, mat, seat, plan) {
 }
 
 /** Close the Trade Action and hand the Turn on: one place, both endings use it. */
-function tradeEnd(state, seat, mat) {
+function tradeEnd(state, seat, mat, granted = false) {
     const t = tradeTable(state);
     t.seat = null;
     t.cards = [];
+    if (granted) return seat;
     mat.hasTakenTurn = true;
     if (state.turn.final && mat.eventsTaken >= eventsNeeded(state)) mat.hasPassed = true;
     const moved = advanceTurn(state, seat);

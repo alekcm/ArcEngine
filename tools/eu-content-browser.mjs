@@ -1,8 +1,8 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election runs only
-// the saved election/tie regression. This checks UI wiring, not every
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election or gold
+// runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (process.env.EU_BROWSER_CASE !== 'election') {
+    if (!['election', 'gold'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -260,6 +260,7 @@ try {
 
     }
 
+    if (process.env.EU_BROWSER_CASE !== 'gold') {
     // A non-card continuation uses the exact same recipient-owned form. The
     // host cannot answer for the outgoing Emperor, even after that player Passes.
     const E = contentTable(['france', 'austria', 'castile']);
@@ -287,6 +288,62 @@ try {
     assert.deepEqual(elected, { emperor: 'castile', authority: 4, passed: true, turn: 0 });
     note('IMPERIAL-ELECTION', { private: true, savedDecision: true, afterPass: true, areaTie: true, totalTie: true, actualServerCommand: true });
     await pause(electionGuest); await electionGuest.close(); await electionHost.close();
+    }
+
+    if (process.env.EU_BROWSER_CASE !== 'election') {
+        const goldFixture = (bot = false) => {
+            const P = contentTable(['austria', 'france', 'castile']);
+            for (const m of Object.values(P.s.mats)) { m.emperor = false; m.monarch.adm = 3; }
+            const human = P.s.mats[1]; human.hasPassed = true;
+            human.towns.push({ name: 'Pest', area: 'HUNGARY', size: 'small' });
+            human.influence = P.get('EUGeography').snapshot(P.s).areas.filter(a => !a.distant).map(a => ({ area: a.name, value: 1 }));
+            P.s.trade.merchants[1][0].node = 'Wien';
+            P.s.tradeDeck = { draw: ['T11-1'], discard: [], setAside: [] };
+            if (bot) {
+                P.s.mats[0].bot = true; P.s.mats[0].botPower = 5; P.s.mats[0].botSpent = 1;
+                P.s.bots[0] = { realm: 'austria', level: 'normal' };
+                success(P.run({ t: 'botNaval', action: 'trade' })); success(answer(P, 'wien'));
+            } else {
+                success(P.run({ t: 'trade' })); success(P.run({ t: 'tradePay', card: 'T11-1', node: 'wien' }));
+            }
+            return P;
+        };
+        for (const bot of [false, true]) {
+            const G = goldFixture(bot), before = { coins: Object.values(G.s.mats).map(m => m.ducats), prestige: G.s.mats[0].prestige };
+            assert.equal(G.s.contentEvent.question.task.step.op, 'tradeGold');
+            const host = await open(); await load(host, G); const code = await host.evaluate(() => EUNet.code); await pause(host);
+            const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Gold recipient'), code);
+            await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.mats?.[1]?.hasPassed);
+            const hostForm = host.locator('[data-content-form=answerEvent]'), guestForm = guest.locator('[data-content-form=answerEvent]');
+            if (!bot) {
+                assert.equal(await guestForm.count(), 0, 'only the first recipient sees the first decision');
+                assert.match(await hostForm.locator('.content-instruction').textContent(), /Золото/);
+                await hostForm.locator('[data-content-reward]').selectOption('adm');
+                await intent(host, () => hostForm.locator('button[type=submit]').click());
+                await guest.waitForFunction(() => EUGame3D.view?.eventResolution?.decision);
+                assert.equal(await guest.evaluate(() => EUGame3D.view.turn.seat), 0);
+                assert.equal(await guest.evaluate(() => EUGame3D.view.trade.deck.discard), 0);
+            }
+            assert.equal(await hostForm.count(), 0, 'the host cannot answer for a passed recipient');
+            await guest.waitForFunction(() => EUGame3D.view?.eventResolution?.decision);
+            assert.deepEqual(await guestForm.locator('[data-content-reward] option').evaluateAll(options => options.map(o => o.value)), ['adm', 'interest']);
+            await guestForm.locator('[data-content-reward]').selectOption('interest');
+            await intent(guest, () => guestForm.locator('button[type=submit]').click());
+            await guest.waitForFunction(() => !EUGame3D.view.eventResolution);
+            const result = await guest.evaluate(() => ({ coins: Object.values(EUGame3D.view.mats).map(m => m.ducats),
+                adm: EUGame3D.view.mats[1].monarch.adm, interest: EUGame3D.view.mats[1].interest.length,
+                passed: EUGame3D.view.mats[1].hasPassed, activeAdm: EUGame3D.view.mats[0].monarch.adm,
+                power: EUGame3D.view.mats[0].botPower, prestige: EUGame3D.view.mats[0].prestige,
+                turn: EUGame3D.view.turn.seat, discarded: EUGame3D.view.trade.deck.discard }));
+            assert.deepEqual(result.coins, before.coins, 'loading/resuming cannot pay the Trade again');
+            assert.equal(result.adm, 3); assert.equal(result.interest, 1); assert.equal(result.passed, true);
+            assert.equal(result.turn, bot ? 0 : 2); assert.equal(result.discarded, 1);
+            if (bot) { assert.equal(result.power, 7); assert.equal(result.prestige, before.prestige + 2); }
+            else assert.equal(result.activeAdm, 2);
+            note(bot ? 'BOT-GOLD' : 'TRADE-GOLD', { private: true, afterPass: true, savedDecision: true, bothAlternatives: true, noDuplicateIncome: true, actualServerCommand: true });
+            await pause(guest); await guest.close(); await host.close();
+        }
+    }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });
 } catch (error) {

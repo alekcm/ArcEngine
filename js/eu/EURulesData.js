@@ -630,6 +630,7 @@ const EURulesData = {
         UNPICKED_RULER_ADM: 2,
         // Bounded serializable Event continuations; costs below are printed on
         // the referenced cards, not tuning values or inferred prose.
+        SCRIPT_VERSION: 2,             // serializable recipient-owned continuations
         SCRIPT_LIMIT: 4096,
         SPECIAL: {
             caesaropapism: { ducats: 5 }, illHealth: { fraction: 0.5 }, jesuitCardinals: { adm: 2 },
@@ -1028,10 +1029,11 @@ const EURulesData = {
         POWER_SHIP: 1,
         // §12.4: the starting Merchants of a Realm when the setup card prints none.
         MERCHANTS: 2,
-        // §12.5 "Gold and Inflation": income above 1/2 of Base Tax costs either
+        // §12.1 "Gold and Inflation": income above 1/2 of Base Tax costs either
         // 1 Administrative Power or 1 Interest token.
         GOLD_DIVISOR: 2,
         GOLD_AP: 1,
+        GOLD_INTEREST: 1,
         // §12.6 "Distant Trade": the printed numbers of the four Distant
         // Continents (boards/e0: "America — 1; Africa — 2; India & Arabia — 3;
         // Far East — 4"), keyed by the map's own region names.
