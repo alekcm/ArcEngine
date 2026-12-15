@@ -128,11 +128,18 @@ function underAttack(state, mat) {
             }
         }
     }
-    for (const rebel of state.rebels || []) {
-        if (own.has(String(rebel.area || '').toUpperCase())) {
-            enemies.push({ kind: 'rebel', area: rebel.area, force: rebel.units || 0 });
+    const globalRebels = Array.isArray(state.rebels) ? state.rebels : Object.entries(state.rebels || {}).map(([area, units]) => ({ area, units }));
+    for (const rebel of globalRebels.concat(Object.values(state.mats).flatMap(m => m.rebelUnits || []))) {
+        const area = String(rebel.area || rebel.where || '').toUpperCase(), force = rebel.units ?? rebel.count ?? 0;
+        if (force > 0 && own.has(area)) {
+            const other = enemies.find(r => r.kind === 'rebel' && r.area === area);
+            if (other) other.force += force;
+            else enemies.push({ kind: 'rebel', area, force });
         }
     }
+    // The footnote includes occupied Towns even when no hostile Army remains.
+    for (const town of mat.towns || []) if ((town.occupiedBy || town.rebel)
+        && !enemies.some(r => r.area === town.area)) enemies.push({ kind: 'occupation', area: town.area, force: 0 });
     return enemies;
 }
 
@@ -311,7 +318,7 @@ function enemyOf(war, id) {
 /** The Army of a mat that carries Land Units — the piece a chart walks. */
 function landArmy(mat) {
     return (mat.armies || []).find(a => (a.units || []).some(u => EURulesData.ARMY.LAND.includes(u.type)
-        && (u.count || 0) > 0)) || (mat.armies || [])[0] || null;
+        && (u.count || 0) > 0)) || null;
 }
 
 /** Land Units of a mat on the table, and of one Army. */
@@ -585,7 +592,11 @@ EUBot.militaryPlan = function militaryPlan(state, seat) {
     }
 
 
-    const targetAreas = areasOf(state, target);
+    // p. 10 node 15 targets Hostile Units as well as Enemy Areas: an invading
+    // Army in our own Realm must not be ignored in favour of distant enemy land.
+    const enemy = Object.values(state.mats || {}).find(m => m.id === target);
+    const targetAreas = [...new Set([...areasOf(state, target), ...(enemy?.armies || [])
+        .filter(a => a.units.some(u => EURulesData.ARMY.LAND.includes(u.type) && u.count > 0)).map(a => a.where)])];
 
     // The War is already on: the page walks 9-16, an army against that enemy.
     // 10. "If Army < 3 Units: Increase Army size to 3 Units."
@@ -904,17 +915,24 @@ function marchToward(state, mat, army, targetAreas, myAreas) {
 EUBot.move = function move(state, seat) {
     const mat = state.mats[seat];
     if (!mat) return null;
+    const battle = (state.battles || []).find(b => b.open && b.attacker === seat);
+    if (battle) return { cmd: { t: 'fight', where: battle.where }, action: 'Battle', why: 'продолжается начатый бой' };
     // Passing is a Turn too, and the chart asks for it once the Event is taken and
     // the Power is gone. On the last Turn of the Round a Pass is refused by the
     // table; botPass closes that Turn itself (no reward, the printed ducats stay). The table's own `pass` already knows the printed answers,
     // and the last Turn of the Round is closed by an Action, never by a Pass — so
     // a bot with no Power left on that Turn scores instead (§4.2, node 8).
     const left = (mat.botPower || 0) - (mat.botSpent || 0);
-    if (pickedEvent(state, mat) && left <= 0) {
+    if (!mat.botChart && pickedEvent(state, mat) && left <= 0) {
         return { cmd: { t: 'botPass' }, action: 'Pass', why: 'сила кончилась, событие взято' };
     }
     // A chart a card opened is finished first: its remaining Questions come
     // before any new card, and its own END TURN closes it.
+    if (mat.botChart === 'colonize') {
+        const area = EUColonies.botColonyArea(state, mat);
+        if (area && (mat.colonists || 0) >= EURulesData.BOT.COLONIZE_MIN) return { cmd: { t: 'colonize', area }, action: 'Colonize', why: 'связный щит и 2+ колониста' };
+        mat.botChart = 'explore';
+    }
     if (mat.botChart) {
         const admin = ['unrest', 'convert', 'focus', 'idea', 'spy', 'explore'].includes(mat.botChart);
         const step = mat.botChart === 'military' ? this.militaryPlan(state, seat)
@@ -947,16 +965,10 @@ EUBot.move = function move(state, seat) {
         case 'Defend':
             return { cmd: { t: 'botDefend' }, action: plan.action, why: plan.why };
         case 'Colonize': {
-            // Colonize (rules/05 p. 14): a connected Colonial Claim becomes a Small
-            // Town, paid with Colonists first and Administrative Power for the rest.
-            const mat = state.mats[seat];
-            const area = mat ? EUColonies.botColonyArea(state, mat) : null;
-            if (area) {
-                return { cmd: { t: 'colonize', area, colonists: Math.min(mat.colonists || 0, EURulesData.COLONIES.COLONIZE_COST) },
-                    action: plan.action, why: plan.why };
-            }
-            // No connected claim: the command refuses with the printed reason.
-            return { cmd: { t: 'botAction', action: 'Colonize' }, action: plan.action, why: plan.why };
+            const area = EUColonies.botColonyArea(state, mat);
+            if (area && (mat.colonists || 0) >= EURulesData.BOT.COLONIZE_MIN) return { cmd: { t: 'colonize', area }, action: plan.action, why: plan.why };
+            mat.botChart = 'explore';
+            return this.adminMove(state, seat, 'explore');
         }
         case 'Card': {
             const next = this.cardAction(state, seat, plan.card);
@@ -1184,11 +1196,10 @@ EUBot.navalMove = function navalMove(state, seat, plan) {
             return { cmd: { t: 'botNaval', action: 'pirates', node: step.node },
                 action: 'Naval', why };
         case 'trade':
-            return { cmd: { t: 'botNaval', action: 'trade', card: step.card.id, node: step.node.id },
+            return { cmd: { t: 'botNaval', action: 'trade' },
                 action: 'Naval', why };
         case 'explore':
-            // The page's own end: it hands the Turn to the Explore chart (p. 13),
-            // which this build does not carry; the Turn still ends here, named.
+            // Same Turn, same paid Bot Card: continue at Explore node 1.
             return { cmd: { t: 'botNaval', action: 'explore' }, action: 'Naval', why };
         default:
             return null;
@@ -1236,11 +1247,15 @@ EUBot.adminMove = function adminMove(state, seat, chart, plan) {
                 return { t: 'botResearch', idea: step.idea };
             case 'quest':
                 return { t: 'botExplore', action: 'quest' };
+            case 'rollExplore':
+                return { t: 'botExplore', action: 'roll' };
+            case 'colonize':
+                return { t: 'colonize', area: step.area };
             case 'sail': {
                 // The page says "Place Ship in such a Sea Zone" — the naval command
                 // places it, and a Battle the Zone holds is the table's own.
                 const zone = step.zone || step.to;
-                return { t: 'botExplore', action: 'sail', ship: { to: zone } };
+                return { t: 'botExplore', action: 'sail', ship: { to: zone, explore: !!step.explore } };
             }
             case 'claim':
                 return { t: 'botExplore', action: 'claim', area: step.area || undefined };

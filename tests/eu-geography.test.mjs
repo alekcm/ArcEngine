@@ -259,7 +259,8 @@ test('старт 1618: держава без карты 1618 не садится
     assert.throws(() => P.env.get('EUPlayers').mat(venice, undefined, 1618), /комплекта стартов/);
     const npr = P.env.get('EUNpr');
     assert.ok(npr.allProvinces(P.State.create(), 'france').length > 0);
-    assert.equal(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').length, 0);
+    assert.ok(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').some(p => p.name === 'Paris'));
+    assert.ok(npr.allProvinces(P.State.create({ startYear: 1618 }), 'france').some(p => p.name === 'Provence'));
     // A 1444 table with the Dutch still asks for the printed Province pair.
     const state = P.State.create();
     state.seats.push({ seat: 0, name: 'Host', host: true, realm: 'netherlands', ready: true });

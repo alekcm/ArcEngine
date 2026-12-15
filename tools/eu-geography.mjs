@@ -431,11 +431,16 @@ function parseSeas(text, years) {
 /** Read exactly the four approved sources. Text overrides support parser tests. */
 export function buildGeography(root, overrides = {}) {
     const read = key => overrides[key] ?? fs.readFileSync(path.join(root, SOURCES[key]), 'utf8');
-    const years = parseAreas(read('areas'));
+    const areaText = read('areas'), years = parseAreas(areaText), secondaryCores = {};
+    for (const match of areaText.matchAll(/^Core ([a-z-]+): (.+)\.$/gm)) {
+        insist(!secondaryCores[match[1]], SOURCES.areas, 'повтор дополнительных Core-флагов');
+        secondaryCores[match[1]] = parts(match[2]);
+        for (const name of secondaryCores[match[1]]) insist(!!years[1444].provinces[name], SOURCES.areas, 'неизвестная Core-провинция: ' + name);
+    }
     const { adjacency, edges } = parseAdjacency(read('adjacency'), new Set(years[1444].areas.map(a => a.name)));
     parseHre(read('hre'), years);
     const seas = parseSeas(read('seas'), years);
-    const book = { version: 2, sources: { ...SOURCES }, defaultYear: 1444, years, adjacency, edges, seas,
+    const book = { version: 2, sources: { ...SOURCES }, defaultYear: 1444, years, adjacency, edges, seas, secondaryCores,
         provinceAliases: { ...PROVINCE_ALIASES }, areaAliases: { ...AREA_ALIASES } };
     const errors = validateGeography(book);
     insist(!errors.length, 'география', errors.join('; '));

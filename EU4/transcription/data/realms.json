@@ -229,6 +229,8 @@
       },
       "setup": {
         "card": "",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Vàlencia",
@@ -302,7 +304,7 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Royal Marriage]: ›Navarra; ",
+        "relations": "[Royal Marriage]: ›Navarra",
         "merchants": [
           "Genoa",
           "Adriatic Sea"
@@ -335,6 +337,8 @@
         "id": "aragon",
         "name": "Spain II",
         "card": "018-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
         "provinces": [
@@ -396,7 +400,7 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Royal Marriage]: ›Austria, ›France; ",
+        "relations": "[Royal Marriage]: ›Austria, ›France",
         "merchants": [
           "Genoa",
           "Champ."
@@ -626,24 +630,30 @@
         "id": "austria",
         "name": "austria",
         "card": "001-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
         "provinces": [
           {
             "name": "Silesia",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Krain",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Rijeka",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Zagreb",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "distantProvinces": [],
@@ -1258,22 +1268,24 @@
       "setup": null,
       "setup1618": {
         "id": "brandenburg-prussia",
-        "name": "Prussia",
+        "name": "brandenburg-prussia",
         "card": "013-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Protestant",
         "provinces": [
           {
-            "name": "Berlin",
-            "large": true
+            "name": "Berlin (L)",
+            "large": false
           },
           {
-            "name": "Potsdam",
-            "large": true
+            "name": "Potsdam (L)",
+            "large": false
           },
           {
-            "name": "Altmark",
-            "large": true
+            "name": "Altmark (L)",
+            "large": false
           },
           {
             "name": "Neumark",
@@ -1285,10 +1297,6 @@
           },
           {
             "name": "Königsberg",
-            "large": false
-          },
-          {
-            "name": "Osterode",
             "large": false
           }
         ],
@@ -1311,18 +1319,18 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Claim]: Pomerania, Prussia; ",
+        "relations": "[Claim]: POMERANIA; [Claim]: PRUSSIA",
         "merchants": [
           "Saxony",
           "Lübeck"
         ],
         "military": [
           {
-            "where": "brandenburg",
+            "where": "BRANDENBURG",
             "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
           },
           {
-            "where": "Baltic Sea",
+            "where": "BALTIC SEA",
             "what": "L. Ship"
           }
         ],
@@ -1332,7 +1340,7 @@
           "name": null,
           "abilities": null
         },
-        "source": "scenarios/scenarios-iii-s3-03.md › 013-2"
+        "source": "scenarios/scenarios-...-S3-03.md › 013-2 1618"
       },
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-western-europe.md:52",
@@ -1509,6 +1517,8 @@
       },
       "setup": {
         "card": "",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Bourgogne",
@@ -1956,58 +1966,72 @@
         "id": "castile",
         "name": "castile",
         "card": "002-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
         "provinces": [
           {
             "name": "Canarias",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "distantProvinces": [
           {
             "name": "Mexico",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "C. America",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Cuzco",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Florida",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Antilles",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "New Granada",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Quito",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Charcas",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Chile",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "La Plata",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Philippines",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "areas": [
@@ -2970,40 +2994,50 @@
         "id": "france",
         "name": "france",
         "card": "004-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
         "provinces": [
           {
             "name": "Paris",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Champagne",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Provence",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Lyon",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Bourgogne",
-            "large": true
+            "large": true,
+            "unrest": false
           },
           {
             "name": "Toulouse",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Montpellier",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Picardie",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "distantProvinces": [],
@@ -3593,6 +3627,8 @@
       },
       "setup": {
         "card": "",
+        "capital": null,
+        "cores": [],
         "provinces": [
           {
             "name": "Cuzco",
@@ -3612,7 +3648,7 @@
             "what": "Army 1: 1 Infantry"
           }
         ],
-        "colonists": 0,
+        "colonists": 1,
         "ruler": {
           "interregnum": true,
           "name": null,
@@ -5262,21 +5298,26 @@
         "id": "netherlands",
         "name": "netherlands",
         "card": "011-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Protestant",
         "provinces": [],
         "distantProvinces": [
           {
             "name": "Guyana",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Moluccas",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Timor",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "areas": [
@@ -6091,48 +6132,60 @@
         "id": "polish-lithuania",
         "name": "polish-lithuania",
         "card": "007-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Counter-Reformed",
         "provinces": [
           {
             "name": "Danzig",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Kulm",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Poznan",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Kalisz",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Sieradz",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Livland",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Riga",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Goldingen",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Edisanas",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Zaporoze",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "distantProvinces": [],
@@ -6521,26 +6574,32 @@
       "setup": null,
       "setup1618": {
         "id": "russia",
-        "name": "Russia",
+        "name": "russia",
         "card": "005-2",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Orthodox",
         "provinces": [
           {
             "name": "Sarai",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Astrakhan",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Ladoga",
-            "large": false
+            "large": false,
+            "unrest": false
           },
           {
             "name": "Olonets",
-            "large": false
+            "large": false,
+            "unrest": false
           }
         ],
         "distantProvinces": [],
@@ -6572,14 +6631,14 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Claim]: White Ruthenia, Eastern Ukraine; ",
+        "relations": "[Claim]: WHITE RUTHENIA; [Claim]: EASTERN UKRAINE",
         "merchants": [
           "Kazan",
           "Novgorod"
         ],
         "military": [
           {
-            "where": "moscov & ryazan",
+            "where": "MOSCOW & RYAZAN",
             "what": "Army 1: 2 Infantry, 1 Cavalry, 1 Artillery"
           }
         ],
@@ -6589,7 +6648,7 @@
           "name": null,
           "abilities": null
         },
-        "source": "scenarios/scenarios-iii-s3-03.md › 005-2"
+        "source": "scenarios/scenarios-...-S3-03.md › 005-2 1618"
       },
       "set": "1618",
       "source": "EU4/transcription/boards/realm-player-aid-eastern-europe.md:30",
@@ -6913,6 +6972,10 @@
       },
       "setup": {
         "card": "",
+        "capital": null,
+        "cores": [
+          "SICILY"
+        ],
         "provinces": [
           {
             "name": "Palermo",
@@ -6941,7 +7004,7 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "[Royal Marriage]: ›Naples; [Claim]: Sicily; ",
+        "relations": "[Royal Marriage]: ›Naples",
         "merchants": [
           "Genoa"
         ],
@@ -6965,6 +7028,8 @@
         "id": "spain",
         "name": "Spain",
         "card": "",
+        "capital": null,
+        "cores": [],
         "set": "1618",
         "religion": "Catholic",
         "provinces": [
@@ -6997,7 +7062,68 @@
             "large": false
           }
         ],
-        "distantProvinces": [],
+        "distantProvinces": [
+          {
+            "name": "Mexico",
+            "large": true,
+            "unrest": false
+          },
+          {
+            "name": "Central America",
+            "large": true,
+            "unrest": false
+          },
+          {
+            "name": "Cuzco",
+            "large": true,
+            "unrest": false
+          },
+          {
+            "name": "Mississippi",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Florida",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Antilles",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "New Granada",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Quito",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Charcas",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Chile",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "La Plata",
+            "large": false,
+            "unrest": false
+          },
+          {
+            "name": "Philippines",
+            "large": false,
+            "unrest": false
+          }
+        ],
         "areas": [
           "CASTILE",
           "LEON",
@@ -7024,7 +7150,7 @@
           }
         ],
         "imperialInfluence": [],
-        "relations": "",
+        "relations": "[Alliance]: ›France; [Royal Marriage]: ›France, ›Naples; [Claim]: Andalucia",
         "merchants": [
           "Sevilla",
           "N. America"
@@ -7053,9 +7179,16 @@
         ],
         "colonists": 0,
         "ruler": {
-          "interregnum": true,
-          "name": null,
-          "abilities": null
+          "name": "Felipe V",
+          "interregnum": false,
+          "abilities": {
+            "adm": 2,
+            "dip": 1,
+            "mil": 2
+          },
+          "mortality": "крест",
+          "battleDice": "3 Cavalry Dice",
+          "event": "402-1"
         },
         "source": "scenarios/scenarios-ii-s2-04.md › Player Realm Setups"
       },

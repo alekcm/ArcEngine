@@ -216,10 +216,12 @@ test('§9.2: Military Capacity ограничивает набор регуля�
     mat.monarch.mil = 9;
     mat.hasTakenTurn = false;
     state.turn.seat = 0;
-    const over = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 1 }] },
+    const over = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 4 }] },
         { seat: 0 });
     assert.equal(over.ok, false);
     assert.match(over.reason, /Military Capacity/);
+    const nextTurn = L.Rules.apply(state, { t: 'recruit', lines: [{ where: 'NAVARRE', type: 'infantry', count: 1 }] }, { seat: 0 });
+    assert.equal(nextTurn.ok, true, 'MC limits this Turn’s recruits, not the Units already deployed');
     // «Mercenaries are not limited by MC» (§9.2).
     mat.monarch.mil = 9;
     mat.hasTakenTurn = false;

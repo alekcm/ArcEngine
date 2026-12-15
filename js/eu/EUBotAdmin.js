@@ -18,7 +18,7 @@
 // Nothing is guessed: a node whose question the table cannot answer says so and
 // ends the page, which is what the printed "Perform second Action instead" and
 // "END TURN" are, seen from this side.
-/* global EU_DATA, EURulesData, EURules, EURebels, EUGeography, EUState, EUColonies, EUBotNaval */
+/* global EU_DATA, EURulesData, EURules, EURebels, EUGeography, EUState, EUColonies, EUBotNaval, EUTrade, EUNpr */
 
 const EUBotAdmin = {
     N: {
@@ -209,7 +209,7 @@ const EUBotAdmin = {
     unrestCount(state, realmId) {
         const mat = EUBotAdmin.matOf(state, realmId);
         if (!mat) return 0;
-        return EURebels.unrestAreas(mat).reduce((n, a) => n + (a.count || 0), 0);
+        return EURebels.unrestAreas(mat).reduce((n, a) => n + (a.unrest || 0), 0);
     },
 
     /** The Towns of the Opponent that can take the Covert Action's Unrest. */
@@ -264,50 +264,83 @@ const EUBotAdmin = {
      * @returns {string[]} the Territories, sorted
      */
     territoriesNextToTowns(state, mat) {
-        const K = EUColonies;
-        const own = K.ownAreas(state, mat);
-        const mine = new Set((mat.claims || []).map(c => K.upper(c)));
-        return K.territories(state)
-            .filter(([name, n]) => n === 1 && !mine.has(name) && K.vacant(state, name))
-            .filter(([name]) => [...K.near(state, name)].some(a => own.has(a)))
-            .map(([name]) => name).sort();
+        return this.discoveryTargets(state, { ...mat, armies: [] }, 1).map(t => t.id);
     },
-
-    /** Node 4: the same, next to one of the Realm's Ships (a Sea Zone it holds). */
     territoriesNextToShips(state, mat) {
-        const K = EUColonies;
-        const mine = new Set((mat.claims || []).map(c => K.upper(c)));
-        const zones = new Set(EUBotNaval.zones(state, mat));
-        return K.territories(state)
-            .filter(([name, n]) => n === 1 && !mine.has(name) && K.vacant(state, name))
-            .filter(([name]) => {
-                const sea = K.seaZones(state).ports.find(p => K.upper(p.area) === K.upper(name));
-                return !!sea && (sea.seas || []).some(z => zones.has(K.upper(z)));
-            })
-            .map(([name]) => name).sort();
+        return this.discoveryTargets(state, { ...mat, towns: [], colonies: [] }, 1).map(t => t.id);
     },
 
-    /** Node 4's "Can place a Ship in a Sea Zone where it can Explore?" — a Zone next to a Territory. */
+    /** A Bot must discover next to an actual Town or Ship, never Influence alone. */
+    discoveryTargets(state, mat, number = null) {
+        const own = new Set((mat.towns || []).map(t => t.area || EUNpr.areaName(t.name, state))
+            .concat((mat.colonies || []).map(c => c.area)).map(EUColonies.upper));
+        const ships = new Set(EUBotNaval.zones(state, mat)), claims = new Set((mat.claims || []).map(EUColonies.upper));
+        const near = area => [...EUColonies.near(state, area)].some(a => own.has(a)) || own.has(area);
+        const bySea = area => EUColonies.hasQftNW(mat) && [...EUColonies.seasOfArea(area, state)].some(z => ships.has(z));
+        if (number !== null) return EUColonies.territories(state).filter(([area, n]) => n === number && !claims.has(area)
+            && EUColonies.vacant(state, area) && !EURules.isOffLimits(state, area) && (near(area) || bySea(area)))
+            .map(([area]) => ({ id: area, area, territory: true })).sort((a, b) => a.id.localeCompare(b.id));
+        return Object.values(EUGeography.snapshot(state).provinces)
+            .filter(p => EUGeography.area(p.area, state)?.distant && !EURules.isOffLimits(state, p.area)
+                && !claims.has(EUColonies.upper(p.name)) && !claims.has(p.area) && !own.has(p.area) && (near(p.area) || bySea(p.area)))
+            .map(p => ({ id: p.name, area: p.area, territory: false, near: near(p.area),
+                tax: EUNpr.baseTax(state, EURules.provinceOwnerId(state, p.name)) || 0 }))
+            .sort((a, b) => Number(b.near) - Number(a.near) || b.tax - a.tax || a.id.localeCompare(b.id));
+    },
+
+    newExplorableZones(state, mat) {
+        const claims = new Set((mat.claims || []).map(EUColonies.upper));
+        const own = new Set((mat.towns || []).map(t => t.name).concat((mat.colonies || []).map(c => c.area)).map(EUColonies.upper));
+        const targets = EUGeography.snapshot(state).areas.filter(a => a.distant && !claims.has(a.name) && !own.has(a.name)
+            && !EURules.isOffLimits(state, a.name) && (Number.isFinite(a.territory) ? EUColonies.vacant(state, a.name)
+                : (a.provinces || []).some(p => !own.has(EUColonies.upper(p.name || p)) && !claims.has(EUColonies.upper(p.name || p)))));
+        return [...new Set(targets.flatMap(a => [...EUColonies.seasOfArea(a.name, state)]))];
+    },
+
+    placementZones(state, mat) {
+        const mine = new Set(EUBotNaval.zones(state, mat));
+        return [...new Set(EUBotNaval.portZones(state, mat).concat([...mine].flatMap(z => EUBotNaval.near(state, z))))]
+            .filter(z => !mine.has(z) && !EURules.isOffLimits(state, z))
+            .filter(z => EUColonies.hasQftNW(mat) || !EUBotNaval.distantZone(state, z)).sort();
+    },
+
+    /** Node 4: prefer a newly reachable Distant Trade Node, then alphabetical. */
     exploreShipZone(state, mat) {
-        const K = EUColonies;
-        const zones = new Set(EUBotNaval.zones(state, mat));
-        const near = new Set();
-        for (const z of zones) for (const n of EUBotNaval.near(state, z)) near.add(n);
-        for (const z of EUBotNaval.portZones(state, mat)) near.add(z);
-        const explorable = EUBotNaval.explorableZones(state);
-        return [...near].filter(z => !zones.has(z) && explorable.includes(z)).sort()[0] || null;
+        if (this.placedShip(state, mat)) return null;
+        const targets = new Set(this.newExplorableZones(state, mat));
+        const known = new Set(EUBotNaval.zones(state, mat).flatMap(z => EUGeography.sea(z)?.nodes || []));
+        const fresh = z => (EUGeography.sea(z)?.nodes || []).some(n => !known.has(n));
+        return this.placementZones(state, mat).filter(z => targets.has(z))
+            .sort((a, b) => Number(fresh(b)) - Number(fresh(a)) || a.localeCompare(b))[0] || null;
     },
 
     /** Node 9: the Colonial Claims connected to the Capital by Towns and Ships. */
     connectedClaims(state, mat) {
-        const K = EUColonies;
-        return K.colonialClaims(state, mat).filter(c => K.connected(state, mat, c));
+        return EUColonies.colonialClaims(state, mat).filter(c => EUColonies.connected(state, mat, c));
     },
 
-    /** Node 8/9's second question: "Could placing a Ship bring Bot closer?" — any Zone it may take. */
-    helpZone(state, mat) {
-        return EUBotAdmin.exploreShipZone(state, mat);
+    /** A shortest path toward a new explorable zone (node 8), or a Claim
+     * connection (node 9). The first placed token must join the current chain. */
+    helpZone(state, mat, connect = false) {
+        if (this.placedShip(state, mat)) return null;
+        const targets = connect ? EUColonies.colonialClaims(state, mat).flatMap(c => [...EUColonies.seasOfArea(c, state)]) : this.newExplorableZones(state, mat);
+        if (!targets.length) return null;
+        const distance = start => {
+            const q = [[start, 0]], seen = new Set([start]);
+            for (let i = 0; i < q.length; i++) {
+                const [z, d] = q[i]; if (targets.includes(z)) return d;
+                for (const n of EUBotNaval.near(state, z)) if (!seen.has(n)) { seen.add(n); q.push([n, Number(d) + 1]); }
+            }
+            return Infinity;
+        };
+        const best = Math.min(...EUBotNaval.zones(state, mat).map(distance),
+            ...EUBotNaval.portZones(state, mat).map(z => distance(z) + 1));
+        const choices = this.placementZones(state, mat).map(zone => ({ zone, distance: distance(zone) }))
+            .filter(r => r.distance < best && (connect || r.distance <= EURulesData.BOT.EXPLORE_SHIP_REACH))
+            .sort((a, b) => a.distance - b.distance || a.zone.localeCompare(b.zone));
+        return choices[0]?.zone || null;
     },
+
 };
 
 /**
@@ -467,7 +500,7 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
                         why: 'узлы 2-4: кубов ' + have + ' из ' + need + ' — карта откладывается' };
                 }
                 const milestone = A.milestoneFor(state, target);
-                if (milestone && !milestone.scored.includes(seat)) {
+                if (milestone && !milestone.scored.includes(Number(Object.keys(state.mats).find(k => state.mats[k] === mat)))) {
                     return { step: 'scoreFocus', focus: target, milestone: milestone.id,
                         power: EURulesData.BOT.FOCUS_MILESTONE_POWER, next: null,
                         why: 'узлы 2-4: веха «' + milestone.title + '» — счёт и 2 силы' };
@@ -558,8 +591,8 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
                     why: 'узел 3: идея не исследована — бесплатное исследование и конец хода' };
             }
             // 4. "Vacant Territory with a \"1\" adjacent to Bot's Ships? Yes → 5.
-            //    No → Can place a Ship where it can Explore? Yes → place it → END
-            //    TURN. No → 8."
+            //    No → Can place a Ship where it can Explore? Yes → place it → 5
+            //    (a Naval Battle instead ends the Turn). No → 8."
             case N.VACANT_SHIP: {
                 const list = A.territoriesNextToShips(state, mat);
                 if (list.length) {
@@ -571,79 +604,45 @@ EUBotAdmin.walk = function walk(state, mat, which, node, turn, opened) {
                 }
                 const zone = A.exploreShipZone(state, mat);
                 if (zone) {
-                    return { step: 'sail', zone, next: null,
-                        why: 'узел 4: корабль в ' + zone + ' открывает исследование — конец хода' };
+                    return { step: 'sail', zone, next: N.ROLL, explore: true,
+                        why: 'узел 4: корабль в ' + zone + ' открывает исследование — к броску' };
                 }
                 return { step: 'goto', next: N.SHIP_HELP, why: 'узел 4: искать нечем и ставить некуда — к узлу 8' };
             }
             // 5. "Roll Exploration die: 1 or 2 → 6. 2 [skull] or 3 [skull] → pay 1
             //    [Bot Power] → 6, or remove a Ship and END TURN."
-            case N.ROLL: {
-                if (!Number.isFinite(mat.exploreRoll)) {
-                    const faces = K.DIE_FACES;
-                    mat.exploreRoll = faces[EUState.pick(state, faces.length)];
-                }
-                const face = mat.exploreRoll;
-                if (!face.hazard) return { step: 'goto', next: N.MATCH,
-                    why: 'узел 5: бросок ' + face.n + ' — к узлу 6' };
-                const left = (mat.botPower || 0) - (mat.botSpent || 0);
-                if (left >= B.EXPLORE_HAZARD_POWER) {
-                    return { step: 'goto', next: N.MATCH,
-                        why: 'узел 5: ' + face.n + ' с черепом — 1 сила и бросок считается' };
-                }
-                return { step: 'hazard', next: null,
-                    why: 'узел 5: ' + face.n + ' с черепом, силы нет — корабль снимается, конец хода' };
-            }
-            // 6. "Roll matches eligible Territory? Yes → Place [Claim] … Score 2
-            //    [Prestige] → 7. No → Any eligible Distant Provinces to discover?
-            //    … → 7 / 8."
+            case N.ROLL:
+                return { step: 'rollExplore', next: N.MATCH, why: 'узел 5: бросить кубик исследования на сервере' };
             case N.MATCH: {
                 const face = mat.exploreRoll;
-                const found = K.discoverable(state, mat, face.n, face.hazard);
-                if (found.length) {
-                    return { step: 'claim', area: found[0], number: face.n, next: null,
-                        why: 'узел 6: бросок ' + face.n + ' — территория ' + found[0] + ', щит и 2 престижа' };
-                }
-                return { step: 'claim', area: null, number: face.n, next: null,
-                    why: 'узел 6: совпадений нет — дальняя провинция, если есть подходящая' };
+                if (!face) return { step: 'goto', next: N.ROLL, why: 'сначала нужен бросок исследования' };
+                const territory = A.discoveryTargets(state, mat, face.n)[0];
+                const province = !territory && A.discoveryTargets(state, mat)[0];
+                const target = territory || province;
+                if (target) return { step: 'claim', area: target.id, next: null, why: 'узел 6: открытие ' + target.id };
+                return { step: 'goto', next: N.SHIP_HELP, why: 'узел 6: нет допустимых открытий — к узлу 8' };
             }
-            // 7/8: the page's own closes. A claim ends the Turn; the connection
-            // Question decides between them.
             case N.SPREAD:
             case N.SHIP_HELP: {
-                return { step: 'goto', next: N.CONNECTED, why: 'узел ' + node + ' — к узлу 9' };
+                const zone = A.helpZone(state, mat);
+                if (zone) return { step: 'sail', zone, next: null, why: 'узел 8: продлить путь к исследуемой зоне' };
+                return { step: 'goto', next: N.CONNECTED, why: 'узел 8: корабль не приближает — к узлу 9' };
             }
-            // 9. "Any Colonial [Claim] connected to Capital Area through a chain of
-            //    Areas with Bot's [Towns] and/or Ships? Yes → Has 2+ [Colonists]?
-            //    Yes → COLONIZE. No → Gain 1 [Bot Power] + 1 [Colonist] → END TURN.
-            //    No → Could placing a Ship bring Bot closer? Yes → 10. No → Score
-            //    [Prestige] = 2 + [Colonists], discard Colonists + Claims → END TURN."
             case N.CONNECTED: {
                 const connected = A.connectedClaims(state, mat);
                 if (connected.length) {
-                    if ((mat.colonists || 0) >= EURulesData.COLONIES.COLONIZE_COST) {
-                        return { step: 'goto', next: N.PLACE,
-                            why: 'узел 9: щит ' + connected[0] + ' связан, колонистов хватает — Colonize' };
-                    }
-                    return { step: 'gain', next: null,
-                        why: 'узел 9: связный щит есть, колонистов мало — 1 сила и 1 колонист' };
+                    if ((mat.colonists || 0) >= B.COLONIZE_MIN) return { step: 'colonize', area: connected[0], next: null,
+                        why: 'узел 9: связный щит и 2+ колониста — COLONIZE' };
+                    return { step: 'gain', next: null, why: 'узел 9: связный щит, мало колонистов — 1 сила и 1 колонист' };
                 }
-                const zone = A.helpZone(state, mat);
-                if (zone) {
-                    return { step: 'goto', next: N.PLACE,
-                        why: 'узел 9: щит не связан — корабль в ' + zone + ' может приблизить' };
-                }
-                return { step: 'close', next: null,
-                    why: 'узел 9: связать нечем — престиж 2 + колонисты, щиты снимаются' };
+                const zone = A.helpZone(state, mat, true);
+                if (zone) return { step: 'sail', zone, next: null, why: 'узел 9: продлить соединение к колониальному щиту' };
+                return { step: 'close', next: null, why: 'узел 9: связать нечем — престиж 2 + колонисты, щиты снимаются' };
             }
-            // 10. "Place Ship in a Sea Zone that qualifies → … → END TURN."
             case N.PLACE: {
-                const zone = A.exploreShipZone(state, mat);
-                if (zone) {
-                    return { step: 'sail', zone, next: null,
-                        why: 'узел 10: корабль в ' + zone + ' — конец хода' };
-                }
-                return { step: 'close', next: null, why: 'узел 10: зоны нет — щиты и колонисты снимаются' };
+                const zone = A.helpZone(state, mat) || A.helpZone(state, mat, true);
+                return zone ? { step: 'sail', zone, next: null, why: 'узел 10: выставить корабль' }
+                    : { step: 'close', next: null, why: 'узел 10: подходящей зоны нет' };
             }
             default:
                 return null;

@@ -1,0 +1,121 @@
+// Shared presentation for server-authored Mission rewards and Event decisions.
+// This module knows no rules, costs, targets or private state: it renders only
+// the recipient's view and sends the selection back for server validation.
+/** @satisfies {Record<string, any>} */
+const EUContentUI = {
+    escape(value) {
+        return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+        })[ch]);
+    },
+    form(decision, command, id, disabled = false) {
+        const esc = value => this.escape(value), variants = decision && decision.variants || [];
+        return `<form class="content-choice" data-content-form="${esc(command)}" data-content-id="${esc(id)}" ${decision.token == null ? '' : `data-content-decision="${esc(decision.token)}"`}>
+            ${decision.text ? `<p class="content-instruction">${esc(decision.text)}</p>` : ''}
+            ${variants.map((v, index) => `<fieldset data-content-variant="${esc(v.id)}" ${index ? 'hidden' : ''}>
+                <legend>${esc(v.label || 'Без дополнительного действия')}</legend>
+                ${(v.choices || []).map(c => `<div class="content-targets" ${c.when ? `data-content-when="${esc(c.when.key)}" data-content-when-value="${esc(c.when.value)}"` : ''}><span>${esc(c.label)}</span>${Array.from({ length: c.count }, (_, n) =>
+                    `<label>${c.count > 1 ? `Цель ${n + 1}` : 'Цель'}<select data-content-target="${esc(c.key)}" ${index ? 'disabled' : ''} ${!c.optional || n < (c.minimum || 0) ? 'required' : ''}>
+                    ${c.optional || c.options.length > 1 ? `<option value="">${c.optional ? 'Не выбирать' : 'Выберите…'}</option>` : ''}
+                    ${c.options.map(o => `<option value="${esc(o)}">${esc((c.labels || {})[o] || o)}</option>`).join('')}</select></label>`).join('')}
+                    ${!c.count ? '<small>Нет применимых целей.</small>' : ''}</div>`).join('')}
+                ${v.action ? `<div class="content-action" data-action-command="${esc(v.action.command)}"><div data-action-group>${v.action.fields.map(f => this.actionField(f)).join('')}</div></div>` : ''}
+            </fieldset>`).join('')}
+            <label>Вариант<select data-content-reward ${variants.length ? '' : 'disabled'}>${variants.map(v =>
+                `<option value="${esc(v.id)}">${esc(v.label || 'Без дополнительного действия')}</option>`).join('')}</select></label>
+            <button type="submit" class="primary" ${disabled || !variants.length ? 'disabled' : ''}>Подтвердить выбор</button>
+            <small class="content-error" role="status" aria-live="polite"></small>
+        </form>`;
+    },
+    actionField(field) {
+        const esc = v => this.escape(v), label = field.label || ({ lines: 'Отряды', type: 'Тип', where: 'Место', count: 'Количество', mercenary: 'Наёмники', from: 'Откуда', to: 'Куда', realm: 'Держава', area: 'Область', rerolls: 'Перебросы', ship: 'Движение корабля' })[field.name] || field.name;
+        const attr = `data-action-field="${esc(field.name)}" data-action-kind="${esc(field.kind || 'select')}"`;
+        if (field.kind === 'rows') return `<div ${attr}><span>${esc(label)}</span><div data-action-rows><div data-action-row><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div><button type="button" data-action-remove>Убрать строку</button></div></div><button type="button" data-action-add>Добавить строку</button></div>`;
+        if (field.kind === 'optionalObject') return `<div ${attr}><label><input type="checkbox" data-action-enabled>${esc(label)}</label><div data-action-group>${field.columns.map(f => this.actionField(f)).join('')}</div></div>`;
+        if (field.kind === 'set') return `<label ${attr}>${esc(label)}<select data-action-value multiple ${field.optional ? '' : 'required'}>${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels || {})[o] || o)}</option>`).join('')}</select></label>`;
+        if (field.kind === 'bool') return `<label ${attr}><input type="checkbox" data-action-value>${esc(label)}</label>`;
+        if (field.kind === 'number') return `<label ${attr}>${esc(label)}<input data-action-value type="number" step="1" min="${esc(field.min)}" ${field.max == null ? '' : `max="${esc(field.max)}"`} value="${esc(field.min || 0)}" required></label>`;
+        return `<label ${attr}>${esc(label)}<select data-action-value required>${(field.options || []).length > 1 ? '<option value="">Выберите…</option>' : ''}${(field.options || []).map(o => `<option value="${esc(o)}">${esc((field.labels || {})[o] || o)}</option>`).join('')}</select></label>`;
+    },
+    readAction(group) {
+        const out = {};
+        for (const field of Array.from(group.children).filter(el => el.dataset.actionField)) {
+            const kind = field.dataset.actionKind, name = field.dataset.actionField;
+            if (kind === 'rows') out[name] = Array.from(field.querySelector('[data-action-rows]').children).map(row => this.readAction(row.querySelector('[data-action-group]')));
+            else if (kind === 'optionalObject') { if (field.querySelector('[data-action-enabled]').checked) out[name] = this.readAction(field.querySelector('[data-action-group]')); }
+            else { const input = field.querySelector('[data-action-value]'); out[name] = kind === 'set' ? Array.from(input.selectedOptions).map(o => o.value) : kind === 'bool' ? input.checked : kind === 'number' ? Number(input.value) : input.value; }
+        }
+        return out;
+    },
+    missions(view) {
+        const esc = value => this.escape(value), missions = view && view.missions;
+        if (!missions) return '';
+        return `${(view.displayActions || []).map(d => `<section class="content-display"><h3>${esc(d.title)} · ${d.remaining}</h3>${this.form(d.decision, 'useDisplay', d.id)}</section>`).join('')}<section class="content-missions"><h3>Миссии · ${missions.hand.length}/${missions.size}</h3>
+            <small>${missions.tiered ? 'Миссии сценария: выполните хотя бы одну миссию предыдущего уровня.' : 'Рука и выбор награды видны только вам. Новые миссии выбираются в фазе добора.'}</small>
+            ${missions.hand.map(m => `<article class="content-mission"><h4>${esc(m.title)} <span>+${m.prestige}</span></h4>
+                <p>${esc(m.requirement)}</p><p class="content-reward">${esc(m.reward && m.reward.text)}</p>
+                <p>${m.met === true ? 'Условия выполнены сейчас' : m.met === false ? 'Условия ещё не выполнены' : 'Проверка условия пока недоступна'}</p>
+                ${m.reward && m.reward.supported ? `<details><summary>Выбрать награду</summary>${this.form(m.reward, 'scoreMission', m.id, !missions.canScore || m.met !== true)}</details>` : '<p>Полная награда пока не поддерживается.</p>'}
+            </article>`).join('')}
+            ${missions.canReplace && missions.candidates.length ? `<form class="content-replace" data-mission-replace>
+                <label>Обмен / добор<select data-mission-out>${missions.hand.length < missions.size ? '<option value="">Заполнить свободное место</option>' : ''}${missions.hand.map(m => `<option value="${esc(m.id)}">Обменять: ${esc(m.title)}</option>`).join('')}</select></label>
+                <label>Новая миссия<select data-mission-in required><option value="">Выберите…</option>${missions.candidates.map(m => `<option value="${esc(m.id)}">${esc(m.title)} · +${m.prestige}</option>`).join('')}</select></label>
+                <button type="submit">Выбрать миссию</button></form>` : ''}
+        </section>`;
+    },
+    event(view) {
+        const pending = view && view.eventResolution;
+        if (!pending) return '';
+        const esc = value => this.escape(value);
+        const seat = (view.seats || []).find(s => s.seat === pending.seat);
+        return `<section class="content-event" aria-live="polite"><h3>${esc(pending.title)}</h3>
+            <p>${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && seat.name || pending.seat)}</p>
+            ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : ''}</section>`;
+    },
+    bind(root, send) {
+        for (const form of root.querySelectorAll('[data-content-form]')) {
+            const change = () => {
+                const reward = form.querySelector('[data-content-reward]').value;
+                for (const field of form.querySelectorAll('[data-content-variant]')) {
+                    field.hidden = field.dataset.contentVariant !== reward;
+                    for (const input of field.querySelectorAll('select, input, button')) input.disabled = field.hidden;
+                    for (const target of field.querySelectorAll('[data-content-when]')) {
+                        const dependency = Array.from(field.querySelectorAll('[data-content-target]')).find(i => i.dataset.contentTarget === target.dataset.contentWhen);
+                        target.hidden = dependency?.value !== target.dataset.contentWhenValue;
+                        for (const input of target.querySelectorAll('select, input')) input.disabled = field.hidden || target.hidden;
+                    }
+                    for (const object of field.querySelectorAll('[data-action-kind="optionalObject"]')) for (const input of object.querySelector('[data-action-group]').querySelectorAll('select, input')) input.disabled = field.hidden || !object.querySelector('[data-action-enabled]').checked;
+                }
+            };
+            form.querySelector('[data-content-reward]').addEventListener('change', change);
+            for (const target of form.querySelectorAll('[data-content-target]')) target.addEventListener('change', change);
+            for (const enabled of form.querySelectorAll('[data-action-enabled]')) enabled.addEventListener('change', change);
+            form.addEventListener('click', event => {
+                const button = event.target.closest('button'); if (!button) return;
+                if (button.hasAttribute('data-action-add')) { const list = button.parentElement.querySelector('[data-action-rows]'); list.appendChild(list.firstElementChild.cloneNode(true)); change(); }
+                if (button.hasAttribute('data-action-remove')) { const row = button.closest('[data-action-row]'); if (row.parentElement.children.length > 1) row.remove(); }
+            });
+            change();
+            form.addEventListener('submit', event => {
+                event.preventDefault();
+                const reward = form.querySelector('[data-content-reward]').value, targets = {};
+                for (const input of form.querySelectorAll('[data-content-target]')) {
+                    if (input.disabled || !input.value) continue;
+                    (targets[input.dataset.contentTarget] = targets[input.dataset.contentTarget] || []).push(input.value);
+                }
+                const t = form.dataset.contentForm, id = form.dataset.contentId;
+                const active = Array.from(form.querySelectorAll('[data-content-variant]')).find(field => !field.hidden);
+                const action = active && active.querySelector('[data-action-command]');
+                send({ t, ...(t === 'answerEvent' ? { event: id } : t === 'playCard' ? { instance: id } : { id }), reward, targets,
+                    ...(form.dataset.contentDecision == null ? {} : { decision: Number(form.dataset.contentDecision) }),
+                    ...(action ? { action: { t: action.dataset.actionCommand, ...this.readAction(action.querySelector('[data-action-group]')) } } : {}) });
+            });
+        }
+        for (const form of root.querySelectorAll('[data-mission-replace]')) form.addEventListener('submit', event => {
+            event.preventDefault();
+            const id = form.querySelector('[data-mission-out]').value;
+            send({ t: 'swapMission', ...(id ? { id } : {}), replacement: form.querySelector('[data-mission-in]').value });
+        });
+    },
+};
+if (typeof module !== 'undefined') module.exports = EUContentUI;

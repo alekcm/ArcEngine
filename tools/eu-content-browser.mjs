@@ -1,0 +1,268 @@
+// Real Chromium + socket-server regression. Run the server separately, then:
+// NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
+// Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
+// dependencies or screenshots are committed. This checks UI wiring, not every
+// printed alternative of every card.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+import { contentTable, beginEvent, answer, success } from '../tests/eu-content-support.mjs';
+const require = createRequire(import.meta.url);
+const { chromium: pw } = require('playwright');
+const chromium = process.env.CHROMIUM_PATH ? null : require('@sparticuz/chromium').default;
+const output = process.env.EU_BROWSER_OUT || '.arena/content-audit/browser'; fs.mkdirSync(output, { recursive: true });
+const url = process.env.EU_BROWSER_URL || 'http://127.0.0.1:8090/';
+const browser = await pw.launch({ headless: true, executablePath: process.env.CHROMIUM_PATH || await chromium.executablePath(), args: [...(chromium?.args || []), '--enable-webgl'] });
+const errors = [], notes = [], pages = [];
+function note(stage, result) { notes.push({ stage, result }); console.log(stage, JSON.stringify(result)); }
+async function open(viewport = { width: 1440, height: 960 }) {
+    const p = await browser.newPage({ viewport }); pages.push(p); p.setDefaultTimeout(60000);
+    p.on('pageerror', e => errors.push(e.stack));
+    p.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    p.on('response', r => { if (r.status() >= 400) errors.push(r.status() + ' ' + r.url()); });
+    await p.goto(url, { waitUntil: 'load', timeout: 120000 });
+    await p.waitForFunction(() => document.querySelector('#eu-loading')?.style.display === 'none', null, { timeout: 120000 });
+    await p.evaluate(() => { window.rejections = []; window.confirmations = []; EUNet.on('rejected', r => rejections.push(r)); EUNet.on('ack', a => confirmations.push(a)); });
+    return p;
+}
+async function pause(p) { await p.evaluate(() => EUWorld3D.engine.stopRenderLoop()); }
+async function intent(p, f) {
+    const before = await p.evaluate(() => ({ n: EUNet.n, rejected: rejections.length })); await f();
+    await p.waitForFunction(b => confirmations.some(a => a.n > b.n) || rejections.length > b.rejected, before);
+    assert.equal(await p.evaluate(() => rejections.length), before.rejected, JSON.stringify(await p.evaluate(() => rejections)));
+}
+async function load(p, P) {
+    await p.evaluate(() => EUNet.create('Fixture', 'S2-01'));
+    await p.waitForFunction(() => EUNet.code && EUGame3D.view?.phase === 'lobby');
+    await p.evaluate(save => EUNet.load(save), P.State.toSave(P.s));
+    await p.waitForFunction(() => confirmations.some(a => a.cmd === 'load'));
+}
+function dipFixture() {
+    const P = contentTable(['castile', 'france']), m = P.s.mats[0];
+    m.alliances = ['venice']; m.marriages = ['venice']; P.s.mats[1].influence = [];
+    m.influence = [{ area: 'VENETIA', value: 5 }, { area: 'LOMBARDY', value: 2 }, { area: 'DALMATIA', value: 2 }, { area: 'AEGEAN ARCHIPELAGO', value: 3 }];
+    P.s.mats[1].towns.push({ name: 'Creta', area: 'AEGEAN ARCHIPELAGO', size: 'small', unrest: false });
+    P.s.hands[0].push({ id: 'DIP-07-1', instance: 'browser-dip07', paid: true });
+    P.s.decks.DIP.draw = P.s.decks.DIP.draw.filter(id => id !== 'DIP-07-1');
+    return P;
+}
+try {
+    const solo = await open();
+    const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
+    assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
+    await solo.locator('[data-lobby-scenario]').selectOption('S2-07');
+    assert.equal(await solo.locator('[data-realm-pick=austria]').isEnabled(), false);
+    assert.equal(await solo.locator('[data-realm-pick=france]').isEnabled(), false);
+    await solo.locator('[data-lobby-start]').click();
+    await solo.waitForFunction(() => EUGame3D.view?.phase === 'play');
+    const initial = await solo.evaluate(() => ({ scenario: EUGame3D.view.opts.scenario, player: EUGame3D.player, missions: EUGame3D.view.missions.hand.length,
+        cards: EUGame3D.view.hand.map(c => c.id), realms: EUGame3D.view.seats.map(s => s.realm), board: EUGame3D.map.year }));
+    assert.deepEqual(initial, { scenario: 'S2-07', player: 'ulm', missions: 3, cards: ['DIP-05-1', 'DIP-07-1'], realms: ['ulm', 'austria', 'france'], board: 1444 });
+    await solo.locator('[data-tab=missions]').click();
+    assert.equal(await solo.locator('.content-mission').count(), 3);
+    await solo.screenshot({ path: path.join(output, 'ulm-missions.png'), timeout: 90000 });
+    assert.deepEqual(await solo.evaluate(() => rejections), []); note('SOLO-START', initial); await pause(solo); await solo.close();
+
+    const historic = await open();
+    await historic.locator('[data-lobby-scenario]').selectOption('S1-05');
+    await historic.locator('[data-realm-pick=castile]').click();
+    await historic.locator('[data-lobby-start]').click();
+    await historic.waitForFunction(() => EUGame3D.view?.setupPower && !EUGame3D._pendingStart);
+    assert.equal(await historic.locator('[data-lobby-start]').isEnabled(), false);
+    for (const [key, n] of Object.entries({ adm: 2, dip: 1, mil: 0 })) await historic.locator(`[data-setup-power=${key}]`).fill(String(n));
+    await intent(historic, () => historic.locator('[data-setup-power-apply]').click());
+    await historic.locator('[data-lobby-start]').click();
+    await historic.waitForFunction(() => EUGame3D.view?.phase === 'play');
+    const h = await historic.evaluate(() => ({ scenario: EUGame3D.view.opts.scenario, board: EUGame3D.map.year, missions: EUGame3D.view.missions.hand.length,
+        monarch: EUGame3D.view.mats[0].monarch, towns: EUGame3D.map.provinces.map(p => p.name), events: EUGame3D.view.events.cards.length, areasOnly: !EUWorld3D.scene.meshes.some(m => /^province:|provinceEngraving/.test(m.name)) }));
+    assert.equal(await historic.locator('[data-turn-age]').textContent(), 'ЭПОХА III');
+    assert.equal(h.board, 1618); assert.equal(h.missions, 0); assert.equal(h.events, 4); assert.equal(h.areasOnly, true);
+    assert.deepEqual(h.monarch, { adm: 5, dip: 4, mil: 3 }); assert.ok(h.towns.includes('Osterode')); assert.equal(h.towns.includes('Marienburg'), false);
+    await historic.screenshot({ path: path.join(output, '1618-map.png'), timeout: 90000 });
+    assert.deepEqual(await historic.evaluate(() => rejections), []); note('1618-START', { ...h, towns: h.towns.length }); await pause(historic); await historic.close();
+
+    const handPage = await open(); await load(handPage, dipFixture());
+    await handPage.locator('[data-card-open=browser-dip07]').click();
+    const form = handPage.locator('[data-content-form=playCard]');
+    await form.locator('[data-content-reward]').selectOption('venice:vassalize');
+    const pay = form.locator('[data-content-target=pay]');
+    assert.equal(await pay.count(), 5);
+    for (let i = 0; i < 5; i++) await pay.nth(i).selectOption(i < 4 ? 'VENETIA' : 'LOMBARDY');
+    const dependent = form.locator('[data-content-when="vassal:naxos"]');
+    assert.equal(await dependent.isVisible(), false);
+    await form.locator('[data-content-target="vassal:naxos"]').selectOption('take');
+    assert.equal(await dependent.isVisible(), true); assert.equal(await dependent.locator('select').isEnabled(), true);
+    await dependent.locator('select').selectOption('AEGEAN ARCHIPELAGO');
+    await form.locator('[data-content-target="vassal:naxos"]').selectOption('none');
+    assert.equal(await dependent.isVisible(), false); assert.equal(await dependent.locator('select').isEnabled(), false);
+    await form.locator('[data-content-target="vassal:naxos"]').selectOption('take');
+    await intent(handPage, () => form.locator('button[type=submit]').click());
+    await handPage.waitForFunction(() => EUGame3D.view.hand.length === 0);
+    assert.ok(await handPage.evaluate(() => EUGame3D.view.mats[0].vassals.some(t => t.name === 'Naxos')));
+    assert.equal(await handPage.locator('#eu-card-dialog').isVisible(), false);
+    note('PRIVATE-CARD-FORM', { conditionalPayment: true, actualServerCommand: true }); await pause(handPage); await handPage.close();
+
+    // Multi-select Province and optional per-die selectors are actual DOM inputs,
+    // not a hand-crafted socket command disguised as a UI test.
+    const S = contentTable(['venice', 'france']); S.s.mats[0].monarch.mil = 5;
+    S.s.mats[0].armies = [{ where: 'NAPLES', units: [{ type: 'infantry', count: 4 }] }];
+    S.s.mats[0].units = [{ where: 'NAPLES', type: 'infantry', count: 4 }];
+    S.s.wars = [{ attacker: 'venice', defender: 'naples' }];
+    beginEvent(S, '114-1', 'B'); success(answer(S, '0')); success(answer(S, 'yes'));
+    const siegePage = await open(); await load(siegePage, S);
+    const siegeForm = siegePage.locator('[data-content-form=answerEvent]');
+    await siegeForm.locator('[data-content-reward]').selectOption('siege');
+    const siege = siegeForm.locator('[data-content-variant=siege]');
+    await siege.locator('[data-action-field=where] select').selectOption('NAPLES');
+    await siege.locator('[data-action-field=provinces] select').selectOption(['Napoli', 'Bari']);
+    assert.equal(await siege.locator('[data-action-field=provinces] option:checked').count(), 2);
+    await intent(siegePage, () => siegeForm.locator('button[type=submit]').click());
+    await siegePage.waitForFunction(() => !EUGame3D.view.eventResolution);
+    assert.deepEqual(await siegePage.evaluate(() => EUGame3D.view.mats[0].occupied.map(t => t.name).sort()), ['Bari', 'Napoli']);
+    assert.equal(await siegePage.evaluate(() => EUGame3D.view.mats[0].monarch.mil), 2);
+    note('GRANTED-SIEGE', { multiSelect: true, initialMilFree: true, extraMilPaid: 3 }); await pause(siegePage); await siegePage.close();
+
+    const D = contentTable(['sweden', 'france']); D.s.turn.age = 3;
+    for (const seat of [0, 1]) {
+        const where = seat ? 'GÖTALAND & SKÅNE' : 'SVEALAND';
+        D.s.mats[seat].armies = [{ where, units: [{ type: 'infantry', count: 12 }] }];
+        D.s.mats[seat].units = [{ where, type: 'infantry', count: 12 }];
+    }
+    D.s.wars = [{ attacker: 'sweden', defender: 'france' }]; beginEvent(D, '309-2', 'B'); success(answer(D, 'yes'));
+    const dicePage = await open(); await load(dicePage, D);
+    const diceForm = dicePage.locator('[data-content-form=answerEvent]'), activation = diceForm.locator('[data-content-variant=perform]');
+    await activation.locator('[data-action-field=from] select').selectOption('SVEALAND');
+    await activation.locator('[data-action-field=to] select').selectOption('GÖTALAND & SKÅNE');
+    const extras = activation.locator('[data-action-field=battleDice]');
+    assert.equal(await extras.locator('select:disabled').count(), 3);
+    await extras.locator('[data-action-enabled]').check();
+    for (const [i, kind] of ['infantry', 'cavalry', 'artillery'].entries()) await extras.locator('select').nth(i).selectOption(kind);
+    await intent(dicePage, () => diceForm.locator('button[type=submit]').click());
+    await dicePage.waitForFunction(() => EUGame3D.view.battles.some(b => b.open));
+    assert.deepEqual(await dicePage.evaluate(() => EUGame3D.view.battles.find(b => b.open).eventDiceKinds), ['infantry', 'cavalry', 'artillery']);
+    assert.equal(await dicePage.locator('[data-act=fight]').isEnabled(), true);
+    await intent(dicePage, () => dicePage.locator('[data-act=fight]').click());
+    await dicePage.waitForFunction(() => EUGame3D.view.battles.some(b => b.dice && b.round > 1));
+    note('GRANTED-DICE', { optionalObject: true, mixedTypes: true, serverBattle: true, actualFightButton: true }); await pause(dicePage); await dicePage.close();
+
+    const F = contentTable(); F.s.mats[0].display = [{ id: 'DIP-05-1', uses: 4, used: 1 }, { id: 'ADM-01-1', uses: 3 }];
+    F.s.hands[0] = [{ id: 'MIL-05-1', instance: 'browser-display', paid: true }];
+    const displayPage = await open(); await load(displayPage, F);
+    await displayPage.locator('[data-card-open=browser-display]').click();
+    const displayForm = displayPage.locator('[data-content-form=playCard]');
+    await displayForm.locator('[data-content-target=replaceDisplay]').selectOption('DIP-05-1');
+    await intent(displayPage, () => displayForm.locator('button[type=submit]').click());
+    await displayPage.waitForFunction(() => EUGame3D.view.hand.length === 0);
+    assert.deepEqual(await displayPage.evaluate(() => EUGame3D.view.mats[0].display.map(d => d.id)), ['ADM-01-1', 'MIL-05-1']);
+    note('DISPLAY-REPLACEMENT', { explicitChoice: true, noThirdDisplay: true }); await pause(displayPage); await displayPage.close();
+
+    // Pending recipient-owned v2 choice loaded through the actual save endpoint.
+    const P = contentTable(['netherlands', 'england']); P.s.turn.age = 2; P.s.mats[1].religion = 'protestant';
+    for (const m of Object.values(P.s.mats)) m.alliances = [];
+    beginEvent(P, '211-1', 'A'); success(answer(P, 'yes'));
+    const host = await open(); await load(host, P); const code = await host.evaluate(() => EUNet.code); await pause(host);
+    assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0);
+    const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Recipient'), code);
+    await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+    assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 1);
+    const decision = guest.locator('[data-content-form=answerEvent]');
+    await decision.locator('[data-content-reward]').selectOption('yes');
+    await intent(guest, () => decision.locator('button[type=submit]').click());
+    await guest.waitForFunction(() => !EUGame3D.view.eventResolution);
+    await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+    assert.ok(await host.evaluate(() => EUGame3D.view.mats[0].alliances.includes('england')));
+    assert.ok(await guest.evaluate(() => EUGame3D.view.mats[1].alliances.includes('netherlands')));
+    const layout = await guest.evaluate(() => ({ overflow: document.documentElement.scrollWidth > innerWidth })); assert.equal(layout.overflow, false);
+    assert.deepEqual(await guest.evaluate(() => rejections), []); note('RECIPIENT-CONSENT', { private: true, savedDecision: true, reciprocalAlliance: true });
+    await pause(guest); await guest.close(); await host.close();
+    // A passed opponent's Ruler-death Reaction is private, survives a server
+    // save/load, and appoints an actual card through the DOM without a Turn.
+    const M = contentTable(['france', 'england', 'castile']), victim = M.s.mats[1];
+    victim.ruler = { name: 'Robert', fromCard: 'ADM-08-1', mortality: 'квадрат', illHealth: 1 };
+    victim.hasPassed = true; M.s.hands[1] = [{ id: 'ADM-02-3', instance: 'browser-ruler', paid: true }];
+    const beforeMil = victim.monarch.mil;
+    beginEvent(M, '11A-1', 'B');
+    for (let i = 0; i < 40 && !M.s.contentEvent?.question?.task.step.label?.startsWith('Правитель'); i++) {
+        const q = M.s.contentEvent.question, variants = M.R.pendingEventView(M.s, q.seat).decision.variants;
+        const v = variants.find(v => v.id === 'no') || variants[0];
+        const targets = Object.fromEntries(v.choices.map(c => [c.key, c.repeated
+            ? c.options.flatMap(id => Array(q.choices.find(r => r.id === id)?.limit ?? c.count).fill(id)).slice(0, c.count)
+            : c.options.slice(0, c.count)]));
+        success(answer(M, v.id, targets));
+    }
+    assert.equal(M.s.contentEvent.question.seat, 1);
+    const mortalityHost = await open(); await load(mortalityHost, M);
+    const mortalityCode = await mortalityHost.evaluate(() => EUNet.code); await pause(mortalityHost);
+    assert.equal(await mortalityHost.locator('[data-content-form=answerEvent]').count(), 0);
+    const mortalityGuest = await open(); await mortalityGuest.evaluate(code => EUNet.join(code, 'Ruler'), mortalityCode);
+    await mortalityGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+    const rulerForm = mortalityGuest.locator('[data-content-form=answerEvent]');
+    await rulerForm.locator('[data-content-reward]').selectOption('yes');
+    await intent(mortalityGuest, () => rulerForm.locator('button[type=submit]').click());
+    await rulerForm.locator('[data-content-reward]').selectOption('h:browser-ruler');
+    await intent(mortalityGuest, () => rulerForm.locator('button[type=submit]').click());
+    await mortalityGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+    assert.deepEqual(await mortalityGuest.evaluate(() => ({ ruler: EUGame3D.view.mats[1].ruler.fromCard,
+        passed: EUGame3D.view.mats[1].hasPassed, mil: EUGame3D.view.mats[1].monarch.mil,
+        hand: EUGame3D.view.hand.length })), { ruler: 'ADM-02-3', passed: true, mil: beforeMil, hand: 0 });
+    note('RULER-REACTION', { private: true, afterPass: true, freeAppointment: true, actualServerCommand: true });
+    await pause(mortalityGuest); await mortalityGuest.close(); await mortalityHost.close();
+
+    // Naval Trade is not an Event card, but its recipient-owned continuation
+    // must still render, serialize and complete through the shared decision UI.
+    const T = contentTable(['england', 'france']); T.s.mats[0].bot = true; T.s.mats[0].botPower = 5; T.s.mats[0].botSpent = 0;
+    T.s.mats[1].hasPassed = true;
+    T.s.mats[1].armies = [{ where: 'BAY OF BISCAY', units: [{ type: 'lightShip', count: 2 }] }];
+    T.s.mats[1].units = [{ where: 'BAY OF BISCAY', type: 'lightShip', count: 2 }];
+    T.s.protection = { 'BAY OF BISCAY': { 1: 2 } }; T.s.trade.merchants[1][0].node = 'Bordeaux';
+    T.s.tradeDeck = { draw: ['T13-2'], discard: [], setAside: [] };
+    const tradeBefore = { ducats: T.s.mats[1].ducats, prestige: T.s.mats[0].prestige };
+    success(T.run({ t: 'botNaval', action: 'trade' })); assert.equal(T.s.contentEvent.question.seat, 1);
+    const tradeHost = await open(); await load(tradeHost, T); const tradeCode = await tradeHost.evaluate(() => EUNet.code); await pause(tradeHost);
+    assert.equal(await tradeHost.locator('[data-content-form=answerEvent]').count(), 0);
+    const tradeGuest = await open(); await tradeGuest.evaluate(code => EUNet.join(code, 'Trader'), tradeCode);
+    await tradeGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+    const tradeForm = tradeGuest.locator('[data-content-form=answerEvent]');
+    await tradeForm.locator('[data-content-reward]').selectOption('bordeaux');
+    await intent(tradeGuest, () => tradeForm.locator('button[type=submit]').click());
+    await tradeGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+    const tradeAfter = await tradeGuest.evaluate(() => ({ ducats: EUGame3D.view.mats[1].ducats, prestige: EUGame3D.view.mats[0].prestige,
+        turn: EUGame3D.view.turn.seat, passed: EUGame3D.view.mats[1].hasPassed, events: EUGame3D.view.mats[0].eventsTaken }));
+    assert.ok(tradeAfter.ducats > tradeBefore.ducats); assert.equal(tradeAfter.prestige, tradeBefore.prestige + 2);
+    assert.equal(tradeAfter.turn, 0); assert.equal(tradeAfter.passed, true); assert.equal(tradeAfter.events, 0);
+    note('BOT-TRADE', { syntheticContinuation: true, private: true, afterPass: true, income: true, sameTurn: true });
+    await pause(tradeGuest); await tradeGuest.close(); await tradeHost.close();
+
+    const B = contentTable(['venice', 'france']); B.s.wars = [{ attacker: 'venice', defender: 'france' }];
+    for (const [seat, units] of [[0, [{ type: 'heavyShip', count: 2 }]], [1, [{ type: 'lightShip', count: 1 }, { type: 'galley', count: 1 }]]]) {
+        B.s.mats[seat].armies = [{ where: 'ADRIATIC SEA', units }]; B.s.mats[seat].units = units.map(u => ({ ...u, where: 'ADRIATIC SEA' }));
+    }
+    B.get('startBattle')(B.s, 'ADRIATIC SEA', 0, null);
+    B.env.get("let browserCaptureRoll = 0; rollDie = () => browserCaptureRoll++ === 0 ? 'infantry-double' : 'blank'");
+    success(B.run({ t: 'fight' })); assert.equal(B.s.contentEvent.question.seat, 1);
+    const battleHost = await open(); await load(battleHost, B); const battleCode = await battleHost.evaluate(() => EUNet.code); await pause(battleHost);
+    assert.equal(await battleHost.locator('[data-content-form=answerEvent]').count(), 0);
+    const battleGuest = await open(); await battleGuest.evaluate(code => EUNet.join(code, 'Fleet'), battleCode);
+    await battleGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision);
+    const battleForm = battleGuest.locator('[data-content-form=answerEvent]');
+    await battleForm.locator('[data-content-reward]').selectOption(JSON.stringify(['lightShip', false, false, 'whole']));
+    await intent(battleGuest, () => battleForm.locator('button[type=submit]').click());
+    await battleForm.locator('[data-content-reward]').selectOption('galley');
+    await intent(battleGuest, () => battleForm.locator('button[type=submit]').click());
+    await battleGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+    assert.equal(await battleGuest.evaluate(() => EUGame3D.view.battles.at(-1).captured), 1);
+    assert.ok(await battleGuest.evaluate(() => EUGame3D.view.mats[0].units.some(u => u.type === 'galley')));
+    note('BATTLE-CHOICES', { private: true, savedDice: true, ownerChoosesCasualty: true, loserChoosesCapture: true });
+    await pause(battleGuest); await battleGuest.close(); await battleHost.close();
+
+    assert.deepEqual(errors, []); note('PASS', { errors: 0 });
+} catch (error) {
+    console.error(error.stack); process.exitCode = 1;
+    for (const [i, p] of pages.entries()) if (!p.isClosed()) {
+        console.error('PAGE-STATE', await p.evaluate(() => ({ scenario: EUGame3D.view?.opts.scenario, phase: EUGame3D.view?.phase, pending: EUGame3D._pendingStart, rejections, toast: document.querySelector('#eu-toast')?.textContent })).catch(() => null));
+        await p.screenshot({ path: path.join(output, `failure-${i}.png`), timeout: 90000 }).catch(() => {});
+    }
+} finally {
+    fs.writeFileSync(path.join(output, 'result.json'), JSON.stringify({ errors, notes }, null, 2)); await browser.close();
+}

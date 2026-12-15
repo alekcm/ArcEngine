@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 
 import { page as fakePage } from './eu-page.mjs';
 
@@ -101,7 +102,10 @@ test('Боты: посадка даёт колоду, сложность и ст
     // The Realm's own printed deck: the booklet's 24 minus this Age's four.
     assert.equal(mat.botDeck.length, 24 - P.Data.BOT.AGE_ROMAN.length);
     assert.equal(mat.botRemoved.length, P.Data.BOT.AGE_ROMAN.length, 'изъяты ровно четыре карты');
-    assert.ok(mat.manpowerAvailable >= P.Data.BOT.MIN_MANPOWER, 'маньпауэр не ниже печатного минимума');
+    const reserve = P.env.get('EUBudget').reserve(mat);
+    assert.ok(reserve.capacity >= P.Data.BOT.MIN_MANPOWER, 'минимум три — весь Manpower, не бесплатный Available поверх Deployed');
+    assert.equal(mat.manpowerAvailable + reserve.deployed, reserve.capacity);
+    assert.equal(mat.manpowerExhausted, 0);
     assert.equal(state.bots[2].level, 'Hard');
     // A level the booklet does not print is refused, and the seat stays as it was.
     const other = P.State.create({ seed: 22 });
@@ -227,6 +231,7 @@ test('Боты: ход бота идёт по шагам и заканчивае
         const res = P.R.apply(state, { t: 'botTurn' }, { seat: 0 });
         assert.equal(res.ok, true, res.reason);
         const data = log(res);
+        settleContent(P.env, state);
         seen.push(data.action);
         assert.ok(Number.isInteger(data.seat), 'шаг называет место бота');
     }
@@ -1247,6 +1252,8 @@ test('Боты: "Prefer Opponent" — узел 2 среди двух NPR одн�
     // Same seed as the test above, for the same reason: node 2's die must hit
     // this Claim's printed number on the first roll.
     const state = militaryParty(P, 5);
+    // This is a synthetic military chart board, not S1-01's closed Eastern board.
+    state.opts.scenario = '';
     // MACEDONIA & THRACE is split between two NPRs alone (no seat owns a Town
     // there): `areaOwner` (single highest-tax owner) returns null for it, so
     // the old single-owner lookup found no Realm to fight at all. Both NPRs

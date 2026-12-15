@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { page as fakePage } from './eu-page.mjs';
+import { settleContent } from './eu-content-support.mjs';
 
 function page() {
     const fake = fakePage();
@@ -139,6 +140,7 @@ test('порт: в каждом порту помещается два кора�
 test('морской бой: флот противника в соседней зоне — бой, и он доходит до победителя', () => {
     const P = page();
     const state = party(P);
+    state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     const port = ownPort(P, state, 0);
     const zone = port.seas[0];
     place(state, 0, 'port:' + port.province, 'lightShip', 2);
@@ -164,6 +166,7 @@ test('морской бой: флот противника в соседней �
 test('морской бой: попадания идут по кораблям, а не по сухопутным отрядам', () => {
     const P = page();
     const state = party(P);
+    state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     const port = ownPort(P, state, 0);
     const zone = port.seas[0];
     place(state, 0, 'port:' + port.province, 'heavyShip', 2);
@@ -959,12 +962,13 @@ test('миссии с выборными областями: AUSTRIA-r01c04 и G
     other.towns = towns('BRANDENBURG', 4, other);
     assert.equal(verdict('AUSTRIA-r01c04').parts, 0, 'четыре города соперника — больше предела');
     other.towns = [];
-    // GENERIC-r03c03: "4+ Elector Areas that have the same Religion as you." — none of the printed
-    // Elector Areas is Counter-Reformed, but Counter-Reformed and Catholic share a family (§15):
-    // with a Counter-Reformed Realm this is not decided, so the check is unknown, not failed.
+    // GENERIC-r03c03 explicitly requires Counter-Reformed/Protestant State
+    // Religion and four Elector Areas with that SAME faith. Catholic effects
+    // include Counter-Reformed (§15), but Catholic Areas are not Counter-Reformed.
     mat.religion = 'counter-reformed';
     v = verdict('GENERIC-r03c03');
-    assert.equal(v.unchecked, 1, 'Counter-Reformed Realm: «same Religion» неоднозначно (§15), миссия непроверяема и помечена, а не молча выполнена');
+    assert.equal(v.unchecked, 0, 'точное совпадение веры теперь проверяется');
+    assert.equal(v.parts, 0, 'исходные Catholic области не дают четыре Counter-Reformed области');
     // Orthodox Realm: no Elector Area shares its faith, and no family question arises — checked, not met.
     mat.religion = 'orthodox';
     other.religion = 'protestant';
@@ -996,9 +1000,10 @@ test('миссии Secondary Realms: слоты у именованного Trad
     mat.missions = [{ id: 'SECONDARY-REALMS-r01c05', scored: false }];
     assert.equal(unchecked(), 0, 'оба узла перечислены в зонах — миссия читается');
     assert.equal(parts(), 0, 'без слотов — не выполнено');
-    // A Trade Node no Sea Zone lists is not read: unchecked, never silently failed.
+    // The Expanded marker is authoritative even when a node has no sea slots.
     mat.missions = [{ id: 'SECONDARY-REALMS-r03c04', scored: false }];
-    assert.equal(unchecked(), 1, 'Adriatic Sea [Trade Node] is Expanded — правило не читается, непроверяемо');
+    assert.equal(unchecked(), 0, 'Adriatic Sea Expanded читается');
+    assert.equal(parts(), 0, 'без маркера расширения условие ложно');
     // SECONDARY-REALMS-r01c10: "Own or Vassalize all Provinces in NETHERLANDS, plus Antwerpen, Gent, and Brugge."
     mat.missions = [{ id: 'SECONDARY-REALMS-r01c10', scored: false }];
     assert.equal(unchecked(), 0, 'требование читается (общий шаблон не перехватывает «plus»)');
@@ -1088,12 +1093,12 @@ test('HRE (§18, rules/18 «HRE Members»): столица в напечатан
     assert.equal(sentence('Own or Vassalize 12+ Provinces in original HRE Areas.').met, true, '12 из 12');
     mat.towns = [];
 
-    // "Have 2+ [Alliances] with HRE member Realms." — an NPR partner has no mat here: not known.
+    // "Have 2+ [Alliances] with HRE member Realms." — NPR membership follows its current Capital, too.
     mat.alliances = ['france'];
     other.towns = [town('Praha', { capital: true })];
     assert.equal(sentence('Have 2+ [Alliances] with HRE member Realms.').met, false, 'один член СРИ из двух нужных');
     mat.alliances = ['france', 'austria'];
-    assert.equal(sentence('Have 2+ [Alliances] with HRE member Realms.').unknown, true, 'австрийский союзник — NPR здесь, его членство не известно');
+    assert.deepEqual(sentence('Have 2+ [Alliances] with HRE member Realms.'), { met: true, unknown: false }, 'NPR Austria со столицей Wien — второй известный член СРИ');
     mat.alliances = [];
     other.towns = [];
 
@@ -1138,7 +1143,7 @@ test('море: осада острова требует 1+ корабль в м
     const creta = P.Geo.port('Creta', state);
     assert.equal(creta.island, true, 'Крит — островная провинция');
     const mat = state.mats[0];
-    mat.towns.push({ name: 'Creta', area: 'AEGEAN ARCHIPELAGO', size: 'small', capital: false, unrest: false });
+    assert.equal(P.env.get('EUSiege').province(state, 'Creta').npr, 'venice');
     // An Army of Castile in the Area of the island, at War with Venice (whose
     // land there is the island itself) — the Siege is refused for want of a Ship.
     state.wars.push({ id: 1, attacker: 'castile', defender: 'venice', since: { age: 1, round: 1 } });
@@ -1224,7 +1229,7 @@ test('море: ход лёгкого корабля в действии Trade �
     } else {
         // The node may not be one this seat can trade in; the Ship's own refusal
         // must still name the printed requirement, never a silent skip.
-        assert.match(pay.reason, /зона|слот|купец|торг/);
+        assert.match(pay.reason, /зона|слот|купец|торг|цепочки/);
     }
 });
 
@@ -1323,9 +1328,8 @@ test('бот: морская схема закрывается по печатн
     state.turn.phase = 'action';
     state.turn.seat = 2;
     state.turn.final = false;
-    // The page's node 6: "Has placed a Ship this Turn? No → EXPLORE". That answer
-    // prints END TURN, so the chart must close with the Turn — otherwise the next
-    // Turn re-reads the same node and the bot plays for free, forever.
+    // Node 2 → node 4 → node 5 → node 6 belong to ONE Turn. Only the
+    // printed END TURN advances play; Explore is another chart, not a skip.
     // Node 2 is the first Question with an answer here (an empty Zone next to a
     // Port): its Place Ship leads to node 4, so the chart stays open one step —
     // and node 6 then closes it with END TURN.
@@ -1335,18 +1339,18 @@ test('бот: морская схема закрывается по печатн
     const r = P.R.apply(state, { t: 'botTurn' }, { seat: 0 });
     assert.equal(r.ok, true, r.reason);
     assert.equal(r.result.log.data.cmd, 'botNaval');
-    assert.notEqual(state.turn.seat, 2, 'ход передан дальше');
+    assert.equal(state.turn.seat, 2, 'выставление корабля не обрывает морскую схему');
     // Walk the rest of the chart through the engine: the Turn it closes prints
     // END TURN, and the chart of the next Turn starts from node 1 again.
     let guard = 0;
     mat.botChart = 'naval';
     while (mat.botChart === 'naval' && guard < 8) {
         guard++;
-        state.turn.phase = 'action';
-        state.turn.seat = 2;
-        state.turn.final = false;
+        assert.equal(state.turn.seat, 2, 'всё ещё тот же ход');
+        if (state.contentEvent) settleContent(P.env, state);
         const step = P.R.apply(state, { t: 'botTurn' }, { seat: 0 });
         assert.equal(step.ok, true, step.reason);
     }
     assert.ok(guard < 8, 'схема когда-нибудь закрывается, а не ходит вечно');
+    assert.notEqual(state.turn.seat, 2, 'END TURN передаёт ход ровно один раз');
 });

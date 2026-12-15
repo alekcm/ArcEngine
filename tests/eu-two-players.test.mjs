@@ -117,7 +117,7 @@ test('§20.2: оставшемуся — два хода до паса, и он 
 
 test('§20.2: стол событий — как на четырёх игроков', () => {
     const P = page();
-    const state = party(P);
+    const state = party(P, { twoPlayers: true, scenario: '' });
     const row = state.eventDisplay;
     assert.equal(row.length, P.D.TWO_PLAYERS.DECK_AS_PLAYERS + P.D.EVENT.DISPLAY_EXTRA);
     // The far right card is the one nobody picks.

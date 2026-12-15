@@ -33,10 +33,10 @@ const EUClient = {
 
     get connected() { return EUNet.state === 'on' && !!EUNet.code; },
 
-    /** Only the shipped campaign is offered by this 3D client. No generic fallback. */
+    /** Only the imported base scenarios of Books I/II; no generic or DD fallback. */
     createRoom(name, scenario) {
         if (scenario === undefined) scenario = this.scenario;
-        if (scenario !== 'S2-01') return false;
+        if (!EU_DATA.scenarios.scenarios.some(s => s.id === scenario && /^S[12]-/.test(s.id))) return false;
         this.scenario = scenario;
         EUNet.create(name || 'Игрок', scenario);
         return true;

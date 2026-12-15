@@ -12059,7 +12059,7 @@
           "distant": false,
           "provinces": [
             "Königsberg",
-            "Marienburg",
+            "Osterode",
             "Danzig",
             "Kulm"
           ],
@@ -14417,7 +14417,7 @@
         "Warszawa": "MAZOVIA & MALOPOLSKA",
         "Lublin": "MAZOVIA & MALOPOLSKA",
         "Königsberg": "PRUSSIA",
-        "Marienburg": "PRUSSIA",
+        "Osterode": "PRUSSIA",
         "Danzig": "PRUSSIA",
         "Kulm": "PRUSSIA",
         "Poznań": "WIELKOPOLSKA",
@@ -17234,8 +17234,8 @@
           "island": false,
           "source": "EU4/review/areas.md:76"
         },
-        "Marienburg": {
-          "name": "Marienburg",
+        "Osterode": {
+          "name": "Osterode",
           "size": "small",
           "tax": 1,
           "gold": false,
@@ -27240,6 +27240,18 @@
       "s america": "s-america",
       "indian ocn": "indian-ocean"
     }
+  },
+  "secondaryCores": {
+    "netherlands": [
+      "Amsterdam",
+      "Zeeland",
+      "Gelre",
+      "Friesland",
+      "Breda",
+      "Antwerpen",
+      "Gent",
+      "Brugge"
+    ]
   },
   "provinceAliases": {
     "ulaidh": "Ulaith",

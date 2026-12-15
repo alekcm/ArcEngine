@@ -57,7 +57,9 @@ test('NPR: провинции читаются по печатным владе�
     // are the only place the Provinces come from — and the Realm printed next to
     // one of them (Pskov) takes that one, not the Area's host.
     assert.equal(novgorod.some(p => p.name === 'Pskov'), false, 'Псков — своя держава');
-    assert.equal(P.Npr.provinces(state, 'pskov').map(p => p.name).join(','), 'Pskov');
+    assert.equal(P.Npr.provinces(state, 'pskov').length, 0, 'Псков уже вассал PR Москвы, не независимый NPR');
+    assert.ok(state.mats[0].vassals.some(v => v.name === 'Pskov'));
+    assert.equal(P.Npr.printedProvinces(state, 'pskov').map(p => p.name).join(','), 'Pskov');
     // Provinces a setup card claims are not the NPR's.
     const claimed = new Set(P.Npr.provinces(state, 'novgorod').map(p => p.name));
     for (const p of state.mats[0].towns) assert.equal(claimed.has(p.name), false, p.name + ' принадлежит игроку');
@@ -85,7 +87,7 @@ test('NPR: оборона — пехота по MC, союзник вдвое с
     assert.equal(full.units, full.mc);
     assert.equal(full.ally, false);
     const allied = P.Npr.defenders(state, 'novgorod', 'NOVGOROD', { ally: true });
-    assert.equal(allied.units, Math.floor(allied.mc * P.Data.NPR.ALLY_HALF));
+    assert.equal(allied.units, Math.ceil(allied.mc * P.Data.NPR.ALLY_HALF));
 });
 
 test('NPR: война без игрока объявляется и тратит военную власть', () => {
@@ -454,6 +456,7 @@ test('NPR: земля делится по печатным фактам, и пе
     // for every Realm of 1444 — so a Realm with a Tax Value holds land.
     const landless = P.Npr.realms()
         .filter(r => !r.setup && Number(r.tax1444) > 0)
+        .filter(r => !state.mats[0].vassals.some(v => P.Npr.exactHoldings()[v.name] === r.id))
         .filter(r => P.Npr.provinces(state, r.id).length === 0);
     // An Area is no promise of free land: a board may print it with a single
     // Province, and that one may already stand on a seat's mat (Kraków is a Town
@@ -482,9 +485,8 @@ test('NPR: земля делится по печатным фактам, и пе
     // The printed Base Tax answers for the whole Realm even where the boards list
     // fewer Provinces than the aid prints (Novgorod: C 7 over one printed Province).
     for (const realm of P.Npr.realms().filter(r => !r.setup && Number(r.tax1444) > 0)) {
-        const printed = Number(realm.tax1444);
         const held = P.Npr.allProvinces(state, realm.id).reduce((n, p) => n + p.tax, 0);
-        assert.ok(P.Npr.strength(state, realm.id) >= printed, realm.id + ': сила ниже печатной');
+        assert.equal(P.Npr.strength(state, realm.id), held, realm.id + ': учитывается текущая земля, не устаревший стартовый налог');
         assert.ok(P.Npr.strength(state, realm.id) >= held, realm.id + ': сила ниже земли');
     }
     // An Area printed as \"Aragon\" is named for its host, and the aid prints
@@ -534,9 +536,10 @@ test('NPR: карта настройки державы — не заявка п
     // printed Areas — a separate, already-known gap). No Realm with a real
     // 1444 Capital Area is landless any more.
     const landless = P.Npr.realms().filter(r => P.Npr.provinces(state, r.id).length === 0);
-    const unexpected = landless.filter(r => r.set !== '1618' && r.id !== 'netherlands');
+    const vassalRealms = new Set(state.mats[0].vassals.map(v => P.Npr.exactHoldings()[v.name]));
+    const unexpected = landless.filter(r => r.set !== '1618' && r.id !== 'netherlands' && !vassalRealms.has(r.id));
     assert.equal(unexpected.map(r => r.id).join(', '), '', 'держава без земли, но не 1618-только и не Netherlands');
-    assert.ok(landless.length <= 30, 'держав без земли стало больше: ' + landless.length);
+    assert.ok(landless.length - vassalRealms.size <= 30, 'держав без земли стало больше: ' + landless.length);
     for (const id of ['england', 'france', 'castile', 'austria']) {
         assert.ok(P.Npr.provinces(state, id).length >= 1, id + ': земли нет');
     }
@@ -679,16 +682,16 @@ test('§11.4: карта Subjugate — вассализация союзника
     ott.alliances = (ott.alliances || []).concat([venice.id]);
     const areas = P.Npr.areaNames(state, venice.id);
     ott.influence = (ott.influence || []).concat(areas.map(a => ({ area: a, value: 6 })));
-    // \"W/o [Royal Marriage]: Your Base Tax ≥ 2× target's\" — Ottoman 15 is under
-    // twice Venice's 8, so the card is refused until a Marriage is in place.
+    // Venice has its own Vassal, Naxos: §11.4 requires a Marriage even
+    // when the Overlord satisfies the ordinary Base Tax comparison.
     const bare = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
     assert.equal(bare.ok, false);
-    assert.match(bare.reason, /без брака/);
+    assert.match(bare.reason, /брак/);
     ott.marriages = (ott.marriages || []).concat(['venice']);
     const wed = R(P).apply(state, { t: 'subjugate', realm: 'venice', mode: 'vassalize' }, { seat });
     assert.equal(wed.ok, true, wed.reason);
     // The price is the target's Base Tax plus any Opponent Influence there.
-    assert.equal(log(wed).price, 8 + log(wed).opponents);
+    assert.equal(log(wed).price, log(wed).tax + log(wed).opponents - 1, 'Marriage saves one Influence');
     assert.ok((ott.vassals || []).some(v => v.realm === 'venice'));
     assert.ok(!(ott.alliances || []).includes('venice'));
 });

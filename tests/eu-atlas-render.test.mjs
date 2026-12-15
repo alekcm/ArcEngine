@@ -69,6 +69,7 @@ function prepareMap() {
         'js/eu/EUPresentation.js', 'js/eu/EUMap.js']).get('EUMap').build();
     globalThis.EU_ATLAS = atlas;
     globalThis.EUPresentation = require('../js/eu/EUPresentation.js');
+    world._atlas = map.atlas;
     world._map = map; world._materials = {}; world._tiles = {}; world._areaTiles = {}; world._cityRadii = {}; world._cityTemplates = {};
     world._ownerRows = new Map(); world._offLimits = new Set(); world._landTexture = null;
     world._selectRing = null; world._hoverRing = null; world._hoverName = null; world._hoverCb = null;

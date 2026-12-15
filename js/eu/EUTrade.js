@@ -127,7 +127,7 @@ const EUTrade = {
         const node = this.nodes().find(n => n.id === nodeId);
         if (!node) return { ok: false, reason: 'нет такого узла на карте' };
         const realm = EUNpr.realmById(mat.id);
-        const capital = realm ? EUGeography.capitalArea(realm, state) : null;
+        const capital = (mat.towns || []).find(t => t.capital)?.area || (realm ? EUGeography.capitalAreaFor(realm, state) : null);
         if (!capital) return { ok: false, reason: 'у державы нет столичной области на карте' };
         const hold = holds || ((area) => this.holdsArea(state, mat, area));
         // A Sea Zone counts when a Light Ship of the Realm protects trade in it
@@ -135,7 +135,9 @@ const EUTrade = {
         const seatOf = (state.seats || []).find(s => s && s.realm === mat.id);
         const holdZone = (zone) => {
             const row = (state.protection || {})[zone] || {};
-            return seatOf ? (Number(row[seatOf.seat]) || 0) > 0 : false;
+            return (mat.armies || []).some(a => String(a.where).toUpperCase() === zone
+                && (a.units || []).some(u => u.count > 0 && u.type === 'lightShip'))
+                || !!seatOf && (Number(row[seatOf.seat]) || 0) > 0;
         };
         // Where the node itself sits: the Areas of its Provinces, and its Zones.
         const nodeAreas = new Set((node.provinces || [])
@@ -165,7 +167,7 @@ const EUTrade = {
                 if (seen.has(id)) continue;
                 // Every link of the chain must hold something of the Realm. An Area
                 // holds a Town, a Vassal or Influence; a Zone holds a Light Ship.
-                const held = step.kind === 'area' ? hold(step.name) : holdZone(step.name);
+                const held = step.kind === 'area' ? hold(step.name) || !node.maritime && nodeAreas.has(step.name) : holdZone(step.name);
                 if (!held) continue;
                 seen.add(id);
                 queue.push(step);
@@ -327,15 +329,15 @@ const EUTrade = {
             contenders.push({ seat, power: this.power(node, pieces) });
         }
         // The Active Player breaks ties (§12.5); seat order makes that stable.
-        contenders.sort((a, b) => Number(b.seat === ctx.active) - Number(a.seat === ctx.active)
-            || b.power - a.power || a.seat - b.seat);
+        contenders.sort((a, b) => b.power - a.power
+            || Number(b.seat === ctx.active) - Number(a.seat === ctx.active) || a.seat - b.seat);
 
         const table = [];
         const paid = [];
         let next = 0;
         for (const c of contenders) {
             const qualified = this.rowOf(card, c.power);
-            const row = Math.max(qualified, next) + pirates;
+            const row = Math.max(qualified + pirates, next);
             const collect = qualified >= 0 && row < rows.length;
             const entry = { seat: c.seat, power: c.power, qualified, row: collect ? row : null,
                 ducats: collect ? this.income(card, row, !!ctx.expanded) : 0 };

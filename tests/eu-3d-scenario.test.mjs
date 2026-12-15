@@ -47,14 +47,17 @@ function table(scenario = 'S2-01', realm = 'england', guest = null) {
     return { P, R, state, queue, sent, notices, client, refresh, command, pump, missions };
 }
 
-test('3D bridge explicitly creates only S2-01, never an empty or unknown scenario', () => {
-    const requests = [];
+test('3D bridge creates all 14 imported Book I/II scenarios, never an empty, DD or unknown scenario', () => {
+    const requests = [], P = page();
+    globalThis.EU_DATA = P.env.get('EU_DATA');
     globalThis.EUNet = { create: (...args) => requests.push(args) };
     bridge.scenario = 'S2-01';
     assert.equal(bridge.createRoom('Alice'), true);
-    assert.equal(bridge.createRoom('Bob', 'S2-01'), true);
-    for (const bad of ['', 'unknown', 'S1-01', null]) assert.equal(bridge.createRoom('No', bad), false);
-    assert.deepEqual(requests, [['Alice', 'S2-01'], ['Bob', 'S2-01']]);
+    const ids = EU_DATA.scenarios.scenarios.filter(s => /^S[12]-/.test(s.id)).map(s => s.id);
+    assert.equal(ids.length, 14);
+    for (const id of ids) assert.equal(bridge.createRoom('Bob', id), true, id);
+    for (const bad of ['', 'unknown', 'S1-99', 'S2-99', 'S3-01', null]) assert.equal(bridge.createRoom('No', bad), false);
+    assert.deepEqual(requests, [['Alice', 'S2-01'], ...ids.map(id => ['Bob', id])]);
 });
 
 test('real S2-01 startup preserves human mission picks, fills five bots and applies the printed order/setup', () => {

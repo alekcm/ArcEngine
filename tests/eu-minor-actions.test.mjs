@@ -158,5 +158,5 @@ test('§11.3 an Ally at War costs 2 Stability and all the Influence there', () =
     assert.equal(turn.ok, true, turn.reason);
     assert.equal(turn.result.log.data.ended[0].atWar, true);
     assert.equal(mat.stability, 1 - P.Data.CUT_TIES.STABILITY_AT_WAR);
-    assert.deepEqual(mat.influence, [], 'all the Influence in the former Ally Areas came off');
+    assert.deepEqual(JSON.parse(JSON.stringify(mat.influence)), [], 'all the Influence in the former Ally Areas came off');
 });

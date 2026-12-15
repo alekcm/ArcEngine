@@ -14,7 +14,7 @@
 // Province the census does not name falls back to the capital-Area share, so that
 // heuristic is never confused with an imported shield census. Never use its
 // output as a source for geography or invent capital markers to make every Realm
-// own a Province. Only 1444 holdings are currently modelled.
+// own a Province. The state selects the approved 1444 or 1618 census.
 //
 // Pure: nothing is written here.
 /** The words of an Area's printed name, lower case: "CROATIA & BOSNIA" -> croatia, bosnia. */
@@ -54,8 +54,10 @@ const EUNpr = {
     },
 
     /** Every Realm record of the transcription: playable (a setup card) or NPR. */
-    realms() {
-        return (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
+    /** @returns {Array<any>} */
+    realms(state) {
+        const printed = (typeof EU_DATA !== 'undefined' && EU_DATA.realms ? EU_DATA.realms.realms : []) || [];
+        return state?.dnpr?.pink === 'dnpr-pink' ? [...printed, this.realmById('dnpr-pink')] : printed;
     },
 
     /**
@@ -79,7 +81,8 @@ const EUNpr = {
         const sc = this._scenario(stateOrScenario);
         // One table read at a time: the cache is keyed by that table's id, so a
         // second Scenario (or a state with no Scenario at all) re-reads its cards.
-        const key = sc ? sc.id : '';
+        const year = EUGeography.year(stateOrScenario);
+        const key = (sc ? sc.id : '') + ':' + year;
         if (this._claimedBy && this._claimedFor === key) return this._claimedBy;
         // The other caches are read off this map (owners, Provinces, Strength), so
         // a new table invalidates them together: a stale Palermo owner would make
@@ -92,10 +95,11 @@ const EUNpr = {
         const seated = sc && Array.isArray(sc.realms) ? new Set(sc.realms) : null;
         for (const realm of this.realms()) {
             if (seated && !seated.has(realm.id)) continue;
-            const card = (sc && sc.setups && sc.setups[realm.id]) || realm.setup || null;
-            for (const p of ((card && card.provinces) || []).concat((card && card.distantProvinces) || [])) {
+            const card = (sc && sc.setups && sc.setups[realm.id]) || (year === 1618 ? realm.setup1618 : realm.setup) || null;
+            for (const p of ((card && card.provinces) || []).concat((card && card.distantProvinces) || [],
+                (card?.areas || []).flatMap(a => (EUGeography.area(a, year)?.provinces || []).map(name => ({ name }))))) {
                 if (!p || !p.name) continue;
-                const name = EUGeography.provinceName(p.name);
+                const name = EUGeography.provinceName(p.name, year);
                 if (!name) continue;
                 const provinceKey = name.toLowerCase();
                 if (taken.has(provinceKey) && taken.get(provinceKey) !== realm.id) {
@@ -115,7 +119,7 @@ const EUNpr = {
         // The caches read off this map are dropped AFTER the new map exists, so a
         // reader that comes in later rebuilds them from the new table.
         this._claimed = null;
-        if (key !== undefined && this._provFor !== undefined && this._provFor !== key) this._prov = null;
+        if (this._provFor !== key) { this._prov = null; this._all = null; }
         this._provFor = key;
         return taken;
     },
@@ -143,7 +147,9 @@ const EUNpr = {
     },
 
     /** The Realm record of an NPR, or null. */
+    /** @returns {any} */
     realmById(id) {
+        if (id === 'dnpr-pink') return { id, name: 'Independent American DNPR', capitalArea: null, tax1444: null, tax1618: null };
         return this.realms().find(r => r.id === id) || null;
     },
 
@@ -221,7 +227,7 @@ const EUNpr = {
         return this._exact;
     },
 
-    areaHolders(name) {
+    areaHolders(name, state) {
         const want = String(name || '').toUpperCase();
         this._holders = this._holders || new Map();
         if (this._holders.has(want)) return this._holders.get(want);
@@ -370,6 +376,16 @@ const EUNpr = {
         return out;
     },
 
+    liveContext(state) {
+        const mats = Object.values(state.mats || {}).filter(Boolean), sc = this._scenario(state);
+        return { players: new Map(mats.map(m => [m.id, m])),
+            closed: new Set(sc?.offLimitsAreas || []), excluded: sc?.rules?.closedProvinces || [],
+            held: new Set(mats.flatMap(m => (m.towns || []).concat(m.vassals || []).map(t => t.name).concat((m.colonies || []).map(c => c.area)))),
+            dynamic: state.dnprLand || {} };
+    },
+
+    // A bulk map read passes a short-lived context: never retained across a
+    // command, so ownership, DNPR expansion and board changes cannot go stale.
     /**
      * The Provinces a Realm Owns on the map: its capital Area — shared by a
      * distribution of Provinces (`areaHolders`) when 2+ Realms print it — minus
@@ -378,9 +394,24 @@ const EUNpr = {
      * carries that sentence to the player.
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
-    provinces(state, id) {
-        // The imported 1618 geometry is not a 1618 ownership/setup implementation.
-        if (EUGeography.year(state) !== EUGeography.book().defaultYear) return [];
+    provinces(state, id, context = null) {
+        const read = context || this.liveContext(state), mat = read.players.get(id);
+        if (mat) return [...(mat.towns || []), ...(mat.colonies || []).map(c => ({ ...c, name: c.area, size: c.type }))]
+            .map(t => ({ name: t.name, area: t.area, size: t.size, tax: t.size === 'large' ? 2 : 1, capital: !!t.capital }));
+        const { closed, held, dynamic, excluded } = read;
+        const rows = (state.nprHoldings?.[id] || this.printedProvinces(state, id)).filter(p => !held.has(p.name) && (!dynamic[p.name] || dynamic[p.name] === id));
+        for (const [name, owner] of Object.entries(dynamic)) if (owner === id && !held.has(name) && !rows.some(p => p.name === name)) {
+            const province = EUGeography.province(name, state), area = province?.area || EUGeography.areaName(name, state);
+            if (area) rows.push({ name, area, size: province?.size || 'small', tax: province?.size === 'large' ? 2 : 1 });
+        }
+        return rows.filter(p => !closed.has(p.area) && !excluded.includes(p.name));
+    },
+
+    printedProvinces(state, id) {
+        // Select the table BEFORE looking in the cache; two rooms can use this
+        // module consecutively and may not borrow one another's setup owners.
+        this.claimedBy(state);
+        if (EUGeography.year(state) !== EUGeography.book().defaultYear) return this.yearlyProvinces(state, id);
         // The answer is the same for the whole game (it reads printed tables, not
         // the board), and every Siege row asks it for every NPR: one cache, and a
         // copy out so a caller cannot edit the shared list.
@@ -497,6 +528,27 @@ const EUNpr = {
         return out.slice();
     },
 
+    yearlyProvinces(state, id) {
+        const year = EUGeography.year(state), snap = EUGeography.snapshot(year);
+        const holdings = (EU_DATA['holdings' + year] || {}).provinces || {};
+        const claims = this.claimedBy(state), out = new Map();
+        for (const [raw, realm] of Object.entries(holdings)) {
+            if (realm !== id) continue;
+            const name = EUGeography.provinceName(raw, state), p = snap.provinces[name];
+            if (!p || claims.has(name.toLowerCase()) && claims.get(name.toLowerCase()) !== id) continue;
+            out.set(name, { name, area: p.area, size: p.size, tax: p.tax });
+        }
+        const card = this._scenario(state)?.setups?.[id] || this.realmById(id)?.setup1618;
+        for (const raw of [...(card?.provinces || []), ...(card?.distantProvinces || []),
+            ...(card?.areas || []).flatMap(a => (EUGeography.area(a, state)?.provinces || []).map(name => ({ name })))]) {
+            const p = EUGeography.province(raw.name, state);
+            if (!p) continue;
+            const size = raw.large ? 'large' : p.size;
+            out.set(p.name, { name: p.name, area: p.area, size, tax: size === 'large' ? 2 : 1 });
+        }
+        return [...out.values()];
+    },
+
     /**
      * The Province that carries a Realm's capital marker. The boards print the
      * marker on ONE Province (London for England, Paris for France), and a setup
@@ -568,7 +620,8 @@ const EUNpr = {
     /**
      * §§13.4, 09a: Military Capacity — the combined Tax Value of the Provinces an
      * NPR Owns in and adjacent to an Area. An Occupied Province never counts, and
-     * a +1 Manpower token would count as one more Tax Value (this build has none).
+     * a +1 Manpower token adds one MC. Distant NPR defense doubles Province Tax,
+     * except where Ill Health removes that doubling (§13.4).
      * @param {any} state
      * @param {string} id the NPR
      * @param {string} area the Area under attack
@@ -576,18 +629,44 @@ const EUNpr = {
      * @returns {number}
      */
     mc(state, id, area, occupied) {
-        // The Area may reach this call in any case ("Castile" from a panel, the
-        // printed "CASTILE" from the map); the adjacency table is keyed by the
-        // printed names, so the key is looked up the same way the Province rows
-        // are compared — by uppercase.
-        const key = String(area).toUpperCase();
-        const adjKey = Object.keys(state.adjacency || {}).find(k => String(k).toUpperCase() === key);
-        const near = new Set([key]
-            .concat(((adjKey ? state.adjacency[adjKey] : []) || []).map(a => String(a).toUpperCase())));
-        return this.allProvinces(state, id)
-            .filter(p => near.has(String(p.area).toUpperCase()))
-            .filter(p => !(occupied && occupied(p.name)))
-            .reduce((n, p) => n + p.tax, 0);
+        const defending = this.isNpr(state, id);
+        return Math.floor(this.mcSources(state, id, area, occupied)
+            .reduce((n, p) => n + p.capacity + (defending ? this.defenseTax(state, p) - p.tax : 0), 0));
+    },
+
+    /** The physical Provinces contributing MC (§9.2). A Province is indivisible
+     * between destinations: the recruitment allocator consumes these records,
+     * not independent per-Area totals. Hostile troops block outward support;
+     * sea-only neighbours need a non-Hostile common Sea Zone. */
+    mcSources(state, id, area, occupied) {
+        const key = String(area).toUpperCase(), upper = v => String(v || '').toUpperCase();
+        const adjacent = new Set((state.adjacency?.[Object.keys(state.adjacency || {}).find(a => upper(a) === key)] || []).map(upper));
+        const atWar = other => (state.wars || []).some(w => !w.ended && (w.attacker === id && w.defender === other || w.defender === id && w.attacker === other));
+        const blockedAreas = new Set(), blockedSeas = new Set();
+        const occupiedNames = new Set();
+        for (const m of Object.values(state.mats || {})) {
+            for (const t of [...(m.towns || []), ...(m.vassals || [])]) if (t.occupiedBy || (m.rebelTowns || []).some(r => (r.name || r) === t.name)) occupiedNames.add(upper(t.name));
+            for (const o of m.occupied || []) occupiedNames.add(upper(o.name));
+            for (const r of m.rebelUnits || []) if (r.count > 0) blockedAreas.add(upper(r.where));
+            if (!atWar(m.id)) continue;
+            for (const a of m.armies || []) {
+                if ((a.units || []).some(u => u.count > 0 && EURulesData.ARMY.LAND.includes(u.type))) blockedAreas.add(upper(a.where));
+                if ((a.units || []).some(u => u.count > 0 && EURulesData.ARMY.SEA.includes(u.type))) blockedSeas.add(upper(a.where));
+            }
+        }
+        for (const r of this.realms(state)) if (this.isNpr(state, r.id) && atWar(r.id)) {
+            for (const p of this.allProvinces(state, r.id)) if (!occupiedNames.has(upper(p.name))) {
+                for (const z of EUGeography.port(p.name, state)?.seas || []) blockedSeas.add(upper(z));
+            }
+        }
+        const targetSeas = new Set(Object.values(EUGeography.snapshot(state).ports).filter(p => upper(p.area) === key).flatMap(p => p.seas).map(upper));
+        return this.allProvinces(state, id).filter(p => !occupiedNames.has(upper(p.name)) && !(occupied && occupied(p.name)))
+            .filter(p => {
+                if (upper(p.area) === key) return true;
+                if (blockedAreas.has(upper(p.area))) return false;
+                if (adjacent.has(upper(p.area))) return true;
+                return (EUGeography.port(p.name, state)?.seas || []).some(z => targetSeas.has(upper(z)) && !blockedSeas.has(upper(z)));
+            }).map(p => ({ ...p, capacity: p.tax + this.extraManpower(state, p.name) }));
     },
 
     /**
@@ -611,21 +690,24 @@ const EUNpr = {
      * Realm for all purposes during War and Peace Resolution").
      * @returns {Array<{name:string, area:string, size:string, tax:number}>}
      */
+    overlord(state, id) {
+        return Object.hasOwn(state.nprOverlords || {}, id) ? state.nprOverlords[id] : this.realmById(id)?.['overlordId' + EUGeography.year(state)] || null;
+    },
+
     allProvinces(state, id) {
-        if (EUGeography.year(state) !== EUGeography.book().defaultYear) return [];
-        this._all = this._all || new Map();
-        if (this._all.has(id)) return this._all.get(id).slice();
+        this.claimedBy(state);
         const out = this.provinces(state, id).slice();
+        const mat = Object.values(state.mats || {}).find(m => m?.id === id);
+        if (mat) for (const v of mat.vassals || []) if (!out.some(p => p.name === v.name)) out.push({ name: v.name, area: v.area, size: v.size, tax: v.size === 'large' ? 2 : 1 });
         const seen = new Set(out.map(p => String(p.name).toLowerCase()));
         for (const realm of this.realms()) {
-            if (realm.overlordId1444 !== id) continue;
+            if (this.overlord(state, realm.id) !== id) continue;
             for (const province of this.provinces(state, realm.id)) {
                 if (seen.has(String(province.name).toLowerCase())) continue;
                 seen.add(String(province.name).toLowerCase());
                 out.push(province);
             }
         }
-        this._all.set(id, out);
         return out.slice();
     },
 
@@ -640,16 +722,31 @@ const EUNpr = {
      * @returns {{nc:number, ports:string[]}}
      */
     nc(state, id, zone) {
-        const key = String(zone).toUpperCase();
+        const key = String(zone).toUpperCase(), npr = this.isNpr(state, id);
+        const occupied = new Set(Object.values(state.mats || {}).flatMap(m => [
+            ...(m.occupied || []).map(t => t.name),
+            ...[...(m.towns || []), ...(m.vassals || [])].filter(t => t.occupiedBy).map(t => t.name),
+            ...(m.rebelTowns || []).map(t => t.name || t),
+        ]).filter(Boolean).map(n => String(n).toUpperCase()));
         const ports = [];
         let nc = 0;
-        for (const province of this.allProvinces(state, id)) {
+        for (const province of npr ? this.allProvinces(state, id) : this.provinces(state, id)) {
+            if (occupied.has(String(province.name).toUpperCase())) continue;
             const port = EUGeography.port(province.name, state) || EUGeography.port(province.area, state);
             if (!port || !(port.seas || []).some(z => String(z).toUpperCase() === key)) continue;
             ports.push(province.name);
-            nc += Number(province.tax) || 0;
+            nc += npr ? this.defenseTax(state, province) : Number(province.tax) || 0;
         }
+        if (this._scenario(state)?.id === 'S1-05' && id === 'england') nc *= 2;
         return { nc, ports };
+    },
+
+    /** §13.4 doubles Distant Tax for NPR defense only. Ill Health removes the
+     * doubling; it never halves normal Tax or Allied recruitment capacity. */
+    defenseTax(state, province) {
+        const distant = EUGeography.area(province.area, state)?.distant;
+        const ill = (state.illHealthAreas || []).includes(province.area);
+        return (Number(province.tax) || 0) * (distant && !ill ? EURulesData.NPR.DISTANT_DEFENSE_MULTIPLIER : 1);
     },
 
     /**
@@ -661,12 +758,19 @@ const EUNpr = {
      * this year is read from its Provinces alone.
      * @returns {number}
      */
+    baseTax(state, id) {
+        return this.provinces(state, id).reduce((n, p) => n + p.tax + this.extraManpower(state, p.name), 0);
+    },
+
+    extraManpower(state, name) {
+        const printed = this._scenario(state)?.opening?.extraNpr || [];
+        const province = EUGeography.province(name, state);
+        return (state.nprManpower?.[name] || 0) + (printed.some(raw => /^each Province in /i.test(raw)
+            ? EUGeography.areaName(raw.replace(/^each Province in /i, ''), state) === province?.area
+            : EUGeography.provinceName(raw, state) === name) ? 1 : 0);
+    },
     strength(state, id) {
-        const realm = this.realmById(id);
-        const value = realm && realm['tax' + EUGeography.year(state)];
-        const printed = value === null || value === undefined ? null : Number(value);
-        const held = this.allProvinces(state, id).reduce((n, p) => n + p.tax, 0);
-        return printed === null ? held : Math.max(printed, held);
+        return this.allProvinces(state, id).reduce((n, p) => n + p.tax + this.extraManpower(state, p.name), 0);
     },
 
     /**
@@ -678,7 +782,8 @@ const EUNpr = {
     defenders(state, id, area, opts = {}) {
         const mc = this.mc(state, id, area, opts.occupied);
         const ally = !!opts.ally;
-        return { units: ally ? Math.floor(mc * EURulesData.NPR.ALLY_HALF) : mc, mc, ally };
+        // §9.3 printed example: Genoa MC 3 defends with 2 as an Active Ally.
+        return { units: ally ? Math.ceil(mc * EURulesData.NPR.ALLY_HALF) : mc, mc, ally };
     },
 
     /**

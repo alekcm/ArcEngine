@@ -75,7 +75,7 @@ const EUColonies = {
     /** The capital Area of a Realm, uppercased, or null. */
     capitalOf(mat, state) {
         const realm = (typeof EUPlayers !== 'undefined' && EUPlayers.realmById) ? EUPlayers.realmById(mat.id) : null;
-        return EUGeography.capitalArea(realm, state);
+        return (mat.towns || []).find(t => t.capital)?.area || EUGeography.capitalAreaFor(realm, state);
     },
 
     /** Land neighbours of an Area, uppercased. Adjacency is keyed in any case. */

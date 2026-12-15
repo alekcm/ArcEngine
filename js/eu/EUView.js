@@ -13,18 +13,19 @@ const EUView = {
      * State fields nobody outside the server needs.
      * 'secret' fields (RNG, decks) stay in the process; 'seat' fields are sliced.
      */
-    HIDDEN: ['v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq'],
+    HIDDEN: [
+        'scenarioTriggers','v', 'seed', 'rng', 'decks', 'cardSeq', 'battleSeq', 'warSeq', 'tradeSeq', 'eventPicked', 'eventTouched', 'pendingWar'],
 
     /** Commands each role may send. EU_RULES checks roles; this is the menu the client shows. */
     ACTIONS: {
         // The Scenario's lobby, before any Command is a Turn: which DNPRs start,
         // whether the printed variant is played, and who sits in every seat.
-        host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'start', 'say', 'undo',
+        host: ['setName', 'setScenario', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'start', 'say', 'undo',
             'electEmperor', 'nprEmperor', 'leaveHre', 'rejoinHre',
             'setDnprs', 'setVariant', 'seatRoster',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn', 'activatePowerStruggle',
-            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'pass', 'takeEvent', 'answerEvent', 'endTurn', 'activatePowerStruggle',
+            'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
@@ -39,11 +40,11 @@ const EUView = {
             'botSpendInfluence', 'botMilestone', 'botExplore', 'botClearUnrest', 'botCore',
             'botConvert', 'botStateReligion', 'botFocus', 'botScoreFocus', 'botResearch', 'botSpy', 'cardinal', 'papalAction',
             'replaceDeadPaper'],
-        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'say',
+        player: ['setName', 'pickRealm', 'setReady', 'pickMissions', 'pickProvinces', 'pickSetupPower', 'say',
             'leaveHre', 'rejoinHre',
             'cutCosts', 'takeLoan', 'repayLoan', 'collect', 'nextPhase',
-            'pass', 'takeEvent', 'endTurn',
-            'drawCards', 'keepCard', 'playCard', 'discardCard',
+            'pass', 'takeEvent', 'answerEvent', 'endTurn',
+            'drawCards', 'keepCard', 'playCard', 'useDisplay', 'discardCard',
             'recruit', 'disband', 'refreshManpower', 'move', 'naval', 'fight', 'retreat',
             'influence', 'fabricateClaims', 'explore', 'colonize', 'royalMarriage', 'alliance', 'declareWar', 'surrender', 'peace', 'callToArms', 'ctaAnswer', 'subjugate',
             'research', 'changeFocus', 'increaseStability', 'cutTies',
@@ -79,6 +80,7 @@ const EUView = {
             // only the owner sees the candidates and the picks made so far.
             missionChoice: own ? EURules.missionChoiceOf(state, seat) : null,
             provinceChoice: own ? EURules.provinceChoiceOf(state, seat) : null,
+            setupPower: own ? EURules.setupPowerOf(state, seat) : null,
             seats: state.seats.map(s => ({
                 seat: s.seat,
                 name: s.name,
@@ -91,10 +93,26 @@ const EUView = {
             realms: Object.keys(state.realms),
             // Every mat is public on a real table: ducats, towns and units are
             // printed tokens. Hidden information arrives with the card hand (V2).
-            mats: state.mats,
+            mats: Object.fromEntries(Object.entries(state.mats || {}).map(([key, mat]) => {
+                const { missions, missionsAside, botDeck, ...publicMat } = mat;
+                return [key, { ...publicMat, missionCount: (missions || []).length,
+                    ...(Number(key) === seat ? { missions: missions || [] } : {}) }];
+            })),
             // §13: the Unrest the table has laid on the Towns of Realms without a mat
             // — `{ bohemia: ['Praha', …] }`, read from the same list the rules write.
             nprUnrest: state.nprUnrest,
+            dnprLand: state.dnprLand || {},
+            nprHoldings: state.nprHoldings || {},
+            nprOverlords: state.nprOverlords || {},
+            scenarioReplacements: state.scenarioReplacements || {},
+            nprManpower: state.nprManpower || {},
+            nprAllies: state.nprAllies || {},
+            annexed: state.annexed || {},
+            revolution: state.revolution || {},
+            illHealthAreas: state.illHealthAreas || [],
+            hreReligionLog: state.hreReligionLog || [],
+            hreSweep: state.hreSweep || [],
+            resolvedEvents: state.resolvedEvents || [],
             hre: { left: state.hreLeft || {}, religion: state.hreReligion || null },
             pending: state.pending,
             round: state.round.slice(-3),
@@ -115,7 +133,7 @@ const EUView = {
                     return { instance: c.instance, id: c.id, paid: !!c.paid,
                         title: face ? face.title : c.id, deck: face ? face.deck : null,
                         type: face ? face.type : '', text: face ? face.text : [],
-                        character: face ? face.character : null, price };
+                        character: face ? face.character : null, price, canPlay: EURules.canPlayCard(state, seat, c), play: EURules.cardDecisions(state, seat, face) };
                 }),
             // Public counts only: how many cards each Realm holds, never which.
             hands: Object.fromEntries(Object.entries(state.hands || {}).map(([s, h]) => [s, h.length])),
@@ -203,7 +221,7 @@ const EUView = {
                     provinces: EUNpr.provinces(state, id).length,
                     defence: mine.map(where => ({ where, ...(() => {
                         const realm = EUNpr.realmById(id) || {};
-                        const ally = (mat.alliances || []).includes(id);
+                        const ally = Object.values(state.mats).some(m => (m.activeAllies || []).some(a => (a.realm || a) === id));
                         const d = EUNpr.defenders(state, id, where, {
                             ally, occupied: name => EUSiege.provinces(state)
                                 .some(p => String(p.name).toLowerCase() === String(name).toLowerCase() && p.occupiedBy),
@@ -215,7 +233,7 @@ const EUView = {
                 // The NPRs a PR may still declare War on: every other Realm without
                 // a seat that has Provinces on the map.
                 const seats = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
-                const others = EUNpr.realms()
+                const others = EUNpr.realms(state)
                     .filter(r => !seats.has(r.id))
                     .filter(r => EUNpr.areaNames(state, r.id).length)
                     .map(r => ({ id: r.id, name: r.name.replace('*', ''), tax: Number(r.tax1444) || 0 }))
@@ -256,7 +274,11 @@ const EUView = {
                     const book = (state.bots || {})[key] || {};
                     const sheet = mat ? EUBot.sheet(state, mat) : null;
                     let plan = null;
-                    try { plan = mat && mat.bot ? EUBot.move(state, key) : null; } catch { plan = null; }
+                    // Chart planners advance their cursors when preparing a
+                    // command. Rendering a preview must never advance the real
+                    // Turn (or its RNG), regardless of how many clients refresh.
+                    // No planner reads the journal: do not clone its growing tail.
+                    try { plan = mat && mat.bot ? EUBot.move(EUState.clone({ ...state, log: [] }), key) : null; } catch { plan = null; }
                     return {
                         seat: key,
                         realm: book.realm || (mat && mat.id) || null,
@@ -299,7 +321,7 @@ const EUView = {
                     limits: EUBot.NOT_IN_BUILD,
                     defaultLevel: EURulesData.BOT.DEFAULT_LEVEL,
                     canSeat: state.phase === 'lobby',
-                    canStep: state.phase === 'play' && state.turn.phase === 'action'
+                    canStep: state.phase === 'play' && state.turn.phase === 'action' && !state.contentEvent
                         && !!state.mats[state.turn.seat] && !!state.mats[state.turn.seat].bot,
                     said: seats.length ? '' : 'за столом нет ботов: их сажают в лобби',
                 };
@@ -401,7 +423,7 @@ const EUView = {
             // The numbers are EURulesData.HRE, never the panel's.
             empire: (() => {
                 const mats = Object.values(/** @type {Record<string, any>} */ (state.mats || {})).filter(Boolean);
-                const emperor = mats.find(m => m.emperor) || null;
+                const emperor = mats.find(m => m.emperor) || state.nprEmpire || null;
                 const mine = state.mats[seat] || {};
                 return {
                     emperor: emperor ? { realm: emperor.id, seat: mats.indexOf(emperor),
@@ -518,13 +540,17 @@ const EUView = {
                     .filter(u => !u.where && (u.count || 0) > 0)
                     .map(u => ({ type: u.type, count: u.count })),
                 prices: Object.fromEntries(EURulesData.ARMY.LAND.concat(EURulesData.ARMY.SEA)
-                    .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary') }])),
+                    .map(t => [t, { regular: EUBudget.unitPrice(t, 'regular'), mercenary: EUBudget.unitPrice(t, 'mercenary'), allied: EUBudget.unitPrice(t, 'allied') }])),
                 recruitMP: EURulesData.ARMY.RECRUIT_MP,
+                recruitSources: EURules.recruitSources(state, seat),
                 mercenaryMax: EURulesData.ARMY.MERCENARY_PER_TURN,
             },
             // The map of the table: the Areas each Realm holds and the battles
             // being fought. Dice and casualties are public, as on a real table.
-            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8),
+            battles: (state.battles || []).filter(b => b.open || b.winner !== undefined).slice(-8).map(b => ({ ...b,
+                canFight: b.open && b.attacker === seat && (!state.contentEvent || !!state.contentEvent.waitingBattle),
+                retreatOptions: b.open ? EURules.retreatOptions(state, b, seat) : [],
+            })),
             adjacency: state.adjacency || {},
             // The sea: Light Ships on Trade Protection slots, and the Final Scoring once
             // the game has ended (§4.7). Ships themselves are in `mats` armies.
@@ -581,17 +607,26 @@ const EUView = {
             // What the finished Rounds did at their Cleanup: the refresh of the
             // Reserve and the hand sizes, as §4.5 A3 and C print them.
             rounds: state.rounds || [],
+            eventResolution: EURules.pendingEventView(state, seat),
+            displayActions: EURules.displayDecisions(state, seat),
             missions: {
-                hand: (state.mats[seat] ? (state.mats[seat].missions || []) : []).map(h => {
-                    const face = ((typeof EU_DATA !== 'undefined' && EU_DATA.ideas && EU_DATA.ideas.missions) || [])
+                hand: (state.mats[seat] ? EURules.missionHandView(state, state.mats[seat]) : []).map(h => {
+                    const face = EURules.missionFaces(state)
                         .find(m => m.id === h.id) || null;
                     // §4.7: a Mission in hand is shown with the table's own verdict
                     // of its requirement — the player reveals the ones that hold.
                     const met = seat >= 0 && state.mats[seat] ? EURules.missionMet(state, state.mats[seat], h.id) : null;
                     return { id: h.id, scored: h.scored, title: face ? face.title : h.id,
-                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met };
+                        prestige: face ? face.prestige : 0, requirement: face ? face.requirement : '', met,
+                        reward: state.mats[seat] ? EURules.missionRewards(state, state.mats[seat], face) : null };
                 }),
-                size: EURulesData.CARDS.MISSIONS,
+                canReplace: state.phase === 'play' && state.turn.phase === 'draw' && !state.contentEvent && !EURules.scenarioOf(state)?.rules?.tierMissions && !EURules.scenarioOf(state)?.rules?.noMissions
+                    && !((EURules.scenarioOf(state) || {}).missions || {}).noReplace,
+                candidates: state.turn.phase === 'draw' && state.mats[seat]
+                    ? EURules.missionCandidates(state, state.mats[seat]).map(m => ({ id: m.id, title: m.title, requirement: m.requirement, prestige: m.prestige })) : [],
+                canScore: state.phase === 'play' && state.turn.phase !== 'draw' && !state.contentEvent,
+                tiered: !!EURules.scenarioOf(state)?.rules?.tierMissions,
+                size: EURules.scenarioOf(state)?.rules?.tierMissions ? (EURules.scenarioOf(state).tierMissions || []).length : EURulesData.CARDS.MISSIONS,
                 milestonePrestige: EURulesData.MISSIONS.MILESTONE_PRESTIGE,
             },
             // Trade (§12): the three cards revealed to this seat, its Merchants,
@@ -710,12 +745,12 @@ const EUView = {
         'eventDeck', 'eventDisplay', 'bankruptcies', 'peace', 'areaFaiths',
         // §13/§14.1: Unrest on the Towns of a Realm with no mat is a printed token on
         // the board, and the panel shows who suffers it.
-        'nprUnrest', 'hreLeft', 'hreReligion',
+        'nprHoldings', 'nprOverlords', 'scenarioStartAreas', 'scenarioReplacements', 'nprUnrest', 'hreLeft', 'hreReligion', 'dnprLand', 'nprManpower', 'nprAllies', 'annexed', 'revolution', 'illHealthAreas', 'hreReligionLog', 'hreSweep', 'resolvedEvents', 'rebels',
         // §17.4: the face-up deck and the Battleground Areas are on the table.
         'powerStruggles', 'battleground',
         'curia', 'excommunicated', 'prestigeScoredRound',
-        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices',
+        'retired', 'eliminated', 'twoPlayers', 'unpickedResolved', 'bots', 'missionPicks', 'provinceChoices', 'powerChoices', 'nprEmpire',
         // §13.3: which Realm a Dynamic NPR colour belongs to is a fact of the
         // Scenario page, and the panel names it beside the token.
-        'dnpr'],
+        'dnpr', 'contentEvent'],
 };

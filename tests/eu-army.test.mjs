@@ -159,7 +159,7 @@ test('армия: одно действие набирает целую арми
     const res = P.Rules.apply(state, { t: 'recruit', lines: [
         { where: 'Castile', type: 'infantry', count: 2, mercenary: false },
         { where: 'Castile', type: 'cavalry', count: 1, mercenary: false },
-        { where: 'Aragon', type: 'infantry', count: 1, mercenary: false },
+        { where: 'Leon', type: 'infantry', count: 1, mercenary: false },
     ] }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     // 1 Military Power for the whole recruitment, whatever its size.
@@ -168,7 +168,7 @@ test('армия: одно действие набирает целую арми
     assert.equal(mat.manpowerAvailable, avail - 4);
     assert.equal(mat.armies.length, armiesBefore + 2, 'две новые армии — в двух областях');
     const where = mat.armies.map(a => a.where);
-    assert.ok(where.includes('Castile') && where.includes('Aragon'), 'войска встали в названные области');
+    assert.ok(where.includes('Castile') && where.includes('Leon'), 'войска встали в названные области');
     assert.equal(state.turn.seat, 1, 'это всё ещё один ход');
 
     // A line that cannot be paid cancels the WHOLE order: no half-paid army.

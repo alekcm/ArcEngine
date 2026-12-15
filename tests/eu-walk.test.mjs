@@ -12,6 +12,7 @@
 // a menu line with no command behind it, fails here.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent, contentTable } from './eu-content-support.mjs';
 import { page } from './eu-page.mjs';
 
 const ROUNDS = 4;
@@ -24,7 +25,8 @@ const takeEventCommand = (state, P) => {
     const slot = (state.eventDisplay || []).find(x => x.faceUp);
     if (!slot) return { t: 'takeEvent' };
     const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
-    return { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined };
+    return { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined,
+        ...(['pair', 'other'].includes(card?.program?.recipients) ? { other: state.seats.find(s => s.seat !== state.turn.seat).seat } : {}) };
 };
 
 /**
@@ -102,6 +104,7 @@ test('обход: четыре раунда всеми командами, ка�
         }
         used.add(cmd.t);
         panels(cmd.t);
+        settleContent(P.env, state, name => used.add(name));
         return r;
     };
 
@@ -335,7 +338,7 @@ test('обход: четыре раунда всеми командами, ка�
             // Battle above: France retreated out of AQUITAINE, Castile stands in it.
             { forSeat: () => 0, done: () => (state.mats[0].occupied || []).length > 0,
                 possible: () => state.wars.length > 0 && !(state.battles || []).some(b => b.open),
-                cmd: () => ({ t: 'siege', where: 'AQUITAINE' }) },
+                cmd: () => ({ t: 'siege', where: 'AQUITAINE', provinces: ['Poitou'] }) },
             { forSeat: () => 0, done: () => state.wars.length === 0,
                 cmd: () => ({ t: 'peace', realm: state.mats[1].id, white: true }) },
         ] : [];
@@ -396,7 +399,7 @@ test('обход: четыре раунда всеми командами, ка�
             }
         }
         if (round === 1) {
-            assert.ok(state.wars.filter(w => !w.npr).length === 0, 'война закончилась миром');
+            assert.ok(state.wars.filter(w => !w.npr).length === 0, 'война закончилась миром: ' + JSON.stringify({ step, wars: state.wars, refused: refused.slice(-3) }));
             assert.ok((state.battles || []).length > 0, 'бой состоялся');
         }
 
@@ -740,11 +743,15 @@ test('обход: четыре раунда всеми командами, ка�
         && !allied.has(m.id) && nextArea && [...new Set(m.towns.map(t => t.area))].includes(nextArea));
     act(2, { t: 'botClaim', area: nextArea || england[0] }, { must: false });
     act(2, { t: 'botRecruit', count: 1, cost: 1 }, { must: false });
-    // The March is placed, not walked: the Army is not on the map yet, and the
-    // booklet lets a Military Action place it in any of its own Areas (p. 5).
-    const marching = state.mats[2].armies.find(a => String(a.where) !== england[0])
-        || state.mats[2].armies[0];
-    act(2, { t: 'botMarch', from: marching.where, to: england[0], place: true }, { must: false });
+    // Exercise a NEW off-map Land Army. Defend may already have placed the
+    // existing Army, and a Ship is never a substitute for an Army (p. 5).
+    const marching = state.mats[2].armies.find(a => a.units.some(u => Data.ARMY.LAND.includes(u.type) && u.count > 0));
+    assert.ok(marching, 'Recruit provided a Land Army');
+    const destination = england.find(a => a !== marching.where);
+    assert.ok(destination, 'England has another own Area for placement');
+    marching.onMap = false;
+    act(2, { t: 'botMarch', from: marching.where, to: destination, place: true });
+    assert.equal(state.mats[2].armies.find(a => a.where === destination).onMap, true);
     act(2, { t: 'botEndChart' }, { must: false, reached: true });
     botTurn({ t: 'botDeclareWar', realm: foe ? foe.id : 'france', cost: 1 });
 
@@ -874,6 +881,42 @@ test('обход: четыре раунда всеми командами, ка�
     // the rule, is what turns it back.
     act(2, { t: 'say', text: 'обход закончен' });
     act(0, { t: 'undo', steps: 1 });
+
+    // Separate legal situations for commands that the four-round war walk
+    // cannot naturally keep available at the same time. These still traverse
+    // the public command schemas and draw every panel after each success.
+    const walked = P.State.clone(state), restore = P.env.get('restoreRuleState');
+    restore(state, P.State.create({ seed: 37 }));
+    state.seats = [{ seat: 0, name: 'Host', host: true, connected: true }];
+    act(0, { t: 'setScenario', id: 'S1-05' }); act(0, { t: 'pickRealm', realm: 'austria' });
+    act(0, { t: 'pickSetupPower', power: { adm: 1, dip: 1, mil: 1 } });
+    restore(state, contentTable(['austria', 'france', 'castile']).s);
+    const m = state.mats[0]; m.emperor = true; m.imperialAuthority = 3; m.stability = 2;
+    for (const name of P.env.get('EUGeography').area('BOHEMIA', state).provinces) {
+        const p = P.env.get('EUGeography').province(name, state);
+        m.towns.push({ name: p.name, area: p.area, size: p.size });
+    }
+    act(0, { t: 'coreToken', area: 'BOHEMIA' });
+    state.turn.phase = 'draw'; m.missions = [];
+    const nextMission = R.missionCandidates(state, m)[0];
+    act(0, { t: 'swapMission', replacement: nextMission.id });
+    state.turn.phase = 'action'; state.turn.seat = 0;
+    m.missions = [{ id: 'GENERIC-r02c07' }];
+    act(0, { t: 'scoreMission', id: 'GENERIC-r02c07', reward: '1' });
+    act(0, { t: 'leaveHre', area: 'BOHEMIA' }); act(0, { t: 'rejoinHre', area: 'BOHEMIA' });
+    act(0, { t: 'electEmperor' }); act(0, { t: 'nprEmperor', roll: 6 });
+    state.wars = [{ id: 'walk-cta', attacker: 'austria', defender: 'france' }];
+    m.alliances = ['milan', 'castile']; m.influence = [{ area: 'LOMBARDY', value: 3 }];
+    state.pendingWar = { war: 'walk-cta', of: 'austria' };
+    act(0, { t: 'callToArms', realm: 'milan' });
+    state.mats[2].alliances = ['austria']; act(2, { t: 'ctaAnswer', from: 'austria', accept: true });
+    state.wars = []; state.turn.seat = 0; state.pendingWar = null;
+    m.alliances = ['saxony']; m.influence = [{ area: 'SAXONY', value: 5 }];
+    for (const other of Object.values(state.mats)) if (other !== m) other.influence = [];
+    act(0, { t: 'subjugate', realm: 'saxony' });
+    state.turn.seat = 0; m.monarch.mil = 9; m.display = [{ id: 'MIL-05-1', uses: 4, used: 0 }];
+    act(0, { t: 'useDisplay', id: 'MIL-05-1', reward: 'manpower' });
+    restore(state, walked);
 
     // --- what the walk was for: every command was really reached -------------
     const missed = Object.keys(R.INTENTS).filter(name => !used.has(name) && name !== 'undo');

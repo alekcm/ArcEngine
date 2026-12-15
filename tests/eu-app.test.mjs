@@ -8,6 +8,7 @@
 //     never changes numbers (that is tools/eu-guard.mjs), it only sends.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 // The fake page lives in its own file: two test files need it, and a second
 // hand-written DOM would be the same bug written twice.
 import { FakeEl, page, texts } from './eu-page.mjs';
@@ -196,9 +197,9 @@ test('панель: в последней волне нет кнопки пас�
         const slot = (state.eventDisplay || []).find(x => x.faceUp);
         const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
         return P.env.get('EURules').apply(state,
-            { t: 'takeEvent', event: slot.id, option: card && card.options.length ? 'A' : undefined }, { seat });
+            { t: 'takeEvent', event: slot.id, other: (seat + 1) % 3, option: card && card.options.length ? 'A' : undefined }, { seat });
     };
-    for (const seat of [0, 1, 2]) take(seat);
+    for (const seat of [0, 1, 2]) { assert.equal(take(seat).ok, true); settleContent(P.env, state); }
     // Two passes spend the ladder for three players; seat 2 gets the last Turn.
     P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 0 });
     P.env.get('EURules').apply(state, { t: 'pass' }, { seat: 1 });
@@ -403,7 +404,8 @@ test('панель: вкладка «Идеи» рисует витрину, м�
     assert.match(html, /Миссии · 2\/2/);
     assert.match(html, /Первая веха/);
     assert.match(html, /data-research="/);
-    assert.match(html, /data-mission="/);
+    assert.match(html, /услови|требован|Mission|mission/);
+    assert.equal(P.View.build(state, 0).missions.hand.every(m => typeof m.met === 'boolean'), true);
     assert.match(html, /data-milestone="M1"/);
 });
 
@@ -443,7 +445,7 @@ test('панель: вкладка «Державы» показывает ст�
     P.Net.code = 'ABCD';
     P.Net.state = 'on';
     P.Net.seat = 0;
-    const state = P.State.create({ seed: 5, scenario: 'S3-03' });
+    const state = P.State.create({ seed: 5, scenario: 'S1-05' });
     state.seats.push({ seat: 0, name: 'Аня', realm: 'austria', ready: true, host: true, connected: true });
     P.App.view = P.View.build(state, 0);
     P.made.length = 0;

@@ -1,6 +1,6 @@
 {
   "projection": { "west": -14, "east": 58, "south": 29, "north": 71, "left": -2350, "right": 3210, "bottom": -1932, "top": 1932 },
-  "reviewSources": ["EU4/Карты/Делюкс 1444.jpg", "EU4/Карты/S2-01.PNG", "EU4/review/areas.md", "EU4/transcription/rules/02-map-board.md"],
+  "reviewSources": ["EU4/Карты/Делюкс 1444.jpg", "EU4/Карты/Делюкс 1618.jpg", "EU4/Карты/S2-01.PNG", "EU4/review/areas.md", "EU4/transcription/rules/02-map-board.md"],
   "areaGuides": {
     "ARAGON": [[-3.8,43.15]], "LEON": [[-5.4,43.15]],
     "ROYAL HUNGARY": [[18.35,49.35],[22.0,49.05]],
@@ -10,6 +10,7 @@
     "VOLOGDA": [[44.0,62.0],[48.5,63.0],[52.0,64.0]]
   },
   "provinces": {
+    "Osterode": [19.97,53.70], "Neumark": [15.6, 52.85], "Koslin": [16.17, 54.19], "Zaporoze": [35.2, 47.8], "Antilles": [-70, 19], "Bahia": [-39, -13], "Florida": [-82, 28], "Guyana": [-59, 6], "La Plata": [-58, -34], "New Grenada": [-74, 5], "Pernambuco": [-37, -8], "Rio de Janeiro": [-43, -23], "Angola": [15, -12], "Gold Coast": [-1, 6], "Moluccas": [128, -3], "Philippines": [122, 12], "South Sumatra": [104, -4], "Timor": [124, -9], "Ural": [59, 55], "West Siberia": [72, 58],
     "Oxford": [-1.26,51.75], "Essex": [0.9,51.9], "London": [-0.13,51.5], "Ulaith": [-6.65,54.75], "Pale": [-6.26,53.35], "Laighin": [-7.0,52.5], "Mhumhain": [-8.65,52.0], "Northumberland": [-1.8,55.1], "York": [-1.08,53.96], "Lancashire": [-2.72,53.76], "Perth": [-3.43,56.4], "Aberdeen": [-2.1,57.15], "Lothian": [-3.2,55.95], "Ayrshire": [-4.6,55.4], "Shrewsbury": [-2.75,52.71], "Wales": [-4.05,52.3], "Wessex": [-3.2,50.7],
     "Åbo": [22.27,60.45], "Nyland": [25.0,60.2], "Östergötland": [15.62,58.41], "Lund": [13.19,55.7], "Gotland": [18.5,57.5], "Vestjylland": [8.6,56.3], "Østjylland": [10.2,56.15], "Holstein": [9.8,54.1], "Slesvig": [9.4,54.8], "Hälsingland": [16.7,61.7], "Österbotten": [22.0,63.2], "København": [12.57,55.67], "Bergslagen": [15.2,59.8], "Stockholm": [18.07,59.33], "Trondheim": [10.4,63.43], "Bergenhus": [5.32,60.39], "Akershus": [10.75,59.91], "Borgarsysla": [11.1,59.1],
     "Bordeaux": [-0.58,44.84], "Armagnac": [0.1,43.9], "Poitou": [0.34,46.58], "Saintonge": [-0.64,45.75], "Anjou": [-0.55,47.47], "Normandie": [-0.37,49.18], "Caux": [0.7,49.65], "Maine": [0.2,48.0], "Rennes": [-1.68,48.11], "Nante": [-1.55,47.22], "Bourgogne": [4.8,47.3], "Franche-Comté": [6.05,47.24], "Lyon": [4.84,45.76], "Savoie": [5.92,45.56], "Brugge": [3.23,51.21], "Gent": [3.72,51.05], "Antwerpen": [4.4,51.22], "Liège": [5.57,50.63], "Namur": [4.86,50.46], "Luxembourg": [6.13,49.61], "Toulouse": [1.44,43.6], "Avignon": [4.8,43.95], "Montpellier": [3.87,43.61], "Provence": [6.0,43.5], "Orléans": [1.9,47.9], "Berry": [2.4,47.08], "Bourbon": [3.0,46.4], "Limousin": [1.26,45.83], "Amsterdam": [4.9,52.37], "Zeeland": [3.7,51.5], "Gelre": [5.9,52.0], "Friesland": [5.8,53.2], "Breda": [4.77,51.59], "Paris": [2.35,48.86], "Champagne": [4.2,48.9], "Picardie": [2.3,49.9], "Artois": [2.77,50.29],

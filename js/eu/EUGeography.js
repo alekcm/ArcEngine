@@ -83,7 +83,12 @@ const EUGeography = {
     },
 
     areaName(raw, stateOrYear) {
-        return this.resolveName(raw, this.snapshot(stateOrYear).areas.map(a => a.name), this.book().areaAliases);
+        const snapshot = this.snapshot(stateOrYear);
+        this._areaNames = this._areaNames || new WeakMap();
+        if (!this._areaNames.has(snapshot)) this._areaNames.set(snapshot, new Map());
+        const names = this._areaNames.get(snapshot), key = String(raw || '');
+        if (!names.has(key)) names.set(key, this.resolveName(raw, snapshot.areas.map(a => a.name), this.book().areaAliases));
+        return names.get(key);
     },
 
     area(raw, stateOrYear) {

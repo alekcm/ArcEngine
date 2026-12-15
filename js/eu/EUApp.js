@@ -456,8 +456,8 @@ const EUApp = {
                 ${mine.length ? mine.map(a => `<article class="eu-army-card">
                     <header><b>${esc(a.where)}</b><span>${a.units.reduce((n, u) => n + u.count, 0)} отр.</span></header>
                     <ul>${a.units.map(u => `<li data-type="${u.type}">${EUApp.ico(u.mercenary ? 'mercenary' : 'infantry', 14)}
-                        <span>${u.count} × ${unitName(u.type)}${u.mercenary ? ' (наёмники)' : ''}</span>
-                        <button type="button" class="eu-mini" data-disband="${a.where}|${u.type}|${u.mercenary ? 1 : 0}">распустить</button></li>`).join('')}</ul>
+                        <span>${u.count} × ${unitName(u.type)}${u.allied ? ' (союзные)' : u.mercenary ? ' (наёмники)' : ''}</span>
+                        <button type="button" class="eu-mini" data-disband="${a.where}|${u.type}|${u.mercenary ? 1 : 0}|${u.allied ? 1 : 0}">распустить</button></li>`).join('')}</ul>
                 </article>`).join('') : '<p class="eu-lede">Армий пока нет: наберите войска ниже.</p>'}
             </section>
             <section class="eu-recruit">
@@ -479,9 +479,11 @@ const EUApp = {
                 <input type="text" class="eu-rr-where" placeholder="область" aria-label="Область">
                 <select class="eu-rr-kind" aria-label="Регуляр или наёмник">
                     <option value="regular">регуляр · ${fmt(price.regular)}</option>
+                    ${price.allied === null || !army.reserve.alliedAvailable ? '' : `<option value="allied">союзный · ${fmt(price.allied)}</option>`}
                     ${price.mercenary === null ? '' : `<option value="mercenary">наёмник · ${fmt(price.mercenary)}</option>`}
                 </select>
-                <input type="number" class="eu-rr-count" min="0" max="99" value="0" aria-label="Сколько">`;
+                <input type="number" class="eu-rr-count" min="0" max="99" value="0" aria-label="Сколько">
+                <details><summary>Источники MC · авто</summary><select multiple class="eu-rr-sources" aria-label="Провинции Military Capacity">${(army.recruitSources || []).map(name => `<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select><small>Пустой выбор — подобрать допустимое распределение.</small></details>`;
             rows.appendChild(row);
         }
         const buy = this.pick(wrap, '[data-buy]');
@@ -495,8 +497,8 @@ const EUApp = {
                 const kind = this.pick(row, '.eu-rr-kind').value;
                 if (!count || !where) continue;
                 const price = army.prices[row.dataset.type];
-                sum += (kind === 'mercenary' ? price.mercenary : price.regular) * count;
-                lines.push({ where, type: row.dataset.type, count, mercenary: kind === 'mercenary' });
+                sum += price[kind] * count;
+                lines.push({ where, type: row.dataset.type, count, sources: Array.from(this.pick(row, '.eu-rr-sources').selectedOptions || []).map(o => o.value), mercenary: kind === 'mercenary', ...(kind === 'allied' ? { allied: true } : {}) });
             }
             return { lines, sum: Math.round(sum * 10) / 10 };
         };
@@ -526,8 +528,8 @@ const EUApp = {
         // Disbanding a unit the Realm owns: one button per unit on the mat.
         for (const btn of this.all(wrap, '[data-disband]')) {
             btn.addEventListener('click', () => {
-                const [where, type, merc] = String(btn.dataset.disband).split('|');
-                this.cmd('disband', { where, type, count: 1, mercenary: merc === '1' });
+                const [where, type, merc, allied] = String(btn.dataset.disband).split('|');
+                this.cmd('disband', { where, type, count: 1, mercenary: merc === '1', allied: allied === '1' });
             });
         }
         this.body.appendChild(wrap);
@@ -602,9 +604,8 @@ const EUApp = {
                             <span>${d.defHits} поп.</span></div>
                     </div>` : '';
                     const acts = open ? `<div class="eu-battle-acts">
-                        ${b.attacker === seat ? `<button type="button" class="eu-btn primary" data-fight="${esc(b.where)}">Бросить кубики</button>` : ''}
-                        ${b.attacker === seat || b.defender === seat
-                            ? `<button type="button" class="eu-btn" data-retreat="${esc(b.where)}">Отступить · −${war.retreatLoss}</button>` : ''}
+                        ${b.canFight ? `<button type="button" class="eu-btn primary" data-fight="${esc(b.where)}">Бросить кубики</button>` : ''}
+                        ${b.retreatOptions?.length ? `<label>Куда<select data-retreat-to>${b.retreatOptions.map(to => `<option value="${esc(to)}">${esc(to)}</option>`).join('')}</select></label><button type="button" class="eu-btn" data-retreat="${esc(b.where)}">Отступить · −${war.retreatLoss}</button>` : ''}
                     </div>` : `<p class="eu-hint">Итог: ${b.winner == null ? 'ничья — на поле не осталось войск' : 'победа ' + this.sideName(v, b, b.winner)}
                         · осталось ${b.left ? Object.entries(b.left).map(([s, n]) => this.seatName(v, Number(s)) + ' ' + n).join(', ') : ''}</p>`;
                     return `<article class="eu-battle${open ? ' open' : ' done'}">
@@ -649,7 +650,7 @@ const EUApp = {
             btn.addEventListener('click', () => this.sendNaval(v, seat, btn.dataset.from, btn.dataset.to, btn.dataset.slot === '1'));
         }
         for (const btn of this.all(wrap, '[data-retreat]')) {
-            btn.addEventListener('click', () => this.cmd('retreat', { where: btn.dataset.retreat }));
+            btn.addEventListener('click', () => this.cmd('retreat', { where: btn.dataset.retreat, to: btn.parentElement.querySelector('[data-retreat-to]').value }));
         }
         this.body.appendChild(wrap);
     },
@@ -888,7 +889,7 @@ const EUApp = {
             return;
         }
         const e = v.events;
-        const my = v.you.seat === v.turn.seat && v.turn.phase === 'action';
+        const my = !v.eventResolution && v.you.seat === v.turn.seat && v.turn.phase === 'action';
         const owe = (e.taken || 0) < e.perRound;
         const wrap = document.createElement('div');
         wrap.className = 'eu-events';
@@ -920,7 +921,7 @@ const EUApp = {
                 ${!c.options.length && c.preview ? effects(c.preview) : ''}
                 ${c.secondary ? symbols(c.secondary) : ''}
                 ${c.faceUp && my && owe ? `<div class="eu-event-acts">
-                    ${c.options.length
+                    ${c.collective ? `${c.collective !== 'all' ? `<label>Участник события<select data-other-for="${esc(c.id)}">${v.seats.filter(s => s.realm && s.seat !== v.you.seat).map(s => `<option value="${s.seat}">${esc(s.name)}</option>`).join('')}</select></label>` : ''}<button type="button" class="eu-btn primary" data-event="${esc(c.id)}">Начать событие</button>` : c.options.length
                         ? c.options.map(o => `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}" data-option="${esc(o.key || o.choice)}">Взять: ${esc(o.key || o.choice)}</button>`).join('')
                         : `<button type="button" class="eu-btn primary" data-event="${esc(c.id)}">Взять событие</button>`}
                 </div>` : ''}
@@ -932,11 +933,16 @@ const EUApp = {
                     Взятие даёт дукаты с карты и кладёт ${e.clue.ADD_PER_LEFT} дуката на каждую оставшуюся открытую.</span>
             </header>
             ${owe && my ? '<p class="eu-lede">Ваше действие события ещё не сделано: без него пасовать нельзя.</p>' : ''}
+            ${EUContentUI.event(v)}
             <section class="eu-event-row">${e.cards.length ? e.cards.map(card).join('') : '<p class="eu-lede">Стол событий пуст.</p>'}</section>`;
         for (const b of this.all(wrap, '[data-event]')) {
-            b.addEventListener('click', () => this.cmd('takeEvent',
-                { event: b.dataset.event, option: b.dataset.option || undefined }));
+            b.addEventListener('click', () => {
+                const other = this.pick(wrap, `[data-other-for="${b.dataset.event}"]`);
+                this.cmd('takeEvent', { event: b.dataset.event, option: b.dataset.option || undefined,
+                    ...(other ? { other: Number(other.value) } : {}) });
+            });
         }
+        EUContentUI.bind(wrap, cmd => { const { t, ...payload } = cmd; this.cmd(t, payload); });
         this.body.appendChild(wrap);
     },
 
@@ -1256,17 +1262,7 @@ const EUApp = {
                     ${(ideas.columns[deck] || []).map(card).join('') || '<p class="eu-hint">витрина пуста</p>'}
                 </div>`).join('')}
             </section>
-            <section class="eu-missions">
-                <h3>Миссии · ${missions.hand.length}/${missions.size}</h3>
-                ${missions.hand.length ? missions.hand.map(m => `<article class="eu-mission">
-                    <header><b>${esc(m.title)}</b><span>+${m.prestige}</span></header>
-                    <p>${esc(CardText(m.requirement))}</p>
-                    <footer>${m.met === true ? '<span class="eu-hint">§4.7: требование выполнено — миссию можно открыть в подсчёте</span>'
-                        : m.met === false ? '<span class="eu-hint">§4.7: требование не выполнено</span>'
-                            : '<span class="eu-hint">§4.7: требование не читается таблицей — в подсчёт не идёт</span>'}
-                        <button type="button" class="eu-mini" data-mission="${esc(m.id)}">Выполнено</button></footer>
-                </article>`).join('') : '<p class="eu-hint">Миссий в руке нет.</p>'}
-            </section>
+            ${EUContentUI.missions(v)}
             ${this.roundsBox(v)}
             <section class="eu-milestones">
                 <h3>Вехи</h3>
@@ -1281,9 +1277,7 @@ const EUApp = {
         for (const btn of this.all(wrap, '[data-research]')) {
             btn.addEventListener('click', () => this.cmd('research', { idea: btn.dataset.research }));
         }
-        for (const btn of this.all(wrap, '[data-mission]')) {
-            btn.addEventListener('click', () => this.cmd('scoreMission', { id: btn.dataset.mission }));
-        }
+        EUContentUI.bind(wrap, cmd => { const { t, ...payload } = cmd; this.cmd(t, payload); });
         for (const btn of this.all(wrap, '[data-milestone]')) {
             btn.addEventListener('click', () => this.cmd('scoreMilestone', { id: btn.dataset.milestone }));
         }
@@ -1420,9 +1414,16 @@ const EUApp = {
             actions.appendChild(keep);
             actions.appendChild(this.matButton('Сбросить', () => this.cmd('keepCard', { instance: card.instance, keep: false })));
         } else if (phase === 'action' && v.turn.seat === v.you.seat && card.paid) {
-            const play = this.matButton('Сыграть', () => this.cmd('playCard', { instance: card.instance }));
-            play.className = 'eu-btn primary';
-            actions.appendChild(play);
+            if (card.play) {
+                const form = document.createElement('div');
+                form.innerHTML = EUContentUI.form(card.play, 'playCard', card.instance);
+                actions.appendChild(form);
+                EUContentUI.bind(form, payload => this.cmd(payload.t, payload));
+            } else {
+                const play = this.matButton('Сыграть', () => this.cmd('playCard', { instance: card.instance }));
+                play.className = 'eu-btn primary';
+                actions.appendChild(play);
+            }
         } else if (phase === 'cleanup' && over > 0) {
             actions.appendChild(this.matButton('Сбросить', () => this.cmd('discardCard', { instance: card.instance })));
         } else if (!card.paid) {
@@ -1443,7 +1444,7 @@ const EUApp = {
             this.body.innerHTML = '<p class="eu-lede">Держава ещё не выбрана — вернитесь на вкладку «Стол».</p>';
             return;
         }
-        const budget = EUBudget.budget(mat);
+        const budget = EUBudget.budget(mat, v);
         const power = EUBudget.monarchPower(mat);
         const wrap = document.createElement('div');
         wrap.className = 'eu-mat';

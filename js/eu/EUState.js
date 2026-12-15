@@ -113,8 +113,11 @@ const EUState = {
         // V28 (S2-01): the starting Missions each seat chose in the lobby, `{ seat: [id…] }`.
         // Each seat's choice is secret until the table starts.
         missionPicks: 'secret',
+        // Recipient queue and answers are sliced by EUView; no private targets leak.
+        contentEvent: 'secret',
         // DEBT-SETUP-1: the Province pair a seat takes from the printed options, `{ seat: index }`.
         provinceChoices: 'secret',
+        powerChoices: 'secret',
         // §18.6 "Leaving & Rejoining the HRE": the Areas carrying a «Not HRE»
         // token — `{ 'BURGUNDY': true }`. A printed token on the map, so the whole
         // table sees it; `create` starts it empty.
@@ -123,6 +126,25 @@ const EUState = {
         // official Religion), `'catholic'`, `'protestant'`, or `'dissolved'` when a
         // Revolutionary Emperor ended it for good. It starts Catholic.
         hreReligion: 'public',
+        nprEmpire: 'public',
+        nprHoldings: 'public',
+        nprOverlords: 'public',
+        scenarioStartAreas: 'public',
+        scenarioReplacements: 'public',
+        scenarioTriggers: 'secret',
+        dnprLand: 'public',
+        nprManpower: 'public',
+        nprAllies: 'public',
+        annexed: 'public',
+        revolution: 'public',
+        illHealthAreas: 'public',
+        hreReligionLog: 'public',
+        hreSweep: 'public',
+        resolvedEvents: 'public',
+        eventPicked: 'secret',
+        eventTouched: 'secret',
+        pendingWar: 'secret',
+        rebels: 'public',
     },
 
     /**
@@ -223,6 +245,10 @@ const EUState = {
             excommunicated: null,
             // V25: the same tracks as a mat, for the Realms that have no mat.
             nprUnrest: {},
+            nprEmpire: null, nprHoldings: {}, nprOverlords: {}, dnprLand: {}, nprManpower: {}, nprAllies: [],
+            annexed: [], revolution: {}, illHealthAreas: [], hreReligionLog: [], hreSweep: [],
+            resolvedEvents: [], eventPicked: null, eventTouched: [], pendingWar: null, rebels: {},
+            scenarioStartAreas: {}, scenarioReplacements: {}, scenarioTriggers: [],
             // V26: §17.4 — dealt on first use, never invented at setup.
             powerStruggles: { draw: [], active: [], upcoming: null, discard: [], dealt: false },
             battleground: [],
@@ -240,7 +266,9 @@ const EUState = {
             unpickedResolved: null,
             bots: {},
             missionPicks: {},
+            contentEvent: null,
             provinceChoices: {},
+            powerChoices: {},
             // Events (§16.2): the Age's Event deck `{ age, draw: [cardId…], discard }`
             // and the row dealt from it — `[{ id, faceUp, ducats }]`. The pile order
             // is the shuffle and stays secret; the row lies open on the table.

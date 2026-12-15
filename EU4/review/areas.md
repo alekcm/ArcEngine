@@ -73,7 +73,7 @@
 - ESTONIA & LIVONIA — Reval, Livland, Riga, Goldingen. Религия: католичество/Протестантизм.
 - LITHUANIA — Kaunas/нет, Vilnius, Zemaitija. Религия: католичество.
 - MAZOVIA & MALOPOLSKA — Kraków (крупная/обычная), Warszawa(обычная/крупная), Sandomierz/нет, Lublin. Католичество.
-- PRUSSIA — Königsberg, Marienburg, Danzig, Kulm. Религия: католичество/Протестантизм.
+- PRUSSIA — Königsberg, Marienburg/Osterode, Danzig, Kulm. Религия: католичество/Протестантизм.
 - WIELKOPOLSKA — Poznań, Kalisz, Sieradz, Silesia. Религия: католичество.
 
 ## Венгрия и Балканы
@@ -248,3 +248,9 @@
 - URAL — территория; число в круге — 1/Ural.
 - VOLGA — Volga (крупная).
 - WEST SIBERIA — территория; число в круге — 1/West Siberia.
+
+### Дополнительные Core-флаги
+
+Проверены по «Карты/Делюкс 1444.jpg»: маленький голландский флаг за основным щитом — дополнительный Core, не начальный владелец. Маленький бургундский щит перед основным — сюзерен, не Core.
+
+Core netherlands: Amsterdam, Zeeland, Gelre, Friesland, Breda, Antwerpen, Gent, Brugge.

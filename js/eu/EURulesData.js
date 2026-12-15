@@ -191,6 +191,8 @@ const EURulesData = {
         ASK: { COLONIZE_POWER: 3, WAR_POWER: 4, RECRUIT_POWER: 2, COLONIZE_COST: 2 },
         // "Spend 2 [Bot Power] to recruit 7/9/11 Units" (Defend, node 4).
         DEFEND_POWER: 2,
+        // Main Turn Structure p. 7: enter DEFEND, spend 1 Available Power.
+        DEFEND_ACTION_POWER: 1,
         // "Reshuffle half of the remaining used Bot Cards (round up)."
         RESHUFFLE_HALF: 0.5,
         // --- pages 13-14, the five charts this build walks -------------------
@@ -203,6 +205,10 @@ const EURulesData = {
         // 2 [skull] or 3 [skull] → pay 1 [Bot Power]".
         EXPLORE_LOW_ROLL: 2,
         EXPLORE_HAZARD_POWER: 1,
+        EXPLORE_HAZARD_MIN: 2,
+        COLONIZE_MIN: 2,
+        COLONIZE_BONUS_COST: 3,
+        COLONIZE_BONUS_POWER: 1,
         // page 13, Explore node 6: "Roll matches eligible Territory? … Score 2
         // [Prestige]", and node 9's close: "Score [Prestige] = 2 + [Colonists]".
         EXPLORE_TERRITORY_PRESTIGE: 2,
@@ -241,7 +247,9 @@ const EURulesData = {
         // `EUColonies.DIE_FACES`, so the chart only reads the first branch.
         // page 13, Explore node 3's footnote 2: the Event the chart may take for a
         // free Research of QftNW, by the number the card prints.
-        EXPLORE_QUEST_EVENT: 'Christopher Columbus',
+        TRADE_MERCANTILISM_KEYS: 3,
+        TRADE_MERCANTILISM_REDUCTION: 1,
+        EXPLORE_QUEST_EVENTS: { castile: 'Christopher Columbus', portugal: 'Casa da Índia' },
         // page 14, Focus node 1: the Bot Power spent in a Focus Area is the card's
         // own cost; a card that prints none spends the minimum of 1.
         FOCUS_MIN_POWER: 1,
@@ -286,6 +294,10 @@ const EURulesData = {
         // "Remove [Rebel Units] = ½ initial # of Units in Bot's Army" — rounded
         // down, the half the page prints.
         LAND_BATTLE_HALF: 2,
+        // Solo p. 16: Bot naval dice, automatic hits and NPR threshold.
+        NAVAL_BATTLE_DICE: { none: 1, ideas: 2 },
+        NAVAL_LEADER_REDUCTION: 1, NAVAL_HIT_PER_PORTS: 2, NAVAL_HIT_PER_NPR_SHIPS: 2,
+        NAVAL_NPR_THRESHOLD: 2, NAVAL_CAPTURE_SHIPS: 1,
         // p. 9, "General Event Rules": "Gaining [Stability] … Gain 2 [Bot Power]
         // per step if Bot has no [Unrest]."
         STABILITY_POWER: 2,
@@ -293,6 +305,12 @@ const EURulesData = {
         // Power] per 10 [Ducats], rounded up. Maximum 3 [Bot Power]." These are
         // the EVENT constants — page 16's treasury conversion (5 Ducats a Power,
         // at most 5) is a different counter and keeps its own numbers.
+        EVENT_CARD_POWER: 1,
+        EVENT_NO_EFFECT_POWER: 1,
+        EVENT_DEVELOP_AT: 10,
+        EVENT_DEVELOP_POWER: 2,
+        EVENT_TRADE_POWER: 2,
+        EVENT_RECRUIT_POWER: 1,
         EVENT_DUCATS_PER_POWER: 10,
         EVENT_DUCATS_POWER_MAX: 3,
         // "Pay X to do Y: If able to pay cost, do it" — the printed preference of
@@ -393,6 +411,7 @@ const EURulesData = {
         VASSAL_TAX: 0.5,               // each Vassal provides ½ Ducat (07-governing §7.5)
         // The table counts Vassals in pairs (confirmed by the owner): an odd Vassal adds nothing.
         VASSAL_PAIR: 2,
+        PLAGUE_TAX_LOSS: 0.5,         // §4.4 B / 33A-1: affected Areas pay half Tax, rounded down.
         SMALL_TOWN_TAX: 1,             // 07-governing §7.5: a Small Town is 1 Ducat
         LARGE_TOWN_TAX: 2,             // … and a Large Town 2 Ducats
         ADVISOR_UPKEEP_MAX: 4,
@@ -416,8 +435,8 @@ const EURulesData = {
 
     /** Units — rules/09a-war-capacities-units.md and rules/05-basic-actions.md (cost table). */
     UNITS: {
-        infantry: { recruit: 2, mercenary: 4, upkeep: 1, mercenaryUpkeep: 2 },
-        cavalry: { recruit: 5, mercenary: 7, upkeep: 1, mercenaryUpkeep: 2 },
+        infantry: { recruit: 2, mercenary: 4, allied: 0, upkeep: 1, mercenaryUpkeep: 2 },
+        cavalry: { recruit: 5, mercenary: 7, allied: 3, upkeep: 1, mercenaryUpkeep: 2 },
         artillery: { recruit: 6, mercenary: 8, upkeep: 1, mercenaryUpkeep: 2 },
         lightShip: { recruit: 4, upkeep: 0.5 },
         heavyShip: { recruit: 10, upkeep: 0.5 },
@@ -532,6 +551,10 @@ const EURulesData = {
         SMALL_TOWNS: 20,
         LARGE_TOWNS: 8,
         VASSAL_SLOTS: 10,
+        // §3 setup / §7.5: a second twenty Small Towns beyond the track;
+        // one Vassal in the first slot, two in each of the other nine.
+        SMALL_TOWN_SUPPLY: 40,
+        VASSAL_SUPPLY: 19,
         // Small Town track: position n (1-based) -> tax, manpower.
         smallTax: n => n,
         smallManpower: n => Math.ceil(n / 2),
@@ -586,6 +609,7 @@ const EURulesData = {
      * (Appoint Advisor/Leader), rules/09a-war-capacities-units.md (Leaders in Battle).
      */
     CHARACTERS: {
+        ILL_HEALTH_LIMIT: 2, // §7.2: the second Ill Health token kills a Character.
         // §7.2: one Advisor of each of the three types at a time.
         ADVISORS_PER_TYPE: 1,
         // §09a: "Only 1 Leader on each side may add dice to the Battle".
@@ -599,7 +623,29 @@ const EURulesData = {
      * Events — rules/16a-event-decks-and-guidelines.md §16.1-16.2 and
      * rules/05-basic-actions.md "Event (mandatory)".
      */
+    DISPLAY: {
+        MAX_CARDS: 2, // §6.2: discard a chosen old Display when placing a third.
+        CHURCH_INFLUENCE: 2, SPY_POWER: 2, DISCONTENT: 2, TACTICS_POWER: 1, TACTICS_DICE: 4, RESEARCH_POWER: 2, RESEARCH_USES: 2, MANPOWER_POWER: 1, REFRESH: 6, PERMANENT_MANPOWER: 1 },
     EVENT: {
+        UNPICKED_RULER_ADM: 2,
+        // Bounded serializable Event continuations; costs below are printed on
+        // the referenced cards, not tuning values or inferred prose.
+        SCRIPT_LIMIT: 4096,
+        SPECIAL: {
+            caesaropapism: { ducats: 5 }, illHealth: { fraction: 0.5 }, jesuitCardinals: { adm: 2 },
+            columbus: { ducats: 4, dip: 2 }, explorer: { dip: 2 }, safavid: { adjacent: 4 },
+            novgorodInfluence: { more: 3, otherwise: 2 }, janissaryPay: { fraction: 0.5 }, pietism: { adm: 2, price: 3 },
+            revolts: { perArea: 3 }, heretics: { other: 2 }, plaguePath: { base: 2, ducatsPerArea: 2 },
+            imperialIntervention: { areas: 2 }, burgundianSuccession: { claims: 2, mil: 3, dip: 3 },
+            disloyalAlly: { influence: 3 }, crimeanSubmission: { price: { adm: 1, dip: 2, mil: 1 } },
+            naplesSuccession: { provinces: ['Napoli', 'Salerno', 'Bari'], influence: 2 },
+            reformation: { preferred: ['SWITZERLAND', 'SAXONY'], fallback: ['england', 'france', 'scotland', 'denmark'], count: 2 },
+            religiousTurmoil: { areas: 2, unrest: [2, 1], rebels: [4, 2], adm: 4 },
+            lowCountries: { areas: ['NETHERLANDS', 'FLANDERS & WALLONIA'], rebelArea: 'FLANDERS & WALLONIA', rebels: 3, leavesAt: 3, independentRebels: 5 },
+            scandinavia: { danishExtra: ['Slesvig', 'Holstein'], swedishExtra: 2 }, witchTrials: { areas: 2, unrest: 2 },
+            civilWar: { areas: 2, extraUnrest: 2, rebels: 7 }, diplomaticCrisis: { lostPrestige: 3, prestige: 2 },
+            influenceCrisis: { influence: 2 }, defendHre: { manpower: 3 }, covert: { detectAt: 3 },
+        },
         // §16.2: "a number of Events equal to the number of players plus 1".
         DISPLAY_EXTRA: 1,
         // §16.2: "The first 3 Events (from the left) are placed face-up".
@@ -750,6 +796,9 @@ const EURulesData = {
         // §13.4 "If an NPR is the Active Ally of a PR, they defend with only half
         // their MC."
         ALLY_HALF: 0.5,
+        // §13.4: Distant NPR defense doubles Province Tax, unless it bears Ill Health.
+        // This does not double Strength, Allied recruitment or +1 Manpower tokens.
+        DISTANT_DEFENSE_MULTIPLIER: 2,
         // §13.5 step 2: "add Unrest to 2 Towns/Vassals belonging to players at War
         // with the NPR".
         INVASION_UNREST: 2,
@@ -1031,6 +1080,13 @@ const EURulesData = {
     },
 
     MISSIONS: {
+        REALM_ALIASES: { castile: ['spain'], muscovy: ['russia'], poland: ['polish-lithuania'],
+            brandenburg: ['brandenburg-prussia'], spain: ['castile'], russia: ['muscovy'],
+            'polish-lithuania': ['poland'], 'brandenburg-prussia': ['brandenburg'] },
+        MERCHANTS_MAX: 3,
+        SHIP_SUPPLY: 15, // §9.4: fifteen Ships in each player's supply.
+        OVERSEAS_PROVINCES: 3, // Generic 3D, missions-generic.md.
+        DOMINATE_PORTS: 4, // Generic 2D, missions-generic.md.
         // The hand of Missions itself is CARDS.MISSIONS (Phase 1 D).
         // 17.3 "Completing a Milestone": 1st, 2nd and 3rd players score these.
         MILESTONE_PRESTIGE: [5, 3, 1],

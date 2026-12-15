@@ -70,7 +70,7 @@ test('a generic lobby must acknowledge S2-01 before any realms, bots or start ca
     EUGame3D.applyView(lobbyView(undefined, []));
     assert.equal(c.sent.length, 2, 'no guessed missions or generic roster');
     assert.equal(EUGame3D._pendingStart, null);
-    assert.match(c.calls.toasts.at(-1), /стартовые миссии/);
+    assert.match(c.calls.toasts.at(-1), /параметры старта/);
 });
 
 test('3D renderer consumes server views and sends recruit/move/end-turn intents only', () => {
@@ -201,7 +201,7 @@ test('guests and unsupported scenarios cannot initiate a campaign', () => {
     EUGame3D._startCampaign('england');
     assert.deepEqual(c.sent, []);
     c.client.connected = false;
-    EUGame3D.lobbyAction('create', { scenario: 'S1-01', name: 'Wrong' });
+    EUGame3D.lobbyAction('create', { scenario: 'S3-01', name: 'Wrong' });
     assert.deepEqual(c.calls.rooms, []);
 });
 

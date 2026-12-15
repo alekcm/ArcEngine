@@ -4,6 +4,7 @@ declare const EU_ATLAS: typeof import('./js/eu/EUAtlasData');
 declare const EUPresentation: typeof import('./js/eu/EUPresentation');
 declare const EUMap: typeof import('./js/eu/EUMap');
 declare const EUWorld3D: typeof import('./js/eu/EUWorld3D');
+declare const EUContentUI: typeof import('./js/eu/EUContentUI');
 declare const EUHud: typeof import('./js/eu/EUHud');
 declare const EUClient: typeof import('./js/eu/EUClient');
 declare const EUGame3D: typeof import('./js/eu/EUGame3D');

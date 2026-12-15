@@ -163,20 +163,31 @@ test('идеи: слишком ранняя эпоха — отказ', () => {
     assert.match(res.reason, /эпохе/);
 });
 
-test('миссии: рука из двух миссий своей державы, выполненная заменяется', () => {
+test('миссии: выполненная карта уходит, свободный слот заполняется только в Draw', () => {
     const P = page();
     const state = party(P);
     const mat = state.mats[0];
     // The hand fills itself from the Realm's own sheet (17.2: two Missions).
     P.Rules.missionHand(state, mat);
     assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS);
-    const first = mat.missions[0].id;
+    const first = 'CASTILE-SPAIN-r01c02';
     const face = P.Data0.ideas.missions.find(m => m.id === first);
-    const res = P.Rules.apply(state, { t: 'scoreMission', id: first }, { seat: 0 });
+    // Reconquista's printed provinces are not all owned at setup.
+    const areas = ['CASTILE', 'LEON', 'ANDALUCIA'];
+    mat.towns = areas.flatMap(a => P.env.get('EUGeography').area(a, state).provinces)
+        .map(name => ({ name, area: P.env.get('EUGeography').province(name, state).area, size: 'small' }));
+    mat.rebels = []; state.rebels = [];
+    mat.missions = [{ id: first, scored: false }, { id: 'CASTILE-SPAIN-r01c01', scored: false }];
+    const variant = P.Rules.missionRewards(state, mat, face).variants[0];
+    const targets = Object.fromEntries(variant.choices.map(c => [c.key, c.options.slice(0, c.count)]));
+    const res = P.Rules.apply(state, { t: 'scoreMission', id: first, reward: variant.id, targets }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
     assert.equal(mat.prestige, face.prestige, 'престиж с карты миссии');
-    assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS, 'рука снова полная');
+    assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS - 1, 'нет немедленного добора');
+    state.turn.phase = 'draw'; P.Rules.missionHand(state, mat);
+    assert.equal(mat.missions.length, P.Data.CARDS.MISSIONS);
     assert.equal(mat.missions.some(m => m.id === first), false);
+    state.turn.phase = 'action';
     // A Mission not in hand cannot be scored.
     const res2 = P.Rules.apply(state, { t: 'scoreMission', id: first }, { seat: 0 });
     assert.equal(res2.ok, false);

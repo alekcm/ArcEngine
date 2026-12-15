@@ -44,7 +44,7 @@ const EUBotNaval = {
     shipCount(state, mat) {
         let n = 0;
         for (const army of mat.armies || []) {
-            if (!army || String(army.where).indexOf('port:') === 0) continue;
+            if (!army || !EUGeography.sea(army.where) || this.distantZone(state, army.where)) continue;
             n += (army.units || []).reduce((k, u) => k + (EURulesData.ARMY.SEA.includes(u.type) ? u.count : 0), 0);
         }
         return n;
@@ -58,7 +58,8 @@ const EUBotNaval = {
     ports(state, mat) {
         const out = [];
         const seen = new Set();
-        for (const town of mat.towns || []) {
+        for (const town of [...(mat.towns || []), ...(mat.colonies || []).map(c => ({ name: c.area, ...c }))]) {
+            if (town.occupiedBy || town.rebel) continue;
             const port = EUGeography.port(town.name, state);
             // A Territory is a Port of its own: the table keys it by the Area and
             // prints no Province, so the Town's own name stands in for both.
@@ -105,7 +106,9 @@ const EUBotNaval = {
                 && (a.units || []).some(u => u.count > 0 && EURulesData.ARMY.SEA.includes(u.type)));
             if (ships) return true;
         }
-        return false;
+        return (state.wars || []).filter(w => !w.ended && [w.attacker, w.defender].includes(mat.id))
+            .map(w => w.attacker === mat.id ? w.defender : w.attacker)
+            .some(id => EUNpr.isNpr(state, id) && EUNpr.nc(state, id, zone).nc > 0);
     },
 
     /**
@@ -113,12 +116,12 @@ const EUBotNaval = {
      * preference — \"adjacent to Bot's Port, then alphabetical\" — is the sort key.
      */
     hostileTargets(state, mat) {
-        const near = new Set();
-        for (const z of this.portZones(state, mat)) for (const n of this.near(state, z)) near.add(n);
+        const near = new Set(this.portZones(state, mat));
         for (const z of this.zones(state, mat)) for (const n of this.near(state, z)) near.add(n);
         const portZones = new Set(this.portZones(state, mat));
         return [...near]
-            .filter(z => this.hostile(state, mat, z))
+            .filter(z => !this.zones(state, mat).includes(z) && this.hostile(state, mat, z)
+                && (EUColonies.hasQftNW(mat) || !this.distantZone(state, z)))
             .sort((a, b) => (Number(portZones.has(b)) - Number(portZones.has(a))) || a.localeCompare(b));
     },
 
@@ -146,7 +149,7 @@ const EUBotNaval = {
         const mine = new Set(this.zones(state, mat));
         const near = new Set();
         for (const z of mine) for (const n of this.near(state, z)) near.add(n);
-        return [...near].filter(z => !mine.has(z))
+        return [...near].filter(z => !mine.has(z) && !this.distantZone(state, z))
             .sort((a, b) => (this.nodeCount(b) - this.nodeCount(a)) || a.localeCompare(b));
     },
 
@@ -168,74 +171,34 @@ const EUBotNaval = {
             const merchants = table.filter(row => row.node && row.node === nodeId).length;
             out.push({ node: nodeId, zone: zones.find(z => mine.has(z)) || zones[0],
                 pirates: Number(pirates),
-                ownMerchant: table.some(row => row.seat === mat.id && row.node === nodeId),
+                ownMerchant: table.some(row => row.realm === mat.id && row.node === nodeId),
                 merchants });
         }
         return out.sort((a, b) => (Number(b.ownMerchant) - Number(a.ownMerchant))
             || (a.merchants - b.merchants) || String(a.node).localeCompare(String(b.node)));
     },
 
-    /** The Merchants of the table, one row each: `{seat, node}` (state.trade.merchants). */
+    /** The canonical Merchant array; never reinterpret it as a string map. */
     merchantTable(state) {
-        const out = [];
-        for (const [key, node] of Object.entries((state.trade && state.trade.merchants) || {})) {
-            if (!node) continue;
-            out.push({ seat: Number(key), node: String(node) });
-        }
-        return out;
+        return Object.entries(state.trade?.merchants || {}).flatMap(([seat, rows]) => (rows || [])
+            .filter(m => m.node).map(m => ({ seat: Number(seat), realm: state.mats[seat]?.id, node: EUTrade.nodeId(state, m.node) })));
     },
 
-    /**
-     * Node 5: the Trade Card the Bot draws, and the topmost node it may trade in.
-     * \"All Bots that are eligible to trade in any node listed on this card will
-     * trade in the topmost node that they qualify for (for Inland Nodes, Bots also
-     * need an adjacent [Town]).\" A Bot is eligible when it has a Merchant, a Key
-     * Province in the node, or a Light Ship on a slot of a Zone next to it — the
-     * very pieces `EUTrade.power` counts.
-     * @returns {{card:any, node:any, distant:boolean, power:number, pirates:number}|null}
-     */
-    tradeTarget(state, mat) {
-        const hand = (state.tradeDraw || []).slice();
-        if (!hand.length) return null;
-        // The card is the first of the draw: `trade` deals three, and the Bot
-        // reads them in the printed order of the deck, as the page says.
-        const cards = hand.map(id => EUTrade.card(id)).filter(Boolean);
-        for (const card of cards) {
-            for (const node of card.nodes || []) {
-                if (!this.qualifies(state, mat, node)) continue;
-                const distant = this.isDistant(node);
-                const pirates = ((state.trade && state.trade.pirates) || {})[node.id] || 0;
-                return { card, node, distant, pirates: Number(pirates) || 0,
-                    power: (distant ? EURulesData.BOT.NAVAL_TRADE_POWER.distant : EURulesData.BOT.NAVAL_TRADE_POWER.home)
-                        - (Number(pirates) || 0) * EURulesData.BOT.NAVAL_PIRATE_POWER };
-            }
+    /** Topmost eligible node on the ONE drawn card, never peek through a deck. */
+    tradeTarget(state, mat, card) {
+        for (const node of (card?.nodes || []).flatMap(n => n.secondary ? [n, n.secondary] : [n])) {
+            if (!this.qualifies(state, mat, node, card)) continue;
+            const distant = this.isDistant(node), pirates = Number(state.trade?.pirates?.[node.id] || 0);
+            return { card, node, distant, pirates, power: Math.max(0,
+                EURulesData.BOT.NAVAL_TRADE_POWER[distant ? 'distant' : 'home'] - pirates * EURulesData.BOT.NAVAL_PIRATE_POWER) };
         }
         return null;
     },
 
-    /** \"For Inland Nodes, Bots also need an adjacent [Town]\": `node.maritime === false`. */
-    inland(node) {
-        return node && node.maritime === false;
-    },
-
-    /** A node the Bot may trade in, by the pieces of `EUTrade.power` (node 5). */
-    qualifies(state, mat, node) {
-        if (!node) return false;
-        const table = this.merchantTable(state);
-        if (table.some(row => row.seat === mat.id && row.node === node.id)) return true;
-        const owns = name => (mat.towns || []).some(t => EUNpr.areaName(t.name, state)
-            && String(t.name).toLowerCase() === String(name).toLowerCase());
-        if ((node.provinces || []).some(p => owns(p.name))) return true;
-        const ships = (EUTrade.SHIP_ZONES[node.id] || []).length
-            && this.zones(state, mat).some(z => (EUTrade.SHIP_ZONES[node.id] || [])
-                .map(x => EUGeography.seaName(x)).includes(z));
-        if (ships) return true;
-        // An Inland Node needs an adjacent Town of the Bot as well.
-        if (this.inland(node)) {
-            return (node.provinces || []).some(p => owns(p.name))
-                || this.adjacentTown(state, mat, node);
-        }
-        return false;
+    /** Bots still need a valid capital connection; Inland Nodes ALSO need an adjacent Town. */
+    qualifies(state, mat, node, card) {
+        return !!node && EURules.tradeEligible(state, mat, card, node)
+            && (node.maritime || this.adjacentTown(state, mat, node));
     },
 
     /** An Inland Node's Area next to a Town of the Bot: the node's Key Provinces' Areas. */
@@ -253,8 +216,14 @@ const EUBotNaval = {
 
     /** A Distant node: its Province lies on a Distant Continent (§02 map board). */
     isDistant(node) {
-        const area = (node.provinces || []).map(p => EUGeography.area(p.name)).find(Boolean);
-        return !!(area && area.distant);
+        return (node.provinces || []).some(p => {
+            const area = EUGeography.province(p.name)?.area || p.name;
+            return !!EUGeography.area(area)?.distant;
+        });
+    },
+
+    distantZone(state, zone) {
+        return Object.values(EUGeography.snapshot(state).ports).some(p => p.seas.includes(zone) && EUGeography.area(p.area, state)?.distant);
     },
 
     /**
@@ -272,14 +241,12 @@ const EUBotNaval = {
 
     /** Every Sea Zone that touches a Territory (a circled-number Area with no Province). */
     explorableZones(state) {
-        if (this._explorable) return this._explorable;
         const out = new Set();
         for (const [name, port] of Object.entries(EUGeography.snapshot(state).ports || {})) {
             const area = EUGeography.area(port.area, state);
             if (area && Number.isFinite(area.territory)) for (const z of port.seas || []) out.add(EUGeography.seaName(z));
         }
-        this._explorable = [...out].filter(Boolean);
-        return this._explorable;
+        return [...out].filter(Boolean);
     },
 
     /**
@@ -373,15 +340,8 @@ const EUBotNaval = {
             }
             // 5. "Draw a Trade Card" — the Bot's share of a Trade Action it
             //    cannot take (it has no Monarch Power).
-            case N.TRADE: {
-                const trade = this.tradeTarget(state, mat);
-                if (trade) {
-                    return { step: 'trade', card: trade.card, node: trade.node, next: N.PLACED_SHIP,
-                        power: trade.power, pirates: trade.pirates,
-                        why: 'узел 5: торговая карта ' + trade.card.id + ' — узел ' + trade.node.name };
-                }
-                return { step: 'goto', next: N.PLACED_SHIP, why: 'узел 5: торговать нечем — к узлу 6' };
-            }
+            case N.TRADE:
+                return { step: 'trade', next: N.PLACED_SHIP, why: 'узел 5: открыть одну торговую карту для всех держав' };
             // 6. "Has placed a Ship this Turn? No → EXPLORE when it can."
             case N.PLACED_SHIP: {
                 if (turn.placed) {

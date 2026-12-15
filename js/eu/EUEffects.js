@@ -14,11 +14,11 @@
 // card, and the log says how many of its sentences were left to the table.
 //
 // Pure: nothing is written here. The numbers are the ones printed on the card.
-/** @satisfies {Record<string, any>} */
 // The longest printed NAME a pattern may read: a layout bound, not a rule of the
 // game — it keeps a name from swallowing the rest of a sentence.
 const NAME_LEN = '30';
 
+/** @satisfies {Record<string, any>} */
 const EUEffects = {
     /**
      * The resources an Event sentence may move and the field each lives in.
@@ -246,7 +246,7 @@ const EUEffects = {
      * names a Realm ("›Aragon loses …") is about that Realm; a sentence about
      * "All Opponents" is about somebody this reader does not know — a refusal,
      * not a guess.
-     * @returns {{who?:string, error?:string}}
+     * @returns {{who?:string, error?:string, pair?:string[], missing?:string[]}}
      */
     actorOf(sentence, realmNames, before) {
         const text = String(sentence).replace(/\*\*/g, '');
@@ -404,7 +404,7 @@ const EUEffects = {
      *   "… X or Y" with two symbols -> two alternatives
      *   "If X, Y"                -> one conditional branch with its condition
      *   "You may pay N [Ducats] to Y" -> one optional branch with its price
-     * @returns {{plain:string[], branches:Array<{kind:string, text:string, condition?:string}>}}
+     * @returns {{plain:string[], branches:Array<{kind:string, text:string, condition?:string, cost?:{amount:number,resource:string}}>}}
      */
     branches(sentence) {
         const raw = String(sentence || '').replace(/\*\*/g, '').trim();
@@ -585,7 +585,7 @@ const EUEffects = {
      * does not answer for itself, by the printed preference of the bot pages —
      * but either way the table reads the same sentence.
      * @returns {{plain:string[], choices:Array<{id:string, kind:string, text:string,
-     *   condition?:any, cost?:{amount:number, resource:string}}>, refused:Array<any>}}
+     *   condition?:any, group?:string, sentence?:string, cost?:{amount:number, resource:string, field?:string}}>, refused:Array<any>}}
      */
     choices(card, option) {
         const parts = [];
@@ -642,7 +642,7 @@ const EUEffects = {
      * These are not guesses: each one is a place the board can answer, in this
      * order of certainty — the Realm the clause names, an Area adjacent to the
      * actor's land, the Realm's own land.
-     * @returns {{kind:string, of?:string, near?:string, own?:string}|null}
+     * @returns {{kind:string, of?:string, near?:string, own?:string, word?:string, list?:string[], all?:boolean, core?:boolean}|null}
      */
     placeOf(sentence) {
         const text = String(sentence || '').replace(/\*\*/g, '').trim();
@@ -775,7 +775,7 @@ const EUEffects = {
     /**
      * Read one sentence into steps; a sentence that cannot become steps is
      * refused with its reason.
-     * @returns {{steps:Array<{who:string, field:string, resource:string, kind:string, amount:number, printed:string}>, error?:string}}
+     * @returns {{steps:Array<{who:string, field:string, resource?:string, kind:string, amount:number, printed:string, eachChosen?:boolean, area?:string, realm?:string}>, error?:string}}
      */
     steps(sentence, actor) {
         const narrowed = EUEffects.narrowPick(String(sentence).replace(/\*\*/g, '').trim());

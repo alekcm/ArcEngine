@@ -37,7 +37,7 @@ const EUBotCuria = {
         const control = EURules.curiaController(state);
         return {
             controller: control.realm,
-            uncontested: !!control.uncontested,
+            uncontested: !!control.uncontested || EURules.scenarioOf(state)?.id === 'S2-06' && !!control.realm,
             most: control.most,
             mine: control.realm,
             actsInAge: EURulesData.CURIA.AGES.includes(state.turn ? state.turn.age : 0),

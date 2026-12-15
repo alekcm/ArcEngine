@@ -1,6 +1,6 @@
 Владения провинций — карта 1618 (Делюкс 1618.jpg)
 Формат: Провинция — держава (id из realms.json). Владельцы читаются по щитам на доске; территории без владельца не записываются.
-Статус: прочитаны все участки (r0c0–r2c3). Провинции, которых нет на стороне 1618 (Ryazan — «нет» в areas.md, Osterode, Qusantinah, Yarkand), не записываются: имя должно совпасть с geography.json.
+Статус: прочитаны все участки (r0c0–r2c3). Провинции, которых нет на стороне 1618 (Ryazan — «нет» в areas.md, Qusantinah, Yarkand), не записываются: имя должно совпасть с geography.json.
 
 ## АМЕРИКА (участок r0c0)
 Florida — spain
@@ -390,3 +390,5 @@ Yerevan — georgia
 Shirvan — shirvan
 Imereti — imereti
 Guria — imereti
+
+Osterode — brandenburg-prussia

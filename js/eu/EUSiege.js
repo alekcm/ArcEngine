@@ -43,7 +43,7 @@ const EUSiege = {
      * One list, built from the mats, so a screen and a command read the same rows.
      * @returns {Array<{name:string, area:string|null, owner:string, seat:number, size:string,
      *                  capital:boolean, occupiedBy:{seat:number, realm:string, size:string}|null,
-     *                  npr?:string}>}  `npr` is set on the land of a Realm with no seat.
+     *                  npr?:string, kind?:string, territory?:boolean}>}  `npr` is set on the land of a Realm with no seat.
      */
     provinces(state) {
         const out = [];
@@ -52,11 +52,15 @@ const EUSiege = {
         out.push(...this.nprRows(state));
         for (const [seat, mat] of Object.entries(state.mats || {})) {
             if (!mat) continue;
-            for (const town of mat.towns || []) {
+            const seen = new Set();
+            const tokens = (mat.towns || []).map(t => ({ ...t, kind: 'town' })).concat((mat.vassals || []).map(t => ({ ...t, kind: 'vassal' })), (mat.colonies || []).map(t => ({ ...t, name: t.area, size: t.type, kind: 'colony', territory: true })));
+            for (const town of tokens) {
+                if (seen.has(town.name)) continue; seen.add(town.name);
                 out.push({
                     name: town.name,
                     area: town.area || null,
                     owner: mat.id,
+                    kind: town.kind, territory: !!town.territory,
                     seat: Number(seat),
                     size: town.size || 'small',
                     capital: !!town.capital,
@@ -80,7 +84,7 @@ const EUSiege = {
     nprRows(state) {
         if (typeof EUNpr === 'undefined') return [];
         const out = [];
-        const seated = new Set(Object.values(state.mats || {}).filter(Boolean).map(m => m.id));
+        const read = EUNpr.liveContext(state), seated = new Set(read.players.keys());
         const holders = new Map();          // Province (lower case) -> the token on a mat
         for (const [key, mat] of Object.entries(state.mats || {})) {
             if (!mat) continue;
@@ -90,9 +94,9 @@ const EUSiege = {
                 }
             }
         }
-        for (const realm of EUNpr.realms()) {
+        for (const realm of EUNpr.realms(state)) {
             if (seated.has(realm.id)) continue;
-            for (const province of EUNpr.provinces(state, realm.id)) {
+            for (const province of EUNpr.provinces(state, realm.id, read)) {
                 const holder = holders.get(String(province.name).toLowerCase());
                 out.push({
                     name: province.name,
@@ -101,7 +105,7 @@ const EUSiege = {
                     npr: realm.id,
                     seat: -1,
                     size: province.size,
-                    capital: false,
+                    capital: EUGeography.province(province.name, state)?.capital === true || EUNpr.capitalProvince(realm.id) === province.name,
                     occupiedBy: holder ? { seat: holder.seat, realm: holder.realm, size: province.size } : null,
                 });
             }

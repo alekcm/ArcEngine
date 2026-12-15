@@ -41,7 +41,7 @@ test('сценарии: data/scenarios.json несёт S2-01 с 6 держава
     for (const area of ['ASTRAKHAN', 'KAZAKHSTAN', 'KARELIA', 'POMORYE']) assert.ok(s2.offLimitsAreas.includes(area), area);
     assert.equal(s2.missions.picks, 2);
     assert.deepEqual(plain(s2.missions.substitutions), [
-        { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
+        { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c08' },
     ]);
 });
 
@@ -122,6 +122,12 @@ function started(P, scenario, realms) {
     for (const [seat, realm] of realms.entries()) {
         assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true, realm);
         pickFirstMissions(P, state, seat);
+        const c = P.R.setupPowerOf(state, seat);
+        if (c) {
+            const power = { adm: 0, dip: 0, mil: 0 }; let n = c.count;
+            for (const k of Object.keys(power)) { power[k] = Math.min(n, c.cap - 3); n -= power[k]; }
+            const result = P.R.apply(state, { t: 'pickSetupPower', power }, { seat }); assert.equal(result.ok, true, result.reason);
+        }
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     }
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true, P.R.apply(state, { t: 'start' }, { seat: 0 }).reason);
@@ -166,19 +172,13 @@ test('Миссии: Польша в S2-01 получает generic 2F вмест
     const ids = poland.missions.map(m => m.id);
     assert.ok(!ids.includes('POLAND-r01c07'), '3A «Break the Rus» не раздаётся в S2-01');
     assert.equal(ids.length, 2);
-    // Scoring the hand is the real way the deck moves on: each completed Mission
-    // is replaced from Poland's own deck, until the substitute comes up.
-    const seat = state.seats.find(s => s.realm === 'poland').seat;
-    state.turn.phase = 'action';
-    for (let i = 0; i < 12 && !poland.missions.some(m => m.id === 'GENERIC-r02c06'); i++) {
-        const held = poland.missions[0];
-        const res = P.R.apply(state, { t: 'scoreMission', id: held.id }, { seat });
-        assert.equal(res.ok, true, res.reason);
-    }
-    assert.ok(poland.missions.some(m => m.id === 'GENERIC-r02c06'),
-        'generic 2F («Dominate Trade», GENERIC-r02c06) должна быть достижима из колоды Польши');
-    assert.ok(!poland.missions.some(m => String(m.id).startsWith('SECONDARY-REALMS')),
-        'Secondary Realms не входят в колоду Польши: сценарий её не называет');
+    // 2F is Marching On (not 2D Dominate Trade). It belongs to the private
+    // twelve-card pool; scoring a card must never bypass its requirement or draw.
+    const pool = P.R.missionPool(state, poland.id);
+    assert.ok(pool.some(m => m.id === 'GENERIC-r02c08'));
+    assert.equal(pool.some(m => m.id === 'POLAND-r01c07'), false);
+    assert.equal(pool.some(m => m.id.startsWith('SECONDARY-REALMS')), false);
+
 });
 
 test('Миссии: выбор двух из зелёных стартовых миссий, до старта и тайно', () => {
@@ -285,16 +285,12 @@ test('Области вне игры: набор войска, военный б
     assert.match(rebels.reason, /вне игры/);
 });
 
-test('Области вне игры: NPR Novgorod и Astrakhan N остаются в игре, их области — нет', () => {
-    // "The Astrakhan N and Novgorod N are in play, even if their Areas are not."
-    // The NPRs keep their Provinces on the board; only placements in the Areas
-    // are refused (the test above). Nogai's Area is off-limits, its NPR is not.
-    const P = page();
-    const state = started(P, 'S2-01', S2_REALMS);
-    for (const id of ['novgorod', 'nogai']) {
-        assert.equal(P.Npr.isNpr(state, id), true, id + ' — NPR в игре');
-        assert.ok(P.Npr.allProvinces(state, id).length > 0, id + ' держит провинции на доске');
-    }
+test('Области вне игры: торговые узлы Novgorod и Astrakhan остаются, провинции закрыты', () => {
+    const P = page(), state = started(P, 'S2-01', S2_REALMS);
+    // N in the printed paragraph is the Trade Node icon, not Non-player Realm.
+    const nodes = P.env.get('EUTrade').nodes();
+    for (const id of ['novgorod', 'astrakhan']) assert.ok(nodes.some(n => n.id === id));
+    assert.equal(P.Npr.provinces(state, 'novgorod').length, 0);
     assert.equal(P.R.isOffLimits(state, 'NOVGOROD'), true);
     assert.equal(P.R.isOffLimits(state, 'NOGAI'), true);
 });
@@ -337,6 +333,12 @@ test('Стол S2-01: шесть мест, порядок игры по сцен
     reversed.forEach((realm, seat) => {
         assert.equal(P.R.apply(state, { t: 'pickRealm', realm }, { seat }).ok, true);
         pickFirstMissions(P, state, seat);
+        const c = P.R.setupPowerOf(state, seat);
+        if (c) {
+            const power = { adm: 0, dip: 0, mil: 0 }; let n = c.count;
+            for (const k of Object.keys(power)) { power[k] = Math.min(n, c.cap - 3); n -= power[k]; }
+            const result = P.R.apply(state, { t: 'pickSetupPower', power }, { seat }); assert.equal(result.ok, true, result.reason);
+        }
         assert.equal(P.R.apply(state, { t: 'setReady', ready: true }, { seat }).ok, true);
     });
     assert.equal(P.R.apply(state, { t: 'start' }, { seat: 0 }).ok, true);
@@ -505,9 +507,9 @@ test('старт 1618 (S1-05): стол из четырёх карт 1618, Age I
     assert.equal(state.eventDisplay.length, 4);
     // The Mission block underlines each Realm's own starting Missions.
     assert.deepEqual([...state.mats[0].missions.map(m => m.id)],
-        ['AUSTRIA-r01c04', 'AUSTRIA-r01c06', 'AUSTRIA-r01c07']);
+        ['AUSTRIA-r01c04', 'AUSTRIA-r01c06']);
     assert.deepEqual([...state.mats[3].missions.map(m => m.id)],
-        ['FRANCE-r01c04', 'FRANCE-r01c05', 'FRANCE-r01c06']);
+        ['FRANCE-r01c04', 'FRANCE-r01c05']);
     // Spain I is printed with "None": it has no Mission hand to score.
     assert.equal(state.mats[1].missions.length, 0);
     // Its first player is the printed ›Austria, and the seating is clockwise.
@@ -525,11 +527,11 @@ test('1618: напечатанные сокращения карточек чи�
     assert.equal(bay.join(','), 'heavyShip,lightShip');
     // "›Portugal; [Alliance]: ›Spain II" — the `;` ends a list, not a name.
     const castile = players.realmById('castile');
-    assert.equal([...players.mat(castile, undefined, 1618).alliances].join(','), 'portugal');
+    assert.equal([...players.mat(castile, undefined, 1618).alliances].join(','), 'portugal,aragon');
     assert.equal([...players.mat(castile, undefined, 1618).marriages].join(','), 'portugal,austria,france');
 });
 
-test('S3-03: PolandBot садится за свой стол и начинает партию вместе с людьми', () => {
+test('S3-03 (не входит в Book I/II): противоречивый старт отклонён атомарно', () => {
     const P = page();
     const rules = P.env.get('EURules');
     const state = P.State.create({ seed: 9, scenario: 'S3-03' });
@@ -540,18 +542,13 @@ test('S3-03: PolandBot садится за свой стол и начинает
     }
     const bot = rules.apply(state, { t: 'botSeat', seat: 3, level: 'normal', realm: 'polish-lithuania' }, { seat: 0 });
     assert.equal(bot.ok, true, bot.reason);
+    // The unreviewed Book III transcription assigns Kazan to both Russia and
+    // PolandBot. Do not invent a winner, or silently double-seat these Towns.
+    const before = JSON.stringify(state);
     const start = rules.apply(state, { t: 'start' }, { seat: 0 });
-    assert.equal(start.ok, true, start.reason);
-    // The printed 007-2 card: 25 Towns in the six Areas, one Army and a Ship.
-    const poland = state.mats[3];
-    assert.equal(poland.bot, true);
-    assert.equal(poland.towns.length, 25);
-    assert.ok(poland.units.length >= 1);
-    assert.equal(poland.botDeck.length, 24, 'у бота своя колода из 24 карт');
-    // S3-03 prints no Event count of its own, so the generic rule stands: one
-    // Event per PR (four, PolandBot included) plus the regular +1.
-    assert.equal(state.eventDisplay.length, 5);
-    assert.equal(state.turn.age, 3);
+    assert.equal(start.ok, false); assert.match(start.reason, /Kazan.*две стартовые карты/);
+    assert.equal(JSON.stringify(state), before);
+
 });
 
 test('S2-01 лобби: DNPR, вариант Muscovy и раздача держав по местам', () => {

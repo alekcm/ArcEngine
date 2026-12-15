@@ -26,10 +26,11 @@ function lobby() {
     return { hud, view, sent, net, el: sel => registry.get(sel) };
 }
 
-test('lobby exposes only S2-01 and its six printed realms, not every setup card in the catalogue', () => {
+test('lobby exposes all fourteen Book I/II scenarios and the selected scenario roster', () => {
     const { hud, el } = lobby();
-    assert.match(hud.root.innerHTML, /<option value="S2-01">S2-01 · Большая кампания<\/option>/);
-    assert.doesNotMatch(hud.root.innerHTML, /<option value="S[1345]-/);
+    assert.match(hud.root.innerHTML, /<option value="S2-01"[^>]*>S2-01 ·/);
+    assert.doesNotMatch(hud.root.innerHTML, /<option value="S[345]-/);
+    assert.equal((hud.root.innerHTML.match(/<option value="S[12]-/g) || []).length, 14);
     assert.deepEqual(el('[data-lobby-realm]').options.map(o => o.value), ['ottomans', 'france', 'castile', 'england', 'austria', 'poland']);
     assert.match(hud.root.innerHTML, /6 держав/);
     assert.doesNotMatch(hud.root.innerHTML, /2–4/);
@@ -94,4 +95,15 @@ test('an unconfigured room cannot masquerade as S2-01, and only the host sees ap
     assert.equal(el('[data-lobby-scenario-apply]').hidden, true);
     assert.equal(el('[data-lobby-scenario]').disabled, true);
     assert.equal(el('[data-lobby-ready]').disabled, true);
+});
+
+
+test('HUD reads the actual Age independently from the board year, including III in S1-05 and IV in S2-04', () => {
+    const { hud, el } = lobby();
+    for (const [age, roman] of [[1, 'I'], [2, 'II'], [3, 'III'], [4, 'IV']]) {
+        hud.setTurn({ opts: { startYear: 1618 }, turn: { age, round: 2, phase: 'draw' }, seats: [] });
+        assert.equal(el('[data-turn-age]').textContent, 'ЭПОХА ' + roman);
+        assert.equal(el('[data-turn-year]').textContent, '1618');
+        assert.equal(el('[data-turn-round]').textContent, 'Раунд 2');
+    }
 });

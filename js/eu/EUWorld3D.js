@@ -4,7 +4,7 @@
 /** @satisfies {Record<string, any>} */
 const EUWorld3D = {
     engine: null, scene: null, camera: null, shadow: null, sun: null,
-    _map: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
+    _map: null, _atlas: null, _tiles: {}, _areaTiles: {}, _cityRadii: {}, _cityTemplates: {}, _offLimits: new Set(), _tokens: [], _moving: [], _materials: {},
     _modelTemplates: {}, _modelLoads: {}, _ownerRows: new Map(),
     _selectCb: null, _hoverCb: null, _selectRing: null, _hoverRing: null,
     _selection: null, _selectionArea: null, _hoverName: null, _moveMarks: [], _moveNames: new Set(),
@@ -137,7 +137,7 @@ const EUWorld3D = {
     },
 
     buildMap(map) {
-        this._map = map;
+        this._map = map; this._atlas = map.atlas || EU_ATLAS;
         const sea = BABYLON.MeshBuilder.CreateGround('atlasSea', { width: 18000, height: 14000 }, this.scene);
         const seaMat = this._mat('sea', '#203c43', true);
         sea.material = seaMat;
@@ -178,20 +178,20 @@ const EUWorld3D = {
         paper.putImageData(pixels, 0, 0); grain.update(); grain.uScale = 22; grain.vScale = 14;
         const shelfMat = this._mat('coastalShelf', '#53757a');
         const edgeMat = this._mat('landEdge', '#6a7667');
-        EU_ATLAS.coast.forEach((data, i) => this._surface('coastalShelf' + i, data, 3, shelfMat));
-        EU_ATLAS.land.forEach((data, i) => this._surface('landRelief' + i, data, 28, edgeMat, true));
+        this._atlas.coast.forEach((data, i) => this._surface('coastalShelf' + i, data, 3, shelfMat));
+        this._atlas.land.forEach((data, i) => this._surface('landRelief' + i, data, 28, edgeMat, true));
         // A province is a town marker, not a bounded patch of land (§2).
         // One uninterrupted surface per printed Area, including mixed realms.
-        for (const [area, data] of Object.entries(EU_ATLAS.areaTiles)) {
+        for (const [area, data] of Object.entries(this._atlas.areaTiles)) {
             const mesh = this._surface('area:' + area, data, 32, this._mat('area:' + area, '#a3a58c'));
             if (!mesh) continue;
             mesh.isPickable = true; mesh.metadata = { kind: 'area', name: area };
             this._areaTiles[area] = mesh;
             this._refreshArea(area);
         }
-        this._lines('areaBorders', Object.values(EU_ATLAS.areas).flat(), 33.2, '#f0e5bf', .75);
-        this._lines('coastline', EU_ATLAS.land.flatMap(l => l.rings), 33, '#ddcf9f', .65);
-        for (const inset of EU_ATLAS.insets) {
+        this._lines('areaBorders', Object.values(this._atlas.areas).flat(), 33.2, '#f0e5bf', .75);
+        this._lines('coastline', this._atlas.land.flatMap(l => l.rings), 33, '#ddcf9f', .65);
+        for (const inset of this._atlas.insets) {
             const [l, b, r, t] = inset.frame;
             this._lines('inset:' + inset.id, [[[l - 18, b - 18], [r + 18, b - 18], [r + 18, t + 60], [l - 18, t + 60]]], 6, '#a8b1a0', .5);
             this._label(inset.name, (l + r) / 2, t + 38, 'inset-label', { far: true });
@@ -201,6 +201,20 @@ const EUWorld3D = {
         this._buildMountains();
         this._addAtlasLabels();
         this._buildCompass();
+    },
+
+    setMap(map) {
+        if (this._map?.year === map.year) { this._map = map; return; }
+        for (const mesh of this.scene.meshes.slice()) mesh.dispose();
+        for (const node of this.scene.transformNodes.slice()) node.dispose();
+        for (const material of this.scene.materials.slice()) material.dispose();
+        for (const texture of this.scene.textures.slice()) texture.dispose();
+        this._materials = {}; this._tiles = {}; this._areaTiles = {}; this._cityRadii = {}; this._cityTemplates = {};
+        this._hreFills = {}; this._hreRoot = null; this._occupationMarks = new Map();
+        this._tokens = []; this._moving = []; this._labels = [];
+        this._ownerRows = new Map(); this._offLimits = new Set();
+        this._labelRoot.replaceChildren(); this._lastPose = '';
+        this.buildMap(map);
     },
 
     _refreshArea(area) {
@@ -225,7 +239,7 @@ const EUWorld3D = {
         mesh.metadata.offLimits = this._offLimits.has(area);
     },
     _buildHreLayer() {
-        const data = EU_ATLAS.hre;
+        const data = this._atlas.hre;
         if (!data || data.year !== this._map.year) return;
         const root = this._hreRoot = new BABYLON.TransformNode('imperialOverlay', this.scene);
         for (const [area, shape] of Object.entries(data.areas)) {
@@ -286,8 +300,8 @@ const EUWorld3D = {
         const parts = [], tips = [];
         // These 47 ridges come from the board's mountain EDGES, not guessed
         // geographic ranges. Each is 13–19 high, with a clear city exclusion.
-        this._lines('mountainBorders', EU_ATLAS.mountains.flatMap(r => r.paths), 33.8, '#415447', .5, false);
-        for (const ridge of EU_ATLAS.mountains) for (const p of ridge.peaks) {
+        this._lines('mountainBorders', this._atlas.mountains.flatMap(r => r.paths), 33.8, '#415447', .5, false);
+        for (const ridge of this._atlas.mountains) for (const p of ridge.peaks) {
             const mountain = BABYLON.MeshBuilder.CreateCylinder('borderMountain',
                 { diameterTop: 0, diameterBottom: p.r * 2, height: p.h, tessellation: 5 }, this.scene);
             mountain.position.set(p.x, 32 + p.h / 2, p.z); mountain.rotation.y = p.rot; mountain.material = rock; parts.push(mountain);
@@ -336,7 +350,7 @@ const EUWorld3D = {
         for (const [text, lon, lat] of [['АТЛАНТИЧЕСКИЙ ОКЕАН', -10, 48], ['СРЕДИЗЕМНОЕ МОРЕ', 11, 36], ['ЧЁРНОЕ МОРЕ', 34, 43.1], ['СЕВЕРНОЕ МОРЕ', 3.3, 57.2]]) {
             const p = EUMap.project(lon, lat); this._label(text, p.x, p.z, 'sea-label', { far: true });
         }
-        for (const [area, p] of Object.entries(EU_ATLAS.areaLabels)) {
+        for (const [area, p] of Object.entries(this._atlas.areaLabels)) {
             this._label(area, p.x, p.z, 'area-label', { area, areaLabel: true, y: 34 });
         }
         for (const p of this._map.provinces) {
@@ -354,8 +368,8 @@ const EUWorld3D = {
         if (key !== this._hoverName) {
             this._hoverName = key;
             if (this._hoverRing) this._hoverRing.dispose(); this._hoverRing = null;
-            if (area && area !== this._selectionArea && EU_ATLAS.areas[area]) {
-                this._hoverRing = this._lines('hoverArea', EU_ATLAS.areas[area], 34.7, '#fff1c7', .9);
+            if (area && area !== this._selectionArea && this._atlas.areas[area]) {
+                this._hoverRing = this._lines('hoverArea', this._atlas.areas[area], 34.7, '#fff1c7', .9);
             }
         }
         const printed = area && this._map.areaByName[area];
@@ -374,8 +388,8 @@ const EUWorld3D = {
         this._selectionArea = area || null;
         if (this._selectRing) this._selectRing.dispose(); this._selectRing = null;
         this._lastPose = '';
-        if (!area || !EU_ATLAS.areas[area]) return;
-        this._selectRing = this._lines('selectedArea', EU_ATLAS.areas[area], 35.5, '#ffe5a1');
+        if (!area || !this._atlas.areas[area]) return;
+        this._selectRing = this._lines('selectedArea', this._atlas.areas[area], 35.5, '#ffe5a1');
         const p = city && this._map.provinceByName[city];
         if (p) {
             const ring = BABYLON.MeshBuilder.CreateTorus('selectionMedallion',
@@ -393,7 +407,7 @@ const EUWorld3D = {
         for (const name of names || []) {
             const p = this._map.provinceByName[name];
             if (!p) continue;
-            const outline = this._lines('march:' + name, EU_ATLAS.areas[p.area] || [], 36, '#e8d080');
+            const outline = this._lines('march:' + name, this._atlas.areas[p.area] || [], 36, '#e8d080');
             if (outline) this._moveMarks.push(outline);
             const ring = BABYLON.MeshBuilder.CreateTorus('marchDestination', { diameter: 65, thickness: 4, tessellation: 32 }, this.scene);
             ring.position.set(p.x, 36, p.z); ring.material = this._mat('marchGold', '#e8d080', true); ring.isPickable = false; this._moveMarks.push(ring);

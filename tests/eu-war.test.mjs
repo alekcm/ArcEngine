@@ -3,6 +3,7 @@
 // tokens coming off the mat, and a Retreat costs one more Unit.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
@@ -38,6 +39,7 @@ function party(P, opts = {}) {
         state.mats[seat].units = [];
         state.mats[seat].manpowerExhausted = 0;
     }
+    state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     // Castile in NAVARRE, France next door in AQUITAINE.
     state.adjacency = { NAVARRE: ['AQUITAINE'], AQUITAINE: ['NAVARRE'] };
     // §9.2: a Recruit Units Action may place no more Regular Units in an Area than
@@ -126,9 +128,11 @@ test('бой: кубики бросает нападающий, попадани
     // Three Infantry dice: only the die faces the rule knows may come up.
     const faces = new Set(['infantry', 'infantry-double', 'cavalry', 'artillery', 'blank']);
     for (const r of dice.attacker.rolls.concat(dice.defender.rolls)) assert.ok(faces.has(r), r);
-    // Casualties never exceed the hits, and the mats agree with them.
-    assert.ok(res.result.log.data.atkLoss <= dice.defHits);
-    assert.ok(res.result.log.data.defLoss <= dice.atkHits);
+    // Each owner resolves their casualty-type choice before checking the loss log.
+    if (state.contentEvent) settleContent(P.env, state);
+    const resolved = state.log.at(-1).data;
+    assert.ok(resolved.atkLoss <= dice.defHits);
+    assert.ok(resolved.defLoss <= dice.atkHits);
 });
 
 test('бой: попадания считаются только по тем отрядам, что есть на столе', () => {

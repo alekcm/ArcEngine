@@ -190,14 +190,18 @@ test('уборка: союз с малым DNPR остаётся', () => {
     assert.equal(state.rounds.at(-1).alliancesDropped.length, 0);
 });
 
-test('уборка: Ill Health снимается с генерала (§4.5 B2)', () => {
+test('уборка: Ill Health снимается с карты, а не с персонажей (§4.5 B2)', () => {
     const P = page();
     const state = party(P);
-    state.mats[0].general = { name: 'Гонсало', illHealth: 2 };
+    state.mats[0].general = { name: 'Гонсало', illHealth: 1 };
+    state.illHealthAreas = ['CASTILE'];
+    state.mats[0].towns.find(t => t.area === 'CASTILE').illHealth = true;
     P.Rules.apply(state, { t: 'nextPhase' }, { seat: 0 });
-    assert.equal(state.mats[0].general.illHealth, 0, 'здоровье вернулось');
+    assert.equal(state.mats[0].general.illHealth, 1, 'рана на карте персонажа остаётся');
+    assert.equal(state.illHealthAreas.length, 0);
+    assert.equal(state.mats[0].towns.some(t => t.illHealth), false);
     assert.equal(state.rounds.at(-1).healed.length, 1);
-    assert.equal(state.rounds.at(-1).healed[0].tokens, 2);
+    assert.equal(state.rounds.at(-1).healed[0].area, 'CASTILE');
 });
 
 test('вехи: при старте на столе четыре вехи, по одной из каждой колоды', () => {

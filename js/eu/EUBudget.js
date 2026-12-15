@@ -14,8 +14,9 @@ const EUBudget = {
      * @param {any} realm the per-seat realm record of the state
      */
     taxIncome(realm) {
-        const small = (realm.towns || []).filter(t => t.size === 'small').length;
-        const large = (realm.towns || []).filter(t => t.size === 'large').length;
+        const colonies = (realm.colonies || []).filter(c => !(realm.towns || []).some(t => t.area === c.area));
+        const small = (realm.towns || []).filter(t => t.size === 'small').length + colonies.filter(c => c.type !== 'large').length;
+        const large = (realm.towns || []).filter(t => t.size === 'large').length + colonies.filter(c => c.type === 'large').length;
         const vassals = (realm.vassals || []).length;
         // Vassals pay in pairs, as the table plays it (confirmed by the owner of the
         // game): an odd Vassal adds nothing until its pair comes, so 7 Vassals pay as 6.
@@ -79,7 +80,7 @@ const EUBudget = {
         // and only then does the Emperor's own Imperial Authority add on top —
         // it is a bonus to the Realm's Manpower value, not part of the floor.
         const units = Math.max(EURulesData.ARMY.REFRESH_MIN, small + large + vassals)
-            + this.imperialBonus(realm);
+            + this.imperialBonus(realm) + (realm.manpowerBonus || 0);
         return { small, large, vassals, units };
     },
 
@@ -92,7 +93,7 @@ const EUBudget = {
         const capacity = this.manpower(realm).units;
         let deployed = 0;
         for (const unit of realm.units || []) {
-            if (EURulesData.ARMY.LAND.includes(unit.type)) deployed += unit.count || 1;
+            if (EURulesData.ARMY.LAND.includes(unit.type) && !unit.mercenary && !unit.allied) deployed += unit.count ?? 1;
         }
         const exhausted = Math.max(0, Number.isFinite(realm.manpowerExhausted) ? realm.manpowerExhausted : 0);
         // Before the first change the Reserve is simply the printed setup: the
@@ -101,7 +102,9 @@ const EUBudget = {
         const available = known ? Math.max(0, realm.manpowerAvailable) : Math.max(0, capacity - deployed - exhausted);
         // The printed rule: the total (deployed included) is updated to the
         // capacity in Cleanup, so a deficit only ever fills up in Cleanup.
-        return { capacity, available, exhausted, deployed, deficit: Math.max(0, capacity - (available + exhausted + deployed)) };
+        const alliedAvailable = Math.min(available, Math.max(0, realm.alliedManpower || 0));
+        const regularAvailable = available - alliedAvailable;
+        return { capacity, available, regularAvailable, alliedAvailable, exhausted, deployed, deficit: Math.max(0, capacity - (regularAvailable + exhausted + deployed)) };
     },
 
     /**
@@ -137,13 +140,24 @@ const EUBudget = {
         return { regular, mercenary, ships, advisors, ducats: round1(total) };
     },
 
+    /** Map Ill Health is an income penalty, not lower Base Tax/Manpower.
+     * Use the Area marker as well as the legacy token flag, so a newly acquired
+     * Province in a plagued Area is affected until Cleanup, too. */
+    plagueLoss(realm, state = null) {
+        const affected = t => t.illHealth || (state?.illHealthAreas || []).includes(t.area);
+        const towns = (realm.towns || []).concat((realm.colonies || []).filter(c => !(realm.towns || []).some(t => t.area === c.area)));
+        const tax = towns.filter(affected).reduce((n, t) => n + ((t.size || t.type) === 'large' ? EURulesData.ECONOMY.LARGE_TOWN_TAX : EURulesData.ECONOMY.SMALL_TOWN_TAX), 0)
+            + (realm.vassals || []).filter(affected).length * EURulesData.ECONOMY.VASSAL_TAX;
+        return Math.min(this.taxIncome(realm).ducats, Math.ceil(tax * EURulesData.ECONOMY.PLAGUE_TAX_LOSS));
+    },
+
     /**
      * The whole budget of one Round, item by item, so a panel can show the sum
      * instead of a black box.
      * rules/04 §4.4 B, in the printed order.
      * @param {any} realm
      */
-    budget(realm) {
+    budget(realm, state = null) {
         const tax = this.taxIncome(realm);
         const upkeep = this.upkeep(realm);
         const stability = realm.stability || 0;
@@ -166,6 +180,8 @@ const EUBudget = {
         rows.push({ id: 'advisors', label: 'Содержание советников', value: -upkeep.advisors });
         rows.push({ id: 'army', label: 'Содержание войск', value: -round1(upkeep.regular + upkeep.mercenary) });
         rows.push({ id: 'ships', label: 'Флот в море', value: -upkeep.ships });
+        const plague = this.plagueLoss(realm, state);
+        if (plague) rows.push({ id: 'plague', label: 'Чума', value: -plague });
         const interest = (realm.interest || []).length;
         if (interest) rows.push({ id: 'interest', label: 'Проценты по займам', value: -interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN });
 
@@ -176,8 +192,9 @@ const EUBudget = {
             upkeep,
             interest,
             imperial,
+            plague,
             income: round1(tax.ducats + imperial + (stability > 0 ? EURulesData.ECONOMY.STABILITY_INCOME : 0)),
-            costs: round1(upkeep.ducats + interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN),
+            costs: round1(upkeep.ducats + interest * EURulesData.ECONOMY.INTEREST_PER_TOKEN + plague),
             total,
         };
     },
@@ -302,6 +319,7 @@ const EUBudget = {
         const u = EURulesData.UNITS[type];
         if (!u) return null;
         if (kind === 'mercenary') return u.mercenary === undefined ? null : u.mercenary;
+        if (kind === 'allied') return u.allied === undefined ? null : u.allied;
         return u.recruit;
     },
 

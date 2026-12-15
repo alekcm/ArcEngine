@@ -27,7 +27,7 @@ export const CODE_FILES = [
   'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js', 'js/eu/EUColonies.js',
   'js/eu/EUState.js', 'js/eu/EUBotTarget.js', 'js/eu/EUBotDiplo.js', 'js/eu/EUBotCuria.js', 'js/eu/EUBotNaval.js', 'js/eu/EUBotAdmin.js', 'js/eu/EUBot.js', 'js/eu/EURules.js', 'js/eu/EUView.js',
   'js/eu/EUAtlasData.js', 'js/eu/EUCardArt.js', 'js/eu/EUPresentation.js',
-  'js/eu/EUMap.js', 'js/eu/EUWorld3D.js', 'js/eu/EUHud.js', 'js/eu/EUNet.js', 'js/eu/EUClient.js', 'js/eu/EUGame3D.js', 'js/eu/main_eu3d.js',
+  'js/eu/EUMap.js', 'js/eu/EUWorld3D.js', 'js/eu/EUHud.js', 'js/eu/EUContentUI.js', 'js/eu/EUNet.js', 'js/eu/EUClient.js', 'js/eu/EUGame3D.js', 'js/eu/main_eu3d.js',
   'libs/simplex-noise.js', 'libs/babylon.js', 'libs/babylonjs.loaders.min.js',
 ];
 

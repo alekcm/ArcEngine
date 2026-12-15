@@ -23,7 +23,7 @@ const EUGame3D = {
             else if (action === 'tilt' && world.toggleTilt) world.toggleTilt();
             else if (action === 'layer' && world.setLayer) world.setLayer(payload);
             else if (action === 'province') {
-                const p = map.provinceByName[payload];
+                const p = this.map.provinceByName[payload];
                 if (p) { this.select({ kind: 'province', name: p.name }); world.focus(p.x, p.z, 2400); }
             } else if (action === 'realm') this._focusRealm(payload);
             else if (action === 'cancel') {
@@ -36,7 +36,8 @@ const EUGame3D = {
         hud.onCard(card => this.client.send(card.discard
             ? { t: 'discardCard', instance: card.instance }
             : { t: 'keepCard', instance: card.instance, keep: card.keep }));
-        hud.onEvent(event => this.client.send({ t: 'takeEvent', event: event.event, option: event.option || undefined }));
+        hud.onEvent(event => this.client.send({ t: 'takeEvent', ...event, option: event.option || undefined }));
+        if (hud.onContent) hud.onContent(command => this.client.send(command));
         world.onSelect(meta => this.select(meta));
         if (world.onHover && hud.showHover) world.onHover((p, point, row) => hud.showHover(p, point, row));
         if (hud.setMapLayer) hud.setMapLayer('political', map);
@@ -55,34 +56,38 @@ const EUGame3D = {
         const mine = this.view && (this.view.seats || []).find(s => s.you);
         if (action === 'create' || action === 'start' && !this.client.connected) {
             if (this._pendingStart) return;
-            if (scenario !== 'S2-01') return this.hud.toast('В этом атласе пока доступен только S2-01');
+            if (!/^S[12]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I или II');
             this._pendingStart = { realm: payload.realm || 'england', scenario, start: action === 'start', waiting: { t: 'room' } };
             if (this.hud.setLobbyBusy) this.hud.setLobbyBusy(true);
             if (this.client.createRoom(payload.name || 'Игрок', scenario) === false) return this._cancelStart('Не удалось создать сценарий');
-            this.hud.toast('Готовим S2-01 · Большая кампания…');
+            this.hud.toast('Готовим ' + scenario + '…');
         } else if (action === 'join') {
             if (!payload.code) return this.hud.toast('Введите код комнаты');
             this._cancelStart();
             EUNet.join(payload.code, payload.name);
             this.hud.toast('Подключаемся к комнате…');
         } else if (action === 'scenario') {
-            if (scenario !== 'S2-01') return;
+            if (!/^S[12]-/.test(scenario)) return;
             this.client.scenario = scenario;
             if (this.client.connected) this._startCampaign(payload.realm, scenario, false);
         } else if (action === 'pick') {
             if (!this.client.connected || this._pendingStart) return;
             if (this.view?.opts?.scenario !== scenario) {
                 if (mine && mine.host) this._startCampaign(payload.realm, scenario, false);
-                else this.hud.toast('Ведущий должен выбрать S2-01');
+                else this.hud.toast('Сценарий выбирает ведущий');
             } else this.client.send({ t: 'pickRealm', realm: payload.realm });
         } else if (action === 'missions') {
             if (this._pendingStart || !mine) return;
             if (mine.ready) this.client.send({ t: 'setReady', ready: false });
             this.client.send({ t: 'pickMissions', ids: payload.ids });
+        } else if (action === 'provinces') {
+            this.client.send({ t: 'pickProvinces', index: payload.index });
+        } else if (action === 'power') {
+            this.client.send({ t: 'pickSetupPower', power: payload.power });
         } else if (action === 'ready') {
             const choice = this.view && this.view.missionChoice;
             if (!mine || !mine.realm) return this.hud.toast('Сначала выберите державу');
-            if (!mine.ready && (!choice || choice.chosen.length !== choice.picks)) return this.hud.toast('Сначала выберите стартовые миссии');
+            if (!mine.ready && (choice && choice.chosen.length !== choice.picks || this.view.provinceChoice?.picked === null || this.view.setupPower && !this.view.setupPower.chosen)) return this.hud.toast('Сначала выберите стартовые миссии');
             this.client.send({ t: 'setReady', ready: !mine.ready });
         } else if (action === 'start') this._startCampaign(payload.realm, scenario);
     },
@@ -94,7 +99,7 @@ const EUGame3D = {
     },
     _startCampaign(realm, scenario = 'S2-01', start = true) {
         if (this._pendingStart) return;
-        if (scenario !== 'S2-01') return this.hud.toast('В этом атласе пока доступен только S2-01');
+        if (!/^S[12]-/.test(scenario)) return this.hud.toast('Выберите сценарий книги I или II');
         const own = this.view && (this.view.seats || []).find(s => s.you);
         if (!this.view || this.view.phase !== 'lobby' || !this.client.connected) return this.hud.toast('Сначала создайте или подключитесь к комнате');
         if (!own || !own.host) return this.hud.toast('Запустить партию может создатель комнаты');
@@ -125,12 +130,12 @@ const EUGame3D = {
             if (this.client.send(cmd) === false) this._cancelStart('Соединение потеряно. Попробуйте снова после подключения.');
         };
         if (v.opts?.scenario !== pending.scenario) return send({ t: 'setScenario', id: pending.scenario });
-        if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав S2-01');
+        if (!sc || sc.id !== pending.scenario || !sc.roster?.length) return this._cancelStart('Сервер ещё не передал состав сценария');
         if (!sc.roster.some(row => row.realm === pending.realm)) return this._cancelStart('Этой державы нет в выбранном сценарии');
         if (own.realm !== pending.realm) return send({ t: 'pickRealm', realm: pending.realm });
         const choice = v.missionChoice;
-        if (!pending.start || !choice || choice.chosen.length !== choice.picks) {
-            this._cancelStart('Выберите две стартовые миссии, затем начните кампанию.');
+        if (!pending.start || choice && choice.chosen.length !== choice.picks || v.provinceChoice?.picked === null || v.setupPower && !v.setupPower.chosen) {
+            this._cancelStart('Выберите параметры старта, затем начните кампанию.');
             if (this.hud.focusMissions) this.hud.focusMissions();
             return;
         }
@@ -153,6 +158,13 @@ const EUGame3D = {
         if (!view || view.rooms) return;
         this.view = view;
         if (view.phase !== 'lobby' && this._pendingStart) this._cancelStart();
+        const year = Number(view.opts?.startYear || 1444);
+        if (this.map.year !== year) {
+            this.map = EUMap.build(year);
+            if (this.world.setMap) this.world.setMap(this.map);
+            this.selected = null; this.selectedArea = null; this.selectedArmy = null;
+            if (this.hud.setMapLayer) this.hud.setMapLayer(this.world._layer || 'political', this.map);
+        }
         this.world.applyView(view);
         this.playerSeat = EUNet.seat;
         const seat = (view.seats || []).find(s => s.you) || (view.seats || []).find(s => s.seat === this.playerSeat);
@@ -184,7 +196,7 @@ const EUGame3D = {
         });
         this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
-        const active = turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
+        const active = !view.eventResolution && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
         if (!active && this.moveMode) {
             this.moveMode = false;
             this.selectedArmy = null;
@@ -208,14 +220,15 @@ const EUGame3D = {
         this.hud.setHand(view.hand || []);
         this.hud.setEvents(view.events && view.events.cards || [], !!active && eventsTaken < eventsNeeded);
         this.hud.setDrawTaken(drawTaken);
+        if (this.hud.setContent) this.hud.setContent(view);
         this.hud.setControls({
             canAct: !!active, phase: turnPhase, isHost,
             canDraw: turnPhase === 'draw' && !drawTaken,
             canCollect: turnPhase === 'income' && !(view.income && view.income.collected),
             incomeCollected: !!(view.income && view.income.collected),
             canPass: !!active && eventsTaken >= eventsNeeded,
-            canFight: !!active && !!attackBattle,
-            canRetreat: !!ownBattle,
+            canFight: !!attackBattle && !!attackBattle.canFight,
+            canRetreat: !!ownBattle && !!ownBattle.retreatOptions?.length,
             canSiege: !!active && !!ownArmyInSelectedArea,
             canMove: !!active && ownArmies.length > 0,
             canBuild: canBuildHere,
@@ -282,7 +295,7 @@ const EUGame3D = {
             const isNeighbor = this.map.neighborsOf(this.selectedArmy.province).some(n => {
                 const p = this.map.provinceByName[n]; return p && p.area === province.area;
             });
-            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по сценарию S2-01');
+            if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) return this.hud.toast('Область вне игры по выбранному сценарию');
             if (isNeighbor && province.area !== sourceArea) {
                 this.client.send({ t: 'move', from: sourceArea, to: province.area });
                 this.hud.toast('Марш отправлен · войско следует к цели');
@@ -345,7 +358,7 @@ const EUGame3D = {
         const armies = this.view && this.view.sieges && this.view.sieges.armies.filter(a =>
             String(a.where).toLocaleLowerCase('ru') === String(province.area).toLocaleLowerCase('ru')) || [];
         const tags = [];
-        if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) tags.push('Вне игры по сценарию S2-01');
+        if ((this.view?.scenarioLobby?.offLimitsAreas || []).includes(province.area)) tags.push('Вне игры по выбранному сценарию');
         if (EUPresentation.leftHre(province.area, this.view)) tags.push('Жетон «Вне СРИ»');
         else if (province.hre) tags.push('Земли Священной Римской империи');
         if (row && row.occupiedBy) tags.push('Оккупация: ' + (this.map.realms[row.occupiedBy]?.name || row.occupiedBy));
@@ -371,7 +384,7 @@ const EUGame3D = {
         }
         if (action === 'retreat') {
             const battle = (this.view.battles || []).find(b => b.open && (Number(b.attacker) === Number(this.playerSeat) || Number(b.defender) === Number(this.playerSeat)));
-            if (battle) return this.client.send({ t: 'retreat', where: battle.where });
+            if (battle) return this.hud.openRetreat(battle);
         }
         if (action === 'siege') {
             const area = this.selectedArea || this.selected && this.map.provinceByName[this.selected] && this.map.provinceByName[this.selected].area;

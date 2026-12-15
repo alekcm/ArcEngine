@@ -5,6 +5,7 @@
 // steps the Turns (botTurn), the Phases (nextPhase) and the Round's Collect for
 // the bots, until the table reports phase 'over'. Nothing here reads the rules:
 // a refusal stops the run and is printed with its reason.
+import vm from 'node:vm';
 import { loadScripts } from '../tests/browser-scripts.mjs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -28,7 +29,7 @@ function realmsOf(env, id) {
  * @returns {{seed:number, ok:boolean, why?:string, phase?:string, steps:number, ms?:number,
  *   round?:string, reason?:string|null, winners?:number[]|null, standing?:any[]}}
  */
-export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given } = {}) {
+export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given, commandTimeout = 15000, maxMs = 240000, onStep = null } = {}) {
     const env = loadScripts(FILES);
     const R = env.get('EURules'), State = env.get('EUState'), B = env.get('EUBot');
     const realms = (given && given.length ? given : null) || realmsOf(env, scenario);
@@ -39,7 +40,15 @@ export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given
         throw new Error('у сценария ' + scenario + ' нет списка держав — назови их через realms');
     }
     const state = State.create({ seed, scenario });
-    const host = (cmd) => R.apply(state, cmd, { seat: 0 });
+    // node:test's timeout cannot interrupt a synchronous rules loop. Run each
+    // host command with a VM watchdog so a regression fails with its own step
+    // instead of hanging the entire suite indefinitely.
+    env.ctx.botGameState = state;
+    const host = cmd => {
+        env.ctx.botGameCommand = cmd;
+        try { return vm.runInContext('EURules.apply(botGameState, botGameCommand, { seat: 0 })', env.ctx, { timeout: commandTimeout }); }
+        catch (e) { return { ok: false, reason: cmd.t + ': ' + e.message }; }
+    };
     for (let i = 0; i < realms.length; i++) {
         state.seats.push({ seat: i, name: 'Бот ' + (i + 1), realm: null, ready: false, host: i === 0, connected: true });
     }
@@ -68,7 +77,9 @@ export function playOne(seed, { scenario = 'S2-01', limit = 20000, realms: given
     const t0 = Date.now();
     let steps = 0;
     while (state.phase === 'play' && steps < limit) {
+        if (Date.now() - t0 >= maxMs) return { seed, ok: false, steps, why: `game watchdog: ${maxMs} ms at ${state.turn.age}.${state.turn.round}/${state.turn.phase}/${state.turn.seat}` };
         steps++;
+        if (onStep) onStep(steps, state);
         if (state.turn.phase === 'action') {
             const seat = state.turn.seat;
             const mat = seat == null ? null : state.mats[seat];

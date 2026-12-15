@@ -38,6 +38,7 @@ function party(P, opts = {}) {
         state.mats[seat].units = [];
         state.mats[seat].manpowerExhausted = 0;
     }
+    state.wars = [{ id: 1, attacker: 'castile', defender: 'france', ended: false }];
     // Castile in NAVARRE, France next door in AQUITAINE.
     state.adjacency = { NAVARRE: ['AQUITAINE'], AQUITAINE: ['NAVARRE'] };
     // §9.2: a Recruit Units Action may place no more Regular Units in an Area than
@@ -86,7 +87,8 @@ test('кубы боя: кубик вида, названного картой, �
         P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
         state.turn.seat = 0;
         // Two Artillery Dice on top of the three Infantry dice.
-        const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE', dice: 2, dieKind: 'artillery' }, { seat: 0 });
+        state.battles[0].eventDiceKinds = ['artillery', 'artillery'];
+        const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE' }, { seat: 0 });
         assert.equal(res.ok, true, res.reason);
         const rolls = res.result.dice.attacker.rolls;
         assert.equal(rolls.length, P.Data.WAR.BASE_DICE + 2);
@@ -104,7 +106,8 @@ test('кубы боя: кубик кавалерии не даёт артилл�
         const state = party(P, { seed });
         P.Rules.apply(state, { t: 'move', from: 'NAVARRE', to: 'AQUITAINE' }, { seat: 0 });
         state.turn.seat = 0;
-        const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE', dice: 3, dieKind: 'cavalry' }, { seat: 0 });
+        state.battles[0].eventDiceKinds = ['cavalry', 'cavalry', 'cavalry'];
+        const res = P.Rules.apply(state, { t: 'fight', where: 'AQUITAINE' }, { seat: 0 });
         assert.equal(res.ok, true, res.reason);
         const extra = res.result.dice.attacker.rolls.slice(P.Data.WAR.BASE_DICE);
         for (const r of extra) {

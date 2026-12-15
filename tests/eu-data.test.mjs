@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { ROOT, loadScripts } from './browser-scripts.mjs';
-import { build, write } from '../tools/eu-extract.mjs';
+import { build, write, symbolTokens } from '../tools/eu-extract.mjs';
 import { buildData, render } from '../tools/eu-import.mjs';
 
 test('извлечение: 17 играбельных держав со стартовой картой', () => {
@@ -107,4 +107,11 @@ test('извлечение: только отмеченные столицы, с
         for (const name of ['Dresden', 'Salamanca', 'Sevilla', 'Lyon']) assert.ok(!names.includes(name), name);
         assert.ok(names.includes(year === 1444 ? 'Edirne' : 'Constantinople'));
     }
+});
+
+// Documentation links must not become printed game icons or change data artifacts.
+test('symbol scanner ignores Markdown links without hiding printed bracketed symbols', () => {
+    assert.deepEqual(symbolTokens('[content-status.md](../review/content-status.md) [content-coverage.json](../review/content-coverage.json)'), []);
+    assert.deepEqual(symbolTokens('[ADM][DIP] [Influence] (in the Area) [Town] and [Town]'), ['ADM', 'DIP', 'Influence', 'Town', 'Town']);
+    assert.deepEqual(symbolTokens('[`code`] [стр. 12] ![cover](images/cover.png) [Prestige]'), ['Prestige']);
 });

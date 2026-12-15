@@ -2,6 +2,7 @@
 // next; this file proves the printed ladder, the event obligation and the token.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 import { loadScripts } from './browser-scripts.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
@@ -36,7 +37,9 @@ function takeOne(state, P, seat) {
     if (!slot) return { ok: false, reason: 'на столе нет открытого события' };
     const card = (P.env.get('EU_DATA').events.cards || []).find(c => c.id === slot.id);
     const option = card && card.options.length ? 'A' : undefined;
-    return P.Rules.apply(state, { t: 'takeEvent', event: slot.id, option }, { seat });
+    const result = P.Rules.apply(state, { t: 'takeEvent', event: slot.id, option, other: (seat + 1) % state.seats.length }, { seat });
+    if (result.ok) settleContent(P.env, state);
+    return result;
 }
 
 /**

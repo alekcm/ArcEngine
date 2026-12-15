@@ -13,6 +13,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import url from 'node:url';
 import { buildGeography, tradeNodeId } from './eu-geography.mjs';
+import { missionReward, eventProgram } from './eu-content.mjs';
+import { scriptEvent } from './eu-event-content.mjs';
+import { SCENARIO_CONTENT, scenarioSection, scenarioMissionDecks, scenarioEventDecks, scenarioRoundEvents, scenarioSetupRows, scenarioOpening, scenarioTierMissions } from './eu-scenario-content.mjs';
 
 export const ROOT = path.resolve(path.dirname(url.fileURLToPath(import.meta.url)), '..');
 export const TX = path.join(ROOT, 'EU4', 'transcription');
@@ -408,6 +411,14 @@ const NOTE_TOKENS = new Set(['sic', 'sic; как напечатано', 'sic —
     'пиктограмма «скрещённые молотки/топоры»', 'пиктограмма «три короны»', 'пиктограмма «куб со звездой»',
     'зелёный квадрат с цифрой «2»', 'оранжевый круг', 'orange circle', 'жёлтый круг']);
 
+/** Bracketed printed icons, excluding Markdown link labels and code notes. */
+export function symbolTokens(text) {
+    return [...text.matchAll(/\[([^\]\[\n]{1,40})\]/g)]
+        .filter(m => text[m.index + m[0].length] !== '(')
+        .map(m => m[1].trim())
+        .filter(raw => !/^[`']/.test(raw) && !/^(стр\.|сдругой)/.test(raw));
+}
+
 function scanTokens() {
     const counts = new Map();
     const walk = dir => {
@@ -418,9 +429,7 @@ function scanTokens() {
             if (!e.name.endsWith('.md')) continue;
             const rel = path.relative(TX, full).split(path.sep).join('/');
             const text = fs.readFileSync(full, 'utf8');
-            for (const m of text.matchAll(/\[([^\]\[\n]{1,40})\]/g)) {
-                const raw = m[1].trim();
-                if (/^[`']/.test(raw) || /^(стр\.|сдругой)/.test(raw)) continue;
+            for (const raw of symbolTokens(text)) {
                 const entry = counts.get(raw) || { raw, count: 0, files: new Set() };
                 entry.count++;
                 entry.files.add(rel);
@@ -496,7 +505,8 @@ function parseMissionSheet(name) {
             id: (realm ? realm[1].toUpperCase() : 'GENERIC') + '-' + positions[0],
             position: positions[0],
             positions,
-            realm: realms[0],
+            realm: /Герб:\s*([^.]+)\./.test(body)
+                ? slug(/Герб:\s*([^.]+)\./.exec(body)[1]) : realms[0],
             deck: realm ? realm[1] : 'generic',
             title: head[2].trim(),
             prestige: prestige ? Number(prestige[1]) : 0,
@@ -715,7 +725,7 @@ function parseSecondary(line) {
     };
     const COLOURS = { 'зелёный': 'green', 'синий': 'blue', 'фиолетовый': 'violet',
         'жёлтый': 'yellow', 'оранжевый': 'orange', 'красный': 'red' };
-    const keys = [];
+    const keys = [], order = [];
     const colours = [];
     let mortality = '', powerStruggleColour = '';
     for (const raw of String(line || '').split(/[;]/)) {
@@ -724,11 +734,12 @@ function parseSecondary(line) {
         // "Character Mortality — квадрат" is a die shape, not a colour: it says
         // which characters the Event may sicken, and its shape is kept as printed.
         if (/character mortality/i.test(piece)) {
+            order.push('mortality');
             mortality = (piece.split(/—|–/)[1] || '').trim().replace(/\.$/, '');
             continue;
         }
         if (/dnpr expansion/i.test(piece)) {
-            if (!keys.includes('dnpr')) keys.push('dnpr');
+            if (!keys.includes('dnpr')) { keys.push('dnpr'); order.push('dnpr'); }
             for (const m of piece.matchAll(/зелёный|синий|фиолетовый|жёлтый|оранжевый|красный/gi)) {
                 const id = COLOURS[m[0].toLowerCase()];
                 if (id && !colours.includes(id)) colours.push(id);
@@ -738,7 +749,7 @@ function parseSecondary(line) {
         // The name of a symbol is the printed name, matched without case.
         const name = piece.split(/—|–|\s+\(?значок/i)[0].trim().toLowerCase().replace(/\.$/, '');
         const key = NAMES[name];
-        if (key && !keys.includes(key)) keys.push(key);
+        if (key && !keys.includes(key)) { keys.push(key); order.push(key); }
         if (key === 'powerStruggle') {
             const mark = /\(значок (белый|серый)\)/i.exec(piece);
             if (mark) powerStruggleColour = mark[1].toLowerCase() === 'белый' ? 'white' : 'gray';
@@ -746,7 +757,7 @@ function parseSecondary(line) {
     }
     // DNPR colours and Power Struggle marks are different facts. An unmarked
     // transcription is not permission to infer the colour of its printed icon.
-    return { keys, mortality, colours, ...(powerStruggleColour ? { powerStruggleColour } : {}) };
+    return { keys, order, mortality, colours, ...(powerStruggleColour ? { powerStruggleColour } : {}) };
 }
 
 /**
@@ -896,11 +907,11 @@ const SCENARIO_OVERRIDES = {
             // "›Poland, instead of their native Mission 3A, has the generic Mission
             // 2F" — 3A is POLAND-r01c07 ("Break the Rus", requiring Provinces
             // adjacent to MOSCOW & RYAZAN, off-limits above). Generic 2F is
-            // GENERIC-r02c06 ("Dominate Trade", cards/missions-generic.md). The
+            // GENERIC-r02c08 ("Marching On", cards/missions-generic.md). The
             // Secondary Realms sheet is not a deck of any scenario's text, so it
             // is not used here.
             substitutions: [
-                { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c06' },
+                { realm: 'poland', remove: 'POLAND-r01c07', add: 'GENERIC-r02c08' },
             ],
         },
         // "If you want to start with DNPRs on the map board, we suggest using
@@ -1067,8 +1078,8 @@ const SETUP_1618 = {
 
 /** "Wien (L)" -> { name: 'Wien', large: true } */
 function setupTown(text) {
-    const large = /\(L\)/.test(text);
-    return { name: String(text).replace(/\s*\(L\)\s*/gi, '').trim(), large };
+    const large = /\(L(?:[,)]|\s)/.test(text), unrest = /\([^)]*\bu\b/.test(text);
+    return { name: String(text).replace(/\s*\([^)]*\)\s*/g, '').trim(), large, unrest };
 }
 
 /** One 1618 card record of a Realm: the same fields a 1444 setup card has. */
@@ -1087,6 +1098,7 @@ function card1618(realmId, card, source) {
         id: realmId,
         name: card.name || realmId,
         card: card.card,
+        capital: card.capital || null, cores: card.cores || [],
         set: '1618',
         religion: card.religion || '',
         provinces,
@@ -1099,7 +1111,7 @@ function card1618(realmId, card, source) {
         ...(card.provinceChoice ? {
             provinceOptions: (card.provinceOptions || []).map(pair => pair.map(name => ({ name, large: false }))),
         } : {}),
-        vassals: (card.vassals || []).map(name => ({ name, large: false })),
+        vassals: (card.vassals || []).map(raw => { const [name, mark] = String(raw).split('\u0000'); return { name, large: mark === 'L' }; }),
         influence: (card.influence || []).map(([area, value]) => ({ area, value })),
         imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
         relations: card.relations || '',
@@ -1133,7 +1145,7 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
     // Bot rows carry no ›).
     const rows = text.split('\n').filter(line => /^\|\s*›?[A-Za-zÀ-ÿ]/.test(line) && line.split('|').length >= 7);
     for (const line of rows) {
-        const cells = line.split('|').slice(1, -1).map(c => c.trim());
+        const cells = line.split('|').slice(1, -1).map(c => c.replace(/\*\*/g, '').trim());
         // The row prints "(Setup Card 004-2)" on some cards and "(Setup card 008-2)"
         // on others, and Aragon's row carries its own parenthetical first.
         const head = /^›?(.+?)\s*(?:\(Setup card ([^)]+)\))?$/i.exec(
@@ -1153,20 +1165,22 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
         // Provinces: "t: All in Austria, Tirol, Bohemia, Royal Hungary, plus Sundgau"
         // and "v: Holstein". A trailing "(L)" marks a Large Town; "(u)" a Religion
         // token, which is not a Province of this list.
-        const provCell = cleanCell(cells[1] || '');
+        const capital = /<u>([^<]+)<\/u>/.exec(cells[1] || '');
+        card.capital = capital ? capital[1] : null;
+        const provCell = cleanCell(cells[1] || '').replace(/<\/?u>/g, '');
         // "Choose between: Amsterdam and Zeeland, or Vlaanderen and Gent" is the
         // printed province CHOICE of the setup card, not a list of Towns.
         const choose = /Choose between:\s*([^;|]*)/i.exec(provCell);
-        const townsPart = choose ? null : /t:\s*([^;|]*)/.exec(provCell);
+        const townsPart = choose ? null : /t:\s*([^;|]*)/.exec(provCell.split(/Distant\s+t:/i)[0]);
         if (townsPart) {
             // "All Provinces in Austria, Tirol, Castile, Leon, Aragon, Andalucia, and
             // Sicily, plus: Krain, Sundgau" — the whole phrase is AREAS: every name
             // after "in" and before "plus" is one, and the names after "plus"
             // are individual Towns OR Areas, told apart by the map below.
             const parts = String(townsPart[1]).split(/\bplus:?\s+/i);
-            const areaPhrase = /All\s+(?:Provinces?\s+)?in\s+(.+)$/i.exec(parts[0]);
+            const areaPhrase = /All\s+(?:in\s+)?(?:Provinces?\s+)?in\s+(.+)$/i.exec(parts[0]);
             if (areaPhrase) {
-                for (const name of splitNames(areaPhrase[1].replace(/\band\b/gi, ','))) {
+                for (const name of splitNames(areaPhrase[1].replace(/\bAreas?\b/g, '').replace(/\band\b/gi, ','))) {
                     const key = EUGeographyNames(name);
                     if (key) card.areas.push(key);
                 }
@@ -1176,7 +1190,7 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
                 const large = /\(L\)\s*$/i.test(raw);
                 // "(u)" marks a Religion token standing on the Town (it may sit
                 // mid-list: "Polockas (u), Smolenskas"); "(L)" marks a Large one.
-                const clean = raw.replace(/\s*\((?:L|u)\)\s*/gi, ' ').replace(/^plus\s+/i, '')
+                const clean = raw.replace(/\s*\((?:L|u)\)\s*/gi, ' ').replace(/^plus\s+/i, '').replace(/^and\s+/i, '')
                     .replace(/\s+/g, ' ').trim();
                 if (!clean) continue;
                 // "Bohemia", "Royal Hungary": the card names an AREA here, because
@@ -1192,6 +1206,8 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
                 }
             }
         }
+        const distantPart = /Distant\s+t:\s*([^;|]*)/i.exec(provCell);
+        card.distant = distantPart ? splitNames(distantPart[1]).map(raw => raw.replace(/\(L,\s*u\)/g, '(L)').replace(/\s*\(u\)/g, '')) : [];
         const vassalPart = /v:\s*([^;|]*)/.exec(provCell);
         if (vassalPart) {
             for (const raw of splitNames(vassalPart[1])) {
@@ -1224,29 +1240,32 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
         const rest2 = rest.map(cell => cell.replace(/([^,;]+?)\s*\[зачёркнуто[^\]]*\]/gi, ''));
 
         const isReligion = cell => /State Religion:/i.test(cell);
-        const isMilitary = cell => /\((?:Army|Fleet)\b/i.test(cell);
+        const isMilitary = cell => /\((?:(?:Army|Fleet)\b|(?:\d+ )?(?:L\.|H\.|Light|Heavy|Galley|Infantry|Cavalry|Artillery))/i.test(cell);
         const isMerchants = cell => /\[Trade Node\]|\bN\s*$|\bN\s*,/.test(cell) && !/State Religion:/i.test(cell);
         // Influence is the only kind printed as "NAME (number)" areas with no
         // Army behind them; a cell with neither a label nor a Trade Node is it.
-        const isInfluence = cell => pairsOf(cell).length > 0 && !isReligion(cell) && !isMilitary(cell);
+        const isInfluence = cell => (pairsOf(cell).length > 0 || /Imperial\s*\[Influence\]:/.test(cell)) && !isReligion(cell) && !isMilitary(cell);
         const infCells = rest2.filter(isInfluence);
         for (const cell of infCells) {
-            const imperial = /Imperial\s*\[Influence\]:\s*(.*)$/i.exec(cell);
+            const imperial = /Imperial\s*(?:\[Influence\]|Influence|I):\s*(.*)$/i.exec(cell);
             const plainInf = imperial ? cell.slice(0, imperial.index) : cell;
             for (const [area, value] of pairsOf(plainInf)) card.influence.push([area, value]);
             if (imperial) for (const [area, value] of pairsOf(imperial[1])) card.imperialInfluence.push([area, value]);
         }
         // Z/A/M/G: State Religion, Alliances, Royal Marriages, Claims.
-        const relCell = rest2.find(isReligion) || '';
+        const relCell = rest2.filter(c => !isMilitary(c) && !isMerchants(c) && !isInfluence(c)).join('; ');
         const religion = /State Religion:\s*([^;]+)/i.exec(relCell);
         if (religion) card.religion = religion[1].trim();
-        const alli = /\bA:\s*([^;]+)/.exec(relCell);
-        if (alli) card.relations += '[Alliance]: ' + alli[1].trim() + '; ';
-        const marr = /\bM:\s*([^;]+)/.exec(relCell);
-        if (marr) card.relations += '[Royal Marriage]: ' + marr[1].trim() + '; ';
-        const clai = /\b(?:G|F):\s*([^;]+)/.exec(relCell);
-        if (clai) card.relations += '[Claim]: ' + clai[1].trim() + '; ';
-        if (/Emperor of HRE/i.test(relCell)) card.relations += 'Emperor of HRE; ';
+        // Long icon labels and the short table labels carry identical tokens.
+        const relationText = relCell.replace(/\bA(?=\s*[:+])/g, '[Alliance]')
+            .replace(/\bM(?=\s*[:+])/g, '[Royal Marriage]').replace(/\bG:/g, '[Claim]:');
+        const groups = relationText.match(/(?:\[(?:Alliance|Royal Marriage|Claim)\]\s*\+\s*)?\[(?:Alliance|Royal Marriage|Claim)\]:\s*[^;]*/g) || [];
+        card.relations = groups.map(g => g.replace(/\s*[–—]\s*permanent/i, '')).join('; ');
+        const core = /(?:\bF|\[Core(?: tokens?)?\]):\s*([^;]+)/.exec(relCell);
+        card.cores = core ? splitNames(core[1]).map(EUGeographyNames).filter(Boolean) : [];
+        const colonists = /(?:<|\[Colonists\]):\s*(\d+)/.exec(relCell);
+        card.colonists = colonists ? Number(colonists[1]) : 0;
+        if (/Emperor of HRE/i.test(relCell)) card.relations += '; Emperor of HRE; ';
         // Merchants: "Wien [Trade Node], Saxony [Trade Node]" or "Black Sea N".
         for (const cell of rest2.filter(isMerchants)) {
             for (const raw of splitNames(cell)) {
@@ -1306,9 +1325,9 @@ function realmSetupTable(text, named, edition = '1618', cards = new Map()) {
             if (!card.merchants.length) card.merchants = (printed.merchants || []).slice();
             if (!card.relations) card.relations = printed.relations || '';
             if (!card.religion && printed.religion) card.religion = printed.religion;
-            if (!card.vassals.length) card.vassals = (printed.vassals || []).map(v => v.name);
+            // An explicitly empty Vassal column is not filled from another scenario.
             if (!card.provinces.length && !card.areas.length && !card.provinceChoice) {
-                card.provinces = structuredClone(printed.provinces || []);
+                card.provinces = (printed.provinces || []).map(p => p.name + (p.large ? '\u0000L' : ''));
                 card.areas = structuredClone(printed.areas || []);
             }
         }
@@ -1399,9 +1418,7 @@ function cleanCell(text) {
  */
 function pairsOf(text) {
     const out = [];
-    for (const piece of splitParens(text)) {
-        const m = /^(.+?)\s*\((\d+)\)$/.exec(piece.trim());
-        if (!m) continue;
+    for (const m of String(text).matchAll(/([^,;:()]+)\s*\((\d+)\)/g)) {
         const area = EUGeographyNames(m[1]);
         if (area) out.push([area, Number(m[2])]);
     }
@@ -1419,6 +1436,7 @@ function card1444FromTable(realmId, card, source) {
     // same split every reader of a mat already makes.
     return {
         card: card.card,
+        capital: card.capital || null, cores: card.cores || [],
         // The towns the row prints, each with the `(L)` the row marks.
         provinces: (card.provinces || []).map(raw => {
             const [name, mark] = String(raw).split('\u0000');
@@ -1434,13 +1452,13 @@ function card1444FromTable(realmId, card, source) {
             const [name, mark] = String(raw).split('\u0000');
             return { name, large: mark === 'L' };
         }),
-        distantProvinces: [],
+        distantProvinces: (card.distant || []).map(setupTown),
         influence: (card.influence || []).map(([area, value]) => ({ area, value })),
         imperialInfluence: (card.imperialInfluence || []).map(([area, value]) => ({ area, value })),
         relations: card.relations || '',
         merchants: (card.merchants || []).slice(),
         military: (card.military || []).map(([where, what]) => ({ where, what })),
-        colonists: 0,
+        colonists: card.colonists || 0,
         ruler: { interregnum: true, name: null, abilities: null },
         religion: card.religion || '',
         // "t: All in Austria, …" is a whole Area the Realm holds, not a list of
@@ -1540,7 +1558,7 @@ function fillSizesFromSetupCards(scenarios, setups) {
     for (const sc of scenarios) {
         for (const [id, card] of Object.entries(sc.setups || {})) {
             const printed = setups.get(id);
-            if (!printed) continue;
+            if (!printed || String(sc.edition) === '1618') continue;
             const byName = new Map();
             for (const p of (printed.provinces || []).concat(printed.vassals || [])) byName.set(p.name, p.large);
             for (const key of ['provinces', 'vassals']) {
@@ -1561,6 +1579,8 @@ function parseScenarios(realms, printCards = new Map()) {
     const dir = 'scenarios';
     const glob = /^scenarios-(?:i-s1|ii-s2|iii-s3)-\d+\.md$/;
     const out = [];
+    const geo = buildGeography(ROOT);
+    const portraits = new Map(parseEvents(realms).map(e => [e.id, e]));
     for (const name of fs.readdirSync(files(dir)).filter(n => glob.test(n)).sort()) {
         const rel = dir + '/' + name;
         const text = read(rel);
@@ -1569,6 +1589,7 @@ function parseScenarios(realms, printCards = new Map()) {
         const named = realmNamer(realms, head[1]);
         const edition = scenarioBoardEdition(text);
         const lines = text.split('\n');
+        const content = SCENARIO_CONTENT[head[1]] || {};
 
         const playersLine = lines.find(l => /Number of Players/.test(l)) || '';
         const playersMatch = /(\d+)/.exec(playersLine.split(/Number of Players/)[1] || '');
@@ -1619,7 +1640,10 @@ function parseScenarios(realms, printCards = new Map()) {
         // The table belongs to the side the Scenario's boards print: S3-07 is a
         // 1444 Scenario and its rows are 1444 cards, S3-08 is a 1618 one.
         const side = edition === '1618' ? '1618' : '1444';
-        const table = new Map(Object.entries(realmSetupTable(text, named, side, printCards)));
+        const setupSection = scenarioSection(text, '(?:Player(?: and Bot)? Realm Setups)', 2) || text;
+        const tableText = setupSection + '\n' + scenarioSetupRows(setupSection);
+        const sideCards = side === '1444' ? printCards : new Map(realms.filter(r => r.setup1618).map(r => [r.id, r.setup1618]));
+        const table = new Map(Object.entries(realmSetupTable(tableText, named, side, sideCards)));
         const scenarioSetups = new Map();
         for (const [id, card] of table) {
             const realm = realms.find(r => r.id === id);
@@ -1629,10 +1653,25 @@ function parseScenarios(realms, printCards = new Map()) {
             const made = side === '1618'
                 ? card1618(id, card, rel + ' › ' + (card.card || 'Player Realm Setups'))
                 : card1444FromTable(id, card, rel + ' › ' + (card.card || 'Player Realm Setups'));
+            for (const p of [...made.provinces, ...made.distantProvinces, ...made.vassals]) {
+                const base = p.name.replace(/\s*\(u\)/g, '').trim();
+                if (base !== p.name) { p.name = base; p.unrest = true; }
+            }
             // The Realm keeps ONE card per side as its default (the book's own
             // Setup Cards), and a Scenario that prints a row of its own keeps that
             // row in `sc.setups` — S2-01 prints different Ottomans vassals than
             // S3-04, and neither may overwrite the other.
+            const printed = printCards.get(id);
+            if (side === '1444' && printed && printed.card === made.card) made.ruler = printed.ruler;
+            const heading = tableText.split('\n').find(line => line.startsWith('|') && named(line.split('|')[1].replace(/^\s*›/, '').replace(/\s*\(.*$/, '').trim()) === id) || '';
+            const reference = /\b(\d{3}-[12])\)/.exec(heading.split('|')[1] || '');
+            const event = reference && portraits.get(reference[1]);
+            const skills = event && /навыки\s+(\d)\/(\d)\/(\d)/.exec(event.character);
+            if (skills) made.ruler = { name: event.character.split(';')[0], interregnum: false,
+                abilities: { adm: Number(skills[1]), dip: Number(skills[2]), mil: Number(skills[3]) },
+                mortality: (/смертност[ьи][: —]+([^.;]+)/.exec(event.character) || [])[1] || null,
+                battleDice: (/\b(\d+ [A-Za-z ]+ Di(?:ce|e))\b/.exec(event.character) || [])[1] || null,
+                event: event.id };
             scenarioSetups.set(id, made);
             // A Realm's DEFAULT card is the one the book PRINTS for it (the
             // "Setup Cards" of the 1444/1618 sheets). A Scenario table states
@@ -1642,10 +1681,10 @@ function parseScenarios(realms, printCards = new Map()) {
             // other. A Realm the book prints no card for takes the table's row as
             // its default, because that row is the only card it has.
             if (printCards.has(id)) continue;
-            if (side === '1618') {
+            if (side === '1618' && !realm.setup1618) {
                 realm.setup1618 = made;
                 realm.set1618Scenario = head[1];
-            } else {
+            } else if (side !== '1618' && !realm.setup) {
                 realm.setup = made;
                 realm.set1444Scenario = head[1];
             }
@@ -1679,30 +1718,20 @@ function parseScenarios(realms, printCards = new Map()) {
         // "›Portugal: Native: 1F, 2B, …; Gen: 1B, …" — a Scenario that composes a
         // Realm's starting Mission deck out of the printed Missions. The labels are
         // the green numbers the Mission cards print (`chain` starts with one).
-        const deckMissions = {};
-        for (const line of text.split('\n')) {
-            const row = /^[-*]\s*›(.+?):\s*(.+)$/.exec(line.trim());
-            if (!row) continue;
-            const realmId = named(row[1].trim());
-            if (!realmId) continue;
-            // The row is a flat list where the deck name is introduced once
-            // ("Native: 1F, 2B, …") or twice ("Gen: 1A, …, 4B") and every label
-            // after it belongs to that deck until the next name appears.
-            const labels = [];
-            let deck = 'general';
-            for (const raw of splitParens(row[2])) {
-                const part = raw.trim();
-                const head = /^([A-Za-zА-Яа-я]+):\s*(.*)$/.exec(part);
-                let rest = part;
-                if (head) {
-                    deck = /^native/i.test(head[1]) ? 'native' : 'general';
-                    rest = head[2];
-                }
-                for (const label of splitNames(rest)) {
-                    if (/^\d[A-Z]$/.test(label)) labels.push({ deck, label });
-                }
-            }
-            if (labels.length) deckMissions[realmId] = labels;
+        const missionBlock = scenarioSection(text, 'Missions', 3);
+        const defaults = head[1].startsWith('S1-') ? 'scenarios/scenarios-i-04-mission-decks.md'
+            : 'scenarios/scenarios-ii-mission-decks.md';
+        const suggested = scenarioMissionDecks(read(defaults), named).decks;
+        const parsedMissions = scenarioMissionDecks(missionBlock.replace(/\*/g, ''), named);
+        const deckMissions = { ...Object.fromEntries(Object.entries(suggested)
+            .filter(([id]) => (realmIds || []).includes(id))), ...parsedMissions.decks };
+        const starts = { ...printedMissions(text, named) };
+        for (const [id, deck] of Object.entries(deckMissions)) {
+            if (deck.some(c => c.start)) starts[id] = deck.filter(c => c.start).map(c => c.label);
+        }
+        if (content.fixedMissions) Object.assign(starts, content.fixedMissions);
+        if (content.tierMissions || content.noMissions) {
+            for (const id of realmIds || []) { deckMissions[id] = []; starts[id] = []; }
         }
 
         const overrides = SCENARIO_OVERRIDES[head[1]] || {};
@@ -1782,12 +1811,23 @@ function parseScenarios(realms, printCards = new Map()) {
             unresolved,
             edition,
             tradeDeck,
-            offLimitsAreas: overrides.offLimitsAreas || [],
+            offLimitsAreas: [...new Set([...(overrides.offLimitsAreas || []), ...(content.closedAreas || []),
+                ...geo.years[side].areas.filter(a => (content.closedRegions || []).includes(a.region)
+                    || (content.features && content.features.distant === false && a.distant)).map(a => a.name)])],
+            offLimitsSeas: content.closedSeas || [],
+            rules: content,
+            opening: scenarioOpening(text, named, EUGeographyNames),
+            tierMissions: scenarioTierMissions(text, head[1]),
+            rounds: Number((/Number of Rounds[^\d]*(\d+)/.exec(text) || [])[1]) || null,
+            requiredBots: content.requiredBots || [],
             dynamicNprs: overrides.dynamicNprs || [],
             powerStruggles,
             variant,
             missions: {
-            picks,
+            picks: content.tierMissions || content.noMissions ? 0 : (picks || (Object.values(starts).some(list => list.length > 2) ? 2 : null)),
+            noReplace: !!content.noReplace,
+            completed: parsedMissions.completed,
+            fixed: content.fixedMissions || {},
             substitutions: (overrides.missions && overrides.missions.substitutions) || [],
             // A Realm whose deck the Scenario composes (S3-07: ›Portugal, ›Burgundy,
             // ›Aragon); an empty map means every Realm uses its own printed deck.
@@ -1796,18 +1836,19 @@ function parseScenarios(realms, printCards = new Map()) {
             // underlines as the ones its players may pick (S1-05 prints one line
             // per Realm of its table). A Mission number with no underline is named
             // but not pickable, so only the underlined part is kept.
-            printed: printedMissions(text, named),
+            printed: starts,
         },
             // The cards this Scenario prints for its own seats, when the Scenario
             // prints a table of its own (S2-01: Ottomans vassals differ from
             // S3-04's). `realm.setup` stays the book's default card; the game
             // reads this first so two Scenarios never overwrite each other.
             setups: scenarioSetups.size ? Object.fromEntries(scenarioSetups) : null,
-            firstPlayer: overrides.firstPlayer || printedFirst || null,
-            startAge: overrides.startAge || startAge || null,
+            firstPlayer: content.firstPlayer || overrides.firstPlayer || printedFirst || null,
+            startAge: content.startAge || overrides.startAge || startAge || null,
             startYear: overrides.startYear || startYear || null,
-            eventDisplay: overrides.eventDisplay || eventDisplay || null,
-            eventDecks: overrides.eventDecks || null,
+            eventDisplay: content.eventDisplay || overrides.eventDisplay || eventDisplay || null,
+            eventDecks: overrides.eventDecks || scenarioEventDecks(text),
+            roundEvents: scenarioRoundEvents(text),
         });
     }
     return { scenarios: out };
@@ -2035,6 +2076,17 @@ function parseTargeting() {
     return { bots };
 }
 
+// Read printed portraits at extraction time, never parse prose in the engine.
+function parseEventRuler(text, id) {
+    const skills = /(?:навыки|характеристики)\s*(\d)\s*\/\s*(\d)\s*\/\s*(\d)/i.exec(text);
+    if (!skills) return null;
+    const health = /\[Ill Health token\]/i.test(text) ? 1 : 0;
+    const mortality = /(?:смертности|смертность)\s*[:—]\s*(круг|квадрат|крест|треугольник)/i.exec(text)?.[1] || '';
+    const battleDice = /(?:\d+ (?:Infantry|Cavalry|Artillery|Battle) Dic?e?(?: of (?:your )?choice)?|\d+ (?:Infantry|Cavalry|Artillery) Die)/i.exec(text)?.[0] || '';
+    const name = ({ '358B': 'Oliver Cromwell', '359B': 'Armand Jean de Richelieu' })[id] || text.split(';')[0].trim();
+    return { name, abilities: { adm: +skills[1], dip: +skills[2], mil: +skills[3] }, mortality, battleDice, illHealth: health };
+}
+
 function parseEvents(realms) {
     const dir = 'cards';
     // Two sources print the same kind of card:
@@ -2123,6 +2175,7 @@ function parseEvents(realms) {
                     : { keys: [], mortality: '', colours: [] },
                 bottom: bottoms ? bottoms[1].trim() : (secondary ? '' : ''),
                 character: character ? character[1].trim() : '',
+                ruler: character ? parseEventRuler(character[1], id) : null,
                 source: rel,
             };
             seen.set(id, record);
@@ -2231,6 +2284,7 @@ function parseIdeasAndMissions() {
     // Milestones are faces of a sheet per Age, one sheet each.
     const milestones = [];
     for (const name of names.filter(n => /^milestones-age-\d\.md$/.test(n)).sort()) milestones.push(...parseMilestoneSheet(name));
+    for (const mission of missions) mission.reward = missionReward(mission);
     return { ideas, missions, milestones };
 }
 
@@ -2723,7 +2777,7 @@ export function build() {
         'trade.json': { version: 1, source: 'cards/trade-*.md', alias: TRADE_NODE_ALIAS, cards: tradeCards },
         'geography.json': geography,
         'events.json': { version: 1, source: 'cards/dd-events-*.md (Event Cards, p. 39-41)',
-            cards: parseEvents(realms) },
+            cards: parseEvents(realms).map(card => ({ ...card, program: scriptEvent(card) || eventProgram(card) })) },
         'curia.json': { version: 1,
             source: 'scenarios/scenarios-i-s1-*.md (the printed Papal Curia of each Scenario)',
             scenarios: curia.scenarios },

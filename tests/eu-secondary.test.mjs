@@ -3,6 +3,7 @@
 // printed text. What this build cannot carry is refused in the open, never faked.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { settleContent } from './eu-content-support.mjs';
 
 import { page as fakePage } from './eu-page.mjs';
 
@@ -81,7 +82,7 @@ test('Unrest/Rebellion: по кубику на город, действующе�
     const other = rows.filter(r => r.realm === state.mats[1].id);
     // The Active Player rolls 1 Rebel Die; the others roll for each Town.
     assert.equal(active.reduce((n, r) => n + (r.rolls ? r.rolls.length : 0), 0), 1);
-    assert.equal(active.some(r => r.skipped), true, 'лишние области действующего лица ждут');
+    assert.equal(active.filter(r => (r.rolls || []).length).length, 1, 'остальные беспокойства не создают лишних бросков');
     assert.equal(other.reduce((n, r) => n + (r.rolls || []).length, 0), 1);
 });
 
@@ -123,6 +124,8 @@ test('Cardinal Dies: кардинал уходит с курии, Римский
     const state = party(P);
     state.mats[0].cardinals = 3;
     state.mats[1].cardinals = 1;
+    state.curia.track = [state.mats[0].id, state.mats[1].id, state.mats[0].id];
+    state.curia.roma = state.mats[0].id;
     const one = P.Cards.find(c => c.effects.keys.includes('cardinal'));
     const res = P.R.secondary(state, one, 0, {});
     const taken = res.done.find(d => d.symbol === 'cardinal');
@@ -215,10 +218,11 @@ test('Событие несёт символы в своём журнале, п�
             .includes(k)));
     if (slot) {
         const face = card(P, slot.id);
-        const res = P.R.apply(state, { t: 'takeEvent', event: slot.id,
+        const res = P.R.apply(state, { t: 'takeEvent', event: slot.id, other: 1,
             option: face.options.length ? face.options[0].key : undefined }, { seat: 0 });
         assert.equal(res.ok, true, res.reason);
-        const data = res.result.log.data;
+        settleContent(P.env, state);
+        const data = state.log.filter(l => l.kind === 'event').at(-1).data;
         assert.equal(Array.isArray(data.secondary), true);
         assert.equal(data.secondary.length >= 1, true, 'в журнале есть что-то от нижней кромки');
     }

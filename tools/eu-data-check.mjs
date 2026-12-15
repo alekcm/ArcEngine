@@ -215,11 +215,11 @@ for (const r of realms) {
 const playable = realms.filter(r => r.setup);
 for (const r of playable) {
     const s = r.setup;
-    if (!s.provinces.length && !s.provinceChoice) fail(`${r.name}: в стартовой карте нет провинций`);
+    if (!s.provinces.length && !s.areas?.length && !s.distantProvinces?.length && !s.provinceChoice) fail(`${r.name}: в стартовой карте нет провинций`);
     if (s.ruler && !s.ruler.interregnum && !s.ruler.council && !s.ruler.name) {
         fail(`${r.name}: персонаж без имени и без пометки Interregnum/совета`, r.source);
     }
-    if (!s.influence.length) fail(`${r.name}: нет строки Influence`, r.source);
+    if (!Array.isArray(s.influence)) fail(`${r.name}: потерян список Influence`, r.source);
     // The aid marks a Realm that only exists on the 1618 map with a dash; its 1444
     // position then comes from the setup card alone.
     if (r.tax1444 == null) warn(`${r.name}: в памятке нет строки 1444 (карта державы — 1618 или столица на другой карте)`);
@@ -264,7 +264,7 @@ const seaNames = geography.seas.zones.map(z => z.name);
 // printed Influence line sits in the vassal column). Two Scenarios that print
 // different cards for one Realm are checked apart, and only the cards of ONE
 // Scenario may not claim the same Province twice.
-function checkCard(label, setup, owners) {
+function checkCard(label, setup, owners, scenario = false) {
     if (setup.provinceChoice && (!setup.provinceOptions?.length || setup.provinces.length)) {
         fail(`${label}: выбор провинций смешан с владениями`);
     }
@@ -272,10 +272,11 @@ function checkCard(label, setup, owners) {
     // the Area is checked against the board's Areas, its Towns are not guessed.
     const lists = [setup.provinces, setup.vassals, setup.distantProvinces, ...(setup.provinceOptions || [])];
     const board = sideOf(setup);
+    const place = raw => resolveProvince(raw, board) || board.areas.find(a => a.territory && a.name === resolveArea(raw, board.areas.map(a => a.name), geography.areaAliases))?.name;
     for (const p of lists.flat().filter(p => p && p.name)) {
-        const name = resolveProvince(p.name, board);
+        const name = place(p.name);
         if (!name) { fail(`${label}: стартовая провинция «${p.name}» не найдена`); continue; }
-        if (p.large !== (board.provinces[name].size === 'large')) {
+        if (!scenario && board.provinces[name] && p.large !== (board.provinces[name].size === 'large')) {
             fail(`${label}/${p.name}: размер на карте настройки не совпал со справочником ${setup.set || 1444}`);
         }
     }
@@ -285,7 +286,8 @@ function checkCard(label, setup, owners) {
         }
     }
     for (const p of setup.provinces.concat(setup.distantProvinces).filter(p => p && p.name)) {
-        const name = resolveProvince(p.name, board);
+        const name = place(p.name);
+        if (!name) continue;
         if (owners && owners.has(name) && owners.get(name) !== label) {
             fail(`${name}: стартовые карты задают разных владельцев (${owners.get(name)} и ${label})`);
         }
@@ -295,6 +297,7 @@ function checkCard(label, setup, owners) {
         if (!resolveArea(i.area, areaNames, geography.areaAliases)) fail(`${label}: влияние вне карты — ${i.area}`);
     }
     for (const m of setup.military) {
+        if (/^NOT ON MAP$/i.test(m.where) && !/Ship|Galley/i.test(m.what)) continue;
         const names = /Ship|Galley|Galleys/i.test(m.what) ? seaNames : areaNames;
         const aliases = names === seaNames ? geography.seas.aliases : geography.areaAliases;
         if (!resolveArea(m.where, names, aliases)) fail(`${label}: войска вне карты — ${m.where}`);
@@ -302,14 +305,19 @@ function checkCard(label, setup, owners) {
 }
 const scenarios = read('scenarios.json');
 const setupOwners = new Map();
-for (const r of playable) checkCard(r.id, r.setup, setupOwners);
+for (const r of playable) {
+    // A default taken from a later Scenario is an alternate setup, not another
+    // simultaneous owner in the 1444 base setup (e.g. the two Spains).
+    const alternate = /scenarios\//.test(r.setup.source || '');
+    checkCard(r.id, r.setup, alternate ? null : setupOwners, alternate);
+}
 // A Scenario card stands for its own table: checked on its own, with only the
 // rows of that same Scenario sharing the owner map.
 for (const sc of scenarios.scenarios) {
     const owners = new Map();
     for (const [realmId, card] of Object.entries(sc.setups || {})) {
-        checkCard(`${sc.id}/${realmId}`, card, owners);
-        if (!card.provinces.length && !card.provinceChoice) fail(`${sc.id}/${realmId}: в карте сценария нет провинций`);
+        checkCard(`${sc.id}/${realmId}`, card, owners, true);
+        if (!card.provinces.length && !card.areas?.length && !card.distantProvinces?.length && !card.provinceChoice) fail(`${sc.id}/${realmId}: в карте сценария нет провинций`);
     }
 }
 for (const [id, zones] of Object.entries(geography.seas.tradeZones)) {

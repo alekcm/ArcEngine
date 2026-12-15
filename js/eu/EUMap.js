@@ -32,22 +32,23 @@ const EUMap = {
         return { x: left + (lon - west) / (east - west) * (right - left),
             z: bottom + (lat - south) / (north - south) * (top - bottom) };
     },
-    build() {
+    build(stateOrYear) {
         if (typeof EU_ATLAS === 'undefined') throw new Error('EUAtlasData.js must load before EUMap.js');
-        const snap = EUGeography.snapshot(1444);
+        const year = EUGeography.year(stateOrYear), snap = EUGeography.snapshot(year);
+        const atlas = year === 1444 ? EU_ATLAS : EU_ATLAS.sides[String(year)];
         const areas = snap.areas || [];
         const provs = snap.provinces || {};
         const edges = (EUGeography.book().edges || []).filter(e => e && e.from && e.to);
         const realms = {};
         // The public setup ledger includes NPR realms too. Player setup cards
         // alone omit most of Europe and create false ownership-change markers.
-        const ownerOf = { ...(EU_DATA.holdings1444 && EU_DATA.holdings1444.provinces || {}) };
+        const ownerOf = { ...(EU_DATA['holdings' + year] && EU_DATA['holdings' + year].provinces || {}) };
         for (const r of EU_DATA.realms.realms || []) {
             realms[r.id] = {
                 id: r.id,
                 name: typeof EUPresentation !== 'undefined' ? EUPresentation.realm(r.id) : (r.name || r.id).replace('*', ''),
-                section: r.section || '', religion: r.religion1444 || '', tax: Number(r.tax1444) || 0,
-                capitalArea: EUGeography.areaName(r.capitalArea1444 || '', 1444) || null,
+                section: r.section || '', religion: r['religion' + year] || '', tax: Number(r['tax' + year]) || 0,
+                capitalArea: EUGeography.areaName(r['capitalArea' + year] || '', year) || null,
                 colorHex: EUMap._colorFor(r.id).hex,
                 provinces: Object.keys(ownerOf).filter(name => ownerOf[name] === r.id),
             };
@@ -58,7 +59,7 @@ const EUMap = {
                 religion: a.religion || null, hre: a.hre || 'outside', elector: !!a.elector };
             const list = [];
             for (const name of a.provinces || []) {
-                const p = provs[name], anchor = EU_ATLAS.provinces[name];
+                const p = provs[name], anchor = atlas.provinces[name];
                 if (!p || !anchor) throw new Error('Atlas is missing province ' + name);
                 const rec = {
                     name, area: p.area, region: a.region,
@@ -101,7 +102,7 @@ const EUMap = {
             const [w, e, s, n] = inset.bounds, [l, b, r, t] = inset.frame;
             return { x: l + (Number(other[1]) - w) / (e - w) * (r - l), z: b + (Number(other[2]) - s) / (n - s) * (t - b) };
         };
-        return { year: 1444, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
+        return { year, atlas, provinces: provinceList, provinceByName, areaByName, areaPositionByName, neighborsOf, seaPositionOf,
             realms, ownerOf, tokens: [], regionAnchors, bounds: { x: this.WORLD_X, z: this.WORLD_Z } };
     },
 };

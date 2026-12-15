@@ -136,7 +136,8 @@ test('империя: вид печатает императора, предел
     assert.equal(v.empire.emperor.authority, P.Data.HRE.SETUP_AUTHORITY);
     assert.equal(v.empire.cap, P.Data.HRE.CAP_BASE + P.Data.HRE.ELECTOR_AREAS.length);
     assert.equal(v.empire.limits.electors.length, P.Data.HRE.ELECTOR_AREAS.length);
-    assert.match(v.empire.said, /Not HRE/);
+    assert.equal(v.empire.said, null);
+    assert.deepEqual(Array.from(v.empire.left), []);
     assert.equal(v.empire.mine.emperor, true);
     assert.equal(v.empire.raiseCost, P.Data.HRE.RAISE_COST_BASE + P.Data.HRE.SETUP_AUTHORITY);
 });
