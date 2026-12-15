@@ -61,6 +61,7 @@ const EURulesData = {
         // with. The Battle Dice are a different die (WAR.DIE) with faces of
         // its own; this one has numbers 1–6.
         CHART_DIE: 6,
+        OPPONENT_PRESTIGE_DIE_MAX: 3, // Choice Processes p.3: 1–3 Prestige, 4–6 Tax
         // "Bot has 4+ [Influence] in NPR target's Areas" — an Invalid Military
         // Target (p. 6). And "[Influence] < target's Base Tax" gates the
         // Diplomatic Action (p. 11).

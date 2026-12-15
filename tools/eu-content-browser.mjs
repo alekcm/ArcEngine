@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election or gold
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold or trade
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -260,7 +260,7 @@ try {
 
     }
 
-    if (process.env.EU_BROWSER_CASE !== 'gold') {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'election') {
     // A non-card continuation uses the exact same recipient-owned form. The
     // host cannot answer for the outgoing Emperor, even after that player Passes.
     const E = contentTable(['france', 'austria', 'castile']);
@@ -290,7 +290,7 @@ try {
     await pause(electionGuest); await electionGuest.close(); await electionHost.close();
     }
 
-    if (process.env.EU_BROWSER_CASE !== 'election') {
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'gold') {
         const goldFixture = (bot = false) => {
             const P = contentTable(['austria', 'france', 'castile']);
             for (const m of Object.values(P.s.mats)) { m.emperor = false; m.monarch.adm = 3; }
@@ -343,6 +343,104 @@ try {
             note(bot ? 'BOT-GOLD' : 'TRADE-GOLD', { private: true, afterPass: true, savedDecision: true, bothAlternatives: true, noDuplicateIncome: true, actualServerCommand: true });
             await pause(guest); await guest.close(); await host.close();
         }
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'trade') {
+        const fixture = (realms = ['austria', 'france', 'castile']) => {
+            const P = contentTable(realms), G = P.get('EUGeography');
+            for (const [seat, m] of Object.entries(P.s.mats)) {
+                m.emperor = false; m.monarch = { adm: 3, dip: 3, mil: 3 };
+                m.influence = G.snapshot(P.s).areas.filter(a => !a.distant).map(a => ({ area: a.name, value: 1 }));
+                P.s.trade.merchants[seat] = [{ id: 'browser-m' + seat, node: 'Maghreb' }];
+            }
+            for (const [seat, name] of [[0, 'Tlemcen'], [0, 'Timbuktu'], [1, 'Tunis'], [2, 'Gharb']]) {
+                const province = G.province(name, P.s);
+                for (const m of Object.values(P.s.mats)) for (const key of ['towns', 'vassals']) m[key] = m[key].filter(t => t.name !== province.name);
+                P.s.mats[seat].towns.push({ name: province.name, area: province.area, size: 'small' });
+            }
+            P.s.trade.merchants[0].push({ id: 'browser-secondary', node: 'Genoa' });
+            P.s.mats[1].hasPassed = true;
+            return P;
+        };
+        const T = fixture(), coins = Object.values(T.s.mats).map(m => m.ducats);
+        T.s.tradeDeck = { draw: ['T05-1', 'T02-3', 'T13-2'], discard: [], setAside: [] };
+        const host = await open(); await load(host, T); const code = await host.evaluate(() => EUNet.code); await pause(host);
+        const guest = await open(); await guest.evaluate(code => EUNet.join(code, 'Trade observer'), code);
+        await guest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.phase === 'play'); await pause(guest);
+        await host.locator('[data-tab=events]').click();
+        await intent(host, () => host.locator('[data-trade-start]').click());
+        assert.equal(await host.locator('[data-trade-card]').count(), 3);
+        assert.equal(await guest.locator('[data-trade-card]').count(), 0);
+        assert.equal(await guest.evaluate(() => JSON.stringify(EUGame3D.view).includes('T05-1')), false, 'no hidden reveal leaked through the journal');
+        const cloth = host.locator('[data-trade-card="T02-3"]');
+        await cloth.locator(':scope > summary').click();
+        assert.match(await cloth.locator('[data-trade-node=maghreb] h4').textContent(), /основной/);
+        assert.match(await cloth.locator('[data-trade-node=genoa] h4').textContent(), /вторичный/);
+        assert.equal(await cloth.locator('[data-trade-pay=genoa]').isEnabled(), true);
+        await intent(host, () => cloth.locator('[data-trade-pay=genoa]').click());
+        const form = host.locator('[data-content-form=answerEvent]');
+        assert.match(await form.locator('.content-instruction').textContent(), /Maghreb/);
+        assert.equal(await guest.locator('[data-content-form=answerEvent]').count(), 0);
+        assert.deepEqual(await host.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.ducats)), coins);
+        assert.equal(await host.locator('[data-trade-decline]').isEnabled(), false);
+        await form.locator('[data-content-reward]').selectOption('2');
+        await intent(host, () => form.locator('button[type=submit]').click());
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution && EUGame3D.view.trade.deck.discard === 3);
+        assert.deepEqual(await host.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.ducats)), coins.map((n, i) => n + [5, 5, 8][i]));
+        assert.equal(await host.evaluate(() => EUGame3D.view.turn.seat), 2);
+        assert.equal(await host.locator('[data-trade-card]').count(), 0);
+        note('TRADE-SECONDARY', { allThreeCards: true, secondCardSelectable: true, primaryNotSecondary: true,
+            linkedPrimary: true, actorBreaksTie: true, noEarlyPayout: true, actualServerCommand: true });
+        await guest.close(); await host.close();
+
+        const E = fixture(['austria', 'papal-states', 'france']);
+        E.s.trade.merchants[1][0].node = 'Genoa';
+        // Two equal primary Powers, with the passed Pope choosing for them.
+        E.s.mats[0].towns = E.s.mats[0].towns.filter(t => t.name !== 'Timbuktu');
+        E.s.mats[1].monarch.dip = 0;
+        E.s.tradeDeck = { draw: ['T02-3'], discard: [], setAside: [] };
+        beginEvent(E, '112-1', 'B'); success(answer(E, 'yes')); success(answer(E, 'T02-3:genoa'));
+        assert.equal(E.s.contentEvent.question.seat, 1);
+        const before = Object.values(E.s.mats).map(m => m.ducats);
+        const eventHost = await open(); await load(eventHost, E); const eventCode = await eventHost.evaluate(() => EUNet.code); await pause(eventHost);
+        assert.equal(await eventHost.locator('[data-content-form=answerEvent]').count(), 0);
+        const eventGuest = await open(); await eventGuest.evaluate(code => EUNet.join(code, 'Trade decider'), eventCode);
+        await eventGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(eventGuest);
+        const eventForm = eventGuest.locator('[data-content-form=answerEvent]');
+        assert.match(await eventForm.locator('.content-instruction').textContent(), /Maghreb/);
+        await eventForm.locator('[data-content-reward]').selectOption('2');
+        await intent(eventGuest, () => eventForm.locator('button[type=submit]').click());
+        // The printed historical-Ruler offer is the Event tail, not another
+        // Trade. Finish it through its real private form as well.
+        await eventGuest.waitForFunction(() => EUGame3D.view.eventResolution?.decision?.variants.some(v => v.id === 'no'));
+        await eventForm.locator('[data-content-reward]').selectOption('no');
+        await intent(eventGuest, () => eventForm.locator('button[type=submit]').click());
+        await eventGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await eventGuest.evaluate(() => Object.values(EUGame3D.view.mats).map(m => m.ducats)), before.map((n, i) => n + [5, 5, 8][i]));
+        assert.deepEqual(await eventGuest.evaluate(() => ({ turn: EUGame3D.view.turn.seat, actorDip: EUGame3D.view.mats[0].monarch.dip,
+            passed: EUGame3D.view.mats[1].hasPassed, dip: EUGame3D.view.mats[1].monarch.dip, discard: EUGame3D.view.trade.deck.discard })),
+            { turn: 2, actorDip: 4, passed: true, dip: 0, discard: 1 });
+        note('GRANTED-TRADE-TIE', { savedDecision: true, private: true, afterPass: true, recipientNotParentActor: true, noDuplicateIncome: true });
+        await eventGuest.close(); await eventHost.close();
+
+        const B = fixture(); B.s.mats[0].bot = true; B.s.mats[0].botPower = 5; B.s.mats[0].botSpent = 1;
+        B.s.trade.merchants[1][0].node = 'Wien'; B.s.trade.merchants[2][0].node = null;
+        B.s.tradeDeck = { draw: ['T05-1'], discard: [], setAside: [] };
+        const botBefore = { coins: B.s.mats[1].ducats, prestige: B.s.mats[0].prestige };
+        success(B.run({ t: 'botNaval', action: 'trade' }));
+        const botHost = await open(); await load(botHost, B); const botCode = await botHost.evaluate(() => EUNet.code); await pause(botHost);
+        const botGuest = await open(); await botGuest.evaluate(code => EUNet.join(code, 'Secondary collector'), botCode);
+        await botGuest.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(botGuest);
+        assert.equal(await botHost.locator('[data-content-form=answerEvent]').count(), 0);
+        const botForm = botGuest.locator('[data-content-form=answerEvent]');
+        await botForm.locator('[data-content-reward]').selectOption('wien');
+        await intent(botGuest, () => botForm.locator('button[type=submit]').click());
+        await botGuest.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await botGuest.evaluate(() => ({ coins: EUGame3D.view.mats[1].ducats, prestige: EUGame3D.view.mats[0].prestige,
+            power: EUGame3D.view.mats[0].botPower, turn: EUGame3D.view.turn.seat, discard: EUGame3D.view.trade.deck.discard })),
+            { coins: botBefore.coins + 6, prestige: botBefore.prestige + 2, power: 7, turn: 0, discard: 1 });
+        note('BOT-SECONDARY', { savedDecision: true, private: true, humanCollector: true, oncePerHuman: true, sameBotTurn: true });
+        await botGuest.close(); await botHost.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

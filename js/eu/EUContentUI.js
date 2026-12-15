@@ -72,7 +72,37 @@ const EUContentUI = {
             <p>${pending.waitingBattle ? 'Сначала завершите бой (кнопка «Бой»).' : pending.decision ? 'Ваше решение' : 'Ожидаем решение: ' + esc(seat && seat.name || pending.seat)}</p>
             ${pending.decision ? this.form(pending.decision, 'answerEvent', pending.id) : ''}</section>`;
     },
+    /** Trade projections are server-authored just like Event choices. A tie
+     * stays visibly unresolved until its owner answers the shared saved form. */
+    trade(view) {
+        const t = view?.trade, esc = value => this.escape(value);
+        if (!t || !t.pending?.length && !t.canStart) return '';
+        const name = seat => view.mats?.[seat]?.name || view.seats?.find(s => s.seat === seat)?.name || String(seat);
+        const table = sheet => `<table class="content-trade-power"><thead><tr><th>Держава</th><th>Мощь</th><th>Строка</th><th>Дукаты</th></tr></thead><tbody>${(sheet.table || []).map(row =>
+            `<tr><td>${esc(name(row.seat))}</td><td>${row.power}</td><td>${row.pending ? 'выбор' : row.row == null ? '—' : row.row + 1}</td><td>${row.pending ? '?' : row.ducats}</td></tr>`).join('')}</tbody></table>${sheet.tie ? '<p>Ничью разрешит игрок, выполняющий торговлю.</p>' : ''}`;
+        return `<section class="content-trade"><h3>Торговля</h3>
+            ${!t.pending.length ? `<p>Открыть ${t.numbers.draw} карты · ${t.numbers.power} DIP</p><button type="button" data-trade-start>Начать торговлю</button>` : `
+            <p>Выберите узел на одной из карт. Вторичный узел платит нижнюю строку вам и запускает связанный основной узел для остальных.</p>
+            ${t.pending.map((face, i) => `<details class="content-trade-card" data-trade-card="${esc(face.id)}" ${i ? '' : 'open'}><summary>${esc(face.good)} · ${esc(face.id)}</summary>
+                <p>Доход по строкам (обычный / расширенный): ${face.rows.map(r => esc(r.regular + (r.expanded == null ? '' : ' / ' + r.expanded))).join(' · ')}</p>
+                ${face.nodes.map(node => {
+                    const sheet = t.sheets.find(s => s.card === face.id)?.nodes.find(n => n.id === node.id) || {};
+                    return `<article class="content-trade-node" data-trade-node="${esc(node.id)}"><h4>${esc(node.name)} · ${node.secondary ? 'вторичный' : 'основной'}</h4>
+                        ${node.provinces.length ? `<small>${node.provinces.map(p => esc(p.name) + '+'.repeat(p.plus || 0)).join(', ')}</small>` : ''}
+                        ${node.requirement ? `<p>${esc(node.requirement)}</p>` : ''}
+                        ${table(sheet)}
+                        ${sheet.linked ? `<details class="content-trade-linked"><summary>Также ${esc(sheet.linked.name)} · без вас</summary>${table(sheet.linked)}</details>` : ''}
+                        ${sheet.refused ? `<p>${esc(sheet.refused)}</p>` : ''}
+                        <button type="button" data-trade-pay="${esc(node.id)}" ${sheet.canChoose ? '' : 'disabled'}>Выбрать узел</button></article>`;
+                }).join('')}</details>`).join('')}
+            <button type="button" data-trade-decline ${t.canDecline ? '' : 'disabled'}>Отказаться · +${t.numbers.decline} дуката</button>`}
+        </section>`;
+    },
     bind(root, send) {
+        for (const button of root.querySelectorAll('[data-trade-start]')) button.addEventListener('click', () => send({ t: 'trade' }));
+        for (const button of root.querySelectorAll('[data-trade-decline]')) button.addEventListener('click', () => send({ t: 'tradePay' }));
+        for (const button of root.querySelectorAll('[data-trade-pay]')) button.addEventListener('click', () => send({ t: 'tradePay',
+            card: button.closest('[data-trade-card]').dataset.tradeCard, node: button.dataset.tradePay }));
         for (const form of root.querySelectorAll('[data-content-form]')) {
             const change = () => {
                 const reward = form.querySelector('[data-content-reward]').value;

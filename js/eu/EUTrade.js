@@ -78,6 +78,17 @@ const EUTrade = {
         return null;
     },
 
+    /** A primary can HAVE a secondary without BEING one. */
+    isPrimary(card, nodeId) { return !!card?.nodes?.some(n => n.id === nodeId); },
+    parent(card, nodeId) { return card?.nodes?.find(n => n.secondary?.id === nodeId) || null; },
+
+    /** Secondary printings omit Key Provinces; the node's physical location does
+     * not disappear. Use a fully specified printing for geography, never Power. */
+    location(nodeId) {
+        return this.nodes().find(n => n.id === nodeId && n.provinces?.length)
+            || this.nodes().find(n => n.id === nodeId) || null;
+    },
+
     /**
      * Trade Power of one Realm in one node (§12.5), counted from printed pieces:
      *   1  — its Merchant in the node,
@@ -124,7 +135,7 @@ const EUTrade = {
      * @returns {{ok:boolean, reason?:string}}
      */
     reachable(state, mat, nodeId, holds) {
-        const node = this.nodes().find(n => n.id === nodeId);
+        const node = this.location(nodeId);
         if (!node) return { ok: false, reason: 'нет такого узла на карте' };
         const realm = EUNpr.realmById(mat.id);
         const capital = (mat.towns || []).find(t => t.capital)?.area || (realm ? EUGeography.capitalAreaFor(realm, state) : null);
@@ -285,17 +296,18 @@ const EUTrade = {
      * other player's Trade Power (Key Provinces excluded) is higher. A Pirate in
      * a secondary node forbids selecting it at all.
      *
-     * The rows are filled from the top by Trade Power; the Active Player breaks
-     * ties (the printed rule), and seat order makes that answer stable.
+     * Rows are filled from the top by Trade Power. An unresolved tie returns
+     * its candidates and row, NEVER an implicit seat-order or active-seat win.
+     * The authoritative caller supplies the decider's saved priority in order.
      *
      * @param {any} card the face being read
      * @param {string} nodeId the node the Active Player selected
      * @param {{seats:number[], active:number, expanded:boolean, pirates:number,
-     *          primary:boolean,
+     *          primary:boolean, order?:number[],
      *          piecesOf:(seat:number)=>{ownsProvince:(n:string)=>boolean,
      *              hasMerchant:(id:string)=>boolean, shipsFor:(id:string)=>number}}} ctx
      * @returns {{nodeId:string, node:any, rows:any[], table:any[], paid:any[], total:number,
-     *           refused?:string}}
+     *           refused?:string, tie?:{seats:number[],power:number,row:number}|null}}
      */
     sheet(card, nodeId, ctx) {
         const node = this.node(card, nodeId);
@@ -328,16 +340,22 @@ const EUTrade = {
             if (!pieces.hasMerchant(node.id)) continue;       // §12.5: a Merchant is required
             contenders.push({ seat, power: this.power(node, pieces) });
         }
-        // The Active Player breaks ties (§12.5); seat order makes that stable.
-        contenders.sort((a, b) => b.power - a.power
-            || Number(b.seat === ctx.active) - Number(a.seat === ctx.active) || a.seat - b.seat);
-
-        const table = [];
-        const paid = [];
-        let next = 0;
-        for (const c of contenders) {
-            const qualified = this.rowOf(card, c.power);
-            const row = Math.max(qualified + pirates, next);
+        contenders.sort((a, b) => b.power - a.power);
+        const table = [], paid = [], order = ctx.order || [];
+        let next = 0, tie = null;
+        while (contenders.length) {
+            const group = contenders.filter(c => c.power === contenders[0].power);
+            const preferred = order.find(seat => group.some(c => c.seat === seat));
+            const qualified = this.rowOf(card, group[0].power), row = Math.max(qualified + pirates, next);
+            if (group.length > 1 && preferred === undefined && qualified >= 0 && row < rows.length) {
+                tie = { seats: group.map(c => c.seat), power: group[0].power, row };
+                table.push(...contenders.map(c => ({ ...c, qualified: this.rowOf(card, c.power), row: null, ducats: 0, pending: true })));
+                break;
+            }
+            // Once no row remains, ordering the zero-income remainder has no
+            // rules consequence and does not require a meaningless prompt.
+            const c = group.find(c => c.seat === preferred) || group[0];
+            contenders.splice(contenders.indexOf(c), 1);
             const collect = qualified >= 0 && row < rows.length;
             const entry = { seat: c.seat, power: c.power, qualified, row: collect ? row : null,
                 ducats: collect ? this.income(card, row, !!ctx.expanded) : 0 };
@@ -345,7 +363,8 @@ const EUTrade = {
             if (collect) paid.push(entry);
             next = row + 1;
         }
-        return { nodeId: node.id, node, rows, table, paid,
+        return { nodeId: node.id, node, rows, table, paid, tie,
             total: paid.reduce((n, e) => n + e.ducats, 0) };
+
     },
 };

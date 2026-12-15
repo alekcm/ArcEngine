@@ -215,13 +215,16 @@ function ocean() {
     return P;
 }
 
-for (const id of ['T11-2', 'T11-3']) test(id + ': all three paid rows have separate Gold decisions; a planned Ship waits for the final answer', () => {
+for (const id of ['T11-2', 'T11-3']) test(id + ': Gold freezes the paid rows after Trade step 3; a moved Ship is not moved again after save/load', () => {
     const P = ocean(); P.s.tradeDeck = { draw: [id], discard: [], setAside: [] };
+    P.s.mats[0].armies.find(a => a.where === 'EAST AFRICAN COAST').units[0].count = 2;
+    P.s.mats[0].units.find(u => u.where === 'EAST AFRICAN COAST').count = 2;
     P.s.trade.expanded = ['indian-ocean'];
-    const coins = Object.values(P.s.mats).map(m => m.ducats), armies = plain(P.s.mats[0].armies);
+    const coins = Object.values(P.s.mats).map(m => m.ducats);
     success(P.run({ t: 'trade' }));
     success(P.run({ t: 'tradePay', card: id, node: 'indian-ocean', ship: { from: 'EAST AFRICAN COAST', to: 'INDIAN OCEAN', slots: false } }));
-    assert.deepEqual(plain(P.s.mats[0].armies), armies);
+    const armies = plain(P.s.mats[0].armies);
+    assert.equal(P.s.mats[0].units.find(u => u.where === 'INDIAN OCEAN').count, 3);
     assert.equal(P.s.contentEvent.question.seat, 0); success(answer(P, 'interest'));
     assert.equal(P.s.contentEvent.question.seat, 1); const Q = reload(P);
     for (const R of [P, Q]) {
@@ -232,7 +235,7 @@ for (const id of ['T11-2', 'T11-3']) test(id + ': all three paid rows have separ
     assert.equal(JSON.stringify(P.s), JSON.stringify(Q.s));
     assert.deepEqual(plain(Object.values(P.s.mats).map((m, i) => m.ducats - coins[i])), [22, 16, 10]);
     assert.deepEqual(plain(logs(P, 'tradePay')[0].gold.map(r => r.seat)), [0, 1, 2]);
-    assert.equal(P.s.mats[0].units.some(u => u.where === 'EAST AFRICAN COAST' && u.count), false);
+    assert.equal(P.s.mats[0].units.find(u => u.where === 'EAST AFRICAN COAST').count, 1);
     assert.equal(P.s.mats[0].units.find(u => u.where === 'INDIAN OCEAN').count, 3);
     assert.deepEqual(plain(P.s.tradeDeck.discard), [id]); assert.equal(P.s.turn.seat, 1);
 });

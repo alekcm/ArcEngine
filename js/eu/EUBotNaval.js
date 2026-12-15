@@ -205,7 +205,8 @@ const EUBotNaval = {
     adjacentTown(state, mat, node) {
         const mine = new Set((mat.towns || []).map(t => String(EUNpr.areaName(t.name, state) || '').toUpperCase()).filter(Boolean));
         const adj = state.adjacency || {};
-        for (const p of node.provinces || []) {
+        const location = node.secondary === true ? EUTrade.location(node.id) : node;
+        for (const p of location?.provinces || []) {
             const area = EUNpr.areaName(p.name, state);
             if (!area) continue;
             const near = [area, ...((adj[area]) || [])].map(a => String(a).toUpperCase());
@@ -214,9 +215,12 @@ const EUBotNaval = {
         return false;
     },
 
-    /** A Distant node: its Province lies on a Distant Continent (§02 map board). */
+    /** Main-map nodes can list distant Keys (Maghreb/Timbuktu, Alexandria/Hejaz).
+     * The node does not become Distant when that good is drawn. Use its canonical
+     * location for primary AND secondary printings, requiring all Keys offshore. */
     isDistant(node) {
-        return (node.provinces || []).some(p => {
+        const provinces = EUTrade.location(node?.id)?.provinces || [];
+        return !!node?.maritime && !!provinces.length && provinces.every(p => {
             const area = EUGeography.province(p.name)?.area || p.name;
             return !!EUGeography.area(area)?.distant;
         });

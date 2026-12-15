@@ -94,6 +94,7 @@ const EURules = {
     dealMilestones: null,
     /** The Trade table of one node, read from the data (§12.5) — what the panel draws. */
     tradeSheet: null,
+    tradePreview: null,
     tradeEligible: null,
     /** Where each Merchant stands, made once and then only moved (§12.4). */
     merchantTable: null,
@@ -307,6 +308,9 @@ const EURules = {
         if (!def) return { ok: false, reason: 'неизвестная команда: ' + String(name), changed: false };
         if (state.contentEvent && !['answerEvent', 'say', 'undo'].includes(name) && !(state.contentEvent.waitingBattle && ['fight', 'retreat', 'useDisplay'].includes(name))) {
             return { ok: false, reason: 'сначала завершите решения общего события', changed: false };
+        }
+        if (!state.contentEvent && state.trade?.seat != null && state.trade.cards?.length && !['tradePay', 'say', 'undo'].includes(name)) {
+            return { ok: false, reason: 'сначала закончите начатую торговлю', changed: false };
         }
         const bad = this.validate(name, cmd);
         if (bad) return { ok: false, reason: bad, changed: false };
@@ -11285,7 +11289,8 @@ function beginBotNavalTrade(state, seat) {
     for (const who of order.slice(at).concat(order.slice(0, at))) {
         const mat = state.mats[who]; if (!mat || mat.bot) continue;
         const nodes = scriptCardNodes(card).filter(n => (table[who] || []).some(m => tradeNodeId(state, m.node) === n.id)
-            && EURules.tradeEligible(state, mat, card, n) && (card.nodes.some(p => p.id === n.id) || !(state.trade.pirates?.[n.id] > 0)));
+            && EURules.tradeEligible(state, mat, card, n) && (EUTrade.isPrimary(card, n.id)
+                || !EURules.tradeSheet(state, card, n.id, { active: who }).refused));
         if (!nodes.length) continue;
         tasks.push({ op: 'each', who: mat.id, steps: [{ op: 'choice', label: 'Торговля бота: получить доход от одного узла или отказаться?', choices: [
             ...nodes.map(n => ({ id: n.id, label: n.name, steps: [{ op: 'botTradePick', node: n.id }] })),
@@ -11304,20 +11309,36 @@ function finishBotNavalTrade(state) {
     // A saved settlement distinguishes "income paid, Gold decisions pending"
     // from "income not calculated yet". Resuming must never pay it again.
     if (!p.botTrade.settlement) {
-        const paid = [];
+        const paid = [], ties = [];
         for (const id of new Set(Object.values(picks))) {
-            const node = EUTrade.node(card, id), seats = Object.keys(picks).map(Number).filter(s => picks[s] === id);
-            const sheet = EURules.tradeSheet(state, card, id, { seats, active: p.actor,
-                expanded: !!node.expanded || (state.trade.expanded || []).includes(id),
-                pirates: state.trade.pirates?.[id] || 0, primary: card.nodes.some(n => n.id === id) });
-            // Each human can collect in only their chosen node. Bots receive Power,
-            // never occupy a human income row, and do not get the player's Ducats.
-            for (const row of sheet.paid.filter(row => seats.includes(row.seat))) {
+            const seats = Object.keys(picks).map(Number).filter(s => picks[s] === id);
+            let sheet;
+            if (EUTrade.isPrimary(card, id)) {
+                const order = [];
+                sheet = EURules.tradeSheet(state, card, id, { seats, active: p.actor, order });
+                while (sheet.tie) {
+                    const choice = botTradeTie(state, p.actor, sheet.tie.seats);
+                    ties.push({ node: id, ...sheet.tie, winner: choice.seat, decidedBy: p.actor, die: choice.die, atWar: choice.atWar });
+                    order.push(choice.seat);
+                    sheet = EURules.tradeSheet(state, card, id, { seats, active: p.actor, order });
+                }
+            } else {
+                // The chart lets each human choose ONE eligible node, not a
+                // second payout via another human's secondary selection. All
+                // human Ship/Merchant Power still constrains secondary eligibility.
+                const eligible = seats.filter(seat => !EURules.tradeSheet(state, card, id, { active: seat }).refused);
+                if (!eligible.length) continue;
+                const choice = eligible.length === 1 ? { seat: eligible[0] } : botTradeTie(state, p.actor, eligible);
+                if (eligible.length > 1) ties.push({ node: id, seats: eligible, winner: choice.seat, decidedBy: p.actor,
+                    die: choice.die, atWar: choice.atWar });
+                sheet = EURules.tradeSheet(state, card, id, { active: choice.seat });
+            }
+            for (const row of sheet.paid) {
                 state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
                 paid.push({ ...row, node: id });
             }
         }
-        p.botTrade.settlement = { paid };
+        p.botTrade.settlement = { paid, ties };
         const inflation = tradeGoldSteps(state, card, paid, p.actor, p.id);
         if (inflation.length) {
             scriptQueue(state, inflation, { who: state.mats[p.actor].id, scope: 'root' });
@@ -11325,13 +11346,13 @@ function finishBotNavalTrade(state) {
         }
     }
     const { paid } = p.botTrade.settlement;
-    const prestige = scenarioOf(state)?.rules?.noMissions ? 0 : paid.filter(r => r.ducats > 0).length * EURulesData.BOT.NAVAL_TRADE_PRESTIGE;
+    const prestige = scenarioOf(state)?.rules?.noMissions ? 0 : new Set(paid.filter(r => r.ducats > 0).map(r => r.seat)).size * EURulesData.BOT.NAVAL_TRADE_PRESTIGE;
     addPrestige(state.mats[p.actor], prestige);
     state.tradeDeck.discard.push(card.id);
     const gold = tradeGoldResults(state, p.id);
     state.contentEvent = null;
     return { ok: true, log: { kind: 'bot', data: { action: 'NavalTrade', card: card.id,
-        power: p.botTrade.payments, paid, gold: gold.length ? gold : null, prestige, next: p.actor } } };
+        power: p.botTrade.payments, paid, ties: p.botTrade.settlement.ties || [], gold: gold.length ? gold : null, prestige, next: p.actor } } };
 }
 
 /**
@@ -15241,7 +15262,7 @@ function scriptAction(state, task) {
         for (const id of table.cards) {
             const card = EUTrade.card(id);
             for (const node of scriptCardNodes(card)) {
-                if (s.maritime && !node.maritime) continue;
+                if (s.maritime && !node.maritime || EURules.tradePreview(state, seat, card, node.id).refused) continue;
                 choices.push({ id: id + ':' + node.id, label: id + ' · ' + node.name, command: { t: 'tradePay', card: id, node: node.id } });
             }
         }
@@ -17288,115 +17309,128 @@ EURules.add('tradePay', {
         if (!card || !pending.cards.includes(card.id)) return { ok: false, reason: 'этой карты нет среди открытых' };
         const node = EUTrade.node(card, cmd.node || '');
         if (!node) return { ok: false, reason: 'на этой карте нет такого узла' };
-        const primary = !node.secondary;
-        const nodeId = node.id;
-        if (!EURules.tradeEligible(state, mat, card, node)) return { ok: false, reason: 'нет соединения или не выполнены Additional Requirements торговой карты' };
+        const primary = EUTrade.isPrimary(card, node.id), nodeId = node.id;
+        const eventTrade = state.contentEvent?.executing?.spec || {};
+        if (eventTrade.maritime && !node.maritime) return { ok: false, reason: 'нужен морской торговый узел' };
 
-        // §12.4: one Merchant per Realm per node, and a Merchant that was activated
-        // this Round cannot be activated again — so the Action needs a free one.
-        const mark = state.turn.age + '.' + state.turn.round;
-        const table = EURules.merchantTable(state);
-        const mine = table[ctx.seat] || [];
-        const at = mine.find(m => m.node && tradeNodeId(state, m.node) === nodeId) || null;
-        if (at && at.usedRound === mark) {
-            return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
-        }
-        const free = at || mine.find(m => m.usedRound !== mark) || null;
-        if (!free) return { ok: false, reason: 'нет свободного купца' };
-
-        // §05 step 5: the Merchant stands in the node. The chosen Merchant moves
-        // there first, so the Action counts its own presence (§12.5 needs one).
-        const from = free.node;
-        free.node = node.name;
-        free.usedRound = mark;
-
-        // §12.5: Trade Power of every Realm with an available Merchant in the node,
-        // the row each one ends on, and the Ducats of that row. All of it is EUTrade.
-        const seats = state.seats.filter(s => s.realm).map(s => s.seat).filter(s => state.mats[s]);
-        const pirates = (state.trade && state.trade.pirates && state.trade.pirates[nodeId]) || 0;
-        const sheet = EURules.tradeSheet(state, card, nodeId, {
-            seats, active: ctx.seat, expanded: !!node.expanded || ((state.trade || {}).expanded || []).includes(node.id), pirates, primary,
-        });
-        if (sheet.refused) {
-            // The merchant goes back where it came from: a refused Action changes nothing.
-            free.node = from;
-            free.usedRound = '';
-            return { ok: false, reason: sheet.refused };
-        }
-        // §12.2 "Eligible Trade Nodes": a node is selected only across a continuous
-        // chain of the Realm's Areas and Sea Zones from its Capital Area.
-        const reach = EUTrade.reachable(state, mat, nodeId);
-        if (!reach.ok) {
-            free.node = from;
-            free.usedRound = '';
-            return { ok: false, reason: reach.reason };
-        }
-        const eventTrade = state.contentEvent?.executing?.spec;
-        if (eventTrade?.maritime && !node.maritime) return { ok: false, reason: 'нужен морской торговый узел' };
-        if (eventTrade?.onlyIncome) sheet.paid = sheet.paid.filter(entry => entry.seat === ctx.seat);
-        if (eventTrade?.activateAll) for (const [key, list] of Object.entries(table)) for (const merchant of list) if (tradeNodeId(state, merchant.node) === nodeId) {
-            merchant.usedRound = mark;
-            if (+key !== ctx.seat && eventTrade.cb) { const other = state.mats[key]; other.casusBelli = [...new Set([...(other.casusBelli || []), mat.id])]; }
-        }
-        for (const entry of sheet.paid) {
-            const payer = state.mats[entry.seat];
-            if (payer) payer.ducats = round1(payer.ducats + entry.ducats);
-        }
-        // Solo p. 4: Bots have no Trade Power and do not occupy income rows.
-        // All connected eligible Bots can earn passive Power, without a Merchant.
-        const botPaid = [];
-        for (const [key, bot] of Object.entries(state.mats)) if (bot.bot && EUBotNaval.qualifies(state, bot, node, card)) {
-            const keyPower = primary ? (node.provinces || []).reduce((n, p) => n + (ownsTradeKey(state, mat, p.name) ? EURulesData.TRADE.POWER_PROVINCE + (p.plus || 0) : 0), 0) : 0;
-            const reduction = hasContentIdea(mat, 'Mercantilism') && keyPower >= EURulesData.BOT.TRADE_MERCANTILISM_KEYS ? EURulesData.BOT.TRADE_MERCANTILISM_REDUCTION : 0;
-            const power = Math.max(0, EURulesData.BOT.NAVAL_TRADE_POWER[EUBotNaval.isDistant(node) ? 'distant' : 'home'] - pirates * EURulesData.BOT.NAVAL_PIRATE_POWER - reduction);
-            bot.botPower = (bot.botPower || 0) + power;
-            if (power && table[key]?.[0]) table[key][0].node = node.name;
-            botPaid.push({ seat: +key, power });
-        }
-        // §12.1 "Slaves": the card in Age III or IV costs 1 Prestige.
-        let slaves = null;
-        if (card.slaves && state.turn.age >= EURulesData.TRADE.SLAVES_AGE) {
-            mat.prestige = (mat.prestige || 0) - EURulesData.TRADE.SLAVES_PRESTIGE;
-            slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
-        }
-
-        // §9b "Naval Movement during other Actions": during a Trade Action one
-        // Light Ship may move to a non-Hostile Sea Zone next to this node, and it
-        // may take (or displace a rival from) a Trade Protection slot there. The
-        // move is planned before the cards are burnt, so a refusal changes nothing.
+        // §5.4 Trade step 3 precedes eligibility and Power, not the payout. A
+        // refused command rolls the move, merchant and complete state back.
         let shipMoved = null;
-        if (cmd.ship && typeof cmd.ship === 'object') {
-            const plan = planTradeShip(state, ctx.seat, mat, nodeId, card, cmd.ship);
-            if (plan.error) {
-                free.node = from;
-                free.usedRound = '';
-                return { ok: false, reason: plan.error };
-            }
-            shipMoved = plan;
+        if (cmd.ship) {
+            shipMoved = planTradeShip(state, ctx.seat, mat, nodeId, card, cmd.ship);
+            if (shipMoved.error) return { ok: false, reason: shipMoved.error };
+            moveTradeShip(state, mat, ctx.seat, shipMoved);
         }
-
-        mat.missionTrade = (mat.missionTrade || []).concat({ node: nodeId, power: sheet.table.find(r => r.seat === ctx.seat)?.power || 0 });
-        const settlement = { seq: pending.seq, cards: pending.cards.slice(), shipMoved,
+        if (!EURules.tradeEligible(state, mat, card, node)) return { ok: false, reason: 'нет соединения или не выполнены Additional Requirements торговой карты' };
+        const mark = state.turn.age + '.' + state.turn.round, table = EURules.merchantTable(state), mine = table[ctx.seat] || [];
+        const at = mine.find(m => m.node && tradeNodeId(state, m.node) === nodeId) || null;
+        if (at?.usedRound === mark) return { ok: false, reason: 'купец в этом узле уже активирован в этом раунде' };
+        const free = at || mine.find(m => m.usedRound !== mark);
+        if (!free) return { ok: false, reason: 'нет свободного купца' };
+        free.node = node.name; free.usedRound = mark;
+        const settlement = { seq: pending.seq, cards: pending.cards.slice(), shipMoved, shipApplied: true,
             granted: state.contentEvent?.executing?.action === 'trade',
-            data: { seat: ctx.seat, card: card.id, good: card.good, node: node.name,
-                primary, rows: sheet.table, paid: sheet.paid, botPaid, slaves,
+            spec: { onlyIncome: !!eventTrade.onlyIncome, activateAll: !!eventTrade.activateAll, cb: !!eventTrade.cb },
+            orders: {}, decisions: [],
+            data: { seat: ctx.seat, card: card.id, good: card.good, node: node.name, nodeId, primary,
                 ship: shipMoved ? shipMoved.log : null } };
-        const inflation = tradeGoldSteps(state, card, sheet.paid, ctx.seat, pending.seq);
-        if (!inflation.length) return finishTradeSettlement(state, settlement);
-        const steps = inflation.concat({ op: 'tradeFinish', settlement });
-        if (state.contentEvent) {
-            // A granted Trade stays in its parent's VM. Do not run it while
-            // scriptCommand still has the recipient's temporary Turn installed.
-            scriptQueue(state, steps, { who: mat.id, scope: 'root' });
-            return { ok: true, log: { kind: 'tradePending', data: { ...settlement.data, inflationPending: true } } };
-        }
-        state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'trade', id: 'TRADE:' + pending.seq,
-            title: 'Торговля · ' + card.good, actor: ctx.seat, qseq: 0, question: null,
-            memory: { root: {} }, rejected: {}, affected: [], steps: [],
-            tasks: steps.map(step => ({ step, who: mat.id, scope: 'root' })) };
-        return scriptRun(state);
+        const sheets = tradeSettlementSheets(state, settlement);
+        const refused = sheets.find(sheet => sheet.refused);
+        if (refused) return { ok: false, reason: refused.refused };
+        if (sheets.some(sheet => sheet.tie)) return queueTradeSettlement(state, settlement, [{ op: 'tradeResolve', settlement }]);
+        return payTradeSettlement(state, settlement, sheets);
     },
 });
+
+/** One primary, or the secondary plus its associated primary with the actor
+ * excluded. Each node reads its own expansion, Pirates and eligible Merchants. */
+function tradeSettlementSheets(state, settlement) {
+    const { card: id, nodeId, seat, primary } = settlement.data, card = EUTrade.card(id);
+    const read = (node, seats) => EURules.tradeSheet(state, card, node.id, {
+        active: seat, seats, primary: EUTrade.isPrimary(card, node.id), order: settlement.orders[node.id] || [],
+    });
+    const sheets = [read(EUTrade.node(card, nodeId))];
+    if (!primary && !settlement.spec.onlyIncome) {
+        const parent = EUTrade.parent(card, nodeId);
+        if (parent) sheets.push(read(parent, Object.keys(state.mats).map(Number).filter(s => s !== seat)));
+    }
+    return sheets;
+}
+
+function queueTradeSettlement(state, settlement, steps) {
+    const seat = settlement.data.seat, who = state.mats[seat].id;
+    if (state.contentEvent) {
+        // scriptCommand must restore the parent Turn before these steps run.
+        scriptQueue(state, steps, { who, scope: 'root' });
+        return { ok: true, log: { kind: 'tradePending', data: { ...settlement.data, pending: true } } };
+    }
+    state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'trade', id: 'TRADE:' + settlement.seq,
+        title: 'Торговля · ' + settlement.data.good, actor: seat, qseq: 0, question: null,
+        memory: { root: {} }, rejected: {}, affected: [], steps: [], tasks: steps.map(step => ({ step, who, scope: 'root' })) };
+    return scriptRun(state);
+}
+
+/** All rankings are settled before any Treasury is credited. Gold uses this
+ * exact payment ledger, then the existing finalizer closes just this Trade. */
+function payTradeSettlement(state, settlement, sheets) {
+    if (sheets.some(sheet => sheet.tie || sheet.refused)) throw new Error('сначала разрешите торговые ничьи и допустимость узла');
+    const { seat, card: id, primary, nodeId } = settlement.data, card = EUTrade.card(id), mat = state.mats[seat];
+    const paid = sheets.flatMap(sheet => sheet.paid.map(row => ({ ...row, node: sheet.nodeId })))
+        .filter(row => !settlement.spec.onlyIncome || row.seat === seat);
+    for (const row of paid) state.mats[row.seat].ducats = round1(state.mats[row.seat].ducats + row.ducats);
+    const table = merchantTable(state, true), mark = state.turn.age + '.' + state.turn.round;
+    if (settlement.spec.activateAll) for (const [key, list] of Object.entries(table)) for (const merchant of list) if (tradeNodeId(state, merchant.node) === nodeId) {
+        merchant.usedRound = mark;
+        if (+key !== seat && settlement.spec.cb) state.mats[key].casusBelli = [...new Set([...(state.mats[key].casusBelli || []), mat.id])];
+    }
+    const botPaid = [], payingNode = primary ? EUTrade.node(card, nodeId) : EUTrade.parent(card, nodeId);
+    // No other Realm collects in a secondary node; eligible Bots participate in
+    // its linked primary instead, and do not compete for human income rows.
+    if (payingNode && !settlement.spec.onlyIncome) for (const [key, bot] of Object.entries(state.mats)) if (bot.bot && EUBotNaval.qualifies(state, bot, payingNode, card)) {
+        const keyPower = primary ? (payingNode.provinces || []).reduce((n, p) => n + (ownsTradeKey(state, mat, p.name) ? EURulesData.TRADE.POWER_PROVINCE + (p.plus || 0) : 0), 0) : 0;
+        const reduction = hasContentIdea(mat, 'Mercantilism') && keyPower >= EURulesData.BOT.TRADE_MERCANTILISM_KEYS ? EURulesData.BOT.TRADE_MERCANTILISM_REDUCTION : 0;
+        const pirates = state.trade.pirates?.[payingNode.id] || 0;
+        const power = Math.max(0, EURulesData.BOT.NAVAL_TRADE_POWER[EUBotNaval.isDistant(payingNode) ? 'distant' : 'home'] - pirates * EURulesData.BOT.NAVAL_PIRATE_POWER - reduction);
+        bot.botPower = (bot.botPower || 0) + power;
+        if (power && table[key]?.[0]) table[key][0].node = payingNode.name;
+        botPaid.push({ seat: +key, node: payingNode.id, power });
+    }
+    let slaves = null;
+    if (card.slaves && state.turn.age >= EURulesData.TRADE.SLAVES_AGE) {
+        mat.prestige = (mat.prestige || 0) - EURulesData.TRADE.SLAVES_PRESTIGE;
+        slaves = { prestige: EURulesData.TRADE.SLAVES_PRESTIGE };
+    }
+    mat.missionTrade = (mat.missionTrade || []).concat({ node: nodeId, power: sheets[0].table.find(r => r.seat === seat)?.power || 0 });
+    settlement.data = { ...settlement.data, rows: sheets[0].table,
+        nodes: sheets.map(sheet => ({ node: sheet.nodeId, rows: sheet.table, paid: paid.filter(row => row.node === sheet.nodeId) })),
+        paid, botPaid, slaves, ties: settlement.decisions };
+    const inflation = tradeGoldSteps(state, card, paid, seat, settlement.seq);
+    if (!inflation.length) return finishTradeSettlement(state, settlement);
+    return queueTradeSettlement(state, settlement, inflation.concat({ op: 'tradeFinish', settlement }));
+}
+
+/** Solo Choice Processes, p.3: select an Opponent, preferring War opponents,
+ * then the printed die's Prestige/Tax criterion, human before Bot, then random.
+ * Only the command path calls this; table previews never roll. */
+function botTradeTie(state, actor, candidates) {
+    const bot = state.mats[actor];
+    // Choice Processes "At War?": wars against wholly occupied Realms do
+    // not count for choices (the Peace Resolution exception is irrelevant here).
+    const foes = (state.wars || []).filter(w => !w.ended && [w.attacker, w.defender].includes(bot.id))
+        .map(w => w.attacker === bot.id ? w.defender : w.attacker);
+    const atWar = scriptTownRows(state).some(row => foes.includes(row.owner) && !row.token.occupiedBy);
+    const war = atWar ? candidates.filter(seat => warBetween(state, bot.id, state.mats[seat].id)) : [];
+    let pool = war.length ? war : candidates.slice(), die = null;
+    if (pool.length > 1) {
+        die = 1 + EUState.pick(state, EURulesData.BOT.CHART_DIE);
+        const metric = seat => die <= EURulesData.BOT.OPPONENT_PRESTIGE_DIE_MAX ? state.mats[seat].prestige || 0
+            : EUBudget.taxIncome(state.mats[seat]).ducats + EUBudget.imperialBonus(state.mats[seat]);
+        const high = Math.max(...pool.map(metric)); pool = pool.filter(seat => metric(seat) === high);
+        if (pool.some(seat => !state.mats[seat].bot)) pool = pool.filter(seat => !state.mats[seat].bot);
+    }
+    const seat = pool.length === 1 ? pool[0] : pool[EUState.pick(state, pool.length)];
+    return { seat, die, atWar: !!war.length };
+}
 
 /** §12.1 Gold and Inflation applies to EVERY human receiving Ducats, not
  * only the active seat. Freeze the actual income and Base Tax for this Trade;
@@ -17421,6 +17455,24 @@ function tradeGoldResults(state, trade) {
 }
 function scriptTradeSettlement(state, task) {
     const s = task.step, p = state.contentEvent;
+    if (s.op === 'tradeResolve') {
+        const sheets = tradeSettlementSheets(state, s.settlement), pending = sheets.find(sheet => sheet.tie);
+        if (pending) {
+            const tie = pending.tie, node = pending.nodeId;
+            scriptQuestion(state, { ...task, step: { ...s,
+                label: 'Торговля · ' + pending.node.name + ': ничья при ' + tie.power + ' Trade Power. Кто получит строку ' + (tie.row + 1) + '?' } }, 'choice',
+                tie.seats.map(seat => ({ id: String(seat), label: realmTitle(state.mats[seat].id), steps: [{ ...s, settlement: {
+                    ...s.settlement, orders: { ...s.settlement.orders, [node]: (s.settlement.orders[node] || []).concat(seat) },
+                    decisions: s.settlement.decisions.concat({ node, ...tie, winner: seat, decidedBy: s.settlement.data.seat }),
+                } }] })));
+            return true;
+        }
+        const result = payTradeSettlement(state, s.settlement, sheets);
+        if (result.log?.kind === 'tradePay') {
+            p.steps.push({ op: 'tradePay', data: result.log.data }); EURules.log(state, result.log, s.settlement.data.seat);
+        }
+        return true;
+    }
     if (s.op === 'tradeFinish') {
         const result = finishTradeSettlement(state, s.settlement);
         p.steps.push({ op: 'tradePay', data: result.log.data });
@@ -17462,7 +17514,8 @@ function finishTradeSettlement(state, settlement) {
     const gold = tradeGoldResults(state, settlement.seq);
     state.tradeDeck.discard.push(...settlement.cards);
     const next = tradeEnd(state, seat, mat, settlement.granted);
-    if (settlement.shipMoved) moveTradeShip(state, mat, seat, settlement.shipMoved);
+    // Compatibility with saves made before Trade step 3 was moved before income.
+    if (settlement.shipMoved && !settlement.shipApplied) moveTradeShip(state, mat, seat, settlement.shipMoved);
     return { ok: true, log: { kind: 'tradePay', data: { ...settlement.data, gold: gold.length ? gold : null, next } } };
 }
 
@@ -17572,7 +17625,8 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
     const piecesOf = seat => {
         const mat = state.mats[seat] || {};
         return {
-            hasMerchant: id => (table[seat] || []).some(m => m.node && tradeNodeId(state, m.node) === id),
+            hasMerchant: id => opts?.placeMerchant === seat && id === nodeId
+                || (table[seat] || []).some(m => m.node && tradeNodeId(state, m.node) === id),
             ownsProvince: name => ownsTradeKey(state, mat, name),
             // §12.3: each Light Ship on a Trade Protection slot of a Sea Zone next to
             // the node is 1 Trade Power (state.protection, set by the Naval Activation).
@@ -17581,13 +17635,34 @@ EURules.tradeSheet = function tradeSheet(state, card, nodeId, opts) {
         };
     };
     return EUTrade.sheet(card, nodeId, {
-        seats: ((opts && opts.seats) || Object.keys(state.mats).map(Number)).filter(seat => !state.mats[seat]?.bot && EURules.tradeEligible(state, state.mats[seat], card, node)),
+        // Secondary selection compares against ANY human's local Power, even
+        // Ships without a Merchant. Only primary income requires every rival
+        // to have a valid connection; the secondary selector is checked by its caller.
+        seats: ((opts && opts.seats) || Object.keys(state.mats).map(Number)).filter(seat => !state.mats[seat]?.bot
+            && ((opts?.primary ?? EUTrade.isPrimary(card, nodeId)) === false || EURules.tradeEligible(state, state.mats[seat], card, node))),
         active: (opts && opts.active) ?? -1,
-        expanded: !!(opts && opts.expanded),
-        pirates: (opts && opts.pirates) || 0,
-        primary: !(opts && opts.primary === false),
+        expanded: opts?.expanded ?? (!!node.expanded || (state.trade?.expanded || []).includes(nodeId)),
+        pirates: opts?.pirates ?? (state.trade?.pirates?.[nodeId] || 0),
+        primary: opts?.primary ?? EUTrade.isPrimary(card, nodeId),
+        order: opts?.order,
         piecesOf,
     });
+};
+
+/** Read-only preview of choosing a node with the available Merchant moved there.
+ * Pending ties are shown as choices, never as invented guaranteed payments. */
+EURules.tradePreview = function (state, seat, card, nodeId) {
+    const node = EUTrade.node(card, nodeId), mat = state.mats[seat], merchants = state.trade?.merchants?.[seat] || [];
+    const mark = state.turn.age + '.' + state.turn.round, at = merchants.find(m => tradeNodeId(state, m.node) === nodeId);
+    const free = at ? at.usedRound !== mark : merchants.some(m => m.usedRound !== mark);
+    const sheet = EURules.tradeSheet(state, card, nodeId, { active: seat, placeMerchant: seat });
+    const refusal = !free ? 'нет свободного купца для этого узла' : !EURules.tradeEligible(state, mat, card, node)
+        ? 'нет соединения или не выполнены Additional Requirements' : sheet.refused || null;
+    const parent = EUTrade.parent(card, nodeId);
+    const linked = parent ? EURules.tradeSheet(state, card, parent.id, { active: seat,
+        seats: Object.keys(state.mats).map(Number).filter(s => s !== seat) }) : null;
+    return { ...sheet, refused: refusal, canChoose: !state.contentEvent && !refusal,
+        linked: linked && { node: linked.nodeId, name: linked.node.name, table: linked.table, paid: linked.paid, tie: linked.tie } };
 };
 
 // ---------------------------------------------------------------------------

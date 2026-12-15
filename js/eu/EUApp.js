@@ -1146,80 +1146,9 @@ const EUApp = {
     },
 
     renderTrade() {
-        const v = this.view;
-        if (!v || v.you.seat == null || !v.mats[v.you.seat]) {
-            this.body.innerHTML = '<p class="eu-lede">Торговля видна за столом: сядьте за него и выберите державу.</p>';
-            return;
-        }
-        const t = v.trade;
-        const mine = t.merchants || [];
-        const seats = Object.keys(v.mats).map(Number);
-        const nameOf = seat => this.seatName(v, Number(seat));
-        const pending = t.pending.length ? t.pending[0] : null;
-        const sheetOf = (cardId, nodeId) => {
-            const s = (t.sheets.find(x => x.card === cardId) || { nodes: [] });
-            return s.nodes.find(n => n.id === nodeId) || { table: [] };
-        };
-        const rowsOf = face => (face.rows || []).map((r, i) => {
-            const band = r.power.max === null ? r.power.min + '+' : r.power.min + '–' + r.power.max;
-            const money = r.expanded === null ? r.regular : r.regular + '/' + r.expanded;
-            return `<tr data-row="${i}"><td>${band}</td><td>${money}</td></tr>`;
-        }).join('');
         const wrap = document.createElement('div');
-        wrap.className = 'eu-trade';
-        wrap.innerHTML = `
-            <header class="eu-trade-head">
-                <h2>Торговля</h2>
-                <span class="eu-hint">Действие торговли: ${t.numbers.power} дипломатия, ${t.numbers.draw} карты.
-                    Отказ — ${t.numbers.decline} дуката. Колода: ${t.deck.draw} / сброс: ${t.deck.discard}.</span>
-                ${t.ships && t.ships.move
-                    ? '<span class="eu-hint">Правила 12.3: лёгкий корабль в ячейке защиты торговли ' +
-                        'даёт +1 торгового могущества в узлах рядом с его морской зоной.</span>'
-                    : ''}
-            </header>
-            <section class="eu-trade-merch">
-                <h3>Купцы · ${mine.length}</h3>
-                <p>${mine.length ? mine.map(m => esc(m.node || 'свободен')
-                    + (m.usedRound ? ' <i>активирован ' + esc(m.usedRound) + '</i>' : '')).join(' · ') : '—'}</p>
-            </section>
-            <section class="eu-trade-cards">
-                <h3>Открытые карты</h3>
-                ${pending ? `<article class="eu-trade-card" data-card="${esc(pending.id)}">
-                    <header><b>${esc(pending.good)}</b><span class="eu-hint">${esc(pending.id)}
-                        ${pending.gold ? ' · Gold' : ''}${pending.slaves ? ' · Slaves' : ''}</span></header>
-                    <table class="eu-trade-rows">${rowsOf(pending)}</table>
-                    <div class="eu-trade-nodes">
-                    ${pending.nodes.map(n => {
-                        const sheet = sheetOf(pending.id, n.id);
-                        const keyList = n.provinces.map(p => esc(p.name) + (p.plus ? '<i>+' + (p.plus > 1 ? '+' : '') + '</i>' : '')).join(', ');
-                        // Every seat at the table is listed, including one whose Trade
-                        // Power is 0: the panel shows who stands in the node and is
-                        // paid nothing, instead of hiding the reason of a refusal.
-                        const table = (sheet.table || []).map(e => `<tr>
-                            <td>${esc(nameOf(e.seat))}</td><td>${e.power}</td>
-                            <td>${e.row === null ? '—' : e.row + 1}</td><td>${e.ducats}</td></tr>`).join('');
-                        return `<div class="eu-trade-node${n.secondary ? ' sec' : ''}" data-node="${esc(n.id)}">
-                            <h4>${esc(n.name)}${n.maritime ? ' · порт' : ''}${n.secondary ? ' · вторичный' : ''}</h4>
-                            <p class="eu-hint">${keyList || '—'}${n.requirement ? ' · ' + esc(n.requirement) : ''}</p>
-                            ${table ? `<table class="eu-trade-power"><tr><th>Кто</th><th>Могущество</th><th>Строка</th><th>Дукаты</th></tr>${table}</table>`
-                                : '<p class="eu-hint">Ни у кого нет купца с доступом: доход не получает никто.</p>'}
-                            ${sheet.refused ? `<p class="eu-hint">${esc(sheet.refused)}</p>` : ''}
-                            <button type="button" class="eu-mini" data-take="${esc(n.id)}"
-                                ${(sheet.paid || []).some(e => e.seat === v.you.seat) ? '' : 'disabled'}>Взять доход</button>
-                        </div>`;
-                    }).join('')}
-                    </div>
-                    <div class="eu-trade-decline">
-                        <button type="button" class="eu-btn" data-decline="1">Отказаться · +${t.numbers.decline}</button>
-                    </div>
-                </article>` : '<p class="eu-lede">Открытых карт нет: торговля начинается кнопкой на планшете в свой ход.</p>'}
-            </section>`;
-        const cardId = pending ? pending.id : '';
-        for (const btn of this.all(wrap, '[data-take]')) {
-            btn.addEventListener('click', () => this.cmd('tradePay', { card: cardId, node: btn.dataset.take }));
-        }
-        const decline = this.pick(wrap, '[data-decline]');
-        if (decline && pending) decline.addEventListener('click', () => this.cmd('tradePay', {}));
+        wrap.innerHTML = EUContentUI.trade(this.view) || '<p class="eu-lede">Нет открытых торговых карт. Начните торговлю в свой ход, имея свободного купца и дипломатическую власть.</p>';
+        EUContentUI.bind(wrap, command => { const { t, ...fields } = command; this.cmd(t, fields); });
         this.body.appendChild(wrap);
     },
 

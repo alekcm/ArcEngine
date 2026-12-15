@@ -641,3 +641,17 @@ kbd { font: 9px var(--sans); border: 1px solid #929b8647; color: #b3bba5; min-wi
 .setup-powers label { flex: 1; font-size: 11px; color: #9caaae; }
 .setup-powers input { width: 100%; box-sizing: border-box; }
 [data-lobby-setup] > button { padding: 10px 16px; }
+
+/* Trade uses the same authoritative projection in both clients. */
+.content-trade { margin: 16px 0; padding: 12px; border: 1px solid var(--line); font-size: 12px; overflow-wrap: anywhere; }
+.content-trade h3 { font: 22px var(--serif); margin: 0 0 10px; }
+.content-trade h4 { margin: 0 0 8px; color: var(--gold); }
+.content-trade p { line-height: 1.5; color: var(--muted); }
+.content-trade summary { padding: 12px 0; cursor: pointer; color: var(--gold); }
+.content-trade-card + .content-trade-card { border-top: 1px solid var(--line); }
+.content-trade-node { padding: 12px 0; border-top: 1px solid var(--line); }
+.content-trade-power { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 10px 0; font-size: 11px; }
+.content-trade-power th,.content-trade-power td { text-align: right; padding: 7px 3px; border-bottom: 1px solid var(--line); }
+.content-trade-power th:first-child,.content-trade-power td:first-child { width: 36%; text-align: left; }
+.content-trade button { width: 100%; min-height: 40px; padding: 8px; border: 1px solid var(--gold); }
+.content-trade button:disabled { opacity: .45; cursor: not-allowed; }

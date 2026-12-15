@@ -125,7 +125,7 @@ test('торговля: только один игрок на строку — �
     // Realms, none reaching the top row, and only two of them paid.
     const strong = { hasMerchant: () => true, ownsProvince: () => false, shipsFor: () => 0 };
     const sheet = P.Trade.sheet(fish, 'sevilla', {
-        seats: [0, 1, 2], active: 0, expanded: false, pirates: 0, primary: true,
+        seats: [0, 1, 2], active: 0, expanded: false, pirates: 0, primary: true, order: [1],
         piecesOf: seat => (seat === 0
             ? { hasMerchant: () => true, ownsProvince: name => name === 'Sevilla' || name === 'Lisboa', shipsFor: () => 0 }
             : strong),

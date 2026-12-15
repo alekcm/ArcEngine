@@ -159,7 +159,7 @@ for (const mercantilism of [false, true]) test('Human Trade: eligible Bots recei
 
 test('one Pirate shifts every human once, not an additional time for each occupied income row', () => {
     const P = contentTable(), T = P.get('EUTrade'), card = T.card('T08-1');
-    const sheet = T.sheet(card, 'sevilla', { seats: [0, 1, 2], active: 0, primary: true, pirates: 1, expanded: false,
+    const sheet = T.sheet(card, 'sevilla', { seats: [0, 1, 2], active: 0, primary: true, pirates: 1, expanded: false, order: [0, 1],
         piecesOf: () => ({ hasMerchant: () => true, ownsProvince: () => true, shipsFor: () => 5 }) });
     assert.deepEqual(plain(sheet.paid.map(r => r.row)), [1, 2]); assert.equal(sheet.paid.length, 2);
 });

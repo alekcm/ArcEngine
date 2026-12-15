@@ -196,7 +196,7 @@ const EUGame3D = {
         });
         this.hud.setYear((view.opts && view.opts.startYear) || this.map.year);
         const turnPhase = view.turn && view.turn.phase || '';
-        const active = !view.eventResolution && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
+        const active = !view.eventResolution && !view.trade?.pending?.length && turnPhase === 'action' && Number(view.turn.seat) === Number(this.playerSeat) && !mat.hasPassed;
         if (!active && this.moveMode) {
             this.moveMode = false;
             this.selectedArmy = null;

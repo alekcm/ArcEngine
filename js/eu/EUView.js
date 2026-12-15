@@ -636,7 +636,13 @@ const EUView = {
             // What the Draw Phase is waiting for, and what keeping a card costs.
             draw: { phase: state.turn.phase === 'draw', cost: EUBudget.keepCost(1),
                 size: EURulesData.CARDS.DRAW },
-            log: state.log.slice(-120),
+            log: state.log.slice(-120).map(entry => {
+                // Hiding the private reveal panel is insufficient if its cards
+                // still travel to every client in the shared journal payload.
+                if (entry.kind !== 'tradeDraw' || entry.seat === seat) return entry;
+                const { cards, ...data } = entry.data || {};
+                return { ...entry, data: { ...data, count: (cards || []).length } };
+            }),
             you: { seat: Number.isInteger(seat) ? seat : null, role, name: me ? me.name : null },
             actions: this.ACTIONS[role] || [],
         };
@@ -694,29 +700,31 @@ const EUView = {
                 id: card.id, good: card.good, continents: card.continents,
                 gold: card.gold, slaves: card.slaves, dagger: card.dagger, star: card.star,
                 rows: card.rows,
-                nodes: (card.nodes || []).map(n => ({
-                    id: n.id, name: n.name, maritime: n.maritime, secondary: !!n.secondary,
-                    requirement: n.requirement,
-                    provinces: n.provinces.map(p => ({ name: p.name, plus: p.plus })),
-                    secondaryNode: n.secondary ? { id: n.secondary.id, name: n.secondary.name, maritime: n.secondary.maritime } : null,
-                })),
+                nodes: (card.nodes || []).flatMap(primary => [primary, ...(primary.secondary ? [primary.secondary] : [])].map(n => ({
+                    id: n.id, name: n.name, maritime: n.maritime, secondary: n !== primary,
+                    parent: n !== primary ? primary.name : null, requirement: n.requirement,
+                    provinces: (n.provinces || []).map(p => ({ name: p.name, plus: p.plus })),
+                }))),
             };
         }).filter(Boolean);
         return {
             pending: faces,
             merchants: mine.map(m => ({ id: m.id, node: m.node || '', usedRound: m.usedRound || '' })),
-            // The node the panel is showing: the first node of the first revealed
-            // face, so the tab always has a table to draw; the panel may ask for
-            // another one and gets the same function.
+            canDecline: !!pending.length && !state.contentEvent,
+            canStart: state.phase === 'play' && state.turn.phase === 'action' && state.turn.seat === seat
+                && !state.mats[seat]?.hasPassed && !state.mats[seat]?.bot && !state.contentEvent && !(state.battles || []).some(b => b.open)
+                && state.trade?.seat == null && (state.mats[seat]?.monarch.dip || 0) >= EURulesData.TRADE.ACTION_POWER
+                && mine.some(m => m.usedRound !== state.turn.age + '.' + state.turn.round)
+                && !((EURules.scenarioOf(state)?.rules || {}).disabled || []).includes('trade'),
+            // Authority previews ALL revealed faces and their nested nodes.
+            // The UI neither invents a ranking nor requires a guaranteed payout.
             sheets: faces.map(face => ({
                 card: face.id,
-                nodes: face.nodes.map(n => ({
-                    id: n.id,
-                    table: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
-                        { active: seat, expanded: false, primary: !n.secondary }).table,
-                    refused: EURules.tradeSheet(state, cards.find(c => c.id === face.id), n.id,
-                        { active: seat, expanded: false, primary: !n.secondary }).refused || null,
-                })),
+                nodes: face.nodes.map(n => {
+                    const sheet = EURules.tradePreview(state, seat, cards.find(c => c.id === face.id), n.id);
+                    return { id: n.id, table: sheet.table, paid: sheet.paid, tie: sheet.tie || null,
+                        linked: sheet.linked, refused: sheet.refused, canChoose: sheet.canChoose };
+                }),
             })),
             deck: {
                 draw: (state.tradeDeck && state.tradeDeck.draw.length) || 0,
