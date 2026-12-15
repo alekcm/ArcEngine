@@ -553,11 +553,56 @@ const FSView = {
         return FS_CATALOG.factionColor(id);
     },
 
-    worldColor(name) {
+    // Classify names that have a clear prototype on the original system sheets.
+    // Unknown names still receive a stable procedural biome below; no game art is used.
+    worldType(name, world) {
+        if (world && world.type && /^(hive|terran|ice|ocean|volcanic|organic|gas|dwarf|craftworld|bioship|necron|ringed)$/.test(world.type)) return world.type;
+        const n = String(name || '').toLowerCase().replace(/[’']/g, '');
+        const exact = {
+            'alco': 'hive', 'hiveo': 'hive', 'grindis': 'hive', 'gorm': 'hive',
+            'st antouns dock': 'hive', 'xana ii': 'hive',
+            'emilien': 'craftworld', 'sunken': 'craftworld',
+            'hive fleet leviathan': 'bioship',
+            'darutha': 'organic', 'gowarga': 'organic', 'ymnirn': 'organic',
+            'brimth': 'organic', 'golloch': 'organic', 'luddry': 'organic',
+            'amunketh': 'organic', 'genesteal': 'organic', 'the vault of st antounus': 'organic',
+            'ferricus': 'volcanic', 'barracha': 'volcanic', 'naraka': 'volcanic', 'awron': 'organic',
+            'zandirea': 'ice', 'dysunn': 'ice', 'uzbull': 'ice', 'isthar': 'ice', 'chrysten': 'ice', 'delwidar': 'ice',
+            'oolith': 'ocean', 'esmyr': 'ocean', 'sarder': 'ringed',
+            'an torren tooth': 'dwarf', 'gelida': 'gas', 'tilly iv': 'gas', 'aun sol': 'gas',
+            'pyrrhia': 'necron',
+        };
+        if (exact[n]) return exact[n];
+        if (/hive|city|dock|goliath/.test(n)) return 'hive';
+        if (/leviathan|bioship|mothership|living ship/.test(n)) return 'bioship';
+        if (/craftworld|eldar|sunken|emilien/.test(n)) return 'craftworld';
+        if (/dwarf|moon|minor|small|asteroid/.test(n)) return 'dwarf';
+        if (/gas|giant|jupiter|saturn|tempest|vigilus|shroud/.test(n)) return 'gas';
+        if (/ice|frost|crucible|fenris|dysunn|zandirea|gelida/.test(n)) return 'ice';
+        if (/ocean|sea|aqua|oolith|esm.?yr|tanoco/.test(n)) return 'ocean';
+        if (/volcan|lava|ferricus|barracha|naraka|awron|pyrrhia/.test(n)) return 'volcanic';
+        if (/organic|tyranid|genesteal|darutha|gowarga|ymnirn|brimth|golloch|luddry/.test(n)) return 'organic';
+        if (/necron|tomb|machine|mechanicum|pyrrhia|machtraumung|runux/.test(n)) return 'necron';
+        if (/smgrna|tyllerca|tw(y|i)ll|zaridge|lycium|isgil|delwidar|eisen|tiltora/.test(n)) return 'terran';
+        // A few names in the source are deliberately left as normal varied worlds.
+        return 'terran';
+    },
+
+    worldDiameter(name, world) {
+        return this.worldType(name, world) === 'dwarf' ? this.PLANET_D * .72 : this.PLANET_D;
+    },
+
+    worldColor(name, world) {
+        const colors = {
+            hive: '#777d80', terran: '#3d7891', ringed: '#3d7891', ice: '#d1e4ec', ocean: '#087f9b',
+            volcanic: '#552c32', organic: '#806344', gas: '#52799f', dwarf: '#77736b',
+            craftworld: '#4d8b8c', bioship: '#623456', necron: '#526b79',
+        };
+        const type = this.worldType(name, world);
+        if (colors[type]) return colors[type];
         let h = 0;
         for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) & 0xffff;
-        const hue = h % 360;
-        return 'hsl(' + hue + ', 55%, 43%)';
+        return 'hsl(' + (h % 360) + ', 55%, 43%)';
     },
 
     // The printed cradle of a world: the sector keeps a fine landing rim around
@@ -643,63 +688,168 @@ const FSView = {
         let seed = 0;
         for (let i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
         const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
-        const gas = /gas|jupiter|saturn|tempest|vigilus|shroud/i.test(name);
-        const ice = /fenris|ice|frost|crucible|cadia/i.test(name);
-        const ocean = /macragge|ultramar|aurelia|mundo|prandium|caliban|terra|earth/i.test(name);
-        const base = this.worldColor(name);
+        const type = this.worldType(name, world);
+        const colors = {
+            hive: ['#555b61', '#9b9383', '#252c34', '#d06435'],
+            terran: ['#315d78', '#538248', '#b39768', '#d3c5a2'],
+            ice: ['#b9d3df', '#eff5f3', '#718da0', '#d7e8eb'],
+            ocean: ['#07546b', '#087e94', '#27b1b4', '#b2d7cc'],
+            volcanic: ['#211e25', '#503038', '#7d3428', '#f16a2d'],
+            organic: ['#473d35', '#657047', '#8c4c43', '#bb7861'],
+            gas: ['#436486', '#a5c4d2', '#d5c7bb', '#39455f'],
+            dwarf: ['#34343a', '#77736c', '#a49a83', '#c9bda3'],
+            craftworld: ['#163d49', '#398a80', '#83ad9a', '#a8d5c1'],
+            bioship: ['#281d32', '#6d2c53', '#a63f58', '#e49b83'],
+            necron: ['#182a38', '#3c7483', '#8cb8bd', '#65e5d0'],
+        };
+        const palette = colors[type] || colors.terran;
         const tex = new BABYLON.DynamicTexture('fs-planet-disc-' + name, { width: size, height: size }, view.scene, true);
         tex.hasAlpha = false;
         const ctx = /** @type {any} */ (tex.getContext());
         ctx.clearRect(0, 0, size, size);
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
-        // The ground of the world.
-        const ground = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
-        if (gas) {
-            ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, '#2a2033');
-        } else if (ocean) {
-            ground.addColorStop(0, '#3f7fa8'); ground.addColorStop(.55, '#1d4a6d'); ground.addColorStop(1, '#081825');
-        } else {
-            ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
-        }
+        const ground = ctx.createRadialGradient(R * .68, R * .62, R * .05, R, R, R);
+        ground.addColorStop(0, palette[1]); ground.addColorStop(.58, palette[0]); ground.addColorStop(1, '#090f17');
         ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
-        // Continents (gas worlds get long bands instead).
-        for (let i = 0; i < (gas ? 16 : 30); i++) {
-            const x = 24 + rand() * (size - 48), y = 24 + rand() * (size - 48);
-            if (Math.hypot(x - R, y - R) > R - 18) continue;
-            const rx = gas ? 46 + rand() * 120 : 14 + rand() * 62;
-            const ry = gas ? 6 + rand() * 16 : 10 + rand() * 44;
-            ctx.globalAlpha = gas ? .22 + rand() * .2 : .3 + rand() * .4;
-            ctx.fillStyle = gas ? (rand() > .5 ? '#f6e2b8' : '#7b5d78')
-                : ice ? (rand() > .45 ? '#eaf4f4' : '#96b3c1')
-                    : ocean ? (rand() > .42 ? '#78ab74' : '#cbb083')
-                        : (rand() > .48 ? '#b98f63' : '#4b4e58');
-            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - .5) * 1.4, 0, Math.PI * 2); ctx.fill();
+
+        // Rough, irregular terrain is shared; palette and large-scale structure identify the biome.
+        const patchCount = type === 'gas' ? 0 : type === 'ocean' ? 12 : type === 'hive' ? 44 : 30;
+        for (let i = 0; i < patchCount; i++) {
+            const x = 20 + rand() * (size - 40), y = 20 + rand() * (size - 40);
+            if (Math.hypot(x - R, y - R) > R - 20) continue;
+            const rx = (type === 'hive' ? 12 : 18) + rand() * (type === 'hive' ? 44 : 68);
+            const ry = (type === 'hive' ? 8 : 12) + rand() * (type === 'hive' ? 30 : 48);
+            ctx.globalAlpha = .25 + rand() * .38;
+            ctx.fillStyle = palette[1 + (rand() * (palette.length - 1) | 0)];
+            ctx.beginPath(); ctx.ellipse(x, y, rx, ry, (rand() - .5) * 1.6, 0, Math.PI * 2); ctx.fill();
         }
-        // The poles.
-        ctx.globalAlpha = .5;
-        ctx.fillStyle = '#eaf6ff';
-        ctx.beginPath(); ctx.ellipse(R, R * .1, R * .78, R * .16, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(R, size - R * .1, R * .82, R * .18, 0, 0, Math.PI * 2); ctx.fill();
-        // Weather.
-        for (let i = 0; i < 26; i++) {
-            const y = 20 + rand() * (size - 40);
-            ctx.globalAlpha = .05 + rand() * .12;
-            ctx.strokeStyle = '#e8f7ff'; ctx.lineWidth = 1 + rand() * 4;
-            ctx.beginPath();
-            ctx.moveTo(0, y); ctx.bezierCurveTo(R * .7, y - 14, R * 1.4, y + 16, size, y - 2); ctx.stroke();
+
+        if (type === 'terran' || type === 'ringed' || type === 'organic' || type === 'craftworld') {
+            // Continents / land masses: organic and craftworld surfaces lean toward growth-like shapes.
+            for (let i = 0; i < 20; i++) {
+                const x = 30 + rand() * (size - 60), y = 30 + rand() * (size - 60);
+                if (Math.hypot(x - R, y - R) > R - 24) continue;
+                ctx.globalAlpha = .45 + rand() * .35; ctx.fillStyle = palette[1 + (rand() * 2 | 0)];
+                ctx.beginPath(); ctx.moveTo(x - 36, y);
+                ctx.bezierCurveTo(x - 46, y - 35, x - 5, y - 32, x + 2, y - 17);
+                ctx.bezierCurveTo(x + 34, y - 44, x + 42, y + 1, x + 20, y + 12);
+                ctx.bezierCurveTo(x + 38, y + 40, x - 13, y + 38, x - 18, y + 18);
+                ctx.bezierCurveTo(x - 42, y + 27, x - 48, y + 4, x - 36, y); ctx.fill();
+            }
         }
-        // Lit from the top-left: a planet reads as a body, not as a sticker.
+        if (type === 'terran' || type === 'ice' || type === 'dwarf' || type === 'necron') {
+            // Circular craters and broken ridges make small rocky bodies read as solid terrain.
+            const count = type === 'dwarf' ? 34 : type === 'necron' ? 14 : 9;
+            for (let i = 0; i < count; i++) {
+                const x = 18 + rand() * (size - 36), y = 18 + rand() * (size - 36), r = 5 + rand() * (type === 'dwarf' ? 27 : 18);
+                if (Math.hypot(x - R, y - R) > R - r) continue;
+                ctx.globalAlpha = .16 + rand() * .22; ctx.lineWidth = 2 + rand() * 3;
+                ctx.strokeStyle = palette[2]; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+                ctx.globalAlpha *= .65; ctx.fillStyle = '#101922'; ctx.beginPath(); ctx.arc(x + 2, y + 2, r * .68, 0, Math.PI * 2); ctx.fill();
+            }
+        }
+        if (type === 'gas') {
+            // Broad latitudinal cloud bands and a few turbulent vortices: visibly a giant, not a rocky world.
+            for (let i = 0; i < 22; i++) {
+                const y = 22 + i * 22 + (rand() - .5) * 13;
+                ctx.globalAlpha = .16 + rand() * .3; ctx.fillStyle = palette[i % palette.length];
+                ctx.beginPath(); ctx.moveTo(0, y);
+                ctx.bezierCurveTo(140, y - 24 + rand() * 36, 370, y + 25 - rand() * 45, size, y - 4);
+                ctx.lineTo(size, y + 10 + rand() * 10); ctx.bezierCurveTo(340, y + 40, 140, y - 2, 0, y + 16); ctx.fill();
+            }
+            for (let i = 0; i < 4; i++) {
+                const x = 70 + rand() * 370, y = 70 + rand() * 370;
+                ctx.globalAlpha = .48; ctx.strokeStyle = palette[2]; ctx.lineWidth = 6;
+                ctx.beginPath(); ctx.ellipse(x, y, 27 + rand() * 22, 10 + rand() * 12, rand(), 0, Math.PI * 2); ctx.stroke();
+            }
+        } else if (type === 'ocean') {
+            // No continents: luminous, rotating currents across a deep water world.
+            for (let i = 0; i < 34; i++) {
+                const x = rand() * size, y = rand() * size;
+                ctx.globalAlpha = .1 + rand() * .18; ctx.strokeStyle = palette[i % palette.length]; ctx.lineWidth = 3 + rand() * 8;
+                ctx.beginPath(); ctx.arc(x, y, 26 + rand() * 88, rand() * Math.PI, rand() * Math.PI + Math.PI * 1.3); ctx.stroke();
+            }
+            ctx.globalAlpha = .34; ctx.fillStyle = '#c6e9d9';
+            for (let i = 0; i < 6; i++) { const x=rand()*size,y=rand()*size; ctx.beginPath(); ctx.ellipse(x,y,32+rand()*35,9+rand()*14,rand(),0,Math.PI*2); ctx.fill(); }
+        } else if (type === 'volcanic') {
+            // Dark basalt plates, branching glowing fissures and a few hot calderas.
+            for (let i = 0; i < 13; i++) {
+                let x=40+rand()*430, y=40+rand()*430;
+                ctx.globalAlpha = .72; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+                ctx.strokeStyle = '#f08a37'; ctx.lineWidth = 3 + rand()*5;
+                ctx.beginPath(); ctx.moveTo(x,y);
+                for(let j=0;j<5;j++){x+=(rand()-.5)*90;y+=(rand()-.5)*75;ctx.lineTo(x,y);} ctx.stroke();
+                ctx.globalAlpha = .5; ctx.strokeStyle = '#ffd080'; ctx.lineWidth = 1.4; ctx.stroke();
+            }
+            for (let i=0;i<8;i++){const x=35+rand()*442,y=35+rand()*442,r=8+rand()*20;ctx.globalAlpha=.48;ctx.fillStyle='#ec5c27';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.78;ctx.fillStyle='#ffcf69';ctx.beginPath();ctx.arc(x,y,r*.32,0,Math.PI*2);ctx.fill();}
+        } else if (type === 'hive' || type === 'necron') {
+            // Concentric arcologies, radial avenues, tiny blocks and furnace lights.
+            const rings = type === 'hive' ? 7 : 5;
+            for (let i=0;i<rings;i++) {
+                ctx.globalAlpha = .28 + rand()*.3; ctx.strokeStyle = palette[1 + (i%2)]; ctx.lineWidth = 2 + (i%3);
+                ctx.beginPath(); ctx.arc(R, R, 24 + i*29, rand()*Math.PI, rand()*Math.PI + Math.PI*1.5); ctx.stroke();
+            }
+            for (let i=0;i<84;i++) {
+                const a=rand()*Math.PI*2, d=20+rand()*220, x=R+Math.cos(a)*d, y=R+Math.sin(a)*d;
+                if(Math.hypot(x-R,y-R)>R-10) continue;
+                ctx.save(); ctx.translate(x,y); if (ctx.rotate) ctx.rotate(a);
+                ctx.globalAlpha=.35+rand()*.45; ctx.fillStyle=palette[1+(rand()*2|0)];
+                ctx.fillRect(-2-rand()*4,-1-rand()*3,4+rand()*8,2+rand()*6); ctx.restore();
+            }
+            const lights = type === 'hive' ? 20 : 12;
+            for(let i=0;i<lights;i++){const x=60+rand()*390,y=60+rand()*390;ctx.globalAlpha=.65;ctx.fillStyle=type==='hive'?'#ef693e':'#61e9d4';ctx.beginPath();ctx.arc(x,y,2+rand()*3,0,Math.PI*2);ctx.fill();}
+        } else if (type === 'organic' || type === 'bioship' || type === 'craftworld') {
+            // Veins and branching tissue. The two signature bodies get unmistakable silhouette-like markings.
+            for (let i=0;i<(type==='bioship'?26:18);i++) {
+                let x=R+(rand()-.5)*240,y=R+(rand()-.5)*240;
+                ctx.globalAlpha=.28+rand()*.28; ctx.strokeStyle=palette[2+(i%2)]; ctx.lineWidth=2+rand()*7;
+                ctx.beginPath(); ctx.moveTo(x,y);
+                for(let j=0;j<4;j++){x+=(rand()-.5)*68;y+=(rand()-.5)*60;ctx.quadraticCurveTo(x+(rand()-.5)*25,y+(rand()-.5)*25,x,y);} ctx.stroke();
+            }
+            for(let i=0;i<(type==='bioship'?14:8);i++){
+                const x=55+rand()*400,y=55+rand()*400,r=type==='bioship'?5+rand()*9:4+rand()*5;
+                ctx.globalAlpha=.72;ctx.fillStyle=type==='craftworld'?'#91e5cf':'#e0445b';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+                ctx.globalAlpha=.85;ctx.fillStyle='#201a25';ctx.beginPath();ctx.arc(x,y,r*.42,0,Math.PI*2);ctx.fill();
+            }
+            if(type==='bioship'){
+                // Central armored carapace, paired fins and a forked tail read as a living voidship.
+                ctx.globalAlpha=.8;ctx.fillStyle='#a84868';ctx.beginPath();ctx.ellipse(R,R,132,52,-.12,0,Math.PI*2);ctx.fill();
+                ctx.strokeStyle='#d27b83';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(R-88,R-18);ctx.quadraticCurveTo(R-158,R-96,R-188,R-72);ctx.moveTo(R-88,R+18);ctx.quadraticCurveTo(R-158,R+96,R-188,R+72);ctx.moveTo(R+115,R);ctx.lineTo(R+196,R-44);ctx.moveTo(R+115,R);ctx.lineTo(R+196,R+44);ctx.stroke();
+                for(let i=0;i<9;i++){const x=R-75+i*19;ctx.strokeStyle='#e3a0a0';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(x,R-38);ctx.lineTo(x+18,R-54);ctx.moveTo(x,R+38);ctx.lineTo(x+18,R+54);ctx.stroke();}
+            } else if(type==='craftworld') {
+                // Jewel-like elliptical hull with branching wraithbone lattice and a central eye.
+                ctx.globalAlpha=.6;ctx.strokeStyle='#b7edcf';ctx.lineWidth=5;
+                ctx.beginPath();ctx.ellipse(R,R,150,74,-.48,0,Math.PI*2);ctx.stroke();
+                for(let i=-2;i<=2;i++){ctx.beginPath();ctx.moveTo(R-115,R+i*23);ctx.quadraticCurveTo(R,R+i*5,R+118,R-i*18);ctx.stroke();}
+                ctx.globalAlpha=.8;ctx.fillStyle='#d8f2c2';ctx.beginPath();ctx.arc(R,R,12,0,Math.PI*2);ctx.fill();
+            } else {
+                // Organic worlds get crater-like nests, fleshy land masses and visible growth nodes.
+                for(let i=0;i<7;i++){const x=70+rand()*370,y=70+rand()*370;ctx.globalAlpha=.35;ctx.strokeStyle='#d5a078';ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y,15+rand()*24,0,Math.PI*2);ctx.stroke();}
+            }
+        } else if (type === 'ice') {
+            // Frost sheets and branching fractures rather than warm terrestrial patches.
+            for(let i=0;i<26;i++){let x=rand()*size,y=rand()*size;ctx.globalAlpha=.18+rand()*.28;ctx.strokeStyle=i%2?'#f0fbff':'#7698ae';ctx.lineWidth=1+rand()*3;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<4;j++){x+=(rand()-.5)*100;y+=(rand()-.5)*68;ctx.lineTo(x,y);}ctx.stroke();}
+        }
+
+        if (type === 'dwarf') {
+            // Strong crater field and a visible highland basin make a dwarf distinct even at board scale.
+            for(let i=0;i<18;i++){const x=35+rand()*442,y=35+rand()*442,r=8+rand()*25;ctx.globalAlpha=.5;ctx.strokeStyle='#c7b99a';ctx.lineWidth=3;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=.28;ctx.fillStyle='#171b20';ctx.beginPath();ctx.arc(x+2,y+2,r*.72,0,Math.PI*2);ctx.fill();}
+        }
+        // World-specific rings are subtle enough to preserve the board's restrained style.
+        if (type === 'gas' || type === 'craftworld' || type === 'ringed' || type === 'dwarf') {
+            const ringColor = type === 'gas' ? '#d9d4cc' : type === 'craftworld' ? '#b4ebd6' : type === 'dwarf' ? '#c9bda3' : '#c7d4d5';
+            ctx.globalAlpha = type === 'dwarf' ? .34 : type === 'ringed' ? .42 : type === 'gas' ? .28 : .18;
+            ctx.strokeStyle = ringColor; ctx.lineWidth = type === 'gas' ? 12 : type === 'dwarf' ? 4 : 7;
+            ctx.beginPath(); ctx.ellipse(R, R, type === 'dwarf' ? 244 : 244, type === 'dwarf' ? 46 : 65, -.22, 0, Math.PI * 2); ctx.stroke();
+        }
+        // Directional light and a dark limb retain the existing miniature / enamel look.
         ctx.globalAlpha = 1;
         const light = ctx.createLinearGradient(0, 0, size, size);
-        light.addColorStop(0, 'rgba(255,247,230,.22)');
-        light.addColorStop(.5, 'rgba(255,255,255,0)');
-        light.addColorStop(1, 'rgba(2,6,12,.55)');
+        light.addColorStop(0, 'rgba(255,247,230,.18)'); light.addColorStop(.48, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.62)');
         ctx.fillStyle = light; ctx.fillRect(0, 0, size, size);
-        // The dossier of the world goes on the poles, over the shading.
         this.drawPlanetPoles(ctx, size, world);
-        // The rim of the piece.
-        ctx.globalAlpha = .55; ctx.strokeStyle = 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
+        ctx.globalAlpha = .62; ctx.strokeStyle = type === 'bioship' ? '#d98ca4' : type === 'craftworld' ? '#9ce3c8' : 'rgba(226,244,255,.75)'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(R, R, R - 5, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
         tex.update(false);
@@ -778,10 +928,11 @@ const FSView = {
             let planet = view.planets.get(key);
             if (!planet) {
                 const mats = this.planetMaterial(view, name, area.world);
-                const radius = this.PLANET_D / 2;
+                const diameter = this.worldDiameter(name, area.world);
+                const radius = diameter / 2;
                 // The body of the piece: a thin cylinder under the face.
                 const body = BABYLON.MeshBuilder.CreateCylinder('fs-world-body-' + key,
-                    { diameter: this.PLANET_D, height: this.PLANET_H, tessellation: 64 }, view.scene);
+                    { diameter, height: this.PLANET_H, tessellation: 64 }, view.scene);
                 body.material = mats.rim; body.isPickable = false;
                 World3D.addObject(app.location.view, body, 'prop', { castShadow: true, ink: false, outline: false });
                 // The face: the planet itself, lying flat and facing up.
@@ -798,10 +949,10 @@ const FSView = {
                 World3D.addObject(app.location.view, clouds, 'prop', { castShadow: false, ink: false, outline: false });
                 // A soft halo marks the edge of the world at game zoom.
                 const glow = BABYLON.MeshBuilder.CreateTorus('fs-world-halo-' + key,
-                    { diameter: this.PLANET_D + 5, thickness: 1.6, tessellation: 64 }, view.scene);
+                    { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
                 glow.material = mats.glow; glow.isPickable = false;
                 World3D.addObject(app.location.view, glow, 'prop', { castShadow: false, ink: false, outline: false });
-                planet = { mesh: face, clouds, atmosphere: glow, rim: body };
+                planet = { mesh: face, clouds, atmosphere: glow, rim: body, diameter };
                 view.planets.set(key, planet);
             }
             const disc = this.discAt(app, sys, area.pos, view.metrics);
@@ -1332,10 +1483,11 @@ const FSView = {
     createStagePlanet(app, view, id, x, z) {
         const world = this.STAGE_WORLD;
         const mats = this.planetMaterial(view, world.name, world);
-        const radius = this.PLANET_D / 2;
+        const diameter = this.worldDiameter(world.name, world);
+        const radius = diameter / 2;
         const base = app.location.terrain.heightAt(x, z) + 6.5;
         const body = BABYLON.MeshBuilder.CreateCylinder('fs-stage-world-body-' + id,
-            { diameter: this.PLANET_D, height: this.PLANET_H, tessellation: 64 }, view.scene);
+            { diameter, height: this.PLANET_H, tessellation: 64 }, view.scene);
         body.position.set(x, base + this.PLANET_H / 2, z);
         body.material = mats.rim; body.isPickable = false;
         const face = BABYLON.MeshBuilder.CreateDisc('fs-stage-world-' + id,
@@ -1349,7 +1501,7 @@ const FSView = {
         clouds.position.set(x, base + this.PLANET_H + .34, z);
         clouds.material = mats.clouds; clouds.isPickable = false;
         const glow = BABYLON.MeshBuilder.CreateTorus('fs-stage-world-halo-' + id,
-            { diameter: this.PLANET_D + 5, thickness: 1.6, tessellation: 64 }, view.scene);
+            { diameter: diameter + 5, thickness: 1.6, tessellation: 64 }, view.scene);
         glow.position.set(x, base + this.PLANET_H + .2, z);
         glow.material = mats.glow; glow.isPickable = false;
         World3D.addObject(app.location.view, body, 'prop', { castShadow: true, ink: false, outline: false });
