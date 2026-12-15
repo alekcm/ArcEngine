@@ -128,19 +128,19 @@ const DuneWorld3D = (() => {
     // have a surface under them instead of empty backdrop.
     const table = BABYLON.MeshBuilder.CreateCylinder('table', { diameter: 30, height: 0.6, tessellation: 64 }, scene);
     table.position.y = -0.43;
-    table.material = material('table-mat', '#241d15', 0.06);
+    table.material = material('table-mat', '#2b2117', 0.085);
     table.receiveShadows = true;
     const base = ink(BABYLON.MeshBuilder.CreateCylinder('arrakis-base', { diameter: 9.8, height: 0.22, tessellation: 128 }, scene), 1.4);
     base.position.y = -0.02; base.material = material('arrakis-base-mat', '#251a11', 0.08); base.receiveShadows = true;
     const rim = ink(BABYLON.MeshBuilder.CreateTorus('arrakis-rim', { diameter: 9.62, thickness: 0.13, tessellation: 128 }, scene), 1.4);
     rim.rotation.x = Math.PI / 2; rim.position.y = 0.1; rim.material = material('arrakis-rim-mat', '#b78542', 0.18);
     const inner = ink(BABYLON.MeshBuilder.CreateTorus('arrakis-inner-rim', { diameter: 9.42, thickness: 0.035, tessellation: 128 }, scene), 1.2);
-    inner.rotation.x = Math.PI / 2; inner.position.y = 0.12; inner.material = material('arrakis-inner-mat', '#f0c77a', 0.24);
+    inner.rotation.x = Math.PI / 2; inner.position.y = 0.12; inner.material = material('arrakis-inner-mat', '#f0c77a', 0.32);
     board = BABYLON.MeshBuilder.CreateGround('arrakis-map', { width: SIZE, height: SIZE, subdivisions: 1 }, scene);
     board.position.y = 0.13; board.receiveShadows = true;
     const mat = new BABYLON.StandardMaterial('arrakis-map-mat', scene);
-    mat.diffuseColor = new BABYLON.Color3(0.92, 0.88, 0.78);
-    mat.emissiveColor = new BABYLON.Color3(0.13, 0.12, 0.095);
+    mat.diffuseColor = new BABYLON.Color3(0.95, 0.91, 0.81);
+    mat.emissiveColor = new BABYLON.Color3(0.19, 0.175, 0.145);
     mat.specularColor = BABYLON.Color3.Black();
     mat.useAlphaFromDiffuseTexture = true;
     board.material = mat;
@@ -175,7 +175,11 @@ const DuneWorld3D = (() => {
       // the neighbouring player mats in its corners.
       ctx.arc(BOARD_CIRCLE.cx * size, (size - height) / 2 + BOARD_CIRCLE.cy * height, BOARD_CIRCLE.r * size, 0, Math.PI * 2);
       ctx.clip();
+      // The print is dim and yellowed; lift it so the board reads as a lit
+      // game component rather than an old scan.
+      ctx.filter = 'brightness(1.14) saturate(1.08) contrast(1.04)';
       ctx.drawImage(image, 0, (size - height) / 2, width, height);
+      ctx.filter = 'none';
       ctx.restore();
       texture.hasAlpha = true; texture.wrapU = BABYLON.Texture.CLAMP_ADDRESSMODE; texture.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE; texture.update();
       board.material.diffuseTexture = texture;
@@ -317,9 +321,9 @@ const DuneWorld3D = (() => {
       camera = new BABYLON.ArcRotateCamera('dune-camera', DEFAULT_ALPHA, DEFAULT_BETA, CAMERA_RADIUS, BABYLON.Vector3.Zero(), scene);
       camera.minZ = 0.5; camera.maxZ = 120; camera.fov = CAMERA_FOV;
       const hemi = new BABYLON.HemisphericLight('dune-hemi', new BABYLON.Vector3(0, 1, 0), scene);
-      hemi.intensity = 0.72; hemi.diffuse = new BABYLON.Color3(1, 0.93, 0.78); hemi.groundColor = new BABYLON.Color3(0.22, 0.15, 0.09);
+      hemi.intensity = 0.78; hemi.diffuse = new BABYLON.Color3(1, 0.93, 0.78); hemi.groundColor = new BABYLON.Color3(0.22, 0.15, 0.09);
       const sun = new BABYLON.DirectionalLight('dune-sun', new BABYLON.Vector3(-0.5, -1, -0.35), scene);
-      sun.position = new BABYLON.Vector3(6, 10, 5); sun.intensity = 0.95; sun.diffuse = new BABYLON.Color3(1, 0.87, 0.61);
+      sun.position = new BABYLON.Vector3(6, 10, 5); sun.intensity = 1.04; sun.diffuse = new BABYLON.Color3(1, 0.87, 0.61);
       shadow = new BABYLON.ShadowGenerator(2048, sun); shadow.useBlurExponentialShadowMap = true; shadow.blurKernel = 24; shadow.darkness = 0.5;
       buildBoard(); loadTexture();
       engine.runRenderLoop(() => {
