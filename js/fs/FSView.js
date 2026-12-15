@@ -1542,6 +1542,7 @@ const FSView = {
     planetMaterial(view, name, world, tile) {
         const materialKey = (tile || 'world') + ':' + name;
         if (view.planetMaterials.has(materialKey)) return view.planetMaterials.get(materialKey);
+        const profile = fsPlanetProfile(name, tile);
         const surface = new BABYLON.StandardMaterial('fs-planet-surface-' + materialKey, view.scene);
         surface.diffuseTexture = this.planetTexture(view, name, world, tile);
         // The disc samples the texture vertically mirrored — flip it back, so the
