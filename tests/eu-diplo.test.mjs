@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadScripts } from './browser-scripts.mjs';
+import { settleContent } from './eu-content-support.mjs';
 
 const LAYER = ['js/eu/EUData.js', 'js/eu/EUGeography.js', 'js/eu/EURulesData.js', 'js/eu/EUPlayers.js', 'js/eu/EUBudget.js', 'js/eu/EUTrade.js', 'js/eu/EUEffects.js', 'js/eu/EURebels.js', 'js/eu/EUNpr.js', 'js/eu/EUSiege.js',
     'js/eu/EUState.js', 'js/eu/EUBot.js', 'js/eu/EUColonies.js', 'js/eu/EURules.js', 'js/eu/EUView.js'];
@@ -226,7 +227,9 @@ test('дипломатия: победитель называет условие
     state.turn.phase = 'peace'; state.turn.step = 'D';
     const res = P.Rules.apply(state, { t: 'peace', realm: 'france', term: 'board' }, { seat: 0 });
     assert.equal(res.ok, true, res.reason);
-    assert.equal(res.result.log.data.terms, 'board');
+    assert.equal(state.contentEvent.question.seat, 1, 'проигравший сам решает о Claim');
+    settleContent(P.env, state);
+    assert.equal(state.log.findLast(l => l.kind === 'peace').data.terms, 'board');
     assert.equal(state.wars.length, 0, 'война закончилась');
 });
 

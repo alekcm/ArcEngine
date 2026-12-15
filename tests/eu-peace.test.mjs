@@ -250,9 +250,12 @@ test('мир: «оставить доску» — выкуп за столицу
     state.turn.phase = 'peace'; state.turn.step = 'D';
     const r = P.Rules.apply(state, { t: 'peace', realm: state.mats[1].id, term: 'board' }, { seat: 0 });
     assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(state.contentEvent.question.seat, 1, 'проигравший выбирает послевоенные Claims');
+    settleContent(P.env, state);
+    const detail = state.log.findLast(l => l.kind === 'peace').data;
     // A sandbox realm is a plain object: an array read from it may carry another
     // realm's prototype, and deepEqual would fail on that alone. Compare text.
-    assert.equal(r.result.log.data.kept.slice().sort().join(','), 'Armagnac,Toulouse',
+    assert.equal(detail.kept.slice().sort().join(','), 'Armagnac,Toulouse',
         'провинции остались у победителя');
     assert.equal(state.mats[1].towns.some(t => t.name === 'Armagnac'), false, 'у проигравшего их больше нет');
     assert.equal(state.mats[0].towns.some(t => t.name === 'Armagnac'), true, 'у победителя они есть');
@@ -260,7 +263,7 @@ test('мир: «оставить доску» — выкуп за столицу
     assert.ok(cap, 'у Франции остались города');
     assert.ok(state.mats[0].ducats >= before, 'победитель не заплатил');
     // The printed cap: 2 x the Loser's Tax Income after the loss.
-    assert.ok(r.result.log.data.ducats <= P.Budget.taxIncome(state.mats[1]).ducats * P.Data.DIPLO.DEMAND_CAP_TAX + 0.001,
+    assert.ok(detail.ducats <= P.Budget.taxIncome(state.mats[1]).ducats * P.Data.DIPLO.DEMAND_CAP_TAX + 0.001,
         'дань не выше кэпа');
 });
 

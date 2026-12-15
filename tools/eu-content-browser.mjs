@@ -1,7 +1,7 @@
 // Real Chromium + socket-server regression. Run the server separately, then:
 // NODE_PATH=.arena/browser/node_modules node tools/eu-content-browser.mjs
 // Optional EU_BROWSER_URL, CHROMIUM_PATH and EU_BROWSER_OUT; no browser/runtime
-// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence or peace-aftermath
+// dependencies or screenshots are committed. EU_BROWSER_CASE=election, gold, trade, allied, peace, peace-sequence, peace-aftermath or peace-claims
 // runs only that saved-decision regression. This checks UI wiring, not every
 // printed alternative of every card.
 import assert from 'node:assert/strict';
@@ -49,7 +49,7 @@ function dipFixture() {
     return P;
 }
 try {
-    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath'].includes(process.env.EU_BROWSER_CASE)) {
+    if (!['election', 'gold', 'trade', 'allied', 'peace-sequence', 'peace', 'peace-aftermath', 'peace-claims'].includes(process.env.EU_BROWSER_CASE)) {
     const solo = await open();
     const ids = await solo.locator('[data-lobby-scenario] option').evaluateAll(options => options.map(o => o.value));
     assert.deepEqual(ids, ['S1-00', 'S1-01', 'S1-02', 'S1-03', 'S1-04', 'S1-05', 'S1-06', 'S2-01', 'S2-02', 'S2-03', 'S2-04', 'S2-05', 'S2-06', 'S2-07']);
@@ -728,6 +728,94 @@ try {
         await page.screenshot({ path: path.join(output, 'peace-aftermath-bot-off-map.png'), timeout: 90000 });
         note('PEACE-AFTERMATH-BOT', { actualPhaseButton: true, miniatureRemoved: true, noPhantomBoardArmy: true, unitsPreserved: true, noManpowerRefund: true });
         await page.close();
+    }
+
+    if (!process.env.EU_BROWSER_CASE || process.env.EU_BROWSER_CASE === 'peace-claims') {
+        function table() {
+            const P = contentTable(); P.s.turn.phase = 'peace'; P.s.turn.step = 'D'; P.s.turn.first = 0;
+            for (const m of Object.values(P.s.mats)) {
+                for (const k of ['claims', 'cores', 'casusBelli', 'armies', 'units', 'occupied', 'alliances', 'activeAllies', 'marriages', 'rebels', 'rebelTowns', 'rebelUnits']) m[k] = [];
+                m.prestige = 0; m.emperor = false; m.hasPassed = true; m.claimNos = {}; m.alliedManpower = 0; m.alliedUnits = 0;
+                for (const t of [...m.towns, ...m.vassals]) { t.unrest = false; delete t.occupiedBy; delete t.rebel; }
+            }
+            P.s.wars = [{ id: 'claims-war', attacker: 'austria', defender: 'france' }]; return P;
+        }
+        function hold(P, seat, names, kind = 'towns') {
+            for (const m of Object.values(P.s.mats)) for (const k of ['towns', 'vassals']) m[k] = m[k].filter(t => !names.includes(t.name));
+            for (const name of names) {
+                const p = P.get('EUGeography').province(name, P.s); P.s.mats[seat][kind].push({ name, area: p.area, size: p.size, unrest: false });
+            }
+        }
+        function occupy(P, seat, names) {
+            for (const name of names) {
+                const row = P.get('EUSiege').province(P.s, name), m = P.s.mats[seat];
+                const token = [...P.s.mats[row.seat].towns, ...P.s.mats[row.seat].vassals].find(t => t.name === name);
+                token.occupiedBy = { realm: m.id, seat, size: row.size }; m.occupied.push({ name, area: row.area, size: row.size, owner: row.owner });
+            }
+        }
+        function units(P, seat, count, where) {
+            const m = P.s.mats[seat]; m.armies = [{ id: 'army-1', where, onMap: true, units: [{ type: 'infantry', count, mercenary: false }] }];
+            m.units = m.armies.flatMap(a => a.units.map(u => ({ ...u, where: a.where })));
+        }
+        function bot(P) {
+            const m = P.s.mats[1]; m.bot = true; m.botPower = 3; m.botSpent = 2; P.s.bots[1] = { realm: m.id, level: 'Hard' };
+            hold(P, 1, ['Lisboa', 'Beira', 'Porto']); m.towns.filter(t => t.area === 'PORTUGAL').forEach(t => { t.unrest = true; });
+            return m;
+        }
+        const P = table(); units(P, 0, 4, 'AUSTRIA'); units(P, 1, 1, 'SEINE');
+        hold(P, 0, ['Tirol']); hold(P, 0, ['Sopron'], 'vassals'); hold(P, 1, ['Champagne', 'Orléans']);
+        occupy(P, 0, ['Champagne', 'Orléans']); occupy(P, 1, ['Tirol', 'Sopron']);
+        success(P.run({ t: 'peace', realm: 'france', term: 'board' })); success(answer(P, 'resolve', { pick: [] }));
+        assert.equal(P.s.contentEvent.question.seat, 1);
+        const forged = { t: 'answerEvent', event: P.s.contentEvent.id, decision: P.s.contentEvent.question.token, reward: 'resolve', targets: { pick: ['SEINE'] } };
+        const host = await open(); await load(host, P); await pause(host); await host.locator('[data-tab=events]').click();
+        assert.equal(await host.locator('[data-content-form=answerEvent]').count(), 0); assert.equal(await host.locator('[data-act=phase]').isEnabled(), false);
+        const n = await host.evaluate(() => rejections.length); await host.evaluate(cmd => EUNet.send(cmd), forged); await host.waitForFunction(n => rejections.length > n, n);
+        const owner = await open(); await owner.evaluate(code => EUNet.join(code, 'Claim owner'), await host.evaluate(() => EUNet.code));
+        await owner.waitForFunction(() => EUNet.seat === 1 && EUGame3D.view?.eventResolution?.decision); await pause(owner);
+        const form = owner.locator('[data-content-form=answerEvent]'), picks = form.locator('[data-content-target=pick]');
+        assert.equal(await picks.count(), 2);
+        assert.deepEqual((await picks.nth(0).locator('option').evaluateAll(options => options.map(o => o.value))).sort(), ['', 'LOIRE', 'SEINE']);
+        await picks.nth(0).selectOption('LOIRE'); await picks.nth(1).selectOption('SEINE');
+        await owner.screenshot({ path: path.join(output, 'peace-claims-private-owner.png'), timeout: 90000 });
+        await intent(owner, () => form.locator('button[type=submit]').click());
+        await host.waitForFunction(() => !EUGame3D.view.eventResolution);
+        assert.deepEqual(await host.evaluate(() => EUGame3D.view.mats[1].claims), ['LOIRE', 'SEINE']);
+        assert.deepEqual(await host.evaluate(() => EUGame3D.view.mats[0].claims), []);
+        assert.equal(await owner.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+        note('PEACE-CLAIMS-OWNER', { loadedNonhostChoice: true, private: true, hostForgeryRejected: true, optionalAreaSelectors: true, actualForm: true, noHumanBotReward: true });
+        await owner.close(); await host.close();
+
+        const B = table(), b = bot(B); units(B, 0, 4, 'AUSTRIA'); units(B, 1, 1, 'SEINE');
+        hold(B, 1, ['Champagne', 'Orléans']); occupy(B, 0, ['Champagne', 'Orléans']);
+        b.claims = ['PORTUGAL', 'IRELAND', 'SAXONY', 'MEXICO', 'NEW ENGLAND', 'TIROL']; b.claimNos = Object.fromEntries(b.claims.map((a, i) => [a, i + 1]));
+        const victor = await open(); await load(victor, B); await pause(victor); await victor.locator('[data-tab=events]').click();
+        await intent(victor, () => victor.locator('[data-peace-realm=france] [data-peace-term=board]').click());
+        await victor.waitForFunction(() => !EUGame3D.view.wars.length && !EUGame3D.view.eventResolution);
+        const result = await victor.evaluate(() => {
+            const m = EUGame3D.view.mats[1]; return { claims: m.claims, numbers: m.claimNos, cores: m.cores, spent: m.botSpent, power: m.botPower,
+                prestige: m.prestige, unrest: m.towns.filter(t => t.area === 'PORTUGAL' && t.unrest).map(t => t.name), phase: EUGame3D.view.turn.phase };
+        });
+        assert.deepEqual(result, { claims: ['IRELAND', 'SAXONY', 'NEW ENGLAND', 'TIROL', 'SEINE'], numbers: { IRELAND: 2, SAXONY: 3, 'NEW ENGLAND': 5, TIROL: 6, SEINE: 4 },
+            cores: ['PORTUGAL'], spent: 3, power: 3, prestige: 2, unrest: ['Porto'], phase: 'peace' });
+        assert.equal(await victor.locator('[data-content-form=answerEvent]').count(), 0);
+        note('PEACE-CLAIMS-BOT-LOSER', { humanEnforcedBoardButton: true, oneLostClaim: true, numberedShieldReused: true, colonialClaimPreserved: true, coreCostAvailablePower: true, twoUnrestTwoPrestige: true });
+        await victor.close();
+
+        const A = table(), a = bot(A); a.claims = ['PORTUGAL']; a.claimNos = { PORTUGAL: 6 };
+        a.towns.find(t => t.name === 'Porto').unrest = false; units(A, 1, 3, 'PORTUGAL'); const available = a.manpowerAvailable;
+        const auto = await open(); await load(auto, A); await pause(auto); await auto.locator('[data-tab=events]').click();
+        assert.match(await auto.locator('[data-act=phase]').innerText(), /Автоматический/);
+        await intent(auto, () => auto.locator('[data-act=phase]').click()); await auto.waitForFunction(() => EUGame3D.view.peace.resolution.complete);
+        assert.deepEqual(await auto.evaluate(() => {
+            const m = EUGame3D.view.mats[1]; return { claims: m.claims, cores: m.cores, prestige: m.prestige, spent: m.botSpent, power: m.botPower,
+                unrest: m.towns.filter(t => t.area === 'PORTUGAL' && t.unrest).length, where: m.armies[0].where, onMap: m.armies[0].onMap,
+                units: m.armies[0].units[0].count, available: m.manpowerAvailable };
+        }), { claims: [], cores: ['PORTUGAL'], prestige: 1, spent: 3, power: 3, unrest: 0, where: 'NOT ON MAP', onMap: false, units: 3, available });
+        assert.equal(await auto.evaluate(() => EUWorld3D._tokens.some(t => t.meta.type === 'army' && t.meta.realm === 'france')), false);
+        await auto.evaluate(() => EUWorld3D.scene.render()); await auto.screenshot({ path: path.join(output, 'peace-claims-automatic-aftermath.png'), timeout: 90000 });
+        note('PEACE-CLAIMS-AUTOMATIC', { realPhaseButton: true, whitePenaltyAndClaimReward: true, lastAvailablePower: true, reliefBeforeD4: true, onlyMiniatureRemoved: true });
+        await auto.close();
     }
 
     assert.deepEqual(errors, []); note('PASS', { errors: 0 });

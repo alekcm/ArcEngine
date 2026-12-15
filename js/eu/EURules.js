@@ -6557,7 +6557,6 @@ EURules.add('callToArms', {
         if (!hasToken(mat, 'alliances', cmd.realm)) {
             return { ok: false, reason: 'с этой державой нет союза' };
         }
-        if (mat.bot) return { ok: false, reason: 'боты не получают союзные отряды' };
         if ((mat.activeAllies || []).some(a => (a.realm || a) === cmd.realm)) return { ok: false, reason: 'союзник уже активирован' };
         const war = state.pendingWar && state.pendingWar.of === mat.id ? state.pendingWar : null;
         const defensive = !!cmd.defensive;
@@ -6588,14 +6587,15 @@ EURules.add('callToArms', {
             }
             return false;
         };
-        const nearEnemy = !!enemy && adjacent(cmd.realm, enemy);
-        if (!nearEnemy && !adjacent(cmd.realm, mat.id)) {
+        const botNeighbours = mat.bot && enemy ? new Set([...scriptAreas(state, enemy), ...scriptAdjacent(state, scriptAreas(state, enemy), true)]) : null;
+        const nearEnemy = !!enemy && (botNeighbours ? scriptAreas(state, cmd.realm).some(a => botNeighbours.has(a)) : adjacent(cmd.realm, enemy));
+        if (!nearEnemy && (mat.bot || !adjacent(cmd.realm, mat.id))) {
             return { ok: false, reason: 'союзник не граничит ни с вами, ни с новым врагом' };
         }
 
         // The Influence price: 2 Offensive, 1 Defensive, per NPR Ally.
         const fixed = scenarioOf(state)?.rules?.permanentAlliance || [];
-        const price = fixed.includes(mat.id) && fixed.includes(cmd.realm) ? 0 : defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
+        const price = !mat.bot && fixed.includes(mat.id) && fixed.includes(cmd.realm) ? 0 : defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
         const allyAreas = new Set(EUNpr.areaNames(state, cmd.realm));
         const named = new Set((Array.isArray(cmd.influence) ? cmd.influence : [...allyAreas].map(area => ({ area })))
             .map(row => String(EUGeography.areaName(row.area, state) || '').toUpperCase())
@@ -6609,7 +6609,12 @@ EURules.add('callToArms', {
                 return { ok: false, reason: `в названных областях только ${held} влияния, нужно ${price}` };
             }
         }
-        const paid = removeInfluence(state, mat, price, named.size ? named : null);
+        const paid = mat.bot ? { removed: 0, areas: [] } : removeInfluence(state, mat, price, named.size ? named : null);
+        if (mat.bot) for (const area of [...named].sort((a, b) => a.localeCompare(b))) {
+            const part = removeInfluence(state, mat, price - paid.removed, new Set([area]));
+            paid.removed += part.removed; paid.areas.push(...part.areas);
+            if (paid.removed === price) break;
+        }
         if (paid.removed < price) {
             return { ok: false, reason: `нужно ${price} влияния за союзника` };
         }
@@ -6620,18 +6625,24 @@ EURules.add('callToArms', {
         // "Add NPR Units to your Available Manpower equal to ½ of the Tax Value of
         // all Provinces Owned by that NPR Ally and their Vassals (max. 5 Units)."
         const tax = EUNpr.strength(state, cmd.realm);
-        const units = Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.ceil(tax * EURulesData.DIPLO.CTA_HALF));
+        const units = mat.bot ? 0 : Math.min(EURulesData.DIPLO.CTA_MAX_UNITS, Math.ceil(tax * EURulesData.DIPLO.CTA_HALF));
         // The Allied Units land in Available Manpower; the Reserve is read from
         // the mat, and an untouched mat has no number of its own yet (EUBudget
         // falls back to the printed setup), so the gain is applied to that number.
-        const reserve = EUBudget.reserve(mat);
-        mat.alliedUnits = (mat.alliedUnits || 0) + units;
-        mat.alliedManpower = (mat.alliedManpower || 0) + units;
-        mat.alliedStrength = { ...(mat.alliedStrength || {}), [cmd.realm]: tax };
-        mat.manpowerAvailable = reserve.available + units;
+        if (mat.bot) {
+            // Solo pp.5/10: a valid NPR CtA costs 1/2 Influence and gains
+            // 2 Bot Power, NOT Allied Units or the human adjacency MIL.
+            mat.botPower = (mat.botPower || 0) + EURulesData.BOT.CTA_POWER;
+        } else {
+            const reserve = EUBudget.reserve(mat);
+            mat.alliedUnits = (mat.alliedUnits || 0) + units;
+            mat.alliedManpower = (mat.alliedManpower || 0) + units;
+            mat.alliedStrength = { ...(mat.alliedStrength || {}), [cmd.realm]: tax };
+            mat.manpowerAvailable = reserve.available + units;
+        }
         // "Gain 1 Military Power if the NPR Ally is adjacent to a new Enemy."
-        const mp = nearEnemy ? EURulesData.DIPLO.CTA_ADJACENT_MP : 0;
-        mat.monarch.mil = (mat.monarch.mil || 0) + mp;
+        const mp = !mat.bot && nearEnemy ? EURulesData.DIPLO.CTA_ADJACENT_MP : 0;
+        if (mp) mat.monarch.mil = (mat.monarch.mil || 0) + mp;
 
         // The NPR joins the War on your side: War tokens against the Enemy.
         const foes = defensive
@@ -6649,7 +6660,7 @@ EURules.add('callToArms', {
         }
         return { ok: true, log: { kind: 'cta', data: {
             seat: ctx.seat, ally: cmd.realm, defensive, price, spent: paid.areas, units, tax, mp,
-            active: true, adjacent: nearEnemy } } };
+            active: true, adjacent: nearEnemy, ...(mat.bot ? { botPower: EURulesData.BOT.CTA_POWER } : {}) } } };
     },
 });
 
@@ -7150,7 +7161,9 @@ function ensurePeaceResolution(state) {
         }
         peaceTruce(state, ids[0], ids[1]);
         state.peace.resolution.automatic.push(ids);
-        EURules.log(state, { kind: 'peace', data: { realm: ids[1], from: ids[0], terms: 'white', automatic: true, returned: [] } }, seatOfRealm(state, ids[0]));
+        const botAftermath = peaceParticipantOrder(state, groups, ids[0]).map(id => matOf(state, id)).filter(m => m?.bot)
+            .map(m => settleBotPeaceClaims(state, m));
+        EURules.log(state, { kind: 'peace', data: { realm: ids[1], from: ids[0], terms: 'white', automatic: true, returned: [], botAftermath } }, seatOfRealm(state, ids[0]));
     }
     returnAlliedAtPeace(state);
     syncPeaceResolution(state);
@@ -7447,6 +7460,153 @@ function peaceClaims(state, mat, areas) {
         { op: 'unrest', remove: true, count: EURulesData.DIPLO.CLAIM_UNREST, selector: { kind: 'towns', owner: mat.id, areas: [area], vassals: true } },
     ]));
 }
+/** The settling PR first, then the other PRs in actual Turn order. NPRs
+ * have no imaginary mat or private decision, and an annexed Bot gets no Claim. */
+function peaceParticipantOrder(state, groups, actor) {
+    const participants = new Set(groups.flat());
+    return [actor, ...playOrder(state).map(seat => state.mats[seat]?.id)].filter((id, i, all) => id && participants.has(id) && all.indexOf(id) === i);
+}
+function peaceTerritorySteps(state, groups, before, detail, actor) {
+    const ids = peaceParticipantOrder(state, groups, actor), after = EUSiege.provinces(state), kept = new Set(detail.kept), steps = [];
+    for (const id of ids) {
+        const mat = matOf(state, id); if (!mat) continue;
+        const gained = after.filter(p => kept.has(p.name) && EUSiege.lawfulRealm(state, p) === id);
+        // Both human PRs retaining Provinces may discard their Claim for
+        // Unrest relief. Bots use their own mandatory node-18 test instead.
+        if (!mat.bot && gained.length) steps.push({ op: 'each', who: id, steps: peaceClaims(state, mat, gained.map(p => p.area)) });
+    }
+    for (const id of ids) {
+        const mat = matOf(state, id); if (!mat || !after.some(p => EUSiege.lawfulRealm(state, p) === id)) continue;
+        const lost = before.filter(p => kept.has(p.name) && EUSiege.lawfulRealm(state, p) === id
+            && (!mat.bot || p.kind !== 'vassal') && after.some(now => now.name === p.name && EUSiege.lawfulRealm(state, now) !== id));
+        if (lost.length) steps.push({ op: 'each', who: id, steps: [{ op: 'peaceLostClaims', areas: [...new Set(lost.map(p => p.area))],
+            label: 'Претензии после мира: выберите утраченные области, где хотите поставить Claim (можно отказаться).' }] });
+    }
+    for (const id of ids) if (matOf(state, id)?.bot) steps.push({ op: 'each', who: id, steps: [{ op: 'botPeaceClaims' }] });
+    return steps;
+}
+function claimAreas(state, mat) {
+    return [...new Set((mat.claims || []).map(a => EUGeography.areaName(a, state)).filter(Boolean))];
+}
+function discardClaimToken(state, mat, area) {
+    const canonical = a => EUGeography.areaName(a, state);
+    const had = (mat.claims || []).some(a => canonical(a) === area);
+    mat.claims = (mat.claims || []).filter(a => canonical(a) !== area);
+    for (const key of Object.keys(mat.claimNos || {})) if (canonical(key) === area) delete mat.claimNos[key];
+    return had;
+}
+function peaceAreaTax(state, area, rows = EUSiege.provinces(state)) {
+    const provinces = new Map(rows.filter(p => p.area === area).map(p => [p.name, p]));
+    return [...provinces.values()].reduce((n, p) => n + EUSiege.taxValue(p), 0);
+}
+function humanClaimRoom(mat) {
+    return Math.max(0, EURulesData.DIPLO.CLAIM_TOKENS - (mat.claims || []).length - (mat.cores || []).length - (mat.casusBelli || []).length);
+}
+/** Solo p.4: normalize only number metadata; do not renumber valid shields or
+ * invent a seventh one. An older save may omit the numbers on setup Claims. */
+function numberBotClaims(state, mat) {
+    const areas = claimAreas(state, mat), used = new Set(), nos = {};
+    for (const area of areas) {
+        const key = Object.keys(mat.claimNos || {}).find(a => EUGeography.areaName(a, state) === area), n = Number(mat.claimNos?.[key]);
+        if (Number.isInteger(n) && n > 0 && n <= EURulesData.BOT.CLAIM_LIMIT && !used.has(n)) { nos[area] = n; used.add(n); }
+    }
+    for (const area of areas) if (!nos[area]) for (let n = 1; n <= EURulesData.BOT.CLAIM_LIMIT; n++) {
+        if (!used.has(n)) { nos[area] = n; used.add(n); break; }
+    }
+    mat.claimNos = nos;
+}
+/** Token reuse has its own printed preference, NOT the Military targeting die.
+ * Colonial Claims are protected; this is not a bonus Claim in the supply. */
+function botClaimToReuse(state, mat) {
+    const rows = EUSiege.provinces(state), colonial = new Set(EUColonies.colonialClaims(state, mat));
+    const areas = claimAreas(state, mat), distant = areas.filter(a => EUGeography.area(a, state)?.distant && !colonial.has(a));
+    const main = areas.filter(a => !EUGeography.area(a, state)?.distant), pool = distant.length ? distant : main;
+    if (!pool.length) return null;
+    const capital = mat.towns?.find(t => t.capital)?.area || mat.capital || EUGeography.capitalAreaFor(EUPlayers.realm(mat.id), state);
+    const cap = EUGeography.areaName(capital, state), graph = peaceRelocationGraph(state), distances = new Map();
+    const distance = area => {
+        if (!distances.has(area)) distances.set(area, nearestPeaceAreas(state, area, new Set([cap]), graph).distance ?? Infinity);
+        return distances.get(area);
+    };
+    return pool.sort((a, b) => (distant.length ? 0 : peaceAreaTax(state, a, rows) - peaceAreaTax(state, b, rows))
+        || (distance(a) === distance(b) ? 0 : distance(a) > distance(b) ? -1 : 1) || a.localeCompare(b))[0];
+}
+function placePeaceClaim(state, mat, area) {
+    if (!area || EURules.isOffLimits(state, area) || [...(mat.claims || []), ...(mat.cores || [])].some(a => EUGeography.areaName(a, state) === area)) return null;
+    let removed = null;
+    if (mat.bot) {
+        // A legacy overfull supply must not produce yet another shield. Do
+        // not silently discard unrelated historical Claims to repair a save.
+        if (claimAreas(state, mat).length > EURulesData.BOT.CLAIM_LIMIT) return null;
+        numberBotClaims(state, mat);
+        if (claimAreas(state, mat).length === EURulesData.BOT.CLAIM_LIMIT) {
+            removed = botClaimToReuse(state, mat);
+            if (!removed) return null;
+            discardClaimToken(state, mat, removed);
+        }
+    } else if (!humanClaimRoom(mat)) return null;
+    const result = applyTokenStep(state, mat, { field: 'claim', area, amount: 1 });
+    if (result.refused) throw new Error(result.refused);
+    if (mat.bot) numberBotClaims(state, mat);
+    return { area, ...(mat.bot ? { number: mat.claimNos[area] } : {}), reused: removed };
+}
+function scriptPeaceLostClaims(state, task, selected) {
+    const mat = matOf(state, task.who), s = task.step, p = state.contentEvent;
+    const areas = [...new Set(s.areas.map(a => EUGeography.areaName(a, state)).filter(a => a && !EURules.isOffLimits(state, a)))]
+        .filter(a => ![...(mat.claims || []), ...(mat.cores || [])].some(c => EUGeography.areaName(c, state) === a));
+    if (mat.bot) {
+        const rows = EUSiege.provinces(state);
+        const picks = areas.sort((a, b) => peaceAreaTax(state, b, rows) - peaceAreaTax(state, a, rows) || a.localeCompare(b))
+            .slice(0, EURulesData.BOT.PEACE_NEW_CLAIMS);
+        p.steps.push({ op: 'peaceLostClaims', who: mat.id, added: picks.map(a => placePeaceClaim(state, mat, a)).filter(Boolean) });
+        return;
+    }
+    const count = Math.min(areas.length, humanClaimRoom(mat));
+    if (selected) {
+        if (selected.length > count || new Set(selected).size !== selected.length || selected.some(a => !areas.includes(a))) throw new Error('недопустимые претензии после мира');
+        p.steps.push({ op: 'peaceLostClaims', who: mat.id, added: selected.map(a => placePeaceClaim(state, mat, a)) });
+    } else if (count) scriptTargetQuestion(state, task, areas.map(id => ({ id, label: id })), count, { optional: true });
+}
+/** §2 Own is stricter than lawful ownership: NO Vassal, Rebel Town or Enemy
+ * Occupation. Check every printed Province, not just whichever rows survived
+ * on a partially conquered mat. Unrest alone does not negate Ownership. */
+function botOwnsPeaceArea(state, mat, area) {
+    if (EURules.isOffLimits(state, area)) return false;
+    const names = areaProvinces(state, area), territory = EUGeography.area(area, state)?.territory;
+    const targets = names.length ? names : territory ? [area] : [];
+    const rebels = new Set([...(mat.rebels || []), ...(mat.rebelTowns || [])].map(t => typeof t === 'string' ? t : t.name));
+    return targets.length > 0 && targets.every(name => !(mat.vassals || []).some(t => t.name === name)
+        && [...(mat.towns || []), ...(mat.colonies || [])].some(t => (t.name || t.area) === name && !t.rebel && !t.occupiedBy && !rebels.has(name)));
+}
+/** Solo p.15 node 18. Called once per concluded Peace, including Automatic
+ * White and a HUMAN enforcing terms on a Bot. No Action/Turn, no RNG, no
+ * reuse of p.14 botCore (that chart's Core is free and may replace one). */
+function settleBotPeaceClaims(state, mat) {
+    const B = EURulesData.BOT, rows = EUSiege.provinces(state), result = { realm: mat.id, removed: [], cores: [], prestige: 0, power: 0 };
+    const areas = claimAreas(state, mat).filter(a => botOwnsPeaceArea(state, mat, a))
+        .sort((a, b) => peaceAreaTax(state, b, rows) - peaceAreaTax(state, a, rows) || a.localeCompare(b));
+    for (const area of areas) {
+        if (!discardClaimToken(state, mat, area)) continue;
+        const towns = [...(mat.towns || []), ...(mat.colonies || [])].filter(t => EUGeography.areaName(t.area, state) === area && EURebels.row(t).counted)
+            .sort((a, b) => EUSiege.taxValue({ size: b.size || b.type }) - EUSiege.taxValue({ size: a.size || a.type }) || (a.name || a.area).localeCompare(b.name || b.area));
+        const unrest = towns.slice(0, B.PEACE_CLAIM_UNREST).map(t => { t.unrest = false; return t.name || t.area; });
+        mat.prestige = (mat.prestige || 0) + B.PEACE_CLAIM_PRESTIGE; result.prestige += B.PEACE_CLAIM_PRESTIGE;
+        result.removed.push({ area, unrest });
+        const names = areaProvinces(state, area), alreadyCore = names.length && names.every(name => missionIsCore(state, name, mat.id));
+        if ((mat.cores || []).length >= B.PEACE_CORE_MAX || (mat.botPower || 0) - (mat.botSpent || 0) < B.PEACE_CORE_POWER
+            || (mat.cores || []).some(a => EUGeography.areaName(a, state) === area) || alreadyCore) continue;
+        const placed = applyContentPlan(state, mat, [{ op: 'core', area }]);
+        if (!placed.ok || !(mat.cores || []).includes(area)) throw new Error('не удалось разместить Core после мира');
+        mat.botSpent = (mat.botSpent || 0) + B.PEACE_CORE_POWER; result.power += B.PEACE_CORE_POWER;
+        // §7.6 displaces DNPR/Core tokens. Footnote 5 additionally removes
+        // OTHER BOTS' physical Claims, but not human Claims or other Areas.
+        for (const name of names.length ? names : [area]) if (state.dnprLand) delete state.dnprLand[name];
+        const claims = [];
+        for (const other of Object.values(state.mats || {})) if (other !== mat && other.bot && discardClaimToken(state, other, area)) claims.push(other.id);
+        result.cores.push({ area, removedBotClaims: claims });
+    }
+    return result;
+}
 function beginPeaceChoices(state, seat, detail, steps) {
     if (!steps.length && !state.alliedReturnQueue?.length) return { ok: true, log: { kind: 'peace', data: detail } };
     state.contentEvent = { version: EURulesData.EVENT.SCRIPT_VERSION, source: 'peace', id: 'PEACE:' + (state.seq + 1),
@@ -7480,6 +7640,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
         const victory = warVictory(state, war), other = matOf(state, enemy), allRows = EUSiege.provinces(state);
         const separate = victory.kind === 'total' || term === 'succession';
         const groups = separate ? [[mat.id], [enemy]] : alliedPeaceSides(state, war);
+        const settledGroups = groups.map(group => group.slice());
         const enemyIds = groups.find(g => g.includes(enemy));
         const targetIds = ['vassalization', 'conversion'].includes(term) ? enemyIds.filter(id => !peaceTermReason(state, war, mat.id, id, term)) : [enemy];
         const detail = { seat, realm: enemy, terms: term, untilRound: state.turn.round + EURulesData.DIPLO.TRUCE_PHASES,
@@ -7512,6 +7673,7 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
             // unrelated wars/occupations must survive this resolution.
             if (!other) for (const w of (state.wars || []).slice()) if ([w.attacker, w.defender].includes(enemy)) {
                 const foe = w.attacker === enemy ? w.defender : w.attacker, side = [foe, ...(matOf(state, foe)?.activeAllies || []).map(a => a.realm || a)];
+                settledGroups.push(side);
                 for (const row of allRows) if (row.occupiedBy && acrossAlliedPeace([[enemy], side], EUSiege.lawfulRealm(state, row), row.occupiedBy.realm)) returned(row);
                 state.wars = state.wars.filter(x => x !== w);
                 const m = matOf(state, foe); if (m) m.prestige = (m.prestige || 0) - EURulesData.DIPLO.WHITE_PRESTIGE;
@@ -7619,13 +7781,13 @@ function resolvePeaceTerms(state, war, mat, enemy, term, cmd = {}, botPlan = nul
         if (detail.kept.length) {
             const gained = detail.kept.filter(name => mat.towns.some(t => t.name === name) || mat.vassals.some(t => t.name === name));
             mat.missionPeace = [...new Set([...(mat.missionPeace || []), ...gained])];
-            if (!botPlan) steps.push(...peaceClaims(state, mat, gained.map(name => allRows.find(r => r.name === name)?.area).filter(Boolean)));
             if (botPlan && ['annexation', 'board'].includes(term)) {
                 const gain = gained.filter(name => term === 'annexation' || missionIsCore(state, name, lawful.get(name), true))
                     .reduce((n, name) => n + EUSiege.taxValue(allRows.find(r => r.name === name)), 0);
                 mat.prestige = (mat.prestige || 0) + gain; detail.prestige += gain;
             }
         }
+        steps.push(...peaceTerritorySteps(state, settledGroups, allRows, detail, mat.id));
         returnAlliedAtPeace(state);
         if (state.contentEvent?.source === 'peaceOffer') {
             state.contentEvent.peace = detail;
@@ -14490,6 +14652,7 @@ function scriptAnswer(state, cmd, bot = false) {
         scriptQueue(state, chosen.steps, task);
     } else if (q.kind === 'targets') {
         if (s.op === 'returnAlliedUnits' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры возврата союзных отрядов');
+        if (s.op === 'peaceLostClaims' && (cmd.reward !== 'resolve' || cmd.action)) throw new Error('лишние параметры претензий после мира');
         const values = cmd.targets?.pick || (q.optional ? [] : null);
         if (!Array.isArray(values) || (q.optional ? values.length > q.count : values.length !== q.count)
             || values.length < (q.minimum || 0) || values.some(v => !q.choices.some(c => c.id === v)) || !q.repeated && new Set(values).size !== values.length
@@ -14516,8 +14679,8 @@ function scriptView(state, seat) {
     const label = q.task.step.label || card.options?.find(o => o.key === p.option)?.text || card.text || card.title;
     const variants = q.kind === 'choice' ? q.choices.map(c => ({ id: c.id,
         label: c.label || (q.task.step.main ? (card.options.find(o => o.key === c.id)?.text || c.id) : c.id === 'yes' ? 'Выполнить' : c.id === 'no' ? 'Отказаться' : c.steps.map(s => s.label || s.op).join('; ')), choices: [] }))
-        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : label,
-            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : label,
+        : q.kind === 'targets' ? [{ id: 'resolve', label: q.task.step.op === 'returnAlliedUnits' ? 'Вернуть союзные отряды' : q.task.step.op === 'peaceLostClaims' ? 'Послевоенные претензии' : label,
+            choices: [{ key: 'pick', label: q.task.step.op === 'returnAlliedUnits' ? 'Отряды к возврату: ' + q.count : q.task.step.op === 'peaceLostClaims' ? 'Области: до ' + q.count : label,
             count: q.count, repeated: q.repeated, optional: q.optional, minimum: q.minimum || 0, options: q.choices.map(c => c.id), labels: Object.fromEntries(q.choices.map(c => [c.id, c.label])) }] }]
             : q.kind === 'legacy' ? [{ id: 'resolve', label, choices: q.targets }]
                 : scriptSpecialView(state, q);
@@ -14707,6 +14870,8 @@ function scriptSimpleEffect(state, task) {
     }
     const s = task.step, mat = matOf(state, task.who), p = state.contentEvent, mem = scriptMemory(state, task);
     if (s.op === 'peaceRelocate') { scriptPeaceRelocate(state, task); return true; }
+    if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task); return true; }
+    if (s.op === 'botPeaceClaims') { if (mat?.bot) p.steps.push({ op: s.op, ...settleBotPeaceClaims(state, mat) }); return true; }
     if (s.op === 'returnAlliedUnits') { scriptAlliedReturn(state, task); return true; }
     if (s.op === 'peaceAlliance') {
         if (mat && scriptTokenEligible(state, task, s.realm, 'alliance', {})) scriptQueue(state, [peaceChoice('Заключить союз с ' + realmTitle(s.realm) + '?', [
@@ -15300,6 +15465,7 @@ function scriptSpecialEffect(state, task) {
 }
 function scriptExtendedSelection(state, task, selected) {
     const s = task.step, mat = matOf(state, task.who), mem = scriptMemory(state, task), p = state.contentEvent;
+    if (s.op === 'peaceLostClaims') { scriptPeaceLostClaims(state, task, selected); return true; }
     if (s.op === 'power') { for (const field of selected) scriptApplyGain(state, task, { [field]: 1 }); return true; }
     if (s.op === 'removeCardinals') { const curia = curiaOf(state); curia.track = curia.track.filter((_, i) => !selected.includes(String(i))); while (curia.track.length < EURules.curiaSlots(state)) curia.track.push(null); syncCardinalCounts(state); if (s.secondary) p.secondary.done.push({ symbol: s.secondary, removed: selected }); return true; }
     if (['disband', 'disbandEnemies', 'casualties'].includes(s.op)) {
@@ -15792,14 +15958,15 @@ function scriptWarFlow(state, task) {
         const from = matOf(state, task.who); if (!from) return true;
         const enemy = from.id === war.attacker ? war.defender : war.attacker;
         for (const ally of from.alliances || []) {
-            if (ally === enemy || warBetween(state, ally, enemy)) continue;
+            if (ally === enemy || warBetween(state, ally, enemy) || (from.activeAllies || []).some(a => (a.realm || a) === ally)) continue;
             const allyMat = matOf(state, ally);
             if (!s.defensive && (allyMat?.alliances || []).includes(enemy) || s.nprOnly && allyMat) continue;
             if (!allyMat && missionRealmAtWar(state, ally)) continue;
             const spec = { war: war.id, from: from.id, ally, defensive: s.defensive };
             if (!allyMat) {
-                const neighbours = new Set([...scriptAreas(state, from.id), ...scriptAdjacent(state, scriptAreas(state, from.id), true), ...scriptAreas(state, enemy), ...scriptAdjacent(state, scriptAreas(state, enemy), true)]);
-                const cost = scenarioOf(state)?.rules?.permanentAlliance?.includes(from.id) && scenarioOf(state).rules.permanentAlliance.includes(ally) ? 0 : s.defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
+                const nearCaller = from.bot ? [] : [...scriptAreas(state, from.id), ...scriptAdjacent(state, scriptAreas(state, from.id), true)];
+                const neighbours = new Set([...nearCaller, ...scriptAreas(state, enemy), ...scriptAdjacent(state, scriptAreas(state, enemy), true)]);
+                const cost = !from.bot && scenarioOf(state)?.rules?.permanentAlliance?.includes(from.id) && scenarioOf(state).rules.permanentAlliance.includes(ally) ? 0 : s.defensive ? EURulesData.DIPLO.CTA_DEFENSIVE : EURulesData.DIPLO.CTA_OFFENSIVE;
                 if (!scriptAreas(state, ally).some(a => neighbours.has(a)) || scriptAreas(state, ally).reduce((n, a) => n + influenceIn(from, a), 0) < cost) continue;
             }
             q(ask([{ id: 'yes', label: 'Позвать союзника · ' + realmTitle(ally), steps: [fx('eventCtA', spec)] }, { id: 'no', label: 'Не звать', steps: [] }]));

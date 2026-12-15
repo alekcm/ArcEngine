@@ -286,6 +286,13 @@ const EURulesData = {
         // Area and score 2 [Prestige]".
         PEACE_CLAIM_UNREST: 2,
         PEACE_CLAIM_PRESTIGE: 2,
+        PEACE_NEW_CLAIMS: 1,
+        PEACE_CORE_MAX: 2,
+        PEACE_CORE_POWER: 1,
+        // Solo p.4: shields numbered 1–6; 7–8 are reserved for Cores.
+        CLAIM_LIMIT: 6,
+        // Solo pp.5/10: NPR Defensive/Offensive CtA grants Power, not Units.
+        CTA_POWER: 2,
         // Node 14: "Any Bot returning Capital to Enemy gains 2 [Prestige] and 4
         // [Bot Power]."
         PEACE_CAPITAL_PRESTIGE: 2,
@@ -1013,6 +1020,8 @@ const EURulesData = {
         SUCCESSION_INFLUENCE: 4,
         ANNEX_ALLY_PRESTIGE: 2,
         CLAIM_UNREST: 2,
+        // §23: six Claim/Core plus two Claim/CB tokens share the PR supply.
+        CLAIM_TOKENS: 8,
         CONVERSION_INFLUENCE: 2,
         // terms "Vassalization": Influence added to the Loser's Realm.
         VASSAL_INFLUENCE: 2,
