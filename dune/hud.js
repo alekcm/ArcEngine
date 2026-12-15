@@ -1,8 +1,11 @@
-/* hud.js — the screen interface of the 3D Dune table, modeled on the EU client:
-   a top bar with the active house, its resources and the phase track; a left
-   column with the seats and the current action prompt; a right column with the
-   turn inspector and the chronicle; a bottom action bar; the setup lobby, help
-   and toast. All visuals live in dune/table.css, all game facts in game.js. */
+/* hud.js — the DOM overlay for the 3D Dune table. The layout follows the EU
+   campaign table (f5f951b js/eu/EUView.js + assets/eu/overlay.css): a printed
+   parchment sheet in the header with the round and the nine phases, a resource
+   strip, a right sheet with the selected territory and the homeworld fields,
+   a bottom-left sheet with the factions, a bottom sheet with the turn sheet
+   (phase description, the phase's action card and the chronicle) and a
+   compact centered lobby sheet. Styling is in dune/table.css; facts come from
+   game.js. */
 
 const DuneHud = {
   root: null,
@@ -17,11 +20,21 @@ const DuneHud = {
       <div id="dune-labels"></div>
 
       <div id="dune-top">
-        <div id="dune-realm" class="panel">
-          <div class="swatch" data-swatch></div>
-          <div>
-            <div class="rname" data-realm>Стол Арракиса</div>
-            <div class="ryear"><span data-epithet>Военный совет не собран</span> · раунд <b id="roundValue">01 / 10</b> · фаза <span id="phaseIndex">01 / 09</span></div>
+        <div id="dune-top-left">
+          <div class="panel">
+            <div id="dune-round">
+              <div class="rlabel"><b id="roundValue">01 / 10</b><span>Раунд</span></div>
+              <div id="dune-realm">
+                <div class="swatch" data-swatch></div>
+                <div>
+                  <div class="rname" data-realm>Партия не начата</div>
+                  <div class="ryear" data-epithet>Военный совет не собран</div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="panel" style="display:flex;align-items:center;min-width:0">
+            <div id="phaseTrack" role="tablist" aria-label="Фазы раунда"></div>
           </div>
         </div>
         <div id="dune-stats" class="panel">
@@ -31,65 +44,69 @@ const DuneHud = {
           <div class="stat"><div class="v" id="tankValue">—</div><div class="l">Баки</div></div>
           <div class="stat"><div class="v" id="bankValue">564</div><div class="l">Банк</div></div>
         </div>
-        <div id="dune-phases" class="panel"><nav class="phase-track" id="phaseTrack" aria-label="Фазы раунда"></nav></div>
-        <div id="dune-tools" class="panel">
-          <button id="centerMap" class="btn-quiet" title="Вернуть камеру на Арракис" aria-label="Центр карты">Центр</button>
-          <button id="helpOpen" class="btn-quiet" title="Подсказка и клавиши" aria-label="Помощь">?</button>
-          <button id="saveGame" class="btn-quiet" title="Сохранить партию в файл" aria-label="Сохранить">Файл</button>
+      </div>
+
+      <div id="dune-side">
+      <div id="dune-info" class="panel">
+        <h3 id="territoryName">Ничего не выбрано</h3>
+        <p class="meta" id="territoryMeta">Укажите область на карте</p>
+        <div id="territoryInfo"></div>
+        <div id="territoryTags"></div>
+        <small id="selectionNote"></small>
+        <div class="section-rule"><span>Родные миры</span><small>порог · занятие</small></div>
+        <div id="homeworldList"></div>
+      </div>
+
+      <div id="dune-hand" class="panel">
+        <h3 class="eyebrow" style="margin-bottom:4px">Военный совет</h3>
+        <h3>Фракции</h3>
+        <div id="seatList"></div>
+        <small id="activeSeatNote"></small>
+      </div>
+
+      <div id="dune-events" class="panel">
+        <div id="dune-turn-head">
+          <h3 id="phaseTitle">Подготовка</h3>
+          <span class="phase-index" id="phaseIndex">01 / 09</span>
+        </div>
+        <p class="phase-desc" id="phaseDescription"></p>
+        <div class="columns">
+          <div>
+            <div class="col-title" id="phaseActionTitle">Действия фазы</div>
+            <div id="phaseActionPanel"></div>
+          </div>
+          <div>
+            <div class="log-tabs">
+              <button class="btn-quiet active" data-dock="log">Хроника <span id="logCount">0</span></button>
+              <button class="btn-quiet" data-dock="reference">Памятка</button>
+            </div>
+            <div id="dockContent"></div>
+          </div>
         </div>
       </div>
-
-      <div id="dune-left">
-        <section id="dune-seats" class="panel">
-          <h3>Фракции</h3>
-          <div id="seatList"></div>
-          <small id="activeSeatNote"></small>
-        </section>
-        <section id="dune-prompt" class="panel">
-          <div id="phaseActionPanel"></div>
-        </section>
-      </div>
-
-      <div id="dune-right">
-        <section id="dune-info" class="panel">
-          <div class="turn-head"><h3 id="phaseTitle">Подготовка</h3></div>
-          <p class="turn-desc" id="phaseDescription"></p>
-          <div class="info-head"><b id="territoryName">Ничего не выбрано</b><small id="territoryMeta">Укажите область на карте</small></div>
-          <div id="territoryInfo"></div>
-          <div class="tags" id="territoryTags"></div>
-          <p class="act-hint" id="selectionNote"></p>
-          <div class="sect-title">Родные миры</div>
-          <div id="homeworldList" class="hw-list"></div>
-        </section>
-        <section id="dune-log" class="panel">
-          <div class="log-head">
-            <div class="tabs">
-              <button class="tab active" data-dock="log">Хроника <span id="logCount">0</span></button>
-              <button class="tab" data-dock="reference">Памятка</button>
-            </div>
-          </div>
-          <div id="dockContent"></div>
-        </section>
       </div>
 
       <div id="dune-actions" class="panel">
-        <button id="handoff">Передать ход</button>
-        <button id="advancePhase" class="primary"><span>Завершить фазу</span></button>
-        <button id="newGame" class="btn-quiet">Новая партия</button>
+        <div class="action-row">
+          <button id="handoff" class="btn-quiet">Передать ход</button>
+          <button id="advancePhase" class="primary"><span>Завершить фазу</span></button>
+          <button id="newGame" class="btn-quiet">Новая партия</button>
+          <button id="centerMap" class="btn-quiet" title="Вернуть камеру на Арракис">Центр</button>
+          <button id="saveGame" class="btn-quiet" title="Сохранить партию в файл">Сохранить</button>
+          <button id="helpOpen" class="btn-quiet" title="Подсказка и клавиши">?</button>
+        </div>
       </div>
 
-      <div id="dune-legend" class="panel">
-        <b>ЛКМ</b> — поворот · <b>ПКМ</b> — панорама · <b>колесо</b> — зум<br>
-        <b>Клик по территории</b> — выбрать · <b>Enter</b> — фаза · <b>Tab</b> — ход
+      <div id="dune-legend">
+        <b>ЛКМ</b> — поворот · <b>ПКМ</b> — панорама · <b>колесо</b> — зум · <b>клик</b> — выбрать · <b>Enter</b> — фаза · <b>Tab</b> — ход
       </div>
 
-      <div id="toast" class="panel" role="status" aria-live="polite"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
 
       <div id="lobbyOverlay" class="panel hidden" role="dialog" aria-modal="true" aria-label="Настройка стола">
-        <div class="lobby-head">
-          <h2>Стол Арракиса</h2>
-          <span class="lobby-hint">Соберите военный совет: порядок выбора задаёт места вокруг карты и очередь бури.</span>
-        </div>
+        <span class="eyebrow">Настройка стола</span>
+        <h2>Кто сядет за стол?</h2>
+        <p class="lobby-status">Выберите фракции и число участников. Порядок выбора задаёт места вокруг карты и порядок бури; играть можно за одним устройством.</p>
         <div class="lobby-row">
           <label>Игроков</label>
           <button id="countMinus" class="btn-quiet" aria-label="Меньше игроков">−</button>
@@ -97,7 +114,10 @@ const DuneHud = {
           <button id="countPlus" class="btn-quiet" aria-label="Больше игроков">+</button>
           <span class="lobby-hint">2–6 мест</span>
         </div>
-        <div class="faction-grid" id="factionGrid"></div>
+        <div class="lobby-row" style="align-items:flex-start">
+          <label style="padding-top:6px">Фракции</label>
+          <div class="faction-grid" id="factionGrid"></div>
+        </div>
         <div class="lobby-row">
           <label for="roundLimit">Длительность</label>
           <select id="roundLimit" aria-label="Количество раундов">
@@ -113,17 +133,16 @@ const DuneHud = {
             <option value="1">1 раунд</option>
           </select>
         </div>
-        <div class="sect-title">Модули правил</div>
+        <div class="section-rule"><span>Модули правил</span><small>необязательно</small></div>
         <div class="lobby-rules">
           <label class="act-check"><input id="advancedRulesToggle" type="checkbox"> Расширенный сбор: занятые Арракин и Кархаг дают по 2 пряности, Ситч Туэка — 1 из банка</label>
-          <label class="act-check"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход с отдельными стопками сброса</label>
+          <label class="act-check"><input id="advancedSpiceBlowsToggle" type="checkbox"> Продвинутая вспышка: два розыгрыша карт пряности за ход</label>
           <label class="act-check"><input id="stormDeckToggle" type="checkbox"> Колода бури: ход бури по картам вместо двух кубиков</label>
-          <label class="act-check"><input id="homeworldsToggle" type="checkbox" checked> Родные миры: карты родных миров, поля на карте, пороги, оккупанты и второй мир Императора</label>
+          <label class="act-check"><input id="homeworldsToggle" type="checkbox" checked> Родные миры: карты родных миров, поля на карте, пороги и второй мир Императора</label>
           <label class="act-check"><input id="discoveryToggle" type="checkbox" checked> Жетоны открытий: шесть карт-открытий в колоде пряности</label>
-          <label class="act-check"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров: у каждого лидера свой навык и бонус к диску</label>
-          <label class="act-check"><input id="treacheryExpansionToggle" type="checkbox"> Расширение предательства: карты Базилии, Артиллерийского удара, Наёмников и Амаля</label>
+          <label class="act-check"><input id="leaderSkillsToggle" type="checkbox"> Карты навыков лидеров</label>
+          <label class="act-check"><input id="treacheryExpansionToggle" type="checkbox"> Расширение предательства: Базилия, Артиллерийский удар, Наёмники и Амаль</label>
         </div>
-        <div class="lobby-foot">Стол рассчитывает ресурсы, события карты, сбор пряности и победу по игровому состоянию. Решения остаются за игроками; партия сохраняется на этом устройстве.</div>
         <div class="lobby-buttons">
           <button id="resumeGame" class="btn hidden">Продолжить</button>
           <button id="startGame" class="primary">Открыть стол →</button>
@@ -133,7 +152,8 @@ const DuneHud = {
       <div id="helpOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Управление">
         <section class="help-card panel">
           <button class="btn-quiet close" data-close="helpOverlay" aria-label="Закрыть">×</button>
-          <h2>Управление столом</h2>
+          <span class="eyebrow">Памятка стола</span>
+          <h2>Управление</h2>
           <div class="help-grid">
             <p><kbd>ЛКМ + мышь</kbd><span>повернуть камеру вокруг Арракиса</span></p>
             <p><kbd>ПКМ + мышь</kbd><span>сдвинуть карту</span></p>

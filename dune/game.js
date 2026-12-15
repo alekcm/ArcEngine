@@ -2988,13 +2988,24 @@
     });
   }
 
+  // Markers drawn on a territory tile: terror, ambassador, No-Field, discovery, aftermath.
+  function siteMarkers() {
+    const marks = {};
+    const push = (siteId, kind) => { (marks[siteId] || (marks[siteId] = [])).push(kind); };
+    for (const token of state.moritaniTerrorTokens || []) if (token?.siteId) push(token.siteId, 'terror');
+    for (const token of state.ecazAmbassadors || []) if (token?.siteId) push(token.siteId, 'ambassador');
+    for (const token of state.noFieldTokens || []) if (token?.siteId) push(token.siteId, 'nofield');
+    for (const entry of state.discoveryOnMap || []) if (entry?.siteId) push(entry.siteId, 'discovery');
+    for (const id of state.moritaniAftermathSites || []) push(id, 'aftermath');
+    return marks;
+  }
+
   function renderDock() {
     $('logCount').textContent = state.log.length;
     const content = $('dockContent');
-    const logBox = $('dune-log');
-    if (logBox) logBox.classList.toggle('closed', state.dock === 'closed');
-    if (state.dock === 'closed') return;
-    content.innerHTML = state.dock === 'reference'
+    const tab = state.dock === 'reference' ? 'reference' : 'log';
+    document.querySelectorAll('[data-dock]').forEach((b) => b.classList.toggle('active', b.dataset.dock === tab));
+    content.innerHTML = tab === 'reference'
       ? `<div class="reference-copy"><b>Фазы стола</b><br>${PHASES.map((p, i) => `${String(i + 1).padStart(2, '0')} · ${safeText(p.name)}`).join('<br>')}<br><br><b>Родные миры</b><br>${DuneModel.homeworldsEnabled(state) ? '' : 'модуль выключен — базовые правила без карт родных миров<br>'}${state.players.flatMap((entry) => DuneModel.homeworldsFor(entry.faction, state).map((world) => { const status = DuneModel.homeworldStatus(state, entry.faction, world.id); if (!status) return []; const combat = DuneModel.homeworldCombat(world, status.threshold); return `${safeText(world.name)} (${safeText(faction(entry.faction).name)}): ${status.threshold === 'low' ? `низкий порог ${status.bandLow}` : `высокий порог ${status.bandHigh}`}, +${combat.dial} к колесу, взрыв снимает ${combat.explosionLoss}${status.occupier ? ` · занят «${safeText(faction(status.occupier).name)}»` : ''}`; })).filter(Boolean).join('<br>')}<br><br>Состояние сохраняется локально. Буря, вспышка, благотворительность, аукцион, сбор, возрождение, движение и победа обрабатываются движком правил.</div>`
       : state.log.length ? state.log.map((entry) => `<div class="log-entry"><time>${safeText(entry.time)}</time>${safeText(entry.text)}</div>`).join('') : '<div class="log-entry">Хроника пуста. Первые действия появятся здесь.</div>';
   }
@@ -3064,8 +3075,6 @@
     renderAnytimeCards();
     renderIxianAdvisorControls();
     renderDock();
-    const promptPanel = $('phaseActionPanel')?.parentElement;
-    if (promptPanel) promptPanel.classList.toggle('empty', !$('phaseActionPanel').childElementCount);
     if (typeof DuneTable3D !== 'undefined') {
       DuneTable3D.update({
         sites: SITES, factions: FACTIONS,
@@ -3073,6 +3082,7 @@
         armies: state.armies, spiceOnMap: state.spiceOnMap,
         stormStarted: state.stormStarted, stormSector: state.stormSector,
         homeworlds: DuneModel.homeworldMapFields(state, SITES),
+        markers: siteMarkers(),
         armyOverlay: state.hiddenMobileStrongholdAdvisors > 0 ? { siteId: 'hidden-mobile-stronghold', count: state.hiddenMobileStrongholdAdvisors } : null,
       });
     }
@@ -3348,9 +3358,7 @@
   $('helpOverlay').addEventListener('click', (event) => { if (event.target === $('helpOverlay')) $('helpOverlay').classList.add('hidden'); });
   $('centerMap').addEventListener('click', centerMap);
   document.querySelectorAll('[data-dock]').forEach((button) => button.addEventListener('click', () => {
-    const tab = button.dataset.dock;
-    state.dock = state.dock === tab ? 'closed' : tab;
-    document.querySelectorAll('[data-dock]').forEach((b) => b.classList.toggle('active', b.dataset.dock === state.dock));
+    state.dock = button.dataset.dock === 'reference' ? 'reference' : 'log';
     renderDock();
   }));
 
@@ -3384,6 +3392,8 @@
     $('startGame').innerHTML = 'Начать новую →';
     $('startGame').disabled = state.roster.length !== state.count;
     showToast('Сохранённый стол загружен. Откройте новую партию или нажмите Esc для продолжения.');
+  } else {
+    $('lobbyOverlay').classList.remove('hidden');
   }
 })();
 

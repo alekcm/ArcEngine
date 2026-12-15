@@ -1,180 +1,330 @@
-/* table.css — the screen interface of the 3D Dune table.
-   Built on the EU client's grand-strategy HUD: dark translucent panels with
-   gold and parchment accents, a top resource bar, a side inspector and a
-   bottom action bar. */
+/* table.css — the printed-sheet interface of the 3D Dune table, in the visual
+   language of the EU campaign table (assets/eu/overlay.css): parchment sheets
+   with a gold-brown frame and an inner hairline, dark ink type, serif display
+   headings, thin ruled sections, gold accents and red highlights for turn
+   numbers. The 3D board stays visible underneath; the cards float over it. */
+
+:root {
+  --eu-paper: #f2e7cd;
+  --eu-paper-2: #e8d9b8;
+  --eu-paper-3: #f8efd9;
+  --eu-ink: #2a2118;
+  --eu-ink-soft: #5b4a35;
+  --eu-ink-faint: #8a7355;
+  --eu-gold: #c9a227;
+  --eu-gold-deep: #98731a;
+  --eu-blood: #b5452f;
+  --eu-line: rgba(42, 33, 24, .22);
+  --eu-line-soft: rgba(42, 33, 24, .12);
+  --eu-serif: "PT Serif", Georgia, "Times New Roman", serif;
+  --eu-sans: "PT Sans", "Segoe UI", system-ui, sans-serif;
+  --eu-shadow: 0 2px 0 rgba(42, 33, 24, .18), 0 16px 40px rgba(20, 14, 6, .38);
+}
 
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; overflow: hidden; background: #11151c; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #14110c; }
 #world3d { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
 
-#dune-hud { position: fixed; inset: 0; pointer-events: none; font-family: "Trebuchet MS", "Segoe UI", system-ui, sans-serif; color: #f3ead6; user-select: none; }
-#dune-hud .panel { pointer-events: auto; background: linear-gradient(180deg, rgba(20,24,32,.92), rgba(14,17,23,.92)); border: 1px solid rgba(201,166,92,.45); border-radius: 10px; box-shadow: 0 6px 22px rgba(0,0,0,.45); }
+/* ── the printed sheet ─────────────────────────────────────────────────── */
+#dune-hud {
+  position: fixed; inset: 0; pointer-events: none;
+  font-family: var(--eu-sans); font-size: 13px; line-height: 1.4; color: var(--eu-ink);
+  user-select: none;
+}
+#dune-hud .panel {
+  pointer-events: auto; position: relative;
+  background:
+    linear-gradient(rgba(255, 255, 255, .25), rgba(255, 255, 255, 0) 30%),
+    repeating-linear-gradient(0deg, rgba(42, 33, 24, .015) 0 1px, transparent 1px 3px),
+    var(--eu-paper);
+  border: 1px solid var(--eu-gold-deep); border-radius: 4px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, .35), 0 2px 0 rgba(42, 33, 24, .12), 0 12px 28px rgba(20, 14, 8, .42);
+  padding: 11px 14px;
+}
+#dune-hud .panel::before {
+  content: ""; position: absolute; inset: 5px; border: 1px solid var(--eu-line); border-radius: 2px; pointer-events: none;
+}
 #dune-hud .hidden { display: none !important; }
+#dune-hud h2, #dune-hud h3 {
+  font-family: var(--eu-serif); font-weight: 700; color: var(--eu-ink); margin: 0;
+}
+#dune-hud .eyebrow {
+  font-family: var(--eu-sans); font-size: 10px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: var(--eu-gold-deep);
+}
+#dune-hud small { font-family: var(--eu-sans); }
 
-/* map labels projected from the 3D scene */
-#dune-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.site-label { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 700; letter-spacing: .2px; white-space: nowrap; color: #fff6dd; text-shadow: 0 1px 2px #000, 0 0 4px rgba(0,0,0,.9); }
-.site-label.city { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .6px; color: #ffe08a; background: rgba(14,17,23,.72); padding: 1px 6px; border-radius: 5px; border: 1px solid rgba(201,166,92,.5); text-shadow: none; }
-.site-label.sel { color: #1a1408; background: #ffd66e; border-radius: 6px; padding: 1px 6px; box-shadow: 0 2px 8px rgba(0,0,0,.4); text-shadow: none; }
-.hw-label { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 600; white-space: nowrap; padding: 1px 7px; border-radius: 6px; color: #f3ead6; background: rgba(14,17,23,.78); border: 1px solid var(--faction-color, rgba(201,166,92,.45)); }
-.hw-label.sel { background: #ffd66e; color: #1a1408; border-color: #ffd66e; }
+/* ── top: round & phases left · resources right (the EU head strip) ────── */
+#dune-top {
+  position: absolute; top: 10px; left: 10px; right: 10px;
+  display: flex; align-items: stretch; justify-content: space-between; gap: 10px;
+}
+#dune-top > .panel { padding: 8px 12px; }
+#dune-top-left { display: flex; align-items: stretch; gap: 10px; flex: 0 1 auto; min-width: 0; }
+#dune-top-right { display: flex; align-items: stretch; gap: 10px; flex: 0 1 auto; }
 
-/* top bar */
-#dune-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap; pointer-events: none; }
-#dune-realm { display: flex; align-items: center; gap: 10px; padding: 8px 12px; white-space: nowrap; }
-#dune-realm .ryear { font-size: 11px; opacity: .75; margin-top: 1px; }
-#dune-realm .swatch { width: 26px; height: 26px; border-radius: 5px; border: 2px solid rgba(255,255,255,.5); box-shadow: inset 0 0 0 1px rgba(0,0,0,.4); background: #3a404c; }
-#dune-realm .rname { font-size: 17px; font-weight: 700; letter-spacing: .3px; }
-#dune-stats { display: flex; gap: 2px; padding: 6px 8px; flex: 1 1 auto; align-items: center; flex-wrap: nowrap; min-width: 0; }
-.stat { display: flex; flex-direction: column; align-items: center; padding: 2px 8px; }
-.stat .v { font-size: 17px; font-weight: 700; color: #ffd66e; line-height: 1.15; }
-.stat .l { font-size: 9px; text-transform: uppercase; letter-spacing: .7px; opacity: .65; white-space: nowrap; }
-.stat + .stat { border-left: 1px solid rgba(255,255,255,.08); }
-#dune-phases { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; padding: 4px 8px; max-width: calc(100vw - 24px); }
-#dune-phases .phase-track { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; }
-#dune-tools { display: flex; align-items: center; gap: 6px; padding: 6px 10px; flex: 0 0 auto; }
+#dune-round { display: flex; align-items: center; gap: 10px; flex: none; }
+#dune-round .rlabel { display: flex; flex-direction: column; line-height: 1.05; }
+#dune-round .rlabel b { font-family: var(--eu-serif); font-size: 20px; font-weight: 700; color: var(--eu-blood); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#dune-round .rlabel span { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--eu-ink-faint); }
+#dune-realm { display: flex; align-items: center; gap: 7px; padding-left: 10px; border-left: 1px solid var(--eu-line); }
+#dune-realm .swatch { width: 22px; height: 22px; flex: none; border-radius: 2px; border: 2px solid var(--eu-paper-3); box-shadow: 0 0 0 1px var(--eu-ink-faint); }
+#dune-realm .rname { font-family: var(--eu-serif); font-weight: 700; font-size: 14px; white-space: nowrap; }
+#dune-realm .ryear { font-size: 10.5px; color: var(--eu-ink-soft); white-space: nowrap; }
 
-/* common button look */
-#dune-hud button { pointer-events: auto; font-family: inherit; cursor: pointer; color: #f3ead6; background: linear-gradient(180deg, #2a3140, #1b212c); border: 1px solid rgba(201,166,92,.5); border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 600; letter-spacing: .3px; transition: filter .12s, transform .08s; }
-#dune-hud button:hover { filter: brightness(1.18); }
-#dune-hud button:active { transform: translateY(1px); }
+#phaseTrack { display: flex; align-items: center; gap: 2px; flex-wrap: nowrap; overflow: hidden; }
+#dune-hud .phase-step {
+  position: relative; padding: 5px 7px 7px; border: 0; border-radius: 0; background: none; cursor: default;
+  font-family: var(--eu-sans); font-size: 11px; font-weight: 600; color: var(--eu-ink-soft); white-space: nowrap;
+  letter-spacing: .03em; text-transform: uppercase; border-bottom: 2px solid transparent;
+}
+#dune-hud .phase-step.done { color: var(--eu-ink-soft); border-bottom-color: rgba(201, 162, 39, .55); }
+#dune-hud .phase-step.active { color: var(--eu-ink); font-weight: 700; border-bottom-color: var(--eu-gold); }
+
+#dune-stats { display: flex; align-items: stretch; gap: 0; flex: none; }
+#dune-stats .stat { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 62px; padding: 0 12px; border-left: 1px solid var(--eu-line); }
+#dune-stats .stat:first-child { border-left: 0; }
+#dune-stats .v { font-family: var(--eu-serif); font-size: 21px; font-weight: 700; line-height: 1.1; color: var(--eu-ink); font-variant-numeric: tabular-nums; }
+#dune-stats .l { font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: var(--eu-ink-faint); }
+#dune-stats .stat.spice .v { color: var(--eu-gold-deep); }
+
+/* ── right sheet: the selected territory then the homeworld fields ─────── */
+#dune-side { position: absolute; top: 78px; right: 10px; bottom: 10px; width: 310px; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
+#dune-side > .panel { position: relative; pointer-events: auto; }
+#dune-hud #dune-info { flex: 0 1 auto; overflow: auto; min-height: 0; }
+#dune-info h3 { font-size: 20px; line-height: 1.15; padding-bottom: 6px; border-bottom: 1px solid var(--eu-line); }
+#dune-info .meta { margin: 5px 0 8px; font-size: 12px; color: var(--eu-ink-soft); }
+#territoryInfo .row { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--eu-line-soft); font-size: 12.5px; }
+#territoryInfo .row span:first-child { color: var(--eu-ink-soft); }
+#territoryInfo .row span:last-child { font-weight: 700; text-align: right; }
+#territoryTags .tag {
+  display: inline-block; margin: 5px 4px 0 0; padding: 1px 8px; border: 1px solid var(--eu-gold-deep); border-radius: 2px;
+  background: var(--eu-paper-2); font-size: 11px; color: var(--eu-ink-soft);
+}
+#selectionNote { display: block; margin-top: 7px; font-size: 11.5px; line-height: 1.4; color: var(--eu-ink-faint); }
+.section-rule {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 8px;
+  margin: 12px 0 4px; padding-top: 8px; border-top: 1px solid var(--eu-line);
+  font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--eu-gold-deep); font-weight: 700;
+}
+.section-rule small { font-size: 10px; letter-spacing: .04em; text-transform: none; color: var(--eu-ink-faint); font-weight: 400; }
+#homeworldList .hw-card {
+  display: block; width: 100%; text-align: left; margin: 0; padding: 6px 0 6px 8px; border: 0; border-top: 1px dashed var(--eu-line-soft);
+  background: none; cursor: pointer; color: var(--eu-ink); font: inherit;
+}
+#homeworldList .hw-card:first-child { border-top: 0; }
+#dune-hud #homeworldList .hw-card:hover { background: rgba(201, 162, 39, .1); }
+#dune-hud #homeworldList .hw-card.on { box-shadow: inset 3px 0 0 var(--eu-gold-deep); background: rgba(201, 162, 39, .14); }
+#homeworldList .hw-card i { display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 2px; background: var(--faction-color, #c79a3a); box-shadow: 0 0 0 1px rgba(42, 33, 24, .35); }
+#homeworldList .hw-card b { font-family: var(--eu-serif); font-size: 13.5px; }
+#homeworldList .hw-card span { display: block; margin-left: 15px; font-size: 11px; line-height: 1.35; color: var(--eu-ink-soft); }
+#homeworldList .hw-card.occupied span { color: var(--eu-blood); }
+
+/* ── bottom-left sheet: the factions (the table's hand) ────────────────── */
+#dune-hud #dune-hand { position: absolute; left: 10px; bottom: 10px; width: min(310px, calc(100vw - 20px)); max-height: 42vh; overflow: auto; }
+#seatList .seat {
+  display: flex; align-items: center; gap: 8px; width: 100%; margin: 0; padding: 7px 0 7px 6px; border: 0; border-top: 1px solid var(--eu-line-soft);
+  background: none; cursor: pointer; text-align: left; color: var(--eu-ink); font: inherit;
+}
+#seatList .seat:first-child { border-top: 0; }
+#dune-hud #seatList .seat:hover { background: rgba(201, 162, 39, .1); }
+#dune-hud #seatList .seat.active { background: rgba(201, 162, 39, .16); box-shadow: inset 3px 0 0 var(--eu-blood); padding-left: 9px; }
+#dune-hud #seatList .seat.done { opacity: .62; }
+.seat-mark {
+  flex: none; width: 25px; height: 25px; display: grid; place-items: center; border-radius: 2px;
+  background: var(--faction-color, #c79a3a); color: #fff8e6; font-family: var(--eu-serif); font-weight: 700; font-size: 13px;
+  box-shadow: inset 0 0 0 1px rgba(42, 33, 24, .3), 0 1px 2px rgba(42, 33, 24, .3); text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+}
+.seat-info { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.seat-info b { font-family: var(--eu-serif); font-size: 14px; }
+.seat-info small { font-size: 10.5px; color: var(--eu-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seat-spice { flex: none; min-width: 22px; text-align: right; background: none; border: 0; padding: 0; font-family: var(--eu-serif); font-size: 17px; font-weight: 700; color: var(--eu-gold-deep); }
+#activeSeatNote { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--eu-line); font-size: 11px; line-height: 1.4; color: var(--eu-ink-faint); }
+#activeSeatNote strong { color: var(--eu-ink); }
+
+/* ── bottom sheet spanning the screen: the turn, its cards and the log ── */
+#dune-hud #dune-events { flex: 1 1 auto; overflow: auto; min-height: 0; }
+#dune-hud #dune-events .columns { grid-template-columns: 1fr; }
+#dune-turn-head { display: flex; align-items: baseline; gap: 12px; padding-bottom: 6px; border-bottom: 1px solid var(--eu-line); }
+#dune-turn-head h3 { font-size: 20px; white-space: nowrap; }
+#dune-turn-head .phase-index { margin-left: auto; font-family: var(--eu-serif); font-size: 13px; color: var(--eu-ink-faint); white-space: nowrap; }
+.phase-desc { margin: 6px 0 8px; font-size: 12.5px; color: var(--eu-ink-soft); }
+.columns { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.columns .col-title { font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--eu-gold-deep); font-weight: 700; margin-bottom: 4px; }
+#phaseActionPanel { min-height: 0; }
+.act-form { margin: 0 0 10px; padding: 0 0 8px; border: 0; border-bottom: 1px dashed var(--eu-line); display: grid; gap: 6px; }
+.act-form:last-child { border-bottom: 0; margin-bottom: 0; }
+#dune-events .act-title, #dune-events .act-form > b { font-family: var(--eu-serif); font-weight: 700; font-size: 14px; color: var(--eu-ink); }
+.act-hint { display: block; font-size: 11.5px; line-height: 1.4; color: var(--eu-ink-faint); font-weight: 400; }
+.act-note {
+  display: block; padding: 6px 8px; border-left: 3px solid var(--eu-gold-deep); background: rgba(201, 162, 39, .12);
+  font-size: 12px; line-height: 1.4; color: var(--eu-ink-soft);
+}
+.act-line { display: block; font-size: 11.5px; line-height: 1.4; color: var(--eu-ink-faint); font-weight: 400; }
+.strip { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+#dune-hud .act-form label:not(.check):not(.act-check) { display: grid; gap: 3px; font-size: 11.5px; color: var(--eu-ink-soft); }
+#dune-hud select, #dune-hud input[type=number], #dune-hud input[type=text] {
+  min-width: 0; width: 100%; padding: 5px 7px; border: 1px solid var(--eu-ink-faint); border-radius: 2px;
+  background: var(--eu-paper-3); color: var(--eu-ink); font: inherit; font-size: 12.5px;
+}
+#dune-hud select[multiple] { padding: 3px; }
+#dune-hud select:focus-visible, #dune-hud input:focus-visible, #dune-hud button:focus-visible { outline: 2px solid var(--eu-gold); outline-offset: 1px; }
+#dune-hud .check { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; color: var(--eu-ink); }
+#dune-hud .check input, #dune-hud .act-check input { margin: 2px 0 0; accent-color: var(--eu-gold-deep); }
+#dune-hud .act-form button { justify-self: start; }
+
+/* buttons: EU's rectangular plates with letter-spaced captions */
+#dune-hud button {
+  pointer-events: auto; cursor: pointer; font-family: var(--eu-sans); font-size: 12px; font-weight: 700;
+  letter-spacing: .06em; color: var(--eu-ink); background: var(--eu-paper-2);
+  border: 1px solid var(--eu-ink-faint); border-radius: 2px; padding: 7px 14px;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 235, .5), 0 1px 0 rgba(42, 33, 24, .25);
+  transition: background .12s, color .12s, border-color .12s, transform .06s;
+}
+#dune-hud button:hover { background: var(--eu-paper-3); border-color: var(--eu-ink); }
+#dune-hud button:active { transform: translateY(1px); box-shadow: none; }
+#dune-hud button.primary, #dune-hud button.btn-gold {
+  background: linear-gradient(180deg, var(--eu-gold), #b28a1e); color: #241a06; border-color: #6f5412;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 170, .55), 0 1px 0 rgba(42, 33, 24, .35);
+}
+#dune-hud button.primary:hover, #dune-hud button.btn-gold:hover { background: linear-gradient(180deg, #d6b03a, #bd9424); }
+#dune-hud button.btn-quiet { background: transparent; border-color: var(--eu-line); color: var(--eu-ink-soft); box-shadow: none; font-weight: 600; }
+#dune-hud button.btn-quiet:hover { background: rgba(201, 162, 39, .14); border-color: var(--eu-gold-deep); color: var(--eu-ink); }
+#dune-hud button.btn-wide { width: 100%; }
 #dune-hud button:disabled { opacity: .45; cursor: not-allowed; }
-#dune-hud button.primary, #dune-hud .btn-gold { background: linear-gradient(180deg, #c79a3a, #9a7320); color: #1a1408; border-color: #ffd66e; }
-#dune-hud .btn-quiet, #dune-hud button.btn-quiet { background: rgba(255,255,255,.04); border-color: rgba(201,166,92,.32); color: #dccba3; font-weight: 500; }
-#dune-hud .btn-wide { width: 100%; }
-#dune-tools button { padding: 6px 11px; font-size: 14px; }
-.phase-step { padding: 5px 7px !important; font-size: 10.5px !important; font-weight: 600 !important; border-radius: 6px !important; opacity: .72; }
-.phase-step.active { background: linear-gradient(180deg, #c79a3a, #9a7320) !important; color: #1a1408 !important; border-color: #ffd66e !important; opacity: 1; }
-.phase-step.done { opacity: .95; border-color: rgba(201,166,92,.8) !important; }
+#dune-hud .act-form button, #dune-hud .log-tabs button, #dune-hud .action-row button { padding: 6px 11px; font-size: 11.5px; }
 
-/* columns */
-#dune-left { position: absolute; top: 122px; left: 12px; bottom: 132px; width: 322px; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
-#dune-right { position: absolute; top: 122px; right: 12px; bottom: 132px; width: 304px; display: flex; flex-direction: column; gap: 12px; pointer-events: none; }
-#dune-seats { flex: 0 0 auto; max-height: 42%; overflow-y: auto; overflow-x: hidden; padding: 12px 12px 10px; }
-#dune-seats h3, #dune-info h3, #dune-log h3 { margin: 0 0 8px; color: #ffd66e; font-size: 15px; }
-#seatList { display: grid; gap: 6px; }
-.seat { display: flex !important; align-items: center; gap: 8px; width: 100%; min-width: 0; text-align: left; padding: 6px 8px !important; background: rgba(255,255,255,.03) !important; border: 1px solid rgba(255,255,255,.08) !important; border-left: 3px solid var(--faction-color, #c79a3a) !important; border-radius: 8px !important; }
-.seat.active { border-color: rgba(255,214,110,.75) !important; border-left-color: var(--faction-color, #ffd66e) !important; background: rgba(255,214,110,.08) !important; }
-.seat.done { opacity: .72; }
-.seat-mark { flex: 0 0 auto; width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; font-size: 13px; color: #14181f; background: var(--faction-color, #c79a3a); }
-.seat-info { flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; flex-direction: column; }
-.seat-info b { font-size: 13px; color: #f3ead6; }
-.seat-info small { font-size: 10px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.seat-spice { flex: 0 0 auto; font-size: 14px; font-weight: 700; color: #ffd66e; }
-#activeSeatNote { display: block; margin-top: 8px; font-size: 11px; line-height: 1.4; opacity: .72; }
+/* the chronicle and the reference, as ruled log lines */
+.log-tabs { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.log-tabs button { padding: 3px 9px !important; font-size: 10.5px !important; }
+.log-tabs [data-dock].active { background: var(--eu-gold); border-color: #6f5412; color: #241a06; }
+#logCount { display: inline-block; min-width: 15px; margin-left: 3px; text-align: center; font-family: var(--eu-serif); font-weight: 700; }
+#dockContent { max-height: 15vh; overflow: auto; padding-right: 2px; }
+.log-entry { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dotted var(--eu-line-soft); font-size: 12px; line-height: 1.35; color: var(--eu-ink); }
+.log-entry:last-child { border-bottom: 0; }
+.log-entry time { flex: none; font-family: var(--eu-serif); font-variant-numeric: tabular-nums; color: var(--eu-gold-deep); font-size: 11.5px; }
+.reference-copy { font-size: 12px; line-height: 1.5; color: var(--eu-ink-soft); }
 
-#dune-prompt { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 10px 12px; }
-#dune-prompt.empty { display: none; }
+/* ── the action plate: End phase, hand-off and new game (bottom right) ── */
+#dune-hud #dune-actions {
+  position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%);
+  display: flex; align-items: center; padding: 8px 10px; max-width: calc(100vw - 20px);
+}
+#dune-hud #dune-actions .action-row { gap: 6px; flex-wrap: nowrap; }
+#dune-hud #dune-actions button { padding: 7px 12px; font-size: 11.5px; }
+#dune-hud #dune-actions button.primary { padding: 7px 18px; }
 
-#dune-info { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 12px 14px; }
-.turn-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.turn-head h3 { margin: 0; }
-.turn-desc { margin: 6px 0 10px; font-size: 12px; line-height: 1.4; opacity: .8; }
-.info-head { padding-top: 9px; border-top: 1px solid rgba(255,255,255,.12); }
-.info-head b { font-size: 15px; color: #ffd66e; }
-#dune-info .info-head small { display: block; font-size: 11px; opacity: .7; margin-top: 2px; }
-#dune-info .row { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; padding: 4px 0; border-bottom: 1px dashed rgba(255,255,255,.08); }
-#dune-info .row span:last-child { font-weight: 600; text-align: right; }
-.tags { margin-top: 7px; }
-.tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 20px; background: rgba(201,166,92,.18); border: 1px solid rgba(201,166,92,.4); margin: 3px 3px 0 0; }
-.sect-title { margin: 12px 0 6px; font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; opacity: .6; }
-.hw-list { display: grid; gap: 5px; }
-.hw-card { display: grid !important; grid-template-columns: 10px 1fr; column-gap: 8px; row-gap: 1px; text-align: left; width: 100%; padding: 6px 8px !important; font-size: 12px !important; }
-.hw-card i { grid-row: 1 / span 2; align-self: stretch; border-radius: 3px; background: var(--faction-color, #c79a3a); }
-.hw-card b { font-size: 12px; }
-.hw-card span { grid-column: 2; font-size: 10px; font-weight: 400; opacity: .68; }
-.hw-card.on { border-color: #ffd66e !important; }
-.hw-card.occupied span { color: #f0a58c; opacity: .9; }
+/* ── legend ───────────────────────────────────────────────────────────── */
+#dune-legend {
+  position: absolute; left: 50%; top: 88px; transform: translateX(-50%);
+  padding: 4px 12px; font-size: 11px; color: var(--eu-paper); white-space: nowrap;
+  background: rgba(30, 24, 16, .78); border: 1px solid rgba(201, 162, 39, .55); border-radius: 2px; pointer-events: none;
+}
+#dune-legend b { color: #e9c958; font-weight: 700; }
 
-#dune-log { flex: 0 0 auto; max-height: 40%; overflow: auto; padding: 10px 12px; }
-#dune-log.closed { display: none; }
-.log-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
-.tabs { display: flex; gap: 6px; }
-.tab { padding: 4px 10px !important; font-size: 11px !important; border-radius: 6px !important; opacity: .72; }
-.tab.active { opacity: 1; border-color: #ffd66e !important; }
-.log-entry { display: flex; gap: 8px; padding: 5px 0; border-top: 1px solid rgba(255,255,255,.08); font-size: 12px; line-height: 1.35; }
-.log-entry time { flex: 0 0 auto; opacity: .55; font-size: 11px; }
-.reference-copy { font-size: 12px; line-height: 1.5; }
-
-#dune-actions { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; padding: 10px 12px; align-items: center; max-width: calc(100vw - 24px); flex-wrap: wrap; justify-content: center; }
-#dune-actions button { padding: 9px 16px; font-size: 14px; }
-#dune-legend { position: absolute; bottom: 14px; left: 12px; padding: 8px 12px; font-size: 11px; line-height: 1.5; opacity: .85; max-width: 240px; }
-#dune-legend b { color: #ffd66e; }
-
-/* action prompt cards (rules text, selects, numbers) */
-#dune-hud .act-form { display: grid; gap: 7px; padding: 9px 0; border-top: 1px solid rgba(255,255,255,.1); font-size: 12px; }
-#dune-hud .act-title { color: #ffd66e; font-size: 13px; padding: 2px 0 6px; }
-#dune-hud .act-form > b { color: #ffd66e; font-size: 13px; }
-.act-hint { display: block; font-size: 11px; line-height: 1.4; opacity: .72; }
-.act-note { font-size: 12px; line-height: 1.4; padding: 6px 8px; border-radius: 7px; background: rgba(201,166,92,.1); border: 1px solid rgba(201,166,92,.25); }
-.act-line { font-size: 12px; line-height: 1.4; opacity: .8; padding: 4px 0; }
-.strip { display: grid; gap: 6px; }
-#dune-hud .act-form label, #dune-hud .lobby-row label { display: grid; gap: 4px; font-size: 11px; opacity: .88; }
-#dune-hud select, #dune-hud input[type=number], #dune-hud input[type=text] { min-width: 0; width: 100%; color: #f3ead6; background: #151a23; border: 1px solid rgba(201,166,92,.45); border-radius: 7px; padding: 6px 8px; font: inherit; font-size: 12px; }
-#dune-hud select[multiple] { padding: 4px; }
-#dune-hud .check { display: flex !important; align-items: flex-start; gap: 8px; font-size: 11px; line-height: 1.35; padding: 3px 0; opacity: .9; }
-#dune-hud .check input { margin: 2px 0 0; accent-color: #c79a3a; }
-#dune-hud .act-form button, #dune-hud .strip button { justify-self: start; padding: 7px 13px; font-size: 12px; }
-#dune-hud .act-form .btn-wide, #dune-hud .btn-wide { justify-self: stretch; }
-
-/* lobby */
-#dune-lobby { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(600px, calc(100vw - 28px)); max-height: calc(100vh - 40px); overflow: auto; padding: 20px 22px; }
-#dune-lobby h2 { margin: 0 0 12px; color: #ffd66e; font-size: 22px; }
-.lobby-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
-.lobby-row label { width: 104px; font-size: 12px; opacity: .8; display: block; }
-.lobby-row select { width: auto; flex: 1; }
-.lobby-hint { font-size: 11px; opacity: .6; }
-#dune-lobby #playerCount { min-width: 22px; text-align: center; font-size: 16px; color: #ffd66e; }
-.faction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin: 8px 0 4px; }
-.faction-option { display: flex !important; align-items: center; gap: 8px; text-align: left; padding: 7px 9px !important; font-size: 12px !important; background: rgba(255,255,255,.03) !important; border: 1px solid rgba(255,255,255,.1) !important; border-radius: 8px !important; }
-.faction-option .faction-sigil { flex: 0 0 auto; width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; font-weight: 700; color: #14181f; background: var(--faction-color, #c79a3a); }
-.faction-option strong { display: block; font-size: 12px; }
-.faction-option small { display: block; font-size: 10px; opacity: .65; }
-.faction-option.on { border-color: var(--faction-color, #ffd66e) !important; background: rgba(255,214,110,.07) !important; box-shadow: inset 0 0 0 1px var(--faction-color, #ffd66e); }
-.lobby-foot { margin-top: 10px; font-size: 11px; opacity: .65; line-height: 1.4; }
-.lobby-buttons { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
-.lobby-buttons button { padding: 10px 16px; font-size: 14px; }
-
-/* lobby rule switches */
-.lobby-rules { display: grid; gap: 3px; margin: 4px 0 8px; }
-#dune-hud .act-check { display: flex; align-items: flex-start; gap: 8px; font-size: 11px; line-height: 1.35; opacity: .9; }
-#dune-hud .act-check input { margin: 2px 0 0; accent-color: #c79a3a; }
-.lobby-head h2 { margin: 0 0 4px; }
-.lobby-head { margin-bottom: 10px; }
-
-/* help overlay */
-.overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(6,8,12,.6); pointer-events: auto; padding: 16px; }
-.help-card { position: relative; width: min(460px, 100%); padding: 20px 22px; }
-.help-card h2 { margin: 0 0 10px; color: #ffd66e; }
-.help-card .close { position: absolute; top: 10px; right: 12px; padding: 2px 9px; }
-.help-grid { display: grid; gap: 6px; font-size: 12px; }
-.help-grid p { margin: 0; display: flex; gap: 8px; }
-.help-grid kbd { flex: 0 0 96px; text-align: center; padding: 2px 6px; border-radius: 5px; background: #151a23; border: 1px solid rgba(201,166,92,.4); font-family: inherit; font-size: 11px; }
-.help-note { font-size: 11px; opacity: .7; line-height: 1.45; }
-
-#toast { position: absolute; top: 124px; left: 50%; transform: translateX(-50%); padding: 9px 18px; font-size: 14px; opacity: 0; transition: opacity .25s; pointer-events: none; max-width: calc(100vw - 32px); text-align: center; }
+/* ── toast ────────────────────────────────────────────────────────────── */
+#toast {
+  position: absolute; left: 50%; top: 76px; transform: translateX(-50%); max-width: min(560px, calc(100vw - 40px));
+  padding: 8px 18px; font-family: var(--eu-serif); font-size: 14px; font-weight: 700; text-align: center;
+  color: var(--eu-paper-3); background: rgba(42, 33, 24, .92); border: 1px solid var(--eu-gold); border-radius: 2px;
+  opacity: 0; transition: opacity .2s; pointer-events: none;
+}
 #toast.show { opacity: 1; }
 
-/* loading screen */
-#dune-loading { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 16px; background: #11151c; z-index: 1000; color: #f3ead6; font-family: "Trebuchet MS", system-ui, sans-serif; }
-#dune-loading .title { font-size: 30px; font-weight: 800; letter-spacing: 1px; color: #ffd66e; }
-#dune-loading .sub { opacity: .7; font-size: 14px; }
-#dune-loading .bar { width: 240px; height: 10px; background: #2a3140; border-radius: 6px; overflow: hidden; border: 1px solid rgba(201,166,92,.4); }
-#dune-loading .bar > div { height: 100%; width: 0%; background: linear-gradient(90deg, #c79a3a, #ffd66e); transition: width .3s; }
-
-@media (max-width: 1199px) {
-  #dune-left, #dune-right { top: 170px; }
+/* ── lobby: the printed sheet in the looking-out window over the table ── */
+#dune-hud #lobbyOverlay {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: min(720px, calc(100vw - 24px)); max-height: calc(100vh - 24px); overflow: auto; padding: 18px 22px 16px;
+  pointer-events: auto;
 }
-@media (max-width: 700px) {
-  #dune-top { top: 6px; left: 6px; right: 6px; gap: 6px; }
-  #dune-realm { padding: 6px 9px; }
-  #dune-stats { padding: 5px; gap: 2px; }
-  .stat { min-width: 52px; padding: 2px 4px; }
-  .stat .v { font-size: 15px; }
-  #dune-left { left: 6px; width: min(300px, calc(100vw - 12px)); top: 150px; bottom: 118px; }
-  #dune-right { right: 6px; width: min(280px, calc(100vw - 12px)); top: 150px; bottom: 118px; }
-  #dune-actions { bottom: 6px; gap: 5px; padding: 7px; }
-  #dune-actions button { padding: 7px 9px; font-size: 12px; }
+#lobbyOverlay h2 { font-size: 26px; line-height: 1.1; }
+.lobby-status { margin: 4px 0 10px; font-size: 12.5px; color: var(--eu-ink-soft); }
+.lobby-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.lobby-row > label { flex: 0 0 96px; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--eu-gold-deep); }
+#playerCount { min-width: 22px; text-align: center; font-family: var(--eu-serif); font-size: 20px; font-weight: 700; }
+.lobby-hint { margin-left: auto; font-size: 11px; color: var(--eu-ink-faint); }
+.lobby-row select, .lobby-row input[type=number] { flex: 1; max-width: 280px; }
+.faction-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; flex: 1; }
+#dune-hud .faction-option {
+  display: flex; align-items: center; gap: 7px; text-align: left; padding: 5px 7px; border: 1px solid var(--eu-line);
+  border-radius: 2px; background: var(--eu-paper-3); box-shadow: none; font-weight: 400; letter-spacing: 0; font-size: 12px;
+}
+#dune-hud .faction-option:hover { border-color: var(--eu-gold-deep); background: #fbf3e0; }
+.faction-option .faction-sigil {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 2px;
+  background: var(--faction-color, #c79a3a); color: #fff8e6; font-family: var(--eu-serif); font-weight: 700; font-size: 12px;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .35);
+}
+.faction-option > span:last-child { min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
+.faction-option strong { font-family: var(--eu-serif); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.faction-option small { margin: 0; font-size: 9.5px; color: var(--eu-ink-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#dune-hud .faction-option.on { border-color: var(--faction-color, var(--eu-gold-deep)); box-shadow: inset 0 0 0 1px var(--faction-color, var(--eu-gold-deep)); background: #fbf3e0; }
+.lobby-rules { display: grid; gap: 3px; margin: 8px 0 4px; padding: 8px 0 4px; border-top: 1px solid var(--eu-line); }
+.act-check { display: flex; align-items: flex-start; gap: 7px; font-size: 12px; line-height: 1.35; color: var(--eu-ink); }
+.lobby-buttons { display: flex; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--eu-line); }
+#dune-hud .lobby-buttons button { flex: 1; padding: 10px 12px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+#dune-hud .lobby-buttons button.primary { flex: 2; }
+
+/* ── help overlay ─────────────────────────────────────────────────────── */
+.overlay {
+  position: absolute; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: radial-gradient(ellipse at center, rgba(20, 14, 6, .45), rgba(10, 8, 4, .78)); pointer-events: auto;
+}
+.help-card { width: min(520px, 100%); padding: 20px 24px; max-height: calc(100vh - 32px); overflow: auto; }
+.help-card h2 { font-size: 24px; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid var(--eu-line); }
+.help-card .close { position: absolute; top: 10px; right: 10px; padding: 2px 9px !important; }
+.help-grid { display: grid; gap: 5px; }
+.help-grid p { margin: 0; display: flex; align-items: baseline; gap: 10px; font-size: 12.5px; }
+.help-grid kbd {
+  flex: 0 0 104px; padding: 2px 6px; text-align: center; font-family: var(--eu-serif); font-size: 12px; font-weight: 700;
+  color: var(--eu-ink); background: var(--eu-paper-2); border: 1px solid var(--eu-ink-faint); border-radius: 2px;
+  box-shadow: 0 1px 0 var(--eu-ink-faint);
+}
+.help-note { margin: 10px 0; padding-top: 8px; border-top: 1px solid var(--eu-line); font-size: 11.5px; line-height: 1.45; color: var(--eu-ink-faint); }
+#dune-hud .help-card > button.primary { width: 100%; padding: 9px 12px; letter-spacing: .12em; text-transform: uppercase; }
+
+/* ── loading screen in the same ink-on-paper style ─────────────────────── */
+#dune-loading {
+  position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: #14110c; color: var(--eu-paper); font-family: var(--eu-sans);
+}
+#dune-loading .title { font-family: var(--eu-serif); font-size: 34px; font-weight: 700; letter-spacing: .08em; color: #e9c958; }
+#dune-loading .sub { font-size: 13px; color: #b7a785; }
+#dune-loading .bar { width: 260px; height: 8px; background: #3a2f1f; border: 1px solid #98731a; border-radius: 2px; overflow: hidden; }
+#dune-loading .bar > div { height: 100%; width: 0; background: linear-gradient(90deg, #98731a, #e9c958); transition: width .3s; }
+
+/* ── map labels projected from the 3D scene: ink on paper tags ─────────── */
+#dune-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.site-label {
+  position: absolute; transform: translate(-50%, -100%); padding: 1px 5px; border-radius: 2px;
+  font-family: var(--eu-serif); font-size: 11px; font-weight: 700; color: #3a2c1a; white-space: nowrap;
+  background: rgba(246, 236, 210, .88); border: 1px solid rgba(60, 44, 24, .55); box-shadow: 0 1px 2px rgba(20, 14, 6, .35);
+}
+.site-label.city { font-size: 10px; letter-spacing: .04em; text-transform: uppercase; color: #f6ecd2; background: rgba(60, 44, 24, .86); border-color: #e9c958; }
+.site-label.sel { color: #241a06; background: #e9c958; border-color: #6f5412; }
+.hw-label {
+  position: absolute; transform: translate(-50%, -50%); padding: 1px 7px; border-radius: 2px;
+  font-family: var(--eu-serif); font-size: 11.5px; font-weight: 700; color: var(--eu-paper-3); white-space: nowrap;
+  background: rgba(42, 33, 24, .88); border: 1px solid var(--faction-color, #c9a227); box-shadow: 0 1px 3px rgba(20, 14, 6, .45);
+}
+.hw-label.sel { color: #241a06; background: #e9c958; border-color: #6f5412; }
+
+/* ── responsive ───────────────────────────────────────────────────────── */
+@media (max-width: 1180px) {
+  #dune-top { flex-direction: column; }
+  #dune-top-left, #dune-top-right { justify-content: space-between; }
+  #phaseTrack { overflow-x: auto; }
   #dune-legend { display: none; }
+  #dune-side { top: 122px; width: 280px; }
+  #dune-hud #dune-hand { bottom: 74px; width: min(280px, calc(100vw - 20px)); max-height: 30vh; }
+  #dune-hud #dune-actions .action-row { flex-wrap: wrap; justify-content: center; }
+}
+@media (max-width: 820px) {
+  #dune-hud { font-size: 12px; }
+  #dune-realm .ryear { display: none; }
+  #dune-stats .stat { min-width: 46px; padding: 0 7px; }
+  #dune-stats .v { font-size: 17px; }
+  #dune-stats .l { font-size: 9px; letter-spacing: .04em; }
+  #dune-side { display: none; }
+  #dune-hud #dune-hand { display: none; }
   .faction-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
