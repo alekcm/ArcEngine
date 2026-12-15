@@ -344,7 +344,7 @@ const FSView = {
             ctx.strokeStyle = 'rgba(122,157,179,.3)'; ctx.lineWidth = 1;
             ctx.strokeRect(r.x + 8, r.y + 8, r.w - 16, r.h - 16);
             if (area.world) {
-                this.drawPlanet(ctx, r, area.world.name);
+                this.drawPlanet(ctx, r, area.world.name, area.world);
                 // A dark enamel nameplate keeps labels readable over every planet map.
                 const plateY = r.y + r.h - 51;
                 ctx.fillStyle = 'rgba(4,9,15,.82)';
@@ -602,9 +602,9 @@ const FSView = {
 
     // The printed cradle of a world: the sector keeps a fine landing rim around
     // the place where the round piece of the planet lies.
-    drawPlanet(ctx, r, name) {
+    drawPlanet(ctx, r, name, world) {
         const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
-        const radius = this.PLANET_D / (this.TILE - 6) * 512 / 2 + 13;
+        const radius = this.worldDiameter(name, world) / (this.TILE - 6) * 512 / 2 + 13;
         ctx.save();
         ctx.strokeStyle = 'rgba(94,174,207,.34)'; ctx.lineWidth = 2;
         ctx.beginPath(); ctx.arc(cx, cy, radius + 5, 0, Math.PI * 2); ctx.stroke();
@@ -691,206 +691,135 @@ const FSView = {
         ctx.save();
         ctx.beginPath(); ctx.arc(R, R, R - 1, 0, Math.PI * 2); ctx.clip();
 
-        // Keep the original soft, painted surface: broad gradients, translucent
-        // brush shapes and cloud strokes. The world family changes the geography,
-        // not the rendering language.
-        const color = {
-            hive: '#73777a', terran: this.worldColor(name), ringed: this.worldColor(name), polar: '#315a75',
-            ocean: '#075e7b', storm: '#164d73', rocky: '#766e62', belted: '#766e62', ice: '#9bb9ca',
-            volcanic: '#38262d', organic: '#665046', gas: '#52799f', dwarf: '#68645c',
-            craftworld: '#327c78', bioship: '#67344e', necron: '#315b69',
-        }[type] || this.worldColor(name);
+        // Paint every world with the original soft, layered brush language.
+        // Identity comes from broad colour fields and their placement, never from
+        // pixel noise, hard polygon continents, diagrams, or game-art textures.
+        const base = {
+            hive: '#656b70', terran: '#1c4d68', ringed: '#1c4d68', belted: '#625d54',
+            polar: '#1c4e70', ocean: '#075b79', storm: '#145277', rocky: '#6d665a',
+            ice: '#7894a6', dwarf: '#605c55', gas: this.worldColor(name), volcanic: '#33232a',
+            organic: '#59463f', craftworld: '#246b6d', bioship: '#563147', necron: '#294955',
+        }[type] || '#1c4d68';
         const ground = ctx.createRadialGradient(R * .72, R * .62, R * .12, R, R, R);
         if (type === 'gas') {
-            ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, color); ground.addColorStop(1, '#2a2033');
-        } else if (['ocean', 'storm', 'polar'].includes(type)) {
+            ground.addColorStop(0, '#f3d6a6'); ground.addColorStop(.55, base); ground.addColorStop(1, '#2a2033');
+        } else if (['terran', 'ringed', 'polar', 'ocean', 'storm'].includes(type)) {
             ground.addColorStop(0, type === 'storm' ? '#3d87ad' : '#3f7fa8');
-            ground.addColorStop(.55, color); ground.addColorStop(1, '#081825');
+            ground.addColorStop(.55, base); ground.addColorStop(1, '#081825');
         } else {
-            ground.addColorStop(0, color); ground.addColorStop(.55, color); ground.addColorStop(1, '#0a1119');
+            ground.addColorStop(0, base); ground.addColorStop(.55, base); ground.addColorStop(1, '#0a1119');
         }
         ctx.fillStyle = ground; ctx.fillRect(0, 0, size, size);
 
-        const softPatch = (x, y, rx, ry, fill, alpha, angle) => {
+        const patch = (x, y, rx, ry, fill, alpha, angle) => {
             ctx.globalAlpha = alpha; ctx.fillStyle = fill;
             ctx.beginPath(); ctx.ellipse(x, y, rx, ry, angle || 0, 0, Math.PI * 2); ctx.fill();
         };
-        const continent = (x, y, sx, sy, fill) => {
-            // Overlapping irregular lobes read as a painted landmass, not isolated cells.
-            ctx.globalAlpha = .68; ctx.fillStyle = fill; ctx.beginPath();
-            ctx.moveTo(x - sx * .8, y);
-            ctx.bezierCurveTo(x - sx * 1.1, y - sy * .55, x - sx * .42, y - sy * 1.15, x - sx * .12, y - sy * .62);
-            ctx.bezierCurveTo(x + sx * .18, y - sy * 1.05, x + sx * .34, y - sy * .42, x + sx * .78, y - sy * .5);
-            ctx.bezierCurveTo(x + sx * 1.08, y - sy * .2, x + sx * .7, y + sy * .2, x + sx * .9, y + sy * .5);
-            ctx.bezierCurveTo(x + sx * .5, y + sy * 1.03, x + sx * .08, y + sy * .55, x - sx * .18, y + sy * .95);
-            ctx.bezierCurveTo(x - sx * .72, y + sy * .8, x - sx * .45, y + sy * .24, x - sx * .8, y);
-            ctx.fill();
-            softPatch(x - sx * .1, y - sy * .12, sx * .63, sy * .45, '#d4bd91', .17, -.16);
+        const brushLand = (x, y, scale, fill) => {
+            // A landmass is a loose cluster of the same translucent oval brush
+            // marks used by the old texture, so coastlines stay soft at game zoom.
+            for (let j = 0; j < 5; j++) {
+                const dx = (rand() - .5) * scale * .9, dy = (rand() - .5) * scale * .68;
+                patch(x + dx, y + dy, scale * (.34 + rand() * .28), scale * (.18 + rand() * .16), fill, .24 + rand() * .15, (rand() - .5) * .8);
+            }
         };
 
-        if (type === 'gas') {
-            // Broad storm belts stay loose and painterly, like the original gas giant.
-            for (let i = 0; i < 18; i++) {
-                const y = 28 + i * 27 + (rand() - .5) * 18;
-                ctx.globalAlpha = .2 + rand() * .18;
-                ctx.fillStyle = rand() > .5 ? '#f4dfbd' : '#7b5d78';
-                ctx.beginPath(); ctx.moveTo(-10, y);
-                ctx.bezierCurveTo(120, y - 12 + rand() * 26, 380, y + 14 - rand() * 26, size + 10, y - 2);
-                ctx.lineTo(size + 10, y + 10 + rand() * 12);
-                ctx.bezierCurveTo(330, y + 34, 160, y - 4, -10, y + 15); ctx.fill();
+        if (type === 'terran' || type === 'ringed') {
+            // Blue water and several connected green / ochre landmasses.
+            for (let i = 0; i < 5; i++) {
+                const x = 50 + rand() * 412, y = 46 + rand() * 420;
+                if (Math.hypot(x - R, y - R) > R - 74) continue;
+                brushLand(x, y, 76 + rand() * 50, rand() > .4 ? '#6f8c59' : '#a9956b');
             }
-            // One quiet storm eye, not an outlined graphic.
-            ctx.globalAlpha = .28; ctx.fillStyle = '#cf9c79';
-            ctx.beginPath(); ctx.ellipse(R + 88, R - 46, 40, 19, -.13, 0, Math.PI * 2); ctx.fill();
-        } else if (type === 'terran' || type === 'ringed') {
-            // Blue water with a few connected green / ochre continents.
-            for (let i = 0; i < 7; i++) {
-                const x = 58 + rand() * 396, y = 54 + rand() * 404;
-                if (Math.hypot(x - R, y - R) > R - 92) continue;
-                continent(x, y, 36 + rand() * 28, 22 + rand() * 28, rand() > .42 ? '#66885c' : '#b59b6d');
-            }
-            // Small coastal shelves soften the transition into shallow water.
-            for (let i = 0; i < 12; i++) softPatch(35 + rand() * 442, 35 + rand() * 442, 14 + rand() * 22, 5 + rand() * 10, '#75a99b', .17, rand() * Math.PI);
+            // Fine cloud wisps over land and sea, still soft and translucent.
+            for (let i = 0; i < 10; i++) patch(rand() * size, 30 + rand() * 452, 35 + rand() * 95, 5 + rand() * 12, '#d8e7e4', .06 + rand() * .06, (rand() - .5) * .25);
             if (type === 'ringed') {
-                // Sarder: a restrained orbital ring over its familiar land-and-water face.
-                ctx.globalAlpha = .34; ctx.strokeStyle = '#d8d0bc'; ctx.lineWidth = 9;
-                ctx.beginPath(); ctx.ellipse(R, R, 246, 70, -.22, 0, Math.PI * 2); ctx.stroke();
-                ctx.globalAlpha = .22; ctx.lineWidth = 3; ctx.strokeStyle = '#f3e8cf';
-                ctx.beginPath(); ctx.ellipse(R, R, 246, 70, -.22, 0, Math.PI * 2); ctx.stroke();
-            }
-        } else if (type === 'ocean' || type === 'storm') {
-            // Water worlds have no random land blobs: flowing currents define the surface.
-            const lines = type === 'storm' ? 18 : 13;
-            for (let i = 0; i < lines; i++) {
-                const y = 26 + rand() * (size - 52), x = -50 + rand() * 140;
-                ctx.globalAlpha = .12 + rand() * .13; ctx.strokeStyle = i % 3 ? '#91d0d2' : '#d7e8d6'; ctx.lineWidth = 4 + rand() * 13;
-                ctx.beginPath(); ctx.moveTo(x, y);
-                ctx.bezierCurveTo(R * .38, y - 48 + rand() * 92, R * 1.2, y + 42 - rand() * 84, size + 60, y + (rand() - .5) * 38);
-                ctx.stroke();
-            }
-            if (type === 'storm') {
-                // A broad spiral cloud, inspired by the storm-swept blue world on the source tile.
-                ctx.globalAlpha = .25; ctx.strokeStyle = '#c4e3e5'; ctx.lineWidth = 11;
-                ctx.beginPath(); ctx.ellipse(R + 4, R - 8, 128, 49, -.28, .2, Math.PI * 1.83); ctx.stroke();
-                ctx.globalAlpha = .17; ctx.lineWidth = 7;
-                ctx.beginPath(); ctx.ellipse(R + 5, R - 8, 88, 30, -.28, .5, Math.PI * 1.65); ctx.stroke();
-            } else {
-                // Sparse pale shoals, not continents.
-                for (let i = 0; i < 3; i++) softPatch(72 + rand() * 368, 72 + rand() * 368, 20 + rand() * 24, 8 + rand() * 12, '#9ecbc0', .22, rand());
+                ctx.globalAlpha = .18; ctx.strokeStyle = '#d6cfba'; ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.ellipse(R, R, 245, 68, -.22, 0, Math.PI * 2); ctx.stroke();
             }
         } else if (type === 'polar') {
-            // Zandirea: huge painted ice caps at both poles, broken by an open,
-            // blue equatorial ocean and a ragged archipelago of ice/rock.
-            const cap = (north, fill) => {
-                ctx.globalAlpha = .9; ctx.fillStyle = fill; ctx.beginPath();
-                if (north) {
-                    ctx.moveTo(0, 0); ctx.lineTo(size, 0); ctx.lineTo(size, 102);
-                    ctx.bezierCurveTo(438, 130, 400, 158, 344, 142);
-                    ctx.bezierCurveTo(296, 132, 280, 177, 230, 159);
-                    ctx.bezierCurveTo(175, 137, 153, 178, 104, 156);
-                    ctx.bezierCurveTo(58, 142, 38, 169, 0, 145); ctx.closePath();
-                } else {
-                    ctx.moveTo(0, size); ctx.lineTo(size, size); ctx.lineTo(size, size - 100);
-                    ctx.bezierCurveTo(423, 367, 384, 345, 331, 365);
-                    ctx.bezierCurveTo(276, 389, 246, 340, 204, 365);
-                    ctx.bezierCurveTo(151, 392, 117, 350, 72, 370);
-                    ctx.bezierCurveTo(42, 382, 20, 355, 0, 374); ctx.closePath();
-                }
-                ctx.fill();
-            };
-            cap(true, '#dce8e5'); cap(false, '#b8d2dc');
-            // Soft brush strokes suggest glacial flow toward the ragged coast.
-            for (let i = 0; i < 16; i++) {
-                const x = 18 + rand() * 476, y = rand() > .5 ? 72 + rand() * 74 : 366 + rand() * 76;
-                ctx.globalAlpha = .18 + rand() * .14; ctx.strokeStyle = i % 2 ? '#f6f4e8' : '#8eabb8'; ctx.lineWidth = 3 + rand() * 8;
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.bezierCurveTo(x + 24, y + 22, x - 20, y + 46, x + (rand() - .5) * 58, y + 64); ctx.stroke();
+            // Large, soft snow caps; the middle remains open water with a broken,
+            // ragged band of islands rather than a generic white globe.
+            patch(R - 8, 24, 238, 129, '#dce9e7', .82, -.02);
+            patch(R + 12, 53, 183, 93, '#f2f3e9', .38, .04);
+            patch(R + 2, size - 24, 232, 124, '#c9dfe4', .76, .02);
+            patch(R - 8, size - 56, 176, 88, '#eff0e5', .34, -.05);
+            for (let i = 0; i < 12; i++) {
+                const x = 34 + rand() * 444, y = 184 + rand() * 144;
+                patch(x, y, 11 + rand() * 27, 6 + rand() * 15, i % 3 ? '#b7c9c2' : '#d9e2d8', .48 + rand() * .15, (rand() - .5) * .65);
             }
-            // Broken islands and ice shelves interrupt the open equatorial water.
-            for (let i = 0; i < 9; i++) {
-                const x = 36 + rand() * 440, y = 185 + rand() * 142;
-                softPatch(x, y, 10 + rand() * 25, 5 + rand() * 13, i % 3 ? '#8e9a86' : '#d5e3de', .58, (rand() - .5) * .7);
+            for (let i = 0; i < 12; i++) {
+                const x = rand() * size, y = rand() > .5 ? 90 + rand() * 65 : 357 + rand() * 70;
+                patch(x, y, 38 + rand() * 60, 3 + rand() * 6, '#f8f5e9', .16, (rand() - .5) * .22);
+            }
+        } else if (type === 'ocean' || type === 'storm') {
+            // Water worlds have no continents: broad, curved cloud-water strokes
+            // and quiet tonal eddies replace all land patches.
+            const count = type === 'storm' ? 18 : 14;
+            for (let i = 0; i < count; i++) {
+                const x = rand() * size, y = 24 + rand() * 464;
+                patch(x, y, 42 + rand() * 118, 5 + rand() * 16, i % 4 ? '#78b7c1' : '#c0d9d5', .09 + rand() * .11, (rand() - .5) * .6);
+            }
+            if (type === 'storm') {
+                ctx.globalAlpha = .19; ctx.strokeStyle = '#d0e4e2'; ctx.lineWidth = 13;
+                ctx.beginPath(); ctx.ellipse(R + 6, R - 10, 122, 46, -.28, .15, Math.PI * 1.8); ctx.stroke();
+                ctx.globalAlpha = .12; ctx.lineWidth = 8;
+                ctx.beginPath(); ctx.ellipse(R + 6, R - 10, 83, 28, -.28, .45, Math.PI * 1.7); ctx.stroke();
+            } else {
+                for (let i = 0; i < 3; i++) patch(72 + rand() * 368, 76 + rand() * 360, 18 + rand() * 24, 8 + rand() * 10, '#b9d7cd', .16, rand());
             }
         } else if (type === 'ice') {
-            // Ice-covered rock: glacial whorls and a limited snow line, distinct from the polar ocean.
-            for (let i = 0; i < 23; i++) {
-                const x = 28 + rand() * 456, y = 28 + rand() * 456;
-                softPatch(x, y, 16 + rand() * 50, 9 + rand() * 26, rand() > .45 ? '#d9e8e9' : '#7293a6', .2 + rand() * .18, (rand() - .5) * 1.1);
-            }
-            ctx.globalAlpha = .56; ctx.fillStyle = '#eaf1ec';
-            ctx.beginPath(); ctx.ellipse(R, 35, 170, 54, -.08, 0, Math.PI * 2); ctx.fill();
-            ctx.beginPath(); ctx.ellipse(R, size - 36, 182, 48, .08, 0, Math.PI * 2); ctx.fill();
-            for (let i = 0; i < 14; i++) {
-                const x = rand() * size, y = rand() * size;
-                ctx.globalAlpha = .18; ctx.strokeStyle = '#edf5f2'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + (rand() - .5) * 65, y + (rand() - .5) * 48); ctx.stroke();
-            }
-        } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
-            // Barren stone, layered ochre/grey highlands and impact basins; no oceans or cloud belts.
-            const patches = type === 'dwarf' ? 15 : 21;
-            for (let i = 0; i < patches; i++) {
+            // Cold, solid surface: pale glacial sweeps and scattered rocky shelves.
+            for (let i = 0; i < 20; i++) {
                 const x = 24 + rand() * 464, y = 24 + rand() * 464;
-                softPatch(x, y, 18 + rand() * 64, 10 + rand() * 38,
-                    ['#9e9279', '#4c5153', '#b2a58c', '#66645d'][i % 4], .18 + rand() * .2, rand() * Math.PI);
+                patch(x, y, 24 + rand() * 72, 8 + rand() * 28, i % 3 ? '#e3ece9' : '#627f92', .15 + rand() * .16, (rand() - .5) * 1.1);
             }
-            const craters = type === 'dwarf' ? 18 : 8;
-            for (let i = 0; i < craters; i++) {
-                const x = 24 + rand() * 464, y = 24 + rand() * 464, r = 5 + rand() * (type === 'dwarf' ? 22 : 15);
-                ctx.globalAlpha = .2; ctx.fillStyle = '#22272b'; ctx.beginPath(); ctx.ellipse(x + 3, y + 4, r, r * .76, rand(), 0, Math.PI * 2); ctx.fill();
-                ctx.globalAlpha = .23; ctx.strokeStyle = '#d0c3a8'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.ellipse(x, y, r, r * .8, rand(), 0, Math.PI * 2); ctx.stroke();
+            patch(R, 24, 183, 76, '#e9f0e9', .47, -.04);
+            patch(R, size - 24, 178, 72, '#e5edeb', .42, .04);
+        } else if (type === 'rocky' || type === 'dwarf' || type === 'belted') {
+            // Dry stone uses the same painterly oval marks, with a few soft impact
+            // basins. Dwarfs get denser basins and a modestly smaller disc.
+            for (let i = 0; i < (type === 'dwarf' ? 22 : 17); i++) {
+                const x = 20 + rand() * 472, y = 20 + rand() * 472;
+                patch(x, y, 20 + rand() * 66, 10 + rand() * 33,
+                    i % 3 ? '#928675' : '#41474a', .18 + rand() * .17, rand() * Math.PI);
+            }
+            const count = type === 'dwarf' ? 13 : 6;
+            for (let i = 0; i < count; i++) {
+                const x = 24 + rand() * 464, y = 24 + rand() * 464, r = 7 + rand() * (type === 'dwarf' ? 21 : 15);
+                patch(x, y, r, r * .72, '#24282b', .13, rand());
+                ctx.globalAlpha = .16; ctx.strokeStyle = '#d2c7af'; ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.ellipse(x - 2, y - 2, r, r * .72, 0, 0, Math.PI * 2); ctx.stroke();
             }
             if (type === 'belted') {
-                // An Torren Tooth has a rocky body wrapped in a sparse asteroid stream.
-                ctx.globalAlpha = .24; ctx.strokeStyle = '#c5bdab'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.ellipse(R, R, 248, 76, -.24, .12, Math.PI * 1.92); ctx.stroke();
-                for (let i = 0; i < 46; i++) {
-                    const a = rand() * Math.PI * 2, d = 222 + rand() * 32;
-                    const x = R + Math.cos(a) * d, y = R + Math.sin(a) * d * .31;
-                    softPatch(x, y, 2 + rand() * 4, 1.5 + rand() * 3, i % 3 ? '#b7b2a3' : '#64737b', .36, a);
+                // Sparse debris marks around An Torren Tooth, softly inset at the limb.
+                for (let i = 0; i < 38; i++) {
+                    const a = rand() * Math.PI * 2, d = 228 + rand() * 22;
+                    patch(R + Math.cos(a) * d, R + Math.sin(a) * d * .3, 2 + rand() * 4, 2 + rand() * 3, '#aaa99c', .3, a);
                 }
             }
         } else if (type === 'hive' || type === 'necron') {
-            // Broad metallic districts, broken ring-roads and lit industrial nodes.
-            for (let i = 0; i < 28; i++) {
-                const x = 24 + rand() * 464, y = 24 + rand() * 464;
-                softPatch(x, y, 20 + rand() * 60, 12 + rand() * 34, i % 2 ? '#aaa391' : '#404b54', .18 + rand() * .18, rand() * Math.PI);
+            // Dense but low-contrast blocks blend into the steel surface; only a
+            // few warm furnace/energy lights punctuate the city texture.
+            for (let i = 0; i < 30; i++) {
+                const x = 20 + rand() * 472, y = 20 + rand() * 472;
+                patch(x, y, 19 + rand() * 53, 10 + rand() * 26, i % 2 ? '#a5a195' : '#414b52', .17 + rand() * .16, rand() * Math.PI);
             }
-            for (let ring = 0; ring < 5; ring++) {
-                ctx.globalAlpha = .16; ctx.strokeStyle = type === 'hive' ? '#d0c3a5' : '#71c9be'; ctx.lineWidth = 2 + (ring % 2);
-                ctx.beginPath(); ctx.arc(R + (rand() - .5) * 35, R + (rand() - .5) * 35, 38 + ring * 39, rand() * Math.PI, rand() * Math.PI + Math.PI * 1.35); ctx.stroke();
+            for (let i = 0; i < 46; i++) {
+                const a = rand() * Math.PI * 2, d = 24 + rand() * 211;
+                patch(R + Math.cos(a) * d, R + Math.sin(a) * d, 3 + rand() * 8, 2 + rand() * 5,
+                    i % 8 ? '#b7b1a4' : (type === 'hive' ? '#d17a51' : '#73bdb2'), .14 + rand() * .12, a);
             }
-            // Radial avenues and small block-like towers make the city unmistakable at board scale.
-            for (let i = 0; i < 12; i++) {
-                const a = i * Math.PI / 6 + (rand() - .5) * .1;
-                ctx.globalAlpha = .24; ctx.strokeStyle = '#c7b99d'; ctx.lineWidth = 2;
-                ctx.beginPath(); ctx.moveTo(R, R); ctx.lineTo(R + Math.cos(a) * 225, R + Math.sin(a) * 225); ctx.stroke();
-            }
-            for (let i = 0; i < 74; i++) {
-                const a = rand() * Math.PI * 2, d = 28 + rand() * 202, x = R + Math.cos(a) * d, y = R + Math.sin(a) * d;
-                ctx.save(); ctx.translate(x, y); if (ctx.rotate) ctx.rotate(a);
-                ctx.globalAlpha = .28 + rand() * .26; ctx.fillStyle = i % 4 ? '#a9a393' : '#d16c47';
-                ctx.fillRect(-3, -2, 5 + rand() * 7, 3 + rand() * 6); ctx.restore();
-            }
-            for (let i = 0; i < 12; i++) {
-                const x = 40 + rand() * 432, y = 40 + rand() * 432;
-                ctx.globalAlpha = .68; ctx.fillStyle = type === 'hive' ? '#ee7044' : '#70e0cf';
-                ctx.beginPath(); ctx.arc(x, y, 2 + rand() * 2, 0, Math.PI * 2); ctx.fill();
-            }
-        } else if (type === 'organic') {
-            // Earthy organic regions stay soft and connected; red growths and veins add the alien tell.
-            for (let i = 0; i < 12; i++) {
-                const x = 30 + rand() * 452, y = 30 + rand() * 452;
-                softPatch(x, y, 24 + rand() * 54, 14 + rand() * 35, i % 3 ? '#667448' : '#9a554a', .25 + rand() * .2, rand() * Math.PI);
-            }
-            for (let i = 0; i < 8; i++) {
+            for (let i = 0; i < 9; i++) {
                 const x = 48 + rand() * 416, y = 48 + rand() * 416;
-                ctx.globalAlpha = .22; ctx.strokeStyle = '#cc8172'; ctx.lineWidth = 3 + rand() * 4;
-                ctx.beginPath(); ctx.moveTo(x - 36, y); ctx.quadraticCurveTo(x, y - 18, x + 10, y + 4); ctx.quadraticCurveTo(x + 23, y + 22, x + 46, y + 8); ctx.stroke();
+                patch(x, y, 2 + rand() * 2, 2 + rand() * 2, type === 'hive' ? '#ed7748' : '#73d4c6', .45, 0);
             }
         } else if (type === 'volcanic') {
-            // Deep basalt patches with the narrow glowing fractures that read as cooled lava.
-            for (let i = 0; i < 16; i++) softPatch(25 + rand() * 462, 25 + rand() * 462, 18 + rand() * 48, 10 + rand() * 28,
-                i % 2 ? '#181c23' : '#713d36', .2 + rand() * .2, rand() * Math.PI);
+            // The already-successful dark basalt palette and narrow glowing lava cracks.
+            for (let i = 0; i < 20; i++) {
+                const x = rand() * size, y = rand() * size;
+                patch(x, y, 20 + rand() * 64, 10 + rand() * 34, i % 2 ? '#171b21' : '#744238', .2 + rand() * .16, rand() * Math.PI);
+            }
             for (let i = 0; i < 12; i++) {
                 let x = 34 + rand() * 440, y = 34 + rand() * 440;
                 ctx.globalAlpha = .62; ctx.strokeStyle = '#ee7839'; ctx.lineWidth = 2 + rand() * 3; ctx.lineCap = 'round';
@@ -898,39 +827,42 @@ const FSView = {
                 for (let j = 0; j < 5; j++) { x += (rand() - .5) * 76; y += (rand() - .5) * 70; ctx.lineTo(x, y); }
                 ctx.stroke();
             }
-        } else if (type === 'bioship') {
-            // One living silhouette embedded in a soft organic surface, not a separate noisy graphic.
-            for (let i = 0; i < 20; i++) softPatch(24 + rand() * 464, 24 + rand() * 464, 20 + rand() * 48, 12 + rand() * 28,
-                i % 2 ? '#9a4b65' : '#382b3a', .16 + rand() * .15, rand() * Math.PI);
-            ctx.globalAlpha = .42; ctx.fillStyle = '#c1667f'; ctx.beginPath(); ctx.ellipse(R, R, 115, 34, -.08, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = .5; ctx.strokeStyle = '#e0a0a7'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath();
-            ctx.moveTo(R - 66, R - 12); ctx.quadraticCurveTo(R - 132, R - 72, R - 176, R - 52);
-            ctx.moveTo(R - 66, R + 12); ctx.quadraticCurveTo(R - 132, R + 72, R - 176, R + 52);
-            ctx.moveTo(R + 96, R); ctx.lineTo(R + 170, R - 31); ctx.moveTo(R + 96, R); ctx.lineTo(R + 170, R + 31); ctx.stroke();
-            for (let i = 0; i < 7; i++) { const x = R - 52 + i * 16; ctx.beginPath(); ctx.moveTo(x, R - 30); ctx.lineTo(x + 12, R - 42); ctx.moveTo(x, R + 30); ctx.lineTo(x + 12, R + 42); ctx.stroke(); }
+        } else if (type === 'organic' || type === 'bioship') {
+            // Fleshy terrain is built from the same soft patches as continents.
+            for (let i = 0; i < 22; i++) {
+                const x = 20 + rand() * 472, y = 20 + rand() * 472;
+                patch(x, y, 22 + rand() * 65, 12 + rand() * 34, i % 3 ? '#6e744e' : '#a35d5a', .2 + rand() * .18, rand() * Math.PI);
+            }
+            if (type === 'bioship') {
+                // Low-contrast carapace and soft fin marks, fused into the painted surface.
+                patch(R, R, 120, 36, '#bf7181', .28, -.08);
+                for (const side of [-1, 1]) {
+                    ctx.globalAlpha = .25; ctx.strokeStyle = '#d8a0a5'; ctx.lineWidth = 12; ctx.lineCap = 'round';
+                    ctx.beginPath(); ctx.moveTo(R - 74, R + side * 12);
+                    ctx.quadraticCurveTo(R - 132, R + side * 70, R - 178, R + side * 50); ctx.stroke();
+                }
+                for (let i = 0; i < 8; i++) patch(R - 48 + i * 14, R + (i % 2 ? -29 : 29), 11, 5, '#d68b91', .22, -.5);
+            }
         } else if (type === 'craftworld') {
-            // A quiet wraithbone lattice, inset over the painterly jewel-like world.
-            for (let i = 0; i < 17; i++) softPatch(30 + rand() * 452, 30 + rand() * 452, 22 + rand() * 52, 12 + rand() * 30, '#62a991', .16, rand());
-            ctx.globalAlpha = .34; ctx.strokeStyle = '#bce8cc'; ctx.lineWidth = 3;
-            ctx.beginPath(); ctx.ellipse(R, R, 145, 58, -.4, 0, Math.PI * 2); ctx.stroke();
+            // The wraithbone hull remains a softly painted jewel with a fine inset lattice.
+            for (let i = 0; i < 19; i++) {
+                const x = 20 + rand() * 472, y = 20 + rand() * 472;
+                patch(x, y, 24 + rand() * 60, 12 + rand() * 31, '#5da092', .16 + rand() * .14, rand());
+            }
+            ctx.globalAlpha = .22; ctx.strokeStyle = '#bce8cc'; ctx.lineWidth = 3;
+            ctx.beginPath(); ctx.ellipse(R, R, 144, 56, -.4, 0, Math.PI * 2); ctx.stroke();
             for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(R - 112, R + i * 20); ctx.quadraticCurveTo(R, R + i * 8, R + 112, R - i * 20); ctx.stroke(); }
-        } else {
-            // Land-bearing worlds not given a named prototype still get gentle continents.
-            for (let i = 0; i < 6; i++) continent(55 + rand() * 402, 48 + rand() * 416, 34 + rand() * 30, 22 + rand() * 25, rand() > .5 ? '#66885c' : '#b59b6d');
         }
 
-        // Light cloud bands on living atmospheres; barren, urban and volcanic
-        // bodies stay crisp. The separate cloud veil remains as in the old style.
-        if (['terran', 'ringed', 'gas', 'polar', 'ocean', 'storm', 'ice', 'organic', 'bioship', 'craftworld'].includes(type)) {
-            const count = type === 'gas' ? 20 : type === 'storm' ? 12 : 18;
-            for (let i = 0; i < count; i++) {
-                const y = 24 + rand() * (size - 48);
-                ctx.globalAlpha = type === 'gas' ? .035 + rand() * .055 : .025 + rand() * .06;
-                ctx.strokeStyle = type === 'polar' ? '#ecf5f2' : '#e8f7ff'; ctx.lineWidth = 1 + rand() * (type === 'gas' ? 4 : 3);
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.bezierCurveTo(R * .7, y - 14, R * 1.4, y + 16, size, y - 2); ctx.stroke();
+        // Gentle atmosphere and surface reflection preserve the previous miniature look.
+        if (['terran', 'ringed', 'polar', 'ocean', 'storm', 'ice', 'gas', 'organic', 'bioship', 'craftworld'].includes(type)) {
+            for (let i = 0; i < (type === 'gas' ? 24 : 18); i++) {
+                const y = 20 + rand() * (size - 40);
+                ctx.globalAlpha = .035 + rand() * (type === 'gas' ? .09 : .07);
+                ctx.fillStyle = '#e8f7ff';
+                ctx.beginPath(); ctx.ellipse(rand() * size, y, 55 + rand() * 105, 5 + rand() * 16, (rand() - .5) * .35, 0, Math.PI * 2); ctx.fill();
             }
         }
-        // The same gentle directional sheen as the original planet pieces.
         ctx.globalAlpha = 1;
         const light = ctx.createLinearGradient(0, 0, size, size);
         light.addColorStop(0, 'rgba(255,247,230,.22)'); light.addColorStop(.5, 'rgba(255,255,255,0)'); light.addColorStop(1, 'rgba(2,6,12,.55)');
